@@ -1,8 +1,12 @@
 # FoodSavr
 
+<<<<<<< Updated upstream
 `FoodSavr` is a mobile application designed to help you reduce food 
+=======
+`Foodsavr` is a mobile application designed to help you reduce food 
+>>>>>>> Stashed changes
 waste, save time, and manage your grocery expenses efficiently. By tracking 
-inventory and automating meal planning, the application ensures you always know 
+inventory and synchronizing with your meal planning, the application ensures you always know 
 what you have and what you need.
 
 ## Motivation
@@ -10,12 +14,11 @@ what you have and what you need.
 - **Reduce food waste:** Track product expiration dates and receive timely 
   reminders to use items before they spoil.
 - **Save time:** Eliminate the need for manual inventory checks by 
-  synchronizing your stock with recipes and meal plans.
-- **Speed up inventory input:** Scan product barcodes directly from the camera
-  to quickly add products to your list.
-- **Increase control:** Gain a clear overview of your food supplies and 
-  spending habits across multiple storage locations.
+  synchronizing your stock with a consumption-rate system and planned meals
+- **Speed up inventory input:** Scan receipts and optionally scan products barcodes to add details
+- **Increase control:** Construct an overview of your food supplies
 
+<<<<<<< Updated upstream
 For more details on the project strategy, see the 
 [Core plan](./docs/plan/core.md).
 
@@ -115,3 +118,6 @@ If you are new to Flutter, we recommend reviewing these resources:
 - [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
 - [Flutter Cookbook](https://docs.flutter.dev/cookbook)
 - [Full API Reference](https://api.flutter.dev/)
+=======
+For more details, read the [Documentation](./doc) or the source code ;)
+>>>>>>> Stashed changes
