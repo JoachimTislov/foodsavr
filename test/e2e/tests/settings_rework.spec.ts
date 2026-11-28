@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Download, type Page } from '@playwright/test';
-import { openApp, waitForDashboard } from './helpers';
+import { goToProfile, goToSettings, openApp, waitForDashboard } from './helpers';
 
 const CSV_HEADER =
   'section,collection_name,collection_type,product_name,category,barcode,' +
@@ -12,7 +12,7 @@ async function openSettings(page: Page, width: number) {
   await page.setViewportSize({ width, height: 2600 });
   await openApp(page);
   await waitForDashboard(page);
-  await page.getByRole('tab', { name: 'Settings' }).click();
+  await goToSettings(page);
   await expect(page.getByText('DATA EXPORT', { exact: true })).toBeVisible({
     timeout: 15_000,
   });
@@ -32,32 +32,52 @@ async function contentOf(download: Download): Promise<string> {
 }
 
 test.describe('Settings rework', () => {
-  test('wide windows keep a centered column with account and connections', async ({
-    page,
-  }) => {
+  test('wide windows keep a centered column of preferences', async ({ page }) => {
     await openSettings(page, 1280);
 
-    for (const title of ['ACCOUNT', 'CONNECTIONS', 'PERMISSIONS', 'ABOUT']) {
+    for (const title of ['PERMISSIONS', 'DATA EXPORT', 'ABOUT']) {
       await expect(page.getByText(title, { exact: true })).toBeVisible();
     }
-    const header = await page.getByText('ACCOUNT', { exact: true }).boundingBox();
+    const header = await page.getByText('PERMISSIONS', { exact: true }).boundingBox();
     expect(header, 'section header should have a bounding box').not.toBeNull();
     // A 680px column centered in a wide window starts far from the left edge.
     expect(header!.x).toBeGreaterThan(250);
 
+    await expect(
+      page.getByRole('switch', { name: /Camera access/ }),
+    ).toBeChecked();
+
+    // Account management lives on the profile page.
+    await expect(page.getByText('ACCOUNT', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('CONNECTIONS', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('bob@example.com')).toHaveCount(0);
+    await expect(page.getByText('Delete Account')).toHaveCount(0);
+  });
+
+  test('the profile page holds the account, connections and removal', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 2600 });
+    await openApp(page);
+    await waitForDashboard(page);
+    await goToProfile(page);
+
+    await expect(page.getByText('bob@example.com', { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
     // The seeded account signs in with a password only.
     await expect(
       page.getByRole('button', { name: 'Forgot Password' }),
     ).toBeVisible();
     await expect(page.getByText('Add password')).toHaveCount(0);
+    await expect(page.getByText('Change Email', { exact: true })).toBeVisible();
+    await expect(page.getByText('Log Out', { exact: true })).toBeVisible();
     for (const provider of ['Google', 'Facebook']) {
       await expect(
         page.getByRole('button', { name: `Connect ${provider}` }),
       ).toBeVisible();
     }
-    await expect(
-      page.getByRole('switch', { name: /Camera access/ }),
-    ).toBeChecked();
+    await expect(page.getByText('Delete Account')).toBeVisible();
   });
 
   test('the language pill switches the language in place', async ({ page }) => {
@@ -66,13 +86,13 @@ test.describe('Settings rework', () => {
     await page
       .getByRole('button', { name: 'Norwegian', exact: true })
       .dispatchEvent('click');
-    await expect(page.getByText('TILKOBLINGER', { exact: true })).toBeVisible();
+    await expect(page.getByText('TILLATELSER', { exact: true })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await page
       .getByRole('button', { name: 'Engelsk', exact: true })
       .dispatchEvent('click');
-    await expect(page.getByText('CONNECTIONS', { exact: true })).toBeVisible();
+    await expect(page.getByText('PERMISSIONS', { exact: true })).toBeVisible();
   });
 
   test('wide export downloads CSV by default and JSON on request', async ({

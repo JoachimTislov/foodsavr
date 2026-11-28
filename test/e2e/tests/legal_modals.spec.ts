@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openApp, waitForDashboard } from './helpers';
+import { goToProfile, goToSettings, openApp, waitForDashboard } from './helpers';
 
 const REAL_CONTACT_EMAIL = 'dev.joachim.tislov@gmail.com';
 
@@ -56,10 +56,10 @@ test.describe('URL-backed legal and delete-account modals', () => {
       ).toBeLessThanOrEqual(520);
       expect(box!.width).toBeGreaterThan(280);
 
-      await dialog
-        .getByRole('button', { name: 'Close' })
-        .first()
-        .dispatchEvent('click');
+      // The header icon is the only close control: no footer button, no badge.
+      await expect(dialog.getByRole('button', { name: 'Close' })).toHaveCount(1);
+      await expect(dialog).not.toContainText(route.canonical);
+      await dialog.getByRole('button', { name: 'Close' }).dispatchEvent('click');
       await expect(dialog).toBeHidden({ timeout: 15_000 });
       expect(pageErrors, `Page errors: ${pageErrors.join(' | ')}`).toHaveLength(
         0,
@@ -95,15 +95,15 @@ test.describe('URL-backed legal and delete-account modals', () => {
     });
   }
 
-  test('Settings opens legal and Delete Account routes as modals and closes back to Settings', async ({
+  test('Settings and Profile open legal and Delete Account routes as modals and close back to them', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 1200 });
     await openApp(page);
     await waitForDashboard(page);
 
-    await page.getByRole('tab', { name: 'Settings' }).click();
-    await expect(page.getByText('ACCOUNT', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await goToSettings(page);
+    await expect(page.getByText('PERMISSIONS', { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('ABOUT', { exact: true })).toBeVisible();
 
     await page.getByText('Terms of Service', { exact: true }).dispatchEvent('click');
@@ -123,21 +123,24 @@ test.describe('URL-backed legal and delete-account modals', () => {
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Close' })
-      .first()
       .dispatchEvent('click');
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    // Delete Account under Account section opens the Delete Account modal.
+    // Delete Account on the profile page opens the Delete Account modal.
+    await goToProfile(page);
     await page.getByText('Delete Account').dispatchEvent('click');
     await expect(page).toHaveURL(/\/account\/delete$/);
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page
-      .getByRole('dialog')
+    const deleteDialog = page.getByRole('dialog');
+    await expect(deleteDialog).toBeVisible();
+    // The header icon is the only close control: no path badge, no footer button.
+    await expect(deleteDialog.getByRole('button', { name: 'Close' })).toHaveCount(1);
+    await expect(deleteDialog).not.toContainText('/account/delete');
+    await deleteDialog
       .getByRole('button', { name: 'Close' })
-      .first()
       .dispatchEvent('click');
-    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page).toHaveURL(/\/profile$/);
+    await goToSettings(page);
 
     // Runtime hashchange bridge resolves Facebook-style # URLs in place.
     await page.evaluate(() => {
