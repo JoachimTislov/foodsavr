@@ -1,0 +1,59 @@
+## 2026-11-28
+- FoodSavr is now LettMat, with a new logo, loading screen and welcome page.
+- You can try the app as a guest.
+- The dashboard is now your home screen, with shortcuts to common tasks.
+- Shopping lists have an in-store view, purchase history and quick actions for items.
+- Add products by scanning the barcode or the expiry date first.
+- Pick common groceries from a list of essentials, and quickly import items into a shopping list.
+- Products now have icons.
+- Settings are redesigned, and you can export your data as CSV or JSON.
+- New accounts start empty, with shortcuts for creating your first lists.
+- Larger screens get better spacing and desktop controls.
+- Privacy notice, terms and account deletion open as pop-ups.
+- You can dismiss banners, including the one for installing the app.
+- Fixed: you can recover from denied camera access, and cancel a sign-in window that gets stuck.
+
+## 2026-11-26
+- Changes made offline are saved and synced when you reconnect. Network errors are explained more clearly.
+- The app starts in your device's language.
+- Screen readers can now name buttons that only show an icon.
+
+## 2026-11-25
+- Deleting a collection no longer removes products that are also in other collections.
+- You can disconnect store accounts, and each LettMat account keeps its own connections.
+- Fixed: settings show the correct theme and app version.
+
+## 2026-11-24
+- The dashboard shows expired items above those expiring soon.
+- Adding a product by hand suggests an expiry date.
+- Without a camera, you can type in barcodes.
+
+## 2026-11-23
+- Wide screens have a new layout.
+- Fixed: Facebook sign-in shows an error message when it fails.
+
+## 2026-11-22
+- Search, sort and filter your products.
+- Your preferences follow your account across devices.
+- You can delete your account.
+- Expiry scanning understands Norwegian labels and dates with only month and year.
+- Scanned receipt items are added to your inventory with estimated expiry dates, without duplicates when you scan again.
+- Fixed: products with unknown barcodes can be saved.
+
+## 2026-11-21
+- You can install the web app on your device.
+- Fixed: Google and Facebook sign-in work on web and Android.
+
+## 2026-10-07
+- Scan receipts and expiry dates with your camera.
+- Reset a forgotten password or change your email address.
+- Read the privacy notice and terms in the app.
+
+## 2026-04-28
+- Pull down to refresh lists.
+
+## 2026-03-09
+- Expiry dates can be estimated from the product category.
+
+## 2026-03-01
+- Move around with the new bottom navigation bar, and create, edit and delete your content.

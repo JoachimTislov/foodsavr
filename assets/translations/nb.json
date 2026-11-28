@@ -201,6 +201,9 @@
 		"defaultInventoryName": "Lager",
 		"defaultShoppingListName": "Handleliste"
 	},
+	"changelog": {
+		"title": "Nyheter"
+	},
 	"common": {
 		"add": "Legg til",
 		"and": " og ",

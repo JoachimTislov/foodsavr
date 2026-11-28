@@ -201,6 +201,9 @@
 		"defaultInventoryName": "Inventory",
 		"defaultShoppingListName": "Shopping list"
 	},
+	"changelog": {
+		"title": "What's new"
+	},
 	"common": {
 		"add": "Add",
 		"and": " and ",
