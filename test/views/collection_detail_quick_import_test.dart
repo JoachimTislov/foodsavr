@@ -5,6 +5,7 @@ import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -131,20 +132,28 @@ void main() {
   testWidgets(
     'shopping list empty state shows Quick import and imports items',
     (tester) async {
-      final addedIds = <String>[];
-      when(() => collectionService.getCollection('shop-1')).thenAnswer(
-        (_) async => shoppingList.copyWith(productIds: List.of(addedIds)),
-      );
-      when(() => collectionService.loadContents(any())).thenAnswer((_) async {
-        final items = repository.products
-            .where((p) => addedIds.contains(p.id))
-            .toList();
-        return (shoppingList.copyWith(productIds: List.of(addedIds)), items);
-      });
+      var current = shoppingList;
       when(
-        () => collectionService.addProductsToCollection('shop-1', any()),
-      ).thenAnswer((inv) async {
-        addedIds.addAll(inv.positionalArguments[1] as List<String>);
+        () => collectionService.getCollection('shop-1'),
+      ).thenAnswer((_) async => current);
+      when(
+        () => collectionService.loadContents(any()),
+      ).thenAnswer((_) async => (current, <Product>[]));
+      when(() => collectionService.addTextItems('shop-1', any())).thenAnswer((
+        invocation,
+      ) async {
+        final added =
+            invocation.positionalArguments[1]
+                as Iterable<({String name, int quantity})>;
+        current = current.copyWith(
+          textItems: {
+            for (final (index, item) in added.indexed)
+              'text_$index': ShoppingTextItem(
+                name: item.name,
+                quantity: item.quantity,
+              ),
+          },
+        );
       });
 
       await pumpDetail(tester, shoppingList);

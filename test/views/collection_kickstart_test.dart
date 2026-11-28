@@ -404,7 +404,7 @@ void main() {
 
     expect(find.byType(CollectionCard), findsNWidgets(2));
     expect(find.text('Inventory 2'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 
   testWidgets('a kept-alive empty list reloads when shown again', (

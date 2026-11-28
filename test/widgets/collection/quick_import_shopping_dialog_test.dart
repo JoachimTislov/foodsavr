@@ -59,7 +59,7 @@ void main() {
     when(auth.getUserId).thenReturn(userId);
     collectionService = _MockCollectionService();
     when(
-      () => collectionService.addProductsToCollection(any(), any()),
+      () => collectionService.addTextItems(any(), any()),
     ).thenAnswer((_) async {});
 
     getIt
@@ -136,19 +136,11 @@ void main() {
       await tester.tap(find.text('Import 2 items'));
       await tester.pumpAndSettle();
 
-      expect(repository.added, hasLength(2));
-      expect(repository.added[0].name, 'Milk');
-      expect(repository.added[0].nonExpiringQuantity, 2);
-      expect(repository.added[0].category, 'dairy');
-      expect(repository.added[0].registryType, 'current');
-      expect(repository.added[1].name, 'Apples');
-      expect(repository.added[1].nonExpiringQuantity, 1);
-      expect(repository.added[1].category, 'fruits');
-
+      expect(repository.added, isEmpty);
       verify(
-        () => collectionService.addProductsToCollection('list-1', [
-          repository.added[0].id,
-          repository.added[1].id,
+        () => collectionService.addTextItems('list-1', [
+          (name: 'Milk', quantity: 2),
+          (name: 'Apples', quantity: 1),
         ]),
       ).called(1);
     },
@@ -184,8 +176,8 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(
-      () => collectionService.addProductsToCollection('shop-1', [
-        repository.added.single.id,
+      () => collectionService.addTextItems('shop-1', [
+        (name: 'Coffee', quantity: 1),
       ]),
     ).called(1);
   });

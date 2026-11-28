@@ -133,9 +133,15 @@ Set<String> _declaredFields(String code, String className) {
     final end = _matchingParenIndex(body);
     if (end != null) {
       final params = body.substring(0, end);
-      final cleaned = params
+      var cleaned = params
           .replaceAll(RegExp(r'//[^\n]*'), ' ')
           .replaceAll(RegExp(r'\s+'), ' ');
+      // Type arguments such as Map<String, T> hold commas that do not
+      // separate parameters.
+      final typeArguments = RegExp(r'<[^<>]*>');
+      while (typeArguments.hasMatch(cleaned)) {
+        cleaned = cleaned.replaceAll(typeArguments, '');
+      }
       for (final raw in cleaned.split(',')) {
         final param = raw.trim();
         final m = RegExp(r'([a-zA-Z][a-zA-Z0-9]*)$').firstMatch(param);

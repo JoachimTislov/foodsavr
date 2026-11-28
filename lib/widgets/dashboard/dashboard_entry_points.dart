@@ -62,7 +62,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
   }
 
   Future<void> _detectCamera() async {
-    final hasCamera = await BarcodeScannerService.hasTextScanner();
+    final hasCamera = await BarcodeScannerService.canScanReceipts();
     if (mounted && hasCamera != _hasCamera) {
       setState(() => _hasCamera = hasCamera);
     }

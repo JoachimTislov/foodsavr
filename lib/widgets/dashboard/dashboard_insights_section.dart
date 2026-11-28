@@ -40,7 +40,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
   }
 
   Future<void> _detectCamera() async {
-    final hasCamera = await BarcodeScannerService.hasCamera();
+    final hasCamera = await BarcodeScannerService.canScanReceipts();
     if (mounted && hasCamera != _hasCamera) {
       setState(() => _hasCamera = hasCamera);
     }
@@ -71,10 +71,8 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
               ),
             ),
           ),
-          const SizedBox(height: Material3Config.spacing12),
-          Wrap(
-            spacing: Material3Config.spacing12,
-            runSpacing: Material3Config.spacing12,
+          const SizedBox(height: Material3Config.spacing8),
+          _TileGrid(
             children: [
               if (insights.productCount > 0)
                 InsightTile(
@@ -154,6 +152,33 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Lays the tiles out in equal columns, at least two, so they stay low.
+class _TileGrid extends StatelessWidget {
+  final List<Widget> children;
+
+  const _TileGrid({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = Material3Config.spacing8;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+            ((constraints.maxWidth + gap) ~/ (InsightTile.minWidth + gap))
+                .clamp(2, children.length);
+        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final child in children) SizedBox(width: width, child: child),
+          ],
+        );
+      },
     );
   }
 }

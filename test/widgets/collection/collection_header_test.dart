@@ -66,7 +66,6 @@ void main() {
           productCount: 3,
           startEditing: startEditing,
           onRename: (name) async => renamed.add(name),
-          onAdd: () {},
           onDelete: () {},
         ),
       );
@@ -139,17 +138,13 @@ void main() {
       );
     });
 
-    testWidgets('the count badge and add button sit beside the title', (
-      tester,
-    ) async {
+    testWidgets('the count badge sits beside the title', (tester) async {
       await pumpHeader(tester);
 
       final title = tester.getRect(find.text('Pantry'));
       final badge = tester.getRect(find.text('3 items'));
-      final add = tester.getRect(find.byIcon(Icons.add));
       expect(badge.left, greaterThan(title.right));
       expect((badge.center.dy - title.center.dy).abs(), lessThan(8));
-      expect(add.left, greaterThan(badge.right));
       expect(find.byIcon(Icons.edit), findsNothing);
     });
   });

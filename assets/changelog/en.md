@@ -1,3 +1,12 @@
+## 2026-11-29
+- You can now scan receipts in the web app: take a photo, check the items, and add them.
+- Counting a shopping-list item down to zero removes it, with an undo option.
+- The add button on inventory and shopping-list pages is back in the lower right corner.
+- Dashboard insights take up less space.
+- Fixed: the page no longer jumps while a change is being saved.
+- Add anything to a shopping list as free text, without creating a product. Quick import does the same.
+- Fixed: opening a list from the dashboard now selects its tab, and list pages on phones have a back button and a section name.
+
 ## 2026-11-28
 - FoodSavr is now LettMat, with a new logo, loading screen and welcome page.
 - You can try the app as a guest from the welcome page.

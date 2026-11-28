@@ -4,9 +4,8 @@ import 'package:flutter/material.dart';
 import '../../constants/material3_config.dart';
 import '../../models/collection_model.dart';
 import '../../utils/collection_types.dart';
-import '../../routes/page_trail.dart';
+import '../../routes/collection_navigation.dart';
 import '../../utils/collection_create_flow.dart';
-import '../../views/collection_detail_view.dart';
 import '../collection/collection_card.dart';
 import '../collection/collection_kickstart_card.dart';
 
@@ -33,15 +32,6 @@ class DashboardCollectionsSection extends StatelessWidget {
   Future<void> _create(BuildContext context) async {
     final created = await CollectionCreateFlow.run(context, type);
     if (created != null) await onChanged();
-  }
-
-  // The dashboard reloads itself once it is uncovered again.
-  void _open(BuildContext context, Collection collection) {
-    PageTrail.push<void>(
-      context,
-      label: collection.name,
-      builder: (_) => CollectionDetailView(collection: collection),
-    );
   }
 
   @override
@@ -93,10 +83,10 @@ class DashboardCollectionsSection extends StatelessWidget {
               key: ValueKey(collection.id),
               collection: collection,
               productCount:
-                  productCounts[collection.id] ??
-                  collection.productIds.toSet().length,
+                  productCounts[collection.id] ?? collection.itemCount,
               margin: const EdgeInsets.only(bottom: Material3Config.spacing8),
-              onTap: () => _open(context, collection),
+              // The dashboard reloads itself once it is shown again.
+              onTap: () => CollectionNavigation.open(context, collection),
             ),
       ],
     );

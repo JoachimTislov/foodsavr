@@ -9,8 +9,11 @@ import '../controllers/preferences_controller.dart';
 import '../constants/material3_config.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../models/shopping_text_item.dart';
+import '../constants/product_categories.dart';
 import '../utils/collection_types.dart';
 import '../utils/product_add_helper.dart';
+import '../utils/shopping_list_parser.dart';
 import '../routes/page_trail.dart';
 import '../service_locator.dart';
 import '../utils/user_error.dart';
@@ -18,9 +21,12 @@ import '../services/product_service.dart';
 import '../services/collection_service.dart';
 import '../services/barcode_scanner_service.dart';
 import '../services/purchase_history_service.dart';
+import '../widgets/collection/add_text_item_field.dart';
 import '../widgets/collection/collection_header.dart';
+import '../widgets/collection/rename_text_item_dialog.dart';
 import '../widgets/collection/delete_collection_sheet.dart';
 import '../widgets/collection/quick_import_shopping_dialog.dart';
+import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/retry_scaffold.dart';
 import '../widgets/common/empty_state_widget.dart';
@@ -74,6 +80,26 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
 
   bool get _isShoppingList =>
       _currentCollection.type == CollectionType.shoppingList;
+
+  bool _isTextItem(String id) => _currentCollection.textItems.containsKey(id);
+
+  /// The products and, as unsaved stand-ins, the free-text items in the order
+  /// they were added, so both are searched, sorted and shown alike.
+  List<Product> get _items {
+    final textItems = _currentCollection.textItems;
+    return [
+      ..._products,
+      for (final id in textItems.keys.toList()..sort())
+        Product(
+          id: id,
+          name: textItems[id]!.name,
+          description: '',
+          userId: _currentCollection.userId,
+          nonExpiringQuantity: textItems[id]!.quantity,
+          category: ProductCategory.inferFromName(textItems[id]!.name),
+        ),
+    ];
+  }
 
   @override
   void initState() {
@@ -279,7 +305,8 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
     Future<void> Function() change,
   ) async {
     if (!_busyProductIds.add(productId)) return;
-    setState(() {});
+    // Undo can run after the page was left.
+    if (mounted) setState(() {});
     try {
       await change();
     } finally {
@@ -291,24 +318,37 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
   Future<void> _markBought(Product product) =>
       _changeItem(product.id, () async {
         final purchase = Completer<Map<String, dynamic>?>();
+        void withdraw() => unawaited(_withdrawPurchase(purchase.future));
+        final isTextItem = _isTextItem(product.id);
         try {
-          await _collectionService.removeProductFromCollection(
-            _currentCollection.id,
-            product.id,
-            onRejected: () => unawaited(_withdrawPurchase(purchase.future)),
-          );
+          if (isTextItem) {
+            await _collectionService.removeTextItem(
+              _currentCollection.id,
+              product.id,
+              onRejected: withdraw,
+            );
+          } else {
+            await _collectionService.removeProductFromCollection(
+              _currentCollection.id,
+              product.id,
+              onRejected: withdraw,
+            );
+          }
         } catch (_) {
           _showMessage('product.saveError'.tr());
           return;
         }
         // The row goes at once, so a failed refresh cannot offer it again.
         if (mounted) {
-          setState(
-            () => _products = [
+          setState(() {
+            _products = [
               for (final item in _products)
                 if (item.id != product.id) item,
-            ],
-          );
+            ];
+            _currentCollection = _currentCollection.copyWith(
+              textItems: {..._currentCollection.textItems}..remove(product.id),
+            );
+          });
         }
         purchase.complete(
           await _recordPurchases([product], PurchaseSource.manual),
@@ -316,9 +356,71 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
         if (mounted) await _refreshCollectionAndProducts();
       });
 
+  /// Takes an item counted down to zero off the list, without recording a
+  /// purchase. A product itself is kept, and Undo puts the item back.
+  Future<void> _removeAtZero(Product item) => _changeItem(item.id, () async {
+    final listId = _currentCollection.id;
+    final textItem = _currentCollection.textItems[item.id];
+    try {
+      if (textItem != null) {
+        await _collectionService.removeTextItem(listId, item.id);
+      } else {
+        await _collectionService.removeProductFromCollection(listId, item.id);
+      }
+      if (mounted) await _refreshCollectionAndProducts();
+    } catch (_) {
+      _showMessage('product.saveError'.tr());
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'collection.itemRemoved'.tr(namedArgs: {'name': item.name}),
+        ),
+        persist: false,
+        action: SnackBarAction(
+          label: 'common.undo'.tr(),
+          onPressed: () => _restoreItem(item.id, textItem),
+        ),
+      ),
+    );
+  });
+
+  Future<void> _restoreItem(String id, ShoppingTextItem? textItem) =>
+      _changeItem(id, () async {
+        try {
+          if (textItem != null) {
+            await _collectionService.updateTextItem(
+              _currentCollection.id,
+              id,
+              textItem,
+            );
+          } else {
+            await _collectionService.addProductToCollection(
+              _currentCollection.id,
+              id,
+            );
+          }
+          if (mounted) await _refreshCollectionAndProducts();
+        } catch (_) {
+          _showMessage('product.saveError'.tr());
+        }
+      });
+
   Future<void> _adjustQuantity(Product product, int delta) =>
       _changeItem(product.id, () async {
         try {
+          final textItem = _currentCollection.textItems[product.id];
+          if (textItem != null) {
+            await _collectionService.updateTextItem(
+              _currentCollection.id,
+              product.id,
+              textItem.copyWith(quantity: textItem.quantity + delta),
+            );
+            if (mounted) await _refreshCollectionAndProducts();
+            return;
+          }
           // The row may be stale, so the change applies to the stored product.
           final stored = await _productService.getProductById(product.id);
           if (stored == null) throw StateError('The product is unavailable.');
@@ -328,6 +430,49 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
           _showMessage('product.saveError'.tr());
         }
       });
+
+  Future<bool> _addTextItems(List<ParsedShoppingItem> items) async {
+    try {
+      await _collectionService.addTextItems(_currentCollection.id, [
+        for (final item in items) (name: item.name, quantity: item.quantity),
+      ]);
+    } catch (e, stack) {
+      _showMessage(userErrorMessage(e, 'collection.saveError'.tr(), stack));
+      return false;
+    }
+    // The items are saved, so a failed refresh must not offer them again.
+    try {
+      if (mounted) await _refreshCollectionAndProducts();
+      if (mounted) widget.onChanged?.call(_currentCollection);
+    } catch (_) {
+      _showMessage('collection.errorLoadingProducts'.tr());
+    }
+    return true;
+  }
+
+  Future<void> _renameTextItem(String id) async {
+    final item = _currentCollection.textItems[id];
+    if (item == null) return;
+    final name = await RenameTextItemDialog.show(context, item.name);
+    if (name == null || !mounted) return;
+    await _changeItem(id, () async {
+      try {
+        await _collectionService.updateTextItem(
+          _currentCollection.id,
+          id,
+          item.copyWith(name: name),
+        );
+        if (mounted) await _refreshCollectionAndProducts();
+      } catch (_) {
+        _showMessage('collection.saveError'.tr());
+      }
+    });
+  }
+
+  Future<void> _deleteTextItem(String id) => _changeItem(id, () async {
+    await _collectionService.removeTextItem(_currentCollection.id, id);
+    if (mounted) await _refreshCollectionAndProducts();
+  });
 
   Future<void> _editProduct(Product product) async {
     final result = await ProductFormView.show(context, product: product);
@@ -442,6 +587,17 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
   Future<void> _reAddPurchase(Map<String, dynamic> entry) async {
     final productId = entry['productId'] as String?;
     if (productId == null || productId.isEmpty) return;
+    if (productId.startsWith(ShoppingTextItem.idPrefix)) {
+      await _changeItem(productId, () async {
+        await _addTextItems([
+          ParsedShoppingItem(
+            name: entry['name']?.toString() ?? '',
+            quantity: (entry['quantity'] as num?)?.toInt() ?? 1,
+          ),
+        ]);
+      });
+      return;
+    }
     await _changeItem(productId, () async {
       try {
         // The rules deny a direct read of a deleted product, so it is looked
@@ -509,6 +665,12 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
       onRefresh: _refreshCollectionAndProducts,
       fetchOnInit: true,
       isBodyScrollable: true,
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'collection_detail_fab_${_currentCollection.id}',
+        tooltip: 'product.add'.tr(),
+        onPressed: _openAddProducts,
+        child: const Icon(Icons.add),
+      ),
       body: ListenableBuilder(
         listenable: Listenable.merge([_query, _preferences]),
         builder: (context, _) => _buildCollection(context),
@@ -516,9 +678,16 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
     );
   }
 
+  /// Embedded views and windows with breadcrumbs need no back button.
+  bool _hasBackButton(BuildContext context) =>
+      widget.onChanged == null &&
+      !AppBreadcrumbs.handlesBack(context) &&
+      (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+
   Widget _buildCollection(BuildContext context) {
+    final items = _items;
     final products = _query.query.apply(
-      _products,
+      items,
       now: DateTime.now(),
       expiringSoonDays: _preferences.expiringSoonDays,
     );
@@ -533,8 +702,10 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                 productCount: products.length,
                 startEditing: widget.startEditingTitle,
                 onRename: _renameCollection,
-                onAdd: _openAddProducts,
                 onDelete: _deleting ? null : _deleteCollection,
+                onBack: _hasBackButton(context)
+                    ? () => Navigator.of(context).maybePop()
+                    : null,
               ),
             ),
             SliverToBoxAdapter(
@@ -573,10 +744,17 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                       ),
                     ),
             ),
+            if (_isShoppingList)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: AddTextItemField(onAdd: _addTextItems),
+                ),
+              ),
             SliverToBoxAdapter(
               child: ListQueryControls(
                 state: _query,
-                products: _products,
+                products: items,
                 showExpiryFilters: !_isShoppingList,
               ),
             ),
@@ -590,6 +768,22 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                   itemBuilder: (context, index) {
                     final product = products[index];
                     void open() => _navigateToProductDetail(product);
+                    if (_isShoppingList && _isTextItem(product.id)) {
+                      return ShoppingListItemCard(
+                        key: ValueKey(product.id),
+                        product: product,
+                        bought: false,
+                        busy: _busyProductIds.contains(product.id),
+                        onBoughtChanged: (_) => _markBought(product),
+                        onIncrease: () => _adjustQuantity(product, 1),
+                        onDecrease: () => product.quantity <= 1
+                            ? _removeAtZero(product)
+                            : _adjustQuantity(product, -1),
+                        onTap: () => _renameTextItem(product.id),
+                        onEdit: () => _renameTextItem(product.id),
+                        onDelete: () => _deleteTextItem(product.id),
+                      );
+                    }
                     if (_isShoppingList) {
                       return ShoppingListItemCard(
                         product: product,
@@ -597,7 +791,9 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                         busy: _busyProductIds.contains(product.id),
                         onBoughtChanged: (_) => _markBought(product),
                         onIncrease: () => _adjustQuantity(product, 1),
-                        onDecrease: () => _adjustQuantity(product, -1),
+                        onDecrease: () => product.quantity <= 1
+                            ? _removeAtZero(product)
+                            : _adjustQuantity(product, -1),
                         onTap: open,
                         onEdit: () => _editProduct(product),
                         onMove: () => _moveProduct(product),
@@ -652,10 +848,15 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
               ),
             ),
           ),
+        // Keeps the floating button clear of the last rows.
+        if (products.isNotEmpty)
+          const SliverToBoxAdapter(
+            child: SizedBox(height: Material3Config.fabClearance),
+          ),
         if (products.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: _products.isEmpty && _isShoppingList
+            child: items.isEmpty && _isShoppingList
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -692,7 +893,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                   )
                 : EmptyStateWidget(
                     icon: Icons.inventory_2_outlined,
-                    title: _products.isEmpty
+                    title: items.isEmpty
                         ? 'collection.noProducts'.tr()
                         : 'listQuery.noMatches'.tr(),
                   ),

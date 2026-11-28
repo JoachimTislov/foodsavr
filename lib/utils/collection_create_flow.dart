@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../interfaces/i_auth_service.dart';
 import '../models/collection_model.dart';
-import '../routes/page_trail.dart';
+import '../routes/collection_navigation.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
-import '../views/collection_detail_view.dart';
 import 'collection_types.dart';
 import 'user_error.dart';
 
@@ -15,8 +14,8 @@ import 'user_error.dart';
 class CollectionCreateFlow {
   const CollectionCreateFlow._();
 
-  /// Returns the created collection once its page was closed, or null when it
-  /// could not be created.
+  /// Returns the created collection, or null when it could not be created. See
+  /// [CollectionNavigation.open] for when it completes.
   static Future<Collection?> run(
     BuildContext context,
     CollectionType type,
@@ -46,12 +45,7 @@ class CollectionCreateFlow {
       return null;
     }
     if (!context.mounted) return created;
-    await PageTrail.push<void>(
-      context,
-      label: created.name,
-      builder: (_) =>
-          CollectionDetailView(collection: created, startEditingTitle: true),
-    );
+    await CollectionNavigation.open(context, created, startEditingTitle: true);
     return created;
   }
 }

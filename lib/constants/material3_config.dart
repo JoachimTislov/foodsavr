@@ -35,6 +35,9 @@ class Material3Config {
   /// Standard spacing values
   static const double spacing2 = 2.0;
   static const double spacing4 = 4.0;
+
+  /// Scroll space that lets the last row move above a floating button.
+  static const double fabClearance = 80.0;
   static const double spacing6 = 6.0;
   static const double spacing8 = 8.0;
   static const double spacing12 = 12.0;

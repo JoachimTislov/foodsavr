@@ -143,6 +143,13 @@
 		}
 	},
 	"collection": {
+		"removeItem": "Fjern fra listen",
+		"itemRemoved": "{name} ble fjernet fra listen",
+		"textItem": {
+			"hint": "Legg til vare, f.eks. 2x melk",
+			"add": "Legg til vare",
+			"edit": "Rediger vare"
+		},
 		"saveError": "Kunne ikke lagre samlingen. Prøv igjen.",
 		"deleteTitle": "Vil du slette {name}?",
 		"deleteUnsharedProductsExplanation": "Sletting med produkter fjerner bare produkter som ikke finnes i andre samlinger.",
@@ -205,6 +212,7 @@
 		"title": "Nyheter"
 	},
 	"common": {
+		"undo": "Angre",
 		"add": "Legg til",
 		"and": " og ",
 		"attemptOf": "Forsøk {current} av {total}",
@@ -535,6 +543,18 @@
 		"transfer_items": "Overfør {count} varer"
 	},
 	"receipt": {
+		"photo": {
+			"hint": "Ta bilde av hele kvitteringen, flatt og i godt lys. Bildet leses på enheten din.",
+			"take": "Ta bilde",
+			"retake": "Ta et nytt bilde",
+			"choose": "Velg et bilde",
+			"reading": "Leser kvitteringen. Første gang lastes også leseren ned.",
+			"check": "Sjekk varene før du legger dem til",
+			"totals": "Varer i listen: {items}. Sum på kvitteringen: {total}.",
+			"removeItem": "Utelat denne varen",
+			"noItems": "Fant ingen varer. Prøv et skarpere bilde av hele kvitteringen.",
+			"failed": "Kvitteringen kunne ikke leses. Sjekk nettforbindelsen og prøv igjen."
+		},
 		"scanTitle": "Skann kvittering",
 		"scanShort": "Skann kvittering",
 		"scanHint": "Hold kvitteringen stille inne i rammen",

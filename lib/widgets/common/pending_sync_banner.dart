@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -7,16 +9,20 @@ import 'dismissible_banner.dart';
 
 /// A slim dismissible banner with the number of local changes waiting to sync:
 /// writes the server has not acknowledged and barcode lookups queued while
-/// offline. Automatically hides when everything is in sync and resets any
-/// previous dismissal once the pending count returns to zero.
+/// offline. It appears only once changes stayed pending for [delay], so a write
+/// the server confirms quickly never moves the page. Automatically hides when
+/// everything is in sync and resets any previous dismissal once the pending
+/// count returns to zero.
 class PendingSyncBanner extends StatefulWidget {
   final SyncStatus syncStatus;
   final BarcodeLookupQueue lookupQueue;
+  final Duration delay;
 
   const PendingSyncBanner({
     super.key,
     required this.syncStatus,
     required this.lookupQueue,
+    this.delay = const Duration(seconds: 2),
   });
 
   @override
@@ -25,6 +31,8 @@ class PendingSyncBanner extends StatefulWidget {
 
 class _PendingSyncBannerState extends State<PendingSyncBanner> {
   bool _dismissed = false;
+  bool _overdue = false;
+  Timer? _timer;
 
   int get _pendingCount =>
       widget.syncStatus.pendingWrites + widget.lookupQueue.length;
@@ -34,6 +42,21 @@ class _PendingSyncBannerState extends State<PendingSyncBanner> {
     super.initState();
     widget.syncStatus.addListener(_handleSyncChanged);
     widget.lookupQueue.addListener(_handleSyncChanged);
+    _trackPending();
+  }
+
+  /// Starts the delay when changes become pending, and resets once none are.
+  void _trackPending() {
+    if (_pendingCount == 0) {
+      _timer?.cancel();
+      _timer = null;
+      _overdue = false;
+      _dismissed = false;
+    } else if (!_overdue) {
+      _timer ??= Timer(widget.delay, () {
+        if (mounted) setState(() => _overdue = true);
+      });
+    }
   }
 
   @override
@@ -47,13 +70,12 @@ class _PendingSyncBannerState extends State<PendingSyncBanner> {
       oldWidget.lookupQueue.removeListener(_handleSyncChanged);
       widget.lookupQueue.addListener(_handleSyncChanged);
     }
-    if (_pendingCount == 0 && _dismissed) {
-      _dismissed = false;
-    }
+    _trackPending();
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     widget.syncStatus.removeListener(_handleSyncChanged);
     widget.lookupQueue.removeListener(_handleSyncChanged);
     super.dispose();
@@ -61,11 +83,7 @@ class _PendingSyncBannerState extends State<PendingSyncBanner> {
 
   void _handleSyncChanged() {
     if (!mounted) return;
-    setState(() {
-      if (_pendingCount == 0) {
-        _dismissed = false;
-      }
-    });
+    setState(_trackPending);
   }
 
   void _dismiss() {
@@ -81,7 +99,7 @@ class _PendingSyncBannerState extends State<PendingSyncBanner> {
     final colors = Theme.of(context).colorScheme;
 
     return DismissibleBanner(
-      visible: count > 0 && !_dismissed,
+      visible: count > 0 && _overdue && !_dismissed,
       onDismiss: _dismiss,
       liveRegion: true,
       useTopSafeArea: true,

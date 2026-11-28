@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import '../../constants/product_categories.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../models/collection_model.dart';
-import '../../models/product_model.dart';
 import '../../service_locator.dart';
 import '../../services/collection_service.dart';
-import '../../services/product_service.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/shopping_list_parser.dart';
 import '../../utils/user_error.dart';
@@ -51,7 +49,6 @@ class _QuickImportContent extends StatefulWidget {
 }
 
 class _QuickImportContentState extends State<_QuickImportContent> {
-  late final ProductService _productService;
   late final CollectionService _collectionService;
   late final IAuthService _authService;
   late final String? _userId;
@@ -77,7 +74,6 @@ class _QuickImportContentState extends State<_QuickImportContent> {
   @override
   void initState() {
     super.initState();
-    _productService = getIt<ProductService>();
     _collectionService = getIt<CollectionService>();
     _authService = getIt<IAuthService>();
     _userId = _authService.getUserId();
@@ -132,30 +128,17 @@ class _QuickImportContentState extends State<_QuickImportContent> {
   }
 
   Future<void> _importItems() async {
-    final userId = _userId;
     final targetId = _effectiveCollectionId;
     final items = _visibleItems;
-    if (userId == null || targetId == null || items.isEmpty || _isSaving) {
+    if (_userId == null || targetId == null || items.isEmpty || _isSaving) {
       return;
     }
 
     setState(() => _isSaving = true);
     try {
-      final createdIds = <String>[];
-      for (final item in items) {
-        final product = Product(
-          id: '',
-          name: item.name,
-          description: '',
-          userId: userId,
-          nonExpiringQuantity: item.quantity,
-          category: item.category,
-          registryType: 'current',
-        );
-        final saved = await _productService.addProduct(product);
-        createdIds.add(saved.id);
-      }
-      await _collectionService.addProductsToCollection(targetId, createdIds);
+      await _collectionService.addTextItems(targetId, [
+        for (final item in items) (name: item.name, quantity: item.quantity),
+      ]);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

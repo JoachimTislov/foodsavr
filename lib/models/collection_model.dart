@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../utils/collection_types.dart';
+import 'shopping_text_item.dart';
 
 part 'collection_model.freezed.dart';
 part 'collection_model.g.dart';
@@ -15,7 +16,11 @@ abstract class Collection with _$Collection {
     required String userId,
     String? description,
     @Default(CollectionType.inventory) CollectionType type,
+    @Default({}) Map<String, ShoppingTextItem> textItems,
   }) = _Collection;
+
+  /// Products and free-text items together.
+  int get itemCount => productIds.toSet().length + textItems.length;
 
   Map<String, dynamic> toFirestoreRest() {
     return {
