@@ -143,6 +143,13 @@
 		}
 	},
 	"collection": {
+		"removeItem": "Remove from list",
+		"itemRemoved": "{name} removed from the list",
+		"textItem": {
+			"hint": "Add item, e.g. 2x milk",
+			"add": "Add item",
+			"edit": "Edit item"
+		},
 		"saveError": "Could not save the collection. Try again.",
 		"deleteTitle": "Delete {name}?",
 		"deleteUnsharedProductsExplanation": "Deleting with items removes only products that appear in no other collection.",
@@ -205,6 +212,7 @@
 		"title": "What's new"
 	},
 	"common": {
+		"undo": "Undo",
 		"add": "Add",
 		"and": " and ",
 		"attemptOf": "Attempt {current} of {total}",
@@ -535,6 +543,18 @@
 		"transfer_items": "Transfer {count} items"
 	},
 	"receipt": {
+		"photo": {
+			"hint": "Photograph the whole receipt, flat and well lit. The photo is read on your device.",
+			"take": "Take photo",
+			"retake": "Take a new photo",
+			"choose": "Choose a picture",
+			"reading": "Reading the receipt. The first time also downloads the reader.",
+			"check": "Check the items before adding them",
+			"totals": "Items listed: {items}. Receipt total: {total}.",
+			"removeItem": "Leave out this item",
+			"noItems": "No items were found. Try a sharper photo of the whole receipt.",
+			"failed": "The receipt could not be read. Check your connection and try again."
+		},
 		"scanTitle": "Scan Receipt",
 		"scanShort": "Scan Receipt",
 		"scanHint": "Hold the receipt steady inside the frame",

@@ -2,9 +2,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../constants/adaptive_layout.dart';
 import '../../constants/collection_config.dart';
 import '../../constants/material3_config.dart';
 import '../../models/collection_model.dart';
+import '../../utils/collection_types.dart';
 
 /// Header widget for collection detail view. The title is edited in place:
 /// tapping it opens a text field that saves on Enter or blur and cancels on
@@ -18,8 +20,10 @@ class CollectionHeader extends StatefulWidget {
 
   /// Opens the title in edit mode, with its text selected.
   final bool startEditing;
-  final VoidCallback? onAdd;
   final VoidCallback? onDelete;
+
+  /// Shows a back button, for a pushed page without breadcrumbs.
+  final VoidCallback? onBack;
 
   const CollectionHeader({
     super.key,
@@ -27,8 +31,8 @@ class CollectionHeader extends StatefulWidget {
     required this.productCount,
     this.onRename,
     this.startEditing = false,
-    this.onAdd,
     this.onDelete,
+    this.onBack,
   });
 
   @override
@@ -129,10 +133,20 @@ class _CollectionHeaderState extends State<CollectionHeader> {
             ),
           );
 
+    // Without breadcrumbs, the header names the section the user is in.
+    final sectionLabel = WindowSize.of(context).isCompact
+        ? switch (widget.collection.type) {
+            CollectionType.inventory => 'dashboard.myInventory'.tr(),
+            CollectionType.shoppingList => 'dashboard.shoppingList'.tr(),
+          }
+        : null;
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.only(
-        left: Material3Config.spacing16,
+        left: widget.onBack == null
+            ? Material3Config.spacing16
+            : Material3Config.spacing4,
         top: MediaQuery.of(context).padding.top + Material3Config.spacing12,
         right: Material3Config.spacing8,
         bottom: Material3Config.spacing16,
@@ -147,8 +161,29 @@ class _CollectionHeaderState extends State<CollectionHeader> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (sectionLabel != null)
+            Padding(
+              padding: EdgeInsets.only(
+                left: widget.onBack == null ? 0 : kMinInteractiveDimension,
+              ),
+              child: Text(
+                sectionLabel,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colorScheme.onPrimaryContainer,
+                ),
+              ),
+            ),
           Row(
             children: [
+              if (widget.onBack != null)
+                IconButton(
+                  icon: Icon(
+                    Icons.arrow_back,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: widget.onBack,
+                ),
               Expanded(
                 child: Row(
                   children: [
@@ -175,15 +210,6 @@ class _CollectionHeaderState extends State<CollectionHeader> {
                         ),
                       ),
                     ),
-                    if (widget.onAdd != null)
-                      IconButton(
-                        icon: Icon(
-                          Icons.add,
-                          color: colorScheme.onPrimaryContainer,
-                        ),
-                        tooltip: 'product.add'.tr(),
-                        onPressed: widget.onAdd,
-                      ),
                   ],
                 ),
               ),

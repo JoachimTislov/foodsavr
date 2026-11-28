@@ -16,8 +16,10 @@ class ShoppingListItemCard extends StatelessWidget {
   final VoidCallback onDecrease;
   final VoidCallback onTap;
   final Future<void> Function() onEdit;
-  final Future<void> Function() onMove;
-  final Future<void> Function() onDuplicate;
+
+  /// Null hides the action, as for a free-text item.
+  final Future<void> Function()? onMove;
+  final Future<void> Function()? onDuplicate;
   final Future<void> Function() onDelete;
 
   const ShoppingListItemCard({
@@ -30,8 +32,8 @@ class ShoppingListItemCard extends StatelessWidget {
     required this.onDecrease,
     required this.onTap,
     required this.onEdit,
-    required this.onMove,
-    required this.onDuplicate,
+    this.onMove,
+    this.onDuplicate,
     required this.onDelete,
   });
 
@@ -85,14 +87,27 @@ class ShoppingListItemCard extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Decreasing to zero removes the item.
                   IconButton(
-                    icon: const Icon(Icons.remove),
-                    onPressed: busy || product.quantity == 0
-                        ? null
-                        : onDecrease,
+                    icon: Icon(
+                      product.quantity <= 1
+                          ? Icons.delete_outline
+                          : Icons.remove,
+                    ),
+                    tooltip: product.quantity <= 1
+                        ? 'collection.removeItem'.tr()
+                        : null,
+                    onPressed: busy ? null : onDecrease,
                     visualDensity: VisualDensity.compact,
                   ),
-                  Text('${product.quantity}'),
+                  // A fixed minimum keeps the buttons still while counting.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 24),
+                    child: Text(
+                      '${product.quantity}',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.add),
                     onPressed: busy ? null : onIncrease,
@@ -104,8 +119,8 @@ class ShoppingListItemCard extends StatelessWidget {
                 enabled: !busy,
                 onSelected: (value) => _run(context, switch (value) {
                   'edit' => onEdit,
-                  'move' => onMove,
-                  'duplicate' => onDuplicate,
+                  'move' => onMove!,
+                  'duplicate' => onDuplicate!,
                   _ => onDelete,
                 }),
                 itemBuilder: (context) => [
@@ -113,14 +128,16 @@ class ShoppingListItemCard extends StatelessWidget {
                     value: 'edit',
                     child: Text('product.edit'.tr()),
                   ),
-                  PopupMenuItem(
-                    value: 'move',
-                    child: Text('collection.move'.tr()),
-                  ),
-                  PopupMenuItem(
-                    value: 'duplicate',
-                    child: Text('collection.duplicate'.tr()),
-                  ),
+                  if (onMove != null)
+                    PopupMenuItem(
+                      value: 'move',
+                      child: Text('collection.move'.tr()),
+                    ),
+                  if (onDuplicate != null)
+                    PopupMenuItem(
+                      value: 'duplicate',
+                      child: Text('collection.duplicate'.tr()),
+                    ),
                   PopupMenuItem(
                     value: 'delete',
                     child: Text('common.delete'.tr()),
@@ -166,22 +183,24 @@ class ShoppingListItemCard extends StatelessWidget {
                 _run(context, onEdit);
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.drive_file_move_outlined),
-              title: Text('collection.move'.tr()),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _run(context, onMove);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.copy_outlined),
-              title: Text('collection.duplicate'.tr()),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _run(context, onDuplicate);
-              },
-            ),
+            if (onMove case final move?)
+              ListTile(
+                leading: const Icon(Icons.drive_file_move_outlined),
+                title: Text('collection.move'.tr()),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _run(context, move);
+                },
+              ),
+            if (onDuplicate case final duplicate?)
+              ListTile(
+                leading: const Icon(Icons.copy_outlined),
+                title: Text('collection.duplicate'.tr()),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _run(context, duplicate);
+                },
+              ),
             ListTile(
               leading: const Icon(Icons.delete_outline),
               title: Text('common.delete'.tr()),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/data_export_service.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -105,6 +106,32 @@ void main() {
         return true;
       },
       clock: () => DateTime.utc(2026, 11, 28, 12),
+    );
+  });
+
+  test('exports free-text items in the order they were added', () async {
+    when(() => collections.getCollectionsForUser(_userId)).thenAnswer(
+      (_) async => [
+        _empty.copyWith(
+          type: CollectionType.shoppingList,
+          textItems: const {
+            'text_2': ShoppingTextItem(name: 'Ice', quantity: 2),
+            'text_1': ShoppingTextItem(name: 'Candles'),
+          },
+        ),
+      ],
+    );
+
+    final file = await service.build(
+      userId: _userId,
+      selection: const ExportSelection(collectionIds: {'empty'}),
+    );
+
+    expect(
+      file.content,
+      '\uFEFF$_header'
+      'shopping_list,Bod,shoppingList,Candles,,,1,,\r\n'
+      'shopping_list,Bod,shoppingList,Ice,,,2,,\r\n',
     );
   });
 

@@ -11,6 +11,17 @@
     "productIds": { "type": "array", "items": { "type": "string" } },
     "description": { "type": ["string", "null"], "default": null },
     "type": { "type": "string", "enum": ["inventory", "shoppingList"], "default": "inventory", "description": "CollectionType" },
+    "textItems": {
+      "type": "object",
+      "default": {},
+      "description": "Free-text shopping-list entries without a product, keyed by item ID (prefix text_)",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string" }, "quantity": { "type": "integer", "minimum": 1, "default": 1 } },
+        "additionalProperties": false
+      }
+    },
     "userId": { "type": "string" }
   },
   "additionalProperties": false

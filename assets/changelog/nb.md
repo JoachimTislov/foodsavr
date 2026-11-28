@@ -1,3 +1,12 @@
+## 2026-11-29
+- Nå kan du skanne kvitteringer i nettappen: ta et bilde, sjekk varene og legg dem til.
+- Teller du ned en vare på handlelisten til null, fjernes den, og du kan angre.
+- Legg til-knappen på sidene for lager og handlelister er tilbake nede til høyre.
+- Innsikt på oversikten tar mindre plass.
+- Rettet: siden hopper ikke lenger mens en endring lagres.
+- Skriv hva som helst på en handleliste som fritekst, uten å opprette et produkt. Hurtigimport gjør det samme.
+- Rettet: når du åpner en liste fra oversikten, velges riktig fane, og listesider på mobil har tilbakeknapp og seksjonsnavn.
+
 ## 2026-11-28
 - FoodSavr heter nå LettMat, med ny logo, lasteskjerm og velkomstside.
 - Du kan prøve appen som gjest fra velkomstsiden.
