@@ -1,6 +1,6 @@
 ## 2026-11-28
 - FoodSavr heter nå LettMat, med ny logo, lasteskjerm og velkomstside.
-- Du kan prøve appen som gjest.
+- Du kan prøve appen som gjest fra velkomstsiden.
 - Oversikten er nå startskjermen, med snarveier til vanlige oppgaver.
 - Handlelister har fått butikkvisning, kjøpshistorikk og hurtigvalg for varer.
 - Legg til produkter ved å skanne strekkoden eller utløpsdatoen først.
@@ -12,6 +12,16 @@
 - Personvernerklæringen, vilkårene og sletting av konto åpnes i egne vinduer.
 - Du kan lukke bannere, også det for å installere appen.
 - Rettet: du kan gi kameratilgang på nytt etter avslag, og avbryte et innloggingsvindu som henger.
+- Oversikten viser produktene dine, utløpsdatoer, handlelister og kvitteringer.
+- Registrer flere utløpsdatoer i én omgang, eller legg til en fra et produkt.
+- Se en liste over de registrerte kvitteringene dine.
+- Dine egne produkter er nå skilt fra produktregisteret.
+- Nye beholdninger og handlelister opprettes med en gang. Klikk på et navn for å endre det.
+- Profil og innstillinger er nå delt. Utlogging og tilkoblede innloggingskontoer ligger i profilen.
+- På brede skjermer erstatter en sti øverst tilbakeknappene.
+- Skann strekkoder i nettappen, med hjelp hvis kameratilgang er blokkert.
+- Installasjonsveiledningen er nå tilpasset nettleseren din, også Firefox.
+- Denne listen viser hva som er nytt. Du finner den i innstillingene.
 
 ## 2026-11-26
 - Endringer du gjør uten nett lagres og synkroniseres når du er tilkoblet igjen. Nettverksfeil forklares tydeligere.
