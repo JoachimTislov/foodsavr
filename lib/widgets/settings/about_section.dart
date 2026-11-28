@@ -8,7 +8,7 @@ import '../common/pwa_install_banner.dart';
 import 'settings_section.dart';
 import 'settings_tile.dart';
 
-/// App installation, legal documents and the app version.
+/// App installation, legal documents, the changelog and the app version.
 class AboutSection extends StatelessWidget {
   final PwaInstallController? pwaInstallController;
   final String? version;
@@ -49,6 +49,11 @@ class AboutSection extends StatelessWidget {
               icon: Icons.privacy_tip_outlined,
               title: 'settings.privacy_policy'.tr(),
               onTap: () => context.push(PublicRoutes.privacy),
+            ),
+            SettingsTile(
+              icon: Icons.new_releases_outlined,
+              title: 'changelog.title'.tr(),
+              onTap: () => context.push(PublicRoutes.changelog),
             ),
             SettingsTile(
               icon: Icons.info_outline,
