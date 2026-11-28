@@ -1,5 +1,6 @@
 reviews:
   path_filters:
     - "!research/**"
+    - "!stitch/**"
   auto_review:
     drafts: true
