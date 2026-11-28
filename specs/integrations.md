@@ -7,7 +7,7 @@ Research catalog of candidate integrations (non-authoritative, one file per serv
 ## Built (absorbed from code @ 103a70f)
 
 - **Rema** — implemented client: `lib/features/third_party_integration/clients/rema_client.dart` over `base_client.dart`.
-- **Receipts** — `receipt_recognition` ingestion service (#184).
+- **Receipts** — `receipt_recognition` ingestion service (#184). Native apps scan the live camera with ML Kit. Browsers read a photo on the device with a pinned tesseract.js loaded from jsDelivr (`web/receipt_ocr.js`), feed the same parser, and have the user check the items before adding them.
 - **Barcodes** — ML Kit scanning with Open Food Facts enrichment.
 - **Expiry** — OCR scanning service.
 

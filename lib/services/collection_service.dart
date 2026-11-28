@@ -7,6 +7,7 @@ import 'package:foodsavr/validation/validation_error.dart';
 
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../models/shopping_text_item.dart';
 import '../interfaces/i_collection_repository.dart';
 import '../utils/collection_types.dart';
 
@@ -247,7 +248,10 @@ class CollectionService {
     List<Collection> collections,
   ) async {
     if (collections.every((collection) => collection.productIds.isEmpty)) {
-      return {for (final collection in collections) collection.id: 0};
+      return {
+        for (final collection in collections)
+          collection.id: collection.itemCount,
+      };
     }
     final (:products, :authoritative) = await _collectionRepository
         .getMemberProducts(userId);
@@ -259,7 +263,9 @@ class CollectionService {
     }
     return {
       for (final collection in collections)
-        collection.id: collection.productIds.toSet().intersection(ids).length,
+        collection.id:
+            collection.productIds.toSet().intersection(ids).length +
+            collection.textItems.length,
     };
   }
 
@@ -375,6 +381,83 @@ class CollectionService {
       _logger.i('Successfully moved product');
     } catch (e) {
       _logger.e('Error moving product: $e');
+      rethrow;
+    }
+  }
+
+  /// Longest stored free-text item name.
+  static const maxTextItemLength = 200;
+
+  /// Adds free-text [items] to a shopping list without creating products.
+  /// Blank names are skipped.
+  Future<void> addTextItems(
+    String collectionId,
+    Iterable<({String name, int quantity})> items,
+  ) async {
+    // Time-based IDs keep the items in the order they were added.
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    var index = 0;
+    final added = <String, ShoppingTextItem>{
+      for (final item in items)
+        if (item.name.trim().isNotEmpty)
+          '${ShoppingTextItem.idPrefix}${stamp}_'
+              '${'${index++}'.padLeft(4, '0')}': _textItem(
+            item.name,
+            item.quantity,
+          ),
+    };
+    _logger.i('Adding ${added.length} text items to $collectionId');
+    try {
+      await _collectionRepository.setTextItems(collectionId, added);
+    } catch (e) {
+      _logger.e('Error adding text items: ${e.runtimeType}');
+      rethrow;
+    }
+  }
+
+  /// Saves a changed free-text item; a blank name is rejected.
+  Future<void> updateTextItem(
+    String collectionId,
+    String itemId,
+    ShoppingTextItem item,
+  ) async {
+    if (item.name.trim().isEmpty) {
+      throw ArgumentError.value(item.name, 'name', 'Must not be blank');
+    }
+    try {
+      await _collectionRepository.setTextItems(collectionId, {
+        itemId: _textItem(item.name, item.quantity),
+      });
+    } catch (e) {
+      _logger.e('Error updating text item: ${e.runtimeType}');
+      rethrow;
+    }
+  }
+
+  ShoppingTextItem _textItem(String name, int quantity) {
+    final trimmed = name.trim();
+    return ShoppingTextItem(
+      name: trimmed.length > maxTextItemLength
+          ? trimmed.substring(0, maxTextItemLength)
+          : trimmed,
+      quantity: quantity < 1 ? 1 : quantity,
+    );
+  }
+
+  /// [onRejected] reports a queued removal the server rejects later.
+  Future<void> removeTextItem(
+    String collectionId,
+    String itemId, {
+    void Function()? onRejected,
+  }) async {
+    try {
+      await _collectionRepository.removeTextItem(
+        collectionId,
+        itemId,
+        onRejected: onRejected,
+      );
+    } catch (e) {
+      _logger.e('Error removing text item: ${e.runtimeType}');
       rethrow;
     }
   }

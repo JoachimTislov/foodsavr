@@ -43,8 +43,13 @@ class BarcodeScannerService {
     return hasTextScanner();
   }
 
-  /// Whether text recognition (expiry dates, receipts) can use the camera.
-  /// Native only: ML Kit text recognition does not run in browsers.
+  /// Whether receipts can be scanned: from a photo in browsers, whose screen
+  /// explains a disabled camera setting, and live in the native apps.
+  static Future<bool> canScanReceipts() async =>
+      supportsWebScanning || await hasTextScanner();
+
+  /// Whether live text recognition can use the camera. Native only: ML Kit
+  /// text recognition does not run in browsers.
   static Future<bool> hasTextScanner() async {
     if (!supportsCameraScanning || !await _cameraAllowed()) return false;
     return _hasHardware ??= _detectHardware();

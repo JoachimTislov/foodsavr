@@ -129,7 +129,7 @@ class DashboardController extends ChangeNotifier {
       shoppingListCount: _shoppingLists.length,
       shoppingListItemCount: [
         for (final list in _shoppingLists)
-          _productCounts[list.id] ?? list.productIds.length,
+          _productCounts[list.id] ?? list.itemCount,
       ].fold(0, (sum, count) => sum + count),
       receiptCount: receipts.length,
       recentReceiptItemCount: [

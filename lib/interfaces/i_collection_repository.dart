@@ -1,5 +1,6 @@
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../models/shopping_text_item.dart';
 import 'i_repository.dart';
 
 /// Abstract interface for collection data access operations.
@@ -55,4 +56,20 @@ abstract class ICollectionRepository extends IRepository<Collection, String> {
     void Function()? onRejected,
   });
   Future<void> addCollectionsInBatch(List<Collection> collections);
+
+  /// Adds or replaces the free-text [items], keyed by item ID.
+  /// [onRejected] reports a queued write the server rejects later.
+  Future<void> setTextItems(
+    String collectionId,
+    Map<String, ShoppingTextItem> items, {
+    void Function()? onRejected,
+  });
+
+  /// Removes the free-text item [itemId].
+  /// [onRejected] reports a queued removal the server rejects later.
+  Future<void> removeTextItem(
+    String collectionId,
+    String itemId, {
+    void Function()? onRejected,
+  });
 }

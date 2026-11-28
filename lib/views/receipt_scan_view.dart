@@ -16,8 +16,10 @@ import '../services/barcode_scanner_service.dart';
 import '../services/camera_permission_service.dart';
 import '../services/collection_service.dart';
 import '../services/receipt_ingestion_service.dart';
+import '../services/receipt_ocr/receipt_photo_reader.dart';
 import '../utils/collection_types.dart';
 import '../widgets/product/camera_blocked_view.dart';
+import '../widgets/receipt/receipt_photo_scan.dart';
 import 'product_form_view.dart';
 
 /// Camera view that scans a supermarket receipt, then ingests the
@@ -28,9 +30,13 @@ class ReceiptScanView extends StatefulWidget {
     required this.userId,
     this.collectionId,
     this.onIngested,
+    this.photoReader,
   });
 
   final String userId;
+
+  /// Replaces the platform's photo reader in tests.
+  final ReceiptPhotoReader? photoReader;
 
   /// Receives the products a scanned receipt added, also after the view closed.
   final ValueChanged<List<Product>>? onIngested;
@@ -46,6 +52,11 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
     with WidgetsBindingObserver {
   late final CameraPermissionService _access =
       CameraPermissionService.resolve();
+  late final ReceiptPhotoReader _photoReader =
+      widget.photoReader ?? ReceiptPhotoReader();
+
+  /// Browsers read a photo instead of the live camera feed.
+  bool get _usesPhotos => _photoReader.isSupported;
   CameraController? _cameraController;
   ReceiptRecognizer? _recognizer;
   RecognizedScanProgress? _progress;
@@ -66,6 +77,16 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
     WidgetsBinding.instance.addObserver(this);
     _startCamera();
     _loadInventories();
+  }
+
+  /// The photo screen needs only the user's camera setting.
+  Future<void> _checkCameraSetting() async {
+    final enabled = await _access.isEnabled();
+    if (mounted) {
+      setState(
+        () => _failure = enabled ? null : CameraAccessStatus.disabledInSettings,
+      );
+    }
   }
 
   Future<void> _loadInventories() async {
@@ -145,6 +166,14 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
           ),
         ),
       );
+    } else if (_usesPhotos) {
+      body = ReceiptPhotoScan(
+        reader: _photoReader,
+        saving: _isIngesting,
+        targetPicker: _inventories.isEmpty ? null : _targetPicker(context),
+        onAdd: (receipt, excluded) => _ingest(receipt, excluded: excluded),
+        onAddManually: _addManually,
+      );
     } else if (_cameraController != null) {
       final matchPercentage = _progress?.validationResult.matchPercentage ?? 0;
       final mergedReceipt = _progress?.mergedReceipt;
@@ -160,29 +189,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
               top: 16,
               left: 24,
               right: 24,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  underline: const SizedBox.shrink(),
-                  hint: Text('receipt.targetInventory'.tr()),
-                  value: _targetId,
-                  items: [
-                    for (final inventory in _inventories)
-                      DropdownMenuItem(
-                        value: inventory.id,
-                        child: Text(inventory.name),
-                      ),
-                  ],
-                  onChanged: _isIngesting
-                      ? null
-                      : (id) => setState(() => _targetId = id),
-                ),
-              ),
+              child: _targetPicker(context),
             ),
           Positioned(
             bottom: 160,
@@ -244,7 +251,29 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
     );
   }
 
-  Future<void> _ingest(RecognizedReceipt receipt) async {
+  Widget _targetPicker(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: DropdownButton<String>(
+      isExpanded: true,
+      underline: const SizedBox.shrink(),
+      hint: Text('receipt.targetInventory'.tr()),
+      value: _targetId,
+      items: [
+        for (final inventory in _inventories)
+          DropdownMenuItem(value: inventory.id, child: Text(inventory.name)),
+      ],
+      onChanged: _isIngesting ? null : (id) => setState(() => _targetId = id),
+    ),
+  );
+
+  Future<void> _ingest(
+    RecognizedReceipt receipt, {
+    Set<RecognizedPosition> excluded = const {},
+  }) async {
     setState(() => _isIngesting = true);
     final ingestion = getIt<ReceiptIngestionService>();
     final messenger = ScaffoldMessenger.of(context);
@@ -254,6 +283,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
         receipt,
         widget.userId,
         collectionId: _targetId,
+        excluded: excluded,
       );
       if (!result.alreadyAdded &&
           result.savedProducts.isEmpty &&
@@ -295,6 +325,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
   }
 
   Future<void> _retry() async {
+    if (_usesPhotos) return _checkCameraSetting();
     BarcodeScannerService.refreshCameraDetection();
     if (BarcodeScannerService.supportsCameraScanning) return _startCamera();
     final blocker = await _access.scanBlocker(ask: true);
@@ -331,6 +362,10 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
   }
 
   Future<void> _startCamera() async {
+    if (_usesPhotos) {
+      setState(() => _errorMessage = null);
+      return _checkCameraSetting();
+    }
     await _tearDownCamera();
     if (!mounted) return;
     final revision = _revision;

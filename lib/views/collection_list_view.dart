@@ -5,6 +5,7 @@ import '../controllers/collection_list_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../models/collection_model.dart';
 import '../service_locator.dart';
+import '../routes/collection_navigation.dart';
 import '../routes/page_trail.dart';
 import '../services/collection_service.dart';
 import '../utils/collection_create_flow.dart';
@@ -19,7 +20,11 @@ import 'collection_detail_view.dart';
 
 class CollectionListView extends StatefulWidget {
   final CollectionType? typeFilter;
-  const CollectionListView({super.key, this.typeFilter});
+
+  /// A collection to open as soon as the list is shown.
+  final CollectionOpenRequest? openRequest;
+
+  const CollectionListView({super.key, this.typeFilter, this.openRequest});
 
   @override
   State<CollectionListView> createState() => _CollectionListViewState();
@@ -29,6 +34,7 @@ class _CollectionListViewState extends State<CollectionListView> {
   late final CollectionService _collectionService;
   late final CollectionListController _controller;
   Collection? _selected;
+  String? _editTitleId;
   Map<String, int> _productCounts = {};
   int _fetchGeneration = 0;
 
@@ -37,6 +43,28 @@ class _CollectionListViewState extends State<CollectionListView> {
     super.initState();
     _collectionService = getIt<CollectionService>();
     _controller = CollectionListController();
+    final request = widget.openRequest;
+    if (request != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openRequested(request);
+      });
+    }
+  }
+
+  Future<void> _openRequested(CollectionOpenRequest request) async {
+    if (MasterDetailLayout.isSplit(context)) {
+      setState(() {
+        _selected = request.collection;
+        if (request.startEditingTitle) _editTitleId = request.collection.id;
+      });
+      return;
+    }
+    await CollectionNavigation.open(
+      context,
+      request.collection,
+      startEditingTitle: request.startEditingTitle,
+    );
+    if (mounted) await _refreshAfterChange();
   }
 
   @override
@@ -87,6 +115,21 @@ class _CollectionListViewState extends State<CollectionListView> {
       onRefresh: _fetchCollections,
       fetchOnInit: true,
       isBodyScrollable: true,
+      floatingActionButton: ListenableBuilder(
+        listenable: _controller,
+        // The kickstart offers the first one.
+        builder: (context, _) => _controller.collections.isEmpty
+            ? const SizedBox.shrink()
+            : FloatingActionButton(
+                heroTag:
+                    'collection_list_fab_${widget.typeFilter?.name ?? 'all'}',
+                tooltip: widget.typeFilter == CollectionType.shoppingList
+                    ? 'collection.add_shopping_list'.tr()
+                    : 'collection.add_inventory'.tr(),
+                onPressed: _createCollection,
+                child: const Icon(Icons.add),
+              ),
+      ),
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) => CustomScrollView(
@@ -121,16 +164,6 @@ class _CollectionListViewState extends State<CollectionListView> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: Material3Config.spacing4),
-                    if (_controller.collections.isNotEmpty)
-                      IconButton.filledTonal(
-                        icon: const Icon(Icons.add),
-                        tooltip:
-                            widget.typeFilter == CollectionType.shoppingList
-                            ? 'collection.add_shopping_list'.tr()
-                            : 'collection.add_inventory'.tr(),
-                        onPressed: _createCollection,
-                      ),
                   ],
                 ),
               ),
@@ -155,7 +188,10 @@ class _CollectionListViewState extends State<CollectionListView> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.only(top: 12, bottom: 20),
+                padding: const EdgeInsets.only(
+                  top: 12,
+                  bottom: Material3Config.fabClearance,
+                ),
                 sliver: SliverList.builder(
                   itemCount: _controller.collections.length,
                   itemBuilder: (context, index) {
@@ -183,6 +219,7 @@ class _CollectionListViewState extends State<CollectionListView> {
             : CollectionDetailView(
                 key: ValueKey(selected.id),
                 collection: selected,
+                startEditingTitle: selected.id == _editTitleId,
                 onChanged: _onSelectedChanged,
               ),
       ),
@@ -204,7 +241,10 @@ class _CollectionListViewState extends State<CollectionListView> {
 
   Future<void> _navigateToCollectionDetail(Collection collection) async {
     if (MasterDetailLayout.isSplit(context)) {
-      setState(() => _selected = collection);
+      setState(() {
+        _selected = collection;
+        _editTitleId = null;
+      });
       return;
     }
     await PageTrail.push<bool>(

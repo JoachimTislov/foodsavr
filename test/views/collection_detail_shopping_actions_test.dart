@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -247,7 +248,9 @@ void main() {
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).onChanged, isNull);
     expect(
       tester
-          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.remove))
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.delete_outline).last,
+          )
           .onPressed,
       isNull,
     );
@@ -379,4 +382,120 @@ void main() {
       );
     });
   }
+
+  testWidgets('a checked free-text item is removed and can be re-added', (
+    tester,
+  ) async {
+    var textItems = {
+      'text_1': const ShoppingTextItem(name: 'Birthday candles'),
+    };
+    members = [];
+    when(() => collections.loadContents(any())).thenAnswer(
+      (_) async => (
+        shoppingList.copyWith(productIds: [], textItems: textItems),
+        <Product>[],
+      ),
+    );
+    when(
+      () => collections.removeTextItem(
+        'shop-1',
+        'text_1',
+        onRejected: any(named: 'onRejected'),
+      ),
+    ).thenAnswer((_) async => textItems = {});
+    when(
+      () => collections.addTextItems('shop-1', any()),
+    ).thenAnswer((_) async {});
+    await pumpList(tester);
+
+    // A free-text item has no product to move or duplicate.
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    expect(find.text('Move'), findsNothing);
+    expect(find.text('Duplicate'), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Checkbox), findsNothing);
+    expect(await history.load(userId), hasLength(1));
+
+    await tester.tap(find.text('Re-add'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => collections.addTextItems('shop-1', [
+        (name: 'Birthday candles', quantity: 1),
+      ]),
+    ).called(1);
+    expect(repository.added, isEmpty);
+  });
+
+  testWidgets('counting down to zero removes the item and can be undone', (
+    tester,
+  ) async {
+    when(
+      () => collections.addProductToCollection('shop-1', 'milk'),
+    ).thenAnswer((_) async => members = ['milk']);
+    await pumpList(tester);
+
+    await tester.tap(find.byTooltip('Remove from list'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Checkbox), findsNothing);
+    // It was not bought, and the product itself is kept.
+    expect(await history.load(userId), isEmpty);
+    expect(repository.products.single.quantity, 1);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Checkbox), findsOneWidget);
+  });
+
+  testWidgets('typing in the add field saves free-text items', (tester) async {
+    when(
+      () => collections.addTextItems('shop-1', any()),
+    ).thenAnswer((_) async {});
+    await pumpList(tester);
+    final field = find.widgetWithText(TextField, 'Add item, e.g. 2x milk');
+
+    await tester.enterText(field, '2x Candles');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    verify(
+      () =>
+          collections.addTextItems('shop-1', [(name: 'Candles', quantity: 2)]),
+    ).called(1);
+    expect(find.text('2x Candles'), findsNothing);
+    expect(repository.added, isEmpty);
+  });
+
+  testWidgets('a pushed list on a phone has a back button and section name', (
+    tester,
+  ) async {
+    await pumpList(tester);
+    // The only route of the app has nothing to go back to.
+    expect(find.byTooltip('Back'), findsNothing);
+    tester.view.physicalSize = const Size(390, 900);
+    unawaited(
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  const CollectionDetailView(collection: shoppingList),
+            ),
+          ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Shopping List'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Back'), findsNothing);
+  });
 }

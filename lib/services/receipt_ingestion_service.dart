@@ -65,11 +65,13 @@ class ReceiptIngestionService {
   /// Adds every recognized line item into [collectionId], or the user's
   /// default inventory when null, and reports saved and failed items.
   /// A receipt already ingested by [userId] adds nothing and reports
-  /// [ReceiptIngestionResult.alreadyAdded].
+  /// [ReceiptIngestionResult.alreadyAdded]. [excluded] items are skipped;
+  /// the receipt is still identified by everything on it.
   Future<ReceiptIngestionResult> ingestReceiptDetailed(
     RecognizedReceipt receipt,
     String userId, {
     String? collectionId,
+    Set<RecognizedPosition> excluded = const {},
   }) async {
     final receiptId = ReceiptRecord.idFor(receipt);
     if (await _alreadyAdded(userId, receiptId)) {
@@ -88,6 +90,7 @@ class ReceiptIngestionService {
     final saved = <Product>[];
     var failed = 0;
     for (final position in receipt.positions) {
+      if (excluded.contains(position)) continue;
       final name = position.product.formattedValue.trim();
       if (name.isEmpty) continue;
       final product = _productFor(position, name, userId, now);

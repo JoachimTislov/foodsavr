@@ -6,6 +6,7 @@ import 'package:injectable/injectable.dart';
 
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../models/shopping_text_item.dart';
 import '../interfaces/i_collection_repository.dart';
 import '../services/sync_status.dart';
 
@@ -233,7 +234,7 @@ class CollectionRepository implements ICollectionRepository {
   }) async {
     final docRef = _firestore.collection(_collectionName).doc(collection.id);
     if (metadataOnly) {
-      await docRef.update(collection.toJson()..remove('productIds'));
+      await docRef.update(_withoutTextItems(collection)..remove('productIds'));
       return;
     }
     await _writeMembership((
@@ -256,9 +257,44 @@ class CollectionRepository implements ICollectionRepository {
       if (error != null) return error;
       await afterMembershipRead?.call();
       checkDeadline();
-      transaction.update(docRef, collection.toJson());
+      transaction.update(docRef, _withoutTextItems(collection));
       return null;
     });
+  }
+
+  /// A full update must not overwrite items added since [collection] was read.
+  Map<String, dynamic> _withoutTextItems(Collection collection) =>
+      collection.toJson()..remove('textItems');
+
+  @override
+  Future<void> setTextItems(
+    String collectionId,
+    Map<String, ShoppingTextItem> items, {
+    void Function()? onRejected,
+  }) async {
+    if (items.isEmpty) return;
+    final docRef = _firestore.collection(_collectionName).doc(collectionId);
+    final changes = <String, Object>{
+      for (final MapEntry(:key, :value) in items.entries)
+        'textItems.$key': value.toJson(),
+    };
+    await _queueMembership(
+      () => docRef.update(changes),
+      onRejected: onRejected,
+    );
+  }
+
+  @override
+  Future<void> removeTextItem(
+    String collectionId,
+    String itemId, {
+    void Function()? onRejected,
+  }) async {
+    final docRef = _firestore.collection(_collectionName).doc(collectionId);
+    await _queueMembership(
+      () => docRef.update({'textItems.$itemId': FieldValue.delete()}),
+      onRejected: onRejected,
+    );
   }
 
   @override

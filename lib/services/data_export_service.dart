@@ -5,6 +5,7 @@ import 'package:injectable/injectable.dart';
 
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../models/shopping_text_item.dart';
 import '../utils/collection_types.dart';
 import 'collection_service.dart';
 import 'data_export_service_stub.dart'
@@ -177,7 +178,7 @@ class DataExportService {
       csvColumns,
       for (final (:collection, :products) in members) ...[
         // An empty collection keeps one row, so it is not lost.
-        if (products.isEmpty)
+        if (products.isEmpty && collection.textItems.isEmpty)
           [
             _section(collection.type),
             collection.name,
@@ -191,6 +192,18 @@ class DataExportService {
             collection.type.name,
             product,
           ),
+        for (final item in _textItems(collection))
+          [
+            _section(collection.type),
+            collection.name,
+            collection.type.name,
+            item.name,
+            '',
+            '',
+            '${item.quantity}',
+            '',
+            '',
+          ],
       ],
       for (final product in current)
         ..._productRows('products', '', 'products', product),
@@ -225,6 +238,12 @@ class DataExportService {
         row(product.nonExpiringQuantity, ''),
     ];
   }
+
+  /// Free-text items in the order they were added.
+  static List<ShoppingTextItem> _textItems(Collection collection) => [
+    for (final id in collection.textItems.keys.toList()..sort())
+      collection.textItems[id]!,
+  ];
 
   static String _section(CollectionType type) => switch (type) {
     CollectionType.inventory => 'inventory',
@@ -270,6 +289,9 @@ class DataExportService {
             'type': collection.type.name,
             'description': collection.description,
             'products': products.map(product).toList(),
+            'textItems': [
+              for (final item in _textItems(collection)) item.toJson(),
+            ],
           },
       ],
       if (current != null) 'products': current.map(product).toList(),

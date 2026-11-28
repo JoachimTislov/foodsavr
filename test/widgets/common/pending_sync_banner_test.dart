@@ -40,7 +40,11 @@ void main() {
             supportedLocales: context.supportedLocales,
             locale: context.locale,
             home: Scaffold(
-              body: PendingSyncBanner(syncStatus: sync, lookupQueue: queue),
+              body: PendingSyncBanner(
+                syncStatus: sync,
+                lookupQueue: queue,
+                delay: Duration.zero,
+              ),
             ),
           ),
         ),
@@ -92,7 +96,11 @@ void main() {
               supportedLocales: context.supportedLocales,
               locale: context.locale,
               home: Scaffold(
-                body: PendingSyncBanner(syncStatus: sync, lookupQueue: queue),
+                body: PendingSyncBanner(
+                  syncStatus: sync,
+                  lookupQueue: queue,
+                  delay: Duration.zero,
+                ),
               ),
             ),
           ),
@@ -151,4 +159,38 @@ void main() {
       expect(find.byIcon(Icons.cloud_sync_outlined), findsNothing);
     },
   );
+
+  testWidgets('a quickly confirmed write never shows the banner', (
+    tester,
+  ) async {
+    final sync = SyncStatus.withTimeout(
+      Logger(level: Level.off),
+      Duration.zero,
+    );
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        path: 'assets/translations',
+        assetLoader: loader,
+        child: MaterialApp(
+          home: Scaffold(
+            body: PendingSyncBanner(
+              syncStatus: sync,
+              lookupQueue: BarcodeLookupQueue.memory(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final ack = Completer<void>();
+    final write = sync.queue(() => ack.future);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byIcon(Icons.cloud_sync_outlined), findsNothing);
+
+    ack.complete();
+    await write;
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byIcon(Icons.cloud_sync_outlined), findsNothing);
+  });
 }
