@@ -1,0 +1,1 @@
+{"commits": ["b2d80f4c75ef5e0082dc5d5b148f2c86b873d918"], "event": "rebased PR #560 onto develop after #558, resolved conflicts, bumped to 1.2.0+3, added #558 changelog entries; force-with-lease push", "prs": ["#560"], "session_id": "t3-code:67df5857-078b-4e74-b066-980b5d711d42", "stream": "ledger", "timestamp": "2026-11-28T20:02:54+00:00"}
