@@ -57,6 +57,35 @@ export async function waitForDashboard(page: Page) {
   await expect(page.getByRole('tab', { name: 'Dashboard' })).toBeVisible({ timeout: 30_000 });
 }
 
+// Compact windows (below 600 px) navigate with a bottom bar that exposes every
+// destination as a tab; wider ones keep Profile and Settings as icon buttons
+// at the bottom of the navigation rail.
+const COMPACT_WIDTH = 600;
+
+function isCompact(page: Page): boolean {
+  return (page.viewportSize()?.width ?? 0) < COMPACT_WIDTH;
+}
+
+export async function goToShellDestination(
+  page: Page,
+  name: 'Profile' | 'Settings',
+) {
+  if (isCompact(page)) {
+    await page.getByRole('tab', { name }).click();
+  } else {
+    await page.getByRole('button', { name, exact: true }).click();
+  }
+}
+
+export const goToSettings = (page: Page) => goToShellDestination(page, 'Settings');
+export const goToProfile = (page: Page) => goToShellDestination(page, 'Profile');
+
+// Signs the development user out through the profile page.
+export async function logOut(page: Page) {
+  await goToProfile(page);
+  await page.getByText('Log Out', { exact: true }).click();
+}
+
 export async function getDevUserUid(): Promise<string> {
   const res = await fetch(
     `${AUTH_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo`,
@@ -227,14 +256,32 @@ export async function deleteUserProducts(userId: string): Promise<void> {
   } while (pageToken);
 }
 
-// Adds an inventory through the "+" button of a non-empty inventory list (an
-// empty one offers its kickstart instead). With exactly one inventory, the
-// inventory tab opens that inventory's detail view. The button has no
-// accessible name, so it is the only button without text content.
-export async function createInventoryViaDialog(page: Page, name: string): Promise<void> {
-  await page.getByRole('button').filter({ hasNotText: /.+/ }).click();
-  await page.getByRole('textbox', { name: 'Name' }).fill(name);
-  await page.getByRole('button', { name: 'Create' }).click();
+// Creating a collection saves it under a default name and opens its detail
+// view with the title selected for renaming.
+export async function renameNewCollection(page: Page, name: string): Promise<void> {
+  // The title field is the first textbox; the product search follows it.
+  const field = page.getByRole('textbox').first();
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type(name, { delay: 20 });
+  await expect(field).toHaveValue(name);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Search products' })).toBeVisible();
+}
+
+// Tapping the active navigation tab pops the pages pushed on its branch.
+export async function backToTab(page: Page, tab: string): Promise<void> {
+  await page.getByRole('tab', { name: tab }).click();
+}
+
+// Adds an inventory through the "Add Inventory" button of a non-empty
+// inventory list (an empty one offers its kickstart instead), names it in the
+// detail view that opens, and returns to the list.
+export async function createInventoryViaButton(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: 'Add Inventory', exact: true }).click();
+  await renameNewCollection(page, name);
+  await backToTab(page, 'My Inventory');
   await expect(page.getByRole('button', { name: new RegExp(`^${name} `) })).toBeVisible({
     timeout: 15_000,
   });

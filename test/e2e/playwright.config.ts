@@ -21,5 +21,23 @@ export default defineConfig({
     { name: 'smoke', testMatch: /.*\.smoke\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
     { name: 'chromium', testMatch: /.*(?<!\.smoke)\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile-chrome', testMatch: /.*(?<!\.smoke)\.spec\.ts/, use: { ...devices['Pixel 7'] } },
+    // Opt-in: CI installs only Chromium. Fake camera stream, permission prompt off.
+    ...(process.env.E2E_FIREFOX
+      ? [
+          {
+            name: 'firefox',
+            testMatch: /web_camera_scan\.spec\.ts/,
+            use: {
+              ...devices['Desktop Firefox'],
+              launchOptions: {
+                firefoxUserPrefs: {
+                  'media.navigator.streams.fake': true,
+                  'media.navigator.permission.disabled': true,
+                },
+              },
+            },
+          },
+        ]
+      : []),
   ],
 });

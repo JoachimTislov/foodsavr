@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openApp, waitForDashboard } from './helpers';
+import { goToProfile, openApp, waitForDashboard } from './helpers';
 
 test('app boots and renders the Flutter view', async ({ page }) => {
   await page.goto('/');
@@ -55,20 +55,19 @@ test('app does not hit uncaught page errors or console errors', async ({ page })
 test('landing renders and auth view is reachable', async ({ page }) => {
   await openApp(page);
   await waitForDashboard(page);
-  const settings = page.getByRole('tab', { name: 'Settings' });
-  await settings.click();
-  await expect(settings).toHaveAttribute('aria-selected', 'true');
-  // The settings tile groups the account name and email in one semantics node.
-  await page.getByText('bob@example.com').dispatchEvent('click');
+  await goToProfile(page);
   await expect(page.getByText('bob@example.com', { exact: true })).toBeVisible();
   await page.getByText('Log Out', { exact: true }).click();
   await expect(page.getByText('Less waste, easier meals.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue as guest' })).toBeVisible();
   // Flutter re-renders semantics nodes during animations, which detaches the
   // element mid-click; dispatch the click event directly instead.
   await page
     .getByRole('button', { name: 'I already have an account' })
     .dispatchEvent('click');
   await expect(page.getByText('Welcome Back')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Continue as guest' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Back to start' })).toBeVisible();
 });
 
 test('PWA manifest, service worker, and install bridge are configured', async ({
