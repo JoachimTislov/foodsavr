@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LettMat — Settings (PC)</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "primary": "#13c8ec",
+          "background-light": "#f6f8f8",
+          "background-dark": "#101f22",
+        },
+        fontFamily: { "display": ["Manrope", "sans-serif"] },
+        borderRadius: {
+          "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "2xl": "1rem", "full": "9999px"
+        },
+      },
+    },
+  }
+</script>
+<style>
+  .interactive { cursor: pointer; transition: box-shadow .15s ease, background-color .15s ease, border-color .15s ease; }
+  .interactive:hover { box-shadow: 0 4px 12px rgba(16,31,34,.08); }
+  .interactive:focus-visible { outline: 2px solid #13c8ec; outline-offset: 2px; }
+  .link { color: #0369a1; font-weight: 600; cursor: pointer; }
+  .link:hover { color: #075985; }
+</style>
+</head>
+<body class="bg-background-light font-display min-h-screen antialiased text-slate-900">
+<div class="min-h-screen flex flex-col">
+
+<header class="h-16 bg-white border-b border-slate-200 flex items-center px-8">
+  <nav class="flex items-center gap-2 text-sm text-slate-500">
+    <span class="link !font-semibold">Dashboard</span>
+    <span class="material-symbols-outlined text-sm">chevron_right</span>
+    <span class="font-semibold text-slate-800">Settings</span>
+  </nav>
+  <div class="ml-auto flex items-center gap-2 text-xs text-slate-400">
+    <span class="material-symbols-outlined text-base">zoom_in</span> Ctrl + scroll to zoom
+  </div>
+</header>
+
+<main class="flex-1 px-8 py-8">
+  <div class="max-w-2xl mx-auto space-y-6">
+
+    <div>
+      <h1 class="text-2xl font-extrabold tracking-tight">Settings</h1>
+      <p class="text-sm text-slate-500 mt-1">Language and theme live as shorthand toggles in the task bar.</p>
+    </div>
+
+    <!-- Account: informational text in rows, actions on buttons, no duplicate wording, no "..." -->
+    <section class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
+      <div class="flex items-center gap-4 p-5">
+        <div class="h-12 w-12 rounded-full bg-slate-200 flex items-center justify-center text-sm font-extrabold text-slate-600">JT</div>
+        <div class="min-w-0">
+          <p class="text-sm font-extrabold">Joachim Tislov</p>
+          <p class="text-xs text-slate-500">dev.joachim.tislov@gmail.com</p>
+        </div>
+        <span class="ml-auto text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 rounded-md px-2.5 py-1">Signed in with Google</span>
+      </div>
+      <div class="flex items-center gap-4 p-5">
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-extrabold">Password</p>
+          <p class="text-xs text-slate-500 mt-0.5">No direct password is set on this Google-linked account.</p>
+        </div>
+        <button class="interactive h-10 px-4 rounded-xl bg-primary text-slate-900 text-sm font-extrabold shrink-0">Add password</button>
+      </div>
+      <div class="flex items-center gap-4 p-5">
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-extrabold text-rose-700">Account removal</p>
+          <p class="text-xs text-slate-500 mt-0.5">Permanently removes your account and saved data. This cannot be undone.</p>
+        </div>
+        <button class="interactive h-10 px-4 rounded-xl border border-rose-200 text-rose-700 text-sm font-extrabold shrink-0">Delete account</button>
+      </div>
+    </section>
+
+    <!-- Connections: clean per-provider status, no "..." -->
+    <section class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
+      <div class="p-5 pb-4">
+        <h2 class="text-sm font-extrabold uppercase tracking-wide text-slate-500">Connections</h2>
+      </div>
+      <div class="flex items-center gap-4 p-5">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4333"/></svg>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-extrabold">Google</p>
+          <p class="text-xs text-emerald-600 mt-0.5">Connected · dev.joachim.tislov@gmail.com</p>
+        </div>
+        <button class="interactive h-9 px-3.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-600 shrink-0">Disconnect</button>
+      </div>
+      <div class="flex items-center gap-4 p-5">
+        <svg class="w-5 h-5 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-extrabold">Facebook</p>
+          <p class="text-xs text-slate-500 mt-0.5">Not connected</p>
+        </div>
+        <button class="interactive h-9 px-3.5 rounded-lg bg-slate-100 text-xs font-bold text-slate-700 shrink-0">Connect</button>
+      </div>
+    </section>
+
+    <!-- Permissions -->
+    <section class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
+      <div class="p-5 pb-4">
+        <h2 class="text-sm font-extrabold uppercase tracking-wide text-slate-500">Permissions</h2>
+      </div>
+      <div class="flex items-center gap-4 p-5">
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-extrabold">Camera access</p>
+          <p class="text-xs text-slate-500 mt-0.5">Used for barcode and receipt scanning when a camera is connected.</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" checked class="sr-only peer"/>
+          <div class="w-11 h-6 bg-slate-300 peer-checked:bg-primary rounded-full after:content-[''] after:absolute after:top-0.5 after:left-[22px] after:h-5 after:w-5 after:bg-white after:rounded-full after:transition-all"></div>
+        </label>
+      </div>
+    </section>
+
+    <!-- Export: CSV default, JSON secondary for technical users -->
+    <section class="bg-white rounded-xl border border-slate-200 p-5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold uppercase tracking-wide text-slate-500">Export data</h2>
+        <span class="text-xs font-bold text-slate-400">PC · granular selection</span>
+      </div>
+      <p class="text-xs text-slate-500 mt-2">Choose everything, or pick individual inventories and shopping lists.</p>
+      <div class="mt-4 space-y-2.5">
+        <label class="flex items-center gap-3 h-11 rounded-xl border border-slate-200 px-4 interactive">
+          <input type="checkbox" checked class="rounded border-slate-300 text-primary focus:ring-primary/30"/>
+          <span class="text-sm font-bold">Everything · all inventories, shopping lists and settings</span>
+        </label>
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="flex items-center gap-3 h-11 rounded-xl border border-slate-200 px-4 interactive">
+            <input type="checkbox" class="rounded border-slate-300 text-primary focus:ring-primary/30"/>
+            <span class="text-sm font-bold">Inventory · Hjem</span>
+          </label>
+          <label class="flex items-center gap-3 h-11 rounded-xl border border-slate-200 px-4 interactive">
+            <input type="checkbox" class="rounded border-slate-300 text-primary focus:ring-primary/30"/>
+            <span class="text-sm font-bold">Shopping list · Helg</span>
+          </label>
+        </div>
+      </div>
+      <div class="mt-4 flex items-center gap-3">
+        <select class="h-10 rounded-xl border border-slate-300 bg-white text-sm font-bold px-3 focus:border-primary focus:ring-2 focus:ring-primary/30">
+          <option selected>CSV · spreadsheet (.csv)</option>
+          <option>JSON · technical (.json)</option>
+        </select>
+        <button class="interactive ml-auto h-10 px-5 rounded-xl bg-primary text-slate-900 text-sm font-extrabold flex items-center gap-2">
+          <span class="material-symbols-outlined text-base">download</span> Export CSV
+        </button>
+      </div>
+    </section>
+
+    <!-- About: informational only -->
+    <section class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
+      <div class="p-5 pb-4">
+        <h2 class="text-sm font-extrabold uppercase tracking-wide text-slate-500">About</h2>
+      </div>
+      <div class="flex items-center gap-4 p-5">
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-extrabold">LettMat · 1.0.0</p>
+          <p class="text-xs text-slate-500 mt-0.5">Made to waste less food.</p>
+        </div>
+        <span class="link text-sm">Privacy policy</span>
+        <span class="link text-sm">Terms of service</span>
+      </div>
+    </section>
+  </div>
+</main>
+</div>
+</body>
+</html>
