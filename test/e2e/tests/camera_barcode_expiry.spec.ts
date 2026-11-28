@@ -181,30 +181,25 @@ test('without live scanning, Add Product opens a modal with barcode and name loo
     .toContain(BARCODE);
 });
 
-test('the scanner route explains the camera, retries, and falls back', async ({
+test('the scanner route explains a denied camera, retries, and falls back', async ({
   page,
 }) => {
   await stubBrowserCamera(page);
   await openScanner(page);
 
-  await expect(cameraCard(page, 'Camera scanning is not available')).toBeVisible({
+  // Browsers scan live, so the scanner asks the browser for the camera itself.
+  await expect(cameraCard(page, 'Camera permission denied')).toBeVisible({
     timeout: 30_000,
   });
-  // Nothing asks for the camera before the user does.
-  expect((await cameraStub(page)).requests).toBe(0);
-
-  await page.getByRole('button', { name: 'Try Again' }).click();
-  await expect(cameraCard(page, 'Camera permission denied')).toBeVisible();
-
-  await page.evaluate(() => {
-    (window as unknown as { cameraStub: CameraStub }).cameraStub.error = null;
-  });
-  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect.poll(async () => (await cameraStub(page)).requests).toBeGreaterThan(0);
   await expect(
-    cameraCard(page, 'Camera scanning is not available'),
+    cameraCard(page, 'Camera permission denied[\\s\\S]*How to allow the camera'),
   ).toBeVisible();
-  // The permission probe releases the camera at once.
-  expect(await cameraStub(page)).toMatchObject({ requests: 2, stopped: 1 });
+
+  const requests = (await cameraStub(page)).requests;
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect.poll(async () => (await cameraStub(page)).requests).toBeGreaterThan(requests);
+  await expect(cameraCard(page, 'Camera permission denied')).toBeVisible();
 
   await expect(lookupField(page)).toBeVisible();
 });
@@ -217,10 +212,17 @@ test('starts with the expiry date and asks for the details afterwards', async ({
     .getByRole('button', { name: 'Start with the expiry date' })
     .click({ timeout: 30_000 });
 
+  // The batch session: pick or name a product, set its date, save.
+  const search = page.getByRole('textbox');
+  await expect(search).toBeVisible({ timeout: 15_000 });
+  await search.click();
+  await expect(search).toBeFocused();
+  await page.keyboard.type('E2E Yoghurt', { delay: 30 });
+  await page.getByText(/New product «E2E Yoghurt»/).click();
+
+  await page.getByRole('button', { name: 'Set expiry date' }).click();
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect(lookupField(page)).toBeVisible({ timeout: 15_000 });
-  await typeInto(page, 'Product Name', 'E2E Yoghurt');
-  await page.getByRole('button', { name: 'Add Product', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Save and add next' }).click();
 
   await expect
     .poll(async () =>

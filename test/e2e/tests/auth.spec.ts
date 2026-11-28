@@ -1,14 +1,17 @@
 import { test, expect, type Page } from '@playwright/test';
-import { openApp, waitForDashboard } from './helpers';
+import { logOut, openApp, waitForDashboard } from './helpers';
 
 // Development builds sign the test user in automatically, so reach the
-// signed-out login screen by logging out.
-async function openLogin(page: Page) {
+// signed-out landing page by logging out.
+async function openLanding(page: Page) {
   await openApp(page);
   await waitForDashboard(page);
-  await page.getByRole('tab', { name: 'Settings' }).click();
-  await page.getByText('bob@example.com').dispatchEvent('click');
-  await page.getByText('Log Out', { exact: true }).click();
+  await logOut(page);
+  await expect(page.getByText('Less waste, easier meals.')).toBeVisible();
+}
+
+async function openLogin(page: Page) {
+  await openLanding(page);
   // Flutter re-renders semantics nodes during animations, which detaches the
   // element mid-click; dispatch the click event directly instead.
   await page.getByRole('button', { name: 'I already have an account' }).dispatchEvent('click');
@@ -22,7 +25,9 @@ test('login and signup show the LettMat brand and implicit agreement', async ({ 
   await openLogin(page);
   await expect(page.getByText('LettMat', { exact: true })).toBeVisible();
   await expect(page.getByText(/By signing in, you agree to our/)).toBeVisible();
-  await expect(guestButton(page)).toBeVisible();
+  // Guests enter from the landing page, not the sign-in form.
+  await expect(guestButton(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Back to start' })).toBeVisible();
   // Inline text links have no link role, so match the rendered text.
   await page
     .locator('flt-semantics-host')
@@ -44,8 +49,8 @@ test('login and signup show the LettMat brand and implicit agreement', async ({ 
   await expect(page.getByText('Delete Account')).toHaveCount(0);
 });
 
-test('disabled guest sign-in is explained and leaves the form usable', async ({ page }) => {
-  await openLogin(page);
+test('disabled guest sign-in is explained and leaves the landing page usable', async ({ page }) => {
+  await openLanding(page);
   // What Firebase Auth returns when the anonymous provider is disabled.
   await page.route('**/accounts:signUp**', (route) =>
     route.fulfill({
@@ -65,8 +70,8 @@ test('disabled guest sign-in is explained and leaves the form usable', async ({ 
   await expect(guestButton(page)).toBeEnabled();
 });
 
-test('continue as guest on the login screen opens the dashboard', async ({ page }) => {
-  await openLogin(page);
+test('continue as guest on the landing page opens the dashboard', async ({ page }) => {
+  await openLanding(page);
 
   await guestButton(page).dispatchEvent('click');
 

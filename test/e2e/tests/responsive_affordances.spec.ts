@@ -7,49 +7,40 @@ import {
 } from './helpers';
 
 test.describe('Responsive design system and platform affordances (#532)', () => {
-  test('desktop renders clickable breadcrumbs for nested routes and navigates back', async ({
+  test('wide windows render clickable breadcrumbs for nested routes and navigate back', async ({
     page,
-    isMobile,
   }) => {
-    // Mobile browsers never get breadcrumbs, whatever the window width.
-    test.skip(isMobile, 'desktop affordance');
-    await page.setViewportSize({ width: 1280, height: 800 });
+    // Any window of 600px or more shows breadcrumbs, touch device or not.
+    await page.setViewportSize({ width: 1280, height: 1200 });
     await openApp(page);
     await waitForDashboard(page);
 
-    await page.getByRole('tab', { name: 'Settings' }).click();
-    await expect(page.getByRole('tab', { name: 'Settings' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await page.getByRole('button', { name: 'Product registry', exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard\/registry$/, { timeout: 15_000 });
 
-    await page.getByText('bob@example.com').dispatchEvent('click');
-    await expect(page.getByText('bob@example.com', { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
+    // The breadcrumbs replace the back button.
+    const dashboardCrumb = page.getByRole('button', { name: 'Dashboard', exact: true });
+    await expect(dashboardCrumb).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+    await dashboardCrumb.click();
 
-    const settingsCrumb = page.getByRole('button', { name: 'Settings', exact: true });
-    await expect(settingsCrumb).toBeVisible();
-    await settingsCrumb.click();
-
-    await expect(page.getByText('ACCOUNT', { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(page.getByText('Quick Actions')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/dashboard$/);
   });
 
   test('narrow windows rely on the page back button instead of breadcrumbs', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 390, height: 1200 });
     await openApp(page);
     await waitForDashboard(page);
 
-    await page.getByRole('tab', { name: 'Settings' }).click();
-    await page.getByText('bob@example.com').dispatchEvent('click');
+    await page.getByRole('button', { name: 'Product registry', exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard\/registry$/, { timeout: 15_000 });
 
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(1);
     await expect(
-      page.getByRole('button', { name: 'Settings', exact: true }),
+      page.getByRole('button', { name: 'Dashboard', exact: true }),
     ).toHaveCount(0);
   });
 

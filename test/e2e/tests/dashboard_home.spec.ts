@@ -5,8 +5,12 @@ import {
   deleteUserProducts,
   getCollectionNames,
   getDevUserUid,
+  logOut,
+  goToSettings,
   openApp,
+  renameNewCollection,
   seedCollection,
+  backToTab,
   waitForDashboard,
 } from './helpers';
 
@@ -68,9 +72,11 @@ test.describe('Dashboard as the home of the app (#532)', () => {
     await expect(page.getByText("You don't have an inventory yet")).toBeVisible();
     await expect(page.getByText("You don't have a shopping list yet")).toBeVisible();
 
+    // No name dialog: the inventory is saved under a default name and opens
+    // with its title ready to be renamed.
     await button(page, 'New Inventory').click();
-    await page.getByRole('textbox', { name: 'Name' }).fill('E2E Pantry');
-    await button(page, 'Create').click();
+    await renameNewCollection(page, 'E2E Pantry');
+    await backToTab(page, 'Dashboard');
 
     await expect(button(page, /^E2E Pantry /)).toBeVisible();
     await expect(page.getByText("You don't have an inventory yet")).toHaveCount(0);
@@ -101,49 +107,43 @@ test.describe('Dashboard as the home of the app (#532)', () => {
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test('receipt scanning is disabled without a camera, and integrations stay hidden', async ({
+  test('receipt scanning is offered as an inert insight without a camera, and integrations stay hidden', async ({
     page,
     isMobile,
   }) => {
     await openDashboard(page, wideUnlessMobile(isMobile));
 
     // The web app has no live receipt scanning, camera or not.
-    const scan = page.getByRole('button', { name: /Scan Receipt/ });
-    await expect(scan).toBeDisabled();
-    await expect(scan).toContainText('No camera available');
+    await expect(page.getByText('Receipts registered')).toBeVisible();
+    await expect(page.getByText('No camera available')).toBeVisible();
     await expect(button(page, 'Integrations')).toHaveCount(0);
   });
 
-  test('the task bar language toggle retranslates the whole screen', async ({
+  test('the language toggle in Settings retranslates the shell', async ({
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, 'desktop affordance');
-    await openDashboard(page, 1280);
-    await expect(page.getByText("Let's get you started")).toBeVisible();
+    await openDashboard(page, wideUnlessMobile(isMobile));
+    await goToSettings(page);
 
-    await button(page, 'Norwegian').click();
-
-    await expect(button(page, 'Logg ut')).toBeVisible();
+    await button(page, 'Norwegian').dispatchEvent('click');
     await expect(page.getByRole('tab', { name: 'Mitt lager' })).toBeVisible();
-    await expect(page.getByText('La oss komme i gang')).toBeVisible();
-    await expect(button(page, 'Registrer utløpsdato')).toBeVisible();
 
-    await button(page, 'Engelsk').click();
-    await expect(button(page, 'Sign Out')).toBeVisible();
+    await button(page, 'Engelsk').dispatchEvent('click');
+    await expect(page.getByRole('tab', { name: 'My Inventory' })).toBeVisible();
   });
 
-  test('desktop has a task bar whose logout signs out', async ({
+  test('wide windows have no task bar, and the profile page logs out', async ({
     page,
     isMobile,
   }) => {
     test.skip(isMobile, 'desktop affordance');
     await openDashboard(page, 1280);
 
-    for (const control of ['Norwegian', 'English', 'Light', 'Dark']) {
-      await expect(button(page, control)).toBeVisible();
+    for (const control of ['Norwegian', 'English', 'Light', 'Dark', 'Sign Out', 'Log Out']) {
+      await expect(button(page, control)).toHaveCount(0);
     }
-    await button(page, 'Sign Out').click();
+    await logOut(page);
 
     await expect(
       page.getByRole('button', { name: 'I already have an account' }),
@@ -155,7 +155,7 @@ test.describe('Dashboard as the home of the app (#532)', () => {
   }) => {
     await openDashboard(page, 390);
 
-    for (const control of ['Sign Out', 'Norwegian', 'Dark']) {
+    for (const control of ['Sign Out', 'Log Out', 'Norwegian', 'Dark']) {
       await expect(button(page, control)).toHaveCount(0);
     }
   });
