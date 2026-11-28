@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LettMat — First run kickstart</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatics" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#13c8ec",
+                        "background-light": "#f6f8f8",
+                        "background-dark": "#101f22",
+                    },
+                    fontFamily: {
+                        "display": ["Manrope", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "2xl": "1rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+    body { min-height: max(844px, 100dvh); }
+    .link { color: #0369a1; font-weight: 600; }
+</style>
+</head>
+<body class="bg-background-light font-display min-h-screen antialiased text-slate-900">
+<div class="max-w-md mx-auto min-h-screen flex flex-col">
+
+<header class="bg-white border-b border-slate-200 px-4 h-14 flex items-center gap-3">
+  <div class="h-9 w-9 bg-primary rounded-xl flex items-center justify-center">
+    <span class="material-symbols-outlined text-slate-900 text-xl" style="font-variation-settings:'FILL' 1">eco</span>
+  </div>
+  <p class="font-extrabold">LettMat</p>
+  <div class="ml-auto flex items-center gap-2">
+    <button class="h-9 w-9 rounded-full border border-slate-200 text-[11px] font-extrabold text-slate-700 flex items-center justify-center">NO</button>
+    <button class="h-9 w-9 rounded-full border border-slate-200 text-slate-700 flex items-center justify-center">
+      <span class="material-symbols-outlined text-base">dark_mode</span>
+    </button>
+  </div>
+</header>
+
+<div class="flex-1 px-4 py-6 space-y-6">
+  <!-- Empty account: nothing is provisioned; the user decides (spec rule 1, feedback #3) -->
+  <div class="text-center space-y-2 pt-2">
+    <div class="h-14 w-14 mx-auto bg-primary/15 rounded-2xl flex items-center justify-center">
+      <span class="material-symbols-outlined text-primary text-3xl">grocery</span>
+    </div>
+    <h1 class="text-2xl font-extrabold tracking-tight">Your kitchen starts empty</h1>
+    <p class="text-sm text-slate-500 max-w-xs mx-auto leading-relaxed">
+      No lists were created for you. Pick a kickstarter below — you can always rename, delete, or add more later.
+    </p>
+  </div>
+
+  <section class="space-y-3">
+    <h2 class="text-xs font-extrabold uppercase tracking-wide text-slate-500 px-1">Create</h2>
+    <!-- Simple creation step, user-chosen names (feedback #3) -->
+    <button class="w-full bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-4 text-left">
+      <div class="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-primary">kitchen</span>
+      </div>
+      <div class="min-w-0">
+        <p class="text-sm font-extrabold">Create your inventory</p>
+        <p class="text-xs text-slate-500 mt-0.5">Name it, pick locations, start adding products.</p>
+      </div>
+      <span class="material-symbols-outlined text-slate-300 ml-auto">chevron_right</span>
+    </button>
+    <button class="w-full bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-4 text-left">
+      <div class="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-primary">shopping_cart</span>
+      </div>
+      <div class="min-w-0">
+        <p class="text-sm font-extrabold">Create a shopping list</p>
+        <p class="text-xs text-slate-500 mt-0.5">One list for now; more whenever you need them.</p>
+      </div>
+      <span class="material-symbols-outlined text-slate-300 ml-auto">chevron_right</span>
+    </button>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-xs font-extrabold uppercase tracking-wide text-slate-500 px-1">Or jump in with a kickstarter</h2>
+    <!-- Essentials from the global catalog (feedback #12) -->
+    <button class="w-full bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-4 text-left">
+      <div class="h-11 w-11 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-emerald-600">checklist</span>
+      </div>
+      <div class="min-w-0">
+        <p class="text-sm font-extrabold">Fill with essentials</p>
+        <p class="text-xs text-slate-500 mt-0.5">Milk, bread, eggs and 20 more staples from the global catalog.</p>
+      </div>
+      <span class="material-symbols-outlined text-slate-300 ml-auto">chevron_right</span>
+    </button>
+    <!-- Scan a receipt (feedback #18) -->
+    <button class="w-full bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-4 text-left">
+      <div class="h-11 w-11 rounded-xl bg-sky-50 flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-sky-600">receipt_long</span>
+      </div>
+      <div class="min-w-0">
+        <p class="text-sm font-extrabold">Scan your latest receipt</p>
+        <p class="text-xs text-slate-500 mt-0.5">Snap it once; confirm the items it finds.</p>
+      </div>
+      <span class="material-symbols-outlined text-slate-300 ml-auto">chevron_right</span>
+    </button>
+    <!-- Word-based paste import (feedback #29) -->
+    <button class="w-full bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-4 text-left">
+      <div class="h-11 w-11 rounded-xl bg-violet-50 flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-violet-600">content_paste</span>
+      </div>
+      <div class="min-w-0">
+        <p class="text-sm font-extrabold">Paste a list from another app</p>
+        <p class="text-xs text-slate-500 mt-0.5">Any word-based list — we parse the items for you.</p>
+      </div>
+      <span class="material-symbols-outlined text-slate-300 ml-auto">chevron_right</span>
+    </button>
+  </section>
+
+  <p class="text-center text-xs text-slate-400 pt-1">
+    Skipping is fine — the dashboard shows the same options whenever a section is empty.
+  </p>
+</div>
+</div>
+</body>
+</html>
