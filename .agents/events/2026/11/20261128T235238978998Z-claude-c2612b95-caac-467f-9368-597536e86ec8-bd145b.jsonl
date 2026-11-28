@@ -1,0 +1,1 @@
+{"commits": ["d117dff62b846eed1985cdd1952951614531eee2"], "harness": "claude", "issues": [], "provider": "anthropic", "prs": ["#561"], "session_id": "claude:c2612b95-caac-467f-9368-597536e86ec8", "sources": [], "started_at": "2026-11-28T23:52:21+00:00", "status": "active", "stream": "sessions", "summary": "Organize stitch designs by version and window size"}
