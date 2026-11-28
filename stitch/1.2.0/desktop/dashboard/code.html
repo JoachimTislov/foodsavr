@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LettMat — Dashboard (PC)</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#13c8ec",
+                        "background-light": "#f6f8f8",
+                        "background-dark": "#101f22",
+                    },
+                    fontFamily: {
+                        "display": ["Manrope", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "2xl": "1rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+    body { min-height: max(900px, 100dvh); }
+    /* PC affordances: every interactive element signals reactivity (feedback #34). */
+    .interactive { cursor: pointer; transition: box-shadow .15s ease, background-color .15s ease, border-color .15s ease; }
+    .interactive:hover { box-shadow: 0 4px 12px rgba(16,31,34,.08); }
+    .interactive:focus-visible { outline: 2px solid #13c8ec; outline-offset: 2px; }
+    /* Links read as darker text, not buttons (feedback #16). */
+    .link { color: #0369a1; font-weight: 600; cursor: pointer; }
+    .link:hover { color: #075985; }
+</style>
+</head>
+<body class="bg-background-light font-display min-h-screen antialiased text-slate-900">
+<div class="flex min-h-screen">
+
+<!-- Left task bar (feedback #21): shorthand toggles live here on wide screens -->
+<aside class="w-20 shrink-0 bg-white border-r border-slate-200 flex flex-col items-center py-6 gap-4">
+  <div class="h-11 w-11 bg-primary rounded-xl flex items-center justify-center">
+    <span class="material-symbols-outlined text-slate-900 text-2xl" style="font-variation-settings:'FILL' 1">eco</span>
+  </div>
+  <nav class="flex flex-col items-center gap-1 mt-2">
+    <button class="interactive h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center" title="Dashboard">
+      <span class="material-symbols-outlined">space_dashboard</span>
+    </button>
+    <button class="interactive h-11 w-11 rounded-xl text-slate-500 hover:bg-slate-100 flex items-center justify-center" title="All products">
+      <span class="material-symbols-outlined">kitchen</span>
+    </button>
+    <button class="interactive h-11 w-11 rounded-xl text-slate-500 hover:bg-slate-100 flex items-center justify-center" title="Integrations">
+      <span class="material-symbols-outlined">extension</span>
+    </button>
+    <button class="interactive h-11 w-11 rounded-xl text-slate-500 hover:bg-slate-100 flex items-center justify-center" title="Settings">
+      <span class="material-symbols-outlined">settings</span>
+    </button>
+  </nav>
+  <div class="mt-auto flex flex-col items-center gap-3">
+    <!-- Shorthand language toggle (feedback #21) -->
+    <button class="interactive h-10 w-10 rounded-full border border-slate-200 text-xs font-extrabold text-slate-700 flex items-center justify-center" title="Switch language">NO</button>
+    <!-- Shorthand theme toggle (feedback #21) -->
+    <button class="interactive h-10 w-10 rounded-full border border-slate-200 text-slate-700 flex items-center justify-center" title="Switch theme">
+      <span class="material-symbols-outlined text-lg">dark_mode</span>
+    </button>
+    <!-- Logout in the main view on PC (feedback #27) -->
+    <button class="interactive h-10 w-10 rounded-full border border-slate-200 text-slate-500 flex items-center justify-center" title="Sign out">
+      <span class="material-symbols-outlined text-lg">logout</span>
+    </button>
+    <div class="h-9 w-9 rounded-full bg-slate-200 flex items-center justify-center text-xs font-extrabold text-slate-600">JT</div>
+  </div>
+</aside>
+
+<main class="flex-1 flex flex-col min-w-0">
+  <!-- Top bar: breadcrumbs (feedback #31) + quick entry points (feedback #18) -->
+  <header class="h-16 bg-white border-b border-slate-200 flex items-center px-8 gap-6">
+    <nav class="flex items-center gap-2 text-sm text-slate-500">
+      <span class="link !font-semibold">Dashboard</span>
+      <span class="material-symbols-outlined text-sm">chevron_right</span>
+      <span class="font-semibold text-slate-800">My inventory</span>
+    </nav>
+    <div class="ml-auto flex items-center gap-3">
+      <span class="text-xs text-slate-400 hidden xl:inline">Ctrl + scroll to zoom</span>
+      <button class="interactive h-10 px-4 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold flex items-center gap-2">
+        <span class="material-symbols-outlined text-lg">upload</span> Import
+      </button>
+      <button class="interactive h-10 px-4 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold flex items-center gap-2">
+        <span class="material-symbols-outlined text-lg">download</span> Export
+      </button>
+      <!-- Active on PC only when a camera is connected/available -->
+      <button class="interactive h-10 px-5 rounded-xl bg-primary text-slate-900 text-sm font-extrabold flex items-center gap-2" title="Active on PC only when a camera is connected">
+        <span class="material-symbols-outlined text-lg">receipt_long</span> Scan receipt
+      </button>
+    </div>
+  </header>
+
+  <div class="flex-1 overflow-y-auto px-8 py-6 space-y-6 max-w-6xl w-full">
+    <div class="flex items-end justify-between">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight">Dashboard</h1>
+        <p class="text-sm text-slate-500 mt-1">2 items expiring this week.</p>
+      </div>
+      <!-- Connected integrations surface on the dashboard (feedback #18) -->
+      <div class="flex items-center gap-2 text-xs">
+        <span class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+          <span class="material-symbols-outlined text-sm">link</span> Rema 1000 · connected
+        </span>
+        <span class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-100 text-slate-500 font-bold border border-slate-200">
+          <span class="material-symbols-outlined text-sm">link_off</span> Coop · connect
+        </span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-6">
+      <!-- Expiring soon widget; empty state always falls back to register new expiry (feedback #19) -->
+      <section class="bg-white rounded-xl border border-slate-200 p-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold uppercase tracking-wide text-slate-500">Expiring soon</h2>
+          <span class="text-xs font-bold text-slate-400">Next 7 days</span>
+        </div>
+        <ul class="mt-4 space-y-3">
+          <li class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-primary">local_drink</span>
+            <div class="min-w-0">
+              <p class="text-sm font-bold truncate">TINE Melk lettmelk</p>
+              <p class="text-xs text-slate-500">2 days · Fridge</p>
+            </div>
+            <span class="ml-auto text-xs font-extrabold text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5">2 d</span>
+          </li>
+          <li class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-primary">bakery_dining</span>
+            <div class="min-w-0">
+              <p class="text-sm font-bold truncate">Grovt brød</p>
+              <p class="text-xs text-slate-500">5 days · Cabinet</p>
+            </div>
+            <span class="ml-auto text-xs font-extrabold text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5">5 d</span>
+          </li>
+        </ul>
+        <button class="interactive mt-4 w-full h-10 rounded-xl border border-dashed border-slate-300 text-sm font-bold text-slate-600 flex items-center justify-center gap-2">
+          <span class="material-symbols-outlined text-lg">event_available</span> Register new expiry
+        </button>
+      </section>
+
+      <!-- All products widget replaces "View all" (feedback #20); badges above the search field (feedback #30) -->
+      <section class="bg-white rounded-xl border border-slate-200 p-5 col-span-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold uppercase tracking-wide text-slate-500">All products</h2>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-sky-50 border border-sky-200 text-xs font-bold text-sky-800">Fridge · 4</span>
+            <span class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600">Freezer · 6</span>
+            <span class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600">Cabinet · 12</span>
+          </div>
+        </div>
+        <div class="mt-4 relative">
+          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xl">search</span>
+          <input class="w-full h-11 pl-11 pr-4 rounded-xl border border-slate-300 bg-white text-sm font-semibold placeholder:font-normal focus:border-primary focus:ring-2 focus:ring-primary/30" placeholder="Search products, barcodes, locations…"/>
+        </div>
+        <ul class="mt-4 divide-y divide-slate-100">
+          <li class="interactive flex items-center gap-3 py-3 rounded-lg px-2 -mx-2">
+            <span class="material-symbols-outlined text-primary">local_drink</span>
+            <p class="text-sm font-bold">TINE Melk lettmelk</p>
+            <span class="text-xs text-slate-400 font-semibold">7035620003768</span>
+            <div class="ml-auto flex items-center gap-3">
+              <span class="text-xs font-extrabold text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5">2 d</span>
+              <span class="text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 rounded-md px-2 py-0.5">Fridge</span>
+            </div>
+          </li>
+          <li class="interactive flex items-center gap-3 py-3 rounded-lg px-2 -mx-2">
+            <span class="material-symbols-outlined text-primary">nutrition</span>
+            <p class="text-sm font-bold">Jarlsberg Original</p>
+            <span class="text-xs text-slate-400 font-semibold">7035620004123</span>
+            <div class="ml-auto flex items-center gap-3">
+              <span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5">14 d</span>
+              <span class="text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 rounded-md px-2 py-0.5">Fridge</span>
+            </div>
+          </li>
+          <li class="interactive flex items-center gap-3 py-3 rounded-lg px-2 -mx-2">
+            <span class="material-symbols-outlined text-primary">icecream</span>
+            <p class="text-sm font-bold">Is Grill</p>
+            <span class="text-xs text-slate-400 font-semibold">7035620009876</span>
+            <div class="ml-auto flex items-center gap-3">
+              <span class="text-xs font-extrabold text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5">3 mo</span>
+              <span class="text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 rounded-md px-2 py-0.5">Freezer</span>
+            </div>
+          </li>
+        </ul>
+        <button class="interactive mt-3 h-10 px-4 rounded-xl bg-primary/10 text-primary text-sm font-extrabold flex items-center gap-2 mx-auto">
+          <span class="material-symbols-outlined text-lg">add_circle</span> Add product
+        </button>
+      </section>
+    </div>
+
+    <!-- Shopping list as a dashboard section (feedback #28) -->
+    <section class="bg-white rounded-xl border border-slate-200 p-5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold uppercase tracking-wide text-slate-500">Shopping list · Helg</h2>
+        <div class="flex items-center gap-3">
+          <button class="interactive h-9 px-3 rounded-lg border border-slate-300 text-xs font-bold text-slate-600 flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-sm">content_paste</span> Paste a list
+          </button>
+          <span class="link text-sm">New shopping list</span>
+        </div>
+      </div>
+      <ul class="mt-4 grid grid-cols-2 gap-3">
+        <li class="interactive flex items-center gap-3 h-12 rounded-xl border border-slate-200 px-4">
+          <input type="checkbox" class="rounded border-slate-300 text-primary focus:ring-primary/30"/>
+          <p class="text-sm font-bold">Egg · 12 stk</p>
+        </li>
+        <li class="interactive flex items-center gap-3 h-12 rounded-xl border border-slate-200 px-4">
+          <input type="checkbox" class="rounded border-slate-300 text-primary focus:ring-primary/30"/>
+          <p class="text-sm font-bold">Bananas · 1 bunch</p>
+        </li>
+      </ul>
+    </section>
+  </div>
+</main>
+</div>
+</body>
+</html>
