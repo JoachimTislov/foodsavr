@@ -3,6 +3,7 @@ class PublicRoutes {
   static const privacy = '/legal/privacy';
   static const terms = '/legal/terms';
   static const deleteAccount = '/account/delete';
+  static const changelog = '/changelog';
 
   // Legacy aliases kept for external links (for example Meta/Facebook policy URLs).
   static const legacyPrivacy = '/privacy';
@@ -25,13 +26,14 @@ class PublicRoutes {
       uri.path == '/auth' &&
       canonicalize(uri.queryParameters['returnTo'] ?? '') == deleteAccount;
 
-  /// Returns the canonical path for a public legal or account-deletion route
+  /// Returns the canonical path for a public legal, changelog or deletion route
   /// (including legacy aliases and trailing slashes), or `null` if [path] does
   /// not match any public route.
   static String? canonicalize(String path) {
     final normalized = _normalizePath(path);
     if (_privacyPaths.contains(normalized)) return privacy;
     if (_termsPaths.contains(normalized)) return terms;
+    if (normalized == changelog) return changelog;
     if (_deleteAccountPaths.contains(normalized)) return deleteAccount;
     return null;
   }

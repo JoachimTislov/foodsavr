@@ -104,6 +104,10 @@ Settings are a fixed-width, centered column; exports and connections live in it.
 - As a developer, I want the test environment seeded with global products that have valid barcodes, so that scan and search flows are verifiable.
 - As a developer, I want public client configuration served from the GitHub `test` environment and nested into the app bundle, so that the web never serves a raw `.env` file. Anything the client can read is public by definition: private credentials never reach the browser. A backend or proxy holds them and makes the integration requests on the client's behalf.
 
+## Changelog
+
+- As a user, I want a "What's new" list in settings, also reachable by URL, showing each change under the date it was made, so that I can see what has changed.
+
 ## Legal and brand
 
 - As a user, I want finalized privacy policy and terms of service with a real contact (`dev.joachim.tislov@gmail.com`), so that the drafts I read are the documents that govern.

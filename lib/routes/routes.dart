@@ -23,6 +23,7 @@ import '../services/sync_status.dart';
 import '../widgets/common/pending_sync_banner.dart';
 import '../constants/public_routes.dart';
 import '../controllers/list_query.dart';
+import '../views/changelog_view.dart';
 import '../views/legal_document_view.dart';
 import '../models/product_model.dart';
 import '../widgets/common/url_modal_dialog.dart';
@@ -79,6 +80,19 @@ class TermsRoute extends GoRouteData with $TermsRoute {
         key: state.pageKey,
         name: state.matchedLocation,
         child: const LegalDocumentView(document: LegalDoc.terms),
+      );
+}
+
+@TypedGoRoute<ChangelogRoute>(path: PublicRoutes.changelog)
+class ChangelogRoute extends GoRouteData with $ChangelogRoute {
+  const ChangelogRoute();
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      ModalDialogPage<void>(
+        key: state.pageKey,
+        name: state.matchedLocation,
+        child: const ChangelogView(),
       );
 }
 

@@ -1,0 +1,59 @@
+## 2026-11-28
+- FoodSavr heter nå LettMat, med ny logo, lasteskjerm og velkomstside.
+- Du kan prøve appen som gjest.
+- Oversikten er nå startskjermen, med snarveier til vanlige oppgaver.
+- Handlelister har fått butikkvisning, kjøpshistorikk og hurtigvalg for varer.
+- Legg til produkter ved å skanne strekkoden eller utløpsdatoen først.
+- Velg vanlige matvarer fra en liste over basisvarer, og importer varer raskt til en handleliste.
+- Produkter har fått ikoner.
+- Innstillingene har fått nytt design, og du kan eksportere dataene dine som CSV eller JSON.
+- Nye kontoer starter tomme, med snarveier for å lage de første listene.
+- Større skjermer har fått bedre luft og kontroller for datamaskin.
+- Personvernerklæringen, vilkårene og sletting av konto åpnes i egne vinduer.
+- Du kan lukke bannere, også det for å installere appen.
+- Rettet: du kan gi kameratilgang på nytt etter avslag, og avbryte et innloggingsvindu som henger.
+
+## 2026-11-26
+- Endringer du gjør uten nett lagres og synkroniseres når du er tilkoblet igjen. Nettverksfeil forklares tydeligere.
+- Appen starter på språket til enheten din.
+- Skjermlesere kan nå lese opp knapper som bare har et ikon.
+
+## 2026-11-25
+- Når du sletter en samling, beholdes produkter som også ligger i andre samlinger.
+- Du kan koble fra butikkontoer, og hver LettMat-konto har sine egne tilkoblinger.
+- Rettet: innstillingene viser riktig tema og appversjon.
+
+## 2026-11-24
+- Oversikten viser utgåtte varer over dem som snart går ut.
+- Når du legger til et produkt manuelt, foreslås en utløpsdato.
+- Uten kamera kan du skrive inn strekkoder.
+
+## 2026-11-23
+- Brede skjermer har fått ny layout.
+- Rettet: Facebook-innlogging viser en feilmelding når den mislykkes.
+
+## 2026-11-22
+- Søk, sorter og filtrer produktene dine.
+- Innstillingene dine følger kontoen på tvers av enheter.
+- Du kan slette kontoen din.
+- Skanning av utløpsdato forstår norsk merking og datoer med bare måned og år.
+- Varer fra skannede kvitteringer legges i beholdningen med anslått utløpsdato, uten duplikater om du skanner på nytt.
+- Rettet: produkter med ukjent strekkode kan lagres.
+
+## 2026-11-21
+- Du kan installere nettappen på enheten din.
+- Rettet: Google- og Facebook-innlogging virker på nett og Android.
+
+## 2026-10-07
+- Skann kvitteringer og utløpsdatoer med kameraet.
+- Tilbakestill glemt passord eller endre e-postadressen din.
+- Les personvernerklæringen og vilkårene i appen.
+
+## 2026-04-28
+- Dra ned for å oppdatere lister.
+
+## 2026-03-09
+- Utløpsdato kan anslås ut fra produktkategorien.
+
+## 2026-03-01
+- Finn frem med den nye navigasjonslinjen nederst, og opprett, rediger og slett innholdet ditt.

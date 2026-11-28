@@ -27,6 +27,10 @@ void main() {
           PublicRoutes.canonicalize('/delete-account/'),
           PublicRoutes.deleteAccount,
         );
+        expect(
+          PublicRoutes.canonicalize('/changelog/'),
+          PublicRoutes.changelog,
+        );
         expect(PublicRoutes.canonicalize('/dashboard'), isNull);
         expect(PublicRoutes.canonicalize('/settings'), isNull);
         expect(PublicRoutes.canonicalize('/'), isNull);

@@ -102,6 +102,7 @@ flutter:
 
   assets:
     - assets/.env
+    - assets/changelog/
     - assets/legal/
     - assets/translations/
     - path: assets/logos/

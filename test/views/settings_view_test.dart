@@ -12,6 +12,7 @@ import 'package:foodsavr/constants/public_routes.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/routes/routes.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
+import 'package:foodsavr/views/changelog_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/controllers/pwa_install_controller.dart';
@@ -461,6 +462,10 @@ void main() async {
             path: PublicRoutes.privacy,
             pageBuilder: const PrivacyRoute().buildPage,
           ),
+          GoRoute(
+            path: PublicRoutes.changelog,
+            pageBuilder: const ChangelogRoute().buildPage,
+          ),
         ],
       );
       addTearDown(router.dispose);
@@ -490,6 +495,16 @@ void main() async {
           router.pop();
           await tester.pumpAndSettle();
         }
+        await tester.tap(find.text("What's new"));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(ChangelogView), findsOneWidget);
+        expect(
+          find.textContaining('November 28, 2026', findRichText: true),
+          findsOneWidget,
+        );
+        router.pop();
+        await tester.pumpAndSettle();
       });
     });
 
