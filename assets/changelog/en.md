@@ -1,6 +1,6 @@
 ## 2026-11-28
 - FoodSavr is now LettMat, with a new logo, loading screen and welcome page.
-- You can try the app as a guest.
+- You can try the app as a guest from the welcome page.
 - The dashboard is now your home screen, with shortcuts to common tasks.
 - Shopping lists have an in-store view, purchase history and quick actions for items.
 - Add products by scanning the barcode or the expiry date first.
@@ -12,6 +12,16 @@
 - Privacy notice, terms and account deletion open as pop-ups.
 - You can dismiss banners, including the one for installing the app.
 - Fixed: you can recover from denied camera access, and cancel a sign-in window that gets stuck.
+- The dashboard shows an overview of your products, expiry dates, shopping lists and receipts.
+- Register several expiry dates in one go, or add one from a product.
+- See a list of your registered receipts.
+- Your own products are now separate from the product registry.
+- New inventories and shopping lists are created right away. Click a name to change it.
+- Profile and settings are now separate. Sign-out and connected sign-in accounts are in your profile.
+- On wide screens, a path at the top replaces the back buttons.
+- Scan barcodes in the web app, with help if camera access is blocked.
+- Install instructions now fit your browser, including Firefox.
+- This list shows what's new. You can find it in settings.
 
 ## 2026-11-26
 - Changes made offline are saved and synced when you reconnect. Network errors are explained more clearly.
