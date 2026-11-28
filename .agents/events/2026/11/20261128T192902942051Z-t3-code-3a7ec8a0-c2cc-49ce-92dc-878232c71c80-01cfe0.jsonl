@@ -1,0 +1,1 @@
+{"commits": ["3ddd88f4c9f6f549da3879c0d7595f3378920846"], "event": "Updated e2e specs for PR #558 and added web camera scan spec (smoke 5, chromium 56+1 skipped, mobile-chrome 53+4 skipped, firefox opt-in pass)", "prs": ["#558"], "session_id": "t3-code:3a7ec8a0-c2cc-49ce-92dc-878232c71c80", "stream": "ledger", "timestamp": "2026-11-28T19:29:02+00:00"}
