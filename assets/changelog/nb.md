@@ -1,4 +1,5 @@
 ## 2026-11-29
+- Rettet: når innlogging mislykkes, ser du nå hvorfor og kan prøve igjen, også som gjest.
 - Nå kan du skanne kvitteringer i nettappen: ta et bilde, sjekk varene og legg dem til.
 - Teller du ned en vare på handlelisten til null, fjernes den, og du kan angre.
 - Legg til-knappen på sidene for lager og handlelister er tilbake nede til høyre.

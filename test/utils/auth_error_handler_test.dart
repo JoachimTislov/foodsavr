@@ -7,6 +7,35 @@ import 'package:foodsavr/utils/auth_error_handler.dart';
 void main() {
   String identity(String key) => key;
 
+  group('AuthErrorHandler.isAppCheckFailure', () {
+    test('recognizes web and native App Check rejections', () {
+      for (final error in [
+        FirebaseAuthException(code: 'firebase-app-check-token-is-invalid.'),
+        FirebaseAuthException(
+          code: 'internal-error',
+          message: 'Firebase App Check token is invalid.',
+        ),
+        FirebaseAuthException(
+          code: 'unknown',
+          message: 'App Check token is missing.',
+        ),
+      ]) {
+        expect(AuthErrorHandler.isAppCheckFailure(error), isTrue);
+      }
+    });
+
+    test('leaves auth failures alone', () {
+      for (final error in <Object>[
+        FirebaseAuthException(code: 'app-not-authorized'),
+        FirebaseAuthException(code: 'internal-error'),
+        FirebaseAuthException(code: 'wrong-password', message: 'App Check'),
+        Exception('App Check'),
+      ]) {
+        expect(AuthErrorHandler.isAppCheckFailure(error), isFalse);
+      }
+    });
+  });
+
   group('AuthErrorHandler.getProviderErrorMessage', () {
     test('maps popup-timeout to the provider failure message', () {
       expect(

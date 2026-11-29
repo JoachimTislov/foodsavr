@@ -33,7 +33,8 @@
 			"popup_blocked": "Nettleseren blokkerte innloggingsvinduet. Tillat popup-vinduer for dette nettstedet og prøv igjen.",
 			"web_storage_unsupported": "Nettleseren blokkerer lagring for nettstedet. Tillat informasjonskapsler og nettstedsdata, og prøv igjen.",
 			"network": "Kunne ikke nå innloggingstjenesten. Sjekk tilkoblingen og prøv igjen.",
-			"account_exists": "En konto med denne e-posten bruker allerede en annen innloggingsmetode. Logg inn med den i stedet."
+			"account_exists": "En konto med denne e-posten bruker allerede en annen innloggingsmetode. Logg inn med den i stedet.",
+			"app_check": "Vi kunne ikke bekrefte denne appen eller nettleseren, så innloggingen ble blokkert. Last inn på nytt og prøv igjen, eller prøv en annen nettleser."
 		},
 		"form": {
 			"email": {
