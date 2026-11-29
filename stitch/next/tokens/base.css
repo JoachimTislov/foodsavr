@@ -1,0 +1,52 @@
+/* Base: reset, fonts, icon glyphs and focus. Uses tokens.css only. */
+
+@font-face { font-family: "Roboto"; font-weight: 400; src: url("../fonts/Roboto-Regular.ttf"), local("Roboto"); }
+@font-face { font-family: "Roboto"; font-weight: 500; src: url("../fonts/Roboto-Medium.ttf"), local("Roboto Medium"); }
+@font-face { font-family: "Roboto"; font-weight: 700; src: url("../fonts/Roboto-Bold.ttf"), local("Roboto Bold"); }
+@font-face { font-family: "MaterialIcons"; src: url("../fonts/MaterialIcons-Regular.otf"); font-display: block; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font: var(--body-medium);
+  letter-spacing: var(--body-medium-ls);
+  color: var(--on-surface);
+  background: var(--surface);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: var(--link); text-decoration: none; }
+a:hover { color: var(--link-hover); text-decoration: underline; }
+:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 2px; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+
+/* Material Icons glyph (Flutter's bundled font, by codepoint). */
+.ico {
+  font-family: var(--icon-font);
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  width: 1em;
+  height: 1em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+.ico--18 { font-size: 18px; }
+.ico--20 { font-size: 20px; }
+.ico--16 { font-size: 16px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Forced demo states used by the component catalog. */
+.is-hover { background-image: linear-gradient(var(--hover-overlay), var(--hover-overlay)); }
+.is-focus { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 2px; }

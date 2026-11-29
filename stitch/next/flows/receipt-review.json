@@ -1,0 +1,19 @@
+{
+  "id": "receipt-review",
+  "title": "Receipt review",
+  "description": "Scan a receipt, check the uncertain lines, add everything in one decision, then see what was added with View and Undo.",
+  "order": 2,
+  "design": "A5",
+  "start": "dashboard",
+  "steps": [
+    { "id": "dashboard", "screen": "dashboard/dashboard", "state": "filled", "title": "Dashboard", "note": "Scan receipt is the one primary action.", "on": { "scan-receipt": "reading" } },
+    { "id": "reading", "screen": "receipt/reading", "state": "reading", "title": "Reading the receipt", "note": "The camera step is not drawn (A4). Review can start before every line is read.", "on": { "review": "check", "cancel": "dashboard" } },
+    { "id": "check", "screen": "receipt/review", "state": "check", "title": "Review: 2 lines to check", "note": "Uncertain lines first, each with its raw receipt text, the suggested match and why it is uncertain. Ready lines are collapsed on compact. Every line's place is editable.", "on": { "fix-veg": "fix", "add-all": "added", "cancel": "dashboard" } },
+    { "id": "fix", "screen": "receipt/review", "state": "fix", "title": "Fix a line", "note": "Adaptive sheet: bottom sheet on compact, dialog on wide. Catalog candidates first; creating a product is the fallback.", "on": { "pick-candidate": "resolved", "close-sheet": "check" } },
+    { "id": "resolved", "screen": "receipt/review", "state": "resolved", "title": "Review: 1 line fixed", "note": "The corrected line says so. The remaining check line can be left; it is added as matched and marked unconfirmed.", "on": { "add-all": "added", "cancel": "dashboard" } },
+    { "id": "added", "screen": "dashboard/dashboard", "state": "added", "title": "Items added, with Undo", "note": "Back on the dashboard: one message says what was added and where, with View and Undo (#337). Counts update.", "on": { "undo-receipt": "undone" } },
+    { "id": "undone", "screen": "dashboard/dashboard", "state": "undone", "title": "After Undo", "note": "Undo removes exactly the items the receipt added and confirms it." },
+    { "id": "error", "screen": "receipt/reading", "state": "error", "title": "Branch: could not read", "note": "System outcome of step 2, not a tap. The photo is kept; typing the items is the fallback.", "on": { "retry": "reading", "type-items": "check" } },
+    { "id": "offline", "screen": "receipt/reading", "state": "offline", "title": "Branch: offline", "note": "System outcome of step 2. Reading waits for a connection; the user is told when to review.", "on": { "cancel": "dashboard" } }
+  ]
+}

@@ -1,0 +1,37 @@
+/* Component catalog and hub chrome (not part of the app design). */
+.cat, .hub { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 16px; }
+.cat__head, .hub__head { display: flex; flex-direction: column; gap: 6px; }
+.cat__head h1, .hub__head h1 { font: var(--headline-small); }
+.cat__head p, .hub__head p { color: var(--on-surface-variant); max-width: 760px; }
+.cat__src { font: var(--body-small); }
+.cat__states { display: flex; flex-direction: column; gap: 20px; }
+.cat__state { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cat__state figcaption { font: var(--title-small); color: var(--on-surface); display: flex; gap: 8px; }
+.cat__state figcaption span { font: var(--label-medium); color: var(--on-surface-variant); }
+.cat__pair { display: grid; grid-template-columns: 1fr 1fr; border-radius: 12px; overflow: hidden; border: 1px solid #8884; }
+.cat__pair--stack { grid-template-columns: 1fr; }
+.cat__frame { background: var(--surface); color: var(--on-surface); padding: 12px 16px 16px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
+.cat__theme { font: var(--label-small); text-transform: uppercase; letter-spacing: .8px; color: var(--on-surface-variant); }
+.cat__inner { max-width: 100%; position: relative; }
+.cat__frame .c-sheet-layer { position: relative; inset: auto; }
+.cat__index { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.cat__index li { padding: 12px 14px; border: 1px solid var(--outline-variant); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; }
+.cat__index a, .cat__index div { display: flex; justify-content: space-between; gap: 8px; font: var(--title-small); }
+.cat__index span { font: var(--label-small); color: var(--on-surface-variant); }
+.cat__index p { font: var(--body-small); color: var(--on-surface-variant); }
+.cat__h2, .hub h2 { font: var(--title-large); margin-top: 8px; }
+.cat__note { color: var(--on-surface-variant); }
+.hub__flows { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.hub__flows li { padding: 16px; border: 1px solid var(--outline-variant); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+.hub__flows h3 { font: var(--title-medium); }
+.hub__flows p { color: var(--on-surface-variant); }
+.hub__meta { font: var(--body-small); }
+.hub__btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font: var(--label-large); }
+.hub__btn:hover { color: var(--on-primary); }
+.hub__btn--o { background: none; border: 1px solid var(--outline); color: var(--primary); }
+.hub__table { border-collapse: collapse; width: 100%; font: var(--body-small); }
+.hub__table th, .hub__table td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--outline-variant); }
+.hub__table code { font-size: 11px; color: var(--on-surface-variant); }
+.hub__status { padding: 1px 6px; border-radius: 6px; font: var(--label-small); border: 1px solid var(--outline); }
+.hub__status--agreed { background: var(--secondary-container); }
+.hub__status--exploratory { border-style: dashed; }
