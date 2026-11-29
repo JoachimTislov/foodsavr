@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../constants/public_routes.dart';
 import '../service_locator.dart';
 import '../controllers/user_controller.dart';
 import '../utils/config.dart';
@@ -14,10 +15,18 @@ import '../widgets/auth/legal_agreement_notice.dart';
 import '../widgets/auth/social_auth_section.dart';
 
 class AuthView extends StatefulWidget {
-  const AuthView({super.key, this.isLogin = true, this.deletionOnly = false});
+  const AuthView({
+    super.key,
+    this.isLogin = true,
+    this.deletionOnly = false,
+    this.returnTo,
+  });
 
   final bool isLogin;
   final bool deletionOnly;
+
+  /// Where the router goes after sign-in; kept when switching to sign-up.
+  final String? returnTo;
 
   @override
   State<AuthView> createState() => _AuthViewState();
@@ -158,7 +167,16 @@ class _AuthViewState extends State<AuthView> {
                                 final mode = _controller.isLogin
                                     ? 'login'
                                     : 'signup';
-                                context.go('/auth?mode=$mode');
+                                context.go(
+                                  Uri(
+                                    path: '/auth',
+                                    queryParameters: {
+                                      'mode': mode,
+                                      PublicRoutes.returnToParameter:
+                                          ?widget.returnTo,
+                                    },
+                                  ).toString(),
+                                );
                               },
                       ),
                     const SizedBox(height: 16.0),

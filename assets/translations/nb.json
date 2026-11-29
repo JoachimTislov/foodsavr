@@ -630,6 +630,11 @@
 		},
 		"browseProducts": "Bla gjennom vanlige varer"
 	},
+	"not_found": {
+		"title": "Fant ikke siden",
+		"message": "Lenken kan være feilskrevet eller utdatert.",
+		"home": "Gå til startsiden"
+	},
 	"landing": {
 		"subtitle": "Hold oversikt over maten du har, se hva som snart går ut på dato, og handle bare det du trenger.",
 		"get_started": "Kom i gang",

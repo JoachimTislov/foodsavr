@@ -1,5 +1,7 @@
 ## 2026-11-29
 - Fixed: when sign-in fails, you now see why and can try again, also for guest access.
+- Links to pages that do not exist now say so and take you home. Signed-out links to a page in the app open it after you sign in.
+- Fixed: opening a link to the privacy notice or terms now shows them over the welcome page or your dashboard.
 - You can now scan receipts in the web app: take a photo, check the items, and add them.
 - Counting a shopping-list item down to zero removes it, with an undo option.
 - The add button on inventory and shopping-list pages is back in the lower right corner.

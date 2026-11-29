@@ -14,8 +14,9 @@ FutureOr<String?> redirect(
   GoRouterState state,
   UserController authController,
   IAuthService authService,
-  WebAccess? webAccess,
-) {
+  WebAccess? webAccess, {
+  bool justSignedOut = false,
+}) {
   final uri = state.uri;
   final hashTarget = PublicRoutes.resolveHashRoute(uri);
   if (hashTarget != null) return hashTarget;
@@ -26,11 +27,14 @@ FutureOr<String?> redirect(
   final isDeletionSignIn = PublicRoutes.isDeletionSignIn(uri);
   if (uri.path == PublicRoutes.webAccess) {
     if (webAccess?.isLocked ?? false) return null;
-    final target = _localTarget(uri);
+    final target = _localTarget(uri, 'target');
     return target == null || Uri.parse(target).path == PublicRoutes.webAccess
         ? '/'
         : target;
   }
+  final isOAuthCallbackRoute = uri.path.startsWith('/callback/');
+  // An unknown path stays put, so the router shows the not-found view.
+  if (state.error != null && !isOAuthCallbackRoute) return null;
   if ((webAccess?.isLocked ?? false) &&
       !isDeletionSignIn &&
       uri.path != '/splash') {
@@ -54,7 +58,6 @@ FutureOr<String?> redirect(
   final isLoggedIn = authService.getUserId() != null;
   final isAnonymousUser = authService.currentUser?.isAnonymous ?? false;
   final isAuthRoute = state.uri.path == '/auth';
-  final isOAuthCallbackRoute = state.uri.path.startsWith('/callback/');
   final isLandingRoute = state.uri.path == '/';
   final isSplashRoute = state.uri.path == '/splash';
 
@@ -62,7 +65,7 @@ FutureOr<String?> redirect(
     // Once initialized, proceed to the intended target.
     // GoRouter will re-evaluate redirect for that target automatically.
     // Validate target to prevent infinite loops or open redirects
-    final target = _localTarget(uri);
+    final target = _localTarget(uri, 'target');
     return target == null || Uri.parse(target).path == '/splash' ? '/' : target;
   }
 
@@ -71,18 +74,28 @@ FutureOr<String?> redirect(
   }
 
   if (!isLoggedIn) {
-    if (!isLandingRoute && !isAuthRoute) {
-      return '/';
-    }
-    return null;
+    if (isLandingRoute || isAuthRoute) return null;
+    // Signing out leads to the landing page. Only a signed-out visit keeps the
+    // path, so the next account does not land on the previous one's page.
+    if (justSignedOut) return '/';
+    return Uri(
+      path: '/auth',
+      queryParameters: {PublicRoutes.returnToParameter: uri.toString()},
+    ).toString();
   } else if (isLandingRoute || (isAuthRoute && !isAnonymousUser)) {
-    return isDeletionSignIn ? PublicRoutes.deleteAccount : '/dashboard';
+    if (isDeletionSignIn) return PublicRoutes.deleteAccount;
+    return (isAuthRoute
+            ? _localTarget(uri, PublicRoutes.returnToParameter)
+            : null) ??
+        '/dashboard';
   }
   return null;
 }
 
-String? _localTarget(Uri uri) {
-  final target = uri.queryParameters['target'];
+/// The in-app location in the [parameter] query of [uri], or `null` when it is
+/// missing or points outside the app.
+String? _localTarget(Uri uri, String parameter) {
+  final target = uri.queryParameters[parameter];
   if (target == null || !target.startsWith('/') || target.contains('\\')) {
     return null;
   }

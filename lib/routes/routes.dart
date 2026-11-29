@@ -53,6 +53,7 @@ class AuthRoute extends GoRouteData with $AuthRoute {
     return AuthView(
       isLogin: deletionOnly || mode == 'login',
       deletionOnly: deletionOnly,
+      returnTo: state.uri.queryParameters[PublicRoutes.returnToParameter],
     );
   }
 }
