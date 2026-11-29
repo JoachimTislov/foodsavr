@@ -1,0 +1,1 @@
+{"commits": ["b3d74a4893c27e345bbd4031e06c5417301c4e16"], "event": "CodeRabbit follow-up: underlay listens on routeInformationProvider (disposed with router); regression test added", "issues": ["#573"], "prs": ["#582"], "session_id": "t3-code:mcp:7330b192-52fe-47a7-988f-f12aa10c938c", "stream": "ledger", "timestamp": "2026-11-29T15:47:25+00:00"}
