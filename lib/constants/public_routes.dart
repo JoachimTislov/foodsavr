@@ -10,7 +10,10 @@ class PublicRoutes {
   static const legacyTerms = '/terms';
   static const legacyDeleteAccount = '/delete-account';
 
-  static const deleteAccountSignIn = '/auth?returnTo=$deleteAccount';
+  /// Sign-in query parameter naming where to go once signed in.
+  static const returnToParameter = 'returnTo';
+
+  static const deleteAccountSignIn = '/auth?$returnToParameter=$deleteAccount';
   static const webAccess = '/access';
 
   static const Set<String> _privacyPaths = {privacy, legacyPrivacy};
@@ -24,7 +27,8 @@ class PublicRoutes {
 
   static bool isDeletionSignIn(Uri uri) =>
       uri.path == '/auth' &&
-      canonicalize(uri.queryParameters['returnTo'] ?? '') == deleteAccount;
+      canonicalize(uri.queryParameters[returnToParameter] ?? '') ==
+          deleteAccount;
 
   /// Returns the canonical path for a public legal, changelog or deletion route
   /// (including legacy aliases and trailing slashes), or `null` if [path] does

@@ -630,6 +630,11 @@
 		},
 		"browseProducts": "Browse common products"
 	},
+	"not_found": {
+		"title": "Page not found",
+		"message": "The link may be mistyped or out of date.",
+		"home": "Go to the home page"
+	},
 	"landing": {
 		"subtitle": "Keep track of the food you have, see what expires soon, and shop only for what you need.",
 		"get_started": "Get started",

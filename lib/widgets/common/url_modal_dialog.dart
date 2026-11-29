@@ -11,8 +11,9 @@ import '../../constants/material3_config.dart';
 ///
 /// When pushed on top of an existing route, the underlying screen remains
 /// visible behind the scrim and dismissing pops back to it. When opened via a
-/// direct URL cold load (no underlying route), the modal renders over a themed
-/// backdrop and dismissing navigates to [fallbackRoute].
+/// direct URL cold load (no underlying route), the modal renders over a plain
+/// themed surface and dismissing navigates to [fallbackRoute]. The app router
+/// puts a page under document modals (see `bindModalUnderlay`).
 class ModalDialogPage<T> extends Page<T> {
   const ModalDialogPage({
     required this.child,
@@ -301,7 +302,6 @@ class _StandaloneModalHost extends StatelessWidget {
           body: Stack(
             fit: StackFit.expand,
             children: [
-              const _StandaloneModalBackdrop(),
               Positioned.fill(
                 child: GestureDetector(
                   key: const Key('url_modal_standalone_scrim'),
@@ -312,84 +312,6 @@ class _StandaloneModalHost extends StatelessWidget {
               ),
               SafeArea(child: child),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StandaloneModalBackdrop extends StatelessWidget {
-  const _StandaloneModalBackdrop();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final cardDecoration = BoxDecoration(
-      color: colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(Material3Config.radiusMedium),
-      border: Border.all(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-      ),
-    );
-
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: Opacity(
-          opacity: 0.45,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1080),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(height: 56, decoration: cardDecoration),
-                    const SizedBox(height: 20),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          if (constraints.maxWidth < 600) {
-                            return Column(
-                              children: [
-                                Container(
-                                  height: 160,
-                                  decoration: cardDecoration,
-                                ),
-                                const SizedBox(height: 16),
-                                Expanded(
-                                  child: Container(decoration: cardDecoration),
-                                ),
-                              ],
-                            );
-                          }
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Container(
-                                  height: 200,
-                                  decoration: cardDecoration,
-                                ),
-                              ),
-                              const SizedBox(width: 20),
-                              Expanded(
-                                flex: 2,
-                                child: Container(
-                                  height: 200,
-                                  decoration: cardDecoration,
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ),
         ),
       ),
