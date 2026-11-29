@@ -11,6 +11,7 @@ import 'package:logger/logger.dart';
 import '../interfaces/i_account_data_repository.dart';
 import '../interfaces/i_auth_service.dart';
 import '../interfaces/i_error_reporter.dart';
+import '../utils/auth_error_handler.dart';
 import 'secure_storage_service.dart';
 
 @LazySingleton(as: IAuthService)
@@ -82,7 +83,7 @@ class AuthService implements IAuthService {
     required String email,
     required String password,
     bool rememberMe = false,
-  }) async {
+  }) => _reportingFailures('Email sign-in', () async {
     if (_supportsPersistence) {
       if (rememberMe) {
         await _firebaseAuth.setPersistence(Persistence.LOCAL);
@@ -94,7 +95,7 @@ class AuthService implements IAuthService {
       email: email,
       password: password,
     );
-  }
+  });
 
   @override
   /// Signs up a user with email and password.
@@ -104,7 +105,7 @@ class AuthService implements IAuthService {
   Future<UserCredential> signUp({
     required String email,
     required String password,
-  }) async {
+  }) => _reportingFailures('Email sign-up', () async {
     final currentUser = _firebaseAuth.currentUser;
     if (currentUser?.isAnonymous == true) {
       final credential = EmailAuthProvider.credential(
@@ -117,7 +118,7 @@ class AuthService implements IAuthService {
       email: email,
       password: password,
     );
-  }
+  });
 
   Future<void>? _googleSignInInitialization;
 
@@ -126,13 +127,14 @@ class AuthService implements IAuthService {
   ///
   /// Web uses the Firebase popup flow; native platforms use `google_sign_in`,
   /// which must be initialized once before [GoogleSignIn.authenticate].
-  Future<UserCredential> signInWithGoogle() async {
-    if (_isWeb) {
-      return _signInWithPopup(GoogleAuthProvider());
-    }
-    final credential = await _googleCredential();
-    return _firebaseAuth.signInWithCredential(credential);
-  }
+  Future<UserCredential> signInWithGoogle() =>
+      _reportingFailures('Google sign-in', () async {
+        if (_isWeb) {
+          return _signInWithPopup(GoogleAuthProvider());
+        }
+        final credential = await _googleCredential();
+        return _firebaseAuth.signInWithCredential(credential);
+      });
 
   /// Throws [FirebaseAuthException] with `google-sdk-unavailable` when the
   /// native SDK is missing or has no usable client ID.
@@ -190,25 +192,39 @@ class AuthService implements IAuthService {
   ///
   /// Throws:
   /// - [FirebaseAuthException] if sign-in fails or is aborted by the user.
-  Future<UserCredential> signInWithFacebook() async {
+  Future<UserCredential> signInWithFacebook() => _reportingFailures(
+    'Facebook sign-in',
+    () => _isWeb
+        ? _signInWithPopup(FacebookAuthProvider())
+        : _signInWithFacebookSdk(),
+  );
+
+  /// Logs and reports a failed [attempt], naming App Check rejections apart
+  /// from authentication failures, then rethrows it.
+  Future<UserCredential> _reportingFailures(
+    String method,
+    Future<UserCredential> Function() attempt,
+  ) async {
     try {
-      return await (_isWeb
-          ? _signInWithPopup(FacebookAuthProvider())
-          : _signInWithFacebookSdk());
+      return await attempt();
     } catch (error, stack) {
-      final code = error is FirebaseAuthException
-          ? error.code
-          : error.runtimeType.toString();
-      if (code != 'ERROR_ABORTED_BY_USER' &&
-          code != 'facebook-sdk-in-progress') {
+      if (AuthErrorHandler.isReportable(error)) {
+        final code = error is FirebaseAuthException
+            ? error.code
+            : error.runtimeType.toString();
+        final isAppCheck = AuthErrorHandler.isAppCheckFailure(error);
         // SDK error messages and credentials can contain OAuth tokens.
-        final failure = StateError('Facebook sign-in failed ($code)');
+        final failure = StateError(
+          isAppCheck
+              ? 'App Check rejected $method ($code)'
+              : '$method failed ($code)',
+        );
         _logger.e(failure.message, stackTrace: stack);
         unawaited(
           _errorReporter.recordError(
             failure,
             stack,
-            reason: 'Facebook sign-in',
+            reason: isAppCheck ? 'App Check' : method,
           ),
         );
       }
@@ -276,9 +292,8 @@ class AuthService implements IAuthService {
   }
 
   @override
-  Future<UserCredential> signInAsGuest() async {
-    return _firebaseAuth.signInAnonymously();
-  }
+  Future<UserCredential> signInAsGuest() =>
+      _reportingFailures('Guest sign-in', _firebaseAuth.signInAnonymously);
 
   @override
   Future<void> sendPasswordResetEmail(String email) async {

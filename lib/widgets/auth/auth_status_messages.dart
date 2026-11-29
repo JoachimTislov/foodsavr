@@ -1,10 +1,19 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 class AuthStatusMessages extends StatefulWidget {
   final String? errorMessage;
   final String? successMessage;
 
-  const AuthStatusMessages({super.key, this.errorMessage, this.successMessage});
+  /// Offers a retry action under the error message.
+  final VoidCallback? onRetry;
+
+  const AuthStatusMessages({
+    super.key,
+    this.errorMessage,
+    this.successMessage,
+    this.onRetry,
+  });
 
   @override
   State<AuthStatusMessages> createState() => _AuthStatusMessagesState();
@@ -50,10 +59,20 @@ class _AuthStatusMessagesState extends State<AuthStatusMessages> {
           if (errorMessage != null && errorMessage.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 16.0),
-              child: Text(
-                errorMessage,
-                style: TextStyle(color: colorScheme.error),
-                textAlign: TextAlign.center,
+              child: Column(
+                children: [
+                  Text(
+                    errorMessage,
+                    style: TextStyle(color: colorScheme.error),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (widget.onRetry != null)
+                    TextButton.icon(
+                      onPressed: widget.onRetry,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: Text('common.tryAgain'.tr()),
+                    ),
+                ],
               ),
             ),
           if (successMessage != null && successMessage.isNotEmpty)

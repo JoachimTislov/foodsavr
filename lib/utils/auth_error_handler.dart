@@ -37,7 +37,32 @@ const _cancelledCodes = {
   'user-cancelled',
 };
 
+/// Failures the user caused or can fix, which are not worth reporting.
+const _unreportedCodes = {
+  ..._cancelledCodes,
+  'facebook-sdk-in-progress',
+  'user-not-found',
+  'wrong-password',
+  'invalid-credential',
+  'invalid-email',
+  'email-already-in-use',
+  'weak-password',
+};
+
 class AuthErrorHandler {
+  /// Whether the backend rejected the request because of the App Check token,
+  /// as opposed to the credentials or the provider. Web reports a dedicated
+  /// code; native SDKs report a generic code and name App Check in the message.
+  static bool isAppCheckFailure(Object error) {
+    if (error is! FirebaseAuthException) return false;
+    if (error.code.contains('app-check')) return true;
+    return const {'internal-error', 'unknown'}.contains(error.code) &&
+        (error.message?.toLowerCase().contains('app check') ?? false);
+  }
+
+  static bool isReportable(Object error) =>
+      error is! FirebaseAuthException || !_unreportedCodes.contains(error.code);
+
   /// Explains why signing in with [provider] failed, or returns null when the
   /// user cancelled and there is nothing to report.
   static String? getProviderErrorMessage(
@@ -47,6 +72,7 @@ class AuthErrorHandler {
   ) {
     final code = error is FirebaseAuthException ? error.code : null;
     if (_cancelledCodes.contains(code)) return null;
+    if (isAppCheckFailure(error)) return tr('auth.error.app_check');
     // Firebase appends the full explanation to the invalid API key code.
     if (_setupErrorCodes.contains(code) ||
         (code?.startsWith('api-key-not-valid') ?? false)) {
@@ -78,9 +104,7 @@ class AuthErrorHandler {
   }
 
   static String getErrorMessage(Object error) {
-    if (error is TimeoutException) {
-      return 'auth.error.unknown'.tr();
-    }
+    if (isAppCheckFailure(error)) return 'auth.error.app_check'.tr();
     if (error is FirebaseAuthException) {
       switch (error.code) {
         case 'user-not-found':
@@ -97,6 +121,8 @@ class AuthErrorHandler {
           return 'auth.error.operation_not_allowed'.tr();
         case 'user-disabled':
           return 'auth.error.user_disabled'.tr();
+        case 'network-request-failed':
+          return 'auth.error.network'.tr();
         case 'requires-recent-login':
           return 'auth.error.requires_recent_login'.tr();
         case 'operation-not-allowed-in-current-mode':
@@ -105,6 +131,6 @@ class AuthErrorHandler {
           return 'auth.error.unknown'.tr();
       }
     }
-    return error.toString();
+    return 'auth.error.unknown'.tr();
   }
 }

@@ -4,35 +4,55 @@ import 'package:go_router/go_router.dart';
 
 import '../../controllers/user_controller.dart';
 import '../../service_locator.dart';
+import 'auth_status_messages.dart';
 
-/// Signs in as a guest and opens the dashboard. A failure is shown in a
-/// snackbar.
-class GuestSignInButton extends StatelessWidget {
+/// Signs in as a guest and opens the dashboard. A failure stays visible above
+/// the button with a retry action.
+class GuestSignInButton extends StatefulWidget {
   const GuestSignInButton({super.key});
 
-  Future<void> _signIn(BuildContext context, UserController controller) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (await controller.signInAsGuest()) {
-      if (context.mounted) context.go('/dashboard');
-      return;
-    }
-    final error = controller.errorMessage;
-    if (error != null) {
-      messenger?.showSnackBar(SnackBar(content: Text(error)));
+  @override
+  State<GuestSignInButton> createState() => _GuestSignInButtonState();
+}
+
+class _GuestSignInButtonState extends State<GuestSignInButton> {
+  // The controller is a factory, so it must outlive rebuilds to keep the error.
+  final UserController _controller = getIt<UserController>();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (await _controller.signInAsGuest() && mounted) {
+      context.go('/dashboard');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = getIt<UserController>();
     return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) => TextButton.icon(
-        onPressed: controller.isLoading
-            ? null
-            : () => _signIn(context, controller),
-        icon: const Icon(Icons.person_outline),
-        label: Text('auth.social.continue_guest'.tr()),
+      listenable: _controller,
+      builder: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AuthStatusMessages(
+            errorMessage: _controller.errorMessage,
+            onRetry: _signIn,
+          ),
+          TextButton.icon(
+            onPressed: _controller.isLoading ? null : _signIn,
+            icon: _controller.isLoading
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.person_outline),
+            label: Text('auth.social.continue_guest'.tr()),
+          ),
+        ],
       ),
     );
   }
