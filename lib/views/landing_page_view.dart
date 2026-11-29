@@ -82,13 +82,22 @@ class LandingPageView extends StatelessWidget {
         const Center(child: GuestSignInButton()),
         const SizedBox(height: Material3Config.spacing16),
         const Center(child: PublicPageLinks(showDeleteAccount: false)),
-        const PwaInstallBanner(
-          margin: EdgeInsets.only(top: Material3Config.spacing16),
-        ),
       ],
     );
 
     return Scaffold(
+      bottomNavigationBar: const SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            Material3Config.spacing16,
+            0,
+            Material3Config.spacing16,
+            Material3Config.spacing12,
+          ),
+          child: PwaInstallBanner(),
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
