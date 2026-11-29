@@ -1,0 +1,1 @@
+{"commits": [], "harness": "t3", "issues": ["#571"], "provider": "claude", "prs": [], "session_id": "t3:b391dd7b-issue571", "sources": [], "started_at": "2026-11-29T16:13:58+00:00", "status": "active", "stream": "sessions", "summary": "Resolve #571 App Check reCAPTCHA 403 on foodsavr-test"}

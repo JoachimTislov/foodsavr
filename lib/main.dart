@@ -27,6 +27,7 @@ import 'utils/app_scroll_behavior.dart';
 import 'utils/app_theme.dart';
 import 'utils/config.dart';
 import 'utils/env_loader.dart';
+import 'utils/app_check_debug.dart';
 import 'utils/app_check_storage.dart';
 import 'utils/app_locales.dart';
 import 'utils/startup_loader.dart';
@@ -147,6 +148,11 @@ void main() async {
     if (Config.isProduction && kIsWeb && recaptchaKey.isEmpty) {
       logger.w('RECAPTCHA_ENTERPRISE_SITE_KEY is not set.');
     }
+    final debugToken = appCheckDebugTokenFor(
+      deployEnvironment: deployEnvironment,
+      token: appCheckDebugToken,
+    );
+    if (debugToken != null) enableAppCheckDebugToken(debugToken);
     await FirebaseAppCheck.instance.activate(
       providerWeb: ReCaptchaEnterpriseProvider(recaptchaKey),
       // Debug builds get no Play Integrity verdict; they log a debug token
