@@ -62,6 +62,9 @@ cd "$TARGET_DIR" || exit 1
 "$FLUTTER_BIN" pub get
 git checkout -- analysis_options.yaml pubspec.lock 2>/dev/null || true
 
+echo "Generating code (build_runner) in new worktree..."
+"$(dirname "$FLUTTER_BIN")/dart" run build_runner build -d
+
 echo "Worktree ready at $TARGET_DIR"
 
 if [[ -n "$TASK_DESC" ]]; then
