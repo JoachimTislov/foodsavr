@@ -57,8 +57,11 @@ name: Release
 #     GCP_DEPLOY_SERVICE_ACCOUNT      required to deploy; must belong to the project
 #     RECAPTCHA_ENTERPRISE_SITE_KEY   optional; App Check web site key (public)
 #     ANDROID_APK_URL                 optional; /android redirects here
+#     APP_ENV                         optional; public dotenv (assets/.env) for every platform.
+#                                     Set once at repo level; an environment variable
+#                                     of the same name overrides it when values differ.
 #   Secrets:
-#     WEB_ENV_B64                     optional; Base64 assets/.env (served publicly)
+#     WEB_ENV_B64                     legacy; superseded by variable APP_ENV
 #                                     See assets/.env.example and scripts/secrets/registry.toml.
 # - docs-publish (stable pushes touching docs paths, or dispatch): builds the
 #   documentation site and publishes it to GitHub Pages.
@@ -513,6 +516,7 @@ jobs:
       - name: Build web
         if: steps.config.outputs.ready == 'true'
         env:
+          APP_ENV: ${{ vars.APP_ENV }}
           WEB_ENV_B64: ${{ secrets.WEB_ENV_B64 }}
           ANDROID_APK_URL: ${{ vars.ANDROID_APK_URL }}
           RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ vars[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] }}

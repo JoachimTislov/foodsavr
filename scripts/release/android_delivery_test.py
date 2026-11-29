@@ -42,6 +42,15 @@ class AndroidConfigurationTests(unittest.TestCase):
             "ANDROID_ENV_B64": encoded("EXAMPLE=test"),
         }
 
+    def test_app_env_variable_replaces_legacy_secret(self):
+        with workspace() as root:
+            config = self.configuration(root)
+            del config["ANDROID_ENV_B64"]
+            config["APP_ENV"] = "EXAMPLE=shared"
+            with patch.dict(os.environ, config, clear=True):
+                prepare()
+                self.assertEqual(Path("assets/.env").read_text(), "EXAMPLE=shared")
+
     def test_missing_credentials_fail_before_writing(self):
         with workspace() as root, patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(ValueError, "Missing GitHub secrets"):
