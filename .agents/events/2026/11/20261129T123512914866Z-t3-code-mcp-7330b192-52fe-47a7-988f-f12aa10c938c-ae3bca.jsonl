@@ -1,0 +1,1 @@
+{"event": "Lane #574 (claude-haiku-5-5) killed by host OOM before any push; infra failure, not model failure; will relaunch same tier when a lane frees memory", "issues": ["#574"], "session_id": "t3-code:mcp:7330b192-52fe-47a7-988f-f12aa10c938c", "stream": "ledger", "timestamp": "2026-11-29T12:35:12+00:00"}
