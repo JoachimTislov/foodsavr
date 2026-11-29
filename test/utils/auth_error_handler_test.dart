@@ -19,6 +19,10 @@ void main() {
           code: 'unknown',
           message: 'App Check token is missing.',
         ),
+        FirebaseAuthException(
+          code: 'unknown',
+          message: 'appCheck/fetch-status-error',
+        ),
       ]) {
         expect(AuthErrorHandler.isAppCheckFailure(error), isTrue);
       }

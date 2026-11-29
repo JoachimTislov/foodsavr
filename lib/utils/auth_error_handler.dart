@@ -47,6 +47,9 @@ const _unreportedCodes = {
   'invalid-email',
   'email-already-in-use',
   'weak-password',
+  'invalid-login-credentials',
+  'too-many-requests',
+  'user-disabled',
 };
 
 class AuthErrorHandler {
@@ -57,7 +60,11 @@ class AuthErrorHandler {
     if (error is! FirebaseAuthException) return false;
     if (error.code.contains('app-check')) return true;
     return const {'internal-error', 'unknown'}.contains(error.code) &&
-        (error.message?.toLowerCase().contains('app check') ?? false);
+        (error.message
+                ?.toLowerCase()
+                .replaceAll(RegExp(r'[\s_-]'), '')
+                .contains('appcheck') ??
+            false);
   }
 
   static bool isReportable(Object error) =>
