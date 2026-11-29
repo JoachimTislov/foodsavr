@@ -1,0 +1,1 @@
+{"commits": ["8b0a2a95fa0ce1b4bcd1bd4ce6ec3e2b7e7fd88f"], "harness": "claude-code", "issues": ["#574"], "provider": "claude", "prs": [], "session_id": "claude:fb6c5f00-574", "sources": [], "started_at": "2026-11-29T12:36:50+00:00", "status": "active", "stream": "sessions", "summary": "Implement #574 install banner clipping fix"}
