@@ -520,6 +520,7 @@ jobs:
           WEB_ENV_B64: ${{ secrets.WEB_ENV_B64 }}
           ANDROID_APK_URL: ${{ vars.ANDROID_APK_URL }}
           RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ vars[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] }}
+          APP_CHECK_DEBUG_TOKEN: ${{ secrets.APP_CHECK_DEBUG_TOKEN }}
           WEB_ACCESS_CODE: ${{ vars.WEB_ACCESS_CODE }}
           FIREBASE_PLAN: ${{ vars.FIREBASE_PLAN }}
           ERROR_REPORTER: ${{ vars.ERROR_REPORTER }}
