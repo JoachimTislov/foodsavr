@@ -456,17 +456,27 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('sign-in ignores a return path outside the app', (
-      tester,
-    ) async {
-      router.go('/auth?returnTo=%2F%2Fevil.example%2Fsettings');
-      await pumpRouterApp(tester);
+    for (final returnTo in [
+      '//evil.example/settings',
+      'http://evil.example/settings',
+      r'/\evil.example',
+      '/auth?returnTo=/auth',
+    ]) {
+      testWidgets('sign-in ignores the return path $returnTo', (tester) async {
+        router.go(
+          Uri(
+            path: '/auth',
+            queryParameters: {'returnTo': returnTo},
+          ).toString(),
+        );
+        await pumpRouterApp(tester);
 
-      authService.signInForTest('uid-123');
-      await tester.pumpAndSettle();
-      expect(location(), '/dashboard');
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
+        authService.signInForTest('uid-123');
+        await tester.pumpAndSettle();
+        expect(location(), '/dashboard');
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
 
     testWidgets('signing out of a protected page shows the landing page', (
       tester,

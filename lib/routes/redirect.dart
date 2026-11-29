@@ -33,8 +33,6 @@ FutureOr<String?> redirect(
         : target;
   }
   final isOAuthCallbackRoute = uri.path.startsWith('/callback/');
-  // An unknown path stays put, so the router shows the not-found view.
-  if (state.error != null && !isOAuthCallbackRoute) return null;
   if ((webAccess?.isLocked ?? false) &&
       !isDeletionSignIn &&
       uri.path != '/splash') {
@@ -43,6 +41,8 @@ FutureOr<String?> redirect(
       queryParameters: {'target': uri.toString()},
     ).toString();
   }
+  // An unknown path stays put, so the router shows the not-found view.
+  if (state.error != null && !isOAuthCallbackRoute) return null;
   // On web refresh, the initial state is 'not logged in' until Firebase initializes.
   // We check if we're still 'loading' the initial auth state.
   if (!authController.isInitialized) {
