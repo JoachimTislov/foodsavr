@@ -1,0 +1,26 @@
+{
+  "id": "dashboard",
+  "title": "Dashboard",
+  "description": "First run with create fallbacks and kickstarters, then the filled single-column dashboard.",
+  "order": 1,
+  "design": "A2",
+  "start": "empty",
+  "steps": [
+    {
+      "id": "empty",
+      "screen": "dashboard/dashboard",
+      "state": "empty",
+      "title": "First run",
+      "note": "Nothing is provisioned (Direction rule 1). Inventory and shopping sections show create fallbacks; kickstarters fill an inventory in one go. Insight tiles are hidden until there is data, so no action appears twice.",
+      "on": { "create-inventory": "filled", "scan-receipt": "filled" }
+    },
+    {
+      "id": "filled",
+      "screen": "dashboard/dashboard",
+      "state": "filled",
+      "title": "Filled dashboard",
+      "note": "One column at every size. Order: primary actions, insights, Expiring soon (with Register new expiry), My products (search above the list), Shopping list (suggestions entry, paste).",
+      "on": {}
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+/* Flow preview and board chrome (not part of the app design). */
+.pv { display: grid; grid-template-columns: 360px minmax(0, 1fr); min-height: 100vh; }
+.pv__side { padding: 20px 24px; border-right: 1px solid var(--outline-variant); background: var(--surface-container-low); display: flex; flex-direction: column; gap: 10px; overflow: auto; max-height: 100vh; position: sticky; top: 0; }
+.pv__side h1 { font: var(--title-large); }
+.pv__side h2 { font: var(--title-medium); margin-top: 8px; }
+.pv__side h3 { font: var(--label-large); color: var(--on-surface-variant); text-transform: uppercase; letter-spacing: .6px; margin-top: 8px; }
+.pv__desc, .pv__note { font: var(--body-medium); color: var(--on-surface-variant); }
+.pv__note { color: var(--on-surface); background: var(--surface-container-high); padding: 10px 12px; border-radius: 8px; }
+.pv__home { font: var(--label-large); }
+.pv__controls { display: flex; flex-direction: column; gap: 8px; }
+.pv__seg { display: inline-flex; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; width: fit-content; }
+.pv__seg button { min-height: 40px; padding: 0 14px; font: var(--label-large); }
+.pv__seg button + button { border-left: 1px solid var(--outline); }
+.pv__seg button.on { background: var(--secondary-container); color: var(--on-secondary-container); }
+.pv__check { display: flex; align-items: center; gap: 8px; min-height: 40px; font: var(--body-medium); }
+.pv__check input { width: 18px; height: 18px; }
+.pv__nav { display: flex; gap: 8px; }
+.pv__btn { min-height: 40px; padding: 0 14px; border: 1px solid var(--outline); border-radius: 8px; font: var(--label-large); display: inline-flex; align-items: center; color: var(--on-surface); }
+.pv__acts { display: flex; flex-direction: column; gap: 6px; }
+.pv__act { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--outline-variant); background: var(--surface); }
+.pv__act:hover { border-color: var(--focus-ring); }
+.pv__actlabel { font: var(--label-large); color: #b0007f; }
+[data-theme="dark"] .pv__actlabel { color: #ff8ad8; }
+.pv__actto { font: var(--body-small); color: var(--on-surface-variant); }
+.pv__steps { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.pv__steps button { width: 100%; text-align: left; padding: 6px 10px; border-radius: 6px; font: var(--body-medium); min-height: 36px; }
+.pv__steps button.on { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
+.pv__stage { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px; background: var(--surface-container); }
+.pv__variant { font: var(--label-medium); color: var(--on-surface-variant); }
+.pv__holder { overflow: hidden; border-radius: 12px; box-shadow: 0 4px 24px rgb(0 0 0 / .18); background: var(--surface); }
+.pv__frame { border: 0; transform-origin: 0 0; display: block; }
+.pv__open { font: var(--label-medium); }
+
+.bd__head { padding: 24px 32px 8px; display: flex; flex-direction: column; gap: 6px; }
+.bd__head h1 { font: var(--headline-small); }
+.bd__head p { color: var(--on-surface-variant); }
+.bd__grid { display: flex; flex-wrap: wrap; gap: 24px; padding: 16px 32px 40px; align-items: flex-start; }
+.bd__card { width: 260px; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: var(--surface-container-low); border: 1px solid var(--outline-variant); position: relative; }
+.bd__card:target { outline: 3px solid var(--focus-ring); }
+.bd__card:not(:last-child)::after { content: "\2192"; position: absolute; right: -20px; top: 40%; font: var(--title-large); color: var(--on-surface-variant); }
+.bd__cardhead { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; }
+.bd__cardhead h2 { font: var(--title-small); flex: 1; }
+.bd__n { width: 24px; height: 24px; border-radius: 12px; background: var(--primary); color: var(--on-primary); font: var(--label-medium); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.bd__branch { font: var(--label-small); background: var(--tertiary-container); color: var(--on-tertiary-container); padding: 2px 6px; border-radius: 6px; }
+.bd__thumb { overflow: hidden; border-radius: 8px; border: 1px solid var(--outline-variant); align-self: center; background: var(--surface); }
+.bd__thumb iframe { border: 0; transform-origin: 0 0; pointer-events: none; }
+.bd__note { font: var(--body-small); color: var(--on-surface); }
+.bd__edges { display: flex; flex-direction: column; gap: 4px; font: var(--body-small); }
+.bd__ctl { color: #b0007f; font-weight: 600; }
+.bd__end { color: var(--on-surface-variant); }
+.bd__variants, .bd__src { font: var(--label-small); color: var(--on-surface-variant); }
