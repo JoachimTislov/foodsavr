@@ -200,26 +200,80 @@ void main() {
     expect(find.text('page /dashboard'), findsOneWidget);
   });
 
-  testWidgets('landing guest sign-in failure shows a snackbar', (tester) async {
-    when(() => authService.signInAsGuest()).thenAnswer(
-      (_) => Future.error(FirebaseAuthException(code: 'operation-not-allowed')),
-    );
-    await pumpView(tester, const LandingPageView());
+  for (final (name, code, message) in [
+    (
+      'a disabled provider',
+      'operation-not-allowed',
+      'Guest access is not available here yet. '
+          'Create an account or sign in instead.',
+    ),
+    (
+      'a rejected anonymous sign-in',
+      'internal-error',
+      'Could not continue as guest. Try again or sign in with email.',
+    ),
+    (
+      'a rejected App Check token',
+      'firebase-app-check-token-is-invalid.',
+      'We could not verify this app or browser, so sign-in was blocked. '
+          'Reload and try again, or try another browser.',
+    ),
+  ]) {
+    testWidgets('landing guest sign-in: $name shows an error and retries', (
+      tester,
+    ) async {
+      final attempt = Completer<UserCredential>();
+      when(() => authService.signInAsGuest()).thenAnswer((_) => attempt.future);
+      await pumpView(tester, const LandingPageView());
 
-    await tester.tap(guestButton);
+      await tester.tap(guestButton);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      attempt.completeError(FirebaseAuthException(code: code));
+      await tester.pumpAndSettle();
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('page /dashboard'), findsNothing);
+
+      // A rebuild must not discard the error.
+      tester.view.physicalSize = const Size(900, 1900);
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+
+      when(
+        () => authService.signInAsGuest(),
+      ).thenAnswer((_) async => _MockUserCredential());
+      await tester.tap(find.text('Try Again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('page /dashboard'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a failed email sign-in shows an error and retries', (
+    tester,
+  ) async {
+    when(
+      () => authService.signIn(email: 'a@b.com', password: 'password123'),
+    ).thenAnswer((_) => Future.error(Exception('offline')));
+    await pumpView(tester, const AuthView());
+
+    await tester.enterText(find.byType(TextFormField).first, 'a@b.com');
+    await tester.enterText(find.byType(TextFormField).last, 'password123');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.descendant(
-        of: find.byType(SnackBar),
-        matching: find.text(
-          'Guest access is not available here yet. '
-          'Create an account or sign in instead.',
-        ),
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('page /dashboard'), findsNothing);
+    expect(find.text('An undefined Error happened.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => authService.signIn(email: 'a@b.com', password: 'password123'),
+    ).called(2);
   });
 
   for (final (button, serviceCall, message) in [
@@ -254,8 +308,26 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      await tester.tap(find.text('Try Again'));
+      await tester.pumpAndSettle();
+      verify(() => serviceCall(authService)).called(2);
     });
   }
+
+  testWidgets('a password reset message offers no retry', (tester) async {
+    when(
+      () => authService.sendPasswordResetEmail('a@b.com'),
+    ).thenAnswer((_) => Future.error(Exception('offline')));
+    await pumpView(tester, const AuthView());
+
+    await tester.enterText(find.byType(TextFormField).first, 'a@b.com');
+    await tester.tap(find.text('Forgot Password?'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('An undefined Error happened.'), findsOneWidget);
+    expect(find.text('Try Again'), findsNothing);
+  });
 
   for (final width in [390.0, 1280.0]) {
     testWidgets('landing at $width offers sign-up and sign-in', (tester) async {

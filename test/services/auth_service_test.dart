@@ -45,7 +45,8 @@ void main() {
     mockLogger = MockLogger();
     errorReporter = MockErrorReporter();
     when(
-      () => errorReporter.recordError(any(), any(), reason: 'Facebook sign-in'),
+      () =>
+          errorReporter.recordError(any(), any(), reason: any(named: 'reason')),
     ).thenAnswer((_) async {});
     when(() => mockGoogleSignIn.initialize()).thenAnswer((_) async {});
     authService = AuthService(
@@ -661,6 +662,65 @@ void main() {
         authService.signInAsGuest(),
         throwsAuthCode('admin-restricted-operation'),
       );
+    });
+
+    test(
+      'an App Check rejection is reported apart from auth failures',
+      () async {
+        when(() => mockFirebaseAuth.signInAnonymously()).thenThrow(
+          FirebaseAuthException(code: 'firebase-app-check-token-is-invalid.'),
+        );
+
+        await expectLater(
+          authService.signInAsGuest(),
+          throwsAuthCode('firebase-app-check-token-is-invalid.'),
+        );
+
+        final report = verify(
+          () => errorReporter.recordError(
+            captureAny(),
+            any(),
+            reason: 'App Check',
+          ),
+        ).captured.single;
+        expect(report.toString(), contains('App Check rejected Guest sign-in'));
+        verifyNoMoreInteractions(errorReporter);
+      },
+    );
+
+    test('a rejected guest sign-in is reported as a sign-in failure', () async {
+      when(
+        () => mockFirebaseAuth.signInAnonymously(),
+      ).thenThrow(FirebaseAuthException(code: 'internal-error'));
+
+      await expectLater(
+        authService.signInAsGuest(),
+        throwsAuthCode('internal-error'),
+      );
+
+      verify(
+        () => errorReporter.recordError(any(), any(), reason: 'Guest sign-in'),
+      ).called(1);
+      verifyNoMoreInteractions(errorReporter);
+    });
+
+    test('a wrong password is not reported', () async {
+      when(
+        () => mockFirebaseAuth.setPersistence(Persistence.SESSION),
+      ).thenAnswer((_) async {});
+      when(
+        () => mockFirebaseAuth.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        ),
+      ).thenThrow(FirebaseAuthException(code: 'wrong-password'));
+
+      await expectLater(
+        authService.signIn(email: email, password: password),
+        throwsAuthCode('wrong-password'),
+      );
+
+      verifyZeroInteractions(errorReporter);
     });
 
     test('signInWithFacebook signs in with Firebase credential', () async {

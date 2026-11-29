@@ -29,6 +29,10 @@ class _AuthViewState extends State<AuthView> {
   final _formKey = GlobalKey<FormState>();
   late final UserController _controller;
 
+  /// Repeats the last sign-in attempt; null when the shown message did not
+  /// come from one.
+  VoidCallback? _retry;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +54,7 @@ class _AuthViewState extends State<AuthView> {
 
   void _authenticate() async {
     if (_formKey.currentState?.validate() == true) {
+      _retry = _authenticate;
       await _controller.authenticate(
         email: _emailController.text,
         password: _passwordController.text,
@@ -58,10 +63,12 @@ class _AuthViewState extends State<AuthView> {
   }
 
   void _signInWithGoogle() async {
+    _retry = _signInWithGoogle;
     await _controller.signInWithGoogle();
   }
 
   void _signInWithFacebook() async {
+    _retry = _signInWithFacebook;
     await _controller.signInWithFacebook();
   }
 
@@ -102,6 +109,7 @@ class _AuthViewState extends State<AuthView> {
                     AuthStatusMessages(
                       errorMessage: _controller.errorMessage,
                       successMessage: _controller.successMessage,
+                      onRetry: _retry,
                     ),
                     AbsorbPointer(
                       absorbing: _controller.isLoading,
@@ -143,6 +151,7 @@ class _AuthViewState extends State<AuthView> {
                         onPressed: _controller.isLoading
                             ? null
                             : () {
+                                _retry = null;
                                 _controller.isLogin = !_controller.isLogin;
                                 _emailController.clear();
                                 _passwordController.clear();
@@ -180,7 +189,10 @@ class _AuthViewState extends State<AuthView> {
           ],
         ),
         TextButton(
-          onPressed: () => _controller.forgotPassword(_emailController.text),
+          onPressed: () {
+            _retry = null;
+            _controller.forgotPassword(_emailController.text);
+          },
           child: Text('auth.form.forgot_password'.tr()),
         ),
       ],
