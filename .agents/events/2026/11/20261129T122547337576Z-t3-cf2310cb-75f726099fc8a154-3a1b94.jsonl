@@ -1,0 +1,1 @@
+{"commits": ["a6c52827146274dee7f6b9eee8dda272c9eb28e1"], "harness": "t3", "issues": ["#575"], "provider": "claude", "prs": [], "session_id": "t3:cf2310cb-75f726099fc8a154", "sources": [], "started_at": "2026-11-29T12:22:18+00:00", "status": "active", "stream": "sessions", "summary": "Implement #575 worktree codegen"}
