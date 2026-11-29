@@ -1,0 +1,1 @@
+{"commits": [], "harness": "claude-code", "issues": ["#570"], "provider": "anthropic", "prs": [], "session_id": "claude-code:36417f42-983b-4b2c-b927-d0d00c4f4b00", "sources": [], "started_at": "2026-11-29T12:22:29+00:00", "status": "active", "stream": "sessions", "summary": "Fix #570: sign-in failures clear loading and show localized retry error"}

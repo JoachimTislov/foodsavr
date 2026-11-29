@@ -1,0 +1,1 @@
+{"commits": ["03bf2b4f94263af932ee7ecf0d411d5f185596a9"], "event": "Committed #570 fix: retryable sign-in errors, App Check failures distinguished in message and error reporting; make check passed", "issues": ["#570"], "session_id": "claude-code:36417f42-983b-4b2c-b927-d0d00c4f4b00", "stream": "ledger", "timestamp": "2026-11-29T12:38:30+00:00"}
