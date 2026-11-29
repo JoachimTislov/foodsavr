@@ -1,0 +1,3 @@
+# Built HTML and copied fonts are recreated by build.mjs; renders are tracked.
+dist/*
+!dist/renders/

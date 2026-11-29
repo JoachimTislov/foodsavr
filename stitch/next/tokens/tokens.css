@@ -1,0 +1,237 @@
+/*
+ * Design tokens: the only place colors, type, spacing and radii are defined.
+ *
+ * Source: lib/utils/app_theme.dart, lib/constants/adaptive_layout.dart and
+ * lib/constants/material3_config.dart. Colors are ColorScheme.fromSeed(
+ * seedColor: 0xFF13C8EC, dynamicSchemeVariant: tonalSpot) as computed by
+ * material_color_utilities 0.13.0 (the version Flutter 3.47.6 pins), with the
+ * theme's surface overrides. Components read only these custom properties.
+ *
+ * Theme:  [data-theme="light" | "dark"]  on any element.
+ * Size:   [data-size="compact" | "medium" | "expanded"]  on any element.
+ */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Brand (AppTheme.brandColor / onBrandColor; same in both themes). */
+  --brand: #13c8ec;
+  --on-brand: #0f172a;
+
+  /* ColorScheme.fromSeed, light. */
+  --primary: #00687c;
+  --on-primary: #ffffff;
+  --primary-container: #b0ecff;
+  --on-primary-container: #004e5e;
+  --secondary: #4b6269;
+  --on-secondary: #ffffff;
+  --secondary-container: #cee7ef;
+  --on-secondary-container: #344a51;
+  --tertiary: #585c7e;
+  --on-tertiary: #ffffff;
+  --tertiary-container: #dee0ff;
+  --on-tertiary-container: #404565;
+  --error: #ba1a1a;
+  --on-error: #ffffff;
+  --error-container: #ffdad6;
+  --on-error-container: #93000a;
+  --surface: #f6f8f8; /* AppTheme._lightBackground override */
+  --on-surface: #171c1e;
+  --on-surface-variant: #40484b;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #eff4f7;
+  --surface-container: #e9eff1;
+  --surface-container-high: #e4e9eb;
+  --surface-container-highest: #dee3e6;
+  --outline: #70787c;
+  --outline-variant: #bfc8cb;
+  --inverse-surface: #2c3133;
+  --inverse-on-surface: #ecf1f4;
+  --inverse-primary: #85d1e8;
+  --scrim: #000000;
+  --surface-tint: #00687c;
+
+  /* AppTheme link and focus colors. */
+  --link: #085a73;
+  --link-hover: #054357;
+  --focus-ring: #085a73;
+
+  /*
+   * PROPOSED, not in app_theme.dart: a caution role for "expires soon".
+   * Material 3 has no warning role and the theme defines none. Taken from the
+   * M3 baseline orange tonal palette (tones 90 / 10, dark 30 / 90). Status is
+   * never shown by these colors alone: labels always carry an icon and text.
+   */
+  --caution-container: #ffdcc2;
+  --on-caution-container: #2e1500;
+
+  /* Derived states (Flutter overlay alphas from app_theme.dart). */
+  --hover-overlay: color-mix(in srgb, var(--primary) 6%, transparent);
+  --press-overlay: color-mix(in srgb, var(--primary) 12%, transparent);
+  --input-fill: color-mix(in srgb, var(--surface-container-highest) 30%, transparent);
+  --scrim-color: color-mix(in srgb, var(--scrim) 32%, transparent);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --shadow-3: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --primary: #85d1e8;
+  --on-primary: #003641;
+  --primary-container: #004e5e;
+  --on-primary-container: #b0ecff;
+  --secondary: #b2cbd3;
+  --on-secondary: #1d343a;
+  --secondary-container: #344a51;
+  --on-secondary-container: #cee7ef;
+  --tertiary: #c0c4eb;
+  --on-tertiary: #292e4d;
+  --tertiary-container: #404565;
+  --on-tertiary-container: #dee0ff;
+  --error: #ffb4ab;
+  --on-error: #690005;
+  --error-container: #93000a;
+  --on-error-container: #ffdad6;
+  --surface: #101f22; /* AppTheme._darkBackground override */
+  --on-surface: #dee3e6;
+  --on-surface-variant: #bfc8cb;
+  --surface-container-lowest: #090f11;
+  --surface-container-low: #171c1e;
+  --surface-container: #1b2022;
+  --surface-container-high: #252b2d;
+  --surface-container-highest: #303638;
+  --outline: #899295;
+  --outline-variant: #40484b;
+  --inverse-surface: #dee3e6;
+  --inverse-on-surface: #2c3133;
+  --inverse-primary: #00687c;
+  --scrim: #000000;
+  --surface-tint: #85d1e8;
+
+  --link: #67e2f7;
+  --link-hover: #9beefc;
+  --focus-ring: #67e2f7;
+
+  /* PROPOSED (see light theme). */
+  --caution-container: #6a3b00;
+  --on-caution-container: #ffdcc2;
+
+  --hover-overlay: color-mix(in srgb, var(--primary) 6%, transparent);
+  --press-overlay: color-mix(in srgb, var(--primary) 12%, transparent);
+  --input-fill: color-mix(in srgb, var(--surface-container-highest) 30%, transparent);
+  --scrim-color: color-mix(in srgb, var(--scrim) 50%, transparent);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5), 0 1px 3px 1px rgb(0 0 0 / 0.3);
+  --shadow-3: 0 1px 3px rgb(0 0 0 / 0.5), 0 4px 8px 3px rgb(0 0 0 / 0.3);
+}
+
+/* Typography: AppTheme._buildTextTheme. The theme sets no font family, so
+   Flutter's default (Roboto) applies. */
+:root {
+  --font: "Roboto", "Noto Sans", system-ui, sans-serif;
+  --icon-font: "MaterialIcons";
+
+  --display-small: 400 36px/44px var(--font);
+  --headline-medium: 400 28px/36px var(--font);
+  --headline-small: 500 24px/32px var(--font);
+  --title-large: 500 22px/28px var(--font);
+  --title-medium: 500 16px/24px var(--font);
+  --title-medium-ls: 0.15px;
+  --title-small: 500 14px/20px var(--font);
+  --title-small-ls: 0.1px;
+  --body-large: 400 16px/24px var(--font);
+  --body-large-ls: 0.5px;
+  --body-medium: 400 14px/20px var(--font);
+  --body-medium-ls: 0.25px;
+  --body-small: 400 12px/16px var(--font);
+  --body-small-ls: 0.4px;
+  --label-large: 500 14px/20px var(--font);
+  --label-large-ls: 0.1px;
+  --label-medium: 500 12px/16px var(--font);
+  --label-medium-ls: 0.5px;
+  --label-small: 500 11px/16px var(--font);
+  --label-small-ls: 0.5px;
+
+  /* Material3Config spacing. */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+
+  --focus-ring-width: 2px;
+  --radius-extra-large: 28px; /* Material3Config.radiusExtraLarge: sheets */
+  --radius-full: 999px;
+
+  /* Accessibility: minimum interactive target (48dp). */
+  --target: 48px;
+
+  /* AdaptiveLayout widths. */
+  --page-max-width: 960px;
+  --detail-max-width: 720px;
+  --empty-state-max-width: 480px;
+  --master-pane-width: 400px;
+}
+
+/* AdaptiveLayoutTokens.compact (< 600). */
+:root,
+[data-size="compact"] {
+  --card-radius: 16px;
+  --control-radius: 12px;
+  --chip-radius: 8px;
+  --button-radius: 16px; /* buttons use cardRadius below expanded */
+  --page-pad-x: 16px;
+  --page-pad-y: 12px;
+  --card-pad: 16px;
+  --section-gap: 16px;
+  --item-gap: 8px;
+  --content-max: none;
+  --button-pad-x: 24px;
+  --button-pad-y: 14px; /* theme: 16; capped so a 20px label sits in 48px */
+  --card-bg: color-mix(in srgb, var(--surface) 95%, var(--surface-tint)); /* elevation 1 tint */
+  --card-border: transparent;
+  --card-shadow: var(--shadow-1);
+}
+
+/* AdaptiveLayoutTokens.medium (600-839). */
+[data-size="medium"] {
+  --card-radius: 12px;
+  --control-radius: 10px;
+  --chip-radius: 8px;
+  --button-radius: 12px;
+  --page-pad-x: 24px;
+  --page-pad-y: 16px;
+  --card-pad: 16px;
+  --section-gap: 20px;
+  --item-gap: 12px;
+  --content-max: 760px;
+  --button-pad-x: 20px;
+  --button-pad-y: 12px;
+  --card-bg: color-mix(in srgb, var(--surface) 95%, var(--surface-tint));
+  --card-border: transparent;
+  --card-shadow: var(--shadow-1);
+}
+
+/* AdaptiveLayoutTokens.expanded (>= 840). Cards are flat with a border. */
+[data-size="expanded"] {
+  --card-radius: 10px;
+  --control-radius: 8px;
+  --chip-radius: 6px;
+  --button-radius: 8px;
+  --page-pad-x: 32px;
+  --page-pad-y: 20px;
+  --card-pad: 20px;
+  --section-gap: 24px;
+  --item-gap: 12px;
+  --content-max: var(--page-max-width);
+  --button-pad-x: 20px;
+  --button-pad-y: 12px;
+  --card-bg: var(--surface);
+  --card-border: color-mix(in srgb, var(--outline-variant) 70%, transparent);
+  --card-shadow: none;
+}

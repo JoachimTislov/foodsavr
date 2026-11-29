@@ -1,0 +1,15 @@
+{
+  "id": "suggested-shopping",
+  "title": "Suggested shopping list",
+  "description": "Suggestions that say why, approved in one tap or all at once, each with Undo. The reason opens the evidence.",
+  "order": 3,
+  "design": "B1",
+  "start": "dashboard",
+  "steps": [
+    { "id": "dashboard", "screen": "dashboard/dashboard", "state": "filled", "title": "Dashboard", "note": "The shopping section leads with the suggestion count.", "on": { "open-suggestions": "list" } },
+    { "id": "list", "screen": "shopping/shopping-list", "state": "suggested", "title": "4 suggestions", "note": "Every suggestion has a reason with its own icon (habit, ran out, meal, expired). Approve is one tap; Dismiss is beside it. Wide windows put the list and the suggestions side by side.", "on": { "approve-milk": "approved", "why-milk": "why", "approve-all": "all" } },
+    { "id": "why", "screen": "shopping/shopping-list", "state": "why", "title": "Why Lettmelk?", "note": "The evidence behind a suggestion, and its source. Stop suggesting is the escape hatch for a wrong habit.", "on": { "approve-milk": "approved", "close-sheet": "list" } },
+    { "id": "approved", "screen": "shopping/shopping-list", "state": "approved", "title": "One approved", "note": "The item moves into the list and keeps a short note that it was suggested. Undo returns it to the suggestions.", "on": { "undo-approve": "list", "approve-all": "all" } },
+    { "id": "all", "screen": "shopping/shopping-list", "state": "all", "title": "All approved", "note": "Approve all adds every suggestion; one Undo reverts the batch. The empty suggestion state says when new ones appear.", "on": { "undo-approve": "list" } }
+  ]
+}

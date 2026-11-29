@@ -1,0 +1,21 @@
+{
+  "id": "meals",
+  "title": "Meals: plan a recipe",
+  "description": "Exploratory (#196). From an empty day in the meal calendar, pick a recipe, plan it, and add its missing ingredients to the shopping list in the same step, or later.",
+  "order": 4,
+  "design": "G1",
+  "start": "week",
+  "steps": [
+    { "id": "week", "screen": "meals/calendar", "state": "week", "title": "Meal calendar, week", "note": "Each day lists its meals, an empty Plan slot, and what to use up that day. Entry point from the dashboard is an open question.", "on": { "plan-fri": "recipes", "view-month": "month", "open-recipes": "recipes" } },
+    { "id": "month", "screen": "meals/calendar", "state": "month", "title": "Meal calendar, month", "note": "Counts per day on compact (with a legend), titles from medium. Expiring counts come from the inventory.", "on": { "view-week": "week" } },
+    { "id": "recipes", "screen": "meals/recipes", "state": "list", "title": "Recipe list", "note": "Opened for Friday dinner. Sorted by what uses expiring food; each card says what is missing.", "on": { "open-taco": "detail", "back": "week" } },
+    { "id": "detail", "screen": "meals/recipe", "state": "detail", "title": "Recipe detail", "note": "Ingredients checked against the inventory with place and expiry; missing ones say so. Plan it is the primary action.", "on": { "plan": "plan", "back": "recipes" } },
+    { "id": "plan", "screen": "meals/recipe", "state": "plan", "title": "Plan it", "note": "Day strip (Friday preselected from the calendar), meal, servings, and Add missing ingredients on by default: one tap plans and fills the list.", "on": { "plan-confirm": "planned-added", "toggle-add": "plan-off", "close-sheet": "detail" } },
+    { "id": "planned-added", "screen": "meals/recipe", "state": "planned-added", "title": "Planned, missing added", "note": "Missing rows now read On Helg. One message offers View list and Undo for both changes.", "on": { "view-list": "shopping", "open-calendar": "calendar-planned" } },
+    { "id": "plan-off", "screen": "meals/recipe", "state": "plan-off", "title": "Branch: plan without adding", "note": "The switch shows its state with a glyph, not only color.", "on": { "plan-confirm": "planned", "toggle-add": "plan" } },
+    { "id": "planned", "screen": "meals/recipe", "state": "planned", "title": "Planned, missing not added", "note": "The missing ingredients keep an Add button each, and one button adds both.", "on": { "add-missing": "added" } },
+    { "id": "added", "screen": "meals/recipe", "state": "added", "title": "Missing added later", "note": "Same end state as the default path.", "on": { "view-list": "shopping", "open-calendar": "calendar-planned" } },
+    { "id": "calendar-planned", "screen": "meals/calendar", "state": "planned", "title": "Calendar with the new meal", "note": "The new meal is marked New until the calendar is left.", "on": { "open-taco": "planned-added" } },
+    { "id": "shopping", "screen": "shopping/shopping-list", "state": "from-meal", "title": "Shopping list with meal items", "note": "The added items carry their reason (the meal and its day); the Tortilla suggestion is gone because it is now on the list." }
+  ]
+}
