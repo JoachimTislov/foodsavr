@@ -63,7 +63,11 @@ cd "$TARGET_DIR" || exit 1
 git checkout -- analysis_options.yaml pubspec.lock 2>/dev/null || true
 
 echo "Generating code (build_runner) in new worktree..."
-"$(dirname "$FLUTTER_BIN")/dart" run build_runner build -d
+DART_BIN="$(dirname "$(readlink -f "$FLUTTER_BIN")")/dart"
+"$DART_BIN" run build_runner build --delete-conflicting-outputs || {
+    echo "build_runner failed; worktree exists at $TARGET_DIR. Rerun 'dart run build_runner build --delete-conflicting-outputs' there." >&2
+    exit 1
+}
 
 echo "Worktree ready at $TARGET_DIR"
 
