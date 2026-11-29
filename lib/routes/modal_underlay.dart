@@ -24,6 +24,9 @@ void bindModalUnderlay(
 ) {
   void apply() {
     if (!authController.isInitialized) return;
+    // A router that is no longer mounted (disposed or replaced) has no
+    // navigator, so a queued task must not navigate with it.
+    if (router.routerDelegate.navigatorKey.currentContext == null) return;
     final current = router.routerDelegate.currentConfiguration;
     final match = current.matches.singleOrNull;
     // A pushed modal has a page under it already.
