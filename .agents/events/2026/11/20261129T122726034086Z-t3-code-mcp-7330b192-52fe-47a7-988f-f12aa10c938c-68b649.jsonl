@@ -1,0 +1,1 @@
+{"event": "Done criteria updated: parent merges each PR after zero unresolved threads and green required checks; base corrected to develop in all four lanes", "issues": ["#576"], "session_id": "t3-code:mcp:7330b192-52fe-47a7-988f-f12aa10c938c", "stream": "ledger", "timestamp": "2026-11-29T12:27:26+00:00"}
