@@ -1,0 +1,1 @@
+{"commits": ["633e3fad7a72ac658052393c8e16de42d08cb860"], "event": "Committed router fixes for #572 and #573, rebased on origin/develop", "issues": ["#572", "#573"], "session_id": "claude-code:9ab58eb3-eb06-4e3c-8fcf-c31852f34893", "stream": "ledger", "timestamp": "2026-11-29T12:38:06+00:00"}
