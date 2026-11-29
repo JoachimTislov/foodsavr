@@ -257,6 +257,12 @@ class DotenvTest(unittest.TestCase):
         self.assertNotIn("REMA_TOKEN_URL", seen["error"])
         self.assertNotIn("X_PASSWORD", seen["error"])
 
+    def test_token_keys_outside_exact_url_suffix_are_refused(self):
+        for key in ("TOKEN_VALUE", "ACCESS_TOKEN_URLENCODED", "REMA_TOKEN"):
+            with self.subTest(key=key):
+                seen = self.build_with(WEB_ENV_FILE="", APP_ENV=f"REMA_TOKEN_URL=u\n{key}=s\n")
+                self.assertIn(key, seen["error"])
+
     def build_with(self, **values):
         self.env(**values)
         return self.build()

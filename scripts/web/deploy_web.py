@@ -135,7 +135,12 @@ def required(name: str) -> str:
 
 
 # Key names that signal a credential rather than public client configuration.
-SECRET_KEY_PATTERN = re.compile(r"(SECRET|PASSWORD|PRIVATE|TOKEN$|_TOKEN_(?!URL))")
+SECRET_KEY_PATTERN = re.compile(r"SECRET|PASSWORD|PRIVATE|TOKEN")
+
+
+def credential_like(key: str) -> bool:
+    """True for credential-like names; only the exact *_TOKEN_URL suffix (an endpoint) is exempt."""
+    return bool(SECRET_KEY_PATTERN.search(key.removesuffix("_TOKEN_URL")))
 
 
 def web_env_b64() -> str:
@@ -168,7 +173,7 @@ def web_env_b64() -> str:
         warn("No web env (APP_ENV, WEB_ENV_B64 or WEB_ENV_FILE is absent or empty); building without one.")
         return ""
     keys = [line.split("=", 1)[0].strip() for line in text.splitlines() if "=" in line and not line.lstrip().startswith("#")]
-    flagged = sorted(k for k in keys if SECRET_KEY_PATTERN.search(k))
+    flagged = sorted(k for k in keys if credential_like(k))
     if flagged:
         fail(f"the web env ships publicly but contains credential-like keys: {', '.join(flagged)}")
     return base64.b64encode(content).decode("ascii")

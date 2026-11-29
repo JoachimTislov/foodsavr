@@ -45,7 +45,6 @@ class AndroidConfigurationTests(unittest.TestCase):
     def test_app_env_variable_replaces_legacy_secret(self):
         with workspace() as root:
             config = self.configuration(root)
-            del config["ANDROID_ENV_B64"]
             config["APP_ENV"] = "EXAMPLE=shared"
             with patch.dict(os.environ, config, clear=True):
                 prepare()
