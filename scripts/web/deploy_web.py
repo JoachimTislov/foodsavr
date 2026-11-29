@@ -23,7 +23,7 @@ Manual bypass:
 
 Environment: PROJECT_ID, WEB_APP_ID, SITE_ID, FLAVOR (the manifest
 environment, e.g. test or production), TARGET (live|preview), BRANCH, EXPIRES,
-FIREBASE_TOOLS, WEB_ENV_B64 or WEB_ENV_FILE (dotenv content; none when neither
+FIREBASE_TOOLS, APP_ENV, WEB_ENV_B64 or WEB_ENV_FILE (dotenv content; none when neither
 is set), ANDROID_APK_URL, RECAPTCHA_ENTERPRISE_SITE_KEY,
 FIREBASE_PLAN, ERROR_REPORTER, ERROR_COLLECTOR_ENDPOINT.
 
@@ -134,11 +134,23 @@ def required(name: str) -> str:
     return value
 
 
+# Key names that signal a credential rather than public client configuration.
+SECRET_KEY_PATTERN = re.compile(r"(SECRET|PASSWORD|PRIVATE|TOKEN$|_TOKEN_(?!URL))")
+
+
 def web_env_b64() -> str:
-    """The web env from WEB_ENV_B64 or WEB_ENV_FILE as one Base64 line; empty when there is none."""
+    """The web env as one Base64 line; empty when there is none.
+
+    Sources, first non-empty wins: APP_ENV (dotenv text from the public GitHub
+    variable; an environment-scoped value overrides the repository one),
+    WEB_ENV_B64 (legacy secret, removed once APP_ENV is set), WEB_ENV_FILE.
+    """
+    raw = os.environ.get("APP_ENV", "")
     encoded, source = os.environ.get("WEB_ENV_B64", ""), os.environ.get("WEB_ENV_FILE", "")
     content = b""
-    if encoded:
+    if raw.strip():
+        content = raw.encode("utf-8")
+    elif encoded:
         try:
             content = base64.b64decode("".join(encoded.split()), validate=True)
         except ValueError:
@@ -153,8 +165,12 @@ def web_env_b64() -> str:
     except UnicodeDecodeError:
         fail("the web env is not valid UTF-8")
     if not text.strip():
-        warn("No web env (WEB_ENV_B64 or WEB_ENV_FILE is absent or empty); building without one.")
+        warn("No web env (APP_ENV, WEB_ENV_B64 or WEB_ENV_FILE is absent or empty); building without one.")
         return ""
+    keys = [line.split("=", 1)[0].strip() for line in text.splitlines() if "=" in line and not line.lstrip().startswith("#")]
+    flagged = sorted(k for k in keys if SECRET_KEY_PATTERN.search(k))
+    if flagged:
+        fail(f"the web env ships publicly but contains credential-like keys: {', '.join(flagged)}")
     return base64.b64encode(content).decode("ascii")
 
 

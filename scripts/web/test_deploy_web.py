@@ -195,7 +195,7 @@ class DotenvTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def env(self, **values):
-        patcher = patch.dict(os.environ, {"WEB_ENV_B64": "", "WEB_ENV_FILE": "", **values})
+        patcher = patch.dict(os.environ, {"APP_ENV": "", "WEB_ENV_B64": "", "WEB_ENV_FILE": "", **values})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -246,6 +246,20 @@ class DotenvTest(unittest.TestCase):
     def test_base64_source_is_bundled_as_one_line(self):
         self.env(WEB_ENV_B64=" QT1wYXls\r\nb2Fk\nCg==\n")
         self.assert_bundled(self.build(), b"A=payload\n")
+
+    def test_variable_source_is_bundled_and_wins(self):
+        self.env(APP_ENV="A=public\n", WEB_ENV_B64="Qj1sZWdhY3kK")
+        self.assert_bundled(self.build(), b"A=public\n")
+
+    def test_credential_like_keys_are_refused(self):
+        seen = self.build_with(APP_ENV="REMA_TOKEN_URL=u\nCLIENT_SECRET=s\n# X_PASSWORD=c\n")
+        self.assertIn("CLIENT_SECRET", seen["error"])
+        self.assertNotIn("REMA_TOKEN_URL", seen["error"])
+        self.assertNotIn("X_PASSWORD", seen["error"])
+
+    def build_with(self, **values):
+        self.env(**values)
+        return self.build()
 
     def test_file_source_is_bundled(self):
         source = Path(self.tmp.name) / "src.env"
