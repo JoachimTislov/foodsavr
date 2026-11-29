@@ -1,0 +1,1 @@
+{"commits": ["213e8b1ace7e10cdf0adde9b2c7bf71323017736"], "event": "Parity PARITY (claude-opus-5-5); applied minor fixes 1-2 and test; finding 4 checked (dispose cancels own subscription only)", "issues": ["#570"], "prs": ["#581"], "session_id": "t3-code:mcp:7330b192-52fe-47a7-988f-f12aa10c938c", "stream": "ledger", "timestamp": "2026-11-29T12:44:04+00:00"}
