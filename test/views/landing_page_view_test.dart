@@ -43,8 +43,42 @@ class _FakePwaBridge implements PwaBridge {
 
 const _height = 844.0;
 
+/// Edges count as inside, unlike [Rect.contains].
+void expectWithin(Rect screen, Rect rect) {
+  expect(rect.left, greaterThanOrEqualTo(screen.left));
+  expect(rect.top, greaterThanOrEqualTo(screen.top));
+  expect(rect.right, lessThanOrEqualTo(screen.right));
+  expect(rect.bottom, lessThanOrEqualTo(screen.bottom));
+}
+
 void main() {
   late TestTranslationLoader translations;
+  late _FakePwaBridge bridge;
+
+  Future<void> pumpLanding(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        startLocale: const Locale('en'),
+        saveLocale: false,
+        path: 'assets/translations',
+        assetLoader: translations,
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            theme: AppTheme.lightTheme,
+            home: const LandingPageView(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -60,6 +94,7 @@ void main() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     final logger = Logger(level: Level.off);
+    bridge = _FakePwaBridge();
     final auth = _Auth();
     when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
     when(() => auth.currentUser).thenReturn(null);
@@ -68,10 +103,7 @@ void main() {
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<UserController>(UserController(auth, logger))
       ..registerSingleton<PwaInstallController>(
-        PwaInstallController(
-          bridge: _FakePwaBridge(),
-          os: TargetPlatform.android,
-        ),
+        PwaInstallController(bridge: bridge, os: TargetPlatform.android),
       );
   });
 
@@ -109,18 +141,15 @@ void main() {
 
         final screen = Offset.zero & Size(width, _height);
         final banner = tester.getRect(find.byType(DismissibleBanner));
-        expect(screen.contains(banner.topLeft), isTrue);
-        expect(screen.contains(banner.bottomRight), isTrue);
+        expectWithin(screen, banner);
 
         final install = tester.getRect(
           find.widgetWithText(FilledButton, 'Install'),
         );
-        expect(screen.contains(install.topLeft), isTrue);
-        expect(screen.contains(install.bottomRight), isTrue);
+        expectWithin(screen, install);
 
         final close = tester.getRect(find.byIcon(Icons.close));
-        expect(screen.contains(close.topLeft), isTrue);
-        expect(screen.contains(close.bottomRight), isTrue);
+        expectWithin(screen, close);
 
         // The scrollable content ends above the pinned banner, so primary
         // actions stay reachable by scrolling and are never covered by it.
@@ -130,4 +159,43 @@ void main() {
       },
     );
   }
+
+  testWidgets('a short 360x640 viewport keeps the banner and scrolls to the '
+      'primary actions', (tester) async {
+    const size = Size(360, 640);
+    await pumpLanding(tester, size);
+    expect(tester.takeException(), isNull);
+
+    final screen = Offset.zero & size;
+    final banner = tester.getRect(find.byType(DismissibleBanner));
+    expectWithin(screen, banner);
+
+    await tester.ensureVisible(find.text('Get started'));
+    await tester.pumpAndSettle();
+    final getStarted = tester.getRect(find.text('Get started'));
+    expect(getStarted.bottom, lessThanOrEqualTo(banner.top));
+  });
+
+  testWidgets('a hidden banner reserves no space', (tester) async {
+    bridge.isInstalled = true;
+    getIt.unregister<PwaInstallController>();
+    getIt.registerSingleton<PwaInstallController>(
+      PwaInstallController(bridge: bridge, os: TargetPlatform.android),
+    );
+    const size = Size(360, _height);
+    await pumpLanding(tester, size);
+
+    expect(find.byIcon(Icons.install_mobile_outlined), findsNothing);
+    final body = tester.getRect(find.byType(SingleChildScrollView));
+    expect(body.bottom, size.height);
+  });
+
+  testWidgets('closing the banner removes it', (tester) async {
+    await pumpLanding(tester, const Size(360, _height));
+    expect(find.byIcon(Icons.install_mobile_outlined), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.install_mobile_outlined), findsNothing);
+  });
 }

@@ -86,16 +86,20 @@ class LandingPageView extends StatelessWidget {
     );
 
     return Scaffold(
-      bottomNavigationBar: const SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            Material3Config.spacing16,
-            0,
-            Material3Config.spacing16,
-            Material3Config.spacing12,
+      // The margin lives inside the banner, so a hidden banner reserves no
+      // space; the bottom inset is added here instead of a SafeArea.
+      bottomNavigationBar: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: wide ? 960 : 440),
+          child: PwaInstallBanner(
+            margin: EdgeInsets.fromLTRB(
+              Material3Config.spacing16,
+              0,
+              Material3Config.spacing16,
+              Material3Config.spacing12 + MediaQuery.paddingOf(context).bottom,
+            ),
           ),
-          child: PwaInstallBanner(),
         ),
       ),
       body: SafeArea(
