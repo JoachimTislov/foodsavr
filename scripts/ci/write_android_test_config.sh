@@ -48,7 +48,9 @@ config = {
 output.write_text(json.dumps(config, indent=2) + "\n")
 PY
 
-if [ -n "${ANDROID_ENV_B64:-}" ]; then
+if [ -n "${APP_ENV:-}" ]; then
+  printf '%s\n' "$APP_ENV" > "$env_file"
+elif [ -n "${ANDROID_ENV_B64:-}" ]; then
   if ! printf '%s' "$ANDROID_ENV_B64" | base64 --decode > "$env_file" || [ ! -s "$env_file" ]; then
     echo '::error::ANDROID_ENV_B64 is present but is not valid non-empty base64.'
     exit 1
@@ -59,5 +61,5 @@ ENVIRONMENT=production
 REMA_API_URL=https://api.rema.no
 COOP_API_URL=https://api.coop.no
 EOF
-  echo '::warning::ANDROID_ENV_B64 is missing; using non-secret API endpoint defaults.'
+  echo '::warning::APP_ENV is missing; using non-secret API endpoint defaults.'
 fi
