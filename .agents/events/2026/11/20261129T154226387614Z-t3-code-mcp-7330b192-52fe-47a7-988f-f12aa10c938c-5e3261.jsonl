@@ -1,0 +1,1 @@
+{"commits": ["d98275dc2d191a77b174405adb8669cfb1443791"], "event": "Addressed CodeRabbit thread r4732028030: guard queued underlay apply on unmounted router", "issues": ["#573"], "prs": ["#582"], "session_id": "t3-code:mcp:7330b192-52fe-47a7-988f-f12aa10c938c", "stream": "ledger", "timestamp": "2026-11-29T15:42:26+00:00"}
