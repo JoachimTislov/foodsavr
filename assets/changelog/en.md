@@ -7,6 +7,7 @@
 - Fixed: the page no longer jumps while a change is being saved.
 - Add anything to a shopping list as free text, without creating a product. Quick import does the same.
 - Fixed: opening a list from the dashboard now selects its tab, and list pages on phones have a back button and a section name.
+- The install banner on the welcome page stays fully visible on phones, pinned to the bottom of the screen.
 
 ## 2026-11-28
 - FoodSavr is now LettMat, with a new logo, loading screen and welcome page.

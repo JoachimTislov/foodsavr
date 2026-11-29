@@ -7,6 +7,7 @@
 - Rettet: siden hopper ikke lenger mens en endring lagres.
 - Skriv hva som helst på en handleliste som fritekst, uten å opprette et produkt. Hurtigimport gjør det samme.
 - Rettet: når du åpner en liste fra oversikten, velges riktig fane, og listesider på mobil har tilbakeknapp og seksjonsnavn.
+- Installasjonsbanneret på velkomstsiden vises helt på mobil, festet nederst på skjermen.
 
 ## 2026-11-28
 - FoodSavr heter nå LettMat, med ny logo, lasteskjerm og velkomstside.
