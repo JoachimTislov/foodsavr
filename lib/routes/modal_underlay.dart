@@ -40,5 +40,8 @@ void bindModalUnderlay(
   // one. The configuration is read when the task runs, so repeats are no-ops.
   void schedule() => scheduleMicrotask(apply);
   router.routerDelegate.addListener(schedule);
-  authController.addListener(schedule);
+  // Auth changes reach the route information provider through the router's
+  // refreshListenable. Listening there instead of on the long-lived auth
+  // controller means GoRouter.dispose() removes both listeners.
+  router.routeInformationProvider.addListener(schedule);
 }

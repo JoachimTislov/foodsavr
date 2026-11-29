@@ -565,6 +565,23 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('a disposed router ignores later auth changes', (tester) async {
+      final slowAuth = _FakeAuthService()..reportsInitialState = false;
+      addTearDown(slowAuth.dispose);
+      final slowController = UserController(slowAuth, getIt<Logger>());
+      router.dispose();
+      router = createAppRouter(slowAuth, slowController)..go('/legal/terms');
+      await pumpRouterApp(tester);
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+      // A fresh router for tearDown, which disposes `router`.
+      router = createAppRouter(authService, userController);
+
+      await slowAuth.signOut();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets(
       'canonical paths, legacy aliases, and # hash URLs open legal and delete-account modals',
       (tester) async {
