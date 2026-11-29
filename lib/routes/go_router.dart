@@ -8,9 +8,11 @@ import '../constants/public_routes.dart';
 import '../interfaces/i_auth_service.dart';
 import '../services/web_access.dart';
 import '../views/delete_account_view.dart';
+import '../views/not_found_view.dart';
 import '../views/web_access_view.dart';
 import '../widgets/common/url_modal_dialog.dart';
 import 'hash_route_bridge.dart';
+import 'modal_underlay.dart';
 import 'redirect.dart';
 import 'routes.dart';
 
@@ -23,6 +25,7 @@ GoRouter createAppRouter(
   GoRouter.optionURLReflectsImperativeAPIs = true;
   final effectiveInitialUri = initialUri ?? (kIsWeb ? Uri.base : null);
   final initialHashRoute = PublicRoutes.resolveHashRoute(effectiveInitialUri);
+  var wasSignedIn = false;
 
   final router = GoRouter(
     debugLogDiagnostics: Config.isDevelopment,
@@ -30,8 +33,20 @@ GoRouter createAppRouter(
     initialLocation: initialHashRoute ?? '/',
     overridePlatformDefaultLocation: initialHashRoute != null,
     refreshListenable: Listenable.merge([authController, webAccess]),
-    redirect: (context, state) =>
-        redirect(context, state, authController, authService, webAccess),
+    redirect: (context, state) {
+      final isSignedIn = authService.getUserId() != null;
+      final justSignedOut = wasSignedIn && !isSignedIn;
+      wasSignedIn = isSignedIn;
+      return redirect(
+        context,
+        state,
+        authController,
+        authService,
+        webAccess,
+        justSignedOut: justSignedOut,
+      );
+    },
+    errorBuilder: (_, _) => const NotFoundView(),
     routes: [
       ...$appRoutes,
       GoRoute(
@@ -62,6 +77,8 @@ GoRouter createAppRouter(
         ),
     ],
   );
+
+  bindModalUnderlay(router, authController, authService);
 
   if (kIsWeb) {
     bindHashRouteListener(router.go);

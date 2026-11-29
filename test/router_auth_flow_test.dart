@@ -14,6 +14,7 @@ import 'package:foodsavr/features/third_party_integration/oauth_controller.dart'
 import 'package:foodsavr/features/third_party_integration/services/oauth_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:foodsavr/views/settings_view.dart';
+import 'package:foodsavr/widgets/auth/auth_toggle_button.dart';
 import 'package:foodsavr/widgets/common/app_navigation_rail.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/interfaces/i_collection_repository.dart'; // Explicitly import ICollectionRepository
@@ -27,6 +28,7 @@ import 'package:foodsavr/services/web_access.dart';
 import 'package:foodsavr/views/auth_view.dart';
 import 'package:foodsavr/views/delete_account_view.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
+import 'package:foodsavr/views/not_found_view.dart';
 import 'package:foodsavr/views/web_access_view.dart';
 import 'package:foodsavr/services/collection_service.dart'; // Import CollectionService
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
@@ -84,10 +86,15 @@ class _FakeAuthService implements IAuthService {
   late final StreamController<User?> _controller =
       StreamController<User?>.broadcast(
         onListen: () {
-          _controller.add(_userId != null ? _MockUser() : null);
+          if (reportsInitialState) {
+            _controller.add(_userId != null ? _MockUser() : null);
+          }
         },
       );
   String? _userId;
+
+  /// False keeps the auth state unknown, as during a cold start.
+  bool reportsInitialState = true;
 
   void signInForTest(String userId) {
     _userId = userId;
@@ -400,6 +407,151 @@ void main() {
       authService.signInForTest('uid-123');
       await tester.pumpAndSettle();
       expect(find.byType(DashboardView), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    String location() => router.routeInformationProvider.value.uri.toString();
+
+    Future<void> pumpRouterApp(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1200, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en'), Locale('nb')],
+          path: 'assets/translations',
+          fallbackLocale: const Locale('en'),
+          child: _TestApp(router: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('sign-in returns to the requested protected path', (
+      tester,
+    ) async {
+      router.go('/dashboard/my-products?status=expired');
+      await pumpRouterApp(tester);
+
+      const returnTo = '/dashboard/my-products?status=expired';
+      expect(find.byType(AuthView), findsOneWidget);
+      expect(Uri.parse(location()).queryParameters['returnTo'], returnTo);
+
+      // Switching to sign-up keeps the requested path.
+      final toggle = find.byType(AuthToggleButton);
+      await tester.ensureVisible(toggle);
+      await tester.tap(
+        find.descendant(of: toggle, matching: find.byType(TextButton)),
+      );
+      await tester.pumpAndSettle();
+      expect(Uri.parse(location()).queryParameters, {
+        'mode': 'signup',
+        'returnTo': returnTo,
+      });
+
+      authService.signInForTest('uid-123');
+      await tester.pumpAndSettle();
+      expect(location(), returnTo);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('sign-in ignores a return path outside the app', (
+      tester,
+    ) async {
+      router.go('/auth?returnTo=%2F%2Fevil.example%2Fsettings');
+      await pumpRouterApp(tester);
+
+      authService.signInForTest('uid-123');
+      await tester.pumpAndSettle();
+      expect(location(), '/dashboard');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('signing out of a protected page shows the landing page', (
+      tester,
+    ) async {
+      authService.signInForTest('uid-123');
+      await pumpRouterApp(tester);
+      router.go('/settings');
+      await tester.pumpAndSettle();
+
+      await authService.signOut();
+      await tester.pumpAndSettle();
+      expect(location(), '/');
+      expect(find.byType(LandingPageView), findsOneWidget);
+
+      // A later signed-out visit keeps the path again.
+      router.go('/settings');
+      await tester.pumpAndSettle();
+      expect(location(), '/auth?returnTo=%2Fsettings');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    for (final signedIn in [false, true]) {
+      final who = signedIn ? 'signed in' : 'signed out';
+      final home = signedIn ? DashboardView : LandingPageView;
+
+      testWidgets('an unknown path shows not-found with a way home, $who', (
+        tester,
+      ) async {
+        if (signedIn) authService.signInForTest('uid-123');
+        router.go('/does-not-exist');
+        await pumpRouterApp(tester);
+
+        expect(find.byType(NotFoundView), findsOneWidget);
+        expect(location(), '/does-not-exist');
+        expect(find.text('Page not found'), findsOneWidget);
+
+        await tester.tap(find.text('Go to the home page'));
+        await tester.pumpAndSettle();
+        expect(find.byType(home), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('a deep-linked legal modal opens over its page, $who', (
+        tester,
+      ) async {
+        if (signedIn) authService.signInForTest('uid-123');
+        router.go('/legal/privacy');
+        await pumpRouterApp(tester);
+
+        expect(find.byType(LegalDocumentView), findsOneWidget);
+        expect(find.byType(home), findsOneWidget);
+        expect(location(), '/legal/privacy');
+        expect(
+          find.byKey(const ValueKey('url_modal_standalone_scrim')),
+          findsNothing,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('url_modal_close_icon')));
+        await tester.pumpAndSettle();
+        expect(find.byType(LegalDocumentView), findsNothing);
+        expect(find.byType(home), findsOneWidget);
+        expect(location(), signedIn ? '/dashboard' : '/');
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
+
+    testWidgets('a cold start places the legal modal once auth is known', (
+      tester,
+    ) async {
+      final slowAuth = _FakeAuthService()..reportsInitialState = false;
+      addTearDown(slowAuth.dispose);
+      final slowController = UserController(slowAuth, getIt<Logger>());
+      router.dispose();
+      router = createAppRouter(slowAuth, slowController);
+      router.go('/legal/terms');
+      await pumpRouterApp(tester);
+
+      expect(find.byType(LegalDocumentView), findsOneWidget);
+      expect(find.byType(LandingPageView), findsNothing);
+
+      await slowAuth.signOut();
+      await tester.pumpAndSettle();
+      expect(find.byType(LegalDocumentView), findsOneWidget);
+      expect(find.byType(LandingPageView), findsOneWidget);
+      expect(location(), '/legal/terms');
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

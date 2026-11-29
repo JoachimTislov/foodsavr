@@ -1,5 +1,7 @@
 ## 2026-11-29
 - Rettet: når innlogging mislykkes, ser du nå hvorfor og kan prøve igjen, også som gjest.
+- Lenker til sider som ikke finnes, sier nå fra og tar deg til startsiden. Når du ikke er logget inn, åpnes siden i appen etter at du har logget inn.
+- Rettet: en lenke til personvernerklæringen eller vilkårene viser dem nå over velkomstsiden eller oversikten.
 - Nå kan du skanne kvitteringer i nettappen: ta et bilde, sjekk varene og legg dem til.
 - Teller du ned en vare på handlelisten til null, fjernes den, og du kan angre.
 - Legg til-knappen på sidene for lager og handlelister er tilbake nede til høyre.
