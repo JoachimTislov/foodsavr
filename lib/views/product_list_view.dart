@@ -161,9 +161,8 @@ class _ProductListViewState extends State<ProductListView> {
           FloatingActionButton.extended(
             heroTag: 'product_list_fab',
             onPressed: () async {
-              final result = await ProductAddHelper.startAddProductFlow(
-                context,
-              );
+              final result = await getIt<ProductAddHelper>()
+                  .startAddProductFlow(context);
               if (result == true && mounted) {
                 await _reloadProductsAfterMutation();
               }

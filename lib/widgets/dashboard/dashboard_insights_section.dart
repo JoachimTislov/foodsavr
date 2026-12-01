@@ -18,8 +18,11 @@ class DashboardInsightsSection extends StatefulWidget {
   /// Reloads the dashboard after an action changed the user's data.
   final Future<void> Function() onChanged;
 
+  final DashboardActions actions;
+
   const DashboardInsightsSection({
     super.key,
+    required this.actions,
     required this.insights,
     required this.onChanged,
   });
@@ -47,7 +50,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
   }
 
   Future<void> _run(DashboardAction action) async {
-    if (await DashboardActions.run(context, action)) {
+    if (await widget.actions.run(context, action)) {
       await widget.onChanged();
     }
   }

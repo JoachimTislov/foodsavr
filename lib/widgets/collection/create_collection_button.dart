@@ -12,17 +12,20 @@ class CreateCollectionButton extends StatelessWidget {
   /// Renders the less prominent tonal style, for a second choice.
   final bool tonal;
 
+  final CollectionCreateFlow createFlow;
+
   const CreateCollectionButton({
     super.key,
     required this.type,
     required this.onCreated,
+    required this.createFlow,
     this.tonal = false,
   });
 
   @override
   Widget build(BuildContext context) {
     Future<void> create() async {
-      final created = await CollectionCreateFlow.run(context, type);
+      final created = await createFlow.run(context, type);
       if (created != null) await onCreated();
     }
 

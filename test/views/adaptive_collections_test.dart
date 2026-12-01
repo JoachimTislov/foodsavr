@@ -16,6 +16,7 @@ import 'package:foodsavr/widgets/collection/collection_kickstart_card.dart';
 import 'package:foodsavr/widgets/collection/delete_collection_sheet.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/app_flows.dart';
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -60,6 +61,7 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
+    registerAppFlows();
     final auth = _Auth();
     when(() => auth.getUserId()).thenReturn('user');
     final collections = _Collections();

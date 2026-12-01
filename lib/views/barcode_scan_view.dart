@@ -272,7 +272,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     // A direct route has no caller waiting for the barcode.
     _enterManualMode();
     try {
-      final added = await ProductAddHelper.finishAddProductFlow(
+      final added = await getIt<ProductAddHelper>().finishAddProductFlow(
         context,
         result,
       );

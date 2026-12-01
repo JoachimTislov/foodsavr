@@ -30,8 +30,13 @@ class DashboardEntryPoints extends StatefulWidget {
   /// Whether more than one inventory exists, so items can move between them.
   final bool canTransfer;
 
+  final DashboardActions actions;
+  final CollectionCreateFlow createFlow;
+
   const DashboardEntryPoints({
     super.key,
+    required this.actions,
+    required this.createFlow,
     required this.onChanged,
     this.hidden = const {},
     this.canTransfer = false,
@@ -82,13 +87,13 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
   }
 
   Future<void> _run(DashboardAction action) async =>
-      _reloadIf(await DashboardActions.run(context, action));
+      _reloadIf(await widget.actions.run(context, action));
 
   Future<void> _import() async =>
       _reloadIf(await QuickImportShoppingDialog.show(context));
 
   Future<void> _createInventory() async => _reloadIf(
-    await CollectionCreateFlow.run(context, CollectionType.inventory) != null,
+    await widget.createFlow.run(context, CollectionType.inventory) != null,
   );
 
   @override

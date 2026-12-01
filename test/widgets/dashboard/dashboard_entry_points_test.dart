@@ -25,6 +25,9 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/in_memory_preferences_repository.dart';
 import '../../support/localized_app.dart';
+import 'package:foodsavr/utils/collection_create_flow.dart';
+import 'package:foodsavr/utils/dashboard_actions.dart';
+import 'package:foodsavr/utils/product_add_helper.dart';
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -116,6 +119,12 @@ void main() {
           builder: (_, _) => Scaffold(
             body: SingleChildScrollView(
               child: DashboardEntryPoints(
+                actions: DashboardActions(
+                  getIt(),
+                  ProductAddHelper(getIt(), getIt(), getIt(), getIt()),
+                  CollectionCreateFlow(getIt(), getIt()),
+                ),
+                createFlow: CollectionCreateFlow(getIt(), getIt()),
                 onChanged: () async => changes++,
                 hidden: hidden,
                 canTransfer: canTransfer,

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/dashboard_insights.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
+import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 import 'package:foodsavr/widgets/dashboard/insight_tile.dart';
 import 'package:go_router/go_router.dart';
@@ -57,6 +58,7 @@ void main() {
           builder: (_, _) => Scaffold(
             body: SingleChildScrollView(
               child: DashboardInsightsSection(
+                actions: _Actions(),
                 insights: insights,
                 onChanged: () async {},
               ),
@@ -169,4 +171,9 @@ void main() {
       });
     }
   }
+}
+
+class _Actions implements DashboardActions {
+  @override
+  Future<bool> run(BuildContext context, DashboardAction action) async => false;
 }

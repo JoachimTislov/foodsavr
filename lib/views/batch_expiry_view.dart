@@ -94,7 +94,7 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
   }
 
   Future<void> _pickDate() async {
-    final date = await ProductAddHelper.captureExpiryDate(context);
+    final date = await getIt<ProductAddHelper>().captureExpiryDate(context);
     if (date != null) _controller.setDate(date);
   }
 

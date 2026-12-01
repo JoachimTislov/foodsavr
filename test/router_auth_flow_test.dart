@@ -47,6 +47,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'helpers/fake_receipt_repository.dart';
 import 'helpers/in_memory_preferences_repository.dart';
+import 'support/app_flows.dart';
 
 class _MockSecureStorage extends Mock implements SecureStorage {}
 
@@ -237,6 +238,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await EasyLocalization.ensureInitialized();
       await getIt.reset();
+      registerAppFlows();
       authService = _FakeAuthService();
       mockProductValidator = _MockIValidatorProduct();
       mockCollectionValidator = _MockIValidatorCollection();

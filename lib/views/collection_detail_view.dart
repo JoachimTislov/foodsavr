@@ -142,7 +142,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
   Future<void> _openAddProducts() async {
     final result = _isShoppingList
         ? await AddProductToCollectionView.show(context, _currentCollection.id)
-        : await ProductAddHelper.startAddProductFlow(
+        : await getIt<ProductAddHelper>().startAddProductFlow(
             context,
             collectionId: _currentCollection.id,
           );

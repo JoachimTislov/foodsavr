@@ -1,10 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:injectable/injectable.dart';
 
 import '../controllers/preferences_controller.dart';
 import '../interfaces/i_auth_service.dart';
-import '../service_locator.dart';
 import '../services/barcode_scanner_service.dart';
 import '../services/open_food_facts_client.dart';
 import '../services/product_service.dart';
@@ -20,10 +20,23 @@ import 'user_error.dart';
 
 enum BarcodeScanAction { addWithoutBarcode, expiryFirst }
 
+@lazySingleton
 class ProductAddHelper {
+  const ProductAddHelper(
+    this._preferences,
+    this._authService,
+    this._productService,
+    this._collectionService,
+  );
+
+  final PreferencesController _preferences;
+  final IAuthService _authService;
+  final ProductService _productService;
+  final CollectionService _collectionService;
+
   /// Starts with the barcode scanner where the camera can scan, and otherwise
   /// opens the Add Product modal with its barcode and name lookup.
-  static Future<bool?> startAddProductFlow(
+  Future<bool?> startAddProductFlow(
     BuildContext context, {
     String? collectionId,
   }) async {
@@ -39,21 +52,26 @@ class ProductAddHelper {
 
   /// Opens the batch expiry session: pick or scan a product, capture its
   /// expiry, repeat.
-  static Future<bool?> startExpiryFirstFlow(
+  Future<bool?> startExpiryFirstFlow(
     BuildContext context, {
     String? collectionId,
   }) => BatchExpiryView.show(context, collectionId: collectionId);
 
   /// Captures an expiry date: scanned where the camera can, picked otherwise.
-  static Future<DateTime?> captureExpiryDate(BuildContext context) async {
+  Future<DateTime?> captureExpiryDate(BuildContext context) async {
     final canScan = await BarcodeScannerService.hasTextScanner();
     if (!context.mounted) return null;
-    return canScan ? ExpiryScanView.show(context) : pickExpiryDate(context);
+    return canScan
+        ? ExpiryScanView.show(context)
+        : pickExpiryDate(
+            context,
+            expiringSoonDays: _preferences.expiringSoonDays,
+          );
   }
 
   /// Completes the flow with what the scanner returned: a barcode, a chosen
   /// [OffProductData] candidate, or a [BarcodeScanAction].
-  static Future<bool?> finishAddProductFlow(
+  Future<bool?> finishAddProductFlow(
     BuildContext context,
     Object? result, {
     String? collectionId,
@@ -73,14 +91,12 @@ class ProductAddHelper {
     }
     if (result is! String || result.isEmpty) return false;
 
-    collectionId ??= await getIt<PreferencesController>()
-        .resolveDefaultInventoryId();
+    collectionId ??= await _preferences.resolveDefaultInventoryId();
     if (!context.mounted) return false;
 
-    final authService = getIt<IAuthService>();
-    final productService = getIt<ProductService>();
-    final collectionService = getIt<CollectionService>();
-    final userId = authService.getUserId();
+    final productService = _productService;
+    final collectionService = _collectionService;
+    final userId = _authService.getUserId();
     if (userId == null) return false;
 
     final messenger = ScaffoldMessenger.of(context);

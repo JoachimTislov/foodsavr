@@ -2,18 +2,17 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/preferences_config.dart';
-import '../controllers/preferences_controller.dart';
-import '../service_locator.dart';
 
 /// The date picker for an expiry date. It opens on [initialDate], or just
-/// beyond the expiring-soon window.
+/// beyond the expiring-soon window of [expiringSoonDays] (the default window
+/// when unknown).
 Future<DateTime?> pickExpiryDate(
   BuildContext context, {
   DateTime? initialDate,
+  int? expiringSoonDays,
 }) {
-  final soonDays = getIt.isRegistered<PreferencesController>()
-      ? getIt<PreferencesController>().expiringSoonDays
-      : PreferencesConfig.defaultExpiringSoonDays;
+  final soonDays =
+      expiringSoonDays ?? PreferencesConfig.defaultExpiringSoonDays;
   final now = DateTime.now();
   return showDatePicker(
     context: context,

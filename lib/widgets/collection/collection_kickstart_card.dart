@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../utils/collection_create_flow.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/product_add_helper.dart';
 import '../common/kickstart_card.dart';
@@ -17,10 +18,15 @@ class CollectionKickstartCard extends StatelessWidget {
   /// Fills the available width instead of stopping at the card's maximum.
   final bool fillWidth;
 
+  final ProductAddHelper productAdd;
+  final CollectionCreateFlow createFlow;
+
   const CollectionKickstartCard({
     super.key,
     required this.type,
     required this.onChanged,
+    required this.productAdd,
+    required this.createFlow,
     this.fillWidth = false,
   });
 
@@ -38,7 +44,13 @@ class CollectionKickstartCard extends StatelessWidget {
       message: isShoppingList
           ? 'kickstart.shoppingList.message'.tr()
           : 'kickstart.inventory.message'.tr(),
-      actions: [CreateCollectionButton(type: type, onCreated: onChanged)],
+      actions: [
+        CreateCollectionButton(
+          type: type,
+          onCreated: onChanged,
+          createFlow: createFlow,
+        ),
+      ],
       secondaryActions: [
         if (!isShoppingList) ...[
           TextButton.icon(
@@ -48,7 +60,7 @@ class CollectionKickstartCard extends StatelessWidget {
           ),
           TextButton.icon(
             onPressed: () async {
-              final added = await ProductAddHelper.startAddProductFlow(context);
+              final added = await productAdd.startAddProductFlow(context);
               if (added == true) await onChanged();
             },
             icon: const Icon(Icons.qr_code_scanner),

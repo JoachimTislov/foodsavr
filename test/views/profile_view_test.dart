@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/test_translation_loader.dart';
+import '../support/app_flows.dart';
 
 class _MockUserController extends Mock
     with ChangeNotifier
@@ -50,6 +51,7 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
+    registerAppFlows();
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
     translations = TestTranslationLoader();

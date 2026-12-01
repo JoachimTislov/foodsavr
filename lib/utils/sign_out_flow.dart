@@ -1,17 +1,21 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
 import '../interfaces/i_auth_service.dart';
-import '../service_locator.dart';
 
 /// Signs out. Signing out deletes a guest account with its data, so a guest
 /// confirms first; a failure is shown in a snackbar.
+@lazySingleton
 class SignOutFlow {
-  const SignOutFlow._();
+  const SignOutFlow(this._authService, this._logger);
 
-  static Future<void> run(BuildContext context) async {
-    final authService = getIt<IAuthService>();
+  final IAuthService _authService;
+  final Logger _logger;
+
+  Future<void> run(BuildContext context) async {
+    final authService = _authService;
     if (authService.currentUser?.isAnonymous ?? false) {
       if (!await _confirmGuestSignOut(context) || !context.mounted) return;
     }
@@ -20,14 +24,12 @@ class SignOutFlow {
     try {
       await authService.signOut();
     } catch (e, stack) {
-      if (getIt.isRegistered<Logger>()) {
-        getIt<Logger>().e('Sign out failed', error: e, stackTrace: stack);
-      }
+      _logger.e('Sign out failed', error: e, stackTrace: stack);
       messenger?.showSnackBar(SnackBar(content: Text(failure)));
     }
   }
 
-  static Future<bool> _confirmGuestSignOut(BuildContext context) async {
+  Future<bool> _confirmGuestSignOut(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
