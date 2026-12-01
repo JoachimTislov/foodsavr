@@ -29,6 +29,7 @@ A skill does one job; larger flows are skills invoking skills, so each body stay
 - **Base** (`◇` in the catalog): a skill that invokes no other skill. Derived, never declared.
 - **Variant**: `metadata.variant-of: <skill>` applies another skill's procedure with its own yardstick (for example `quality` and `domain` apply `eval`); the variant names its base in the body.
 - Only agent skills can be chained: a human skill has no description, so nothing but the owner reaches it. A human skill may still invoke agent skills.
+- **Owner-only is explicit**: an agent skill names a human skill only as `/name`, the form the owner types, and never invokes one; `skills check` fails a bare `name` or a Skill-tool call, so no agent mistakes it for a step it can run. To need one, an agent asks the owner through `align`.
 
 Rules for the set:
 

@@ -72,6 +72,13 @@ class SkillCatalogTest(unittest.TestCase):
         self.assertEqual("variant of `plan`", agent_skills.chain_cell(by_name["plan-ui"], skills))
         self.assertIn("  build --> plan", agent_skills.catalog(skills))
 
+    def test_agent_skills_mark_owner_only_skills(self) -> None:
+        write(self.root / ".agents/skills/plan/SKILL.md", skill("plan", "agent", body="Then run `retro`.\n"))
+        errors = "\n".join(agent_skills.validation_errors(self.root, self.catalog()))
+        self.assertIn("owner-only skill retro must be written as `/retro`", errors)
+        write(self.root / ".agents/skills/plan/SKILL.md", skill("plan", "agent", body="The owner may run `/retro`.\n"))
+        self.assertEqual([], agent_skills.validation_errors(self.root, self.catalog()))
+
     def test_chain_errors(self) -> None:
         write(self.root / ".agents/skills/plan/SKILL.md", skill("plan", "agent", '  chain: "build, retro"\n', body="Use `build`.\n"))
         write(self.root / ".agents/skills/build/SKILL.md", skill("build", "agent", '  chain: "plan"\n', body="Use `plan`.\n"))

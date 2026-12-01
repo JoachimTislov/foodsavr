@@ -20,6 +20,7 @@ Alignment is three lines both sides agree on:
    - **A2H** (owner present): show the three lines and ask only about the inferred parts, as one question. Silence on the stated parts is agreement.
    - **A2A** (another agent): send the three lines and ask it to restate the goal; a mismatch is the finding. Use `onboard` for the package; ownership and handoff between sessions follow [COORDINATION.md](COORDINATION.md).
    - **Headless**: take the issue's acceptance criteria as the goal and record the three lines in the run log.
-4. Re-run at a phase boundary, or when new evidence moves the goal. When the two sides disagree, load `conflict`.
+4. **Owner-only steps**: when the work needs a skill written as `/name` or a label only the owner applies, ask for it in one line (the skill or label, and why) and continue independent work; never run it yourself.
+5. Re-run at a phase boundary, or when new evidence moves the goal. When the two sides disagree, load `conflict`.
 
 Done when the three lines are agreed or recorded, and every inferred part is confirmed or stated as an assumption.

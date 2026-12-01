@@ -190,7 +190,24 @@ def validation_errors(root: Path, skills: list[Skill] | None = None) -> list[str
         for document in sorted(skill.path.parent.rglob("*.md")):
             for name in sorted(referenced_skills(document.read_text(encoding="utf-8")) - names):
                 errors.append(f"{document.relative_to(root)}: references unknown skill {name}")
-    return errors + graph_errors(skills)
+    return errors + graph_errors(skills) + owner_only_errors(root, skills)
+
+
+def owner_only_errors(root: Path, skills: list[Skill]) -> list[str]:
+    """Agent skills name owner-only skills as `/name`, so no agent mistakes one for something it can invoke."""
+    human = {skill.name for skill in skills if skill.audience == "human"}
+    errors = []
+    for skill in skills:
+        if skill.audience != "agent":
+            continue
+        for doc in sorted(skill.path.parent.rglob("*.md")):
+            text = doc.read_text(encoding="utf-8")
+            for name in sorted(human):
+                bare = re.search(rf"(?<![/\w-])`{re.escape(name)}`", text)
+                invoked = any(f'"{name}"' in sentence for sentence in re.findall(r"Skill tool[^.\n]*", text))
+                if bare or invoked:
+                    errors.append(f"{doc.relative_to(root)}: owner-only skill {name} must be written as `/{name}`; agents cannot invoke it")
+    return errors
 
 
 def graph_errors(skills: list[Skill]) -> list[str]:
