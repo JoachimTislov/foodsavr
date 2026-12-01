@@ -83,3 +83,6 @@ infra/terraform/**/*.tfplan
 
 # Legacy worktree-local Terraform state path (migrated to XDG_STATE_HOME per ADR 0008).
 .deployment-state/
+
+# Repowise local index (make knowledge-setup)
+.repowise/
