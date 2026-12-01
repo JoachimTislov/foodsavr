@@ -17,6 +17,7 @@ import '../services/product_service.dart';
 import '../interfaces/i_auth_service.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/app_breadcrumbs.dart';
+import '../utils/product_add_helper.dart';
 
 class ProductDetailView extends WatchingStatefulWidget {
   final Product product;
@@ -96,7 +97,10 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   }
 
   Future<void> _addExpiry() async {
-    final input = await AddExpirySheet.show(context);
+    final input = await AddExpirySheet.show(
+      context,
+      productAdd: getIt<ProductAddHelper>(),
+    );
     if (input == null || !mounted) return;
     try {
       final updated = await _productService.addExpiry(

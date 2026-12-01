@@ -17,6 +17,7 @@ import '../widgets/common/master_detail_layout.dart';
 import '../widgets/common/refresh_on_return.dart';
 import '../widgets/common/retry_scaffold.dart';
 import 'collection_detail_view.dart';
+import '../utils/product_add_helper.dart';
 
 class CollectionListView extends StatefulWidget {
   final CollectionType? typeFilter;
@@ -181,6 +182,8 @@ class _CollectionListViewState extends State<CollectionListView> {
                       child: CollectionKickstartCard(
                         type: widget.typeFilter ?? CollectionType.inventory,
                         onChanged: _refreshAfterChange,
+                        productAdd: getIt<ProductAddHelper>(),
+                        createFlow: getIt<CollectionCreateFlow>(),
                       ),
                     ),
                   ),
@@ -232,7 +235,7 @@ class _CollectionListViewState extends State<CollectionListView> {
   }
 
   Future<void> _createCollection() async {
-    final created = await CollectionCreateFlow.run(
+    final created = await getIt<CollectionCreateFlow>().run(
       context,
       widget.typeFilter ?? CollectionType.inventory,
     );

@@ -27,6 +27,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import '../helpers/fake_receipt_repository.dart';
 import '../helpers/in_memory_preferences_repository.dart';
 import '../helpers/test_translation_loader.dart';
+import '../support/app_flows.dart';
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -73,6 +74,7 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
+    registerAppFlows();
     PackageInfo.setMockInitialValues(
       appName: 'foodsavr',
       packageName: 'app.foodsavr',

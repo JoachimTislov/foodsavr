@@ -6,6 +6,7 @@ import '../../models/collection_model.dart';
 import '../../utils/collection_types.dart';
 import '../../routes/collection_navigation.dart';
 import '../../utils/collection_create_flow.dart';
+import '../../utils/product_add_helper.dart';
 import '../collection/collection_card.dart';
 import '../collection/collection_kickstart_card.dart';
 
@@ -21,8 +22,13 @@ class DashboardCollectionsSection extends StatelessWidget {
   /// Reloads the dashboard after a collection changed.
   final Future<void> Function() onChanged;
 
+  final CollectionCreateFlow createFlow;
+  final ProductAddHelper productAdd;
+
   const DashboardCollectionsSection({
     super.key,
+    required this.createFlow,
+    required this.productAdd,
     required this.type,
     required this.collections,
     required this.productCounts,
@@ -30,7 +36,7 @@ class DashboardCollectionsSection extends StatelessWidget {
   });
 
   Future<void> _create(BuildContext context) async {
-    final created = await CollectionCreateFlow.run(context, type);
+    final created = await createFlow.run(context, type);
     if (created != null) await onChanged();
   }
 
@@ -75,6 +81,8 @@ class DashboardCollectionsSection extends StatelessWidget {
           CollectionKickstartCard(
             type: type,
             onChanged: onChanged,
+            productAdd: productAdd,
+            createFlow: createFlow,
             fillWidth: true,
           )
         else

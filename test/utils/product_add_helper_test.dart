@@ -11,11 +11,13 @@ import '../support/localized_app.dart';
 
 void main() {
   late AddProductHarness harness;
+  late ProductAddHelper helper;
 
   setUpAll(setUpLocalizedApp);
   setUp(() async {
     harness = AddProductHarness();
     await harness.register();
+    helper = ProductAddHelper(getIt(), getIt(), getIt(), getIt());
   });
   tearDown(() => getIt.reset());
 
@@ -59,7 +61,7 @@ void main() {
     ) async {
       harness.mockDeviceCamera(tester);
 
-      await start(tester, ProductAddHelper.startAddProductFlow);
+      await start(tester, (context) => helper.startAddProductFlow(context));
 
       expect(find.text('scanner'), findsOneWidget);
       expect(lookupField, findsNothing);
@@ -74,7 +76,7 @@ void main() {
             await harness.preference.setEnabled(false);
           }
 
-          await start(tester, ProductAddHelper.startAddProductFlow);
+          await start(tester, (context) => helper.startAddProductFlow(context));
 
           expect(find.text('scanner'), findsNothing);
           expect(lookupField, findsOneWidget);
@@ -90,7 +92,7 @@ void main() {
   testWidgets('a chosen candidate prefills the form', (tester) async {
     await start(
       tester,
-      (context) => ProductAddHelper.finishAddProductFlow(
+      (context) => helper.finishAddProductFlow(
         context,
         const OffProductData(
           name: 'Lettmelk',
@@ -115,7 +117,7 @@ void main() {
   testWidgets('startExpiryFirstFlow opens the batch expiry session', (
     tester,
   ) async {
-    await start(tester, ProductAddHelper.startExpiryFirstFlow);
+    await start(tester, (context) => helper.startExpiryFirstFlow(context));
 
     expect(find.byType(BatchExpiryView), findsOneWidget);
     expect(harness.repository.writes, 0);

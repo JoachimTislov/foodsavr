@@ -28,6 +28,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import '../helpers/fake_receipt_repository.dart';
 import '../helpers/in_memory_preferences_repository.dart';
 import '../helpers/test_translation_loader.dart';
+import '../support/app_flows.dart';
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -60,6 +61,7 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
+    registerAppFlows();
     final auth = _Auth();
     when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
     when(() => auth.getUserId()).thenReturn('user');
@@ -81,21 +83,23 @@ void main() {
     when(
       () => collections.getCollectionsForUser('user', type: any(named: 'type')),
     ).thenAnswer((_) async => []);
+    final preferences = PreferencesController(
+      auth,
+      InMemoryPreferencesRepository(),
+      collections,
+      Logger(level: Level.off),
+    );
     getIt
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<ProductService>(products)
       ..registerSingleton<CollectionService>(collections)
+      ..registerSingleton<PreferencesController>(preferences)
       ..registerSingleton<DashboardController>(
         DashboardController(
           auth,
           products,
           collections,
-          PreferencesController(
-            auth,
-            InMemoryPreferencesRepository(),
-            collections,
-            Logger(level: Level.off),
-          ),
+          preferences,
           FakeReceiptRepository(),
           Logger(level: Level.off),
         ),

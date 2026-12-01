@@ -12,6 +12,7 @@ import '../services/camera_permission_service.dart';
 import '../services/expiry_scanner_service.dart';
 import '../utils/expiry_date_picker.dart';
 import '../widgets/product/camera_blocked_view.dart';
+import '../controllers/preferences_controller.dart';
 
 /// Camera view that OCR-scans a printed expiry date and pops with the
 /// recognized or manually picked [DateTime], or null if the user backs out.
@@ -168,7 +169,10 @@ class _ExpiryScanViewState extends State<ExpiryScanView>
 
   Future<void> _pickManually() async {
     _picking = true;
-    final date = await pickExpiryDate(context);
+    final date = await pickExpiryDate(
+      context,
+      expiringSoonDays: getIt<PreferencesController>().expiringSoonDays,
+    );
     _picking = false;
     if (date != null && mounted) _finish(date);
   }

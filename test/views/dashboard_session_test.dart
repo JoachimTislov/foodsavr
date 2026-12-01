@@ -17,6 +17,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import '../support/app_flows.dart';
 
 class MockAuthService extends Mock implements IAuthService {}
 
@@ -37,6 +38,7 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
+    registerAppFlows();
     final authService = MockAuthService();
     when(
       () => authService.authStateChanges,
@@ -47,17 +49,20 @@ void main() {
     when(() => productService.getProducts(any())).thenAnswer((_) async => []);
     getIt.registerSingleton<ProductService>(productService);
     getIt.registerSingleton<CollectionService>(MockCollectionService());
+    getIt.registerSingleton<PreferencesController>(
+      PreferencesController(
+        getIt<IAuthService>(),
+        InMemoryPreferencesRepository(),
+        getIt<CollectionService>(),
+        Logger(level: Level.off),
+      ),
+    );
     getIt.registerSingleton<DashboardController>(
       DashboardController(
         getIt<IAuthService>(),
         getIt<ProductService>(),
         getIt<CollectionService>(),
-        PreferencesController(
-          getIt<IAuthService>(),
-          InMemoryPreferencesRepository(),
-          getIt<CollectionService>(),
-          Logger(level: Level.off),
-        ),
+        getIt<PreferencesController>(),
         FakeReceiptRepository(),
         Logger(level: Level.off),
       ),
