@@ -19,7 +19,7 @@ Size the work before reading it in full. **Dispatch** a subagent on a stronger m
 - the batch is large enough to crowd the window (many reviews, long logs, a metrics export);
 - the reasoning would bury the conversation the owner is having with you.
 
-Brief the subagent with the feedback location, this skill's path, and the output shape in step 5; it returns the routing table and writes nothing outward. When this skill runs inside a dedicated feedback agent, dispatch is mandatory: the agent orchestrates, the subagent reasons.
+Brief the subagent with the feedback location, any feedback not stored there (pasted verbatim, redacted), the owner decisions it depends on, this skill's path, and the output shape in step 5; it works only from the brief, returns the routing table and writes nothing outward. When this skill runs inside a dedicated feedback agent, dispatch is mandatory: the agent orchestrates, the subagent reasons.
 
 Done when you have decided, in one line, inline or dispatched and why.
 
@@ -37,7 +37,7 @@ Done when every piece of input maps to a finding or is named as noise with a rea
 
 ## 3. Cluster and dedupe
 
-Merge findings that share a root cause into one **cluster**. Then check each cluster against what already exists: open issues and PRs (`gh issue list --search`, `gh pr list --search`), `TODO.md`, `specs/status.md`, and `.out-of-scope/` when present. An existing match turns the outcome into a comment with the new evidence on that item.
+Merge findings that share a root cause into one **cluster**. Then check each cluster against what already exists: open issues and PRs (`gh issue list --search`, `gh pr list --search`), `TODO.md`, `specs/status.md`, and `.out-of-scope/` when present. An issue or PR match turns the outcome into a comment with the new evidence on that item. A `TODO.md` or `specs/status.md` match is reported with its `path:line` and routed as that entry's issue would be. An `.out-of-scope/` match makes the cluster noise, citing the file, unless the new evidence contradicts its reasoning; then it is `triage`.
 
 Done when every cluster is either new or linked to its match.
 
@@ -51,7 +51,7 @@ Infer one outcome per cluster from the evidence, the lowest rung that fits:
 | **research** | the answer lives outside the repo (standards, libraries, competitor behavior, platform policy) | a research question with the decision it unblocks | `research` |
 | **triage** | the finding is real but its value, priority, or direction is the owner's call | an issue labelled `triage/needs-triage` with the evidence | `/triage` |
 | **issue** | the problem and the wanted behavior are both clear | an issue with acceptance criteria | `issue-creator`, then `implement` |
-| **pr** | the fix is small, local, fully specified, and revertable (copy, config, a one-line guard) | a branch plus the change, or an issue tagged for it when another session owns the area | `implement`, `pr` |
+| **pr** | the fix is small, local, fully specified by the evidence, and revertable (copy, config, a one-line guard) | the change itself in a worktree branch (fully specified, it needs no plan), or an issue when another session owns the area | `pr` |
 
 Default to the lower rung when two fit: a wrong discovery costs one look; a wrong PR costs a review and a revert. A cluster with no plausible user impact and no owner intent closes as **noise**, recorded in the summary.
 
