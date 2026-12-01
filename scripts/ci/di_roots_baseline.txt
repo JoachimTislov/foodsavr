@@ -1,0 +1,23 @@
+# getIt calls outside the composition roots (#593); only shrinks.
+# Regenerate with: dart run scripts/ci/check_di_roots.dart --update
+1 lib/features/third_party_integration/widgets/connections_list.dart
+1 lib/features/third_party_integration/widgets/web_view.dart
+2 lib/services/barcode_scanner_service.dart
+2 lib/services/camera_permission_service.dart
+2 lib/utils/user_error.dart
+1 lib/widgets/auth/guest_sign_in_button.dart
+2 lib/widgets/collection/quick_import_shopping_dialog.dart
+2 lib/widgets/common/pwa_install_banner.dart
+3 lib/widgets/dashboard/dashboard_entry_points.dart
+2 lib/widgets/product/camera_permission_card.dart
+1 lib/widgets/product/global_essentials_picker.dart
+2 lib/widgets/product/product_lookup_panel.dart
+1 lib/widgets/receipt/receipt_details_sheet.dart
+1 lib/widgets/receipt/receipt_photo_scan.dart
+1 lib/widgets/settings/add_password_form.dart
+4 lib/widgets/settings/camera_access_tile.dart
+7 lib/widgets/settings/data_export_section.dart
+1 lib/widgets/settings/password_action_tile.dart
+1 lib/widgets/settings/password_reset_form.dart
+1 lib/widgets/settings/shorthand_toggles.dart
+2 lib/widgets/settings/social_connections_section.dart

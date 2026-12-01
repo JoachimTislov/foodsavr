@@ -118,7 +118,7 @@ GROUPS: dict[str, Group] = {
     ),
     "dart": Group(
         paths=["**.dart", "lib/**", "packages/**", "test/**", "assets/**",
-               "scripts/ci/*.dart", "pubspec.yaml", "pubspec.lock",
+               "scripts/ci/*.dart", "scripts/ci/di_roots_baseline.txt", "pubspec.yaml", "pubspec.lock",
                "analysis_options.yaml", "integration_test/**", "test_driver/**", DART_WORKFLOW],
         commands=[
             ["flutter", "pub", "get"],
@@ -127,6 +127,7 @@ GROUPS: dict[str, Group] = {
             ["flutter", "analyze", "--fatal-infos", "--fatal-warnings", "--no-pub"],
             ["dart", "run", "scripts/locale/check_localizations.dart"],
             ["dart", "run", "scripts/ci/check_shape_sync.dart"],
+            ["dart", "run", "scripts/ci/check_di_roots.dart"],
             ["dart", "run", "scripts/ci/select_tests.dart"],
             ["dart", "run", "scripts/ci/run_tests.dart"],
         ],
@@ -454,6 +455,10 @@ SHAPE_PATHS = ["lib/models/**", "packages/foodsavr_core/lib/**", "packages/foods
                "specs/schemas/**", "specs/registries/**", "scripts/ci/check_shape_sync.dart"]
 
 
+# Changes that can add a service-locator lookup outside the composition roots (#593).
+DI_ROOT_PATHS = ["lib/**", "scripts/ci/check_di_roots.dart", "scripts/ci/di_roots_baseline.txt"]
+
+
 def pre_push_commands(files: list[str]) -> list[tuple[str, list[str]]]:
     """Fast static checks for the changed files, as (check name, command)."""
     if not files:
@@ -472,6 +477,8 @@ def pre_push_commands(files: list[str]) -> list[tuple[str, list[str]]]:
         checks.append(("localization", ["dart", "run", "scripts/locale/check_localizations.dart"]))
     if deleted_dart or any(path_matches(SHAPE_PATHS, f) for f in files):
         checks.append(("shape-sync", ["dart", "run", "scripts/ci/check_shape_sync.dart"]))
+    if deleted_dart or any(path_matches(DI_ROOT_PATHS, f) for f in files):
+        checks.append(("di-roots", ["dart", "run", "scripts/ci/check_di_roots.dart"]))
     return checks
 
 

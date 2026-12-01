@@ -73,6 +73,9 @@ jobs:
       - name: "Shape-sync check (ADR 0004)"
         run: dart run scripts/ci/check_shape_sync.dart
 
+      - name: "DI composition-root check (#593)"
+        run: dart run scripts/ci/check_di_roots.dart
+
       - name: "Select tests (ADR 0002 relational selection + core pin)"
         id: select
         run: |
