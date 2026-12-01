@@ -17,7 +17,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 One agent system serves local shells, T3 Code threads, and GitHub runners through `scripts/agents/agentctl`.
 
 - Register your session when work starts: `scripts/agents/agentctl sessions register --session-id '<harness>:<id>' --provider <p> --harness <h> --summary '...'`, adding `--issue`/`--pr`/`--commit` as they appear (each registration is an event under `.agents/events/`; the session index is folded from them).
-- Every agent commit carries an `Agent-Session: <harness>:<id>` trailer; `scripts/agents/agentctl sessions commits <harness>:<id>` lists a session's changes. Commit with the `commit` skill.
+- Every agent commit carries an `Agent-Session` trailer: the `prepare-commit-msg` hook writes a block (`Agent-Session:`, then one `  - <harness>: <id>, <id>` line per harness), and the single-line `Agent-Session: <harness>:<id>` is also accepted. `scripts/agents/agentctl sessions commits <harness>:<id>` lists a session's changes. Commit with the `commit` skill.
 - `make hooks` also installs a `prepare-commit-msg` hook that adds that trailer from the auto-detected session (`sessions register` needs no identity flags then; `sessions register --status completed` ends the session and archives its redacted transcript; `sessions fetch <id>` retrieves it)
 - Log events with `scripts/agents/agentctl log`; `trace <commit|#N|path:line|run|session>` explains why something exists; `check-pr` is the CI gate for trailers ([details](.agents/sessions/README.md#traceability-271)).
 - Check overall agent-system health against [.agents/system.json](.agents/system.json) with `scripts/agents/agentctl status` (or `make agent-status`; `--offline` in CI, `-o json|wide`, `-n <namespace>`).
