@@ -20,6 +20,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'fake_camera_access.dart';
 import 'fake_open_food_facts.dart';
 import 'fake_product_repository.dart';
+import 'app_flows.dart';
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -41,6 +42,7 @@ class AddProductHarness {
 
   Future<void> register() async {
     await getIt.reset();
+    registerAppFlows();
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     BarcodeScannerService.refreshCameraDetection();

@@ -589,7 +589,11 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   }
 
   Future<void> _addExpiry() async {
-    final date = await pickExpiryDate(context, initialDate: _estimatedExpiry());
+    final date = await pickExpiryDate(
+      context,
+      initialDate: _estimatedExpiry(),
+      expiringSoonDays: getIt<PreferencesController>().expiringSoonDays,
+    );
 
     if (date != null && mounted) _acceptExpiry(date);
   }

@@ -11,6 +11,7 @@ import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import '../support/app_flows.dart';
 
 class _Preferences extends Mock implements PreferencesController {}
 
@@ -112,6 +113,7 @@ void main() {
     getIt.registerSingleton<IAuthService>(_AuthService());
     getIt.registerSingleton<ProductService>(_ProductService());
     getIt.registerSingleton<CollectionService>(_CollectionService());
+    registerAppFlows();
     addTearDown(getIt.reset);
 
     final router = GoRouter(

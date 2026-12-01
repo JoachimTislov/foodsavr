@@ -18,6 +18,9 @@ import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../widgets/dashboard/dashboard_insights_section.dart';
 import '../widgets/dashboard/expired_items_section.dart';
 import '../widgets/dashboard/expiring_soon_section.dart';
+import '../utils/dashboard_actions.dart';
+import '../utils/collection_create_flow.dart';
+import '../utils/product_add_helper.dart';
 
 /// The dashboard: one compact column at every width, so widgets never share a
 /// row and cannot collide.
@@ -94,7 +97,11 @@ class DashboardView extends WatchingWidget {
                 const AccountKickstartCard(),
                 gap,
               ],
-              DashboardInsightsSection(insights: insights, onChanged: reload),
+              DashboardInsightsSection(
+                actions: getIt<DashboardActions>(),
+                insights: insights,
+                onChanged: reload,
+              ),
               gap,
               Semantics(
                 header: true,
@@ -107,6 +114,8 @@ class DashboardView extends WatchingWidget {
               ),
               const SizedBox(height: Material3Config.spacing12),
               DashboardEntryPoints(
+                actions: getIt<DashboardActions>(),
+                createFlow: getIt<CollectionCreateFlow>(),
                 onChanged: reload,
                 hidden: insights.emptyActions,
                 canTransfer: inventories.length > 1,
@@ -121,6 +130,8 @@ class DashboardView extends WatchingWidget {
                 gap,
               ],
               DashboardCollectionsSection(
+                createFlow: getIt<CollectionCreateFlow>(),
+                productAdd: getIt<ProductAddHelper>(),
                 type: CollectionType.inventory,
                 collections: inventories,
                 productCounts: controller.productCounts,
@@ -128,6 +139,8 @@ class DashboardView extends WatchingWidget {
               ),
               gap,
               DashboardCollectionsSection(
+                createFlow: getIt<CollectionCreateFlow>(),
+                productAdd: getIt<ProductAddHelper>(),
                 type: CollectionType.shoppingList,
                 collections: controller.shoppingLists,
                 productCounts: controller.productCounts,

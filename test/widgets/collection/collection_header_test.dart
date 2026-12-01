@@ -10,6 +10,9 @@ import 'package:foodsavr/widgets/collection/collection_kickstart_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_translation_loader.dart';
+import 'package:foodsavr/utils/collection_create_flow.dart';
+import 'package:foodsavr/utils/product_add_helper.dart';
+import 'package:mocktail/mocktail.dart';
 
 const _collection = Collection(
   id: 'c',
@@ -174,6 +177,8 @@ void main() {
           CollectionKickstartCard(
             type: CollectionType.inventory,
             onChanged: () async {},
+            productAdd: _ProductAdd(),
+            createFlow: _CreateFlow(),
             fillWidth: true,
           ),
         ],
@@ -183,3 +188,7 @@ void main() {
     expect(tester.getSize(find.byType(Card)).width, 400);
   });
 }
+
+class _ProductAdd extends Mock implements ProductAddHelper {}
+
+class _CreateFlow extends Mock implements CollectionCreateFlow {}

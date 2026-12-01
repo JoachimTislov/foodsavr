@@ -11,6 +11,7 @@ import '../widgets/settings/password_action_tile.dart';
 import '../utils/sign_out_flow.dart';
 import '../widgets/settings/settings_section.dart';
 import '../widgets/settings/social_connections_section.dart';
+import '../service_locator.dart';
 
 /// The signed-in account: who it is, how it signs in, sign out and removal.
 /// App preferences live in Settings.
@@ -88,7 +89,7 @@ class _ProfileViewState extends State<ProfileView> {
                           icon: Icons.logout,
                           label: 'profile.log_out'.tr(),
                           isDestructive: true,
-                          onTap: () => SignOutFlow.run(context),
+                          onTap: () => getIt<SignOutFlow>().run(context),
                         ),
                       ],
                     ),

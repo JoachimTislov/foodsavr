@@ -2,7 +2,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
-import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/utils/sign_out_flow.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -18,23 +17,18 @@ void main() {
 
   late _Auth auth;
 
-  setUp(() async {
-    await getIt.reset();
+  setUp(() {
     auth = _Auth();
     when(auth.signOut).thenAnswer((_) async {});
-    getIt
-      ..registerSingleton<Logger>(Logger(level: Level.off))
-      ..registerSingleton<IAuthService>(auth);
   });
-
-  tearDown(() => getIt.reset());
 
   Future<void> pump(WidgetTester tester) => pumpLocalized(
     tester,
     Scaffold(
       body: Builder(
         builder: (context) => TextButton(
-          onPressed: () => SignOutFlow.run(context),
+          onPressed: () =>
+              SignOutFlow(auth, Logger(level: Level.off)).run(context),
           child: const Text('go'),
         ),
       ),
