@@ -101,8 +101,7 @@ def check_expires(expires: str) -> str:
 
 
 def build_defines(environment: str, recaptcha: str = "", reporter: str = "", endpoint: str = "", *,
-                  access_code: str = "", legal_environment: str = "", env_b64: str = "",
-                  app_check_debug_token: str = "") -> list[str]:
+                  access_code: str = "", legal_environment: str = "", env_b64: str = "") -> list[str]:
     defines = [f"--dart-define=FLAVOR={APP_FLAVOR}", f"--dart-define=DEPLOY_ENVIRONMENT={environment}"]
     if access_code:
         defines.append(f"--dart-define=WEB_ACCESS_CODE={access_code}")
@@ -112,9 +111,6 @@ def build_defines(environment: str, recaptcha: str = "", reporter: str = "", end
         defines.append(f"--dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY={recaptcha}")
     else:
         warn("RECAPTCHA_ENTERPRISE_SITE_KEY is missing; App Check uses a placeholder key.")
-    # Debug token for automated test runs only; the app ignores it outside test.
-    if app_check_debug_token and environment == "test":
-        defines.append(f"--dart-define=APP_CHECK_DEBUG_TOKEN={app_check_debug_token}")
     if reporter:
         defines.append(f"--dart-define=ERROR_REPORTER={reporter}")
     if endpoint:
@@ -227,7 +223,6 @@ def cmd_build() -> None:
             # ADR 0009: each environment ships its own legal documents.
             legal_environment=environment,
             env_b64=env_b64,
-            app_check_debug_token=os.environ.get("APP_CHECK_DEBUG_TOKEN", ""),
         )
         run_redacted(["flutter", "build", "web", *build_flags(os.environ.get("FIREBASE_PLAN", ""), target), *defines],
                      env_b64)
