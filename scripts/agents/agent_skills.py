@@ -48,6 +48,16 @@ class Skill:
         return self.metadata.get("interactive", "false") == "true"
 
     @property
+    def chain(self) -> list[str]:
+        """Skills this one is chained into (`x ¤ y`: y invokes x)."""
+        return [name.strip() for name in self.metadata.get("chain", "").split(",") if name.strip()]
+
+    @property
+    def variant_of(self) -> str:
+        """The skill whose procedure this variant applies with its own yardstick."""
+        return self.metadata.get("variant-of", "")
+
+    @property
     def user_only(self) -> bool:
         return self.fields.get("disable-model-invocation", "false") == "true"
 
@@ -84,6 +94,40 @@ def parse_skill(path: Path) -> Skill:
             if value.strip():
                 skill.metadata[key.strip()] = unquote(value)
     return skill
+
+
+def uses(skill: Skill, skills: list[Skill]) -> list[str]:
+    """Skills this one invokes: those chained into it, plus the procedure it is a variant of."""
+    names = [other.name for other in skills if skill.name in other.chain]
+    return names + ([skill.variant_of] if skill.variant_of else [])
+
+
+def chain_cycles(skills: list[Skill]) -> list[list[str]]:
+    graph = {skill.name: uses(skill, skills) for skill in skills}
+    cycles, state = [], {}
+
+    def visit(name: str, path: list[str]) -> None:
+        state[name] = "open"
+        for child in graph.get(name, []):
+            if state.get(child) == "open":
+                cycles.append(path[path.index(child):] + [child] if child in path else [name, child])
+            elif child in graph and child not in state:
+                visit(child, path + [child])
+        state[name] = "done"
+
+    for name in sorted(graph):
+        if name not in state:
+            visit(name, [name])
+    return cycles
+
+
+def mentions(skill: Skill, name: str) -> bool:
+    pattern = re.compile(rf"`/?{re.escape(name)}`")
+    for doc in skill.path.parent.rglob("*.md"):
+        text = doc.read_text(encoding="utf-8")
+        if pattern.search(text) or name in referenced_skills(text):
+            return True
+    return False
 
 
 def discover(root: Path) -> list[Skill]:
@@ -127,10 +171,30 @@ def validation_errors(root: Path, skills: list[Skill] | None = None) -> list[str
             errors.append(f"{where}: metadata.interactive applies to agent skills only")
         if "paths" in skill.metadata and (skill.audience != "agent" or not skill.metadata["paths"].strip()):
             errors.append(f"{where}: metadata.paths needs a glob list on an agent skill")
+        by_name = {other.name: other for other in skills}
+        for parent in skill.chain:
+            if parent not in names:
+                errors.append(f"{where}: chain names unknown skill {parent}")
+            elif parent == skill.name:
+                errors.append(f"{where}: a skill cannot chain into itself")
+            elif not mentions(by_name[parent], skill.name):
+                errors.append(f"{where}: chained into {parent}, but {parent} never points at `{skill.name}`")
+        if skill.variant_of:
+            target = by_name.get(skill.variant_of)
+            if target is None or target.audience != "agent":
+                errors.append(f"{where}: variant-of must name an agent skill")
+            elif not mentions(skill, skill.variant_of):
+                errors.append(f"{where}: a variant must point at `{skill.variant_of}`")
+        if skill.chain and skill.audience == "human":
+            errors.append(f"{where}: human skills cannot be chained; only agent skills are reachable from another skill")
         for document in sorted(skill.path.parent.rglob("*.md")):
             for name in sorted(referenced_skills(document.read_text(encoding="utf-8")) - names):
                 errors.append(f"{document.relative_to(root)}: references unknown skill {name}")
-    return errors
+    return errors + graph_errors(skills)
+
+
+def graph_errors(skills: list[Skill]) -> list[str]:
+    return [f"skill chain cycle: {' -> '.join(cycle)}" for cycle in chain_cycles(skills)]
 
 
 def workflow_skill_errors(root: Path, requested: list[str]) -> list[str]:
@@ -221,6 +285,16 @@ def copilot_root(skills: list[Skill]) -> str:
     return "\n".join(lines)
 
 
+def chain_cell(skill: Skill, skills: list[Skill]) -> str:
+    """`◇` marks a base skill (invokes no other skill); `¤ y` lists the skills it chains into."""
+    parts = [] if uses(skill, skills) else ["◇"]
+    if skill.variant_of:
+        parts.append(f"variant of `{skill.variant_of}`")
+    if skill.chain:
+        parts.append("¤ " + ", ".join(f"`{name}`" for name in skill.chain))
+    return " ".join(parts)
+
+
 def catalog(skills: list[Skill]) -> str:
     agent = [skill for skill in skills if skill.audience == "agent"]
     human = [skill for skill in skills if skill.audience == "human"]
@@ -229,15 +303,19 @@ def catalog(skills: list[Skill]) -> str:
         "Canonical source for every harness. Bodies load lazily: harnesses keep only names and descriptions in context until a skill is invoked.", "",
         "## Agent skills", "",
         "Model-invoked: an agent loads them when a task matches, in any harness, locally, in T3 Code, or on a GitHub runner. Interactive ones need a human in the loop and are rejected by headless workflows.", "",
-        "| Skill | Use | Interactive |", "|---|---|---|",
+        "Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is chained into y (y invokes x); a variant applies another skill's procedure. Keys: [SKILL-MECHANICS.md](writing-for-agents/SKILL-MECHANICS.md#chaining).", "",
+        "| Skill | Use | Chain | Interactive |", "|---|---|---|---|",
     ]
-    out += [f"| [{s.name}]({s.name}/SKILL.md) | {s.description.replace('|', '/')} | {'yes' if s.interactive else ''} |" for s in agent]
+    out += [f"| [{s.name}]({s.name}/SKILL.md) | {s.description.replace('|', '/')} | {chain_cell(s, skills)} | {'yes' if s.interactive else ''} |" for s in agent]
     out += [
         "", "## Human skills", "",
         "User-invoked only (`disable-model-invocation`; Codex/Vibe `allow_implicit_invocation: false`): zero context load until a person types the name. Start with `/skills-guide`.", "",
-        "| Invoke | Use |", "|---|---|",
+        "| Invoke | Use | Chain |", "|---|---|---|",
     ]
-    out += [f"| [`/{s.name}`]({s.name}/SKILL.md) | {s.description.replace('|', '/')} |" for s in human]
+    out += [f"| [`/{s.name}`]({s.name}/SKILL.md) | {s.description.replace('|', '/')} | {chain_cell(s, skills)} |" for s in human]
+    edges = [f"  {parent} --> {skill.name}" for skill in skills for parent in skill.chain]
+    edges += [f"  {skill.name} -.-> {skill.variant_of}" for skill in skills if skill.variant_of]
+    out += ["", "## Chains", "", "Solid: the parent invokes the child. Dotted: a variant applies the base procedure.", "", "```mermaid", "graph LR", *sorted(edges), "```"]
     out += [
         "", "## Harness projections", "",
         "| Harness | Discovers | Human skills |", "|---|---|---|",
