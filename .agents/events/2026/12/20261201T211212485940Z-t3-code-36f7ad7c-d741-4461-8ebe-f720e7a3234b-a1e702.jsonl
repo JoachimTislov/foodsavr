@@ -1,0 +1,1 @@
+{"event": "Filed #594 (single REVIEW_MODE switch), #595 (bounded repair dispatch for red release channels, blocked by #516), #596 (encoded trust conditions in system.json, blocked by #594) from the autonomy trust-gap review", "issues": ["#594"], "session_id": "t3-code:36f7ad7c-d741-4461-8ebe-f720e7a3234b", "stream": "ledger", "timestamp": "2026-12-01T21:12:12+00:00"}
