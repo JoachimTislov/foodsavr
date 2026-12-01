@@ -7,7 +7,7 @@ metadata:
 
 # Queue planner
 
-Turn the open backlog into a **batch**: a set of **lanes** that agents implement in parallel and the merge gate integrates without any lane blocking another. A lane is one issue (or one explicit part of it), one worktree branch, one PR, and an exclusive **footprint** (the file regions it may change). The tracker, labels, and queue operations are configured in [.agents/tracker.md](../../tracker.md); blocking edges and the **frontier** mean what they mean in `to-tickets` and `wayfinder`; seam and prefactor vocabulary comes from `codebase-design`.
+Turn the open backlog into a **batch**: a set of **lanes** that agents implement in parallel and the merge gate integrates without any lane blocking another. A lane is one issue (or one explicit part of it), one worktree branch, one PR, and an exclusive **footprint** (the file regions it may change). The tracker, labels, and queue operations are configured in [.agents/tracker.md](../../tracker.md); blocking edges and the **frontier** mean what they mean in `/to-tickets` and `/wayfinder`; seam and prefactor vocabulary comes from `codebase-design`.
 
 Planning writes only tracker records and a log event. Implementation, labels such as `triage/ready-for-agent`, and `merge/auto` stay with the owner and the implementing lanes.
 
@@ -32,7 +32,7 @@ An issue is a candidate only when all hold:
 
 - Every blocker is merged, or the lane stacks on the blocker's open PR within the depth limit.
 - It needs no pending owner decision: decision issues (ADR 0002), new spec concepts, and anything ADR 0003 makes stop-and-ask (secrets, deployments, migrations, rules deployment) stay with the owner.
-- It fits one fresh context window. A larger issue enters only as an explicit part with its own acceptance subset (the PR then says `Part of #N`), or is left for `to-tickets`.
+- It fits one fresh context window. A larger issue enters only as an explicit part with its own acceptance subset (the PR then says `Part of #N`), or is left for the owner's `/to-tickets`.
 - No open PR already implements it.
 
 Record each rejected issue with its one-line reason; the queue issue lists them as deferred.
