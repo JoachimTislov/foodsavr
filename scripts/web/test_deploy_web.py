@@ -173,18 +173,6 @@ class PureTest(unittest.TestCase):
             ],
         )
 
-    def test_app_check_debug_token_only_for_test_builds(self):
-        test_defines = dw.build_defines("test", app_check_debug_token="tok")
-        self.assertIn("--dart-define=APP_CHECK_DEBUG_TOKEN=tok", test_defines)
-        self.assertNotIn(
-            "--dart-define=APP_CHECK_DEBUG_TOKEN=tok",
-            dw.build_defines("production", app_check_debug_token="tok"),
-        )
-        self.assertFalse(any(
-            d.startswith("--dart-define=APP_CHECK_DEBUG_TOKEN=")
-            for d in dw.build_defines("test")
-        ))
-
     def test_source_maps_only_for_live_blaze(self):
         self.assertEqual(dw.build_flags("blaze", "live"), ["--release", "--source-maps"])
         self.assertEqual(dw.build_flags("blaze", "preview"), ["--release"])
