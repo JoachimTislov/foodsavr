@@ -30,8 +30,8 @@ A new feature follows that order: model → interface → repository → service
 
 - **Business logic lives in models, services, or controllers.** Widget `build` methods and view helpers hold markup only.
 - **One widget per file.** Extract widgets as classes, never private `_buildX()` builders; centralize duplicated markup and logic in `lib/widgets/common/`.
-- **Inject, never instantiate.** Constructor injection with `@injectable`; depend on `i_*` interfaces; call `getIt<T>()` only at the top of a view or in `main.dart`.
-- **Registration is `injectable` annotations only**: `@lazySingleton` by default, `@singleton` when eager, `@preResolve` for async, `@Named` for primitives, third-party instances in a `@module`; no `getIt.register*` in `lib/`. The accessor is `getIt` from `lib/injection.dart`. Guard optional or platform-only services with `getIt.isRegistered<T>()`.
+- **Inject, never instantiate.** Constructor injection with `@injectable`; depend on `i_*` interfaces; call `getIt<T>()` only in a composition root (`main.dart`, `lib/views/**`, `lib/routes/routes.dart`) and pass dependencies down; no `getIt` fallbacks in widgets, utils, or services. `scripts/ci/check_di_roots.dart` enforces it against a shrinking baseline.
+- **Registration is `injectable` annotations only**: `@lazySingleton` by default, `@singleton` when eager, `@preResolve` for async, `@Named` for primitives, third-party instances in a `@module`; no `getIt.register*` in `lib/`. The accessor is `getIt` from `lib/injection.dart`. Guard optional or platform-only services with `getIt.isRegistered<T>()` in the composition root and pass `null` down.
 - **Reactive views extend `WatchingWidget` or `WatchingStatefulWidget`** and watch `ChangeNotifier` controllers with `watchIt<C>()`, or one field with `watchPropertyValue((C c) => c.field)` to narrow rebuilds. Every `watch*` call runs at the top of `build`, unconditionally and in the same order each build, never inside callbacks or builders.
 - **Firestore transactions return data.** Update application state after the transaction completes, never inside it.
 - **Layouts adapt to the window width.** Branch on `WindowSize` (compact, medium, expanded), never on the platform; bottom navigation on compact, a navigation rail beyond; list-and-detail screens use `MasterDetailLayout` on expanded; cap page content with `ContentConstraint`/`SliverContentConstraint` inside the scroll view; keep the compact layout unchanged.
@@ -46,6 +46,6 @@ A new feature follows that order: model → interface → repository → service
 ## Tests
 
 - Unit tests for models, services, and controllers; widget tests for reusable components (`flutter_test`); integration tests for end-to-end flows (`integration_test`) against the Firebase emulators.
-- Prefer fakes and stubs; use `mocktail`/`mockito` only for complex external dependencies. Swap dependencies with `await getIt.reset()` in setUp and tearDown, then `registerSingleton`/`registerLazySingleton` the fakes (`unregister` to swap one); no scopes.
+- Prefer fakes and stubs; use `mocktail`/`mockito` only for complex external dependencies. Widget and helper tests pass fakes through constructors; view tests swap dependencies with `await getIt.reset()` in setUp and tearDown, then `registerSingleton`/`registerLazySingleton` the fakes (`unregister` to swap one); no scopes.
 - Test-first work follows `tdd`.
 - `make rules-test` covers Firestore rules.

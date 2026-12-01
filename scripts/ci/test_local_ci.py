@@ -345,7 +345,7 @@ class LocalCiTest(unittest.TestCase):
         files = ["lib/models/product_model.dart", "scripts/ci/local_ci.py",
                  ".github/workflows/pull-request.yml"]
         checks = dict(ci.pre_push_commands(files))
-        self.assertEqual(list(checks), ["logs", "python", "actionlint", "format", "localization", "shape-sync"])
+        self.assertEqual(list(checks), ["logs", "python", "actionlint", "format", "localization", "shape-sync", "di-roots"])
         self.assertEqual(checks["format"][-1], files[0])
         self.assertEqual(checks["python"][-1], files[1])
         self.assertEqual(checks["actionlint"], ["actionlint", files[2]])
@@ -362,7 +362,9 @@ class LocalCiTest(unittest.TestCase):
                          ["logs", "shape-sync"])
         # A deleted Dart file is not formatted but can break keys or registry anchors.
         self.assertEqual([n for n, _ in ci.pre_push_commands(["lib/services/gone.dart"])],
-                         ["logs", "localization", "shape-sync"])
+                         ["logs", "localization", "shape-sync", "di-roots"])
+        self.assertEqual([n for n, _ in ci.pre_push_commands(["scripts/ci/di_roots_baseline.txt"])],
+                         ["logs", "di-roots"])
 
     def test_pre_push_fails_on_a_dirty_tree_and_never_runs_groups(self):
         for status, expected in (("", 0), ("?? stray.txt", 1)):
