@@ -30,7 +30,7 @@ resolve-comments:
 		echo "Error: No active pull request found for this branch."; \
 		exit 1; \
 	fi; \
-	gemini -p "Use the resolve-pr-comments skill for PR #$$PR_NUM."
+	gemini -p "Use the pr-resolve skill for PR #$$PR_NUM."
 
 unit-tests: deps
 	@echo "Running unit tests..."

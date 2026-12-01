@@ -3,18 +3,14 @@ name: docs-writer
 description: Write and edit human-facing FoodSavr documentation. Use when changing `README.md`, `INDEX.md`, `TODO.md`, `doc/`, `docs/`, or `specs/` prose.
 metadata:
   audience: agent
+  chain: "spec"
 ---
 
 # Docs writer
 
 Documents agents consume (skills, `AGENTS.md`, pointed-at agent docs) follow `writing-for-agents` instead.
 
-## Authority
-
-1. Read [specs/INDEX.md](../../../specs/INDEX.md) and `status.md`. The spec is authoritative; `README.md`, `INDEX.md`, `TODO.md`, and `doc/` are derived, and a conflict is a sync finding, resolved in the spec's favour.
-2. Shaped artifacts (`schemas/`, `registries/`, `contracts/`) own their facts: point at them, never restate them (ADR 0004).
-3. New specs, sections, or shapes need explicit owner intent first (ADR 0002). Sync sessions write docs only and add no concepts.
-4. Verify every claim against the code before writing it.
+Authority and sync rules: `spec`. Verify every claim against the code before writing it.
 
 ## Style
 
@@ -30,4 +26,3 @@ Documents agents consume (skills, `AGENTS.md`, pointed-at agent docs) follow `wr
 
 1. Check every new or changed link and the pages that link to what changed.
 2. Run `make check` when Dart or generated docs changed; `scripts/agents/agentctl heal` validates agent docs.
-3. Log the change in the ledger; record sync-session results in the spec's `status.md` sync ledger.

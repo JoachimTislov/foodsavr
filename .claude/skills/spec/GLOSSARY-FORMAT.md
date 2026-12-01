@@ -1,0 +1,1 @@
+../../../.agents/skills/spec/GLOSSARY-FORMAT.md

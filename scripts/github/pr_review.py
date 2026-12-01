@@ -2430,7 +2430,7 @@ def select_review_plan(
         # Merge and comment-resolution skills describe gate work, not code review.
         prepared["context"] = {
             **workflow.get("context", {}),
-            "skills": [s for s in workflow.get("context", {}).get("skills", []) if s not in ("pr-merge", "resolve-pr-comments", "code-review")],
+            "skills": [s for s in workflow.get("context", {}).get("skills", []) if s not in ("pr-merge", "pr-resolve", "pr-quality")],
         }
         if no_tools:
             # Listed files and skills invite reads the provider will deny.

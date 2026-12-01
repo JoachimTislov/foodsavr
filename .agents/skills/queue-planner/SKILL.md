@@ -46,7 +46,7 @@ From the issue's evidence (it cites files and lines) and a quick read of the cod
 Two lanes in one batch never share a file region, and no lane touches a locked region, unless it is stacked on the owner. For each overlap, in this order:
 
 1. **Seam convention**: a shared seam listed in the registry (translations, DI, spec status tables, shared test fakes, dependency manifests) is split by its convention, and each lane is assigned its slot (a translation namespace and anchor, an append slot, one owning lane).
-2. **Prefactor first**: when two or more candidates need the same seam change, schedule that change as its own lane in this batch and defer the dependents to the next, or file a prefactor issue (with `issue-creator`, blocking the dependents through native edges).
+2. **Prefactor first**: when two or more candidates need the same seam change, schedule that change as its own lane in this batch and defer the dependents to the next, or file a prefactor issue (with `issue`, blocking the dependents through native edges).
 3. **Stack**: when one candidate genuinely builds on another's code, stack it within the depth limit.
 4. **Defer**: otherwise the lower-priority candidate waits for the next batch.
 
@@ -56,7 +56,7 @@ Prioritise among candidates: bugs with `risk/security`, then frontier work that 
 
 - Four to six lanes, at most one stacked lane per parent PR, base `develop` unless stacked.
 - Each lane names: issue, branch (`issue-<n>-<slug>`), base, blockers, owned regions, seam slots, out-of-footprint files it must leave alone, and a model and effort suggestion (larger or security work takes the stronger model and higher effort).
-- Integration order: the merge gate merges the lowest-numbered ready `merge/auto` PR first (ADR 0006), so order lanes by blockers, then smallest blast radius; when the planned order differs from PR numbers, the owner labels one PR at a time.
+- Integration order: by blockers, then smallest blast radius; the gate's own ordering is in [specs/ci-workflows.md](../../../specs/ci-workflows.md), so when the plan differs from it, the owner labels one PR at a time.
 - Owner actions: every step only the owner can take (decisions, rules deployment, secrets, `merge/auto`, `triage/ready-for-agent`), with the issue or PR it unblocks.
 
 Each implementing agent gets the lane brief from [references/queue-issue.md](references/queue-issue.md#lane-brief).
@@ -71,12 +71,6 @@ Each implementing agent gets the lane brief from [references/queue-issue.md](ref
 
 When the batch's lanes are merged or carried over, comment a retro on the queue issue: actual rebase conflicts (file, lanes), stack pain, duplicated hunks, and lanes that left their footprint. Update [references/hot-files.md](references/hot-files.md) with new hot files and conventions in the next queue PR, close the queue issue, and log `queue: batch N closed`.
 
-## 9. Integration freeze and priority preemption
+## 9. Preempt an active batch
 
-When an urgent fix (for example CI/integration infrastructure, release unblockers, or security fixes) must land ahead of an active batch without cancelling or overwriting the active or next batch plan:
-
-1. **Freeze without stripping batch state**: label the coordinating epic or freeze issue with `merge/freeze` (or set repository variable `MERGE_GATE_FREEZE=batch` for batch-only pause, or `MERGE_GATE_FREEZE=all` for a total halt). Never remove `merge/auto` from paused batch PRs and never overwrite the open `queue:batch` issue or planned next-batch lanes.
-2. **Preempt cleanly**: label the preempting PR(s) with `merge/priority` (alongside `merge/auto` when gate-managed). Under `batch` freeze, the merge gate freezes normal `merge/auto` PRs and Dependabot auto opt-in while integrating `merge/priority` PRs in priority order, preserving all paused PRs untouched.
-3. **Respect active sibling footprints**: snapshot open PR diffs and hot-file hunk ranges first (step 1) so the preempting work avoids overlapping regions with active sibling PRs (including threads temporarily paused on provider quota limits). Record the active freeze and preemption as a comment on the open `queue:batch` issue and log it via `agentctl log`.
-4. **Thaw atomically**: once the preempting work lands on `develop`, remove `merge/freeze` from the coordinating issue (and clear `MERGE_GATE_FREEZE` if set). Paused batch PRs retain `merge/auto` and resume automatically on the next merge-gate reconciliation without manual re-labeling.
-
+When urgent work must land ahead of the batch, freeze and preempt through the merge gate ([specs/ci-workflows.md](../../../specs/ci-workflows.md), `merge/freeze`, `merge/priority`) without stripping `merge/auto` from paused PRs or overwriting the `queue:batch` issue; record the freeze on that issue and thaw once the urgent work lands.

@@ -3,10 +3,11 @@ name: grilling
 description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 metadata:
   audience: agent
+  chain: "triage, wayfinder, improve-codebase-architecture"
   interactive: true
 ---
 
-In a repository, run it with `domain-modeling`: record each resolved term and hard-to-reverse decision as it lands. Without a repository, keep the session stateless.
+In a repository, run it with `spec`: record each resolved term and hard-to-reverse decision as it lands. Without a repository, keep the session stateless.
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
@@ -15,15 +16,15 @@ Work the tree in **rounds**. The **frontier** is every decision whose prerequisi
 Format a round like so:
 
 ```
-❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+**Q1. <question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-➡️ <your recommended answer>
+Recommended: <your recommended answer>
 
 ---
 
-❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+**Q2. <question title>**: <question body>
 
-➡️ <your recommended answer>
+Recommended: <your recommended answer>
 ```
 
 Word each question so "yes" accepts your recommended answer.

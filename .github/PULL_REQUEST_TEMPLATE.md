@@ -11,6 +11,12 @@ List any dependencies that are required for this change.
 
 Closes: # <!-- Issue number here -->
 
+### Merge danger
+
+**Door:** <!-- two-way (cheap to roll back) or one-way (destructive or hard to reverse; needs a human merge) -->
+
+**Blast Radius:** <!-- one word, then what the change could break -->
+
 ---
 
 ### Contribution Checklist

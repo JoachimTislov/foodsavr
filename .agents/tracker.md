@@ -1,6 +1,6 @@
 # Issue tracker and domain docs
 
-Repository configuration read by the tracker-aware skills (`issue-creator`, `to-spec`, `to-tickets`, `triage`, `wayfinder`, `queue-planner`, `implement`, `code-review`). It replaces per-skill setup.
+Repository configuration read by the tracker-aware skills (`issue`, `to-tickets`, `triage`, `wayfinder`, `queue-planner`, `implement`, `pr-quality`). It replaces per-skill setup.
 
 ## Issue tracker
 

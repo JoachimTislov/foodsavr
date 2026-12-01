@@ -3,6 +3,7 @@ name: localization
 description: Add, change, or audit FoodSavr translations with easy_localization. Use when touching user-facing strings, `assets/translations/`, pluralization, or named arguments.
 metadata:
   audience: agent
+  chain: "implement"
   paths: "assets/translations/**"
 ---
 
