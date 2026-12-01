@@ -25,7 +25,12 @@ Every coding or documentation session registers and logs its actions so work rem
      --summary '...'
    ```
    Update with `--issue '#N'`, `--pr '#N'`, or `--commit <sha>` as artifacts are created. Each registration is a `sessions` event file under `.agents/events/`; the session index is folded from the events at read time (latest record per session wins).
-2. **Commit trailer**: Every agent commit includes `Agent-Session: <harness>:<id>`. List commits for a session with `scripts/agents/agentctl sessions commits <harness>:<id>`.
+2. **Commit trailer**: Every agent commit includes an `Agent-Session` trailer. The `prepare-commit-msg` hook writes it as a block that names each harness once (`render_session_block` in `scripts/agents/traceability.py`):
+   ```text
+   Agent-Session:
+     - <harness>: <id>, <id>
+   ```
+   Readers also accept the single-line form `Agent-Session: <harness>:<id>`. List commits for a session with `scripts/agents/agentctl sessions commits <harness>:<id>`.
 3. **Ledger events**: `scripts/agents/agentctl log` writes each event as its own file, `.agents/events/<YYYY>/<MM>/<UTC timestamp>-<session slug>-<6 hex>.jsonl`, holding one UTF-8 JSON object with a `"stream": "ledger"` or `"sessions"` field (#397). No two branches share a log file, so logging never makes a PR conflict. The legacy `.agents/ledger.jsonl` and `.agents/sessions/index.jsonl` are frozen: writers never append to them (and no check fails when in-flight branches still do), readers read them before the events, ordered by timestamp. `AGENT_EVENTS_DIR` relocates the events; a custom `AGENT_LEDGER_FILE` or `AGENT_SESSION_INDEX` file is a single-file mode for tests and CI scratch copies. Label sync ignores log-only paths for `area/agents`. Validate all logs, including event files, with `python3 scripts/agents/check_logs.py`.
 4. **Context lookup**: Run `scripts/agents/agentctl context "<query>"` or `scripts/agents/agentctl sessions find` before resuming prior work.
 
