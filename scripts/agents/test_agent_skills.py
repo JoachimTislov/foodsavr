@@ -61,6 +61,28 @@ class SkillCatalogTest(unittest.TestCase):
         self.assertLess(readme.index("[build]"), readme.index("## Human skills"))
         self.assertGreater(readme.index("`/retro`"), readme.index("## Human skills"))
 
+    def test_chain_and_variant_render_and_validate(self) -> None:
+        write(self.root / ".agents/skills/plan/SKILL.md", skill("plan", "agent", '  chain: "build"\n'))
+        write(self.root / ".agents/skills/plan-ui/SKILL.md", skill("plan-ui", "agent", '  variant-of: "plan"\n', body="Apply `plan`.\n"))
+        skills = self.catalog()
+        self.assertEqual([], agent_skills.validation_errors(self.root, skills))
+        by_name = {s.name: s for s in skills}
+        self.assertEqual("◇ ¤ `build`", agent_skills.chain_cell(by_name["plan"], skills))
+        self.assertEqual("", agent_skills.chain_cell(by_name["build"], skills))
+        self.assertEqual("variant of `plan`", agent_skills.chain_cell(by_name["plan-ui"], skills))
+        self.assertIn("  build --> plan", agent_skills.catalog(skills))
+
+    def test_chain_errors(self) -> None:
+        write(self.root / ".agents/skills/plan/SKILL.md", skill("plan", "agent", '  chain: "build, retro"\n', body="Use `build`.\n"))
+        write(self.root / ".agents/skills/build/SKILL.md", skill("build", "agent", '  chain: "plan"\n', body="Use `plan`.\n"))
+        write(self.root / ".agents/skills/lone/SKILL.md", skill("lone", "agent", '  chain: "missing"\n'))
+        write(self.root / ".agents/skills/quiet/SKILL.md", skill("quiet", "agent", '  chain: "lone"\n'))
+        errors = "\n".join(agent_skills.validation_errors(self.root, self.catalog()))
+        self.assertIn("unknown skill missing", errors)
+        self.assertIn("never points at `quiet`", errors)
+        self.assertIn("skill chain cycle", errors)
+        self.assertIn("chained into retro, but retro never points at `plan`", errors)
+
     def test_path_scoped_skills_project_to_copilot_instructions(self) -> None:
         write(self.root / ".agents/skills/dart/SKILL.md", skill("dart", "agent", '  paths: "lib/**"\n', body="See [spec](../../../specs/a.md).\n"))
         skills = self.catalog()

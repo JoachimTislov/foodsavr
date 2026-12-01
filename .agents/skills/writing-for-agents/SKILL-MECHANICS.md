@@ -20,3 +20,20 @@ The invocation cut of splitting (the sequence cut lives in `SKILL.md`): split of
 ## Router skills
 
 When user-invoked skills multiply past what you can remember, that piled-up cognitive load is cured by a **router skill**: one user-invoked skill that names the others and when to reach for each, so the human has one skill to remember instead of many. It can only hint, never fire them: user-invoked skills have no description, so nothing but the human can reach them.
+
+## Chaining
+
+A skill does one job; larger flows are skills invoking skills, so each body stays short and loads only when its parent reaches it.
+
+- **`x ¤ y`**: x is chained into y (y invokes x). Declare it once, on x: `metadata.chain: "y, z"`. The parent must point at the child by name in its body, so the link loads lazily; `skills check` fails a declared chain the parent never mentions, and any cycle.
+- **Base** (`◇` in the catalog): a skill that invokes no other skill. Derived, never declared.
+- **Variant**: `metadata.variant-of: <skill>` applies another skill's procedure with its own yardstick (for example `quality` and `domain` apply `eval`); the variant names its base in the body.
+- Only agent skills can be chained: a human skill has no description, so nothing but the owner reaches it. A human skill may still invoke agent skills.
+
+Rules for the set:
+
+- **One meaning, one place**: a skill points at `AGENTS.md`, `specs/`, `.agents/tracker.md`, or another skill rather than restating it.
+- **Split by job**: a skill that grows past one job becomes subskills chained into it.
+- **Decompose third-party skills** into the repo flow and credit them in [CREDITS.md](../CREDITS.md); reference dumps the codebase does not use are dropped, and the rules it does use go to the standards skill.
+- **Ad hoc stays human**: a skill only the owner starts (`/pr-sync`, `/nvim`, `/retro`) keeps `disable-model-invocation`.
+- **Skills serve the exchange**: they improve agent-to-agent and owner-to-agent work; orchestration stays with `AGENTS.md` and the model's own reasoning.
