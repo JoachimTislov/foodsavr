@@ -3,6 +3,7 @@ name: pipeline-efficiency
 description: Keep CI green and fast across local verification, develop integration, and release promotion. Use before pushing or opening a PR, when auditing CI failures or runner waste, when designing or trimming GitHub Actions workflows, or when sequencing rebases in a linear-history queue.
 metadata:
   audience: agent
+  chain: "pr-merge"
 ---
 
 # Pipeline efficiency
@@ -48,13 +49,7 @@ Done when shared CI prerequisites are verified green on one canary PR before que
 
 ## 3. Tier checks by branch boundary
 
-Place each check in the earliest, cheapest tier that still enforces its safety property:
-
-| Tier | Target | What belongs here | Keep out of this tier |
-|---|---|---|---|
-| **Local pre-push** | Developer / agent worktree | `check_pr_base.py`, `local_ci.py --pre-push` (clean tree, logs, `py_compile`, `actionlint`, format, localization, shape sync) | build_runner, full analyze, docs build, test suites, emulator boots |
-| **`develop` PR** | Integration gate | `pull-request.yml`: preflight in `Decide whether to run CI` (PR base, traceability, dependency review), path-filtered `Check & Test` (relational Dart tests), `Validate manifests and test levels CLI` (deploy/infra paths only), `Firestore security rules` (rules paths only), `Agent system validation` (agent/script paths excluding `.agents/events/**`); `Validation` (Playwright `smoke` only; Android smoke + integration only on manual dispatch) for app paths, which starts automatically on non-draft PRs with `SELF_MANAGED_MERGE=true`, else when `merge/auto` is added (until then the `Validation result` status stays pending) | Full Dart suite, desktop/mobile E2E, release APK/Web artifact builds, full site publishes, emulator runs for non-app edits, `synchronize` label churn |
-| **Release channels (`daily`, `weekly`, `stable`)** | Promotion | The `daily` push always runs the full Dart suite with coverage and desktop + mobile Playwright; `weekly` and `stable` reuse that evidence for the same SHA (`already_tested.sh --push-only-reuse`, full job names only); `release.yml` builds Web on release pushes that touch its app/build paths (path-filtered) and Android only on manual dispatch; only `stable` publishes GitHub Pages and deploys production | Unverified manual skips, reuse of smoke or relational runs |
+Place each check in the earliest, cheapest tier that still enforces its safety property; the tiers and what runs in each are in [specs/ci-workflows.md](../../../specs/ci-workflows.md).
 
 When authoring or tightening `.github/workflows/*.yml`:
 
@@ -73,11 +68,10 @@ Done when every workflow trigger and path filter matches its tier and mirrors `l
 Under `develop`'s linear-history and strict up-to-date ruleset, eager rebases multiply CI load quadratically (`O(N^2)`). Coordinate with the `pr-merge` skill and `queue-planner` skill:
 
 1. **Batch locally**: group fixes and formatting into one clean push instead of dribbling fixups that cancel in-flight runs.
-2. **Let the gate rebase opted-in PRs**: the merge gate updates the oldest `BEHIND` PR that carries `merge/auto` once no opted-in PR is running checks (ADR 0006). Rebase manually only branches without `merge/auto` and security-path PRs that need a human merge, and then only the next one in the queue.
-   Before rebasing or pushing a branch that carries `merge/auto`, remove the label and fetch: the gate may already have rebased it. Re-add the label only when the branch is finalized again.
+2. **Let the gate rebase opted-in PRs** (ADR 0006). Rebase manually only branches without `merge/auto` and human-merge PRs, and then only the next one in the queue.
 3. **Protect in-flight Validation**: avoid rebasing or pushing a PR while its Validation run is in progress (unless fixing a known failure); cancelling mid-run wastes runner minutes and prevents `already_tested.sh` from reusing a green previous head.
 4. **Order low-blast-radius PRs first**: among independent ready PRs, land docs/agent/script PRs before app PRs so `already_tested.sh` skips re-running Dart and Validation on subsequent app PRs when nothing in their scope changed.
-5. **Opt in once, when finalized**: the author adds `merge/auto` to a two-way-door PR once its acceptance is met and review feedback is addressed (ADR 0006), and the gate handles ordering; adding it at creation or mid-review causes open-then-label cancellation races.
+5. **Opt in once, when finalized**: adding `merge/auto` at creation or mid-review causes open-then-label cancellation races.
 6. **Stack only on true diff dependencies**: cap stack depth at 1; independent work targets `develop`.
 
 Done when each PR runs at most one CI pass per real code change and one rebase at merge time.

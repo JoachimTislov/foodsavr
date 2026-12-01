@@ -3,14 +3,15 @@ name: flutter-standards
 description: FoodSavr Dart/Flutter coding standards. Use before writing, refactoring, testing, or reviewing code under `lib/`, `test/`, `integration_test/`, or `packages/`, and when scaffolding a feature.
 metadata:
   audience: agent
+  chain: "implement, pr-quality, pr-resolve"
   paths: "lib/**,test/**,integration_test/**,packages/**"
 ---
 
 # FoodSavr Flutter standards
 
-The single source of truth for how FoodSavr code is written. `code-review` applies it on the Standards axis. Where it conflicts with [architecture.md](../../../specs/architecture.md), the spec wins and the conflict is a sync finding.
+The single source of truth for how FoodSavr code is written. `pr-quality` applies it on the Standards axis. Where it conflicts with [architecture.md](../../../specs/architecture.md), the spec wins and the conflict is a sync finding.
 
-Stack: Dart, Flutter (SDK >=3.32.0), Firebase Auth/Firestore, GetIt + `injectable`, `watch_it`, `logger`, `easy_localization`. Library deep-dives: `get-it-expert`, `watch-it-expert`; translations: `localization`.
+Stack: Dart, Flutter (SDK >=3.32.0), Firebase Auth/Firestore, GetIt + `injectable`, `watch_it`, `logger`, `easy_localization`. Translations: `localization`.
 
 ## Layers
 
@@ -30,6 +31,8 @@ A new feature follows that order: model → interface → repository → service
 - **Business logic lives in models, services, or controllers.** Widget `build` methods and view helpers hold markup only.
 - **One widget per file.** Extract widgets as classes, never private `_buildX()` builders; centralize duplicated markup and logic in `lib/widgets/common/`.
 - **Inject, never instantiate.** Constructor injection with `@injectable`; depend on `i_*` interfaces; call `getIt<T>()` only at the top of a view or in `main.dart`.
+- **Registration is `injectable` annotations only**: `@lazySingleton` by default, `@singleton` when eager, `@preResolve` for async, `@Named` for primitives, third-party instances in a `@module`; no `getIt.register*` in `lib/`. The accessor is `getIt` from `lib/injection.dart`. Guard optional or platform-only services with `getIt.isRegistered<T>()`.
+- **Reactive views extend `WatchingWidget` or `WatchingStatefulWidget`** and watch `ChangeNotifier` controllers with `watchIt<C>()`, or one field with `watchPropertyValue((C c) => c.field)` to narrow rebuilds. Every `watch*` call runs at the top of `build`, unconditionally and in the same order each build, never inside callbacks or builders.
 - **Firestore transactions return data.** Update application state after the transaction completes, never inside it.
 - **Layouts adapt to the window width.** Branch on `WindowSize` (compact, medium, expanded), never on the platform; bottom navigation on compact, a navigation rail beyond; list-and-detail screens use `MasterDetailLayout` on expanded; cap page content with `ContentConstraint`/`SliverContentConstraint` inside the scroll view; keep the compact layout unchanged.
 - **Lightweight forms are bottom sheets.** Simple create/edit forms use `showModalBottomSheet` behind a static `show()`; full routes are for complex views.
@@ -39,11 +42,10 @@ A new feature follows that order: model → interface → repository → service
 - **Encapsulation**: keep markup in the file that uses it until a second user exists; extract only verified duplication.
 - **Style**: Effective Dart; `snake_case` files, `PascalCase` types, `camelCase` members, `_private`; `const` constructors and immutable widgets where possible; flat control flow (records, pattern matching, collection `if`/spread) over deep nesting.
 - **Tooling** for the app is Dart in `scripts/`; agent and CI tooling under `scripts/agents/`, `scripts/github/`, and `scripts/secrets/` is Python.
-- **Output**: comments and console output minimal and professional, no emojis.
 
 ## Tests
 
 - Unit tests for models, services, and controllers; widget tests for reusable components (`flutter_test`); integration tests for end-to-end flows (`integration_test`) against the Firebase emulators.
-- Prefer fakes and stubs; use `mocktail`/`mockito` only for complex external dependencies.
+- Prefer fakes and stubs; use `mocktail`/`mockito` only for complex external dependencies. Swap dependencies with `await getIt.reset()` in setUp and tearDown, then `registerSingleton`/`registerLazySingleton` the fakes (`unregister` to swap one); no scopes.
 - Test-first work follows `tdd`.
-- `make check` (analyze, test, locale-check, fix, format) is green before every commit. `make rules-test` covers Firestore rules.
+- `make rules-test` covers Firestore rules.

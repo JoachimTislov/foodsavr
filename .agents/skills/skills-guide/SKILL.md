@@ -8,39 +8,25 @@ metadata:
 
 # Skills guide
 
-The full list, split into agent and human skills, is the generated [catalog](../README.md). Before stating what a skill does or recommending a step be skipped, read that skill's `SKILL.md`: the summaries here orient only.
+You state the input and the outcome you want; the agent picks the path from `AGENTS.md` and the agent skills, which chain into each other (the generated [catalog](../README.md) lists them, and its **Chains** graph shows who invokes whom). Read a skill's `SKILL.md` before stating what it does.
 
-A **flow** is a path through the skills. Most work travels the **main flow**; **on-ramps** merge onto it.
+## Entry points
 
-## Main flow: idea → ship
+| You have | Say it, or invoke | Ends in |
+|---|---|---|
+| feedback (yours, users', logs, metrics) | `feedback` | issues, PRs, research, triage, discovery |
+| an issue to build | `implement` | a PR |
+| a PR to land | `pr-merge` | merged, or a named blocker |
+| an idea to sharpen | `/grilling`, then `spec` | a decision in `specs/` |
+| a bug | `diagnosing-bugs` | a fix with a regression test |
+| a disagreement | `conflict` or `decision` | agreed terms, or one question to you |
+| a work handoff | `onboard` | a package another agent or person can start from |
+| "what is going on" | `introspect` | the instructions and state behind an action |
 
-1. **`/grilling`** sharpens the idea by interview; in the repo it runs with `domain-modeling`, so resolved terms and decisions land in `specs/`.
-2. **Need a runnable answer** (state, logic, a UI to see)? Detour through **`/prototype`**, bridged by **`/handoff`** out and back.
-3. **Multi-session build?** **`/to-spec`**, then **`/to-tickets`** (tracer-bullet tickets with blocking edges), then **`/implement`** per ticket with fresh context, or `/implement` on the whole spec to orchestrate the frontier in parallel. Otherwise `/implement` here.
+## Ad hoc (yours to invoke)
 
-   `implement` drives **`tdd`** and **`flutter-standards`**, closes with **`code-review`** (Standards + Spec axes), commits with **`commit`**, and opens the PR with **`pr`**. Review feedback goes through **`resolve-pr-comments`**; landing the queue is **`pr-merge`**.
+- **Planning**: `/wayfinder` (a huge, foggy effort, charted as decision tickets), `/to-tickets` (a plan into tracer-bullet issues), `/improve-codebase-architecture` (deepening opportunities).
+- **Session**: `/retro` (improve the agent environment), `/check-loop` (`make check` until green), `/wait-what` (re-pitch the last message), `/compress-memory`, `/to-questionnaire` (questions for someone who holds the answer).
+- **Local**: `/pr-sync` (local and remote in step), `/nvim` (open the context in Neovim).
 
-4. **`/retro`** closes the loop: it improves the agent environment (pointers, checks, standards, steering files), not the code. **`/introspect`** is its single-action version.
-
-Keep steps 1–3 in one unbroken context window until `/to-tickets`; compact at a phase boundary if the session nears the model's smart zone. [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md) has the continue / clear / handoff / subagent / compact tree.
-
-## On-ramps
-
-- **Feedback arrives** (owner notes, user reviews, logs, metrics) → **`feedback`** routes each finding to an issue, PR, research, triage, or discovery scaffold.
-- **Raw issues piling up** → **`/triage`** produces `triage/ready-for-agent` issues that `implement` (or a runner) picks up. Tickets from `/to-tickets` are already agent-ready.
-- **Something broken** → **`diagnosing-bugs`**: a tight red loop first, then the fix with a regression test.
-- **Many ready issues, several agents** → **`queue-planner`** plans a batch of parallel lanes with disjoint file footprints and an integration order.
-- **A huge, foggy effort** → **`/wayfinder`** charts decision tickets until the way is clear, then hands off at `/to-spec`.
-
-## Codebase health
-
-- **`/improve-codebase-architecture`** surveys deepening opportunities; **`codebase-design`** is the vocabulary to design the chosen one.
-
-## Standalone
-
-- **`research`**: cited, quarantined external research.
-- **`/to-questionnaire`**: a questionnaire for someone who holds knowledge you lack.
-- **`wizard`**: an interactive script for steps only a human can take.
-- **`/check-loop`**: `make check`, fix, commit, repeat until green.
-- **`/compress-memory`**, **`/wait-what`** (re-pitch the last message), **`/teach`** (learn a topic over sessions).
-- **`writing-for-agents`** and **`docs-writer`**: writing for agents and for humans.
+At a phase boundary, [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md) has the continue, clear, onboard, subagent, or compact tree.
