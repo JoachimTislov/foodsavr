@@ -11,7 +11,7 @@
       "specs/decisions/0006-automated-integration-of-revertable-changes.md",
       ".agents/reviews/history.jsonl"
     ],
-    "skills": ["pr-merge", "code-review", "resolve-pr-comments"]
+    "skills": ["pr-merge", "pr-quality", "pr-resolve"]
   },
   "steps": [
     {

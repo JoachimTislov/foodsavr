@@ -1,0 +1,5 @@
+interface:
+  display_name: "Pr Sync"
+  short_description: "Make sure the local branch and its remote PR are in sync,..."
+policy:
+  allow_implicit_invocation: false

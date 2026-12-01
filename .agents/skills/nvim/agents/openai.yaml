@@ -1,0 +1,5 @@
+interface:
+  display_name: "Nvim"
+  short_description: "Open the current context in the owner's Neovim: files,..."
+policy:
+  allow_implicit_invocation: false
