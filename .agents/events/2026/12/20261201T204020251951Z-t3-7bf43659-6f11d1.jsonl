@@ -1,0 +1,1 @@
+{"commits": ["495cf9dd40ea64b85342703ec99a2652ae8185e1"], "harness": "t3", "issues": [], "provider": "anthropic", "prs": ["#588"], "session_id": "t3:7bf43659", "sources": [], "started_at": "2026-12-01T18:50:15+00:00", "status": "active", "stream": "sessions", "summary": "Add feedback skill; review existing skills"}
