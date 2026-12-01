@@ -57,6 +57,15 @@ fields = ["local_files.hooks_configured"]
 detail = "core.hooksPath == .githooks"
 fix = "make hooks"
 
+[[check]]
+id = "repowise"
+profiles = ["local-dev"]
+kind = "script"
+argv = ["make", "-s", "knowledge-check"]
+detail = "pinned repowise installed for the knowledge skill"
+fix = "make knowledge-setup"
+advisory = true
+
 # --- GitHub ------------------------------------------------------------------
 
 [[check]]
