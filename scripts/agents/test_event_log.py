@@ -101,10 +101,10 @@ class CheckLogsEventsTest(unittest.TestCase):
         orphan = el.write_event(events, "ledger", {"timestamp": "2026-11-23T10:00:02+00:00", "session_id": "t3-code:unknown", "event": "did"})
         errors = self.logs.check(self.root, [str(orphan.relative_to(self.root))])
         self.assertTrue(any("not registered" in error for error in errors), errors)
-        broken = events / "2026/11/20261123T100003000000Z-human-abcdef.jsonl"
+        broken = session.parent / "20261123T100003000000Z-human-abcdef.jsonl"
         broken.write_text('{"stream":"ledger"}\n{"x":1}\n')
         self.assertTrue(self.logs.check(self.root, [str(broken.relative_to(self.root))]))
-        stray = events / "2026/11/notes.txt"
+        stray = session.parent / "notes.txt"
         stray.write_text("x")
         self.assertTrue(any(".jsonl" in e for e in self.logs.check(self.root, [str(stray.relative_to(self.root))])))
 
