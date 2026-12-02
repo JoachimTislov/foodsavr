@@ -1,0 +1,1 @@
+{"commits": ["077ec0160298d4df0de14c35727a34783a00455a"], "harness": "claude-code", "issues": ["#599"], "provider": "anthropic", "prs": [], "session_id": "claude-code:d2bb05f1-5e20-45fc-9f7b-630b05333dab", "sources": [], "started_at": "2026-12-02T20:38:30+00:00", "status": "active", "stream": "sessions", "summary": "Implement #599 UI guidelines (batch #651 lane L1)"}
