@@ -14,6 +14,8 @@ import '../collection/quick_import_shopping_dialog.dart';
 import '../common/refresh_on_return.dart';
 import 'dashboard_action_button.dart';
 import 'dashboard_export_dialog.dart';
+import '../../interfaces/i_auth_service.dart';
+import '../../services/data_export_service.dart';
 
 /// The dashboard quick actions: every way to add, import and export data.
 /// Actions listed in [hidden] are offered elsewhere on the dashboard and
@@ -38,6 +40,8 @@ class DashboardEntryPoints extends StatefulWidget {
   /// where integrations are unavailable.
   final OAuthController? Function() newIntegrations;
   final Logger logger;
+  final DataExportService exportService;
+  final IAuthService authService;
 
   const DashboardEntryPoints({
     super.key,
@@ -47,6 +51,8 @@ class DashboardEntryPoints extends StatefulWidget {
     required this.camera,
     required this.newIntegrations,
     required this.logger,
+    required this.exportService,
+    required this.authService,
     required this.onChanged,
     this.hidden = const {},
     this.canTransfer = false,
@@ -150,7 +156,12 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
               DashboardActionButton(
                 icon: Icons.download,
                 label: 'dashboard.export'.tr(),
-                onTap: () => DashboardExportDialog.show(context),
+                onTap: () => DashboardExportDialog.show(
+                  context,
+                  service: widget.exportService,
+                  authService: widget.authService,
+                  logger: widget.logger,
+                ),
               ),
               if (!widget.hidden.contains(DashboardAction.createShoppingList))
                 DashboardActionButton(

@@ -14,6 +14,7 @@ import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/data_export_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_action_button.dart';
@@ -131,6 +132,8 @@ void main() {
                     ? getIt<OAuthController>()
                     : null,
                 logger: getIt<Logger>(),
+                exportService: getIt<DataExportService>(),
+                authService: getIt<IAuthService>(),
                 onChanged: () async => changes++,
                 hidden: hidden,
                 canTransfer: canTransfer,
