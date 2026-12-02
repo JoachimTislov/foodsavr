@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:vector_graphics/vector_graphics.dart';
 
+import '../../utils/app_theme.dart';
+
 class SocialLoginButton extends StatelessWidget {
   final String text;
   final String iconPath;
@@ -21,7 +23,7 @@ class SocialLoginButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 56, // h-14
+      height: AppSizes.controlLarge,
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(

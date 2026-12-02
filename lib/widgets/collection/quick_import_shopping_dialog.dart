@@ -11,6 +11,7 @@ import '../../utils/shopping_list_parser.dart';
 import '../../utils/user_error.dart';
 import '../common/adaptive_sheet.dart';
 import '../product/product_icon.dart';
+import '../../utils/app_theme.dart';
 
 /// Modal for pasting or typing a free-form shopping list and importing all
 /// detected items in one step.
@@ -34,7 +35,10 @@ class QuickImportShopping {
     return AdaptiveSheet.show<bool>(
       context,
       builder: (_) => ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480, maxHeight: 600),
+        constraints: const BoxConstraints(
+          maxWidth: AppSizes.dialogWidth,
+          maxHeight: AppSizes.dialogMaxHeight,
+        ),
         child: _QuickImportContent(flow: this, collectionId: collectionId),
       ),
     );
@@ -252,7 +256,9 @@ class _QuickImportContentState extends State<_QuickImportContent> {
         if (items.isNotEmpty)
           Flexible(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
+              constraints: const BoxConstraints(
+                maxHeight: AppSizes.embeddedListMaxHeight,
+              ),
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: items.length,

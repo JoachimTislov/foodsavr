@@ -3,6 +3,48 @@ import 'package:flutter/material.dart';
 import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 
+/// Standard widget sizes. A card, box or panel takes its fixed dimensions from
+/// this set; see the UI guidelines in `specs/user-stories.md`.
+abstract final class AppSizes {
+  /// Compact control: chip row, breadcrumb, segment, accent bar.
+  static const double control = 40;
+
+  /// Icon box beside a card or row title.
+  static const double iconBox = 48;
+
+  /// Full-width button and navigation item.
+  static const double controlLarge = 56;
+
+  /// Icon box of a large navigation card.
+  static const double iconBoxLarge = 64;
+
+  /// Narrowest tile in a grid.
+  static const double tileMinWidth = 140;
+
+  /// Scrolling list embedded in a dialog.
+  static const double embeddedListMaxHeight = 220;
+
+  /// Small modal.
+  static const double dialogWidth = 480;
+
+  /// Wide card, sheet or permission panel.
+  static const double panelWidth = 560;
+
+  /// Tallest modal.
+  static const double dialogMaxHeight = 640;
+
+  /// Settings column.
+  static const double settingsWidth = 680;
+
+  /// Navigation rail with icons only, and with labels.
+  static const double railWidth = 80;
+  static const double railExtendedWidth = 256;
+
+  /// Barcode scanner viewfinder.
+  static const double scanHoleWidth = 280;
+  static const double scanHoleHeight = 180;
+}
+
 /// Centralized theme configuration for the FoodSavr application.
 /// Implements Material 3 design principles, dynamic theming, responsive radii,
 /// and consistent desktop/mobile interaction affordances.

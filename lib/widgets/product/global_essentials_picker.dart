@@ -5,6 +5,7 @@ import '../../constants/product_categories.dart';
 import '../../models/product_model.dart';
 import '../../services/product_service.dart';
 import 'product_icon.dart';
+import '../../utils/app_theme.dart';
 
 /// Searchable, category-filterable picker for the global essentials catalog.
 ///
@@ -141,7 +142,7 @@ class _GlobalEssentialsPickerState extends State<GlobalEssentialsPicker> {
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 40,
+          height: AppSizes.control,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [

@@ -1,6 +1,8 @@
 ## 2026-12-02
 - Marker mat som «Brukt» eller «Kastet» fra et produkt, produktkortet (sveip eller hold inne) eller oversikten, med angre.
 - Kryss av varer på en handleliste og trykk Ferdig å handle for å flytte dem til standardlageret med anslåtte utløpsdatoer, eller la dem flyttes så snart du krysser dem av. Sveip en vare for å fjerne den, med angreknapp.
+- Legg til-knapper i tekstfelt er av til du har skrevet noe.
+- Bokser, kort og dialoger deler nå noen få standardstørrelser.
 
 ## 2026-11-29
 - Rettet: når innlogging mislykkes, ser du nå hvorfor og kan prøve igjen, også som gjest.

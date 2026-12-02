@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../utils/app_theme.dart';
 
 /// A titled card of settings rows separated by dividers.
 class SettingsSection extends StatelessWidget {
   /// Width limit of the settings column on wide windows.
-  static const double maxContentWidth = 680;
+  static const double maxContentWidth = AppSizes.settingsWidth;
 
   final String title;
   final List<Widget> children;

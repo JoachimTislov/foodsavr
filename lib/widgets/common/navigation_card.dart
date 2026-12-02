@@ -77,8 +77,8 @@ class _NavigationCardState extends State<NavigationCard> {
           child: Row(
             children: [
               Container(
-                width: 64,
-                height: 64,
+                width: AppSizes.iconBoxLarge,
+                height: AppSizes.iconBoxLarge,
                 decoration: BoxDecoration(
                   color: widget.color,
                   borderRadius: BorderRadius.circular(tokens.controlRadius),

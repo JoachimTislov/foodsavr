@@ -36,6 +36,7 @@ A new feature follows that order: model → interface → repository → service
 - **Firestore transactions return data.** Update application state after the transaction completes, never inside it.
 - **Layouts adapt to the window width.** Branch on `WindowSize` (compact, medium, expanded), never on the platform; bottom navigation on compact, a navigation rail beyond; list-and-detail screens use `MasterDetailLayout` on expanded; cap page content with `ContentConstraint`/`SliverContentConstraint` inside the scroll view; keep the compact layout unchanged.
 - **Lightweight forms are bottom sheets.** Simple create/edit forms use `showModalBottomSheet` behind a static `show()`; full routes are for complex views.
+- **UI guidelines.** Follow [the spec's UI guidelines](../../../specs/user-stories.md#ui-guidelines): sizes from `AppSizes`, inline add fields through `InlineSubmitField`.
 - **Material 3 through the theme.** Colors from `ColorScheme.fromSeed`; component styles and typography in the central `ThemeData` (`lib/utils/app_theme.dart`, `lib/constants/material3_config.dart`); light, dark, and system modes.
 - **No hard-coded values.** Constants in `lib/constants/`; user-facing strings through `easy_localization`.
 - **Errors** are logged with `logger` and surfaced with an informative snackbar.

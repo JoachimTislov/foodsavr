@@ -5,6 +5,7 @@ import '../../controllers/preferences_controller.dart';
 import '../../models/product_model.dart';
 import '../../constants/product_categories.dart';
 import 'product_icon.dart';
+import '../../utils/app_theme.dart';
 
 class ProductCardCompact extends WatchingWidget {
   final Product product;
@@ -41,7 +42,7 @@ class ProductCardCompact extends WatchingWidget {
               if (statusColor != null)
                 Container(
                   width: 4,
-                  height: 40,
+                  height: AppSizes.control,
                   margin: const EdgeInsets.only(right: 10),
                   decoration: BoxDecoration(
                     color: statusColor,
