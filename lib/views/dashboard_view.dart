@@ -25,6 +25,8 @@ import '../utils/dashboard_actions.dart';
 import '../utils/collection_create_flow.dart';
 import '../utils/product_add_helper.dart';
 import '../controllers/pwa_install_controller.dart';
+import '../interfaces/i_auth_service.dart';
+import '../services/data_export_service.dart';
 
 /// The dashboard: one compact column at every width, so widgets never share a
 /// row and cannot collide.
@@ -127,6 +129,8 @@ class DashboardView extends WatchingWidget {
                     ? getIt<OAuthController>()
                     : null,
                 logger: getIt<Logger>(),
+                exportService: getIt<DataExportService>(),
+                authService: getIt<IAuthService>(),
                 onChanged: reload,
                 hidden: insights.emptyActions,
                 canTransfer: inventories.length > 1,

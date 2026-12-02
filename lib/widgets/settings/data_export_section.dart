@@ -5,10 +5,7 @@ import 'package:logger/logger.dart';
 import '../../constants/adaptive_layout.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../models/collection_model.dart';
-import '../../service_locator.dart';
-import '../../services/collection_service.dart';
 import '../../services/data_export_service.dart';
-import '../../services/product_service.dart';
 import '../common/refresh_on_return.dart';
 import 'export_quick_picker.dart';
 import 'export_selection_panel.dart';
@@ -18,26 +15,24 @@ import 'settings_section.dart';
 /// Exports the user's data: one tap on compact windows, granular selection on
 /// wider ones.
 class DataExportSection extends StatefulWidget {
-  final DataExportService? service;
-  final IAuthService? authService;
+  final DataExportService service;
+  final IAuthService authService;
+  final Logger logger;
 
-  const DataExportSection({super.key, this.service, this.authService});
+  const DataExportSection({
+    super.key,
+    required this.service,
+    required this.authService,
+    required this.logger,
+  });
 
   @override
   State<DataExportSection> createState() => _DataExportSectionState();
 }
 
 class _DataExportSectionState extends State<DataExportSection> {
-  late final DataExportService _service =
-      widget.service ??
-      (getIt.isRegistered<DataExportService>()
-          ? getIt<DataExportService>()
-          : DataExportService(
-              getIt<CollectionService>(),
-              getIt<ProductService>(),
-            ));
-  late final IAuthService _authService =
-      widget.authService ?? getIt<IAuthService>();
+  DataExportService get _service => widget.service;
+  IAuthService get _authService => widget.authService;
 
   List<Collection> _collections = const [];
   bool _loadFailed = false;
@@ -65,7 +60,7 @@ class _DataExportSectionState extends State<DataExportSection> {
         _loadFailed = false;
       });
     } catch (e) {
-      getIt<Logger>().w('Failed to load lists for export: $e');
+      widget.logger.w('Failed to load lists for export: $e');
       if (mounted) setState(() => _loadFailed = true);
     }
   }
@@ -87,7 +82,7 @@ class _DataExportSectionState extends State<DataExportSection> {
           ? 'settings.export.success'.tr(namedArgs: {'file': file.fileName})
           : 'settings.export.unsupported'.tr();
     } catch (e, stack) {
-      getIt<Logger>().e('Data export failed', error: e, stackTrace: stack);
+      widget.logger.e('Data export failed', error: e, stackTrace: stack);
       message = 'settings.export.error'.tr();
       // A selected list may be gone; show what exists now.
       await _load();

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logger/logger.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/data_export_service.dart';
@@ -65,7 +66,11 @@ void main() {
   Future<void> pumpSection(WidgetTester tester, double width) =>
       pumpSettingsWidget(
         tester,
-        DataExportSection(service: service, authService: auth),
+        DataExportSection(
+          service: service,
+          authService: auth,
+          logger: Logger(level: Level.off),
+        ),
         width: width,
       );
 
@@ -221,7 +226,11 @@ void main() {
         valueListenable: visible,
         builder: (context, enabled, child) =>
             TickerMode(enabled: enabled, child: child!),
-        child: DataExportSection(service: service, authService: auth),
+        child: DataExportSection(
+          service: service,
+          authService: auth,
+          logger: Logger(level: Level.off),
+        ),
       ),
     );
 

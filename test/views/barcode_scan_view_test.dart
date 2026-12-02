@@ -119,7 +119,6 @@ void main() {
     when(preferences.resolveDefaultInventoryId).thenAnswer((_) async => null);
     getIt.registerSingleton<PreferencesController>(preferences);
     getIt.registerSingleton<CollectionService>(_CollectionService());
-    registerAppFlows();
     addTearDown(getIt.reset);
 
     final router = GoRouter(
