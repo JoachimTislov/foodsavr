@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tuning  # noqa: E402
 from checks import FAILED, QUEUE_CHECK, queue_check_state, review_check_state, rollup_state  # noqa: E402
 try:
     from scripts.github import pr_review
@@ -702,6 +703,20 @@ def needs_patch_id(pr: PR) -> bool:
     return False
 
 
+def train_depth_for(raw: str | None, moment: datetime | None = None) -> int:
+    """MERGE_TRAIN_DEPTH: an integer pins the depth; unset or ``explore`` follows the
+    exploration schedule in `.agents/tuning.json` so the audit can compare depths."""
+    if (raw or "").strip().lower() not in tuning.EXPLORE:
+        return resolve_train_depth(raw)
+    try:
+        knob = tuning.knobs()["merge-train-depth"]
+    except (OSError, KeyError, ValueError):
+        return DEFAULT_TRAIN_DEPTH
+    value, _ = tuning.resolve(knob, raw, moment or datetime.now(timezone.utc))
+    print(f"Merge-train depth {value} (exploring {knob['arms']}; set MERGE_TRAIN_DEPTH to pin).")
+    return resolve_train_depth(value)
+
+
 def resolve_train_depth(raw: str | int | None) -> int:
     """Resolve speculative merge-train depth (0 disables; clamped to MAX_TRAIN_DEPTH)."""
     if raw is None:
@@ -1133,7 +1148,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--freeze", default=os.environ.get("MERGE_GATE_FREEZE", ""),
                         help="Freeze mode override: none, batch, or all (defaults to MERGE_GATE_FREEZE env)")
     parser.add_argument("--train-depth", default=os.environ.get("MERGE_TRAIN_DEPTH", ""),
-                        help="Speculative merge-train depth (0 disables; defaults to MERGE_TRAIN_DEPTH env or 3)")
+                        help="Speculative merge-train depth (0 disables; defaults to MERGE_TRAIN_DEPTH env, unset or explore follows .agents/tuning.json)")
     parser.add_argument("--trusted-bot", action="append", default=[],
                         help="Additional bot login or App slug trusted for auto-merge")
     args = parser.parse_args(argv)
@@ -1229,7 +1244,7 @@ def main(argv: list[str] | None = None) -> int:
         if freeze_lookup_error:
             train_notes = [f"train sync skipped: freeze-issue lookup failed ({freeze_lookup_error})"]
         else:
-            train_depth = resolve_train_depth(args.train_depth)
+            train_depth = train_depth_for(args.train_depth)
             train_states = gh.train_ref_states()
             failed_train_trees = {
                 branch: state.tree_oid
