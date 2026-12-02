@@ -410,6 +410,25 @@ class CollectionRepository implements ICollectionRepository {
   }
 
   @override
+  Future<void> stockTextItem(
+    String listId,
+    String itemId,
+    String inventoryId,
+    String productId, {
+    void Function()? onRejected,
+  }) async {
+    final collections = _firestore.collection(_collectionName);
+    final batch = _firestore.batch()
+      ..update(collections.doc(inventoryId), {
+        'productIds': FieldValue.arrayUnion([productId]),
+      })
+      ..update(collections.doc(listId), {
+        'textItems.$itemId': FieldValue.delete(),
+      });
+    await _queueMembership(batch.commit, onRejected: onRejected);
+  }
+
+  @override
   Future<void> pruneMissingProducts(
     String collectionId,
     Iterable<String> productIds,

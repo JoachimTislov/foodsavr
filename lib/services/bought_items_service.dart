@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:injectable/injectable.dart';
 
 import '../constants/product_categories.dart';
@@ -18,8 +20,9 @@ class BoughtItemsService {
 
   /// Moves [item] of the shopping [list] into the inventory [inventoryId].
   /// A free-text item becomes a product. Undated quantity gets the estimated
-  /// expiry date, if there is one; existing dates are kept.
-  /// [onRejected] reports a queued removal the server rejects later.
+  /// expiry date, if there is one; existing dates are kept. A failed or
+  /// rejected move leaves the item as it was.
+  /// [onRejected] reports a queued move the server rejects later.
   Future<void> moveToInventory({
     required Collection list,
     required String inventoryId,
@@ -32,12 +35,19 @@ class BoughtItemsService {
       final stored = await _products.getProductById(item.id);
       if (stored == null) throw StateError('The product is unavailable.');
       final dated = _dated(stored);
+      Future<void> restore() async {
+        if (dated != stored) await _products.updateProduct(stored);
+      }
+
       if (dated != stored) await _products.updateProduct(dated);
-      await _collections.moveProduct(
-        list.id,
-        inventoryId,
-        item.id,
-        onRejected: onRejected,
+      await _orUndo(
+        () => _collections.moveProduct(
+          list.id,
+          inventoryId,
+          item.id,
+          onRejected: () => _undoRejected(restore, onRejected),
+        ),
+        restore,
       );
       return;
     }
@@ -53,18 +63,42 @@ class BoughtItemsService {
         ),
       ),
     );
-    // A failed step deletes the product, so a retry leaves no stray copy.
-    try {
-      await _collections.addProductToCollection(inventoryId, created.id);
-      await _collections.removeTextItem(
+    Future<void> discard() => _products.deleteProduct(created.id);
+    await _orUndo(
+      () => _collections.stockTextItem(
         list.id,
         item.id,
-        onRejected: onRejected,
-      );
+        inventoryId,
+        created.id,
+        onRejected: () => _undoRejected(discard, onRejected),
+      ),
+      discard,
+    );
+  }
+
+  /// Runs [write], and [undo] if it fails, so a retry starts clean.
+  Future<void> _orUndo(
+    Future<void> Function() write,
+    Future<void> Function() undo,
+  ) async {
+    try {
+      await write();
     } catch (_) {
-      await _products.deleteProduct(created.id);
+      await undo();
       rethrow;
     }
+  }
+
+  void _undoRejected(
+    Future<void> Function() undo,
+    void Function()? onRejected,
+  ) {
+    // The product service logs a failed undo; the rejection is still reported.
+    unawaited(
+      undo()
+          .then<void>((_) {}, onError: (Object _) {})
+          .whenComplete(() => onRejected?.call()),
+    );
   }
 
   Product _dated(Product product) {

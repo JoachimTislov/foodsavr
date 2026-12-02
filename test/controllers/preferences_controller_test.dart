@@ -148,6 +148,17 @@ void main() {
       expect(controller.defaultInventoryId, isNull);
     });
 
+    test('bought items wait for Done until the preference changes', () async {
+      controller = create();
+      await settle();
+      expect(controller.moveBoughtImmediately, isFalse);
+
+      await controller.setMoveBoughtImmediately(true);
+
+      expect(controller.moveBoughtImmediately, isTrue);
+      expect(repository.remote['user-1']!.moveBoughtImmediately, isTrue);
+    });
+
     test('setExpiringSoonDays updates, notifies, and saves', () async {
       controller = create();
       var notified = 0;

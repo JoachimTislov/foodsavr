@@ -385,6 +385,30 @@ class CollectionService {
     }
   }
 
+  /// Swaps a bought free-text item for the product [productId] in
+  /// [inventoryId], in one atomic write.
+  /// [onRejected] reports a queued write the server rejects later.
+  Future<void> stockTextItem(
+    String listId,
+    String itemId,
+    String inventoryId,
+    String productId, {
+    void Function()? onRejected,
+  }) async {
+    try {
+      await _collectionRepository.stockTextItem(
+        listId,
+        itemId,
+        inventoryId,
+        productId,
+        onRejected: onRejected,
+      );
+    } catch (e) {
+      _logger.e('Error stocking text item: ${e.runtimeType}');
+      rethrow;
+    }
+  }
+
   /// Longest stored free-text item name.
   static const maxTextItemLength = 200;
 
