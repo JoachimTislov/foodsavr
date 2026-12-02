@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .panel-sub {
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+  }
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    margin-bottom: 10px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 185px 1fr 78px;
+    gap: 10px;
+    align-items: center;
+  }
+  @media (max-width: 520px) {
+    .row {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+    .val { text-align: left !important; }
+  }
+  .model-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .model-name {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .model-meta {
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .bar-track {
+    width: 100%;
+    height: 11px;
+    background: var(--secondary);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .bar-pass { background: var(--chart-1); }
+  .bar-pass-partial { background: var(--chart-3); opacity: 0.85; }
+  .bar-analyze { background: var(--chart-2); opacity: 0.72; }
+  .val {
+    text-align: right;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11.5px;
+    color: var(--foreground);
+    line-height: 1.3;
+  }
+  .val-muted {
+    color: var(--muted-foreground);
+    font-size: 10.5px;
+  }
+  .divider {
+    border-top: 1px dashed var(--border);
+    margin: 4px 0;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 560px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+  .wall-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .wall-row {
+    display: grid;
+    grid-template-columns: 140px 1fr 48px;
+    gap: 8px;
+    align-items: center;
+  }
+  .wall-name {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wall-track {
+    height: 10px;
+    background: var(--secondary);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .wall-fill {
+    height: 100%;
+    background: var(--chart-4);
+    border-radius: 4px;
+  }
+  .wall-val {
+    text-align: right;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .stack-bar {
+    display: flex;
+    height: 22px;
+    width: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 6px 0 12px 0;
+    background: var(--secondary);
+  }
+  .fail-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .fail-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+  .fail-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fail-count {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+  }
+  .footnote {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Native Code Correctness Without Repo Rules</div>
+      <div class="panel-sub">110 non-quota runs · 16 validated FoodSavr tasks</div>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="swatch" style="background:var(--chart-1)"></span>Hidden tests pass (n=16)</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--chart-3)"></span>Hidden tests pass (partial n, quota-halted)</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--chart-2);opacity:0.72"></span>dart analyze clean</span>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <div class="model-label">
+          <span class="model-name">gemini-4-hydrogen-low</span>
+          <span class="model-meta">agy · cheap · n=16</span>
+        </div>
+        <div class="bars">
+          <div class="bar-track"><div class="bar-fill bar-pass" style="width:81.25%"></div></div>
+          <div class="bar-track"><div class="bar-fill bar-analyze" style="width:100%"></div></div>
+        </div>
+        <div class="val">13/16 (81%)<div class="val-muted">an 16/16</div></div>
+      </div>
+
+      <div class="row">
+        <div class="model-label">
+          <span class="model-name">gpt-6-luna</span>
+          <span class="model-meta">codex · cheap · n=16*</span>
+        </div>
+        <div class="bars">
+          <div class="bar-track"><div class="bar-fill bar-pass" style="width:81.25%"></div></div>
+          <div class="bar-track"><div class="bar-fill bar-analyze" style="width:93.75%"></div></div>
+        </div>
+        <div class="val">13/16 (81%)<div class="val-muted">an 15/16</div></div>
+      </div>
+
+      <div class="row">
+        <div class="model-label">
+          <span class="model-name">gemini-4-neon-medium</span>
+          <span class="model-meta">agy · strong · n=16</span>
+        </div>
+        <div class="bars">
+          <div class="bar-track"><div class="bar-fill bar-pass" style="width:81.25%"></div></div>
+          <div class="bar-track"><div class="bar-fill bar-analyze" style="width:100%"></div></div>
+        </div>
+        <div class="val">13/16 (81%)<div class="val-muted">an 16/16</div></div>
+      </div>
+
+      <div class="row">
+        <div class="model-label">
+          <span class="model-name">claude-opus-5-5</span>
+          <span class="model-meta">claude · strong · n=16 · $3.11</span>
+        </div>
+        <div class="bars">
+          <div class="bar-track"><div class="bar-fill bar-pass" style="width:75%"></div></div>
+          <div class="bar-track"><div class="bar-fill bar-analyze" style="width:93.75%"></div></div>
+        </div>
+        <div class="val">12/16 (75%)<div class="val-muted">an 15/16</div></div>
+      </div>
+
+      <div class="row">
+        <div class="model-label">
+          <span class="model-name">claude-haiku-5-5</span>
+          <span class="model-meta">claude · cheap · n=16 · $0.10</span>
+        </div>
+        <div class="bars">
+          <div class="bar-track"><div class="bar-fill bar-pass" style="width:68.75%"></div></div>
+          <div class="bar-track"><div class="bar-fill bar-analyze" style="width:100%"></div></div>
+        </div>
+        <div class="val">11/16 (69%)<div class="val-muted">an 16/16</div></div>
+      </div>
+
+      <div class="row">
+        <div class="model-label">
+          <span class="model-name">gpt-6.2-astra</span>
+          <span class="model-meta">codex · strong · n=16*</span>
+        </div>
+        <div class="bars">
+          <div class="bar-track"><div class="bar-fill bar-pass" style="width:62.5%"></div></div>
+          <div class="bar-track"><div class="bar-fill bar-analyze" style="width:100%"></div></div>
+        </div>
+        <div class="val">10/16 (63%)<div class="val-muted">an 16/16</div></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row">
+        <div class="model-label">
+          <span class="model-name">qwen4-max</span>
+          <span class="model-meta">opencode · strong · n=10†</span>
+        </div>
+        <div class="bars">
+          <div class="bar-track"><div class="bar-fill bar-pass-partial" style="width:80%"></div></div>
+          <div class="bar-track"><div class="bar-fill bar-analyze" style="width:90%"></div></div>
+        </div>
+        <div class="val">8/10 (80%)<div class="val-muted">an 9/10</div></div>
+      </div>
+
+      <div class="row">
+        <div class="model-label">
+          <span class="model-name">glm-5.3</span>
+          <span class="model-meta">opencode · mid · n=4†</span>
+        </div>
+        <div class="bars">
+          <div class="bar-track"><div class="bar-fill bar-pass-partial" style="width:50%"></div></div>
+          <div class="bar-track"><div class="bar-fill bar-analyze" style="width:50%"></div></div>
+        </div>
+        <div class="val">2/4 (50%)<div class="val-muted">an 2/4</div></div>
+      </div>
+    </div>
+    <div class="footnote">* Codex workspace-write sandbox blocked Flutter SDK cache writes, so both GPT models ran without dart analyze / flutter test. † OpenCode Go hit monthly quota on T10; halted immediately.</div>
+  </div>
+
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Failure Breakdown (28 Total)</div>
+        <div class="panel-sub">Non-quota failures</div>
+      </div>
+      <div class="stack-bar">
+        <div style="width:78.6%;background:var(--warning)" title="Wrong behaviour: 22"></div>
+        <div style="width:14.3%;background:var(--destructive)" title="Timeout: 4"></div>
+        <div style="width:3.6%;background:var(--chart-5)" title="Type error: 1"></div>
+        <div style="width:3.6%;background:var(--chart-6)" title="Unknown symbol: 1"></div>
+      </div>
+      <div class="fail-list">
+        <div class="fail-item">
+          <span class="fail-left"><span class="swatch" style="background:var(--warning)"></span>Wrong behaviour</span>
+          <span class="fail-count">22 (78.6%)</span>
+        </div>
+        <div class="fail-item">
+          <span class="fail-left"><span class="swatch" style="background:var(--destructive)"></span>Timeout (540 s)</span>
+          <span class="fail-count">4 (14.3%)</span>
+        </div>
+        <div class="fail-item">
+          <span class="fail-left"><span class="swatch" style="background:var(--chart-5)"></span>Type error (runtime)</span>
+          <span class="fail-count">1 (3.6%)</span>
+        </div>
+        <div class="fail-item">
+          <span class="fail-left"><span class="swatch" style="background:var(--chart-6)"></span>Unknown symbol</span>
+          <span class="fail-count">1 (3.6%)</span>
+        </div>
+      </div>
+      <div class="footnote">105/106 completed (non-timeout) runs were dart analyze clean (99.1%).</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Median Wall Time</div>
+        <div class="panel-sub">Seconds per task</div>
+      </div>
+      <div class="wall-rows">
+        <div class="wall-row"><span class="wall-name">gpt-6-luna*</span><div class="wall-track"><div class="wall-fill" style="width:5.4%"></div></div><span class="wall-val">22.7s</span></div>
+        <div class="wall-row"><span class="wall-name">gpt-6.2-astra*</span><div class="wall-track"><div class="wall-fill" style="width:6.4%"></div></div><span class="wall-val">26.8s</span></div>
+        <div class="wall-row"><span class="wall-name">claude-haiku-5-5</span><div class="wall-track"><div class="wall-fill" style="width:7.3%"></div></div><span class="wall-val">30.4s</span></div>
+        <div class="wall-row"><span class="wall-name">claude-opus-5-5</span><div class="wall-track"><div class="wall-fill" style="width:12.7%"></div></div><span class="wall-val">53.2s</span></div>
+        <div class="wall-row"><span class="wall-name">gemini-4-hydrogen-low</span><div class="wall-track"><div class="wall-fill" style="width:15.4%"></div></div><span class="wall-val">64.4s</span></div>
+        <div class="wall-row"><span class="wall-name">qwen4-max†</span><div class="wall-track"><div class="wall-fill" style="width:34.6%"></div></div><span class="wall-val">144.9s</span></div>
+        <div class="wall-row"><span class="wall-name">gemini-4-neon-medium</span><div class="wall-track"><div class="wall-fill" style="width:47.5%"></div></div><span class="wall-val">199.1s</span></div>
+        <div class="wall-row"><span class="wall-name">glm-5.3†</span><div class="wall-track"><div class="wall-fill" style="width:100%"></div></div><span class="wall-val">419.2s</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
