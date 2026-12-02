@@ -32,6 +32,9 @@ class _Preferences extends ChangeNotifier implements PreferencesController {
   int get expiringSoonDays => 5;
 
   @override
+  bool get moveBoughtImmediately => false;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

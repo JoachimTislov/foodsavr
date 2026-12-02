@@ -680,5 +680,11 @@
 		"registeredItem": "{quantity} × til {date}",
 		"saveError": "Kunne ikke lagre utløpsdatoen.",
 		"lookupError": "Kunne ikke slå opp produktet."
+	},
+	"shopping": {
+		"done": "Ferdig å handle",
+		"moveImmediately": "Flytt til lageret så snart varen er krysset av",
+		"noInventory": "Opprett et lager først, og flytt deretter kjøpte varer dit.",
+		"moveError": "Kunne ikke flytte varen til lageret. Prøv igjen."
 	}
 }
