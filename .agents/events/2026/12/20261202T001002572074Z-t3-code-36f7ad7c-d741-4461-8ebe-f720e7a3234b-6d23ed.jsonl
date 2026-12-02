@@ -1,0 +1,1 @@
+{"event": "Extended #625 to remove MERGE_GATE_FREEZE; pausing integration becomes manual review (AUTO_REVIEW unset or false), per owner", "issues": ["#625"], "session_id": "t3-code:36f7ad7c-d741-4461-8ebe-f720e7a3234b", "stream": "ledger", "timestamp": "2026-12-02T00:10:02+00:00"}
