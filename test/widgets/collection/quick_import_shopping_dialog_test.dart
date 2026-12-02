@@ -9,6 +9,7 @@ import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/shelf_life.dart';
+import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
 import 'package:foodsavr/widgets/product/product_icon.dart';
@@ -88,10 +89,11 @@ void main() {
               body: Builder(
                 builder: (context) => TextButton(
                   onPressed: () async {
-                    result = await QuickImportShoppingDialog.show(
-                      context,
-                      collectionId: collectionId,
-                    );
+                    result = await QuickImportShopping(
+                      getIt(),
+                      getIt(),
+                      UserErrors(Logger(level: Level.off)),
+                    ).show(context, collectionId: collectionId);
                   },
                   child: const Text('open'),
                 ),

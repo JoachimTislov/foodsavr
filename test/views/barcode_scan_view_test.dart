@@ -22,6 +22,9 @@ class _ProductService extends Mock implements ProductService {}
 class _CollectionService extends Mock implements CollectionService {}
 
 void main() {
+  setUp(registerAppFlows);
+  tearDown(getIt.reset);
+
   const cameraChannel = MethodChannel('plugins.flutter.io/camera');
   TestWidgetsFlutterBinding.ensureInitialized();
   EasyLocalization.logger.enableLevels = [];

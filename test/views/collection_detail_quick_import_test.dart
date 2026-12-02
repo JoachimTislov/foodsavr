@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_translation_loader.dart';
 import '../support/fake_product_repository.dart';
+import '../support/app_flows.dart';
 
 class _MockAuthService extends Mock implements IAuthService {}
 
@@ -97,6 +98,7 @@ void main() {
       ..registerSingleton<PurchaseHistoryService>(
         PurchaseHistoryService(Logger(level: Level.off)),
       );
+    registerAppFlows();
   });
 
   tearDown(() {

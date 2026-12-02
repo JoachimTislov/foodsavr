@@ -238,7 +238,6 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await EasyLocalization.ensureInitialized();
       await getIt.reset();
-      registerAppFlows();
       authService = _FakeAuthService();
       mockProductValidator = _MockIValidatorProduct();
       mockCollectionValidator = _MockIValidatorCollection();
@@ -299,6 +298,7 @@ void main() {
           Logger(level: Level.off),
         ),
       );
+      registerAppFlows();
     });
 
     tearDown(() async {

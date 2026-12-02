@@ -17,9 +17,9 @@ import '../utils/shopping_list_parser.dart';
 import '../routes/page_trail.dart';
 import '../service_locator.dart';
 import '../utils/user_error.dart';
+import '../services/camera_capability.dart';
 import '../services/product_service.dart';
 import '../services/collection_service.dart';
-import '../services/barcode_scanner_service.dart';
 import '../services/purchase_history_service.dart';
 import '../widgets/collection/add_text_item_field.dart';
 import '../widgets/collection/collection_header.dart';
@@ -108,7 +108,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
     _collectionService = getIt<CollectionService>();
     _currentCollection = widget.collection;
     _preferences = getIt<PreferencesController>();
-    BarcodeScannerService.hasCamera().then((value) {
+    getIt<CameraCapability>().hasCamera().then((value) {
       if (mounted) setState(() => _canScan = value);
     });
     _query = ListQueryState(
@@ -160,12 +160,14 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
       setState(() => _currentCollection = renamed);
       widget.onChanged?.call(renamed);
     } catch (e, stack) {
-      _showMessage(userErrorMessage(e, 'collection.saveError'.tr(), stack));
+      _showMessage(
+        getIt<UserErrors>().message(e, 'collection.saveError'.tr(), stack),
+      );
     }
   }
 
   Future<void> _openQuickImport() async {
-    final result = await QuickImportShoppingDialog.show(
+    final result = await getIt<QuickImportShopping>().show(
       context,
       collectionId: _currentCollection.id,
     );
@@ -437,7 +439,9 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
         for (final item in items) (name: item.name, quantity: item.quantity),
       ]);
     } catch (e, stack) {
-      _showMessage(userErrorMessage(e, 'collection.saveError'.tr(), stack));
+      _showMessage(
+        getIt<UserErrors>().message(e, 'collection.saveError'.tr(), stack),
+      );
       return false;
     }
     // The items are saved, so a failed refresh must not offer them again.

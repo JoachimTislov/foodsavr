@@ -2,12 +2,17 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/utils/app_theme.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
+import '../support/app_flows.dart';
 
 void main() {
+  setUp(registerAppFlows);
+  tearDown(getIt.reset);
+
   TestWidgetsFlutterBinding.ensureInitialized();
   EasyLocalization.logger.enableLevels = [];
   const cameraChannel = MethodChannel('plugins.flutter.io/camera');

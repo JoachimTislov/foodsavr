@@ -7,6 +7,9 @@ import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 import '../controllers/dashboard_controller.dart';
 import '../service_locator.dart';
+import '../features/third_party_integration/oauth_controller.dart';
+import '../services/camera_capability.dart';
+import '../widgets/collection/quick_import_shopping_dialog.dart';
 import '../utils/collection_types.dart';
 import '../widgets/collection/account_kickstart_card.dart';
 import '../widgets/common/content_constraint.dart';
@@ -99,6 +102,7 @@ class DashboardView extends WatchingWidget {
               ],
               DashboardInsightsSection(
                 actions: getIt<DashboardActions>(),
+                camera: getIt<CameraCapability>(),
                 insights: insights,
                 onChanged: reload,
               ),
@@ -116,6 +120,12 @@ class DashboardView extends WatchingWidget {
               DashboardEntryPoints(
                 actions: getIt<DashboardActions>(),
                 createFlow: getIt<CollectionCreateFlow>(),
+                quickImport: getIt<QuickImportShopping>(),
+                camera: getIt<CameraCapability>(),
+                integrations: getIt.isRegistered<OAuthController>()
+                    ? getIt<OAuthController>()
+                    : null,
+                logger: getIt<Logger>(),
                 onChanged: reload,
                 hidden: insights.emptyActions,
                 canTransfer: inventories.length > 1,

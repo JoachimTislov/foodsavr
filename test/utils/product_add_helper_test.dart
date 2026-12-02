@@ -17,7 +17,7 @@ void main() {
   setUp(() async {
     harness = AddProductHarness();
     await harness.register();
-    helper = ProductAddHelper(getIt(), getIt(), getIt(), getIt());
+    helper = getIt<ProductAddHelper>();
   });
   tearDown(() => getIt.reset());
 

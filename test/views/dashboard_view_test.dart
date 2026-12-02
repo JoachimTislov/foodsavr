@@ -79,7 +79,6 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    registerAppFlows();
     final auth = _Auth();
     when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
     when(() => auth.getUserId()).thenReturn('user');
@@ -122,6 +121,7 @@ void main() {
           Logger(level: Level.off),
         ),
       );
+    registerAppFlows();
   });
 
   tearDown(() => getIt.reset());
@@ -375,7 +375,6 @@ void main() {
     ('Add Shopping List', CollectionType.shoppingList),
   ]) {
     testWidgets('the $addTooltip button creates a collection', (tester) async {
-      getIt.registerSingleton<Logger>(Logger(level: Level.off));
       stubCollections();
       when(
         () => collections.createWithDefaultName(

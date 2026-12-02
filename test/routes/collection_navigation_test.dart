@@ -19,6 +19,7 @@ import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/app_flows.dart';
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -78,6 +79,7 @@ void main() {
       ..registerSingleton<PurchaseHistoryService>(
         PurchaseHistoryService(Logger(level: Level.off)),
       );
+    registerAppFlows();
   });
 
   tearDown(() => getIt.reset());

@@ -42,7 +42,6 @@ class AddProductHarness {
 
   Future<void> register() async {
     await getIt.reset();
-    registerAppFlows();
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     BarcodeScannerService.refreshCameraDetection();
@@ -92,6 +91,7 @@ class AddProductHarness {
           offClient: openFoodFacts.client,
         ),
       );
+    registerAppFlows();
   }
 
   /// Gives the device a back camera that refuses to start, as when the user

@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../constants/material3_config.dart';
 import '../../models/dashboard_insights.dart';
-import '../../services/barcode_scanner_service.dart';
+import '../../services/camera_capability.dart';
 import '../../utils/dashboard_actions.dart';
 import '../common/refresh_on_return.dart';
 import 'insight_tile.dart';
@@ -19,10 +19,12 @@ class DashboardInsightsSection extends StatefulWidget {
   final Future<void> Function() onChanged;
 
   final DashboardActions actions;
+  final CameraCapability camera;
 
   const DashboardInsightsSection({
     super.key,
     required this.actions,
+    required this.camera,
     required this.insights,
     required this.onChanged,
   });
@@ -43,7 +45,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
   }
 
   Future<void> _detectCamera() async {
-    final hasCamera = await BarcodeScannerService.canScanReceipts();
+    final hasCamera = await widget.camera.canScanReceipts();
     if (mounted && hasCamera != _hasCamera) {
       setState(() => _hasCamera = hasCamera);
     }

@@ -8,7 +8,7 @@ import '../controllers/product_list_controller.dart';
 import '../widgets/inventory/list_query_controls.dart';
 import '../models/product_model.dart';
 import '../service_locator.dart';
-import '../services/barcode_scanner_service.dart';
+import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
 import '../services/product_service.dart';
 import '../widgets/product/product_card_compact.dart';
@@ -53,7 +53,7 @@ class _ProductListViewState extends State<ProductListView> {
   @override
   void initState() {
     super.initState();
-    BarcodeScannerService.hasCamera().then((canScan) {
+    getIt<CameraCapability>().hasCamera().then((canScan) {
       if (mounted && canScan) setState(() => _canScan = true);
     });
     _controller = ProductListController(
@@ -375,7 +375,11 @@ class _ProductListViewState extends State<ProductListView> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      userErrorMessage(e, 'product.deleteError'.tr(), stack),
+                      getIt<UserErrors>().message(
+                        e,
+                        'product.deleteError'.tr(),
+                        stack,
+                      ),
                     ),
                   ),
                 );

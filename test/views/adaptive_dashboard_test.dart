@@ -61,7 +61,6 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    registerAppFlows();
     final auth = _Auth();
     when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
     when(() => auth.getUserId()).thenReturn('user');
@@ -104,6 +103,7 @@ void main() {
           Logger(level: Level.off),
         ),
       );
+    registerAppFlows();
   });
 
   tearDown(() => getIt.reset());

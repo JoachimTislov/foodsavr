@@ -38,7 +38,6 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    registerAppFlows();
     final authService = MockAuthService();
     when(
       () => authService.authStateChanges,
@@ -67,6 +66,7 @@ void main() {
         Logger(level: Level.off),
       ),
     );
+    registerAppFlows();
   });
 
   testWidgets(

@@ -7,7 +7,7 @@ import '../controllers/batch_expiry_controller.dart';
 import '../controllers/preferences_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
-import '../services/barcode_scanner_service.dart';
+import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
 import '../services/product_service.dart';
 import '../utils/product_add_helper.dart';
@@ -53,7 +53,7 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
       collectionId: widget.collectionId,
     );
     _controller.load().catchError(_report);
-    BarcodeScannerService.hasCamera().then((value) {
+    getIt<CameraCapability>().hasCamera().then((value) {
       if (mounted) setState(() => _canScan = value);
     });
   }
@@ -69,7 +69,11 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          userErrorMessage(error, 'batchExpiry.saveError'.tr(), stack),
+          getIt<UserErrors>().message(
+            error,
+            'batchExpiry.saveError'.tr(),
+            stack,
+          ),
         ),
       ),
     );
@@ -86,7 +90,11 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            userErrorMessage(e, 'batchExpiry.lookupError'.tr(), stack),
+            getIt<UserErrors>().message(
+              e,
+              'batchExpiry.lookupError'.tr(),
+              stack,
+            ),
           ),
         ),
       );

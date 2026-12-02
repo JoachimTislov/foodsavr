@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/dashboard_insights.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
+import 'package:foodsavr/services/camera_capability.dart';
+import 'package:foodsavr/services/camera_permission_service.dart';
+import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 import 'package:foodsavr/widgets/dashboard/insight_tile.dart';
@@ -59,6 +62,10 @@ void main() {
             body: SingleChildScrollView(
               child: DashboardInsightsSection(
                 actions: _Actions(),
+                camera: CameraCapability(
+                  CameraPreferenceService(),
+                  CameraPermissionService(CameraPreferenceService()),
+                ),
                 insights: insights,
                 onChanged: () async {},
               ),

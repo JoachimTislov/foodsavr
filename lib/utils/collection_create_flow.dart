@@ -13,10 +13,15 @@ import 'user_error.dart';
 /// title ready to be renamed.
 @lazySingleton
 class CollectionCreateFlow {
-  const CollectionCreateFlow(this._authService, this._collectionService);
+  const CollectionCreateFlow(
+    this._authService,
+    this._collectionService,
+    this._errors,
+  );
 
   final IAuthService _authService;
   final CollectionService _collectionService;
+  final UserErrors _errors;
 
   /// Returns the created collection, or null when it could not be created. See
   /// [CollectionNavigation.open] for when it completes.
@@ -38,7 +43,7 @@ class CollectionCreateFlow {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              userErrorMessage(e, 'collection.saveError'.tr(), stack),
+              _errors.message(e, 'collection.saveError'.tr(), stack),
             ),
           ),
         );

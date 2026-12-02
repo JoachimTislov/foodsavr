@@ -74,7 +74,6 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    registerAppFlows();
     PackageInfo.setMockInitialValues(
       appName: 'foodsavr',
       packageName: 'app.foodsavr',
@@ -147,6 +146,7 @@ void main() {
           logger,
         ),
       );
+    registerAppFlows();
   });
 
   tearDown(() => getIt.reset());

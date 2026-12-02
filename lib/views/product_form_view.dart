@@ -270,7 +270,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(userErrorMessage(e, 'product.saveError'.tr(), stack)),
+            content: Text(
+              getIt<UserErrors>().message(e, 'product.saveError'.tr(), stack),
+            ),
           ),
         );
       }
@@ -336,7 +338,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(userErrorMessage(e, 'product.saveError'.tr(), stack)),
+            content: Text(
+              getIt<UserErrors>().message(e, 'product.saveError'.tr(), stack),
+            ),
           ),
         );
       }

@@ -51,7 +51,6 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    registerAppFlows();
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
     translations = TestTranslationLoader();
@@ -73,6 +72,7 @@ void main() {
     mockAuthService = _MockAuthService();
     when(() => mockAuthService.currentUser).thenReturn(mockUser);
     getIt.registerSingleton<IAuthService>(mockAuthService);
+    registerAppFlows();
   });
 
   Future<void> pumpProfile(WidgetTester tester) async {
