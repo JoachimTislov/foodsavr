@@ -12,7 +12,7 @@ Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is ch
 
 | Skill | Use | Chain | Interactive |
 |---|---|---|---|
-| [align](align/SKILL.md) | Align intent, goal, and expected outcome between agents or between an agent and the owner, in one short exchange. Use at the start of work, at a phase boundary, before an irreversible step, or whenever the work may have drifted from what was asked. | ¤ `feedback`, `pr-merge`, `implement` |  |
+| [align](align/SKILL.md) | Align intent, goal, and expected outcome between agents or between an agent and the owner, in one short exchange. Use at the start of work, at a phase boundary, before an irreversible step, or whenever the work may have drifted from what was asked. | ¤ `feedback`, `pr-merge`, `implement`, `integration-flow` |  |
 | [bias](bias/SKILL.md) | Keep a reviewer, evaluator, or subagent unbiased by sending it evidence and the question, never your conclusions. Use when dispatching a subagent to review, judge, evaluate, or verify, and when relaying feedback between parties. | ◇ ¤ `eval`, `feedback`, `pr-quality`, `onboard` |  |
 | [card](card/SKILL.md) | Show the work as a visual card instead of text: a diagram, table, chart, or timeline. Use when state, flow, structure, comparison, or progress would read faster as a picture. | ◇ ¤ `align`, `onboard`, `feedback`, `pr` |  |
 | [codebase-design](codebase-design/SKILL.md) | Shared vocabulary for designing deep modules. Use when the user wants to design or improve a module's interface, find deepening opportunities, decide where a seam goes, make code more testable or AI-navigable, or when another skill needs the deep-module vocabulary. | ◇ ¤ `tdd`, `improve-codebase-architecture`, `queue-planner` |  |
@@ -27,7 +27,8 @@ Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is ch
 | [flutter-standards](flutter-standards/SKILL.md) | FoodSavr Dart/Flutter coding standards. Use before writing, refactoring, testing, or reviewing code under `lib/`, `test/`, `integration_test/`, or `packages/`, and when scaffolding a feature. | ◇ ¤ `implement`, `pr-quality`, `pr-resolve` |  |
 | [git-bisect](git-bisect/SKILL.md) | Find the commit that introduced a regression with worktree-isolated git bisect. Use when a bug or performance drop appeared between two known commits and a tight red-capable reproducer exists. | ◇ ¤ `diagnosing-bugs` |  |
 | [grilling](grilling/SKILL.md) | Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases. | ¤ `triage`, `wayfinder`, `improve-codebase-architecture` | yes |
-| [implement](implement/SKILL.md) | Implement an issue, ticket, or spec end to end. Use when asked to build work from an issue, a set of tickets, or a spec, including `triage/ready-for-agent` issues picked up by a runner. |  |  |
+| [implement](implement/SKILL.md) | Implement an issue, ticket, or spec end to end. Use when asked to build work from an issue, a set of tickets, or a spec, including `triage/ready-for-agent` issues picked up by a runner. | ¤ `integration-flow` |  |
+| [integration-flow](integration-flow/SKILL.md) | Run the continuous integration flow over the queue, or one label's slice of it, without owner input: integrate open PRs, validate every available issue in one pass, batch and implement the valid ones, and track each pass on the flow tracker issue. Use when asked to run, plan, or validate the queue end to end, or to keep work flowing unattended. |  |  |
 | [introspect](introspect/SKILL.md) | Explain what the agent is doing and why: the instructions, state, and reasoning behind an action. Use when asked "what is going on", "why did you do that", when behavior surprises, or when an agent is stuck or looping. | ¤ `retro` |  |
 | [issue](issue/SKILL.md) | File, expand, or update one GitHub issue (bug, feature, task, or PRD) with acceptance criteria, after a duplicate check. Use when asked to open, write up, or enrich an issue, or to turn a discussion into one. | ◇ ¤ `feedback`, `to-tickets`, `queue-planner` |  |
 | [knowledge](knowledge/SKILL.md) | Pull intel about this repository from its indexes (repowise, the agentctl catalog, git history) instead of rereading the code, with each fact cited. Use when asking what exists, what depends on what, what is risky, why code exists, or what earlier sessions did. | ◇ ¤ `feedback`, `domain`, `decision`, `triage`, `diagnosing-bugs` |  |
@@ -36,17 +37,18 @@ Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is ch
 | [pipeline-efficiency](pipeline-efficiency/SKILL.md) | Keep CI green and fast across local verification, develop integration, and release promotion. Use before pushing or opening a PR, when auditing CI failures or runner waste, when designing or trimming GitHub Actions workflows, or when sequencing rebases in a linear-history queue. | ◇ ¤ `pr-merge` |  |
 | [pr](pr/SKILL.md) | Open a pull request and write its body (summary, evidence, door, blast radius). Use when creating a PR or writing or updating a PR body. | ¤ `implement`, `pr-merge`, `feedback` |  |
 | [pr-comments](pr-comments/SKILL.md) | List a pull request's open feedback: unresolved review threads, review summaries, and conversation comments. Use when asked what is left on a PR, before resolving comments, or to check a PR's review state. | ◇ ¤ `pr-resolve`, `pr-merge`, `feedback` |  |
-| [pr-merge](pr-merge/SKILL.md) | Finish a pull request until it can merge: finalize scope, resolve review comments, get CI green, and hand it to the merge gate. Use when a PR should be finalized or merged, for a queue of PRs, and for Dependabot PR updates. |  |  |
+| [pr-integrate](pr-integrate/SKILL.md) | Map every open pull request to its owner session, its unmet merge requirements, and the next action and actor, as one integration map. Use before finishing or merging several PRs, to see what blocks the PR queue, or to find who owns a PR. | ◇ ¤ `integration-flow`, `pr-merge` |  |
+| [pr-merge](pr-merge/SKILL.md) | Finish a pull request until it can merge: finalize scope, resolve review comments, get CI green, and hand it to the merge gate. Use when a PR should be finalized or merged, for a queue of PRs, and for Dependabot PR updates. | ¤ `integration-flow` |  |
 | [pr-quality](pr-quality/SKILL.md) | Review a diff before merge on independent axes (standards, spec, tests, domain) in parallel subagents, reported side by side. Use to review a PR, a branch, work-in-progress changes, or the changes since a ref. | ¤ `pr-merge`, `implement` |  |
 | [pr-resolve](pr-resolve/SKILL.md) | Resolve a pull request's review threads by fixing, replying, and resolving each; all unresolved threads by default, or only those the input names. Use when asked to address PR review feedback or comments. | ¤ `pr-merge` |  |
 | [prototype](prototype/SKILL.md) | Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like. | ◇ ¤ `wayfinder` |  |
 | [quality](quality/SKILL.md) | Evaluate whether tests are valid, useful, and fit the domain. Use when auditing a test suite, reviewing new or changed tests, or when green tests may be hiding broken behavior. | variant of `eval` ¤ `pr-quality`, `tdd`, `diagnosing-bugs` |  |
-| [queue-planner](queue-planner/SKILL.md) | Plan the next batch of parallel implementation lanes from the open backlog and in-flight PRs, with file ownership, stacking, and integration order, published as a queue issue. Use when asked what to work on next, to plan or queue work for several parallel agents, or to record a finished batch's conflicts. |  |  |
+| [queue-planner](queue-planner/SKILL.md) | Plan the next batch of parallel implementation lanes from the open backlog and in-flight PRs, with file ownership, stacking, and integration order, published as a queue issue. Use when asked what to work on next, to plan or queue work for several parallel agents, or to record a finished batch's conflicts. | ¤ `integration-flow` |  |
 | [research](research/SKILL.md) | Research external sources with provider-neutral search, provenance, bounded retrieval, and prompt-injection quarantine. Use for web lookups, standards audits, and source-backed design decisions. | ◇ ¤ `feedback`, `wayfinder` |  |
 | [setup-system](setup-system/SKILL.md) | Reproducible, fork-safe FoodSavr setup and onboarding orchestrator. Use when setting up FoodSavr on a new clone, a contributor fork, a new GitHub repository, or configuring GitHub rulesets, Apps, secrets, and Firebase/GCP WIF. | ◇ |  |
 | [spec](spec/SKILL.md) | Encode intent into the canonical spec, sync the spec to the code, or challenge a request against the spec. Use when a decision should be recorded in `specs/`, the spec and code disagree, or a request may contradict the spec. | ¤ `feedback`, `triage`, `wayfinder`, `grilling`, `improve-codebase-architecture` |  |
 | [tdd](tdd/SKILL.md) | Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests. | ¤ `implement`, `diagnosing-bugs` |  |
-| [triage](triage/SKILL.md) | Triage issues: verify the claim, pick a category and state, and write the agent brief or the questions that move it on. Use when issues need a state, a verdict, or a brief, or when asked what needs attention. | ¤ `feedback` |  |
+| [triage](triage/SKILL.md) | Triage issues: verify the claim, pick a category and state, and write the agent brief or the questions that move it on. Use when issues need a state, a verdict, or a brief, or when asked what needs attention. | ¤ `feedback`, `integration-flow` |  |
 | [wizard](wizard/SKILL.md) | Generate an interactive bash wizard that walks a human through steps only they can perform. Use when provisioning infrastructure, setting up credentials or CI secrets, walking an unfamiliar third-party dashboard, or running a one-off migration or cutover. Don't invoke this for steps the agent can perform itself. | ◇ |  |
 | [writing-for-agents](writing-for-agents/SKILL.md) | Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md or CLAUDE.md. | ◇ ¤ `retro`, `introspect`, `docs-writer` |  |
 
@@ -114,6 +116,12 @@ graph LR
   improve-codebase-architecture --> codebase-design
   improve-codebase-architecture --> grilling
   improve-codebase-architecture --> spec
+  integration-flow --> align
+  integration-flow --> implement
+  integration-flow --> pr-integrate
+  integration-flow --> pr-merge
+  integration-flow --> queue-planner
+  integration-flow --> triage
   introspect --> writing-for-agents
   onboard --> bias
   onboard --> card
@@ -123,6 +131,7 @@ graph LR
   pr-merge --> pipeline-efficiency
   pr-merge --> pr
   pr-merge --> pr-comments
+  pr-merge --> pr-integrate
   pr-merge --> pr-quality
   pr-merge --> pr-resolve
   pr-quality --> bias

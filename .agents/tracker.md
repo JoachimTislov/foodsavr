@@ -26,6 +26,10 @@ Used by `wayfinder`. The **map** is one issue labelled `wayfinder:map`; its tick
 
 Used by `queue-planner`. A **batch** is one issue titled `Queue: batch N - <theme>` and labelled `queue:batch` (unmanaged, created on first use); its body holds the lanes table, integration order, owner actions, and deferred issues. Lane issues keep their epic parents and are linked from the table, never re-parented. The open `queue:batch` issue is the current batch; its closing retro feeds the next.
 
+## Flow operations
+
+Used by `integration-flow`. The **flow tracker** is one open issue per scope, titled `Integration flow` (whole queue) or `Integration flow: <label>` (scoped pass), and labelled `flow:tracker` (unmanaged, created on first use, pinned); its body is the current state and each pass appends one comment. Batches stay `queue:batch` issues linked from it.
+
 ## Labels
 
 Managed classification labels (`type/`, `area/`, `status/ci-*`, `risk/`) come from [.agents/github/labels.json](github/labels.json) and are applied by the label workflow; never hand-create them.

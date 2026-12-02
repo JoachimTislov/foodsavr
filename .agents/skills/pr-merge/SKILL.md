@@ -4,6 +4,7 @@ description: Finish a pull request until it can merge: finalize scope, resolve r
 argument-hint: "PR number(s) or objective (default: the current branch's PR)"
 metadata:
   audience: agent
+  chain: "integration-flow"
 ---
 
 # PR merge
@@ -11,6 +12,8 @@ metadata:
 The merge gate (ADR 0006) does the merging; this skill makes a PR mergeable and hands it over. Labels, ownership, and the rebase rule are in `AGENTS.md` (Integration).
 
 ## Per PR, in dependency order
+
+For more than one PR, start from the `pr-integrate` map: it names each PR's owner session, unmet requirements, and order.
 
 1. **Own it.** Only the PR's owner session writes to it. Find the owner with `scripts/agents/agentctl context "<PR or branch>"`; another session's PR gets your findings, not your pushes. Coordinating with other sessions: [align/COORDINATION.md](../align/COORDINATION.md). Remove `merge/auto` before resuming work, then fetch.
 2. **Finalize scope.** Run `align` against the originating issue: the diff delivers its acceptance criteria or an agreed phase of them. Unfinished promised work is a blocker, not a follow-up.

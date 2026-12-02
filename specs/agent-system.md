@@ -8,7 +8,7 @@ One agent controller, `scripts/agents/agentctl`, governs workflows, policies, ro
 
 - **Shared instructions**: `AGENTS.md` (with `CLAUDE.md` and `GEMINI.md` symlinked to it) defines universal session, verification, secret, and integration rules.
 - **Canonical skills**: `.agents/skills/` is the single source of truth; `scripts/agents/agentctl skills sync` generates `.claude/skills/`, `.gemini/skills/`, and `.gemini/commands/` projections, verified in CI by `scripts/agents/agentctl skills check`. Skills chain into each other through `metadata.chain` (`x ¤ y`: y invokes x) and `metadata.variant-of`; the check rejects unknown targets, unmentioned chains, and cycles, and the catalog renders the graph (rules: `.agents/skills/writing-for-agents/SKILL-MECHANICS.md#chaining`).
-- **Execution boundary**: [ADR 0003](decisions/0003-autonomous-execution-boundary.md) authorizes autonomous execution of revertable actions (task branches, PRs, focused CI fixes, ledger logging) while requiring explicit owner approval for protected-branch pushes outside the merge gate, deployments, secrets, and one-way doors.
+- **Execution boundary**: [ADR 0003](decisions/0003-autonomous-execution-boundary.md) authorizes autonomous execution of revertable actions (task branches, PRs, focused CI fixes, ledger logging) while requiring explicit owner approval for protected-branch pushes outside the merge gate, deployments, secrets, and one-way doors. [ADR 0012](decisions/0012-pre-production-risk-bypass.md) lifts the human-merge and non-production stop conditions while the `RISK_BYPASS_UNTIL` switch is active; `integration-flow` and `pr-integrate` run the queue under it.
 
 ## 2. Using the Agent System
 

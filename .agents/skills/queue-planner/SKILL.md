@@ -1,21 +1,23 @@
 ---
 name: queue-planner
 description: Plan the next batch of parallel implementation lanes from the open backlog and in-flight PRs, with file ownership, stacking, and integration order, published as a queue issue. Use when asked what to work on next, to plan or queue work for several parallel agents, or to record a finished batch's conflicts.
+argument-hint: "label (optional): plan only issues with this label (default: the whole backlog)"
 metadata:
   audience: agent
+  chain: "integration-flow"
 ---
 
 # Queue planner
 
-Turn the open backlog into a **batch**: a set of **lanes** that agents implement in parallel and the merge gate integrates without any lane blocking another. A lane is one issue (or one explicit part of it), one worktree branch, one PR, and an exclusive **footprint** (the file regions it may change). The tracker, labels, and queue operations are configured in [.agents/tracker.md](../../tracker.md); blocking edges and the **frontier** mean what they mean in `/to-tickets` and `/wayfinder`; seam and prefactor vocabulary comes from `codebase-design`.
+Turn the open backlog into a **batch**: a set of **lanes** that agents implement in parallel and the merge gate integrates without any lane blocking another. A lane is one integration unit (`pipeline-efficiency`, rule 7): one or more small issues (or explicit parts), one commit each, on one worktree branch and one PR, and an exclusive **footprint** (the file regions it may change). The tracker, labels, and queue operations are configured in [.agents/tracker.md](../../tracker.md); blocking edges and the **frontier** mean what they mean in `/to-tickets` and `/wayfinder`; seam and prefactor vocabulary comes from `codebase-design`.
 
-Planning writes only tracker records and a log event. Implementation, labels such as `triage/ready-for-agent`, and `merge/auto` stay with the owner and the implementing lanes.
+Planning writes only tracker records and a log event. Implementation, labels such as `triage/ready-for-agent`, and `merge/auto` stay with the owner and the implementing lanes; while the ADR 0012 switch is active, `integration-flow` applies `triage/ready-for-agent` itself.
 
 ## 1. Snapshot
 
 Collect, paginating every list:
 
-- Open issues with bodies, labels, parent epic, and native edges (`issue_dependencies_summary`, per tracker.md).
+- Open issues with bodies, labels, parent epic, and native edges (`issue_dependencies_summary`, per tracker.md); with a scope label, only issues carrying it (`--label <label>`), named in the queue issue title (`Queue: batch N - <label>: <theme>`). In-flight PRs stay unscoped: every open PR's footprint is locked regardless of label.
 - Open PRs with base, head, draft state, linked issue, and footprint (`gh pr diff <n> --name-only`, then the hunk ranges of every hot file from `gh pr diff <n>`).
 - The previous queue issue (label `queue:batch`): its carry-over lanes and retro.
 - [references/hot-files.md](references/hot-files.md): the hot-file registry and seam conventions.
@@ -54,10 +56,10 @@ Prioritise among candidates: bugs with `risk/security`, then frontier work that 
 
 ## 6. Shape the batch
 
-- Four to six lanes, at most one stacked lane per parent PR, base `develop` unless stacked.
+- Four to six lanes, at most one stacked lane per parent PR, base `develop` unless stacked. Fold small candidates that share an area, door, and review tier into one lane rather than one lane each; its PR closes each issue (`Closes #a`, `Closes #b`).
 - Each lane names: issue, branch (`issue-<n>-<slug>`), base, blockers, owned regions, seam slots, out-of-footprint files it must leave alone, and a model and effort suggestion (larger or security work takes the stronger model and higher effort).
 - Integration order: by blockers, then smallest blast radius; the gate's own ordering is in [specs/ci-workflows.md](../../../specs/ci-workflows.md), so when the plan differs from it, the owner labels one PR at a time.
-- Owner actions: every step only the owner can take (decisions, rules deployment, secrets, `merge/auto`, `triage/ready-for-agent`), with the issue or PR it unblocks.
+- Owner actions: every step only the owner can take (decisions, rules deployment, secrets, and, while the ADR 0012 switch is inactive, `triage/ready-for-agent`), with the issue or PR it unblocks. `merge/auto` belongs to each lane's PR owner (`AGENTS.md`, Integration).
 
 Each implementing agent gets the lane brief from [references/queue-issue.md](references/queue-issue.md#lane-brief).
 
