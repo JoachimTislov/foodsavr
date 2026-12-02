@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utils/shopping_list_parser.dart';
+import '../common/inline_submit_field.dart';
 
 /// A field that adds typed shopping-list items without creating products.
 class AddTextItemField extends StatefulWidget {
@@ -42,21 +43,18 @@ class _AddTextItemFieldState extends State<AddTextItemField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return InlineSubmitField(
       controller: _controller,
       focusNode: _focus,
-      textInputAction: TextInputAction.done,
       textCapitalization: TextCapitalization.sentences,
-      onSubmitted: (_) => _submit(),
+      tooltip: 'collection.textItem.add'.tr(),
+      canSubmit: (text) =>
+          ShoppingListParser.parse(text, skipChecked: false).isNotEmpty,
+      onSubmit: _submit,
       decoration: InputDecoration(
         hintText: 'collection.textItem.hint'.tr(),
         border: const OutlineInputBorder(),
         isDense: true,
-        suffixIcon: IconButton(
-          icon: const Icon(Icons.add),
-          tooltip: 'collection.textItem.add'.tr(),
-          onPressed: _submit,
-        ),
       ),
     );
   }

@@ -4,10 +4,11 @@ import '../../constants/material3_config.dart';
 import '../../services/camera_permission_service.dart';
 import 'camera_permission_card.dart';
 import '../../controllers/pwa_install_controller.dart';
+import '../../utils/app_theme.dart';
 
 /// A [CameraPermissionCard] filling a scanner screen that has no camera.
 class CameraBlockedView extends StatelessWidget {
-  static const _maxWidth = 560.0;
+  static const _maxWidth = AppSizes.panelWidth;
 
   final CameraAccessStatus status;
   final VoidCallback onRetry;
