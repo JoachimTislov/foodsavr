@@ -14,12 +14,16 @@ import shlex
 import shutil
 import statistics
 import subprocess
+import sys
 import tempfile
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
 
 import agentctl
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "github"))
+import tuning  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 HISTORY = Path("audits/history.jsonl")
@@ -217,6 +221,51 @@ def agent_metrics(data):
     metrics["agent.commits-missing-trailer"] = sum(
         not trailers.strip() for trailers in data["commit_trailers"]
     )
+    return metrics
+
+
+def queue_hours(pr):
+    """Hours from the last `merge/auto` label before the merge to the merge."""
+    merged = time(pr.get("merged_at"))
+    labeled = [time(event["created_at"]) for event in pr.get("timeline", [])
+               if event.get("event") == "labeled" and (event.get("label") or {}).get("name") == "merge/auto"
+               and event.get("created_at") and time(event["created_at"]) <= merged] if merged else []
+    return round((merged - max(labeled)).total_seconds() / 3600, 4) if labeled else None
+
+
+def tuning_samples(data, knobs=None, environ=os.environ):
+    """One sample per merged opted-in PR: the knob value in force at its merge."""
+    samples = {}
+    for name, knob in (knobs if knobs is not None else tuning.knobs()).items():
+        rows_ = []
+        for pr in data["merged"]:
+            waited = queue_hours(pr)
+            if waited is None:
+                continue
+            value, mode = tuning.resolve(knob, environ.get(knob["variable"]), time(pr["merged_at"]))
+            rows_.append({"pr": pr["number"], "value": value, "mode": mode, knob["objective"]: waited})
+        samples[name] = rows_
+    return samples
+
+
+def tuning_metrics(snapshots, knobs=None):
+    """Compare each knob's arms over every completed audit so far; lower objective wins."""
+    metrics = {}
+    for name, knob in (knobs if knobs is not None else tuning.knobs()).items():
+        by_value = defaultdict(list)
+        for snapshot in snapshots:
+            for row in (snapshot.get("tuning") or {}).get(name, []):
+                if row.get(knob["objective"]) is not None:
+                    by_value[row["value"]].append(row[knob["objective"]])
+        medians = {}
+        for value in sorted(set(knob["arms"]) | set(by_value)):
+            group = by_value.get(value, [])
+            metrics[f"tuning.{name}.{value}.samples"] = len(group)
+            medians[value] = percentile(group, .5)
+            metrics[f"tuning.{name}.{value}.{knob['objective']}-p50"] = medians[value]
+        settled = all(len(by_value.get(value, [])) >= knob["min_samples"] for value in knob["arms"])
+        metrics[f"tuning.{name}.best"] = (min(knob["arms"], key=lambda value: medians[value])
+                                          if settled else None)
     return metrics
 
 
@@ -543,9 +592,12 @@ def collect(args):
                      int(os.getenv("AUDIT_MIN_MERGED_PRS") or 5), args.force):
         collect_details(repo, data, start, end)
         metrics = compute_metrics(data, start, end)
+        samples = tuning_samples(data)
+        completed = [row for row in history if row.get("status") == "completed"]
+        metrics |= tuning_metrics(completed + [{"tuning": samples}])
         deltas, statuses = compare(metrics, previous)
         snapshot.update(status="completed", baseline=previous is None, metrics=metrics, deltas=deltas,
-                        statuses=statuses, prior_findings=previous["findings"] if previous else [],
+                        statuses=statuses, tuning=samples, prior_findings=previous["findings"] if previous else [],
                         findings=[], model={"status": "unavailable", "resets_at": None})
     save(args.output, snapshot)
 

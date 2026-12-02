@@ -813,6 +813,16 @@ class SpeculativeMergeTrainTest(unittest.TestCase):
         self.assertEqual(gate.resolve_train_depth(-3), 0)
         self.assertEqual(gate.resolve_train_depth("bogus"), 0)
 
+    def test_train_depth_explores_when_unset_and_pins_when_set(self):
+        knob = gate.tuning.knobs()["merge-train-depth"]
+        day = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)
+        seen = {gate.train_depth_for(raw, day + timedelta(days=offset))
+                for raw in ("", "explore") for offset in range(len(knob["arms"]))}
+        self.assertEqual(seen, set(knob["arms"]))
+        self.assertEqual(gate.train_depth_for("2", day), 2)
+        self.assertEqual(gate.train_depth_for("0", day), 0)
+        self.assertEqual(gate.train_depth_for("", day), gate.tuning.arm(knob, day))
+
     def test_plan_train_orders_priority_retains_slot0_and_deletes_stale(self):
         prs = [
             pr(10, state="BEHIND", rollup="SUCCESS"),
