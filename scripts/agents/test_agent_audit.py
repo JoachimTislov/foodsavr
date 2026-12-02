@@ -29,6 +29,32 @@ def snapshot(metrics, previous=None):
 
 
 class AuditTests(unittest.TestCase):
+    def test_tuning_compares_arms_and_names_best_only_when_settled(self):
+        knob = {"name": "depth", "variable": "DEPTH", "arms": [1, 3], "period_days": 1,
+                "min_samples": 2, "objective": "queue-hours"}
+
+        def pr(number, merged_at, labeled_at):
+            return {"number": number, "merged_at": merged_at, "timeline": [
+                {"event": "labeled", "label": {"name": "merge/auto"}, "created_at": labeled_at}]}
+
+        merged = [pr(1, "2026-12-01T10:00:00Z", "2026-12-01T08:00:00Z"),
+                  pr(2, "2026-12-01T11:00:00Z", "2026-12-01T10:00:00Z"),
+                  {"number": 3, "merged_at": "2026-12-01T12:00:00Z", "timeline": []}]
+        day_arm = audit.tuning.arm(knob, audit.time("2026-12-01T10:00:00Z"))
+        samples = audit.tuning_samples({"merged": merged}, {"depth": knob}, environ={})
+        self.assertEqual([row["queue-hours"] for row in samples["depth"]], [2.0, 1.0])
+        self.assertEqual({row["value"] for row in samples["depth"]}, {day_arm})
+        one_arm = audit.tuning_metrics([{"tuning": samples}], {"depth": knob})
+        self.assertIsNone(one_arm["tuning.depth.best"])
+        other = 3 if day_arm == 1 else 1
+        slower = {"depth": [{"pr": 9, "value": other, "queue-hours": 5.0},
+                            {"pr": 10, "value": other, "queue-hours": 6.0}]}
+        settled = audit.tuning_metrics([{"tuning": samples}, {"tuning": slower}], {"depth": knob})
+        self.assertEqual(settled["tuning.depth.best"], day_arm)
+        self.assertEqual(settled[f"tuning.depth.{other}.samples"], 2)
+        pinned = audit.tuning_samples({"merged": merged[:1]}, {"depth": knob}, environ={"DEPTH": "4"})
+        self.assertEqual(pinned["depth"][0] | {}, {"pr": 1, "value": 4, "mode": "pinned", "queue-hours": 2.0})
+
     def test_thresholds_are_alternatives_and_force_bypasses_them(self):
         self.assertFalse(audit.threshold_met(9, 4))
         self.assertTrue(audit.threshold_met(10, 0))

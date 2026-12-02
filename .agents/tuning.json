@@ -1,0 +1,12 @@
+{
+  "knobs": [
+    {
+      "name": "merge-train-depth",
+      "variable": "MERGE_TRAIN_DEPTH",
+      "arms": [1, 3, 5],
+      "period_days": 1,
+      "min_samples": 10,
+      "objective": "queue-hours"
+    }
+  ]
+}

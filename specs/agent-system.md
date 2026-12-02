@@ -143,6 +143,10 @@ The collector measures PR flow and owner-wait labels, review outcomes and redisp
 
 The behind count uses known PR heads and the merge predecessor. Later force pushes can make a historical head unavailable. The collector includes CI runs created from one day before the window when they complete inside the window. It uses merge-gate evidence when readable and uses `merge/auto` removal events as a proxy otherwise. CI log availability is reported alongside matching signatures.
 
+### Tuning experiments
+
+Operational knobs are declared in [.agents/tuning.json](../.agents/tuning.json) with their candidate values (arms), rotation period, minimum samples per arm, and objective. While a knob's repository variable is unset or `explore`, its consumer follows the rotation in `scripts/github/tuning.py`; an integer pins it. Each completed audit stores one sample per merged opted-in PR (the value in force at its merge and its objective, such as hours from `merge/auto` to merge) and reports per-arm sample counts and medians over all completed audits as `tuning.<knob>.<value>.*` metrics. `tuning.<knob>.best` names the winning arm once every arm has its minimum samples; pinning that value ends the experiment. The first knob is `MERGE_TRAIN_DEPTH`.
+
 ### Model step
 
 The [audit workflow definition](../../.agents/workflows/agent-audit.json) routes aggregate metrics, deltas, and previous findings through the quota-aware router. The model ranks up to five findings, cites metric IDs, and proposes a small fix with an acceptance check or owner decision. Claude requires a readable weekly quota snapshot below 85%. An unavailable model leaves the deterministic report and includes the known reset time.

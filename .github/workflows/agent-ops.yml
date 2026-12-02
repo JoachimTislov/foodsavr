@@ -908,6 +908,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AUDIT_MIN_SESSIONS: ${{ vars.AUDIT_MIN_SESSIONS }}
           AUDIT_MIN_MERGED_PRS: ${{ vars.AUDIT_MIN_MERGED_PRS }}
+          MERGE_TRAIN_DEPTH: ${{ vars.MERGE_TRAIN_DEPTH }}
           FORCE: ${{ inputs.force }}
         run: |
           args=()
