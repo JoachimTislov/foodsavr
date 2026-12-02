@@ -118,7 +118,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            userErrorMessage(e, 'batchExpiry.saveError'.tr(), stack),
+            getIt<UserErrors>().message(e, 'batchExpiry.saveError'.tr(), stack),
           ),
         ),
       );
@@ -374,7 +374,11 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      userErrorMessage(e, 'product.deleteError'.tr(), stack),
+                      getIt<UserErrors>().message(
+                        e,
+                        'product.deleteError'.tr(),
+                        stack,
+                      ),
                     ),
                   ),
                 );

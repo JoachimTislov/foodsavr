@@ -6,8 +6,7 @@ import 'package:logger/logger.dart';
 import '../../constants/material3_config.dart';
 import '../../features/third_party_integration/oauth_controller.dart';
 import '../../models/dashboard_insights.dart';
-import '../../service_locator.dart';
-import '../../services/barcode_scanner_service.dart';
+import '../../services/camera_capability.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/collection_create_flow.dart';
 import '../../utils/dashboard_actions.dart';
@@ -32,11 +31,21 @@ class DashboardEntryPoints extends StatefulWidget {
 
   final DashboardActions actions;
   final CollectionCreateFlow createFlow;
+  final QuickImportShopping quickImport;
+  final CameraCapability camera;
+
+  /// Null where integrations are unavailable.
+  final OAuthController? integrations;
+  final Logger logger;
 
   const DashboardEntryPoints({
     super.key,
     required this.actions,
     required this.createFlow,
+    required this.quickImport,
+    required this.camera,
+    required this.integrations,
+    required this.logger,
     required this.onChanged,
     this.hidden = const {},
     this.canTransfer = false,
@@ -47,17 +56,12 @@ class DashboardEntryPoints extends StatefulWidget {
 }
 
 class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
-  OAuthController? _integrations;
-
   /// Null while the camera is still being detected.
   bool? _hasCamera;
 
   @override
   void initState() {
     super.initState();
-    if (getIt.isRegistered<OAuthController>()) {
-      _integrations = getIt<OAuthController>();
-    }
     _detectAvailability();
   }
 
@@ -67,7 +71,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
   }
 
   Future<void> _detectCamera() async {
-    final hasCamera = await BarcodeScannerService.canScanReceipts();
+    final hasCamera = await widget.camera.canScanReceipts();
     if (mounted && hasCamera != _hasCamera) {
       setState(() => _hasCamera = hasCamera);
     }
@@ -75,10 +79,10 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
 
   Future<void> _loadIntegrations() async {
     try {
-      await _integrations?.loadConnections();
+      await widget.integrations?.loadConnections();
     } catch (e) {
       // The entry point stays hidden; Settings reports connection problems.
-      getIt<Logger>().w('Could not load the integrations: $e');
+      widget.logger.w('Could not load the integrations: $e');
     }
   }
 
@@ -90,7 +94,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
       _reloadIf(await widget.actions.run(context, action));
 
   Future<void> _import() async =>
-      _reloadIf(await QuickImportShoppingDialog.show(context));
+      _reloadIf(await widget.quickImport.show(context));
 
   Future<void> _createInventory() async => _reloadIf(
     await widget.createFlow.run(context, CollectionType.inventory) != null,
@@ -102,7 +106,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
     return RefreshOnReturn(
       onReturn: _detectAvailability,
       child: ListenableBuilder(
-        listenable: _integrations ?? const AlwaysStoppedAnimation(0),
+        listenable: widget.integrations ?? const AlwaysStoppedAnimation(0),
         builder: (context, _) {
           return Wrap(
             spacing: Material3Config.spacing12,
@@ -167,7 +171,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   label: 'dashboard.transfer'.tr(),
                   onTap: () => context.go('/dashboard/transfer'),
                 ),
-              if (_integrations?.connections.isNotEmpty ?? false)
+              if (widget.integrations?.connections.isNotEmpty ?? false)
                 DashboardActionButton(
                   icon: Icons.hub_outlined,
                   label: 'dashboard.integrations'.tr(),

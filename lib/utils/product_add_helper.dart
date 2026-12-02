@@ -5,7 +5,7 @@ import 'package:injectable/injectable.dart';
 
 import '../controllers/preferences_controller.dart';
 import '../interfaces/i_auth_service.dart';
-import '../services/barcode_scanner_service.dart';
+import '../services/camera_capability.dart';
 import '../services/open_food_facts_client.dart';
 import '../services/product_service.dart';
 import '../services/collection_service.dart';
@@ -27,12 +27,16 @@ class ProductAddHelper {
     this._authService,
     this._productService,
     this._collectionService,
+    this._camera,
+    this._errors,
   );
 
   final PreferencesController _preferences;
   final IAuthService _authService;
   final ProductService _productService;
   final CollectionService _collectionService;
+  final CameraCapability _camera;
+  final UserErrors _errors;
 
   /// Starts with the barcode scanner where the camera can scan, and otherwise
   /// opens the Add Product modal with its barcode and name lookup.
@@ -40,7 +44,7 @@ class ProductAddHelper {
     BuildContext context, {
     String? collectionId,
   }) async {
-    final canScan = await BarcodeScannerService.hasCamera();
+    final canScan = await _camera.hasCamera();
     if (!context.mounted) return false;
     if (!canScan) {
       return ProductFormView.show(context, collectionId: collectionId);
@@ -59,7 +63,7 @@ class ProductAddHelper {
 
   /// Captures an expiry date: scanned where the camera can, picked otherwise.
   Future<DateTime?> captureExpiryDate(BuildContext context) async {
-    final canScan = await BarcodeScannerService.hasTextScanner();
+    final canScan = await _camera.hasTextScanner();
     if (!context.mounted) return null;
     return canScan
         ? ExpiryScanView.show(context)
@@ -197,7 +201,7 @@ class ProductAddHelper {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            userErrorMessage(e, 'product.barcodeAddError'.tr(), stack),
+            _errors.message(e, 'product.barcodeAddError'.tr(), stack),
           ),
         ),
       );

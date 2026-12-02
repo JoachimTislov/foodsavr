@@ -17,6 +17,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_product_repository.dart';
+import '../support/app_flows.dart';
 
 class _MockAuthService extends Mock implements IAuthService {}
 
@@ -77,6 +78,7 @@ void main() {
     ).thenAnswer((_) async => null);
     when(() => preferences.expiringSoonDays).thenReturn(6);
     getIt.registerSingleton<PreferencesController>(preferences);
+    registerAppFlows();
   });
 
   setUpAll(() {

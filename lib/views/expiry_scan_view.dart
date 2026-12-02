@@ -34,8 +34,7 @@ class ExpiryScanView extends StatefulWidget {
 
 class _ExpiryScanViewState extends State<ExpiryScanView>
     with WidgetsBindingObserver {
-  late final CameraPermissionService _access =
-      CameraPermissionService.resolve();
+  late final CameraPermissionService _access = getIt<CameraPermissionService>();
   CameraController? _cameraController;
   ExpiryScannerService? _expiryScannerService;
 

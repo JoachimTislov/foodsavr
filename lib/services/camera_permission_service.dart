@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../service_locator.dart';
 import 'camera_permission_service_stub.dart'
     if (dart.library.js_interop) 'camera_permission_service_web.dart';
 import 'camera_preference_service.dart';
@@ -59,12 +58,6 @@ class CameraPermissionService {
 
   @visibleForTesting
   CameraPermissionService.withPlatform(this._preference, this._platform);
-
-  /// The registered instance, or a new one in isolated widget tests.
-  static CameraPermissionService resolve() =>
-      getIt.isRegistered<CameraPermissionService>()
-      ? getIt<CameraPermissionService>()
-      : CameraPermissionService(CameraPreferenceService());
 
   /// Whether the user's setting allows the camera. Unreadable storage counts
   /// as the default, enabled.
