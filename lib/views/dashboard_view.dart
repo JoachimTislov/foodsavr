@@ -137,11 +137,17 @@ class DashboardView extends WatchingWidget {
               ),
               gap,
               if (controller.expired.isNotEmpty) ...[
-                ExpiredItemsSection(products: controller.expired),
+                ExpiredItemsSection(
+                  products: controller.expired,
+                  onChanged: reload,
+                ),
                 gap,
               ],
               if (controller.expiringSoon.isNotEmpty) ...[
-                ExpiringSoonSection(products: controller.expiringSoon),
+                ExpiringSoonSection(
+                  products: controller.expiringSoon,
+                  onChanged: reload,
+                ),
                 gap,
               ],
               DashboardCollectionsSection(

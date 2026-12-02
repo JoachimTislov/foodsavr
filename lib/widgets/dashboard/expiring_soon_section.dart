@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../models/product_model.dart';
 import '../../routes/page_trail.dart';
 import '../../views/product_detail_view.dart';
+import '../product/stock_actions.dart';
 import 'expiring_item_card.dart';
 
 /// Products expiring within the user's window, soonest first. Renders nothing
@@ -12,7 +13,14 @@ import 'expiring_item_card.dart';
 class ExpiringSoonSection extends StatelessWidget {
   final List<Product> products;
 
-  const ExpiringSoonSection({super.key, required this.products});
+  /// Called after stock was used, thrown away or restored.
+  final VoidCallback onChanged;
+
+  const ExpiringSoonSection({
+    super.key,
+    required this.products,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -29,12 +37,16 @@ class ExpiringSoonSection extends StatelessWidget {
         const SizedBox(height: 8),
         for (int i = 0; i < products.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
-          ExpiringItemCard(
+          StockActionGestures(
             product: products[i],
-            onTap: () => PageTrail.push<void>(
-              context,
-              label: products[i].name,
-              builder: (_) => ProductDetailView(product: products[i]),
+            onChanged: onChanged,
+            child: ExpiringItemCard(
+              product: products[i],
+              onTap: () => PageTrail.push<void>(
+                context,
+                label: products[i].name,
+                builder: (_) => ProductDetailView(product: products[i]),
+              ),
             ),
           ),
         ],

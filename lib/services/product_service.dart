@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:foodsavr/interfaces/i_validator.dart';
@@ -5,6 +7,7 @@ import 'package:foodsavr/validation/validation_error.dart';
 
 import '../constants/preferences_config.dart';
 import '../models/collection_model.dart';
+import '../models/inventory_command.dart';
 import '../models/product_model.dart';
 import '../interfaces/i_product_repository.dart';
 import '../utils/shelf_life.dart';
@@ -535,6 +538,98 @@ class ProductService {
     }
   }
 
+  /// Records that [quantity] units of [productId] were used or thrown away.
+  /// The stock change and its events are written together; an out-of-stock
+  /// product is kept. Returns what [undoStockCommand] needs.
+  Future<StockCommandResult> takeStock(
+    String productId, {
+    required InventoryCommandType type,
+    int quantity = 1,
+  }) async {
+    assert(type != InventoryCommandType.dismissed);
+    final stored = await _productRepository.get(productId);
+    if (stored == null) throw StateError('Product not found: $productId');
+    final (:product, :takes) = stored.takeStock(quantity);
+    if (takes.isEmpty) throw StateError('Product is out of stock: $productId');
+    final now = DateTime.now();
+    // One event per source entry: each records the expiry its units had.
+    final commands = [
+      for (final take in takes) _command(stored, type, take, now),
+    ];
+    await _writeStock(stored.userId, product, commands);
+    return StockCommandResult(product: product, commands: commands);
+  }
+
+  /// Puts the units of [result] back and records compensating events; the
+  /// inbox is create-only, so the original events stay.
+  Future<Product> undoStockCommand(StockCommandResult result) async {
+    var product = await _productRepository.get(result.product.id);
+    if (product == null) {
+      throw StateError('Product not found: ${result.product.id}');
+    }
+    final now = DateTime.now();
+    final commands = <InventoryCommand>[];
+    for (final original in result.commands) {
+      final take = (
+        expirationDate: original.expirationDate,
+        quantity: original.quantity,
+      );
+      product = product!.returnStock(take);
+      commands.add(
+        _command(
+          product,
+          InventoryCommandType.dismissed,
+          take,
+          now,
+          dismisses: original.id,
+        ),
+      );
+    }
+    await _writeStock(product!.userId, product, commands);
+    return product;
+  }
+
+  InventoryCommand _command(
+    Product product,
+    InventoryCommandType type,
+    StockTake take,
+    DateTime occurredAt, {
+    String? dismisses,
+  }) => InventoryCommand(
+    externalId: _newCommandId(),
+    type: type,
+    productId: product.id,
+    quantity: take.quantity,
+    expirationDate: take.expirationDate,
+    occurredAt: occurredAt,
+    productName: product.name,
+    barcode: product.barcode,
+    category: product.category,
+    dismissesEventId: dismisses,
+  );
+
+  static final _random = Random.secure();
+
+  static String _newCommandId() => List.generate(
+    16,
+    (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+
+  Future<void> _writeStock(
+    String userId,
+    Product product,
+    List<InventoryCommand> commands,
+  ) async {
+    _validateOrThrow(product);
+    try {
+      await _productRepository.updateStock(userId, product, commands);
+      _invalidateCache();
+    } catch (e) {
+      _logger.e('Error updating stock: ${e.runtimeType}');
+      rethrow;
+    }
+  }
+
   /// The product of [userId] with [barcode], or null.
   Future<Product?> findOwnedByBarcode(String userId, String barcode) async =>
       _findByBarcode(await getProducts(userId), barcode.trim());
@@ -566,6 +661,15 @@ class ProductService {
       rethrow;
     }
   }
+}
+
+/// A recorded used or thrown-away action.
+class StockCommandResult {
+  /// The product after the units were taken.
+  final Product product;
+  final List<InventoryCommand> commands;
+
+  const StockCommandResult({required this.product, required this.commands});
 }
 
 /// What a barcode or catalog lookup found, before anything is saved.

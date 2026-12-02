@@ -239,6 +239,16 @@
 		"tryAgain": "Try Again",
 		"unknown": "Unknown"
 	},
+	"consumption": {
+		"used": "Used",
+		"thrownAway": "Thrown away",
+		"howMany": "How many?",
+		"usedMessage": "Used {quantity} × {name}",
+		"thrownAwayMessage": "Threw away {quantity} × {name}",
+		"undo": "Undo",
+		"outOfStock": "Out of stock",
+		"error": "Could not update the stock"
+	},
 	"dashboard": {
 		"actions": "Quick Actions",
 		"createInventory": "New Inventory",

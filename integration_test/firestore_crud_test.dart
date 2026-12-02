@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/services/sync_status.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/repositories/collection_repository.dart';
 import 'package:foodsavr/repositories/product_repository.dart';
@@ -56,6 +57,43 @@ void registerFirestoreCrudTests() {
     tearDown(() async {
       await deleteEmulatorFixture('products/$productId');
       await deleteEmulatorFixture('collections/$collectionId');
+    });
+
+    testWidgets('stock events written offline sync later', (tester) async {
+      await repository.add(
+        Product(
+          id: productId,
+          name: 'Offline Milk',
+          description: '',
+          userId: owner,
+          nonExpiringQuantity: 2,
+        ),
+      );
+      final command = InventoryCommand(
+        externalId: 'it-$productId',
+        type: InventoryCommandType.consumed,
+        productId: productId,
+        quantity: 1,
+        occurredAt: DateTime.now(),
+      );
+      final eventPath = 'owners/$owner/rawEvents/${command.id}';
+
+      await firestore.disableNetwork();
+      try {
+        await repository.updateStock(
+          owner,
+          (await repository.get(productId))!.takeStock(1).product,
+          [command],
+        );
+        expect(await emulatorDocumentExists(eventPath), isFalse);
+      } finally {
+        await firestore.enableNetwork();
+      }
+      await firestore.waitForPendingWrites();
+
+      expect(await emulatorDocumentExists(eventPath), isTrue);
+      expect((await repository.get(productId))!.quantity, 1);
+      await deleteEmulatorFixture(eventPath);
     });
 
     testWidgets('Product CRUD round-trip', (tester) async {

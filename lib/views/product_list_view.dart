@@ -21,6 +21,7 @@ import '../widgets/product/product_card_details.dart';
 import '../utils/product_add_helper.dart';
 import '../utils/view_mode_helper.dart';
 import '../widgets/product/view_mode_toggle.dart';
+import '../widgets/product/stock_actions.dart';
 import 'product_detail_view.dart';
 import 'receipt_scan_view.dart';
 import '../utils/user_error.dart';
@@ -189,6 +190,9 @@ class _ProductListViewState extends State<ProductListView> {
           : ProductDetailView(
               key: ObjectKey(selected),
               product: selected,
+              onChanged: () {
+                if (mounted) _reloadProductsAfterMutation();
+              },
               onDeleted: () {
                 setState(() => _selected = null);
                 _reloadProductsAfterMutation();
@@ -289,7 +293,15 @@ class _ProductListViewState extends State<ProductListView> {
               itemCount: products.length,
               itemBuilder: (context, index) {
                 final product = products[index];
-                return _buildProductCard(product);
+                final card = _buildProductCard(product);
+                if (widget.showGlobalProducts) return card;
+                return StockActionGestures(
+                  product: product,
+                  onChanged: () {
+                    if (mounted) _reloadProductsAfterMutation();
+                  },
+                  child: card,
+                );
               },
             ),
           ),
@@ -338,7 +350,12 @@ class _ProductListViewState extends State<ProductListView> {
     }
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => ProductDetailView(product: product),
+        builder: (context) => ProductDetailView(
+          product: product,
+          onChanged: () {
+            if (mounted) _reloadProductsAfterMutation();
+          },
+        ),
       ),
     );
   }

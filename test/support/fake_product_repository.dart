@@ -1,5 +1,6 @@
 import 'package:foodsavr/interfaces/i_product_repository.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/product_model.dart';
 
 /// In-memory repository that mirrors the Firestore repository id strategy:
@@ -40,6 +41,19 @@ class FakeProductRepository implements IProductRepository {
     if (index < 0) throw StateError('No document to update: ${entity.id}');
     products[index] = entity;
     updated.add(entity);
+  }
+
+  /// Inbox events written by [updateStock].
+  final List<InventoryCommand> commands = [];
+
+  @override
+  Future<void> updateStock(
+    String userId,
+    Product product,
+    List<InventoryCommand> written,
+  ) async {
+    await update(product);
+    commands.addAll(written);
   }
 
   @override

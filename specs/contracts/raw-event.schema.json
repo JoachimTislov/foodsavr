@@ -35,18 +35,19 @@
   ],
   "$defs": {
     "userCommandPayload": {
-      "description": "First user command types (transition phase): the user ate or threw away part of a product",
+      "description": "First user command types (transition phase): the user ate or threw away part of a product, or undid that (dismissed)",
       "type": "object",
       "required": ["type", "productId", "quantity"],
       "properties": {
-        "type": { "type": "string", "enum": ["consumed", "discarded"], "description": "Becomes the domain event of the same type" },
+        "type": { "type": "string", "enum": ["consumed", "discarded", "dismissed"], "description": "Becomes the domain event of the same type; dismissed compensates the command named by dismissesEventId" },
         "productId": { "type": "string", "description": "products document the command applied to" },
         "quantity": { "type": "integer", "minimum": 1, "description": "Units consumed or discarded" },
         "expirationDate": { "type": ["string", "null"], "format": "date-time", "default": null, "description": "Expiry entry the units came from; null for the non-expiring pool" },
         "productName": { "type": ["string", "null"], "default": null, "description": "Snapshot so history survives deleting the product" },
         "barcode": { "type": ["string", "null"], "default": null },
         "category": { "type": ["string", "null"], "default": null },
-        "reason": { "type": ["string", "null"], "default": null, "description": "Free text; discarded only" }
+        "reason": { "type": ["string", "null"], "default": null, "description": "Free text; discarded only" },
+        "dismissesEventId": { "type": "string", "description": "Raw event id of the undone command; dismissed only" }
       },
       "additionalProperties": false
     }
