@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
 
 import '../../interfaces/i_auth_service.dart';
-import '../../service_locator.dart';
 import '../common/adaptive_sheet.dart';
 import 'password_error_message.dart';
 import 'password_sheet_body.dart';
@@ -19,17 +18,29 @@ class AddPasswordForm extends StatefulWidget {
   /// The account's email; asked for only when the account has none.
   final String? email;
 
-  const AddPasswordForm({super.key, required this.authService, this.email});
+  final Logger logger;
+
+  const AddPasswordForm({
+    super.key,
+    required this.authService,
+    required this.logger,
+    this.email,
+  });
 
   /// Resolves to true once the password was linked.
   static Future<bool> show(
     BuildContext context, {
     required IAuthService authService,
+    required Logger logger,
     String? email,
   }) async =>
       await AdaptiveSheet.show<bool>(
         context,
-        builder: (_) => AddPasswordForm(authService: authService, email: email),
+        builder: (_) => AddPasswordForm(
+          authService: authService,
+          logger: logger,
+          email: email,
+        ),
       ) ??
       false;
 
@@ -72,7 +83,7 @@ class _AddPasswordFormState extends State<AddPasswordForm> {
       final code = error is FirebaseAuthException
           ? error.code
           : error.runtimeType.toString();
-      getIt<Logger>().w('Could not add a password: $code');
+      widget.logger.w('Could not add a password: $code');
       if (mounted) {
         setState(() {
           _busy = false;

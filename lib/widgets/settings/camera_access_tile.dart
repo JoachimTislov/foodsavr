@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
 
-import '../../service_locator.dart';
 import '../../services/camera_preference_service.dart';
 import 'settings_icon.dart';
 import 'settings_row_subtitle.dart';
@@ -10,20 +9,21 @@ import 'settings_row_title.dart';
 
 /// The camera preference with its current status and what to do next.
 class CameraAccessTile extends StatefulWidget {
-  final CameraPreferenceService? service;
+  final CameraPreferenceService service;
+  final Logger logger;
 
-  const CameraAccessTile({super.key, this.service});
+  const CameraAccessTile({
+    super.key,
+    required this.service,
+    required this.logger,
+  });
 
   @override
   State<CameraAccessTile> createState() => _CameraAccessTileState();
 }
 
 class _CameraAccessTileState extends State<CameraAccessTile> {
-  late final CameraPreferenceService _service =
-      widget.service ??
-      (getIt.isRegistered<CameraPreferenceService>()
-          ? getIt<CameraPreferenceService>()
-          : CameraPreferenceService());
+  CameraPreferenceService get _service => widget.service;
 
   /// Null until the stored preference is read.
   bool? _enabled;
@@ -39,7 +39,7 @@ class _CameraAccessTileState extends State<CameraAccessTile> {
     try {
       enabled = await _service.isEnabled();
     } catch (e) {
-      getIt<Logger>().w('Failed to read the camera preference: $e');
+      widget.logger.w('Failed to read the camera preference: $e');
     }
     if (mounted) setState(() => _enabled = enabled);
   }
@@ -50,7 +50,7 @@ class _CameraAccessTileState extends State<CameraAccessTile> {
     try {
       await _service.setEnabled(enabled);
     } catch (e) {
-      getIt<Logger>().w('Failed to save the camera preference: $e');
+      widget.logger.w('Failed to save the camera preference: $e');
       if (!mounted) return;
       setState(() => _enabled = previous);
       ScaffoldMessenger.of(

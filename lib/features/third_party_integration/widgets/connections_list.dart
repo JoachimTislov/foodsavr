@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/material3_config.dart';
-import 'package:foodsavr/injection.dart';
 import 'package:go_router/go_router.dart';
 
 import '../oauth_controller.dart';
@@ -11,9 +10,8 @@ import 'disconnect_confirmation.dart';
 class OAuthConnectionsList extends StatelessWidget {
   final OAuthController controller;
 
-  OAuthConnectionsList({super.key, OAuthController? controller})
-    : controller = controller ?? getIt<OAuthController>() {
-    this.controller.loadConnections();
+  OAuthConnectionsList({super.key, required this.controller}) {
+    controller.loadConnections();
   }
 
   @override

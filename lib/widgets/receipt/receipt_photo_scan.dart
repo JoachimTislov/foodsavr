@@ -5,7 +5,6 @@ import 'package:receipt_recognition/receipt_recognition.dart';
 
 import '../../constants/adaptive_layout.dart';
 import '../../constants/material3_config.dart';
-import '../../service_locator.dart';
 import '../../services/receipt_ocr/receipt_photo_reader.dart';
 import '../common/content_constraint.dart';
 
@@ -27,6 +26,7 @@ class ReceiptPhotoScan extends StatefulWidget {
   )
   onAdd;
   final VoidCallback onAddManually;
+  final Logger logger;
 
   const ReceiptPhotoScan({
     super.key,
@@ -34,6 +34,7 @@ class ReceiptPhotoScan extends StatefulWidget {
     required this.saving,
     required this.onAdd,
     required this.onAddManually,
+    required this.logger,
     this.targetPicker,
   });
 
@@ -80,7 +81,7 @@ class _ReceiptPhotoScanState extends State<ReceiptPhotoScan> {
         }
       });
     } catch (e) {
-      getIt<Logger>().w('Could not read the receipt photo: $e');
+      widget.logger.w('Could not read the receipt photo: $e');
       if (mounted) {
         setState(() => _problem = 'receipt.photo.failed'.tr());
       }

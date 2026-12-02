@@ -437,6 +437,8 @@ class _ProductFormContentState extends State<_ProductFormContent> {
               children: [
                 if (!_isEditing) ...[
                   ProductLookupPanel(
+                    productService: _productService,
+                    authService: getIt<IAuthService>(),
                     keepBarcodeLabel: 'product.lookup.keepBarcode'.tr(),
                     onCandidate: (candidate) =>
                         setState(() => _fillFrom(candidate)),

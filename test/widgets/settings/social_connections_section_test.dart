@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logger/logger.dart';
 import 'package:foodsavr/widgets/settings/social_connections_section.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -24,7 +25,11 @@ void main() {
   Future<void> pumpSection(WidgetTester tester, {VoidCallback? onChanged}) =>
       pumpSettingsWidget(
         tester,
-        SocialConnectionsSection(authService: auth, onChanged: onChanged),
+        SocialConnectionsSection(
+          authService: auth,
+          logger: Logger(level: Level.off),
+          onChanged: onChanged,
+        ),
       );
 
   testWidgets('shows a linked provider as connected with its email', (

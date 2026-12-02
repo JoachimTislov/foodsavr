@@ -22,7 +22,12 @@ class _ProductService extends Mock implements ProductService {}
 class _CollectionService extends Mock implements CollectionService {}
 
 void main() {
-  setUp(registerAppFlows);
+  setUp(() {
+    getIt
+      ..registerSingleton<IAuthService>(_AuthService())
+      ..registerSingleton<ProductService>(_ProductService());
+    registerAppFlows();
+  });
   tearDown(getIt.reset);
 
   const cameraChannel = MethodChannel('plugins.flutter.io/camera');
@@ -113,8 +118,6 @@ void main() {
     final preferences = _Preferences();
     when(preferences.resolveDefaultInventoryId).thenAnswer((_) async => null);
     getIt.registerSingleton<PreferencesController>(preferences);
-    getIt.registerSingleton<IAuthService>(_AuthService());
-    getIt.registerSingleton<ProductService>(_ProductService());
     getIt.registerSingleton<CollectionService>(_CollectionService());
     registerAppFlows();
     addTearDown(getIt.reset);

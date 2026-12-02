@@ -19,6 +19,9 @@ import '../widgets/product/barcode_scanner_overlay.dart';
 import '../widgets/product/camera_permission_card.dart';
 import '../widgets/product/product_lookup_panel.dart';
 import '../widgets/product/web_barcode_scanner.dart';
+import '../controllers/pwa_install_controller.dart';
+import '../interfaces/i_auth_service.dart';
+import '../services/product_service.dart';
 
 class BarcodeScanView extends StatefulWidget {
   const BarcodeScanView({super.key});
@@ -285,6 +288,8 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
   /// nobody knows keeps the user here to try again.
   ProductLookupPanel _lookupPanel(String? scanned) => ProductLookupPanel(
     key: ValueKey(scanned),
+    productService: getIt<ProductService>(),
+    authService: getIt<IAuthService>(),
     initialQuery: scanned,
     focusNode: scanned == null ? _lookupFocus : null,
     barcodeActionLabel: 'product.useBarcode'.tr(),
@@ -370,6 +375,10 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                             onEnable: _enableAndRetry,
                             onFallback: _lookupFocus.requestFocus,
                             fallbackLabel: 'product.enterBarcodeManually'.tr(),
+                            platformHint:
+                                getIt.isRegistered<PwaInstallController>()
+                                ? getIt<PwaInstallController>().platformHint
+                                : null,
                           ),
                           const SizedBox(height: Material3Config.spacing16),
                         ],

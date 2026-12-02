@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
 import '../../interfaces/i_auth_service.dart';
-import '../../service_locator.dart';
 import '../../services/open_food_facts_client.dart';
 import '../../services/product_service.dart';
 import '../../utils/barcode_validator.dart';
@@ -30,10 +29,14 @@ class ProductLookupPanel extends StatefulWidget {
   /// compact and the search button sits inside the field.
   final String? barcodeActionLabel;
   final FocusNode? focusNode;
+  final ProductService productService;
+  final IAuthService authService;
 
   const ProductLookupPanel({
     super.key,
     this.initialQuery,
+    required this.productService,
+    required this.authService,
     required this.onCandidate,
     required this.onKeepBarcode,
     required this.keepBarcodeLabel,
@@ -143,12 +146,12 @@ class _ProductLookupPanelState extends State<ProductLookupPanel>
     final languageCode =
         Localizations.maybeLocaleOf(context)?.languageCode ?? 'nb';
     try {
-      final service = getIt<ProductService>();
+      final service = widget.productService;
       if (barcode == null) {
         return await service.searchCatalog(query, languageCode: languageCode);
       }
       return await service.lookupByBarcode(
-        userId: getIt<IAuthService>().getUserId(),
+        userId: widget.authService.getUserId(),
         barcode: barcode,
         languageCode: languageCode,
       );

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
 import '../../controllers/pwa_install_controller.dart';
-import '../../service_locator.dart';
 import '../../services/camera_permission_service.dart';
 import '../../utils/camera_setup_guide.dart';
 
@@ -34,11 +33,7 @@ class CameraPermissionCard extends StatelessWidget {
     this.platformHint,
   }) : assert(onFallback == null || fallbackLabel != null);
 
-  PwaPlatformHint get _hint =>
-      platformHint ??
-      (getIt.isRegistered<PwaInstallController>()
-          ? getIt<PwaInstallController>().platformHint
-          : PwaPlatformHint.unsupported);
+  PwaPlatformHint get _hint => platformHint ?? PwaPlatformHint.unsupported;
 
   @override
   Widget build(BuildContext context) {

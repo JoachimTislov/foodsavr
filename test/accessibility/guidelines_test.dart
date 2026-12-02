@@ -2,15 +2,27 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/product_service.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/utils/app_theme.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
 import '../support/app_flows.dart';
 
+class _Auth extends Mock implements IAuthService {}
+
+class _Products extends Mock implements ProductService {}
+
 void main() {
-  setUp(registerAppFlows);
+  setUp(() {
+    getIt
+      ..registerSingleton<IAuthService>(_Auth())
+      ..registerSingleton<ProductService>(_Products());
+    registerAppFlows();
+  });
   tearDown(getIt.reset);
 
   TestWidgetsFlutterBinding.ensureInitialized();

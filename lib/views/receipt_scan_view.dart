@@ -21,6 +21,7 @@ import '../utils/collection_types.dart';
 import '../widgets/product/camera_blocked_view.dart';
 import '../widgets/receipt/receipt_photo_scan.dart';
 import 'product_form_view.dart';
+import '../controllers/pwa_install_controller.dart';
 
 /// Camera view that scans a supermarket receipt, then ingests the
 /// recognized line items as products in a chosen inventory.
@@ -142,6 +143,9 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
         onEnable: _enableAndRetry,
         onFallback: _addManually,
         fallbackLabel: 'receipt.addManually'.tr(),
+        platformHint: getIt.isRegistered<PwaInstallController>()
+            ? getIt<PwaInstallController>().platformHint
+            : null,
       );
     } else if (_errorMessage != null) {
       body = Center(
@@ -172,6 +176,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
         targetPicker: _inventories.isEmpty ? null : _targetPicker(context),
         onAdd: (receipt, excluded) => _ingest(receipt, excluded: excluded),
         onAddManually: _addManually,
+        logger: getIt<Logger>(),
       );
     } else if (_cameraController != null) {
       final matchPercentage = _progress?.validationResult.matchPercentage ?? 0;
