@@ -125,6 +125,7 @@ void main() {
     );
     final history = _History();
     when(() => history.load(any())).thenAnswer((_) async => []);
+    when(() => history.loadChecked(any())).thenAnswer((_) async => {});
     final preferences = PreferencesController(
       auth,
       InMemoryPreferencesRepository(),

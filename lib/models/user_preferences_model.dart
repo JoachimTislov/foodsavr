@@ -25,6 +25,10 @@ abstract class UserPreferences with _$UserPreferences {
     /// Inventory that receives new products when no collection is given.
     /// Null falls back to the user's first inventory.
     String? defaultInventoryId,
+
+    /// Whether checking a shopping-list item moves it into the default
+    /// inventory at once, instead of on "Done shopping".
+    @Default(false) bool moveBoughtImmediately,
   }) = _UserPreferences;
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>
