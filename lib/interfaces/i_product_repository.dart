@@ -15,8 +15,9 @@ abstract class IProductRepository extends IRepository<Product, String> {
   Future<void> updateStock(
     String userId,
     Product product,
-    List<InventoryCommand> commands,
-  );
+    List<InventoryCommand> commands, {
+    void Function()? onRejected,
+  });
 
   Future<List<Product>> getProducts(
     String userId,

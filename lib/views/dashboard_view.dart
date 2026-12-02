@@ -24,6 +24,9 @@ import '../widgets/dashboard/expiring_soon_section.dart';
 import '../utils/dashboard_actions.dart';
 import '../utils/collection_create_flow.dart';
 import '../utils/product_add_helper.dart';
+import '../utils/user_error.dart';
+import '../services/product_service.dart';
+import '../widgets/product/stock_actions.dart';
 import '../controllers/pwa_install_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../services/data_export_service.dart';
@@ -138,6 +141,10 @@ class DashboardView extends WatchingWidget {
               gap,
               if (controller.expired.isNotEmpty) ...[
                 ExpiredItemsSection(
+                  stockActions: StockActions(
+                    getIt<ProductService>(),
+                    getIt<UserErrors>(),
+                  ),
                   products: controller.expired,
                   onChanged: reload,
                 ),
@@ -145,6 +152,10 @@ class DashboardView extends WatchingWidget {
               ],
               if (controller.expiringSoon.isNotEmpty) ...[
                 ExpiringSoonSection(
+                  stockActions: StockActions(
+                    getIt<ProductService>(),
+                    getIt<UserErrors>(),
+                  ),
                   products: controller.expiringSoon,
                   onChanged: reload,
                 ),
