@@ -680,5 +680,11 @@
 		"registeredItem": "{quantity} × until {date}",
 		"saveError": "Could not save the expiry date.",
 		"lookupError": "Could not look up the product."
-	}
+	},
+  "shopping": {
+    "done": "Done shopping",
+    "moveImmediately": "Move to inventory as soon as checked",
+    "noInventory": "Create an inventory first, then move bought items into it.",
+    "moveError": "Could not move the item to the inventory. Try again."
+  }
 }

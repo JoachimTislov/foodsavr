@@ -46,6 +46,12 @@ class PreferencesController extends ChangeNotifier {
   /// The explicitly chosen default inventory, or null for "first inventory".
   String? get defaultInventoryId => _preferences.defaultInventoryId;
 
+  /// Whether a checked shopping-list item moves to the inventory at once.
+  bool get moveBoughtImmediately => _preferences.moveBoughtImmediately;
+
+  Future<void> setMoveBoughtImmediately(bool value) =>
+      _update(_preferences.copyWith(moveBoughtImmediately: value));
+
   /// The inventory that should receive new products when no collection is
   /// given: the chosen default when it still exists, otherwise the user's
   /// first inventory, or null when there is none. [userId] defaults to the

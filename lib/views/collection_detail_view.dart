@@ -17,6 +17,7 @@ import '../utils/shopping_list_parser.dart';
 import '../routes/page_trail.dart';
 import '../service_locator.dart';
 import '../utils/user_error.dart';
+import '../services/bought_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/product_service.dart';
 import '../services/collection_service.dart';
@@ -36,6 +37,7 @@ import '../widgets/product/product_card_compact.dart';
 import '../widgets/product/product_card_details.dart';
 import '../widgets/product/product_card_normal.dart';
 import '../widgets/collection/shopping_list_item_card.dart';
+import '../widgets/collection/swipe_to_remove.dart';
 import '../widgets/product/view_mode_toggle.dart';
 import '../utils/view_mode_helper.dart';
 import 'product_detail_view.dart';
@@ -73,6 +75,11 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
   late final PreferencesController _preferences;
   late final PurchaseHistoryService _history = getIt<PurchaseHistoryService>();
   List<Map<String, dynamic>> _purchaseHistory = const [];
+  late final BoughtItemsService _boughtItems = getIt<BoughtItemsService>();
+
+  /// Items ticked off and waiting for "Done shopping".
+  Set<String> _checkedIds = {};
+  bool _finishing = false;
 
   /// Products with a change that is still being saved.
   final Set<String> _busyProductIds = {};
@@ -137,6 +144,9 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
       _products = products;
     });
     await _loadPurchaseHistory();
+    if (!_isShoppingList) return;
+    final checked = await _history.loadChecked(_currentCollection.id);
+    if (mounted) setState(() => _checkedIds = checked);
   }
 
   Future<void> _openAddProducts() async {
@@ -317,77 +327,132 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
     }
   }
 
-  Future<void> _markBought(Product product) =>
-      _changeItem(product.id, () async {
-        final purchase = Completer<Map<String, dynamic>?>();
-        void withdraw() => unawaited(_withdrawPurchase(purchase.future));
-        final isTextItem = _isTextItem(product.id);
-        try {
-          if (isTextItem) {
-            await _collectionService.removeTextItem(
-              _currentCollection.id,
-              product.id,
-              onRejected: withdraw,
-            );
-          } else {
-            await _collectionService.removeProductFromCollection(
-              _currentCollection.id,
-              product.id,
-              onRejected: withdraw,
-            );
-          }
-        } catch (_) {
-          _showMessage('product.saveError'.tr());
-          return;
-        }
-        // The row goes at once, so a failed refresh cannot offer it again.
-        if (mounted) {
-          setState(() {
-            _products = [
-              for (final item in _products)
-                if (item.id != product.id) item,
-            ];
-            _currentCollection = _currentCollection.copyWith(
-              textItems: {..._currentCollection.textItems}..remove(product.id),
-            );
-          });
-        }
-        purchase.complete(
-          await _recordPurchases([product], PurchaseSource.manual),
-        );
-        if (mounted) await _refreshCollectionAndProducts();
-      });
-
-  /// Takes an item counted down to zero off the list, without recording a
-  /// purchase. A product itself is kept, and Undo puts the item back.
-  Future<void> _removeAtZero(Product item) => _changeItem(item.id, () async {
-    final listId = _currentCollection.id;
-    final textItem = _currentCollection.textItems[item.id];
+  Future<void> _setChecked(String id, bool checked) async {
+    setState(() {
+      _checkedIds = checked
+          ? {..._checkedIds, id}
+          : ({..._checkedIds}..remove(id));
+    });
     try {
-      if (textItem != null) {
-        await _collectionService.removeTextItem(listId, item.id);
-      } else {
-        await _collectionService.removeProductFromCollection(listId, item.id);
-      }
-      if (mounted) await _refreshCollectionAndProducts();
+      await _history.saveChecked(_currentCollection.id, _checkedIds);
     } catch (_) {
-      _showMessage('product.saveError'.tr());
+      _showMessage('common.somethingWentWrong'.tr());
+    }
+  }
+
+  /// The inventory bought items go to; null, after telling the user, when
+  /// there is none.
+  Future<String?> _targetInventory() async {
+    final id = await _preferences.resolveDefaultInventoryId(
+      userId: _currentCollection.userId,
+    );
+    if (id == null) _showMessage('shopping.noInventory'.tr());
+    return id;
+  }
+
+  Future<void> _onBoughtChanged(Product product, bool bought) async {
+    if (!_preferences.moveBoughtImmediately) {
+      return _setChecked(product.id, bought);
+    }
+    final inventoryId = await _targetInventory();
+    if (inventoryId == null || !mounted) return;
+    await _markBought(product, inventoryId);
+    if (mounted) widget.onChanged?.call(_currentCollection);
+  }
+
+  Future<void> _finishShopping() async {
+    setState(() => _finishing = true);
+    try {
+      final inventoryId = await _targetInventory();
+      if (inventoryId == null) return;
+      for (final item in _items) {
+        if (!mounted) return;
+        if (_checkedIds.contains(item.id)) {
+          await _markBought(item, inventoryId);
+        }
+      }
+      if (mounted) widget.onChanged?.call(_currentCollection);
+    } finally {
+      if (mounted) setState(() => _finishing = false);
+    }
+  }
+
+  Future<void> _markBought(
+    Product product,
+    String inventoryId,
+  ) => _changeItem(product.id, () async {
+    final purchase = Completer<Map<String, dynamic>?>();
+    try {
+      await _boughtItems.moveToInventory(
+        list: _currentCollection,
+        inventoryId: inventoryId,
+        item: product,
+        onRejected: () => unawaited(_withdrawPurchase(purchase.future)),
+      );
+    } catch (_) {
+      _showMessage('shopping.moveError'.tr());
       return;
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'collection.itemRemoved'.tr(namedArgs: {'name': item.name}),
-        ),
-        persist: false,
-        action: SnackBarAction(
-          label: 'common.undo'.tr(),
-          onPressed: () => _restoreItem(item.id, textItem),
-        ),
-      ),
-    );
+    // The row goes at once, so a failed refresh cannot offer it again.
+    _dropRow(product.id);
+    if (_checkedIds.remove(product.id)) {
+      unawaited(_history.saveChecked(_currentCollection.id, {..._checkedIds}));
+    }
+    purchase.complete(await _recordPurchases([product], PurchaseSource.manual));
+    if (mounted) await _refreshCollectionAndProducts();
   });
+
+  void _dropRow(String id) {
+    if (!mounted) return;
+    setState(() {
+      _products = [
+        for (final item in _products)
+          if (item.id != id) item,
+      ];
+      _currentCollection = _currentCollection.copyWith(
+        textItems: {..._currentCollection.textItems}..remove(id),
+      );
+    });
+  }
+
+  /// Takes an item, swiped away or counted down to zero, off the list without
+  /// recording a purchase. A product itself is kept, and Undo puts the item
+  /// back. [swiped] drops the row before the removal is saved.
+  Future<void> _removeFromList(Product item, {bool swiped = false}) =>
+      _changeItem(item.id, () async {
+        final listId = _currentCollection.id;
+        final textItem = _currentCollection.textItems[item.id];
+        // A dismissed row must leave the tree at once.
+        if (swiped) _dropRow(item.id);
+        try {
+          if (textItem != null) {
+            await _collectionService.removeTextItem(listId, item.id);
+          } else {
+            await _collectionService.removeProductFromCollection(
+              listId,
+              item.id,
+            );
+          }
+          if (mounted) await _refreshCollectionAndProducts();
+        } catch (_) {
+          _showMessage('product.saveError'.tr());
+          if (swiped && mounted) await _refreshCollectionAndProducts();
+          return;
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'collection.itemRemoved'.tr(namedArgs: {'name': item.name}),
+            ),
+            persist: false,
+            action: SnackBarAction(
+              label: 'common.undo'.tr(),
+              onPressed: () => _restoreItem(item.id, textItem),
+            ),
+          ),
+        );
+      });
 
   Future<void> _restoreItem(String id, ShoppingTextItem? textItem) =>
       _changeItem(id, () async {
@@ -610,11 +675,30 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
           _currentCollection.userId,
           forceRefresh: true,
         );
-        if (products.any((product) => product.id == productId)) {
-          await _collectionService.addProductToCollection(
-            _currentCollection.id,
+        final existing = products
+            .where((product) => product.id == productId)
+            .firstOrNull;
+        if (existing != null) {
+          final stocked = await _collectionService.getInventoriesByProductId(
+            _currentCollection.userId,
             productId,
           );
+          if (stocked.isEmpty) {
+            await _collectionService.addProductToCollection(
+              _currentCollection.id,
+              productId,
+            );
+          } else {
+            // The product is stock now, so the list gets its own copy.
+            await _createInCollection(
+              existing.copyWith(
+                id: '',
+                expiries: const [],
+                nonExpiringQuantity: (entry['quantity'] as num?)?.toInt() ?? 1,
+              ),
+              _currentCollection.id,
+            );
+          }
         } else {
           final name = entry['name']?.toString() ?? '';
           final quantity = (entry['quantity'] as num?)?.toInt() ?? 1;
@@ -635,6 +719,14 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
         _showMessage('common.somethingWentWrong'.tr());
       }
     });
+  }
+
+  Future<void> _setMoveImmediately(bool value) async {
+    try {
+      await _preferences.setMoveBoughtImmediately(value);
+    } catch (_) {
+      _showMessage('settings.behavior.syncError'.tr());
+    }
   }
 
   Future<bool> _confirmRecreate(String name, int quantity) async {
@@ -727,6 +819,12 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                             icon: const Icon(Icons.playlist_add),
                             label: Text('collection.quickImport.action'.tr()),
                           ),
+                          if (_items.any((i) => _checkedIds.contains(i.id)))
+                            FilledButton.icon(
+                              onPressed: _finishing ? null : _finishShopping,
+                              icon: const Icon(Icons.done_all),
+                              label: Text('shopping.done'.tr()),
+                            ),
                           FilledButton.icon(
                             onPressed: _scanReceipt,
                             icon: Icon(
@@ -755,6 +853,14 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                   child: AddTextItemField(onAdd: _addTextItems),
                 ),
               ),
+            if (_isShoppingList)
+              SliverToBoxAdapter(
+                child: SwitchListTile(
+                  title: Text('shopping.moveImmediately'.tr()),
+                  value: _preferences.moveBoughtImmediately,
+                  onChanged: _setMoveImmediately,
+                ),
+              ),
             SliverToBoxAdapter(
               child: ListQueryControls(
                 state: _query,
@@ -772,37 +878,39 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                   itemBuilder: (context, index) {
                     final product = products[index];
                     void open() => _navigateToProductDetail(product);
-                    if (_isShoppingList && _isTextItem(product.id)) {
-                      return ShoppingListItemCard(
-                        key: ValueKey(product.id),
-                        product: product,
-                        bought: false,
-                        busy: _busyProductIds.contains(product.id),
-                        onBoughtChanged: (_) => _markBought(product),
-                        onIncrease: () => _adjustQuantity(product, 1),
-                        onDecrease: () => product.quantity <= 1
-                            ? _removeAtZero(product)
-                            : _adjustQuantity(product, -1),
-                        onTap: () => _renameTextItem(product.id),
-                        onEdit: () => _renameTextItem(product.id),
-                        onDelete: () => _deleteTextItem(product.id),
-                      );
-                    }
                     if (_isShoppingList) {
-                      return ShoppingListItemCard(
-                        product: product,
-                        bought: false,
-                        busy: _busyProductIds.contains(product.id),
-                        onBoughtChanged: (_) => _markBought(product),
-                        onIncrease: () => _adjustQuantity(product, 1),
-                        onDecrease: () => product.quantity <= 1
-                            ? _removeAtZero(product)
-                            : _adjustQuantity(product, -1),
-                        onTap: open,
-                        onEdit: () => _editProduct(product),
-                        onMove: () => _moveProduct(product),
-                        onDuplicate: () => _duplicateProduct(product),
-                        onDelete: () => _deleteProduct(product),
+                      final isText = _isTextItem(product.id);
+                      final busy =
+                          _finishing || _busyProductIds.contains(product.id);
+                      return SwipeToRemove(
+                        key: ValueKey(product.id),
+                        enabled: !busy,
+                        onRemove: () =>
+                            unawaited(_removeFromList(product, swiped: true)),
+                        child: ShoppingListItemCard(
+                          product: product,
+                          bought: _checkedIds.contains(product.id),
+                          busy: busy,
+                          onBoughtChanged: (value) =>
+                              _onBoughtChanged(product, value ?? false),
+                          onIncrease: () => _adjustQuantity(product, 1),
+                          onDecrease: () => product.quantity <= 1
+                              ? _removeFromList(product)
+                              : _adjustQuantity(product, -1),
+                          onTap: isText
+                              ? () => _renameTextItem(product.id)
+                              : open,
+                          onEdit: isText
+                              ? () => _renameTextItem(product.id)
+                              : () => _editProduct(product),
+                          onMove: isText ? null : () => _moveProduct(product),
+                          onDuplicate: isText
+                              ? null
+                              : () => _duplicateProduct(product),
+                          onDelete: isText
+                              ? () => _deleteTextItem(product.id)
+                              : () => _deleteProduct(product),
+                        ),
                       );
                     }
                     return switch (_query.viewMode) {

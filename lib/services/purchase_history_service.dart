@@ -24,6 +24,19 @@ class PurchaseHistoryService {
 
   static String _key(String userId) => 'purchase_history_$userId';
 
+  static String _checkedKey(String listId) => 'shopping_checked_$listId';
+
+  /// The items of [listId] ticked off but not yet moved to an inventory.
+  Future<Set<String>> loadChecked(String listId) async {
+    final prefs = await SharedPreferences.getInstance();
+    return {...?prefs.getStringList(_checkedKey(listId))};
+  }
+
+  Future<void> saveChecked(String listId, Set<String> itemIds) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_checkedKey(listId), itemIds.toList());
+  }
+
   Future<List<Map<String, dynamic>>> load(String userId) async {
     final prefs = await SharedPreferences.getInstance();
     return _decode(prefs.getString(_key(userId)));

@@ -1,4 +1,5 @@
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/bought_items_service.dart';
 import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
@@ -6,6 +7,7 @@ import 'package:foodsavr/services/data_export_service.dart';
 import 'package:foodsavr/utils/collection_create_flow.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
+import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/utils/sign_out_flow.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
@@ -26,6 +28,8 @@ void registerAppFlows() {
   ensure(() => CameraPermissionService(getIt()));
   ensure(() => CameraCapability(getIt(), getIt()));
   ensure(() => UserErrors(getIt()));
+  ensure(ShelfLifeService.new);
+  ensure(() => BoughtItemsService(getIt(), getIt(), getIt()));
   ensure(() => DataExportService(getIt(), getIt()));
   ensure(() => CollectionCreateFlow(getIt(), getIt(), getIt()));
   ensure(

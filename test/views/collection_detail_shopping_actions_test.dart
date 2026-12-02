@@ -27,13 +27,26 @@ import '../support/app_flows.dart';
 
 class _MockCollectionService extends Mock implements CollectionService {}
 
-class _MockShelfLifeService extends Mock implements ShelfLifeService {}
-
 class _FakeCollection extends Fake implements Collection {}
 
 class _FakePreferences extends ChangeNotifier implements PreferencesController {
   @override
   int get expiringSoonDays => 6;
+
+  @override
+  bool moveBoughtImmediately = true;
+
+  @override
+  Future<void> setMoveBoughtImmediately(bool value) async {
+    moveBoughtImmediately = value;
+    notifyListeners();
+  }
+
+  String? inventoryId = 'inv-1';
+
+  @override
+  Future<String?> resolveDefaultInventoryId({String? userId}) async =>
+      inventoryId;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -111,6 +124,17 @@ void main() {
       ),
     ).thenAnswer((_) async => members = []);
     when(
+      () => collections.moveProduct(
+        'shop-1',
+        'inv-1',
+        'milk',
+        onRejected: any(named: 'onRejected'),
+      ),
+    ).thenAnswer((_) async => members = []);
+    when(
+      () => collections.getInventoriesByProductId(userId, any()),
+    ).thenAnswer((_) async => []);
+    when(
       () => collections.addProductToCollection('inv-1', 'milk'),
     ).thenAnswer((_) async {});
 
@@ -119,7 +143,7 @@ void main() {
         ProductService(
           repository,
           ProductModelValidator(),
-          _MockShelfLifeService(),
+          ShelfLifeService(),
           Logger(level: Level.off),
         ),
       )
@@ -192,8 +216,9 @@ void main() {
   ) async {
     void Function()? reject;
     when(
-      () => collections.removeProductFromCollection(
+      () => collections.moveProduct(
         'shop-1',
+        'inv-1',
         'milk',
         onRejected: any(named: 'onRejected'),
       ),
@@ -218,8 +243,9 @@ void main() {
 
   testWidgets('a failed removal records no purchase', (tester) async {
     when(
-      () => collections.removeProductFromCollection(
+      () => collections.moveProduct(
         'shop-1',
+        'inv-1',
         'milk',
         onRejected: any(named: 'onRejected'),
       ),
@@ -236,8 +262,9 @@ void main() {
   testWidgets('quantity controls wait for the pending change', (tester) async {
     final removal = Completer<void>();
     when(
-      () => collections.removeProductFromCollection(
+      () => collections.moveProduct(
         'shop-1',
+        'inv-1',
         'milk',
         onRejected: any(named: 'onRejected'),
       ),
@@ -260,6 +287,95 @@ void main() {
     members = [];
     removal.complete();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('checked items move to the inventory with expiry on Done', (
+    tester,
+  ) async {
+    preferences.moveBoughtImmediately = false;
+    repository.products[0] = milk.copyWith(category: 'dairy');
+    var textItems = {'text_1': const ShoppingTextItem(name: 'Cheese')};
+    final stocked = <String>[];
+    when(() => collections.loadContents(any())).thenAnswer(
+      (_) async => (
+        shoppingList.copyWith(productIds: members, textItems: textItems),
+        repository.products.where((p) => members.contains(p.id)).toList(),
+      ),
+    );
+    when(
+      () => collections.moveProduct(
+        'shop-1',
+        'inv-1',
+        'milk',
+        onRejected: any(named: 'onRejected'),
+      ),
+    ).thenAnswer((_) async {
+      members = [];
+      stocked.add('milk');
+    });
+    when(() => collections.addProductToCollection('inv-1', any())).thenAnswer((
+      invocation,
+    ) async {
+      stocked.add(invocation.positionalArguments[1] as String);
+    });
+    when(
+      () => collections.removeTextItem(
+        'shop-1',
+        'text_1',
+        onRejected: any(named: 'onRejected'),
+      ),
+    ).thenAnswer((_) async => textItems = {});
+    await pumpList(tester);
+    expect(find.text('Done shopping'), findsNothing);
+
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pumpAndSettle();
+    // Checked items stay until Done, also after leaving the list.
+    expect(find.byType(Checkbox), findsNWidgets(2));
+    expect(await history.loadChecked('shop-1'), {'milk', 'text_1'});
+    expect(stocked, isEmpty);
+
+    await tester.tap(find.text('Done shopping'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Checkbox), findsNothing);
+    expect(stocked, hasLength(2));
+    for (final product in repository.products) {
+      expect(product.expiries.single.quantity, 1);
+      expect(product.nonExpiringQuantity, 0);
+    }
+    expect(await history.loadChecked('shop-1'), isEmpty);
+  });
+
+  testWidgets('without an inventory the items stay on the list', (
+    tester,
+  ) async {
+    preferences.inventoryId = null;
+    await pumpList(tester);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Create an inventory first'), findsOneWidget);
+    expect(find.byType(Checkbox), findsOneWidget);
+    expect(await history.load(userId), isEmpty);
+  });
+
+  testWidgets('swiping removes an item and Undo restores it', (tester) async {
+    when(
+      () => collections.addProductToCollection('shop-1', 'milk'),
+    ).thenAnswer((_) async => members = ['milk']);
+    await pumpList(tester);
+
+    await tester.drag(find.byType(ShoppingListItemCard), const Offset(-700, 0));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsNothing);
+    expect(await history.load(userId), isEmpty);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsOneWidget);
   });
 
   testWidgets('quantity changes apply to the stored product', (tester) async {
@@ -406,6 +522,9 @@ void main() {
       ),
     ).thenAnswer((_) async => textItems = {});
     when(
+      () => collections.addProductToCollection('inv-1', any()),
+    ).thenAnswer((_) async {});
+    when(
       () => collections.addTextItems('shop-1', any()),
     ).thenAnswer((_) async {});
     await pumpList(tester);
@@ -432,7 +551,8 @@ void main() {
         (name: 'Birthday candles', quantity: 1),
       ]),
     ).called(1);
-    expect(repository.added, isEmpty);
+    // Buying it made one inventory product.
+    expect(repository.added.single.name, 'Birthday candles');
   });
 
   testWidgets('counting down to zero removes the item and can be undone', (
