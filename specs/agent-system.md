@@ -14,7 +14,10 @@ One agent controller, `scripts/agents/agentctl`, governs workflows, policies, ro
 
 ### 2.1 Session Registration & Traceability
 
-Every coding or documentation session registers and logs its actions so work remains auditable across local and CI runs (#271):
+Every coding or documentation session registers and logs its actions so work remains auditable across local and CI runs (#271).
+
+**Stateless sessions** (owner intent, 2026-12-02): the repository's written record says why its content exists, so no session's state is needed to understand or continue the work. That record is the session IDs, the `Agent-Session` trailers, the ledger and session events, and the issues, PRs and specs they reference. A session transcript is only a source of clarification when that record is not enough. It is archived outside the repository ([transcript archive](../.agents/sessions/README.md#transcript-archive-278), #626) and fetched on demand with `agentctl sessions fetch`. An automation or skill must not depend on a transcript to decide or justify a change. When a reason exists only in a transcript, the session writes it into the record: a ledger event, the issue or PR body, or the spec.
+
 
 1. **Register on start**:
    ```sh
