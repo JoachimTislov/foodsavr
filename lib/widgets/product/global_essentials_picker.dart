@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../constants/product_categories.dart';
 import '../../models/product_model.dart';
-import '../../service_locator.dart';
 import '../../services/product_service.dart';
 import 'product_icon.dart';
 
@@ -78,8 +77,7 @@ class _GlobalEssentialsPickerState extends State<GlobalEssentialsPicker> {
     if (widget.products != null) {
       return Future.value(widget.products!);
     }
-    final service = widget.productService ?? getIt<ProductService>();
-    return service.getAllProducts();
+    return widget.productService!.getAllProducts();
   }
 
   List<Product> _filter(List<Product> items) {

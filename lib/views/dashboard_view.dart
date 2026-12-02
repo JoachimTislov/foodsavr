@@ -24,6 +24,7 @@ import '../widgets/dashboard/expiring_soon_section.dart';
 import '../utils/dashboard_actions.dart';
 import '../utils/collection_create_flow.dart';
 import '../utils/product_add_helper.dart';
+import '../controllers/pwa_install_controller.dart';
 
 /// The dashboard: one compact column at every width, so widgets never share a
 /// row and cannot collide.
@@ -156,7 +157,12 @@ class DashboardView extends WatchingWidget {
                 productCounts: controller.productCounts,
                 onChanged: reload,
               ),
-              const PwaInstallBanner(margin: EdgeInsets.only(top: 24)),
+              PwaInstallBanner(
+                controller: getIt.isRegistered<PwaInstallController>()
+                    ? getIt<PwaInstallController>()
+                    : null,
+                margin: const EdgeInsets.only(top: 24),
+              ),
             ],
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logger/logger.dart';
 import 'package:foodsavr/widgets/settings/password_action_tile.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -37,7 +38,11 @@ void main() {
     var changes = 0;
     await pumpSettingsWidget(
       tester,
-      PasswordActionTile(authService: auth, onChanged: () => changes++),
+      PasswordActionTile(
+        authService: auth,
+        logger: Logger(level: Level.off),
+        onChanged: () => changes++,
+      ),
     );
 
     expect(find.text('Add password'), findsOneWidget);
@@ -67,7 +72,13 @@ void main() {
 
   testWidgets('validates the length and the confirmation', (tester) async {
     useUser(signedInUser([providerInfo('facebook.com')]));
-    await pumpSettingsWidget(tester, PasswordActionTile(authService: auth));
+    await pumpSettingsWidget(
+      tester,
+      PasswordActionTile(
+        authService: auth,
+        logger: Logger(level: Level.off),
+      ),
+    );
 
     await tester.tap(find.text('Add password'));
     await tester.pumpAndSettle();
@@ -88,7 +99,13 @@ void main() {
 
   testWidgets('asks for an email when the account has none', (tester) async {
     useUser(signedInUser([providerInfo('facebook.com')], email: null));
-    await pumpSettingsWidget(tester, PasswordActionTile(authService: auth));
+    await pumpSettingsWidget(
+      tester,
+      PasswordActionTile(
+        authService: auth,
+        logger: Logger(level: Level.off),
+      ),
+    );
 
     await tester.tap(find.text('Add password'));
     await tester.pumpAndSettle();
@@ -106,7 +123,13 @@ void main() {
         password: any(named: 'password'),
       ),
     ).thenThrow(FirebaseAuthException(code: 'requires-recent-login'));
-    await pumpSettingsWidget(tester, PasswordActionTile(authService: auth));
+    await pumpSettingsWidget(
+      tester,
+      PasswordActionTile(
+        authService: auth,
+        logger: Logger(level: Level.off),
+      ),
+    );
 
     await tester.tap(find.text('Add password'));
     await tester.pumpAndSettle();
@@ -127,7 +150,13 @@ void main() {
   testWidgets('sends a reset email for a password account', (tester) async {
     useUser(signedInUser([providerInfo('password')]));
     when(() => auth.sendPasswordResetEmail(any())).thenAnswer((_) async {});
-    await pumpSettingsWidget(tester, PasswordActionTile(authService: auth));
+    await pumpSettingsWidget(
+      tester,
+      PasswordActionTile(
+        authService: auth,
+        logger: Logger(level: Level.off),
+      ),
+    );
 
     expect(find.text('Add password'), findsNothing);
     await tester.tap(find.text('Forgot Password'));
@@ -148,7 +177,13 @@ void main() {
   ]) {
     testWidgets('is hidden for $name', (tester) async {
       useUser(user());
-      await pumpSettingsWidget(tester, PasswordActionTile(authService: auth));
+      await pumpSettingsWidget(
+        tester,
+        PasswordActionTile(
+          authService: auth,
+          logger: Logger(level: Level.off),
+        ),
+      );
 
       expect(find.text('Add password'), findsNothing);
       expect(find.text('Forgot Password'), findsNothing);

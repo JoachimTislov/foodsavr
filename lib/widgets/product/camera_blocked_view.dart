@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../constants/material3_config.dart';
 import '../../services/camera_permission_service.dart';
 import 'camera_permission_card.dart';
+import '../../controllers/pwa_install_controller.dart';
 
 /// A [CameraPermissionCard] filling a scanner screen that has no camera.
 class CameraBlockedView extends StatelessWidget {
@@ -13,6 +14,7 @@ class CameraBlockedView extends StatelessWidget {
   final VoidCallback onEnable;
   final VoidCallback onFallback;
   final String fallbackLabel;
+  final PwaPlatformHint? platformHint;
 
   const CameraBlockedView({
     super.key,
@@ -21,6 +23,7 @@ class CameraBlockedView extends StatelessWidget {
     required this.onEnable,
     required this.onFallback,
     required this.fallbackLabel,
+    this.platformHint,
   });
 
   @override
@@ -36,6 +39,7 @@ class CameraBlockedView extends StatelessWidget {
             onEnable: onEnable,
             onFallback: onFallback,
             fallbackLabel: fallbackLabel,
+            platformHint: platformHint,
           ),
         ),
       ),

@@ -3,23 +3,30 @@ import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
 import '../../models/receipt_record.dart';
-import '../../service_locator.dart';
 import '../../services/product_service.dart';
 
 /// Bottom sheet with the details of one receipt and, where they still exist,
 /// the names of its products.
 class ReceiptDetailsSheet extends StatefulWidget {
-  const ReceiptDetailsSheet({super.key, required this.record});
+  const ReceiptDetailsSheet({
+    super.key,
+    required this.record,
+    required this.products,
+  });
 
   final ReceiptRecord record;
+  final ProductService products;
 
-  static Future<void> show(BuildContext context, ReceiptRecord record) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => ReceiptDetailsSheet(record: record),
-      );
+  static Future<void> show(
+    BuildContext context,
+    ReceiptRecord record,
+    ProductService products,
+  ) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => ReceiptDetailsSheet(record: record, products: products),
+  );
 
   @override
   State<ReceiptDetailsSheet> createState() => _ReceiptDetailsSheetState();
@@ -29,7 +36,7 @@ class _ReceiptDetailsSheetState extends State<ReceiptDetailsSheet> {
   late final Future<List<String>> _names = _loadNames();
 
   Future<List<String>> _loadNames() async {
-    final products = getIt<ProductService>();
+    final products = widget.products;
     final names = <String>[];
     for (final id in widget.record.productIds) {
       try {

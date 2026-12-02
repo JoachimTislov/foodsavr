@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logger/logger.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/widgets/settings/camera_access_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +22,13 @@ void main() {
       tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
 
   testWidgets('is on by default and persists turning it off', (tester) async {
-    await pumpSettingsWidget(tester, CameraAccessTile());
+    await pumpSettingsWidget(
+      tester,
+      CameraAccessTile(
+        service: CameraPreferenceService(),
+        logger: Logger(level: Level.off),
+      ),
+    );
 
     expect(switchValue(tester), isTrue);
     expect(find.textContaining('On. Your browser'), findsOneWidget);
@@ -41,7 +48,13 @@ void main() {
   testWidgets('shows a stored preference', (tester) async {
     await CameraPreferenceService().setEnabled(false);
 
-    await pumpSettingsWidget(tester, CameraAccessTile());
+    await pumpSettingsWidget(
+      tester,
+      CameraAccessTile(
+        service: CameraPreferenceService(),
+        logger: Logger(level: Level.off),
+      ),
+    );
 
     expect(switchValue(tester), isFalse);
   });

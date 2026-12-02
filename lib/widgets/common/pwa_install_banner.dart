@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../controllers/pwa_install_controller.dart';
-import '../../service_locator.dart';
 import 'dismissible_banner.dart';
 
 /// Material 3 banner card that prompts web users to install LettMat as a PWA.
@@ -17,17 +16,9 @@ class PwaInstallBanner extends StatelessWidget {
 
   const PwaInstallBanner({super.key, this.controller, this.margin});
 
-  PwaInstallController? _resolveController() {
-    if (controller != null) return controller;
-    if (getIt.isRegistered<PwaInstallController>()) {
-      return getIt<PwaInstallController>();
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final resolved = _resolveController();
+    final resolved = controller;
     if (resolved == null) return const SizedBox.shrink();
 
     return ListenableBuilder(

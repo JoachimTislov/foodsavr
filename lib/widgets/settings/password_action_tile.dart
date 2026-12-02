@@ -3,20 +3,26 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../interfaces/i_auth_service.dart';
-import '../../service_locator.dart';
 import 'add_password_form.dart';
 import 'password_reset_form.dart';
 import 'settings_action_row.dart';
+import 'package:logger/logger.dart';
 
 /// "Add password" for accounts that only sign in through a social provider,
 /// and "Forgot password" for accounts that have one. Guests have neither.
 class PasswordActionTile extends StatefulWidget {
-  final IAuthService? authService;
+  final IAuthService authService;
+  final Logger logger;
 
   /// Called after a password was added to the account.
   final VoidCallback? onChanged;
 
-  const PasswordActionTile({super.key, this.authService, this.onChanged});
+  const PasswordActionTile({
+    super.key,
+    required this.authService,
+    required this.logger,
+    this.onChanged,
+  });
 
   static bool appliesTo(User? user) => user != null && !user.isAnonymous;
 
@@ -29,13 +35,13 @@ class PasswordActionTile extends StatefulWidget {
 }
 
 class _PasswordActionTileState extends State<PasswordActionTile> {
-  late final IAuthService _authService =
-      widget.authService ?? getIt<IAuthService>();
+  IAuthService get _authService => widget.authService;
 
   Future<void> _addPassword(String? email) async {
     final added = await AddPasswordForm.show(
       context,
       authService: _authService,
+      logger: widget.logger,
       email: email,
     );
     if (!added || !mounted) return;
@@ -48,6 +54,7 @@ class _PasswordActionTileState extends State<PasswordActionTile> {
     final sent = await PasswordResetForm.show(
       context,
       authService: _authService,
+      logger: widget.logger,
       email: email,
     );
     if (sent && mounted) _notify('auth.reset.email_sent'.tr());

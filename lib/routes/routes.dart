@@ -28,6 +28,7 @@ import '../views/legal_document_view.dart';
 import '../models/product_model.dart';
 import '../widgets/common/url_modal_dialog.dart';
 import 'page_trail.dart';
+import '../features/third_party_integration/oauth_controller.dart';
 
 part 'routes.g.dart';
 
@@ -291,6 +292,6 @@ class WebViewRoute extends GoRouteData with $WebViewRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return WebView(provider: provider);
+    return WebView(provider: provider, controller: getIt<OAuthController>());
   }
 }

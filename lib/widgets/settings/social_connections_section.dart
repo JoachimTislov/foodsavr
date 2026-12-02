@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 
 import '../../interfaces/i_auth_service.dart';
-import '../../service_locator.dart';
 import '../../utils/auth_error_handler.dart';
 import 'settings_action_row.dart';
 import 'settings_section.dart';
@@ -13,12 +12,18 @@ import 'social_provider_tile.dart';
 
 /// Shows which social sign-in providers the account has, and links the rest.
 class SocialConnectionsSection extends StatefulWidget {
-  final IAuthService? authService;
+  final IAuthService authService;
+  final Logger logger;
 
   /// Called after a provider was linked.
   final VoidCallback? onChanged;
 
-  const SocialConnectionsSection({super.key, this.authService, this.onChanged});
+  const SocialConnectionsSection({
+    super.key,
+    required this.authService,
+    required this.logger,
+    this.onChanged,
+  });
 
   @override
   State<SocialConnectionsSection> createState() =>
@@ -26,8 +31,7 @@ class SocialConnectionsSection extends StatefulWidget {
 }
 
 class _SocialConnectionsSectionState extends State<SocialConnectionsSection> {
-  late final IAuthService _authService =
-      widget.authService ?? getIt<IAuthService>();
+  IAuthService get _authService => widget.authService;
   SignInProvider? _linking;
   int _attemptId = 0;
 
@@ -71,7 +75,7 @@ class _SocialConnectionsSectionState extends State<SocialConnectionsSection> {
       };
       // SDK error messages can contain OAuth tokens, so only log the code.
       if (message != null) {
-        getIt<Logger>().w('Could not link ${provider.name}: $code');
+        widget.logger.w('Could not link ${provider.name}: $code');
       }
     } finally {
       if (mounted && attemptId == _attemptId) {
