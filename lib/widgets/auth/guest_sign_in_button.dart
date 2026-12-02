@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../controllers/user_controller.dart';
-import '../../service_locator.dart';
 import 'auth_status_messages.dart';
 
 /// Signs in as a guest and opens the dashboard. A failure stays visible above
 /// the button with a retry action.
 class GuestSignInButton extends StatefulWidget {
-  const GuestSignInButton({super.key});
+  /// Creates the button's own controller, which it disposes.
+  final UserController Function() newController;
+
+  const GuestSignInButton({super.key, required this.newController});
 
   @override
   State<GuestSignInButton> createState() => _GuestSignInButtonState();
@@ -17,7 +19,7 @@ class GuestSignInButton extends StatefulWidget {
 
 class _GuestSignInButtonState extends State<GuestSignInButton> {
   // The controller is a factory, so it must outlive rebuilds to keep the error.
-  final UserController _controller = getIt<UserController>();
+  late final UserController _controller = widget.newController();
 
   @override
   void dispose() {

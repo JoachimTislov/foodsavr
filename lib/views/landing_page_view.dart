@@ -9,6 +9,9 @@ import '../widgets/auth/guest_sign_in_button.dart';
 import '../widgets/auth/public_page_links.dart';
 import '../widgets/common/pwa_install_banner.dart';
 import '../widgets/landing/landing_feature.dart';
+import '../controllers/pwa_install_controller.dart';
+import '../controllers/user_controller.dart';
+import '../service_locator.dart';
 
 /// The signed-out entry point. "Get started" is where first-run onboarding
 /// (#535) begins; it opens sign-up until that flow exists.
@@ -79,7 +82,11 @@ class LandingPageView extends StatelessWidget {
           child: Text('landing.sign_in'.tr()),
         ),
         const SizedBox(height: Material3Config.spacing8),
-        const Center(child: GuestSignInButton()),
+        Center(
+          child: GuestSignInButton(
+            newController: () => getIt<UserController>(),
+          ),
+        ),
         const SizedBox(height: Material3Config.spacing16),
         const Center(child: PublicPageLinks(showDeleteAccount: false)),
       ],
@@ -93,6 +100,9 @@ class LandingPageView extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: wide ? 960 : 440),
           child: PwaInstallBanner(
+            controller: getIt.isRegistered<PwaInstallController>()
+                ? getIt<PwaInstallController>()
+                : null,
             margin: EdgeInsets.fromLTRB(
               Material3Config.spacing16,
               0,

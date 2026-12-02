@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../service_locator.dart';
 import '../../utils/app_locales.dart';
 import '../../utils/theme_notifier.dart';
 import 'segmented_pill.dart';
@@ -35,13 +34,13 @@ class LanguageTogglePill extends StatelessWidget {
 
 /// Switches between the light, system and dark theme in one tap.
 class ThemeTogglePill extends StatelessWidget {
-  final ThemeNotifier? notifier;
+  final ThemeNotifier notifier;
 
-  const ThemeTogglePill({super.key, this.notifier});
+  const ThemeTogglePill({super.key, required this.notifier});
 
   @override
   Widget build(BuildContext context) {
-    final theme = notifier ?? getIt<ThemeNotifier>();
+    final theme = notifier;
     // Rebuilds the translated labels when the language changes.
     context.locale;
     return ListenableBuilder(

@@ -12,6 +12,8 @@ import '../utils/sign_out_flow.dart';
 import '../widgets/settings/settings_section.dart';
 import '../widgets/settings/social_connections_section.dart';
 import '../service_locator.dart';
+import 'package:logger/logger.dart';
+import '../interfaces/i_auth_service.dart';
 
 /// The signed-in account: who it is, how it signs in, sign out and removal.
 /// App preferences live in Settings.
@@ -78,7 +80,11 @@ class _ProfileViewState extends State<ProfileView> {
                             onTap: () => context.go('/auth?mode=signup'),
                           ),
                         if (PasswordActionTile.appliesTo(authController.user))
-                          PasswordActionTile(onChanged: _refresh),
+                          PasswordActionTile(
+                            authService: getIt<IAuthService>(),
+                            logger: getIt<Logger>(),
+                            onChanged: _refresh,
+                          ),
                         _SettingsItem(
                           icon: Icons.mail_outline,
                           label: 'profile.change_email'.tr(),
@@ -94,7 +100,11 @@ class _ProfileViewState extends State<ProfileView> {
                       ],
                     ),
                     const SizedBox(height: 24),
-                    SocialConnectionsSection(onChanged: _refresh),
+                    SocialConnectionsSection(
+                      authService: getIt<IAuthService>(),
+                      logger: getIt<Logger>(),
+                      onChanged: _refresh,
+                    ),
                     const SizedBox(height: 24),
                     Text(
                       'profile.danger_zone'.tr(),

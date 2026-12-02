@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
 
 import '../../interfaces/i_auth_service.dart';
-import '../../service_locator.dart';
 import '../common/adaptive_sheet.dart';
 import 'password_error_message.dart';
 import 'password_sheet_body.dart';
@@ -14,18 +13,29 @@ class PasswordResetForm extends StatefulWidget {
   final IAuthService authService;
   final String? email;
 
-  const PasswordResetForm({super.key, required this.authService, this.email});
+  final Logger logger;
+
+  const PasswordResetForm({
+    super.key,
+    required this.authService,
+    required this.logger,
+    this.email,
+  });
 
   /// Resolves to true once the email was sent.
   static Future<bool> show(
     BuildContext context, {
     required IAuthService authService,
+    required Logger logger,
     String? email,
   }) async =>
       await AdaptiveSheet.show<bool>(
         context,
-        builder: (_) =>
-            PasswordResetForm(authService: authService, email: email),
+        builder: (_) => PasswordResetForm(
+          authService: authService,
+          logger: logger,
+          email: email,
+        ),
       ) ??
       false;
 
@@ -62,7 +72,7 @@ class _PasswordResetFormState extends State<PasswordResetForm> {
       final code = error is FirebaseAuthException
           ? error.code
           : error.runtimeType.toString();
-      getIt<Logger>().w('Could not send a password reset email: $code');
+      widget.logger.w('Could not send a password reset email: $code');
       if (mounted) {
         setState(() {
           _busy = false;

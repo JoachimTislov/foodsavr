@@ -22,6 +22,8 @@ import '../widgets/settings/camera_access_tile.dart';
 import '../widgets/settings/data_export_section.dart';
 import '../widgets/settings/settings_section.dart';
 import '../widgets/settings/settings_tile.dart';
+import '../features/third_party_integration/oauth_controller.dart';
+import '../services/camera_preference_service.dart';
 
 class SettingsView extends StatefulWidget {
   const SettingsView({super.key});
@@ -84,11 +86,16 @@ class _SettingsViewState extends State<SettingsView> {
                     gap,
                     const _BehaviorSection(),
                     gap,
-                    OAuthConnectionsList(),
+                    OAuthConnectionsList(controller: getIt<OAuthController>()),
                     gap,
                     SettingsSection(
                       title: 'settings.permissions'.tr(),
-                      children: [CameraAccessTile()],
+                      children: [
+                        CameraAccessTile(
+                          service: getIt<CameraPreferenceService>(),
+                          logger: getIt<Logger>(),
+                        ),
+                      ],
                     ),
                     gap,
                     DataExportSection(

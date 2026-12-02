@@ -13,6 +13,7 @@ import '../services/expiry_scanner_service.dart';
 import '../utils/expiry_date_picker.dart';
 import '../widgets/product/camera_blocked_view.dart';
 import '../controllers/preferences_controller.dart';
+import '../controllers/pwa_install_controller.dart';
 
 /// Camera view that OCR-scans a printed expiry date and pops with the
 /// recognized or manually picked [DateTime], or null if the user backs out.
@@ -92,6 +93,9 @@ class _ExpiryScanViewState extends State<ExpiryScanView>
         onEnable: _enableAndRetry,
         onFallback: _pickManually,
         fallbackLabel: manualLabel,
+        platformHint: getIt.isRegistered<PwaInstallController>()
+            ? getIt<PwaInstallController>().platformHint
+            : null,
       );
     } else if (_readingFailed || camera == null) {
       body = Center(

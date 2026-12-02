@@ -13,6 +13,7 @@ import '../widgets/common/retry_scaffold.dart';
 import '../widgets/receipt/receipt_details_sheet.dart';
 import '../widgets/receipt/receipt_list_tile.dart';
 import 'receipt_scan_view.dart';
+import '../services/product_service.dart';
 
 /// Every receipt the user registered, newest first.
 class ReceiptListView extends StatefulWidget {
@@ -79,8 +80,11 @@ class _ReceiptListViewState extends State<ReceiptListView> {
                       for (final record in _records)
                         ReceiptListTile(
                           record: record,
-                          onTap: () =>
-                              ReceiptDetailsSheet.show(context, record),
+                          onTap: () => ReceiptDetailsSheet.show(
+                            context,
+                            record,
+                            getIt<ProductService>(),
+                          ),
                         ),
                     ],
                   ),

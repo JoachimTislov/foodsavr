@@ -2,14 +2,14 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
-import 'package:foodsavr/injection.dart';
 import 'package:go_router/go_router.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class WebView extends StatefulWidget {
   final Provider provider;
+  final OAuthController controller;
 
-  WebView({super.key, String? provider})
+  WebView({super.key, String? provider, required this.controller})
     : provider = Provider.values.byName(provider!);
 
   @override
@@ -17,7 +17,7 @@ class WebView extends StatefulWidget {
 }
 
 class _WebViewState extends State<WebView> {
-  final OAuthController _controller = getIt<OAuthController>();
+  late final OAuthController _controller = widget.controller;
 
   @override
   void initState() {
