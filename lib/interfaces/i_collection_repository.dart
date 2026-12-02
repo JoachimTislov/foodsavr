@@ -55,6 +55,18 @@ abstract class ICollectionRepository extends IRepository<Collection, String> {
     String productId, {
     void Function()? onRejected,
   });
+
+  /// Replaces the free-text item [itemId] of [listId] with the product
+  /// [productId] in [inventoryId], in one atomic write. Like [moveProduct], it
+  /// returns while still queued offline and reports a later rejection through
+  /// [onRejected].
+  Future<void> stockTextItem(
+    String listId,
+    String itemId,
+    String inventoryId,
+    String productId, {
+    void Function()? onRejected,
+  });
   Future<void> addCollectionsInBatch(List<Collection> collections);
 
   /// Adds or replaces the free-text [items], keyed by item ID.

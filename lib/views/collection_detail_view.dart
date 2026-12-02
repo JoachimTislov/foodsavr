@@ -328,11 +328,10 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
   }
 
   Future<void> _setChecked(String id, bool checked) async {
-    setState(() {
-      _checkedIds = checked
-          ? {..._checkedIds, id}
-          : ({..._checkedIds}..remove(id));
-    });
+    final next = {..._checkedIds};
+    checked ? next.add(id) : next.remove(id);
+    _checkedIds = next;
+    if (mounted) setState(() {});
     try {
       await _history.saveChecked(_currentCollection.id, _checkedIds);
     } catch (_) {
@@ -351,7 +350,8 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
   }
 
   Future<void> _onBoughtChanged(Product product, bool bought) async {
-    if (!_preferences.moveBoughtImmediately) {
+    // Unticking never moves, also an item ticked before the preference changed.
+    if (!bought || !_preferences.moveBoughtImmediately) {
       return _setChecked(product.id, bought);
     }
     final inventoryId = await _targetInventory();
@@ -377,30 +377,40 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
     }
   }
 
-  Future<void> _markBought(
-    Product product,
-    String inventoryId,
-  ) => _changeItem(product.id, () async {
-    final purchase = Completer<Map<String, dynamic>?>();
-    try {
-      await _boughtItems.moveToInventory(
-        list: _currentCollection,
-        inventoryId: inventoryId,
-        item: product,
-        onRejected: () => unawaited(_withdrawPurchase(purchase.future)),
-      );
-    } catch (_) {
-      _showMessage('shopping.moveError'.tr());
-      return;
-    }
-    // The row goes at once, so a failed refresh cannot offer it again.
-    _dropRow(product.id);
-    if (_checkedIds.remove(product.id)) {
-      unawaited(_history.saveChecked(_currentCollection.id, {..._checkedIds}));
-    }
-    purchase.complete(await _recordPurchases([product], PurchaseSource.manual));
-    if (mounted) await _refreshCollectionAndProducts();
-  });
+  Future<void> _markBought(Product product, String inventoryId) =>
+      _changeItem(product.id, () async {
+        final purchase = Completer<Map<String, dynamic>?>();
+        try {
+          await _boughtItems.moveToInventory(
+            list: _currentCollection,
+            inventoryId: inventoryId,
+            item: product,
+            onRejected: () => unawaited(_withdrawPurchase(purchase.future)),
+          );
+        } catch (e, stack) {
+          _showMessage(
+            getIt<UserErrors>().message(e, 'shopping.moveError'.tr(), stack),
+          );
+          return;
+        }
+        // The row goes at once, so a failed refresh cannot offer it again.
+        _dropRow(product.id);
+        await _clearTick(product.id);
+        purchase.complete(
+          await _recordPurchases([product], PurchaseSource.manual),
+        );
+        // A failed reload must not stop the remaining moves.
+        try {
+          if (mounted) await _refreshCollectionAndProducts();
+        } catch (_) {
+          _showMessage('collection.errorLoadingProducts'.tr());
+        }
+      });
+
+  /// Forgets the tick of an item that left the list.
+  Future<void> _clearTick(String id) async {
+    if (_checkedIds.contains(id)) await _setChecked(id, false);
+  }
 
   void _dropRow(String id) {
     if (!mounted) return;
@@ -439,6 +449,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
           if (swiped && mounted) await _refreshCollectionAndProducts();
           return;
         }
+        await _clearTick(item.id);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -540,6 +551,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
 
   Future<void> _deleteTextItem(String id) => _changeItem(id, () async {
     await _collectionService.removeTextItem(_currentCollection.id, id);
+    await _clearTick(id);
     if (mounted) await _refreshCollectionAndProducts();
   });
 
@@ -582,6 +594,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
         _showMessage('collection.moveError'.tr());
         return;
       }
+      await _clearTick(product.id);
       if (mounted) await _refreshCollectionAndProducts();
     });
   }
@@ -633,6 +646,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
   Future<void> _deleteProduct(Product product) =>
       _changeItem(product.id, () async {
         await _productService.deleteProduct(product.id);
+        await _clearTick(product.id);
         if (mounted) await _refreshCollectionAndProducts();
       });
 
