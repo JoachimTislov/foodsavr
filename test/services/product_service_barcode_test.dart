@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/interfaces/i_product_repository.dart';
+import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/open_food_facts_client.dart';
@@ -25,6 +26,13 @@ class _NotFoundOffClient extends Fake implements OpenFoodFactsClient {
 }
 
 class _FakeProductRepository implements IProductRepository {
+  @override
+  Future<void> updateStock(
+    String userId,
+    Product product,
+    List<InventoryCommand> commands,
+  ) => throw UnimplementedError();
+
   final List<Product> _products;
   Product? updatedProduct;
   Product? addedProduct;

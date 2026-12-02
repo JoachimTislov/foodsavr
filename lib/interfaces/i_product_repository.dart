@@ -1,4 +1,5 @@
 import '../models/collection_model.dart';
+import '../models/inventory_command.dart';
 import '../models/product_model.dart';
 import 'i_repository.dart';
 
@@ -8,6 +9,14 @@ import 'i_repository.dart';
 abstract class IProductRepository extends IRepository<Product, String> {
   /// Atomically move collection members or delete them, then delete the source.
   Future<void> deleteCollection(Collection source, {String? destinationId});
+
+  /// Writes [product]'s stock and creates the inbox events for [commands] in
+  /// one atomic batch, so both commit or fail together, also offline.
+  Future<void> updateStock(
+    String userId,
+    Product product,
+    List<InventoryCommand> commands,
+  );
 
   Future<List<Product>> getProducts(
     String userId,

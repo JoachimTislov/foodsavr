@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 
 import '../models/collection_model.dart';
+import '../models/inventory_command.dart';
 import '../models/product_model.dart';
 import '../utils/collection_types.dart';
 import '../interfaces/i_product_repository.dart';
@@ -52,6 +53,48 @@ class ProductRepository implements IProductRepository {
           .doc(product.id)
           .update(product.toJson()),
     );
+  }
+
+  @override
+  Future<void> updateStock(
+    String userId,
+    Product product,
+    List<InventoryCommand> commands,
+  ) async {
+    await _syncStatus.queue(() {
+      final batch = _firestore.batch();
+      batch.update(_firestore.collection(_collectionName).doc(product.id), {
+        'expiries': [for (final entry in product.expiries) entry.toJson()],
+        'nonExpiringQuantity': product.nonExpiringQuantity,
+      });
+      final inbox = _firestore
+          .collection('owners')
+          .doc(userId)
+          .collection('rawEvents');
+      for (final command in commands) {
+        batch.set(inbox.doc(command.id), {
+          'id': command.id,
+          'ownerId': userId,
+          'source': 'userCommand',
+          'provider': null,
+          'externalId': command.externalId,
+          'occurredAt': Timestamp.fromDate(command.occurredAt),
+          'receivedAt': FieldValue.serverTimestamp(),
+          'schemaVersion': 1,
+          'payload': {
+            'type': command.type.name,
+            'productId': command.productId,
+            'quantity': command.quantity,
+            'expirationDate': command.expirationDate?.toUtc().toIso8601String(),
+            'productName': command.productName,
+            'barcode': command.barcode,
+            'category': command.category,
+            'dismissesEventId': ?command.dismissesEventId,
+          },
+        });
+      }
+      return batch.commit();
+    });
   }
 
   @override

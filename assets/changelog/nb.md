@@ -1,3 +1,6 @@
+## 2026-12-02
+- Marker mat som «Brukt» eller «Kastet» fra et produkt, produktkortet (sveip eller hold inne) eller oversikten, med angre.
+
 ## 2026-11-29
 - Rettet: når innlogging mislykkes, ser du nå hvorfor og kan prøve igjen, også som gjest.
 - Lenker til sider som ikke finnes, sier nå fra og tar deg til startsiden. Når du ikke er logget inn, åpnes siden i appen etter at du har logget inn.
