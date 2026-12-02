@@ -14,8 +14,8 @@ preflight:
 		exit 1; \
 	fi
 	@if git rev-parse --verify @{upstream} >/dev/null 2>&1; then \
-		if [ "$$(git rev-list --left-right --count @{upstream}...HEAD | awk '{print $$1}')" -ne 0 ]; then \
-			echo "Preflight failed: branch is behind upstream. Pull/rebase first."; \
+		if git cherry HEAD @{upstream} | grep -q '^+'; then \
+			echo "Preflight failed: upstream has commits missing locally. Pull/rebase first."; \
 			exit 1; \
 		fi \
 	else \
@@ -57,5 +57,5 @@ push: deps preflight ## Check and push the current branch
 	@if ! git rev-parse --abbrev-ref --symbolic-full-name @{u} >/dev/null 2>&1; then \
 		git push -u origin $$(git rev-parse --abbrev-ref HEAD); \
 	else \
-		git push; \
+		git push --force-with-lease; \
 	fi
