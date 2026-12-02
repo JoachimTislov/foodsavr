@@ -1,0 +1,311 @@
+[
+  {
+    "id": "T01_0bcf5ac8",
+    "short": "0bcf5ac8",
+    "sha": "0bcf5ac83c37aea5b277a554ff3dcdcebc3b7002",
+    "parent": "0cb82a8883a52a6e16d8b562c6e78231e806f62d",
+    "category": "ui-layout",
+    "subject": "fix(landing): collapse hidden install banner and cap its width",
+    "lib_files": [
+      "lib/views/landing_page_view.dart"
+    ],
+    "test_paths": [
+      "test/views/landing_page_view_test.dart"
+    ],
+    "test_files": [
+      "test/views/landing_page_view_test.dart"
+    ],
+    "prompt": "On LandingPageView (lib/views/landing_page_view.dart), fix two layout issues with the pinned PwaInstallBanner in bottomNavigationBar:\n1. When the banner is hidden (e.g. app is already installed or the user dismisses it), the bottom bar wrapper must collapse and reserve zero space so the scrollable body extends all the way to the bottom of the viewport.\n2. Cap the pinned banner's width so it matches the landing page's max content width instead of stretching full-bleed on wide screens, while keeping it fully within the viewport (including on short 360x640 screens) and keeping primary actions scrollable above it."
+  },
+  {
+    "id": "T02_1442c089",
+    "short": "1442c089",
+    "sha": "1442c0893d57b575ac441c38ea6b868259aaf614",
+    "parent": "dd8ae705668b89b22e6a5595d536c931846c2441",
+    "category": "ui-layout",
+    "subject": "fix(landing): pin install banner to bottom of welcome page",
+    "lib_files": [
+      "lib/views/landing_page_view.dart"
+    ],
+    "test_paths": [
+      "test/views/landing_page_view_test.dart"
+    ],
+    "test_files": [
+      "test/views/landing_page_view_test.dart"
+    ],
+    "prompt": "On LandingPageView (lib/views/landing_page_view.dart), PwaInstallBanner currently sits at the end of the scrollable column and gets clipped off-screen on phone viewports (such as 390x844 and 360x844).\nPin the install banner to the bottom of the Scaffold (using bottomNavigationBar wrapped in SafeArea) so the banner, its Install button, and its close button stay fully visible within the screen while the scrollable content above remains reachable without being covered by the banner."
+  },
+  {
+    "id": "T03_8035756e",
+    "short": "8035756e",
+    "sha": "8035756eaf52aa50837be6399feb7e6e837c1523",
+    "parent": "a2e5100fd5bcc26cec1320cd9f44fbd47047bd87",
+    "category": "auth-util",
+    "subject": "fix(auth): widen App Check match and skip more user errors",
+    "lib_files": [
+      "lib/utils/auth_error_handler.dart"
+    ],
+    "test_paths": [
+      "test/utils/auth_error_handler_test.dart"
+    ],
+    "test_files": [
+      "test/utils/auth_error_handler_test.dart"
+    ],
+    "prompt": "In AuthErrorHandler (lib/utils/auth_error_handler.dart):\n1. Widen isAppCheckFailure so that for 'internal-error' and 'unknown' FirebaseAuthException codes, it normalizes the exception message (case-insensitive, ignoring spaces, hyphens, and underscores) before checking for 'appcheck' (so messages like 'appCheck/fetch-status-error' match).\n2. Exclude expected user/account error codes 'invalid-login-credentials', 'too-many-requests', and 'user-disabled' from crash/error reporting in isReportable."
+  },
+  {
+    "id": "T04_118aa746",
+    "short": "118aa746",
+    "sha": "118aa746efdb52b6385b6f45fee76173f12a2864",
+    "parent": "8e30f794e5881ccc81460b5d6170833675d7101a",
+    "category": "camera-web",
+    "subject": "fix(camera): avoid web retry trap and relax facingMode constraint",
+    "lib_files": [
+      "lib/services/camera_permission_service_web.dart",
+      "lib/widgets/product/camera_permission_card.dart"
+    ],
+    "test_paths": [
+      "test/services/camera_permission_service_test.dart",
+      "test/views/camera_scan_views_test.dart",
+      "test/widgets/product/camera_permission_card_test.dart"
+    ],
+    "test_files": [
+      "test/services/camera_permission_service_test.dart",
+      "test/views/camera_scan_views_test.dart",
+      "test/widgets/product/camera_permission_card_test.dart"
+    ],
+    "prompt": "Fix web camera permission/capture handling and the camera permission card UI:\n1. In lib/services/camera_permission_service_web.dart, map 'ConstraintNotSatisfiedError' to CameraAccessStatus.noCamera alongside 'OverconstrainedError', and when calling getUserMedia prefer an ideal 'environment' facingMode with a fallback to unconstrained video (video: true) if OverconstrainedError or ConstraintNotSatisfiedError is thrown.\n2. In lib/widgets/product/camera_permission_card.dart, omit the dead Retry / Try Again button for 'unsupported' and 'insecureContext' states, and promote the manual fallback action as the primary button on 'unsupported', 'insecureContext', and 'noCamera' states."
+  },
+  {
+    "id": "T05_366ea85c",
+    "short": "366ea85c",
+    "sha": "366ea85cad72b447a51c3abf907110e170057c95",
+    "parent": "a4fcd3adfb34d05edea2b0db351b16466130cd77",
+    "category": "seeding-service",
+    "subject": "fix(seeding): seed global products into the collection the app reads",
+    "lib_files": [
+      "lib/service_locator.dart",
+      "lib/services/seeding_service.dart",
+      "lib/services/standalone_seeding_service.dart"
+    ],
+    "test_paths": [
+      "test/services/seeding_service_test.dart",
+      "test/services/standalone_seeding_service_test.dart"
+    ],
+    "test_files": [
+      "test/services/seeding_service_test.dart",
+      "test/services/standalone_seeding_service_test.dart"
+    ],
+    "prompt": "Fix global product catalog seeding so it writes to the collection the app actually reads:\n1. In lib/services/seeding_service.dart and lib/services/standalone_seeding_service.dart, seed global catalog products into the 'products' collection instead of the legacy 'global_products' collection, and include the 'Authorization: Bearer owner' header on emulator REST requests so security rules allow seeding global products.\n2. In lib/service_locator.dart, ensure the catalog is seeded before any admin-role write that might be denied."
+  },
+  {
+    "id": "T06_71671082",
+    "short": "71671082",
+    "sha": "71671082c4d7f03f74051e0df4520c79762b8a78",
+    "parent": "6485fcf732f41c8106321a434212da05c2acfdc7",
+    "category": "offline-service",
+    "subject": "fix(offline): drop unresolvable queued lookups on replay errors",
+    "lib_files": [
+      "lib/services/product_service.dart"
+    ],
+    "test_paths": [
+      "test/services/product_service_offline_test.dart",
+      "test/support/fake_product_repository.dart"
+    ],
+    "test_files": [
+      "test/services/product_service_offline_test.dart"
+    ],
+    "prompt": "In ProductService.replayQueuedLookups() (lib/services/product_service.dart), when an OpenFoodFacts lookup succeeds but fetching, validating, or updating the product in the repository throws an error (such as a permission or validation error), the exception currently aborts replay and leaves that unresolvable item permanently blocking the rest of the queue.\nCatch errors thrown while applying a resolved lookup, log the failure, remove the unresolvable entry from the lookup queue, and continue replaying subsequent queued lookups (still stopping and preserving the queue on offline lookup results)."
+  },
+  {
+    "id": "T07_d17ba3d8",
+    "short": "d17ba3d8",
+    "sha": "d17ba3d88b18e78d9991bff02722cfb5846b9e66",
+    "parent": "c540ddb6e585ab70a735355f9993d529a1487caa",
+    "category": "controller-l10n",
+    "subject": "fix(l10n): normalize restored category filters to match migrated products",
+    "lib_files": [
+      "lib/controllers/list_query.dart",
+      "lib/controllers/list_query_state.dart"
+    ],
+    "test_paths": [
+      "test/controllers/list_query_state_test.dart"
+    ],
+    "test_files": [
+      "test/controllers/list_query_state_test.dart"
+    ],
+    "prompt": "Legacy saved category filter preferences (e.g. localized or unnormalized category names) do not match migrated canonical product categories.\nNormalize category values using ProductCategory.normalize when restoring persisted query state in ListQueryState (lib/controllers/list_query_state.dart) and when matching product categories against the active filter in ListQuery (lib/controllers/list_query.dart)."
+  },
+  {
+    "id": "T08_b8bcb958",
+    "short": "b8bcb958",
+    "sha": "b8bcb958a5ad5a195de6504c80cd4bca018cb055",
+    "parent": "327b6ad994db1864284c31bb74177cc4a1a9fffe",
+    "category": "ui-settings",
+    "subject": "fix(settings): fallback to profile title on empty or whitespace displayName",
+    "lib_files": [
+      "lib/views/settings_view.dart"
+    ],
+    "test_paths": [
+      "test/views/settings_view_test.dart"
+    ],
+    "test_files": [
+      "test/views/settings_view_test.dart"
+    ],
+    "prompt": "In SettingsView (lib/views/settings_view.dart), when a non-anonymous user has an empty or whitespace-only displayName (or email), the profile header currently renders blank text.\nTrim both user.displayName and the local part of user.email before checking if they are non-empty, and fall back to 'profile.title'.tr() when both are null, empty, or whitespace-only."
+  },
+  {
+    "id": "T09_aa242efd",
+    "short": "aa242efd",
+    "sha": "aa242efdb8a32d46e5038b3e86176853b0b777dc",
+    "parent": "f8debcc91cb5c0789203da89cfaa53685188086c",
+    "category": "security-storage",
+    "subject": "fix(integrations): drop legacy token adoption and purge only on transitions",
+    "lib_files": [
+      "lib/services/secure_storage_service.dart"
+    ],
+    "test_paths": [
+      "test/features/third_party_integration/support/fake_accounts.dart",
+      "test/services/secure_storage_service_test.dart"
+    ],
+    "test_files": [
+      "test/services/secure_storage_service_test.dart"
+    ],
+    "prompt": "Fix credential isolation and lifecycle purging in SecureStorage (lib/services/secure_storage_service.dart):\n1. Stop adopting unscoped legacy tokens on sign-in (they have no verifiable owner and could leak another account's credentials); delete unscoped legacy keys on the first auth event instead.\n2. Purge scoped credentials only on a real sign-out or account switch transition: ignore an initial null auth event emitted before any user has been seen (which can happen before session restore at launch), and do not purge on repeated auth events for the same user."
+  },
+  {
+    "id": "T10_45ff0b7b",
+    "short": "45ff0b7b",
+    "sha": "45ff0b7b8267a6203421412def200d3e72b8e119",
+    "parent": "f8468c5dd2cce343c84afff623f6e08b71328ae4",
+    "category": "repository-tx",
+    "subject": "fix(collections): never fall back once a membership transaction has staged writes",
+    "lib_files": [
+      "lib/repositories/collection_repository.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "test_paths": [
+      "test/repositories/collection_repository_offline_fallback_test.dart",
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "test_files": [
+      "test/repositories/collection_repository_offline_fallback_test.dart",
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "prompt": "Fix two collection handling bugs:\n1. In CollectionRepository (lib/repositories/collection_repository.dart), during membership transactions with an offline fallback deadline, never fall back to the queued update once any transaction attempt has already staged writes\u2014wait for the real transaction outcome instead. If the transaction misses the deadline before staging any writes, still fall back to queuing the update.\n2. In CollectionDetailView (lib/views/collection_detail_view.dart), pass the resolved visible product count (excluding dangling product IDs) to the delete confirmation sheet rather than raw productIds.length, so a collection whose only IDs are dangling offers the empty-collection delete options."
+  },
+  {
+    "id": "T11_5d2e15d3",
+    "short": "5d2e15d3",
+    "sha": "5d2e15d36ff2e8e73c7168d4d15291e087a22322",
+    "parent": "7591ba4bd40d9d7b4db39381d48e066f9e04f076",
+    "category": "ui-error-handling",
+    "subject": "fix(collections): offer retry when the list refresh fails",
+    "lib_files": [
+      "lib/views/collection_list_view.dart"
+    ],
+    "test_paths": [
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "test_files": [
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "prompt": "In CollectionListView (lib/views/collection_list_view.dart), refreshing the collections list after returning from CollectionDetailView, adding/modifying a collection, changing the selected collection, or refreshing from the empty state does not handle errors.\nCatch refresh errors in those paths and display a SnackBar with 'collection.loadError'.tr() and a SnackBarAction labeled 'common.tryAgain'.tr() that retries reloading the collections."
+  },
+  {
+    "id": "T12_f336f1a7",
+    "short": "f336f1a7",
+    "sha": "f336f1a778a26514143bc54f1fcc249b11bca067",
+    "parent": "3b81244b47f31b23ddf323d33c346700a05b9ab6",
+    "category": "ui-form-state",
+    "subject": "fix(ui): let a picked expiry replace the category suggestion",
+    "lib_files": [
+      "lib/views/product_form_view.dart"
+    ],
+    "test_paths": [
+      "test/views/product_form_view_test.dart"
+    ],
+    "test_files": [
+      "test/views/product_form_view_test.dart"
+    ],
+    "prompt": "In ProductFormView (lib/views/product_form_view.dart), when a category selection has prefilled a shelf-life expiry suggestion and the user has not yet modified it, picking a date or scanning an expiry currently adds a second expiry entry instead of replacing the suggestion.\nUpdate adding/scanning an expiry so that while the category suggestion is still untouched, it replaces that suggested entry's expirationDate (preserving its quantity) instead of appending a new entry."
+  },
+  {
+    "id": "T13_3b81244b",
+    "short": "3b81244b",
+    "sha": "3b81244b47f31b23ddf323d33c346700a05b9ab6",
+    "parent": "88565691a057dcd222b3b4bdcc990bce12fde0b0",
+    "category": "ui-form-state",
+    "subject": "fix(ui): keep a removed expiry suggestion removed",
+    "lib_files": [
+      "lib/views/product_form_view.dart"
+    ],
+    "test_paths": [
+      "test/views/product_form_view_test.dart"
+    ],
+    "test_files": [
+      "test/views/product_form_view_test.dart"
+    ],
+    "prompt": "In ProductFormView (lib/views/product_form_view.dart), if the user removes the category-prefilled shelf-life expiry suggestion and then changes the product category, a new shelf-life suggestion is currently re-added.\nEnsure that once the user removes an expiry entry, the expiry list is treated as edited so subsequent category changes do not re-add a shelf-life suggestion."
+  },
+  {
+    "id": "T14_d21cc2d4",
+    "short": "d21cc2d4",
+    "sha": "d21cc2d4900ae9b385e753f1589ec442f438cff4",
+    "parent": "9500dc876d67d449fc37fb41a1ce0510dd5a95dc",
+    "category": "service-ui",
+    "subject": "fix(dashboard): share the product fetch and flag stale upcoming cards",
+    "lib_files": [
+      "lib/services/product_service.dart",
+      "lib/widgets/dashboard/expiring_item_card.dart"
+    ],
+    "test_paths": [
+      "test/services/product_service_cache_test.dart",
+      "test/views/dashboard_view_test.dart"
+    ],
+    "test_files": [
+      "test/services/product_service_cache_test.dart",
+      "test/views/dashboard_view_test.dart"
+    ],
+    "prompt": "Fix two dashboard/product issues:\n1. In ProductService.getProducts (lib/services/product_service.dart), deduplicate concurrent non-forced fetches for the same userId so simultaneous callers (e.g. dashboard loading expired and expiring-soon lists together) join one in-flight repository query instead of querying twice; clear in-flight tracking when invalidating the cache.\n2. In ExpiringItemCard (lib/widgets/dashboard/expiring_item_card.dart), if an upcoming card's only expiry entries have already expired since the list was loaded, show the expired status instead of 'fresh'."
+  },
+  {
+    "id": "T15_9500dc87",
+    "short": "9500dc87",
+    "sha": "9500dc876d67d449fc37fb41a1ce0510dd5a95dc",
+    "parent": "297b42c2316a2997258e2cfd6df2c70e5ac57b0d",
+    "category": "ui-a11y",
+    "subject": "fix(dashboard): let cards and section headers adapt to narrow, large text",
+    "lib_files": [
+      "lib/views/dashboard_view.dart",
+      "lib/widgets/dashboard/expired_items_section.dart",
+      "lib/widgets/dashboard/expiring_item_card.dart",
+      "lib/widgets/dashboard/expiring_soon_section.dart"
+    ],
+    "test_paths": [
+      "test/views/dashboard_view_test.dart"
+    ],
+    "test_files": [
+      "test/views/dashboard_view_test.dart"
+    ],
+    "prompt": "Fix RenderFlex overflows on the dashboard at narrow widths (e.g. 320 dp) and 2x text scaling across lib/views/dashboard_view.dart, lib/widgets/dashboard/expired_items_section.dart, lib/widgets/dashboard/expiring_soon_section.dart, and lib/widgets/dashboard/expiring_item_card.dart:\n- Remove the fixed childAspectRatio on the compact overview grid so overview cards size to their content and grow with large text.\n- Allow section headers and long expiry labels on cards to wrap cleanly instead of overflowing horizontally.\n- Allow the status badge to grow with enlarged text."
+  },
+  {
+    "id": "T16_53e20c08",
+    "short": "53e20c08",
+    "sha": "53e20c08d4aaa7fc22473d2fbf6856d2dd092e07",
+    "parent": "45eedfc51995c16b7091f4dc690d53dfd541771a",
+    "category": "ui-a11y",
+    "subject": "fix(dashboard): accommodate enlarged text on expanded layouts",
+    "lib_files": [
+      "lib/views/dashboard_view.dart"
+    ],
+    "test_paths": [
+      "test/views/adaptive_dashboard_test.dart"
+    ],
+    "test_files": [
+      "test/views/adaptive_dashboard_test.dart"
+    ],
+    "prompt": "Adapt DashboardView (lib/views/dashboard_view.dart) for enlarged text (2x text scaling) on expanded layouts without RenderFlex overflow:\n1. Let overview cards grow vertically when text scales up by using a minimum height of 104 (keeping 104 at normal scale) instead of a fixed height of 104.\n2. Allow the dashboard header title and quick-action groups to wrap when they exceed the available width."
+  }
+]
