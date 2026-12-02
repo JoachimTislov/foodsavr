@@ -1,0 +1,1 @@
+{"event": "Filed #633 (encrypted CI transcript upload to the session bucket via a separate WIF job, blocked by #628) under epic #626; made the US bucket the shared store in #626 and #628", "issues": ["#633"], "session_id": "t3-code:36f7ad7c-d741-4461-8ebe-f720e7a3234b", "stream": "ledger", "timestamp": "2026-12-02T00:14:31+00:00"}
