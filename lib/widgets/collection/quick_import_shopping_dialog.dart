@@ -1,10 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../constants/product_categories.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../models/collection_model.dart';
-import '../../service_locator.dart';
 import '../../services/collection_service.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/shopping_list_parser.dart';
@@ -14,43 +14,44 @@ import '../product/product_icon.dart';
 
 /// Modal for pasting or typing a free-form shopping list and importing all
 /// detected items in one step.
-class QuickImportShoppingDialog extends StatelessWidget {
-  final String? collectionId;
+@lazySingleton
+class QuickImportShopping {
+  const QuickImportShopping(
+    this._authService,
+    this._collectionService,
+    this._errors,
+  );
 
-  const QuickImportShoppingDialog({super.key, this.collectionId});
+  final IAuthService _authService;
+  final CollectionService _collectionService;
+  final UserErrors _errors;
 
   /// Opens the quick-import modal.
   ///
   /// When [collectionId] is omitted, the modal loads the user's shopping lists
   /// so they can choose a target list. Returns `true` when items were imported.
-  static Future<bool?> show(BuildContext context, {String? collectionId}) {
+  Future<bool?> show(BuildContext context, {String? collectionId}) {
     return AdaptiveSheet.show<bool>(
       context,
       builder: (_) => ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480, maxHeight: 600),
-        child: _QuickImportContent(collectionId: collectionId),
+        child: _QuickImportContent(flow: this, collectionId: collectionId),
       ),
     );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox.shrink();
   }
 }
 
 class _QuickImportContent extends StatefulWidget {
+  final QuickImportShopping flow;
   final String? collectionId;
 
-  const _QuickImportContent({this.collectionId});
+  const _QuickImportContent({required this.flow, this.collectionId});
 
   @override
   State<_QuickImportContent> createState() => _QuickImportContentState();
 }
 
 class _QuickImportContentState extends State<_QuickImportContent> {
-  late final CollectionService _collectionService;
-  late final IAuthService _authService;
   late final String? _userId;
 
   final TextEditingController _inputController = TextEditingController();
@@ -74,9 +75,7 @@ class _QuickImportContentState extends State<_QuickImportContent> {
   @override
   void initState() {
     super.initState();
-    _collectionService = getIt<CollectionService>();
-    _authService = getIt<IAuthService>();
-    _userId = _authService.getUserId();
+    _userId = widget.flow._authService.getUserId();
     _selectedCollectionId = widget.collectionId;
     if (widget.collectionId == null) {
       _loadShoppingLists();
@@ -95,7 +94,7 @@ class _QuickImportContentState extends State<_QuickImportContent> {
       _listsLoadFailed = false;
     });
     try {
-      final lists = await _collectionService.getCollectionsForUser(
+      final lists = await widget.flow._collectionService.getCollectionsForUser(
         _userId,
         type: CollectionType.shoppingList,
       );
@@ -136,7 +135,7 @@ class _QuickImportContentState extends State<_QuickImportContent> {
 
     setState(() => _isSaving = true);
     try {
-      await _collectionService.addTextItems(targetId, [
+      await widget.flow._collectionService.addTextItems(targetId, [
         for (final item in items) (name: item.name, quantity: item.quantity),
       ]);
       if (!mounted) return;
@@ -156,7 +155,7 @@ class _QuickImportContentState extends State<_QuickImportContent> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              userErrorMessage(
+              widget.flow._errors.message(
                 e,
                 'collection.quickImport.importError'.tr(),
                 stack,

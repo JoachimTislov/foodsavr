@@ -23,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_translation_loader.dart';
 import '../support/fake_product_repository.dart';
+import '../support/app_flows.dart';
 
 class _MockCollectionService extends Mock implements CollectionService {}
 
@@ -125,6 +126,7 @@ void main() {
       ..registerSingleton<CollectionService>(collections)
       ..registerSingleton<PreferencesController>(preferences)
       ..registerSingleton<PurchaseHistoryService>(history);
+    registerAppFlows();
   });
 
   tearDown(() {

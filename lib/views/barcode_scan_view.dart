@@ -31,8 +31,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     with WidgetsBindingObserver {
   static const _manualFormWidth = 560.0;
 
-  late final CameraPermissionService _access =
-      CameraPermissionService.resolve();
+  late final CameraPermissionService _access = getIt<CameraPermissionService>();
   final _lookupFocus = FocusNode();
   CameraController? _cameraController;
   BarcodeScannerService? _barcodeScannerService;

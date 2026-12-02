@@ -61,7 +61,6 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    registerAppFlows();
     final auth = _Auth();
     when(() => auth.getUserId()).thenReturn('user');
     final collections = _Collections();
@@ -88,6 +87,7 @@ void main() {
       ..registerSingleton<CollectionService>(collections)
       ..registerSingleton<ProductService>(_Products())
       ..registerSingleton<PreferencesController>(_Preferences());
+    registerAppFlows();
   });
 
   tearDown(() => getIt.reset());

@@ -2,9 +2,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
+import 'package:foodsavr/services/camera_capability.dart';
+import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+CameraCapability camera() {
+  final preference = CameraPreferenceService();
+  return CameraCapability(preference, CameraPermissionService(preference));
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,8 +34,8 @@ void main() {
 
   test('hasCamera is false where camera scanning is unsupported', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    expect(await BarcodeScannerService.hasCamera(), isFalse);
-    expect(await BarcodeScannerService.hasTextScanner(), isFalse);
+    expect(await camera().hasCamera(), isFalse);
+    expect(await camera().hasTextScanner(), isFalse);
   });
 
   test('the web scanner exists only in browsers', () {
@@ -52,18 +59,18 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
-    expect(await BarcodeScannerService.hasCamera(), isTrue);
+    expect(await camera().hasCamera(), isTrue);
 
     // The setting applies at once, in both directions.
     await CameraPreferenceService().setEnabled(false);
-    expect(await BarcodeScannerService.hasCamera(), isFalse);
+    expect(await camera().hasCamera(), isFalse);
     await CameraPreferenceService().setEnabled(true);
-    expect(await BarcodeScannerService.hasCamera(), isTrue);
+    expect(await camera().hasCamera(), isTrue);
 
     // The hardware answer is cached until a refresh.
     cameras = [];
-    expect(await BarcodeScannerService.hasCamera(), isTrue);
+    expect(await camera().hasCamera(), isTrue);
     BarcodeScannerService.refreshCameraDetection();
-    expect(await BarcodeScannerService.hasCamera(), isFalse);
+    expect(await camera().hasCamera(), isFalse);
   });
 }

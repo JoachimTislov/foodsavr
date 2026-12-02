@@ -50,8 +50,7 @@ class ReceiptScanView extends StatefulWidget {
 
 class _ReceiptScanViewState extends State<ReceiptScanView>
     with WidgetsBindingObserver {
-  late final CameraPermissionService _access =
-      CameraPermissionService.resolve();
+  late final CameraPermissionService _access = getIt<CameraPermissionService>();
   late final ReceiptPhotoReader _photoReader =
       widget.photoReader ?? ReceiptPhotoReader();
 
