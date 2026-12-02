@@ -296,6 +296,10 @@ class _ProductListViewState extends State<ProductListView> {
                 final card = _buildProductCard(product);
                 if (widget.showGlobalProducts) return card;
                 return StockActionGestures(
+                  actions: StockActions(
+                    getIt<ProductService>(),
+                    getIt<UserErrors>(),
+                  ),
                   product: product,
                   onChanged: () {
                     if (mounted) _reloadProductsAfterMutation();

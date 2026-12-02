@@ -59,8 +59,9 @@ class ProductRepository implements IProductRepository {
   Future<void> updateStock(
     String userId,
     Product product,
-    List<InventoryCommand> commands,
-  ) async {
+    List<InventoryCommand> commands, {
+    void Function()? onRejected,
+  }) async {
     await _syncStatus.queue(() {
       final batch = _firestore.batch();
       batch.update(_firestore.collection(_collectionName).doc(product.id), {
@@ -94,7 +95,7 @@ class ProductRepository implements IProductRepository {
         });
       }
       return batch.commit();
-    });
+    }, onRejected: onRejected);
   }
 
   @override
