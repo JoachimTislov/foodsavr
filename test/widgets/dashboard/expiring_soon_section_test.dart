@@ -6,13 +6,17 @@ import 'package:foodsavr/widgets/dashboard/expiring_soon_section.dart';
 
 import '../../support/localized_app.dart';
 
+void _noop() {}
+
 void main() {
   setUpAll(setUpLocalizedApp);
 
   testWidgets('an empty section renders nothing', (tester) async {
     await pumpLocalized(
       tester,
-      const Scaffold(body: ExpiringSoonSection(products: [])),
+      const Scaffold(
+        body: ExpiringSoonSection(products: [], onChanged: _noop),
+      ),
     );
 
     expect(find.text('Expiring Soon'), findsNothing);
@@ -28,6 +32,7 @@ void main() {
       tester,
       Scaffold(
         body: ExpiringSoonSection(
+          onChanged: _noop,
           products: [
             Product(
               id: 'milk',

@@ -1,3 +1,6 @@
+## 2026-12-02
+- Mark food as "Used" or "Thrown away" from a product, its card (swipe or long-press) or the dashboard, with undo.
+
 ## 2026-11-29
 - Fixed: when sign-in fails, you now see why and can try again, also for guest access.
 - Links to pages that do not exist now say so and take you home. Signed-out links to a page in the app open it after you sign in.

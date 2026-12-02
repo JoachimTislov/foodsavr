@@ -11,6 +11,7 @@ import '../models/product_model.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/expiry/add_expiry_sheet.dart';
 import '../widgets/product/product_details_card.dart';
+import '../widgets/product/stock_actions.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
 import '../services/product_service.dart';
@@ -26,7 +27,15 @@ class ProductDetailView extends WatchingStatefulWidget {
   /// calls this instead of popping once the product was deleted.
   final VoidCallback? onDeleted;
 
-  const ProductDetailView({super.key, required this.product, this.onDeleted});
+  /// Called after stock was used, thrown away or restored.
+  final VoidCallback? onChanged;
+
+  const ProductDetailView({
+    super.key,
+    required this.product,
+    this.onDeleted,
+    this.onChanged,
+  });
 
   @override
   State<ProductDetailView> createState() => _ProductDetailViewState();
@@ -96,6 +105,12 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     _loadInventories();
   }
 
+  VoidCallback get _stockChanged {
+    // Captured: an undo can arrive after this state was disposed.
+    final onChanged = widget.onChanged;
+    return () => onChanged?.call();
+  }
+
   Future<void> _addExpiry() async {
     final input = await AddExpirySheet.show(
       context,
@@ -131,12 +146,16 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    final stockChanged = _stockChanged;
+    final outOfStock = product.quantity == 0;
     // Get status from product model
     final status = product.statusWithin(
       watchPropertyValue((PreferencesController c) => c.expiringSoonDays),
     );
     final statusColor = status.getColor(colorScheme);
-    final statusMessage = status.getMessage();
+    final statusMessage = outOfStock
+        ? 'consumption.outOfStock'.tr()
+        : status.getMessage();
     final statusIcon = status.getIcon();
 
     return Scaffold(
@@ -241,6 +260,14 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                         ],
                       ),
                     ),
+                    StockActionButtons(
+                      product: product,
+                      onChanged: (updated) {
+                        if (mounted) setState(() => _currentProduct = updated);
+                        stockChanged();
+                      },
+                    ),
+                    const SizedBox(height: 8),
                     FilledButton.tonalIcon(
                       onPressed: _addExpiry,
                       icon: const Icon(Icons.event_available),

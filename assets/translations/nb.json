@@ -239,6 +239,16 @@
 		"tryAgain": "Prøv igjen",
 		"unknown": "Ukjent"
 	},
+	"consumption": {
+		"used": "Brukt",
+		"thrownAway": "Kastet",
+		"howMany": "Hvor mange?",
+		"usedMessage": "Brukte {quantity} × {name}",
+		"thrownAwayMessage": "Kastet {quantity} × {name}",
+		"undo": "Angre",
+		"outOfStock": "Tomt på lager",
+		"error": "Kunne ikke oppdatere beholdningen"
+	},
 	"dashboard": {
 		"actions": "Hurtighandlinger",
 		"createInventory": "Nytt lager",

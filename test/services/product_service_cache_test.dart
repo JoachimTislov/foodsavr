@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/interfaces/i_product_repository.dart';
+import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -18,6 +19,13 @@ class _MockIValidatorProduct extends Mock implements IValidator<Product> {}
 class _FakeProduct extends Fake implements Product {}
 
 class _GatedProductRepository implements IProductRepository {
+  @override
+  Future<void> updateStock(
+    String userId,
+    Product product,
+    List<InventoryCommand> commands,
+  ) => throw UnimplementedError();
+
   final List<Product> _products;
   final Completer<void> _gate;
   final deleteGate = Completer<void>();
@@ -60,6 +68,13 @@ class _GatedProductRepository implements IProductRepository {
 }
 
 class _CountingProductRepository implements IProductRepository {
+  @override
+  Future<void> updateStock(
+    String userId,
+    Product product,
+    List<InventoryCommand> commands,
+  ) => throw UnimplementedError();
+
   final List<Product> _products;
   int getProductsCalls = 0;
 

@@ -6,6 +6,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../constants/preferences_config.dart';
 import '../constants/product_categories.dart';
+import 'inventory_command.dart';
 
 part 'product_model.freezed.dart';
 part 'product_model.g.dart';
@@ -173,6 +174,49 @@ abstract class Product with _$Product {
           if (left[index] > 0) entry.copyWith(quantity: left[index]),
       ],
     );
+  }
+
+  /// Takes up to [quantity] units, soonest-expiring entries first and then the
+  /// non-expiring pool. Returns the remaining product and what came from where.
+  ({Product product, List<StockTake> takes}) takeStock(int quantity) {
+    var remaining = quantity;
+    final takes = <StockTake>[];
+    final left = [for (final entry in expiries) entry.quantity];
+    final soonestFirst = List.generate(expiries.length, (index) => index)
+      ..sort(
+        (a, b) =>
+            expiries[a].expirationDate.compareTo(expiries[b].expirationDate),
+      );
+    for (final index in soonestFirst) {
+      final taken = math.min(remaining, left[index]);
+      if (taken <= 0) continue;
+      left[index] -= taken;
+      remaining -= taken;
+      takes.add((
+        expirationDate: expiries[index].expirationDate,
+        quantity: taken,
+      ));
+    }
+    final undated = math.min(remaining, nonExpiringQuantity);
+    if (undated > 0) takes.add((expirationDate: null, quantity: undated));
+    return (
+      product: copyWith(
+        nonExpiringQuantity: nonExpiringQuantity - undated,
+        expiries: [
+          for (final (index, entry) in expiries.indexed)
+            if (left[index] > 0) entry.copyWith(quantity: left[index]),
+        ],
+      ),
+      takes: takes,
+    );
+  }
+
+  /// A copy with [take] put back where it came from.
+  Product returnStock(StockTake take) {
+    final date = take.expirationDate;
+    return date == null
+        ? adjustQuantity(take.quantity)
+        : withExpiry(date, quantity: take.quantity);
   }
 
   /// A copy with [quantity] more expiring on [date]. It joins the entry of the
