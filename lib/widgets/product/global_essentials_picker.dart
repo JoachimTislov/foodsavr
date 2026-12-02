@@ -41,7 +41,10 @@ class GlobalEssentialsPicker extends StatefulWidget {
     this.onToggle,
     this.onQuickAdd,
     this.showBarcodeBadge = true,
-  });
+  }) : assert(
+         products != null || productService != null,
+         'Pass the products or the service that loads them.',
+       );
 
   @override
   State<GlobalEssentialsPicker> createState() => _GlobalEssentialsPickerState();

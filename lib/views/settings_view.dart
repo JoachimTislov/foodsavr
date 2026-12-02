@@ -24,6 +24,7 @@ import '../widgets/settings/settings_section.dart';
 import '../widgets/settings/settings_tile.dart';
 import '../features/third_party_integration/oauth_controller.dart';
 import '../services/camera_preference_service.dart';
+import '../services/data_export_service.dart';
 
 class SettingsView extends StatefulWidget {
   const SettingsView({super.key});
@@ -100,7 +101,9 @@ class _SettingsViewState extends State<SettingsView> {
                     gap,
                     DataExportSection(
                       key: ValueKey(_authService.getUserId()),
+                      service: getIt<DataExportService>(),
                       authService: _authService,
+                      logger: getIt<Logger>(),
                     ),
                     gap,
                     AboutSection(
