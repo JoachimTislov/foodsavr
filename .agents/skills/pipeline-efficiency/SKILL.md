@@ -73,8 +73,9 @@ Under `develop`'s linear-history and strict up-to-date ruleset, eager rebases mu
 4. **Order low-blast-radius PRs first**: among independent ready PRs, land docs/agent/script PRs before app PRs so `already_tested.sh` skips re-running Dart and Validation on subsequent app PRs when nothing in their scope changed.
 5. **Opt in once, when finalized**: adding `merge/auto` at creation or mid-review causes open-then-label cancellation races.
 6. **Stack only on true diff dependencies**: cap stack depth at 1; independent work targets `develop`.
+7. **Small commits, few integrations**: every integration into `develop` is serial (rebase, CI, merge), so the number of PRs, not their size, sets the queue's speed. Keep each task one small, self-contained commit, and carry related tasks as several commits of one **integration unit** (one branch, one PR, rebase-merged so each commit stays on `develop`). A unit's tasks share one area, one door, and one review tier; its diff stays within one review context (no `diff-truncated`), and one failing task is dropped from the unit rather than holding it. Unrelated or risky work stays its own unit.
 
-Done when each PR runs at most one CI pass per real code change and one rebase at merge time.
+Done when each PR runs at most one CI pass per real code change and one rebase at merge time, and no two open PRs could have been one integration unit.
 
 ## 5. Audit recent integrations
 

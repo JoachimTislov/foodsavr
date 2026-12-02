@@ -17,6 +17,9 @@ You state the input and the outcome you want; the agent picks the path from `AGE
 | feedback (yours, users', logs, metrics) | `feedback` | issues, PRs, research, triage, discovery |
 | an issue to build | `implement` | a PR |
 | a PR to land | `pr-merge` | merged, or a named blocker |
+| the queue to run, all of it or one label (`area/ui`) | `integration-flow [label]` | PRs merged, every issue given a verdict, a batch implemented, the `Integration flow` tracker updated |
+| open PRs to sort out | `pr-integrate [label]` | a map of each PR's owner session, blockers, and next actor |
+| the next batch to plan | `queue-planner [label]` | a `queue:batch` issue with lanes and integration order |
 | an idea to sharpen | `/grilling`, then `spec` | a decision in `specs/` |
 | a bug | `diagnosing-bugs` | a fix with a regression test |
 | a disagreement | `conflict` or `decision` | agreed terms, or one question to you |

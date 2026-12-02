@@ -38,6 +38,8 @@ One PR is in flight at a time, so each merged head is exactly what CI tested. Ch
 
 Amendment (2026-11-28): the hook runs only fast, change-scoped checks, and the review attestation requirement is lifted by `SELF_MANAGED_MERGE=true` ([ADR 0008](0008-reproducible-fork-safe-setup-and-iac.md#amendment--november-28-2026-self-managed-merge-and-ci-tiers)).
 
+Amendment (2026-12-02, explicit owner intent: "a task should be done in a small change, but a lot of small changes into one linear branch slows integration speed overall"): integration is optimized for few integrations into `develop`, not few lines per PR. A task stays one small commit; related tasks travel as commits of one PR (an integration unit) and are rebase-merged, so `develop` keeps per-task history at one serial gate cycle per unit. Rules: `pipeline-efficiency` skill, rule 7.
+
 ### Amends ADR 0003
 
 Merges of opted-in PRs by the merge gate are autonomous. Other default-branch writes keep ADR 0003's boundary.
