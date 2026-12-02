@@ -122,7 +122,7 @@ class DashboardView extends WatchingWidget {
                 createFlow: getIt<CollectionCreateFlow>(),
                 quickImport: getIt<QuickImportShopping>(),
                 camera: getIt<CameraCapability>(),
-                integrations: getIt.isRegistered<OAuthController>()
+                newIntegrations: () => getIt.isRegistered<OAuthController>()
                     ? getIt<OAuthController>()
                     : null,
                 logger: getIt<Logger>(),
