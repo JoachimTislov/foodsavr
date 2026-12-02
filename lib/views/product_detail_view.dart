@@ -260,14 +260,23 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                         ],
                       ),
                     ),
-                    StockActionButtons(
-                      product: product,
-                      onChanged: (updated) {
-                        if (mounted) setState(() => _currentProduct = updated);
-                        stockChanged();
-                      },
-                    ),
-                    const SizedBox(height: 8),
+                    // Catalog products hold no stock of the user's.
+                    if (!product.isGlobal) ...[
+                      StockActionButtons(
+                        actions: StockActions(
+                          _productService,
+                          getIt<UserErrors>(),
+                        ),
+                        product: product,
+                        onChanged: (updated) {
+                          if (mounted) {
+                            setState(() => _currentProduct = updated);
+                          }
+                          stockChanged();
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     FilledButton.tonalIcon(
                       onPressed: _addExpiry,
                       icon: const Icon(Icons.event_available),

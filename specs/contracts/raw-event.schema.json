@@ -49,6 +49,8 @@
         "reason": { "type": ["string", "null"], "default": null, "description": "Free text; discarded only" },
         "dismissesEventId": { "type": "string", "description": "Raw event id of the undone command; dismissed only" }
       },
+      "if": { "properties": { "type": { "const": "dismissed" } } },
+      "then": { "required": ["dismissesEventId"] },
       "additionalProperties": false
     }
   },

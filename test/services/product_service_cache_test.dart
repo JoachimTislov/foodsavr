@@ -23,8 +23,9 @@ class _GatedProductRepository implements IProductRepository {
   Future<void> updateStock(
     String userId,
     Product product,
-    List<InventoryCommand> commands,
-  ) => throw UnimplementedError();
+    List<InventoryCommand> commands, {
+    void Function()? onRejected,
+  }) => throw UnimplementedError();
 
   final List<Product> _products;
   final Completer<void> _gate;
@@ -72,8 +73,9 @@ class _CountingProductRepository implements IProductRepository {
   Future<void> updateStock(
     String userId,
     Product product,
-    List<InventoryCommand> commands,
-  ) => throw UnimplementedError();
+    List<InventoryCommand> commands, {
+    void Function()? onRejected,
+  }) => throw UnimplementedError();
 
   final List<Product> _products;
   int getProductsCalls = 0;

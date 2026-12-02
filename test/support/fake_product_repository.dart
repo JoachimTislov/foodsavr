@@ -50,8 +50,9 @@ class FakeProductRepository implements IProductRepository {
   Future<void> updateStock(
     String userId,
     Product product,
-    List<InventoryCommand> written,
-  ) async {
+    List<InventoryCommand> written, {
+    void Function()? onRejected,
+  }) async {
     await update(product);
     commands.addAll(written);
   }

@@ -91,7 +91,11 @@ void registerFirestoreCrudTests() {
       }
       await firestore.waitForPendingWrites();
 
-      expect(await emulatorDocumentExists(eventPath), isTrue);
+      final event = (await firestore.doc(eventPath).get()).data()!;
+      expect(event['source'], 'userCommand');
+      expect(event['payload'], containsPair('type', 'consumed'));
+      expect(event['payload'], containsPair('productId', productId));
+      expect(event['payload'], containsPair('quantity', 1));
       expect((await repository.get(productId))!.quantity, 1);
       await deleteEmulatorFixture(eventPath);
     });

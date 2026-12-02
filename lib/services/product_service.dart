@@ -545,7 +545,30 @@ class ProductService {
     String productId, {
     required InventoryCommandType type,
     int quantity = 1,
-  }) async {
+  }) => _serialized(() => _takeStock(productId, type, quantity));
+
+  Future<void>? _stockQueue;
+
+  /// Runs stock changes one at a time, so a second swipe cannot read the stock
+  /// the first one is still writing.
+  Future<T> _serialized<T>(Future<T> Function() change) {
+    final pending = _stockQueue;
+    final result = pending == null ? change() : pending.then((_) => change());
+    late final Future<void> settled;
+    settled = result.then<void>((_) {}, onError: (Object _) {}).whenComplete(
+      () {
+        if (identical(_stockQueue, settled)) _stockQueue = null;
+      },
+    );
+    _stockQueue = settled;
+    return result;
+  }
+
+  Future<StockCommandResult> _takeStock(
+    String productId,
+    InventoryCommandType type,
+    int quantity,
+  ) async {
     assert(type != InventoryCommandType.dismissed);
     final stored = await _productRepository.get(productId);
     if (stored == null) throw StateError('Product not found: $productId');
@@ -562,7 +585,10 @@ class ProductService {
 
   /// Puts the units of [result] back and records compensating events; the
   /// inbox is create-only, so the original events stay.
-  Future<Product> undoStockCommand(StockCommandResult result) async {
+  Future<Product> undoStockCommand(StockCommandResult result) =>
+      _serialized(() => _undoStockCommand(result));
+
+  Future<Product> _undoStockCommand(StockCommandResult result) async {
     var product = await _productRepository.get(result.product.id);
     if (product == null) {
       throw StateError('Product not found: ${result.product.id}');
@@ -622,7 +648,13 @@ class ProductService {
   ) async {
     _validateOrThrow(product);
     try {
-      await _productRepository.updateStock(userId, product, commands);
+      await _productRepository.updateStock(
+        userId,
+        product,
+        commands,
+        // A later rejection rolls the write back; drop the cached stock.
+        onRejected: _invalidateCache,
+      );
       _invalidateCache();
     } catch (e) {
       _logger.e('Error updating stock: ${e.runtimeType}');

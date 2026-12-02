@@ -6,12 +6,16 @@ import 'package:flutter/semantics.dart';
 
 import '../../models/inventory_command.dart';
 import '../../models/product_model.dart';
-import '../../service_locator.dart';
 import '../../services/product_service.dart';
 import '../../utils/user_error.dart';
 import '../common/adaptive_sheet.dart';
 
 const _undoDuration = Duration(seconds: 6);
+
+const _actions = [
+  InventoryCommandType.consumed,
+  InventoryCommandType.discarded,
+];
 
 String _label(InventoryCommandType type) =>
     type == InventoryCommandType.consumed
@@ -30,79 +34,88 @@ IconData _icon(InventoryCommandType type) =>
     ? Icons.restaurant
     : Icons.delete_sweep_outlined;
 
-/// Records a used or thrown-away action on [product], asking how many when it
-/// has more than one unit, and offers Undo. [onChanged] receives the product
-/// after the action and again after an undo; it may run after the caller was
-/// disposed.
-Future<void> performStockAction(
-  BuildContext context,
-  Product product,
-  InventoryCommandType type, {
-  void Function(Product product)? onChanged,
-}) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final service = getIt<ProductService>();
-  var quantity = 1;
-  if (product.quantity > 1) {
-    final picked = await AdaptiveSheet.show<int>(
-      context,
-      builder: (_) => _QuantityPicker(type: type, max: product.quantity),
-    );
-    if (picked == null) return;
-    quantity = picked;
-  }
+/// Runs the used and thrown-away actions with their quantity picker and Undo.
+class StockActions {
+  final ProductService _service;
+  final UserErrors _errors;
 
-  void showError(Object error, StackTrace stack) {
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          getIt<UserErrors>().message(error, 'consumption.error'.tr(), stack),
-        ),
-      ),
-    );
-  }
+  const StockActions(this._service, this._errors);
 
-  Future<void> undo(StockCommandResult result) async {
-    try {
-      onChanged?.call(await service.undoStockCommand(result));
-    } catch (e, stack) {
-      showError(e, stack);
+  /// Records a used or thrown-away action on [product], asking how many when it
+  /// has more than one unit, and offers Undo. [onChanged] receives the product
+  /// after the action and again after an undo; it may run after the caller was
+  /// disposed.
+  Future<void> perform(
+    BuildContext context,
+    Product product,
+    InventoryCommandType type, {
+    void Function(Product product)? onChanged,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var quantity = 1;
+    if (product.quantity > 1) {
+      final picked = await AdaptiveSheet.show<int>(
+        context,
+        builder: (_) => _QuantityPicker(type: type, max: product.quantity),
+      );
+      if (picked == null) return;
+      quantity = picked;
     }
-  }
 
-  try {
-    final result = await service.takeStock(
-      product.id,
-      type: type,
-      quantity: quantity,
-    );
-    final taken = result.commands.fold(0, (sum, c) => sum + c.quantity);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    void showError(Object error, StackTrace stack) {
+      messenger.showSnackBar(
         SnackBar(
-          duration: _undoDuration,
-          persist: false,
-          content: Text(_message(type, product.name, taken)),
-          action: SnackBarAction(
-            label: 'consumption.undo'.tr(),
-            onPressed: () => unawaited(undo(result)),
+          content: Text(
+            _errors.message(error, 'consumption.error'.tr(), stack),
           ),
         ),
       );
-    onChanged?.call(result.product);
-  } catch (e, stack) {
-    showError(e, stack);
+    }
+
+    Future<void> undo(StockCommandResult result) async {
+      try {
+        onChanged?.call(await _service.undoStockCommand(result));
+      } catch (e, stack) {
+        showError(e, stack);
+      }
+    }
+
+    try {
+      final result = await _service.takeStock(
+        product.id,
+        type: type,
+        quantity: quantity,
+      );
+      final taken = result.commands.fold(0, (sum, c) => sum + c.quantity);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: _undoDuration,
+            persist: false,
+            content: Text(_message(type, product.name, taken)),
+            action: SnackBarAction(
+              label: 'consumption.undo'.tr(),
+              onPressed: () => unawaited(undo(result)),
+            ),
+          ),
+        );
+      onChanged?.call(result.product);
+    } catch (e, stack) {
+      showError(e, stack);
+    }
   }
 }
 
 /// The two actions as buttons; disabled while out of stock.
 class StockActionButtons extends StatefulWidget {
+  final StockActions actions;
   final Product product;
   final void Function(Product product) onChanged;
 
   const StockActionButtons({
     super.key,
+    required this.actions,
     required this.product,
     required this.onChanged,
   });
@@ -116,7 +129,7 @@ class _StockActionButtonsState extends State<StockActionButtons> {
 
   Future<void> _perform(InventoryCommandType type) async {
     setState(() => _busy = true);
-    await performStockAction(
+    await widget.actions.perform(
       context,
       widget.product,
       type,
@@ -132,10 +145,7 @@ class _StockActionButtonsState extends State<StockActionButtons> {
       spacing: 12,
       runSpacing: 8,
       children: [
-        for (final type in [
-          InventoryCommandType.consumed,
-          InventoryCommandType.discarded,
-        ])
+        for (final type in _actions)
           FilledButton.tonalIcon(
             onPressed: enabled ? () => _perform(type) : null,
             icon: Icon(_icon(type)),
@@ -150,19 +160,21 @@ class _StockActionButtonsState extends State<StockActionButtons> {
 /// right for used, left for thrown away, or long-press (secondary click) for a
 /// menu.
 class StockActionGestures extends StatelessWidget {
+  final StockActions actions;
   final Product product;
   final VoidCallback onChanged;
   final Widget child;
 
   const StockActionGestures({
     super.key,
+    required this.actions,
     required this.product,
     required this.onChanged,
     required this.child,
   });
 
   Future<void> _perform(BuildContext context, InventoryCommandType type) =>
-      performStockAction(context, product, type, onChanged: (_) => onChanged());
+      actions.perform(context, product, type, onChanged: (_) => onChanged());
 
   Future<void> _showMenu(BuildContext context, Offset position) async {
     final overlay =
@@ -174,10 +186,7 @@ class StockActionGestures extends StatelessWidget {
         Offset.zero & overlay.size,
       ),
       items: [
-        for (final type in [
-          InventoryCommandType.consumed,
-          InventoryCommandType.discarded,
-        ])
+        for (final type in _actions)
           PopupMenuItem(
             value: type,
             child: Row(
@@ -216,10 +225,7 @@ class StockActionGestures extends StatelessWidget {
     if (product.quantity <= 0 || product.isGlobal) return child;
     return Semantics(
       customSemanticsActions: {
-        for (final type in [
-          InventoryCommandType.consumed,
-          InventoryCommandType.discarded,
-        ])
+        for (final type in _actions)
           CustomSemanticsAction(label: _label(type)): () =>
               unawaited(_perform(context, type)),
       },

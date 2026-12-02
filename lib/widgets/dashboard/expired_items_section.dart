@@ -12,12 +12,15 @@ import 'expiring_item_card.dart';
 class ExpiredItemsSection extends StatelessWidget {
   final List<Product> products;
 
+  final StockActions stockActions;
+
   /// Called after stock was used, thrown away or restored.
   final VoidCallback onChanged;
 
   const ExpiredItemsSection({
     super.key,
     required this.products,
+    required this.stockActions,
     required this.onChanged,
   });
 
@@ -73,6 +76,7 @@ class ExpiredItemsSection extends StatelessWidget {
         for (int i = 0; i < products.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
           StockActionGestures(
+            actions: stockActions,
             product: products[i],
             onChanged: onChanged,
             child: ExpiringItemCard(
@@ -81,7 +85,10 @@ class ExpiredItemsSection extends StatelessWidget {
               onTap: () => PageTrail.push<void>(
                 context,
                 label: products[i].name,
-                builder: (_) => ProductDetailView(product: products[i]),
+                builder: (_) => ProductDetailView(
+                  product: products[i],
+                  onChanged: onChanged,
+                ),
               ),
             ),
           ),

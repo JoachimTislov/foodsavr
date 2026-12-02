@@ -1,3 +1,7 @@
+import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/utils/user_error.dart';
+import 'package:foodsavr/widgets/product/stock_actions.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -8,14 +12,24 @@ import '../../support/localized_app.dart';
 
 void _noop() {}
 
+class _Service extends Mock implements ProductService {}
+
+class _Errors extends Mock implements UserErrors {}
+
+final _actions = StockActions(_Service(), _Errors());
+
 void main() {
   setUpAll(setUpLocalizedApp);
 
   testWidgets('an empty section renders nothing', (tester) async {
     await pumpLocalized(
       tester,
-      const Scaffold(
-        body: ExpiringSoonSection(products: [], onChanged: _noop),
+      Scaffold(
+        body: ExpiringSoonSection(
+          products: [],
+          onChanged: _noop,
+          stockActions: _actions,
+        ),
       ),
     );
 
@@ -33,6 +47,7 @@ void main() {
       Scaffold(
         body: ExpiringSoonSection(
           onChanged: _noop,
+          stockActions: _actions,
           products: [
             Product(
               id: 'milk',

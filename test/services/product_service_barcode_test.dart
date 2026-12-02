@@ -30,8 +30,9 @@ class _FakeProductRepository implements IProductRepository {
   Future<void> updateStock(
     String userId,
     Product product,
-    List<InventoryCommand> commands,
-  ) => throw UnimplementedError();
+    List<InventoryCommand> commands, {
+    void Function()? onRejected,
+  }) => throw UnimplementedError();
 
   final List<Product> _products;
   Product? updatedProduct;
