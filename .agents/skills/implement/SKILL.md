@@ -16,11 +16,15 @@ Pick the mode from the work:
 
 ## One ticket
 
-1. Run `align` against the issue; work in a worktree branch.
+The path from issue to merged PR; each step names the skill that owns it.
+
+1. Register the session with `--issue <n>` (`AGENTS.md`, Sessions); create the worktree with `make worktree name=<n>`; run `align` against the issue.
 2. Load `flutter-standards` for Dart work. Build with `tdd` at the seams the ticket names; when it names none, pick the highest existing seam and state it.
 3. Run single test files while working and `make check` at the end; add user-facing strings with `localization`.
 4. Review with `pr-quality` against the branch base; fix its findings.
-5. Commit with `commit`; open the PR with `pr` when the tracker closes work through PRs.
+5. Commit with `commit`, including its event-file step; open the PR with `pr` against `develop`.
+6. Link the PR per the host's rules and log it; commit and push that event file too, so the tree stays clean.
+7. Finish with `pr-merge`: resolve review, get CI green, add `merge/auto`; the merge gate rebases and merges.
 
 ## Spec with tickets
 
