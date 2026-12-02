@@ -34,8 +34,9 @@ class DashboardEntryPoints extends StatefulWidget {
   final QuickImportShopping quickImport;
   final CameraCapability camera;
 
-  /// Null where integrations are unavailable.
-  final OAuthController? integrations;
+  /// Creates the integrations controller once for this state; returns null
+  /// where integrations are unavailable.
+  final OAuthController? Function() newIntegrations;
   final Logger logger;
 
   const DashboardEntryPoints({
@@ -44,7 +45,7 @@ class DashboardEntryPoints extends StatefulWidget {
     required this.createFlow,
     required this.quickImport,
     required this.camera,
-    required this.integrations,
+    required this.newIntegrations,
     required this.logger,
     required this.onChanged,
     this.hidden = const {},
@@ -56,6 +57,8 @@ class DashboardEntryPoints extends StatefulWidget {
 }
 
 class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
+  late final OAuthController? _integrations = widget.newIntegrations();
+
   /// Null while the camera is still being detected.
   bool? _hasCamera;
 
@@ -79,7 +82,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
 
   Future<void> _loadIntegrations() async {
     try {
-      await widget.integrations?.loadConnections();
+      await _integrations?.loadConnections();
     } catch (e) {
       // The entry point stays hidden; Settings reports connection problems.
       widget.logger.w('Could not load the integrations: $e');
@@ -106,7 +109,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
     return RefreshOnReturn(
       onReturn: _detectAvailability,
       child: ListenableBuilder(
-        listenable: widget.integrations ?? const AlwaysStoppedAnimation(0),
+        listenable: _integrations ?? const AlwaysStoppedAnimation(0),
         builder: (context, _) {
           return Wrap(
             spacing: Material3Config.spacing12,
@@ -171,7 +174,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   label: 'dashboard.transfer'.tr(),
                   onTap: () => context.go('/dashboard/transfer'),
                 ),
-              if (widget.integrations?.connections.isNotEmpty ?? false)
+              if (_integrations?.connections.isNotEmpty ?? false)
                 DashboardActionButton(
                   icon: Icons.hub_outlined,
                   label: 'dashboard.integrations'.tr(),
