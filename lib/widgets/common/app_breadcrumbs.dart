@@ -223,7 +223,7 @@ class _BreadcrumbBar extends StatelessWidget {
               container: true,
               child: Container(
                 width: double.infinity,
-                constraints: const BoxConstraints(minHeight: 40),
+                constraints: const BoxConstraints(minHeight: AppSizes.control),
                 padding: EdgeInsets.symmetric(
                   horizontal: horizontalPadding,
                   vertical: Material3Config.spacing6,

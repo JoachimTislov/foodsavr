@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../constants/collection_config.dart';
 import '../../constants/material3_config.dart';
 import '../../models/collection_model.dart';
+import '../../utils/app_theme.dart';
 
 class CollectionCard extends StatelessWidget {
   final Collection collection;
@@ -41,8 +42,8 @@ class CollectionCard extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: AppSizes.iconBox,
+                height: AppSizes.iconBox,
                 decoration: BoxDecoration(
                   color: CollectionConfig.getColor(
                     collection.type,

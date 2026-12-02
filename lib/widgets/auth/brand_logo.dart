@@ -13,8 +13,8 @@ class BrandLogo extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 44,
-          height: 44,
+          width: AppSizes.iconBox,
+          height: AppSizes.iconBox,
           decoration: BoxDecoration(
             color: AppTheme.brandColor,
             borderRadius: BorderRadius.circular(12),

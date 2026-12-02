@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../utils/app_theme.dart';
+
 /// One choice of a [SegmentedPill]: visible as [label] or [icon], and named
 /// [semanticLabel] for assistive technology and tooltips.
 typedef PillSegment<T> = ({
@@ -12,7 +14,7 @@ typedef PillSegment<T> = ({
 /// A compact single-choice toggle shaped as a pill.
 class SegmentedPill<T> extends StatelessWidget {
   /// Smallest tap target on either axis.
-  static const double _minTarget = 48;
+  static const double _minTarget = kMinInteractiveDimension;
 
   final List<PillSegment<T>> segments;
   final T selected;
@@ -62,8 +64,8 @@ class SegmentedPill<T> extends StatelessWidget {
                       heightFactor: 1,
                       child: Container(
                         constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
+                          minWidth: AppSizes.control,
+                          minHeight: AppSizes.control,
                         ),
                         margin: const EdgeInsets.all(4),
                         padding: const EdgeInsets.symmetric(horizontal: 8),

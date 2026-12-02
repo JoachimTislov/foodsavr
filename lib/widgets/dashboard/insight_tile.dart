@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
+import '../../utils/app_theme.dart';
 
 /// One compact dashboard statistic. With a [value] it reads as a figure; with
 /// an [actionLabel] instead, it offers the action that would produce the data.
 /// A null [onTap] renders the tile inert; [note] then says why.
 class InsightTile extends StatelessWidget {
   /// The narrowest column the tiles are laid out in.
-  static const double minWidth = 140;
+  static const double minWidth = AppSizes.tileMinWidth;
 
   final IconData icon;
   final String label;

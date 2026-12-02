@@ -99,6 +99,17 @@ Settings are a fixed-width, centered column; exports and connections live in it.
 - As a user, I want blue links without button highlight or hover, so that navigation reads as text, darker and calmer.
 - As a user, I want notifications dismissible and self-hiding, so that fulfilled prompts like "Install app" never linger.
 
+## UI guidelines
+
+Every view follows these rules (#599).
+
+- **Fixed sizes.** Cards, boxes and panels take their fixed dimensions from the size tokens `AppSizes` in `lib/utils/app_theme.dart`.
+- **No stranded content.** No row holds only one thing alone on the right or in the middle.
+- **Card alignment.** Card content aligns the same way everywhere, including with long Norwegian strings and in both light and dark themes.
+- **Consistent actions.** The same operation looks, groups and sits in the same place everywhere, and each screen has one obvious primary action.
+- **Empty input.** A submit or add affordance, such as the plus icon in an inline input, is disabled or hidden while the input is empty. Inline fields get this from the shared `InlineSubmitField`.
+- **Fewer boxes.** A widget earns its place only by showing something actionable or non-trivial.
+
 ## Test data and web configuration
 
 - As a developer, I want the test environment seeded with global products that have valid barcodes, so that scan and search flows are verifiable.

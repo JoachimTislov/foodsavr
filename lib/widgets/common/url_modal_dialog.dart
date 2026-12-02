@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../constants/material3_config.dart';
+import '../../utils/app_theme.dart';
 
 /// A GoRouter [Page] that presents its [child] inside a translucent
 /// [DialogRoute].
@@ -75,7 +76,7 @@ class UrlModalLink {
 /// Small centered modal frame backed by a URL route. The header's close icon
 /// is its only close control.
 ///
-/// Sized to match lightweight form modals (~460px max width, 16px corners)
+/// Sized to match lightweight form modals ([AppSizes.dialogWidth] max width, 16px corners)
 /// rather than a full-width stretched page.
 class UrlModalDialog extends StatelessWidget {
   const UrlModalDialog({
@@ -89,8 +90,8 @@ class UrlModalDialog extends StatelessWidget {
     this.onClose,
   });
 
-  static const double maxWidth = 460;
-  static const double maxHeight = 640;
+  static const double maxWidth = AppSizes.dialogWidth;
+  static const double maxHeight = AppSizes.dialogMaxHeight;
   static const double borderRadius = Material3Config.radiusLarge;
 
   final String title;

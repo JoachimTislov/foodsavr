@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
+import '../../utils/app_theme.dart';
 
 class BarcodeScannerOverlay extends StatelessWidget {
   const BarcodeScannerOverlay({super.key});
@@ -24,8 +25,8 @@ class _BarcodeScannerOverlayPainter extends CustomPainter {
   final Color borderColor;
 
   static const _overlayColor = Color(0xAA000000);
-  static const _holeWidth = 280.0;
-  static const _holeHeight = 180.0;
+  static const _holeWidth = AppSizes.scanHoleWidth;
+  static const _holeHeight = AppSizes.scanHoleHeight;
 
   @override
   void paint(Canvas canvas, Size size) {

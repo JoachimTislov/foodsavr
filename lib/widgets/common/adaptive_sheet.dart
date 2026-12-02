@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/adaptive_layout.dart';
 import '../../constants/material3_config.dart';
+import '../../utils/app_theme.dart';
 
 /// Presents one body widget as a modal bottom sheet on Compact windows and as
 /// a centered dialog on Medium and Expanded windows.
@@ -13,7 +14,7 @@ class AdaptiveSheet {
   const AdaptiveSheet._();
 
   /// Dialog width on Medium and Expanded windows.
-  static const double dialogWidth = 560;
+  static const double dialogWidth = AppSizes.panelWidth;
 
   /// Padding around the body in both presentations.
   static const double padding = 24;

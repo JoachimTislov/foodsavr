@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
+import '../../utils/app_theme.dart';
 
 /// An actionable empty state: explains what is missing and offers the ways to
 /// start. Sizes to its content up to [maxWidth] and wraps its actions, so it
 /// fits compact and wide windows and works inside scroll views.
 class KickstartCard extends StatelessWidget {
-  static const double maxWidth = 560;
+  static const double maxWidth = AppSizes.panelWidth;
 
   final IconData icon;
   final String title;

@@ -6,6 +6,7 @@ import '../../interfaces/i_auth_service.dart';
 import '../../services/open_food_facts_client.dart';
 import '../../services/product_service.dart';
 import '../../utils/barcode_validator.dart';
+import '../common/inline_submit_field.dart';
 import 'barcode_feedback.dart';
 
 /// Looks products up by barcode or by name, as many times as the user wants,
@@ -197,25 +198,22 @@ class _ProductLookupPanelState extends State<ProductLookupPanel>
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
+        InlineSubmitField(
           controller: _controller,
           focusNode: widget.focusNode,
           textInputAction: TextInputAction.search,
           autocorrect: false,
+          icon: Icons.arrow_forward,
+          tooltip: 'product.lookup.search'.tr(),
+          showButton: actionLabel == null,
+          canSubmit: (_) => _canLookUp,
+          onSubmit: _lookUp,
+          onChanged: _onChanged,
           decoration: InputDecoration(
             labelText: 'product.lookup.field'.tr(),
             prefixIcon: const Icon(Icons.search),
             border: const OutlineInputBorder(),
-            suffixIcon: actionLabel != null
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.arrow_forward),
-                    tooltip: 'product.lookup.search'.tr(),
-                    onPressed: _canLookUp ? _lookUp : null,
-                  ),
           ),
-          onChanged: _onChanged,
-          onSubmitted: (_) => _lookUp(),
         ),
         if (barcode != null) ...[
           const SizedBox(height: Material3Config.spacing8),

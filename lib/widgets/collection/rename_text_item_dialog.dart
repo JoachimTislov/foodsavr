@@ -30,7 +30,10 @@ class _RenameTextItemDialogState extends State<RenameTextItemDialog> {
     super.dispose();
   }
 
-  void _save() => Navigator.pop(context, _controller.text);
+  void _save() {
+    if (_controller.text.trim().isEmpty) return;
+    Navigator.pop(context, _controller.text);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +50,13 @@ class _RenameTextItemDialogState extends State<RenameTextItemDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text('common.cancel'.tr()),
         ),
-        FilledButton(onPressed: _save, child: Text('common.save'.tr())),
+        ValueListenableBuilder(
+          valueListenable: _controller,
+          builder: (context, value, _) => FilledButton(
+            onPressed: value.text.trim().isEmpty ? null : _save,
+            child: Text('common.save'.tr()),
+          ),
+        ),
       ],
     );
   }

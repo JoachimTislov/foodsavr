@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
+import '../../utils/app_theme.dart';
 
 /// One value proposition on the landing page.
 class LandingFeature extends StatelessWidget {
@@ -28,8 +29,8 @@ class LandingFeature extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 48,
-              height: 48,
+              width: AppSizes.iconBox,
+              height: AppSizes.iconBox,
               decoration: BoxDecoration(
                 color: colorScheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(

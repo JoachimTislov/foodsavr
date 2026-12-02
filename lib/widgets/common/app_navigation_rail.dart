@@ -27,8 +27,8 @@ class AppNavigationRailItem {
 /// Unlike [NavigationRail], each destination is exposed to assistive
 /// technology as a tab, matching the bottom [NavigationBar] on compact windows.
 class AppNavigationRail extends StatelessWidget {
-  static const double collapsedWidth = 80;
-  static const double extendedWidth = 256;
+  static const double collapsedWidth = AppSizes.railWidth;
+  static const double extendedWidth = AppSizes.railExtendedWidth;
 
   final List<AppNavigationRailItem> items;
   final List<AppNavigationRailItem> footerItems;
@@ -222,7 +222,7 @@ class _RailDestinationState extends State<_RailDestination> {
 
     final content = widget.extended
         ? Container(
-            height: 52,
+            height: AppSizes.controlLarge,
             padding: const EdgeInsets.symmetric(
               horizontal: Material3Config.spacing16,
             ),
@@ -245,7 +245,7 @@ class _RailDestinationState extends State<_RailDestination> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 56,
+                width: AppSizes.controlLarge,
                 height: 32,
                 alignment: Alignment.center,
                 decoration: _indicator(colors, focusColor, collapsedRadius),
