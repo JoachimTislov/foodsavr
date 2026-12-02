@@ -313,18 +313,18 @@ void main() {
       members = [];
       stocked.add('milk');
     });
-    when(() => collections.addProductToCollection('inv-1', any())).thenAnswer((
-      invocation,
-    ) async {
-      stocked.add(invocation.positionalArguments[1] as String);
-    });
     when(
-      () => collections.removeTextItem(
+      () => collections.stockTextItem(
         'shop-1',
         'text_1',
+        'inv-1',
+        any(),
         onRejected: any(named: 'onRejected'),
       ),
-    ).thenAnswer((_) async => textItems = {});
+    ).thenAnswer((invocation) async {
+      textItems = {};
+      stocked.add(invocation.positionalArguments[3] as String);
+    });
     await pumpList(tester);
     expect(find.text('Done shopping'), findsNothing);
 
@@ -335,6 +335,12 @@ void main() {
     expect(find.byType(Checkbox), findsNWidgets(2));
     expect(await history.loadChecked('shop-1'), {'milk', 'text_1'});
     expect(stocked, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await pumpList(tester);
+    expect(
+      tester.widgetList<Checkbox>(find.byType(Checkbox)).map((b) => b.value),
+      [true, true],
+    );
 
     await tester.tap(find.text('Done shopping'));
     await tester.pumpAndSettle();
@@ -346,6 +352,59 @@ void main() {
       expect(product.nonExpiringQuantity, 0);
     }
     expect(await history.loadChecked('shop-1'), isEmpty);
+  });
+
+  testWidgets('Done moves only checked items and keeps a failed one', (
+    tester,
+  ) async {
+    preferences.moveBoughtImmediately = false;
+    repository.products.add(milk.copyWith(id: 'eggs', name: 'Eggs'));
+    repository.products.add(milk.copyWith(id: 'tea', name: 'Tea'));
+    members = ['milk', 'eggs', 'tea'];
+    when(
+      () => collections.moveProduct(
+        'shop-1',
+        'inv-1',
+        any(),
+        onRejected: any(named: 'onRejected'),
+      ),
+    ).thenAnswer((invocation) async {
+      final id = invocation.positionalArguments[2] as String;
+      if (id == 'milk') throw StateError('rejected');
+      members = [...members]..remove(id);
+    });
+    await pumpList(tester);
+
+    await tester.tap(find.byType(Checkbox).at(0));
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done shopping'));
+    await tester.pumpAndSettle();
+
+    expect(members, ['milk', 'tea']);
+    expect(await history.loadChecked('shop-1'), {'milk'});
+    expect(await history.load(userId), hasLength(1));
+    expect(find.textContaining('Could not move the item'), findsOneWidget);
+  });
+
+  testWidgets('unticking never moves an item', (tester) async {
+    await history.saveChecked('shop-1', {'milk'});
+    await pumpList(tester);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    expect(members, ['milk']);
+    expect(await history.loadChecked('shop-1'), isEmpty);
+  });
+
+  testWidgets('the switch changes when items move', (tester) async {
+    await pumpList(tester);
+
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    expect(preferences.moveBoughtImmediately, isFalse);
   });
 
   testWidgets('without an inventory the items stay on the list', (
@@ -366,12 +425,15 @@ void main() {
     when(
       () => collections.addProductToCollection('shop-1', 'milk'),
     ).thenAnswer((_) async => members = ['milk']);
+    await history.saveChecked('shop-1', {'milk'});
     await pumpList(tester);
 
     await tester.drag(find.byType(ShoppingListItemCard), const Offset(-700, 0));
     await tester.pumpAndSettle();
     expect(find.byType(Checkbox), findsNothing);
     expect(await history.load(userId), isEmpty);
+
+    expect(await history.loadChecked('shop-1'), isEmpty);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
@@ -524,6 +586,15 @@ void main() {
     when(
       () => collections.addProductToCollection('inv-1', any()),
     ).thenAnswer((_) async {});
+    when(
+      () => collections.stockTextItem(
+        'shop-1',
+        'text_1',
+        'inv-1',
+        any(),
+        onRejected: any(named: 'onRejected'),
+      ),
+    ).thenAnswer((_) async => textItems = {});
     when(
       () => collections.addTextItems('shop-1', any()),
     ).thenAnswer((_) async {});

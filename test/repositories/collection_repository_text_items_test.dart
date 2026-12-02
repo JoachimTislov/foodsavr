@@ -18,8 +18,11 @@ class _MockCollectionReference extends Mock
 class _MockDocumentReference extends Mock
     implements DocumentReference<Map<String, dynamic>> {}
 
+class _MockWriteBatch extends Mock implements WriteBatch {}
+
 void main() {
   late _MockDocumentReference document;
+  late _MockFirestore firestore;
   late CollectionRepository repository;
   const list = Collection(
     id: 'list',
@@ -33,7 +36,7 @@ void main() {
   setUpAll(() => registerFallbackValue(<Object, Object?>{}));
 
   setUp(() {
-    final firestore = _MockFirestore();
+    firestore = _MockFirestore();
     final collections = _MockCollectionReference();
     document = _MockDocumentReference();
     when(() => firestore.collection('collections')).thenReturn(collections);
@@ -65,6 +68,23 @@ void main() {
     final changes = written();
     expect(changes.keys, ['textItems.text_1']);
     expect(changes.values.single, isA<FieldValue>());
+  });
+
+  test('stocking a free-text item is one batch', () async {
+    final batch = _MockWriteBatch();
+    when(() => firestore.batch()).thenReturn(batch);
+    when(batch.commit).thenAnswer((_) async {});
+
+    await repository.stockTextItem('list', 'text_1', 'inventory', 'product');
+
+    final changes = verify(
+      () => batch.update<Map<String, dynamic>>(document, captureAny()),
+    ).captured.cast<Map<Object, Object?>>();
+    expect(changes.map((c) => c.keys.single), [
+      'productIds',
+      'textItems.text_1',
+    ]);
+    verify(batch.commit).called(1);
   });
 
   test('a rename never rewrites free-text items', () async {
