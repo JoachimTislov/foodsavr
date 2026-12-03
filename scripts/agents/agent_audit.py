@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from html import escape
@@ -16,6 +17,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+from threading import Event
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
@@ -24,6 +26,9 @@ import agentctl
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "github"))
 import tuning  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "setup"))
+from app_names import app_name  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 HISTORY = Path("audits/history.jsonl")
@@ -150,10 +155,24 @@ def pr_metrics(data, start, end):
     return metrics
 
 
+def workflow_name(run):
+    name = run["name"]
+    path = Path(run.get("path", "").partition("@")[0]).name
+    if path == "agent-ops.yml" or name.startswith("Agent Ops:"):
+        title = run.get("display_title") or name
+        operation = re.match(r"Agent Ops: ([a-z-]+)", title)
+        if operation:
+            return f"Agent {operation[1]}"
+        return "Agent Ops"
+    return {
+        "manual-tools.yml": "Manual Tools",
+        "ops-maintenance.yml": "Ops & Maintenance",
+        "release.yml": "Release",
+    }.get(path, name)
+
+
 def is_review_run(run):
-    """Adaptive review runs: the Agent Ops review operation, or the retired Agent review workflow."""
-    return run["name"] == "Agent review" or (
-        run["name"] == "Agent Ops" and str(run.get("display_title") or "").startswith("Agent Ops: review"))
+    return workflow_name(run) == "Agent review"
 
 
 def review_metrics(reviews, runs):
@@ -179,7 +198,7 @@ def review_metrics(reviews, runs):
 def ci_metrics(runs):
     groups = defaultdict(list)
     for run in runs:
-        groups[run["name"]].append(run)
+        groups[workflow_name(run)].append(run)
     metrics = {}
     for name, group in groups.items():
         prefix = f"ci.{key(name.lower().replace(' ', '-'))}"
@@ -215,7 +234,7 @@ def agent_metrics(data):
                  if row.get("prs") or (row.get("references") or {}).get("prs")
                  or re.search(r"\b(pushed|opened pr)\b", str(row.get("event") or row.get("summary") or row.get("message") or ""), re.I)}
     metrics["agent.closed-lanes-without-delivery"] = sum(
-        row.get("status") in {"completed", "failed", "cancelled"} and row.get("issues")
+        row.get("status") in {"completed", "failed", "cancelled"} and bool(row.get("issues"))
         and not row.get("prs") and row["session_id"] not in delivered for row in data.get("ended_sessions", sessions)
     )
     metrics["agent.commits-missing-trailer"] = sum(
@@ -482,6 +501,47 @@ def validation_hours(jobs) -> float | None:
                  max(job["completed_at"] for job in executed))
 
 
+def is_gate_run(run):
+    return run["path"].partition("@")[0] == ".github/workflows/merge-gate.yml"
+
+
+def collect_run_evidence(repo, run, logs_forbidden):
+    gate = is_gate_run(run)
+    failed = run["conclusion"] in FAILURES
+    pull_request = workflow_name(run) == "Pull Request"
+    if gate and logs_forbidden.is_set():
+        run["log_unavailable"] = True
+        return []
+    if not (gate or failed or pull_request):
+        return []
+    jobs = pages(repo, f"actions/runs/{run['id']}/jobs", field="jobs")
+    if pull_request:
+        run["validation_hours"] = validation_hours(jobs)
+    evidence_rows = []
+    for job in jobs:
+        if gate and (job["conclusion"] == "skipped" or job.get("name") == "Request gate run"):
+            continue
+        if not gate and (not failed or job["conclusion"] not in FAILURES):
+            continue
+        evidence = ""
+        if not logs_forbidden.is_set():
+            evidence, forbidden = job_log(repo, job["id"])
+            if forbidden:
+                logs_forbidden.set()
+        if not evidence:
+            run["log_unavailable"] = True
+        if not evidence and not gate:
+            try:
+                annotations = pages(repo, f"check-runs/{job['id']}/annotations")
+                evidence = "\n".join(annotation.get("message") or "" for annotation in annotations)
+            except (HTTPError, subprocess.CalledProcessError):
+                pass
+        run["maven_429"] = run.get("maven_429", False) or bool(
+            re.search(r"maven.*\b429\b|\b429\b.*maven", evidence, re.I))
+        evidence_rows.append(evidence)
+    return evidence_rows
+
+
 def collect_details(repo, data, start, end):
     runs = []
     # GitHub filters by creation date. Include a one-day overlap for in-flight runs.
@@ -494,58 +554,34 @@ def collect_details(repo, data, start, end):
                     if in_window(run["updated_at"], start, end))
         day_start = day_end
     runs = list({run["id"]: run for run in runs}.values())
-    # Measure Validation itself, not the whole shared workflow: a Pull Request run
-    # that skipped every substantive Validation job (the weekly agent-system check,
-    # an `operation=checks` dispatch) is checks-only and must not count (#531).
-    for run in runs:
-        if run["name"] != "Pull Request":
-            continue
-        run["validation_hours"] = validation_hours(
-            pages(repo, f"actions/runs/{run['id']}/jobs", field="jobs"))
     data["runs"] = runs
     rebases = Counter()
     held = set()
-    logs_forbidden = False
-    for run in runs:
-        gate = run["path"].split("@")[0] == ".github/workflows/merge-gate.yml"
-        if not gate and run["conclusion"] not in FAILURES:
-            continue
-        if gate and logs_forbidden:
-            run["log_unavailable"] = True
-            continue
-        jobs = pages(repo, f"actions/runs/{run['id']}/jobs", field="jobs")
-        for job in jobs:
-            if not gate and job["conclusion"] not in FAILURES:
-                continue
-            evidence = ""
-            if not logs_forbidden:
-                evidence, logs_forbidden = job_log(repo, job["id"])
-            if not evidence:
-                run["log_unavailable"] = True
-            if not evidence and not gate:
-                try:
-                    annotations = pages(repo, f"check-runs/{job['id']}/annotations")
-                    evidence = "\n".join(annotation.get("message") or "" for annotation in annotations)
-                except (HTTPError, subprocess.CalledProcessError):
-                    pass
-            run["maven_429"] = run.get("maven_429", False) or bool(
-                re.search(r"maven.*\b429\b|\b429\b.*maven", evidence, re.I))
-            if gate and evidence:
-                actions = re.findall(r"#(\d+): update — ([^\r\n]+)", evidence)
-                # A PR held through many gate runs is one removal, not one per run.
-                held.update(re.findall(
-                    r"\|\s*#(\d+)\s*\|\s*held\s*\|\s*merge/auto was removed", evidence))
-                for number, outcome in actions:
-                    if not outcome.startswith("failed") and "rebas" in outcome.lower():
-                        rebases[int(number)] += 1
+    logs_forbidden = Event()
+    with ThreadPoolExecutor(max_workers=8) as workers:
+        for run, evidence_rows in zip(
+            runs, workers.map(lambda run: collect_run_evidence(repo, run, logs_forbidden), runs)
+        ):
+            gate = is_gate_run(run)
+            for evidence in evidence_rows:
+                if gate and evidence:
+                    actions = re.findall(r"#(\d+): update — ([^\r\n]+)", evidence)
+                    # A PR held through many gate runs is one removal, not one per run.
+                    held.update(re.findall(
+                        r"\|\s*#(\d+)\s*\|\s*held\s*\|\s*merge/auto was removed", evidence))
+                    for number, outcome in actions:
+                        if not outcome.startswith("failed") and "rebas" in outcome.lower():
+                            rebases[int(number)] += 1
     data["held"] = len(held)
+    gate_logins = {f"{app_name(repo, 'release-gate', owner_suffix=suffix)}[bot]"
+                   for suffix in (False, True)}
     for pr in data["merged"] + data["open"]:
         number = pr["number"]
         pr["timeline"] = pages(repo, f"issues/{number}/timeline")
         pr["rebases"] = max(rebases[number], sum(
             event["event"] == "head_ref_force_pushed"
             and in_window(event.get("created_at"), start, end)
-            and (event.get("actor") or {}).get("login") == "foodsavr-release-gate[bot]"
+            and (event.get("actor") or {}).get("login") in gate_logins
             for event in pr["timeline"]))
         if pr.get("merged_at"):
             details = gh_api(api_path(repo, f"pulls/{number}"))
@@ -561,7 +597,7 @@ def collect_details(repo, data, start, end):
                            capture_output=True, check=False)
     for pr in data["merged"]:
         pr["sent_behind"] = count_behind(pr, data["merged"] + data["open"])
-    if any(run["path"].split("@")[0] == ".github/workflows/merge-gate.yml"
+    if any(is_gate_run(run)
            and run.get("log_unavailable") for run in runs):
         removals = sum(event["event"] == "unlabeled"
                        and (event.get("label") or {}).get("name") == "merge/auto"

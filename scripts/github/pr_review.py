@@ -2636,6 +2636,9 @@ def cmd_record_review(args: argparse.Namespace) -> int:
                 if not status:
                     status = {"APPROVE": "approved", "CHANGES_REQUESTED": "blocked"}.get(verdict or "", "commented")
                 parsed_standards, parsed_spec = split_review_sections(review_output)
+                evidence = parsed_standards or parsed_spec
+                if not summary and evidence:
+                    summary = evidence.splitlines()[0][:500]
                 if not standards_findings:
                     standards_findings = parsed_standards
                 if spec_findings is None:

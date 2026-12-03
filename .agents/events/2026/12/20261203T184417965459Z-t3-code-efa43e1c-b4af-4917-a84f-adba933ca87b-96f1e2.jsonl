@@ -1,0 +1,1 @@
+{"event": "Restored audit collection logic and review measurement, reduced label creation calls, filed release polling and status follow-ups, and added findings to existing tickets", "issues": ["#673", "#674", "#589", "#489", "#665"], "session_id": "t3-code:efa43e1c-b4af-4917-a84f-adba933ca87b", "stream": "ledger", "timestamp": "2026-12-03T18:44:17+00:00"}

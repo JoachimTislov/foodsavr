@@ -89,7 +89,9 @@ class AuditTests(unittest.TestCase):
                          "status": "approved", "summary": "Review", "diff_truncated": True}],
             "runs": [{"name": "Validation", "conclusion": "failure", "run_attempt": 2,
                       "run_started_at": first, "updated_at": last, "maven_429": True},
-                     {"name": "Agent review", "conclusion": "cancelled", "run_attempt": 1,
+                     {"name": "Agent Ops: review #42", "display_title": "Agent Ops: review #42",
+                      "path": ".github/workflows/agent-ops.yml@develop",
+                      "conclusion": "cancelled", "run_attempt": 1,
                       "event": "workflow_dispatch"},
                      # A checks-only Pull Request run (weekly agent check) contributes
                      # no duration; only the executed Validation-suite span counts.
@@ -100,6 +102,8 @@ class AuditTests(unittest.TestCase):
                       "updated_at": "2026-11-24T08:30:00Z", "validation_hours": 1.0}],
             "sessions": [{"session_id": "codex:a", "provider": "openai", "harness": "codex",
                           "issues": ["#42"], "status": "completed"}],
+            "ended_sessions": [{"session_id": "codex:a", "issues": ["#42"], "status": "completed"},
+                               {"session_id": "codex:b", "issues": [], "status": "completed"}],
             "ledger": [{"run_id": "r", "status": "unavailable"}],
             "commit_trailers": ["codex:a", ""],
         }
