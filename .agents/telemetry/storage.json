@@ -1,0 +1,17 @@
+{
+  "backend": "branch",
+  "prefix": "telemetry/v1/",
+  "branch": {
+    "remote": "origin",
+    "name": "agent-review-history"
+  },
+  "local": {
+    "directory": ".agents/state/telemetry"
+  },
+  "gcs": {
+    "bucket": "my-foodsavr-store-agent-sessions",
+    "project": "my-foodsavr-store",
+    "location": "europe-north1",
+    "bucket_override_env": "AGENT_TELEMETRY_BUCKET"
+  }
+}

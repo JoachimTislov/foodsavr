@@ -66,7 +66,10 @@
       "type": "object",
       "properties": {
         "input_tokens": {"type": "number", "minimum": 0},
+        "cached_input_tokens": {"type": "number", "minimum": 0},
+        "cache_write_tokens": {"type": "number", "minimum": 0},
         "output_tokens": {"type": "number", "minimum": 0},
+        "reasoning_tokens": {"type": "number", "minimum": 0},
         "total_tokens": {"type": "number", "minimum": 0},
         "cost_usd": {"type": "number", "minimum": 0}
       },
