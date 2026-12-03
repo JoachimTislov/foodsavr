@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../controllers/list_query.dart';
 import '../../controllers/list_query_state.dart';
 import '../../models/collection_model.dart';
 import '../../models/product_model.dart';
@@ -36,7 +35,15 @@ class ListQueryControls extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Filters sit above the search field so they never crowd it.
+          TextFormField(
+            initialValue: state.search,
+            onChanged: state.searchFor,
+            decoration: InputDecoration(
+              labelText: 'listQuery.search'.tr(),
+              prefixIcon: const Icon(Icons.search),
+            ),
+          ),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -105,42 +112,10 @@ class ListQueryControls extends StatelessWidget {
                     ),
                   ),
                 ),
-              PopupMenuButton<ListSort>(
-                tooltip: 'listQuery.sort'.tr(),
-                onSelected: (value) => state.update(() => state.sort = value),
-                itemBuilder: (context) => [
-                  for (final sort in ListSort.values)
-                    if (showExpiryFilters || sort != ListSort.expiry)
-                      CheckedPopupMenuItem(
-                        value: sort,
-                        checked: state.sort == sort,
-                        child: Text(_sortLabel(sort)),
-                      ),
-                ],
-                child: Chip(
-                  avatar: const Icon(Icons.sort),
-                  label: Text(_sortLabel(state.sort)),
-                ),
-              ),
             ],
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            initialValue: state.search,
-            onChanged: state.searchFor,
-            decoration: InputDecoration(
-              labelText: 'listQuery.search'.tr(),
-              prefixIcon: const Icon(Icons.search),
-            ),
           ),
         ],
       ),
     );
   }
-
-  String _sortLabel(ListSort sort) => switch (sort) {
-    ListSort.original => 'listQuery.original'.tr(),
-    ListSort.expiry => 'listQuery.expiry'.tr(),
-    ListSort.name => 'listQuery.name'.tr(),
-  };
 }

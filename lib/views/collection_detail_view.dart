@@ -34,6 +34,7 @@ import '../widgets/common/empty_state_widget.dart';
 import 'add_product_to_collection_view.dart';
 import '../widgets/inventory/list_query_controls.dart';
 import '../widgets/product/add_product_quick_actions.dart';
+import '../widgets/inventory/list_sort_menu.dart';
 import '../widgets/product/product_card_compact.dart';
 import '../widgets/product/product_card_details.dart';
 import '../widgets/product/product_card_normal.dart';
@@ -827,6 +828,11 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                 collection: _currentCollection,
                 productCount: products.length,
                 startEditing: widget.startEditingTitle,
+                trailing: ListSortMenu(
+                  state: _query,
+                  showExpiry: !_isShoppingList,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
                 onRename: _renameCollection,
                 onDelete: _deleting ? null : _deleteCollection,
                 onBack: _hasBackButton(context)
@@ -973,6 +979,26 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
               ),
           ],
         ),
+        // One line, so an empty list does not push the history out of sight.
+        if (items.isEmpty && _isShoppingList)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('collection.noProducts'.tr()),
+                  OutlinedButton.icon(
+                    onPressed: _openAddProducts,
+                    icon: const Icon(Icons.add),
+                    label: Text('product.select'.tr()),
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (_isShoppingList && _purchaseHistory.isNotEmpty)
           SliverToBoxAdapter(
             child: Padding(
@@ -1006,50 +1032,20 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
           const SliverToBoxAdapter(
             child: SizedBox(height: Material3Config.fabClearance),
           ),
-        if (products.isEmpty)
+        if (products.isEmpty && !(items.isEmpty && _isShoppingList))
           SliverFillRemaining(
             hasScrollBody: false,
-            child: items.isEmpty && _isShoppingList
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          EmptyStateWidget(
-                            icon: Icons.shopping_cart_outlined,
-                            title: 'collection.noProducts'.tr(),
-                          ),
-                          const SizedBox(height: 20),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              FilledButton.icon(
-                                onPressed: _openQuickImport,
-                                icon: const Icon(Icons.playlist_add),
-                                label: Text(
-                                  'collection.quickImport.action'.tr(),
-                                ),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _openAddProducts,
-                                icon: const Icon(Icons.add),
-                                label: Text('product.select'.tr()),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : EmptyStateWidget(
-                    icon: Icons.inventory_2_outlined,
-                    title: items.isEmpty
-                        ? 'collection.noProducts'.tr()
-                        : 'listQuery.noMatches'.tr(),
-                  ),
+            child: EmptyStateWidget(
+              icon: Icons.inventory_2_outlined,
+              title: items.isEmpty
+                  ? 'collection.noProducts'.tr()
+                  : 'listQuery.noMatches'.tr(),
+            ),
+          ),
+        // Keeps the floating button clear of the compact empty line.
+        if (items.isEmpty && _isShoppingList)
+          const SliverToBoxAdapter(
+            child: SizedBox(height: Material3Config.fabClearance),
           ),
       ],
     );

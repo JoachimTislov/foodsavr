@@ -6,6 +6,7 @@ import '../controllers/list_query_state.dart';
 import '../controllers/preferences_controller.dart';
 import '../controllers/product_list_controller.dart';
 import '../widgets/inventory/list_query_controls.dart';
+import '../widgets/inventory/list_sort_menu.dart';
 import '../models/product_model.dart';
 import '../service_locator.dart';
 import '../services/camera_capability.dart';
@@ -252,6 +253,7 @@ class _ProductListViewState extends State<ProductListView> {
                   const SizedBox(width: 8),
                 ],
                 Expanded(
+                  flex: 3,
                   child: Text(
                     title,
                     style: theme.textTheme.headlineSmall?.copyWith(
@@ -262,6 +264,7 @@ class _ProductListViewState extends State<ProductListView> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                Flexible(flex: 2, child: ListSortMenu(state: _query)),
                 ViewModeToggle(
                   viewMode: viewMode,
                   onModeChanged: (mode) {

@@ -25,6 +25,9 @@ class CollectionHeader extends StatefulWidget {
   /// Shows a back button, for a pushed page without breadcrumbs.
   final VoidCallback? onBack;
 
+  /// Right-aligned on a line below the title, opposite the product count.
+  final Widget? trailing;
+
   const CollectionHeader({
     super.key,
     required this.collection,
@@ -33,6 +36,7 @@ class CollectionHeader extends StatefulWidget {
     this.startEditing = false,
     this.onDelete,
     this.onBack,
+    this.trailing,
   });
 
   @override
@@ -133,6 +137,26 @@ class _CollectionHeaderState extends State<CollectionHeader> {
             ),
           );
 
+    final count = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Material3Config.spacing8,
+        vertical: Material3Config.spacing4,
+      ),
+      decoration: BoxDecoration(
+        color: colorScheme.surface.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(Material3Config.radiusSmall),
+      ),
+      child: Text(
+        'collection.items_count'.tr(
+          namedArgs: {'count': widget.productCount.toString()},
+        ),
+        style: theme.textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: colorScheme.primary,
+        ),
+      ),
+    );
+
     // Without breadcrumbs, the header names the section the user is in.
     final sectionLabel = WindowSize.of(context).isCompact
         ? switch (widget.collection.type) {
@@ -188,28 +212,10 @@ class _CollectionHeaderState extends State<CollectionHeader> {
                 child: Row(
                   children: [
                     Flexible(child: title),
-                    const SizedBox(width: Material3Config.spacing12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Material3Config.spacing8,
-                        vertical: Material3Config.spacing4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surface.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(
-                          Material3Config.radiusSmall,
-                        ),
-                      ),
-                      child: Text(
-                        'collection.items_count'.tr(
-                          namedArgs: {'count': widget.productCount.toString()},
-                        ),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                    ),
+                    if (widget.trailing == null) ...[
+                      const SizedBox(width: Material3Config.spacing12),
+                      count,
+                    ],
                   ],
                 ),
               ),
@@ -224,6 +230,24 @@ class _CollectionHeaderState extends State<CollectionHeader> {
                 ),
             ],
           ),
+          if (widget.trailing case final trailing?)
+            Padding(
+              padding: EdgeInsets.only(
+                left: widget.onBack == null ? 0 : kMinInteractiveDimension,
+              ),
+              child: Row(
+                children: [
+                  count,
+                  const SizedBox(width: Material3Config.spacing12),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: trailing,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (description != null && description.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: Material3Config.spacing4),

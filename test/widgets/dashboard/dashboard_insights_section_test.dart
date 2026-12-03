@@ -111,6 +111,22 @@ void main() {
     expect(find.text('New Shopping List'), findsNothing);
   });
 
+  testWidgets('renders no zero-valued tile or detail', (tester) async {
+    await pump(
+      tester,
+      const DashboardInsights(
+        productCount: 12,
+        hasExpiries: true,
+        shoppingListCount: 1,
+        receiptCount: 4,
+      ),
+    );
+
+    expect(find.byType(InsightTile), findsNWidgets(2));
+    expect(find.text('0'), findsNothing);
+    expect(find.textContaining('last 30 days'), findsNothing);
+  });
+
   testWidgets('the tiles link to their filtered lists', (tester) async {
     final router = await pump(tester, filled);
 
