@@ -155,6 +155,25 @@ void main() {
     expect(batches, hasLength(1));
   });
 
+  test(
+    'a move to a collection deleted before the commit fails whole',
+    () async {
+      seed(2, ['fridge', 'pantry']);
+      collections['pantry'] = {'productIds': <String>[]};
+      onCommit = (batch) async {
+        if (!batch.updated.containsKey('pantry')) return;
+        collections.remove('pantry');
+        throw FirebaseException(plugin: 'firestore', code: 'not-found');
+      };
+
+      await expectLater(
+        repository.move('user', {'p0'}, toId: 'pantry', fromId: 'fridge'),
+        throwsA(isA<FirebaseException>()),
+      );
+      expect(batches, hasLength(1));
+    },
+  );
+
   test('counts only what is deleted', () async {
     seed(1, ['fridge']);
     products['shared'] = {'isGlobal': true};
