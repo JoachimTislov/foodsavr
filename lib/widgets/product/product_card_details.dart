@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../controllers/preferences_controller.dart';
 import '../../models/product_model.dart';
 import 'product_icon.dart';
+import '../../utils/app_theme.dart';
 
 class ProductCardDetails extends WatchingWidget {
   final Product product;
@@ -54,7 +55,7 @@ class ProductCardDetails extends WatchingWidget {
               // Product Header
               Row(
                 children: [
-                  ProductIcon.fromProduct(product, size: 48),
+                  ProductIcon.fromProduct(product, size: AppSizes.iconBox),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

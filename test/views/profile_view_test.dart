@@ -94,6 +94,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('the reset link cannot be sent without an email', (tester) async {
+    await pumpProfile(tester);
+    await tester.tap(find.text('Forgot Password'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), ' ');
+    await tester.pump();
+
+    final send = find.widgetWithText(FilledButton, 'Send reset link');
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
+  });
+
   testWidgets('a password account can reset its password', (tester) async {
     when(
       () => mockAuthService.sendPasswordResetEmail(any()),

@@ -5,6 +5,7 @@ import '../../constants/product_categories.dart';
 import '../../models/product_model.dart';
 import 'product_detail_item.dart';
 import 'product_icon.dart';
+import '../../utils/app_theme.dart';
 
 /// Card widget displaying detailed product information
 class ProductDetailsCard extends StatelessWidget {
@@ -29,7 +30,7 @@ class ProductDetailsCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              ProductIcon.fromProduct(product, size: 44),
+              ProductIcon.fromProduct(product, size: AppSizes.iconBox),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

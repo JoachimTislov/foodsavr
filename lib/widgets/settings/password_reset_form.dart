@@ -84,23 +84,26 @@ class _PasswordResetFormState extends State<PasswordResetForm> {
 
   @override
   Widget build(BuildContext context) {
-    return PasswordSheetBody(
-      title: 'profile.forgot_password'.tr(),
-      error: _error,
-      submitLabel: 'settings.password.sendLink'.tr(),
-      busy: _busy,
-      onSubmit: _submit,
-      fields: [
-        TextField(
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(
-            labelText: 'auth.form.email.label'.tr(),
-            hintText: 'auth.form.email.hint'.tr(),
+    return ValueListenableBuilder(
+      valueListenable: _email,
+      builder: (context, value, _) => PasswordSheetBody(
+        title: 'profile.forgot_password'.tr(),
+        error: _error,
+        submitLabel: 'settings.password.sendLink'.tr(),
+        busy: _busy,
+        onSubmit: value.text.trim().isEmpty ? null : _submit,
+        fields: [
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            decoration: InputDecoration(
+              labelText: 'auth.form.email.label'.tr(),
+              hintText: 'auth.form.email.hint'.tr(),
+            ),
+            onSubmitted: (_) => _submit(),
           ),
-          onSubmitted: (_) => _submit(),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
