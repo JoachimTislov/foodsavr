@@ -87,6 +87,11 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
 
   /// Items ticked off and waiting for "Done shopping".
   Set<String> _checkedIds = {};
+
+  /// Counts tick changes and unsaved ones, so a reload cannot undo them.
+  int _tickChanges = 0;
+  int _savingTicks = 0;
+  bool _moving = false;
   bool _finishing = false;
 
   /// Products with a change that is still being saved.
@@ -155,8 +160,11 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
     });
     await _loadPurchaseHistory();
     if (!_isShoppingList) return;
+    final changes = _tickChanges;
+    final saving = _savingTicks > 0;
     final checked = await _history.loadChecked(_currentCollection.id);
-    if (mounted) setState(() => _checkedIds = checked);
+    if (!mounted || saving || changes != _tickChanges) return;
+    setState(() => _checkedIds = checked);
   }
 
   Future<void> _openAddProducts() async {
@@ -346,11 +354,15 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
     final next = {..._checkedIds};
     checked ? next.add(id) : next.remove(id);
     _checkedIds = next;
+    _tickChanges++;
+    _savingTicks++;
     if (mounted) setState(() {});
     try {
       await _history.saveChecked(_currentCollection.id, _checkedIds);
     } catch (_) {
       _showMessage('common.somethingWentWrong'.tr());
+    } finally {
+      _savingTicks--;
     }
   }
 
@@ -938,6 +950,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                     void open() => _navigateToProductDetail(product);
                     Widget selectable(Widget card) => SelectableItem(
                       key: ValueKey(product.id),
+                      label: product.name,
                       selected: _selection.contains(product.id),
                       onToggle: () => _selection.toggle(product.id),
                       child: card,
@@ -1104,24 +1117,34 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
       }
     }
 
-    final done = move
-        ? await actions.move(
-            context,
-            userId: _currentCollection.userId,
-            productIds: ids,
-            fromId: _currentCollection.id,
-            onStart: _selection.clear,
-            onChanged: () => unawaited(reload()),
-          )
-        : await actions.delete(
-            context,
-            userId: _currentCollection.userId,
-            productIds: ids.difference(textIds),
-            listId: _currentCollection.id,
-            textItemIds: textIds,
-            onStart: _selection.clear,
-            onChanged: () => unawaited(reload()),
-          );
+    final bool done;
+    if (move) {
+      // A second tap must not open another destination dialog.
+      if (_moving) return;
+      _moving = true;
+      try {
+        done = await actions.move(
+          context,
+          userId: _currentCollection.userId,
+          productIds: ids,
+          fromId: _currentCollection.id,
+          onStart: _selection.clear,
+          onChanged: () => unawaited(reload()),
+        );
+      } finally {
+        _moving = false;
+      }
+    } else {
+      done = await actions.delete(
+        context,
+        userId: _currentCollection.userId,
+        productIds: ids.difference(textIds),
+        listId: _currentCollection.id,
+        textItemIds: textIds,
+        onStart: _selection.clear,
+        onChanged: () => unawaited(reload()),
+      );
+    }
     if (!done) return;
     for (final id in ids) {
       await _clearTick(id);
