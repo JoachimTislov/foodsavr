@@ -80,16 +80,19 @@ void main() {
     final changes = verify(
       () => batch.update<Map<String, dynamic>>(document, captureAny()),
     ).captured.cast<Map<Object, Object?>>();
-    expect(changes.map((c) => c.keys.single), [
-      'productIds',
-      'textItems.text_1',
+    expect(changes.map((c) => c.keys.toList()), [
+      ['productIds', 'membershipRevision'],
+      ['textItems.text_1'],
     ]);
     verify(batch.commit).called(1);
   });
 
-  test('a rename never rewrites free-text items', () async {
+  test('a rename never rewrites free-text items or membership', () async {
     await repository.update(list, metadataOnly: true);
 
-    expect(written().keys, isNot(contains('textItems')));
+    expect(
+      written().keys,
+      isNot(anyOf(contains('textItems'), contains('membershipRevision'))),
+    );
   });
 }

@@ -9,6 +9,10 @@ part 'collection_model.g.dart';
 @freezed
 abstract class Collection with _$Collection {
   const Collection._();
+
+  /// The stored name of [membershipRevision], for repository writes.
+  static const revisionField = 'membershipRevision';
+
   const factory Collection({
     required String id,
     required String name,
@@ -17,6 +21,12 @@ abstract class Collection with _$Collection {
     String? description,
     @Default(CollectionType.inventory) CollectionType type,
     @Default({}) Map<String, ShoppingTextItem> textItems,
+
+    /// Counts membership writes. Every write to [productIds] increments it on
+    /// the server, so even a no-op re-add changes the document and conflicts
+    /// with a concurrent read-repair. A missing value reads as 0. Repositories
+    /// never write this client copy back.
+    @Default(0) int membershipRevision,
   }) = _Collection;
 
   /// Products and free-text items together.
