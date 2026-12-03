@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:vector_graphics/vector_graphics.dart';
+import '../../utils/app_theme.dart';
 
 /// Displays the LettMat leaf mark on a transparent background.
 class LettMatLogo extends StatelessWidget {
@@ -10,7 +11,11 @@ class LettMatLogo extends StatelessWidget {
   final double size;
   final String? semanticsLabel;
 
-  const LettMatLogo({super.key, this.size = 64, this.semanticsLabel});
+  const LettMatLogo({
+    super.key,
+    this.size = AppSizes.iconBoxLarge,
+    this.semanticsLabel,
+  });
 
   @override
   Widget build(BuildContext context) {

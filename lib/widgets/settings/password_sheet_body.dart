@@ -9,7 +9,9 @@ class PasswordSheetBody extends StatelessWidget {
   final String? error;
   final String submitLabel;
   final bool busy;
-  final VoidCallback onSubmit;
+
+  /// Null while the form cannot be submitted.
+  final VoidCallback? onSubmit;
 
   const PasswordSheetBody({
     super.key,

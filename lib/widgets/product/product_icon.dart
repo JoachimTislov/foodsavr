@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/product_categories.dart';
 import '../../models/product_model.dart';
+import '../../utils/app_theme.dart';
 
 /// Expressive, image-free visual badge for any grocery product.
 ///
@@ -20,7 +21,7 @@ class ProductIcon extends StatelessWidget {
     super.key,
     required this.name,
     this.category,
-    this.size = 40,
+    this.size = AppSizes.control,
     this.iconSize,
     this.borderRadius,
   });
@@ -28,7 +29,7 @@ class ProductIcon extends StatelessWidget {
   ProductIcon.fromProduct(
     Product product, {
     super.key,
-    this.size = 40,
+    this.size = AppSizes.control,
     this.iconSize,
     this.borderRadius,
   }) : name = product.name,
