@@ -24,6 +24,7 @@
         "AGENT_APP_PRIVATE_KEY"
       ],
       "mergeGateWorkflow": "merge-gate.yml",
+      "autoReviewVar": "AUTO_REVIEW",
       "releaseGateAppSecretsAllOf": [
         "RELEASE_GATE_APP_ID",
         "RELEASE_GATE_APP_PRIVATE_KEY"

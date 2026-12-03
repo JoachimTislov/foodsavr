@@ -18,7 +18,7 @@ Paginate every list:
 ```sh
 gh pr list --state open --limit 1000 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeStateStatus,reviewDecision,labels,author,isCrossRepository,body,updatedAt
 GITHUB_REPOSITORY=$(gh repo view --json nameWithOwner -q .nameWithOwner) \
-  SELF_MANAGED_MERGE=$(gh variable get SELF_MANAGED_MERGE) \
+  AUTO_REVIEW=$(gh variable get AUTO_REVIEW 2>/dev/null) \
   python3 scripts/github/merge_gate.py   # dry run with CI's mode: the gate's verdict per PR
 gh variable get RISK_BYPASS_UNTIL   # ADR 0012 switch
 ```

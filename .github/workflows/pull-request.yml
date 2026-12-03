@@ -13,9 +13,9 @@ name: Pull Request
 #   build and the deployment-levels CLI, each only for the paths it covers. The
 #   decisions come from scripts/ci/local_ci.py --ci-filters, the same paths
 #   `make check` uses locally.
-# Stage 3: Validation (Playwright, Firestore rules), started on PRs by `merge/auto`,
-#   or automatically on every non-draft PR when the repository variable
-#   SELF_MANAGED_MERGE is `true`, and always on pushes. Develop PRs and merge-train refs run the relational Dart
+# Stage 3: Validation (Playwright, Firestore rules), started on every non-draft PR and
+#   on any PR labeled `merge/auto`, and always on pushes; the review mode never
+#   changes it (#594). Develop PRs and merge-train refs run the relational Dart
 #   tests and Playwright smoke. `daily` pushes and dispatch run the full Dart suite
 #   with coverage and the full Playwright suite (desktop and mobile); `weekly` and
 #   `stable` reuse that evidence for the same SHA, else run it themselves. The suites
@@ -82,7 +82,7 @@ jobs:
       PR_ACTION: ${{ github.event.action }}
       CONTENT_EVENT: ${{ github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action) }}
       # PRs that validate without another opt-in; the others hold `Validation result`.
-      AUTO_VALIDATE: ${{ contains(github.event.pull_request.labels.*.name, 'merge/auto') || (vars.SELF_MANAGED_MERGE == 'true' && !github.event.pull_request.draft) }}
+      AUTO_VALIDATE: ${{ contains(github.event.pull_request.labels.*.name, 'merge/auto') || !github.event.pull_request.draft }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -586,7 +586,7 @@ jobs:
           ((github.event.action == 'labeled' && github.event.label.name == 'merge/auto') ||
            (github.event.action != 'labeled' && github.event.action != 'edited' &&
             (contains(github.event.pull_request.labels.*.name, 'merge/auto') ||
-             (vars.SELF_MANAGED_MERGE == 'true' && !github.event.pull_request.draft))))))))
+             !github.event.pull_request.draft)))))))
     permissions:
       contents: read
       statuses: write

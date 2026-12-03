@@ -27,7 +27,7 @@ We manage declarative non-secret infrastructure in two separate Terraform roots 
 - **`infra/terraform/github/`** (repository-scoped, `integrations/github` only): manages split `github_repository_ruleset` resources, `github_repository_environment`, `github_actions_variable`, `github_actions_environment_variable`, singular `github_issue_label` resources (sourced from `.agents/github/labels.json`), and `github_branch_default`. Requires only `terraform` and `gh`.
 - **`infra/terraform/gcp/`** (environment-scoped, `google-beta` only): manages GCP APIs, Firebase App Check, the Firestore `(default)` database (never destroyed), its rules release from `firestore.rules` and the indexes of `firestore.indexes.json`, the Google and Facebook sign-in providers, scoped Workload Identity Federation (WIF), billing budgets, and optional Blaze-only GCS buckets. Email/Password and Anonymous sign-in and the authorized domains of the Hosting sites are applied by `scripts/infra/firebase_config.py` from `apply.sh` (the Terraform resource needs billing to create and would replace domains added at runtime).
 
-Local Terraform state (used on Firebase Spark and GitHub-only setups) must live outside git worktrees under `${XDG_STATE_HOME:-$HOME/.local/state}/foodsavr/terraform/<owner>/<repo>/<stack>/terraform.tfstate` so worktree deletion never destroys state. Terraform must never manage its own state bucket, destroy `github_repository`, manage moving channel branches with `prevent_destroy`, or overwrite live operational kill-switches (`FIREBASE_HOSTING_ENABLED`, `AUTO_HEAL_ENABLED`, `AUTO_HEAL_MERGE`, `AGENT_AUTO_REVIEW_ENABLED`, `SELF_MANAGED_MERGE`, `TELEMETRY_POLL_ENABLED`, `MONITOR_TARGET_URL`).
+Local Terraform state (used on Firebase Spark and GitHub-only setups) must live outside git worktrees under `${XDG_STATE_HOME:-$HOME/.local/state}/foodsavr/terraform/<owner>/<repo>/<stack>/terraform.tfstate` so worktree deletion never destroys state. Terraform must never manage its own state bucket, destroy `github_repository`, manage moving channel branches with `prevent_destroy`, or overwrite live operational kill-switches (`FIREBASE_HOSTING_ENABLED`, `AUTO_HEAL_ENABLED`, `AUTO_HEAL_MERGE`, `AUTO_REVIEW`, `TELEMETRY_POLL_ENABLED`, `MONITOR_TARGET_URL`).
 
 ### 2. Separate untrusted author identity from trusted release-gate identity
 
@@ -125,3 +125,12 @@ Owner directive (#532). Amends [ADR 0006](0006-automated-integration-of-revertab
 - **No validation hold when self-managed**: every non-draft `develop` PR runs smoke Validation without waiting for `merge/auto`, so GitHub native auto-merge can complete on required checks alone.
 - **CI tiers**: `develop` PRs run relational Dart tests and Playwright smoke. The `daily` push runs the full Dart suite with coverage and desktop and mobile Playwright; `weekly` and `stable` reuse that evidence for the same SHA. A regression that only the full suites catch can therefore reach `develop` and is found on the nightly run, before it can reach `weekly`.
 - **Pre-push** runs only fast, change-scoped static checks; PR CI is the verification ([ci-workflows.md](../ci-workflows.md)).
+
+## Amendment — December 3, 2026: one `AUTO_REVIEW` switch
+
+Owner decision (2026-12-02, #594). Supersedes the review-switch part of the November 28 amendment.
+
+- **`AUTO_REVIEW`** replaces both `SELF_MANAGED_MERGE` and `AGENT_AUTO_REVIEW_ENABLED`, which gave four states for two modes. Any value other than `false` (case-insensitive) is auto: automatic reviews run and the merge gate requires a head-bound attestation. Unset, empty or `false` is manual: no automatic review and no attestation requirement. Structural blockers and explicit human holds stay in both modes ([agent-system.md](../agent-system.md#31-trusted-author-auto-merge--adaptive-review-policy)).
+- **Validation is not a review setting**: every non-draft `develop` PR runs smoke Validation, whatever the review mode, and `merge/auto` still starts it on a draft ([ci-workflows.md](../ci-workflows.md)).
+- **Kill-switch**: `AUTO_REVIEW` is a live operational toggle, so Terraform rejects it in `actions_variables` and `environment_variables`. The owner switches with `make review-mode MODE=auto|manual`.
+- **Migration**: leave `AUTO_REVIEW` unset (manual, the live behaviour), deploy, then delete `SELF_MANAGED_MERGE` and `AGENT_AUTO_REVIEW_ENABLED`.

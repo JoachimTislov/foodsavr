@@ -88,17 +88,35 @@ class LocalCiTest(unittest.TestCase):
         self.assertIn("if: ${{ always() && needs.gate.outputs.run == 'true' }}", verdict)
         self.assertIn('test "$RESULT" = success', verdict)
 
-    def test_self_managed_merge_validates_non_draft_prs_without_a_label(self):
+    def test_validation_starts_on_non_draft_prs_without_a_label(self):
         text = workflow_text("pull-request.yml")
-        condition = "(vars.SELF_MANAGED_MERGE == 'true' && !github.event.pull_request.draft)"
         # The gate env and the failed-preflight condition of `validation-result`.
-        self.assertEqual(text.count(condition), 2)
+        self.assertIn("AUTO_VALIDATE: ${{ contains(github.event.pull_request.labels.*.name, 'merge/auto') "
+                      "|| !github.event.pull_request.draft }}", text)
+        self.assertIn("            (contains(github.event.pull_request.labels.*.name, 'merge/auto') ||\n"
+                      "             !github.event.pull_request.draft)", text)
+        # Validation is not a review setting (#594).
+        self.assertNotIn("AUTO_REVIEW", text)
         self.assertIn("env.CONTENT_EVENT == 'true' && env.AUTO_VALIDATE != 'true'", text)
         self.assertIn('validate="$AUTO_VALIDATE"', text)
         self.assertNotIn("HAS_AUTO", text)
         # A draft turned ready must start Validation, without cancelling the running suites.
         self.assertIn("reopened, ready_for_review, edited, labeled]", text)
         self.assertIn("github.event.action != 'ready_for_review'", text)
+
+    def test_one_auto_review_switch_gates_automatic_reviews(self):
+        # #594: unset, empty or `false` (case-insensitive) is manual; anything else auto.
+        condition = "vars.AUTO_REVIEW != '' && vars.AUTO_REVIEW != 'false'"
+        ops = workflow_text("agent-ops.yml")
+        # The concurrency group, cancel-in-progress, and the `review` job condition.
+        self.assertEqual(ops.count(condition), 3)
+        review = ops.split("\n  review:\n", 1)[1].split("\n    runs-on:", 1)[0]
+        self.assertIn(f"       {condition} &&\n       !github.event.pull_request.draft", review)
+        self.assertIn("AUTO_REVIEW: ${{ vars.AUTO_REVIEW }}", workflow_text("merge-gate.yml"))
+        for workflow in ("agent-ops.yml", "merge-gate.yml", "pull-request.yml"):
+            text = workflow_text(workflow)
+            for old in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED"):
+                self.assertNotIn(old, text, workflow)
 
     def test_incomplete_agent_runs_never_get_merge_auto(self):
         # #516: a paused or failed implement run may leave a partial patch.

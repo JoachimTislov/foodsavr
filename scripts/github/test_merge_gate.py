@@ -389,15 +389,47 @@ class PlanTest(unittest.TestCase):
         )
 
 
-class SelfManagedMergeTest(unittest.TestCase):
+class ReviewModeTest(unittest.TestCase):
+    """One AUTO_REVIEW switch picks automatic or manual reviews (#594)."""
+
     def merges(self, candidate, self_managed=True):
         result = gate.plan([candidate], NOW, history=[], self_managed=self_managed)
         return [(a, p.number) for a, p in result.actions] == [("merge", candidate.number)]
 
-    def test_only_exact_opt_in_enables_self_managed_merge(self):
-        for value, expected in (("true", True), (" TRUE ", True), ("false", False), ("", False), (None, False)):
+    def test_auto_review_values_resolve_to_one_mode(self):
+        for value in (None, "", "false", "FALSE", "False"):
             with self.subTest(value=value):
-                self.assertEqual(gate.is_self_managed(value), expected)
+                self.assertEqual(gate.review_mode(value), "manual")
+                self.assertTrue(gate.is_self_managed(value))
+        for value in ("true", "TRUE", "1", "yes", "on"):
+            with self.subTest(value=value):
+                self.assertEqual(gate.review_mode(value), "auto")
+                self.assertFalse(gate.is_self_managed(value))
+
+    def test_auto_mode_blocks_a_missing_attestation(self):
+        for value in ("true", "1", "yes"):
+            with self.subTest(value=value):
+                self.assertFalse(self.merges(pr(1, reviews=[]), self_managed=gate.is_self_managed(value)))
+
+    def test_manual_mode_does_not_block_a_missing_attestation(self):
+        for value in (None, "", "false", "FALSE"):
+            with self.subTest(value=value):
+                self.assertTrue(self.merges(pr(1, reviews=[]), self_managed=gate.is_self_managed(value)))
+
+    def test_manual_mode_one_way_door_still_needs_a_human(self):
+        candidate = pr(1, reviews=[], body="**Door:** one-way")
+        self.assertFalse(self.merges(candidate, self_managed=gate.is_self_managed(None)))
+        report = gate.plan([candidate], NOW, history=[], self_managed=gate.is_self_managed(None)).report[0][2]
+        self.assertIn("one-way", report)
+
+    def test_summary_names_the_review_mode(self):
+        self.assertIn("**Review mode:** `manual` (`AUTO_REVIEW`)", gate.summarize([], [], mode="manual"))
+        self.assertNotIn("Review mode", gate.summarize([], []))
+
+    def test_old_review_variables_are_ignored(self):
+        source = Path(gate.__file__).read_text()
+        for name in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED"):
+            self.assertNotIn(name, source)
 
     def test_missing_attestation_blocks_only_without_self_management(self):
         self.assertFalse(self.merges(pr(1, reviews=[]), self_managed=False))
