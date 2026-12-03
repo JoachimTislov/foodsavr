@@ -362,6 +362,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           SESSION: ${{ needs.implement.outputs.session }}
+          STATUS: ${{ needs.implement.outputs.status }}
           VERIFY: ${{ needs.implement.outputs.verify }}
           AUTO_HEAL_MERGE: ${{ vars.AUTO_HEAL_MERGE }}
           ARTIFACTS: ${{ runner.temp }}/agent
@@ -384,7 +385,17 @@ jobs:
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
           ready_auto_heal=false
           door_note="Draft until reviewed."
-          if [ "$HEALING_MODE" = "true" ] && [ "$AUTO_HEAL_MERGE" = "true" ] && [ "$VERIFY" = "passed" ] && [ -n "$APP_SLUG" ]; then
+          pr_title="feat: implement #${ISSUE}"
+          # Only a run that finished may auto-merge. A paused (`unavailable`, such as a
+          # provider usage limit) or failed run can leave a half-finished patch: the PR
+          # stays a draft, never gets merge/auto, and carries the marker the merge gate
+          # refuses (#516).
+          incomplete=false
+          if [ "$STATUS" != "succeeded" ]; then
+            incomplete=true
+            pr_title="${pr_title} (incomplete)"
+            door_note="Draft: the agent run ended with status \`${STATUS:-unknown}\` before finishing, so the patch may be partial; the merge gate refuses it until the marker is removed."
+          elif [ "$HEALING_MODE" = "true" ] && [ "$AUTO_HEAL_MERGE" = "true" ] && [ "$VERIFY" = "passed" ] && [ -n "$APP_SLUG" ]; then
             ready_auto_heal=true
             door_note="Verified two-way-door healing fix labeled merge/auto."
           fi
@@ -395,6 +406,12 @@ jobs:
             echo
             echo "Closes: #${ISSUE}"
             echo
+            if [ "$incomplete" = "true" ]; then
+              echo "<!-- agent-run: incomplete -->"
+              echo "> [!WARNING]"
+              echo "> Incomplete: the agent run ended with status \`${STATUS:-unknown}\`. Finish or replace the patch, then delete the \`agent-run: incomplete\` marker above."
+              echo
+            fi
             echo "## Evidence"
             echo
             echo "Runner verification (${VERIFY:-not run}):"
@@ -412,11 +429,11 @@ jobs:
           } > "$RUNNER_TEMP/pr-body.md"
           if [ "$ready_auto_heal" = "true" ]; then
             pr_url="$(gh pr create --base "${GITHUB_REF_NAME}" --head "$BRANCH" \
-              --title "feat: implement #${ISSUE}" --body-file "$RUNNER_TEMP/pr-body.md")"
+              --title "$pr_title" --body-file "$RUNNER_TEMP/pr-body.md")"
             gh pr edit "$pr_url" --add-label "merge/auto"
           else
             gh pr create --draft --base "${GITHUB_REF_NAME}" --head "$BRANCH" \
-              --title "feat: implement #${ISSUE}" --body-file "$RUNNER_TEMP/pr-body.md"
+              --title "$pr_title" --body-file "$RUNNER_TEMP/pr-body.md"
           fi
 
       - name: Report to the issue
