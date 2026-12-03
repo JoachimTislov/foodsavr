@@ -1,0 +1,1 @@
+{"commits": [], "harness": "claude-code", "issues": ["#514"], "provider": "anthropic", "prs": [], "session_id": "claude-code:250a959c-583d-418d-ac1d-ebb66d7f3e84", "sources": [], "started_at": "2026-12-03T20:30:29+00:00", "status": "active", "stream": "sessions", "summary": "L1 of #660: fix #476 review findings for store logins (#514)"}
