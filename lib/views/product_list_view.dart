@@ -1,14 +1,19 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../controllers/item_selection_controller.dart';
 import '../controllers/list_query.dart';
 import '../controllers/list_query_state.dart';
 import '../controllers/preferences_controller.dart';
 import '../controllers/product_list_controller.dart';
+import '../widgets/inventory/bulk_actions.dart';
 import '../widgets/inventory/list_query_controls.dart';
 import '../widgets/inventory/list_sort_menu.dart';
+import '../widgets/inventory/selectable_item.dart';
+import '../widgets/inventory/selection_bar.dart';
 import '../models/product_model.dart';
 import '../service_locator.dart';
+import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
 import '../services/product_service.dart';
@@ -52,6 +57,7 @@ class _ProductListViewState extends State<ProductListView> {
   late final ListQueryState _query;
   late final PreferencesController _preferences;
   Product? _selected;
+  final _selection = ItemSelectionController();
   bool _canScan = false;
 
   @override
@@ -77,6 +83,7 @@ class _ProductListViewState extends State<ProductListView> {
   @override
   void dispose() {
     _query.dispose();
+    _selection.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -189,7 +196,12 @@ class _ProductListViewState extends State<ProductListView> {
         ],
       ),
       body: ListenableBuilder(
-        listenable: Listenable.merge([_controller, _query, _preferences]),
+        listenable: Listenable.merge([
+          _controller,
+          _query,
+          _preferences,
+          _selection,
+        ]),
         builder: (context, _) => _buildBody(context, theme, colorScheme, title),
       ),
     );
@@ -226,6 +238,16 @@ class _ProductListViewState extends State<ProductListView> {
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        if (_selection.isActive)
+          PinnedHeaderSliver(
+            child: SelectionBar(
+              selection: _selection,
+              items: products,
+              expiringSoonDays: _preferences.expiringSoonDays,
+              onMove: () => _changeSelected(products, move: true),
+              onDelete: () => _changeSelected(products, move: false),
+            ),
+          ),
         SliverToBoxAdapter(
           child: Container(
             padding: EdgeInsets.only(
@@ -308,7 +330,16 @@ class _ProductListViewState extends State<ProductListView> {
                 final product = products[index];
                 final card = _buildProductCard(product);
                 if (widget.showGlobalProducts) return card;
+                if (_selection.isActive) {
+                  return SelectableItem(
+                    key: ValueKey(product.id),
+                    selected: _selection.contains(product.id),
+                    onToggle: () => _selection.toggle(product.id),
+                    child: card,
+                  );
+                }
                 return StockActionGestures(
+                  onSelect: () => _selection.select([product.id]),
                   actions: StockActions(
                     getIt<ProductService>(),
                     getIt<UserErrors>(),
@@ -324,6 +355,39 @@ class _ProductListViewState extends State<ProductListView> {
           ),
       ],
     );
+  }
+
+  Future<void> _changeSelected(
+    List<Product> shown, {
+    required bool move,
+  }) async {
+    final userId = _controller.userId;
+    if (userId == null) return;
+    final ids = _selection.among(shown.map((product) => product.id));
+    final actions = BulkActions(
+      getIt<BulkItemsService>(),
+      getIt<CollectionService>(),
+      getIt<UserErrors>(),
+    );
+    void reload() {
+      if (mounted) _reloadProductsAfterMutation();
+    }
+
+    move
+        ? await actions.move(
+            context,
+            userId: userId,
+            productIds: ids,
+            onStart: _selection.clear,
+            onChanged: reload,
+          )
+        : await actions.delete(
+            context,
+            userId: userId,
+            productIds: ids,
+            onStart: _selection.clear,
+            onChanged: reload,
+          );
   }
 
   Widget _buildProductCard(Product product) {

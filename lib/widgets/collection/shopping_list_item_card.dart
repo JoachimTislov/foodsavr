@@ -23,6 +23,9 @@ class ShoppingListItemCard extends StatelessWidget {
   final Future<void> Function()? onDuplicate;
   final Future<void> Function() onDelete;
 
+  /// Enters selection mode from the menu.
+  final VoidCallback? onSelect;
+
   const ShoppingListItemCard({
     super.key,
     required this.product,
@@ -36,6 +39,7 @@ class ShoppingListItemCard extends StatelessWidget {
     this.onMove,
     this.onDuplicate,
     required this.onDelete,
+    this.onSelect,
   });
 
   @override
@@ -65,6 +69,12 @@ class ShoppingListItemCard extends StatelessWidget {
         icon: Icons.delete_outline,
         onSelected: () => _run(context, onDelete),
       ),
+      if (onSelect case final select?)
+        QuickAction(
+          label: 'selection.action'.tr(),
+          icon: Icons.checklist,
+          onSelected: select,
+        ),
     ];
     return QuickActions(
       actions: busy ? const [] : actions,
