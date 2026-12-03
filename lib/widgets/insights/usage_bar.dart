@@ -27,6 +27,7 @@ class UsageBar extends StatelessWidget {
           Text('$label: $value', style: Theme.of(context).textTheme.bodySmall),
           ExcludeSemantics(
             child: FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
               widthFactor: value / largest,
               child: Container(
                 height: Material3Config.spacing8,
