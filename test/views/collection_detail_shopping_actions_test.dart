@@ -18,6 +18,7 @@ import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
 import 'package:foodsavr/widgets/collection/shopping_list_item_card.dart';
 import 'package:foodsavr/widgets/common/quick_actions.dart';
+import 'package:foodsavr/widgets/common/empty_state_widget.dart';
 import 'package:foodsavr/widgets/product/view_mode_toggle.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -200,6 +201,17 @@ void main() {
     await pumpList(tester);
 
     expect(find.byType(ViewModeToggle), findsNothing);
+  });
+
+  testWidgets('an empty list without history renders the compact form', (
+    tester,
+  ) async {
+    members = [];
+    await pumpList(tester);
+
+    expect(find.byType(EmptyStateWidget), findsNothing);
+    expect(find.text('Purchase history'), findsNothing);
+    expect(find.text('No products'), findsOneWidget);
   });
 
   testWidgets('a bought item is recorded once with readable history', (

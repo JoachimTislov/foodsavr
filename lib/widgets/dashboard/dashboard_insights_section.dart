@@ -13,7 +13,7 @@ import 'insight_tile.dart';
 
 /// Compact statistics about the user's products, expiries, shopping lists and
 /// receipts. A statistic without data offers the action that would produce it,
-/// which the quick actions then omit.
+/// which the quick actions then omit. A zero figure is left out.
 class DashboardInsightsSection extends StatefulWidget {
   final DashboardInsights insights;
 
@@ -101,20 +101,22 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                   onTap: () => _run(DashboardAction.addProduct),
                 ),
               if (insights.hasExpiries) ...[
-                InsightTile(
-                  icon: Icons.schedule,
-                  label: 'dashboard.expiringSoon'.tr(),
-                  value: '${insights.expiringSoonCount}',
-                  onTap: () =>
-                      context.go('/dashboard/my-products?status=expiring'),
-                ),
-                InsightTile(
-                  icon: Icons.error_outline,
-                  label: 'dashboard.expired'.tr(),
-                  value: '${insights.expiredCount}',
-                  onTap: () =>
-                      context.go('/dashboard/my-products?status=expired'),
-                ),
+                if (insights.expiringSoonCount > 0)
+                  InsightTile(
+                    icon: Icons.schedule,
+                    label: 'dashboard.expiringSoon'.tr(),
+                    value: '${insights.expiringSoonCount}',
+                    onTap: () =>
+                        context.go('/dashboard/my-products?status=expiring'),
+                  ),
+                if (insights.expiredCount > 0)
+                  InsightTile(
+                    icon: Icons.error_outline,
+                    label: 'dashboard.expired'.tr(),
+                    value: '${insights.expiredCount}',
+                    onTap: () =>
+                        context.go('/dashboard/my-products?status=expired'),
+                  ),
               ] else
                 InsightTile(
                   icon: Icons.schedule,
@@ -122,14 +124,14 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                   actionLabel: 'product.add_expiry'.tr(),
                   onTap: () => _run(DashboardAction.addExpiry),
                 ),
-              if (insights.shoppingListCount > 0)
+              if (insights.shoppingListItemCount > 0)
                 InsightTile(
                   icon: Icons.shopping_cart_outlined,
                   label: 'dashboard.insightShoppingItems'.tr(),
                   value: '${insights.shoppingListItemCount}',
                   onTap: () => context.go('/shopping-lists'),
                 )
-              else
+              else if (insights.shoppingListCount == 0)
                 InsightTile(
                   icon: Icons.shopping_cart_outlined,
                   label: 'dashboard.insightShoppingItems'.tr(),
@@ -141,13 +143,15 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                   icon: Icons.receipt_long,
                   label: 'dashboard.insightReceipts'.tr(),
                   value: '${insights.receiptCount}',
-                  detail: 'dashboard.insightReceiptsRecent'.plural(
-                    insights.recentReceiptItemCount,
-                    name: 'count',
-                    namedArgs: {
-                      'days': '${DashboardInsights.recentReceiptDays}',
-                    },
-                  ),
+                  detail: insights.recentReceiptItemCount == 0
+                      ? null
+                      : 'dashboard.insightReceiptsRecent'.plural(
+                          insights.recentReceiptItemCount,
+                          name: 'count',
+                          namedArgs: {
+                            'days': '${DashboardInsights.recentReceiptDays}',
+                          },
+                        ),
                   onTap: () => context.go('/dashboard/receipts'),
                 )
               else
