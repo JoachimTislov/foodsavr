@@ -297,6 +297,40 @@ class AuditTests(unittest.TestCase):
         with patch.object(audit.subprocess, "run", return_value=forbidden):
             self.assertEqual(audit.job_log("example/repo", 7), ("", True))
 
+    def test_github_api_retries_a_transient_failure(self):
+        calls = []
+
+        def gh(args, **kwargs):
+            calls.append(args)
+            if len(calls) == 1:
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 429: secondary rate limit")
+            return subprocess.CompletedProcess(args, 0, '{"ok": true}\n', "")
+
+        with patch.object(audit.subprocess, "run", side_effect=gh), patch.object(audit, "sleep"):
+            self.assertEqual(audit.gh_api("repos/example/foodsavr"), {"ok": True})
+        self.assertEqual(len(calls), 2)
+
+    def test_github_api_does_not_retry_a_missing_resource(self):
+        missing = subprocess.CompletedProcess([], 1, "", "HTTP 404: Not Found")
+        with patch.object(audit.subprocess, "run", return_value=missing), \
+                patch.object(audit, "sleep") as sleep:
+            with self.assertRaises(subprocess.CalledProcessError):
+                audit.gh_api("repos/example/foodsavr/actions/runs/1")
+        sleep.assert_not_called()
+
+    def test_one_jobs_lookup_failure_leaves_the_run_unreadable(self):
+        run = {"id": 46138170447, "name": "Pull Request",
+               "path": ".github/workflows/pull-request.yml", "conclusion": "success"}
+        with patch.object(audit, "pages", side_effect=subprocess.CalledProcessError(1, "gh")):
+            self.assertEqual(audit.collect_run_evidence("example/foodsavr", run, audit.Event()), [])
+        self.assertTrue(run["log_unavailable"])
+        self.assertTrue(run["jobs_unavailable"])
+
+    def test_a_total_jobs_outage_still_fails_the_window(self):
+        self.assertTrue(audit.jobs_outage([{"jobs_unavailable": True}, {"jobs_unavailable": True}]))
+        self.assertFalse(audit.jobs_outage([{"jobs_fetched": True}, {"jobs_unavailable": True}]))
+        self.assertFalse(audit.jobs_outage([{"log_unavailable": True}]))
+
 
 if __name__ == "__main__":
     unittest.main()
