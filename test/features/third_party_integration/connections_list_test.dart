@@ -150,7 +150,9 @@ REMA_REVOCATION_URL=https://store.example/revoke
 
     revocation!.complete(http.Response('', 200));
     await tester.pumpAndSettle();
-    for (final button in tester.widgetList<FilledButton>(connects)) {
+    final connectsAfter = find.widgetWithText(FilledButton, 'Connect');
+    expect(connectsAfter, findsWidgets);
+    for (final button in tester.widgetList<FilledButton>(connectsAfter)) {
       expect(button.enabled, isTrue);
     }
   });

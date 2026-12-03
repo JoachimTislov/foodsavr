@@ -32,14 +32,20 @@ class OAuthController extends ChangeNotifier {
     if (provider != null) _oauthService.cancelAuthorization(provider);
   }
 
+  /// The account a disconnect confirmation must capture before it opens.
+  String? get signedInAccount => _oauthService.signedInAccount;
+
   /// Revokes and clears [provider]'s tokens, then reloads the list.
-  Future<void> disconnect(Provider provider) async {
+  ///
+  /// [account] is who confirmed. Passing it keeps a switch during the
+  /// dialog from disconnecting the account that is signed in afterwards.
+  Future<void> disconnect(Provider provider, {String? account}) async {
     if (activeProvider != null) return;
 
     activeProvider = provider;
     notifyListeners();
     try {
-      await _oauthService.disconnect(provider);
+      await _oauthService.disconnect(provider, account: account);
     } catch (error, stack) {
       _logger.e(
         'Failed to disconnect grocery provider',

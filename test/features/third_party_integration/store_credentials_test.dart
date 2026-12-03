@@ -352,6 +352,47 @@ REMA_RECEIPTS=/receipts
     expect(authorizations, ['old-access', 'new-access']);
   });
 
+  test('a second HTTP 401 from the store API records reconnect', () async {
+    await connect(expiresIn: const Duration(hours: 1));
+    final api = MockClient((request) async {
+      if (request.url.toString() == tokenUrl) {
+        return http.Response('{"access_token":"new-access"}', 200);
+      }
+      return http.Response('', 401);
+    });
+    final stored = StoreCredentials(storage, api, Logger(level: Level.off));
+    final client = _StoreClient(stored, api);
+
+    await expectLater(
+      client.fetch('REMA_RECEIPTS'),
+      throwsA(isA<StoreReconnectRequired>()),
+    );
+    expect(await stored.reconnectRequired(provider), isTrue);
+    expect(await storage.read(provider, Key.access_token), isNull);
+  });
+
+  test('account generation changes when the same account returns', () async {
+    final start = storage.accountGeneration;
+    await accounts.use(FakeAccounts.user('b'));
+    final mid = storage.accountGeneration;
+    await accounts.use(FakeAccounts.user('a'));
+
+    expect(mid, greaterThan(start));
+    expect(storage.accountGeneration, greaterThan(mid));
+    expect(storage.accountId, 'a');
+  });
+
+  test('revoke for another account leaves the signed-in tokens', () async {
+    await connect(expiresIn: const Duration(hours: 1));
+    final subject = credentials((_) => http.Response('', 200));
+
+    await subject.revoke(provider, account: 'someone-else');
+
+    expect(requests, isEmpty);
+    expect(await storage.read(provider, Key.access_token), 'old-access');
+    expect(await storage.read(provider, Key.refresh_token), 'refresh');
+  });
+
   test('revoke calls the revocation endpoint and clears tokens', () async {
     await connect(expiresIn: const Duration(hours: 1));
     final subject = credentials((_) => http.Response('', 200));

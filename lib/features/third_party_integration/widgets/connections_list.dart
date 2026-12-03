@@ -76,11 +76,15 @@ class OAuthConnectionsList extends StatelessWidget {
                       ),
                       onDisconnect: () async {
                         final provider = connection.provider;
+                        final account = controller.signedInAccount;
                         if (await DisconnectConfirmation.show(
                           context,
                           provider,
                         )) {
-                          await controller.disconnect(provider);
+                          await controller.disconnect(
+                            provider,
+                            account: account,
+                          );
                         }
                       },
                     ),

@@ -96,20 +96,29 @@ REMA_TOKEN_URL=https://store.example/token
   });
 
   test('an account switch before the redirect stores nothing', () async {
-    await runWithClient(() async {
-      final authorization = service.authorize(provider);
-      final failure = expectLater(
-        authorization,
-        throwsA(isA<OAuthAuthorizationException>()),
-      );
-      await accounts.use(FakeAccounts.user('b'));
-      await platform.redirect();
-      await failure;
-      expect(await storage.read(provider, Key.access_token), isNull);
-    }, () => MockClient((_) async => fail('Unexpected token exchange')));
+    final requests = <Request>[];
+    await runWithClient(
+      () async {
+        final authorization = service.authorize(provider);
+        final failure = expectLater(
+          authorization,
+          throwsA(isA<OAuthAuthorizationException>()),
+        );
+        await accounts.use(FakeAccounts.user('b'));
+        await platform.redirect();
+        await failure;
+        expect(await storage.read(provider, Key.access_token), isNull);
+        expect(requests, isEmpty);
+      },
+      () => MockClient((request) async {
+        requests.add(request);
+        fail('Unexpected token exchange');
+      }),
+    );
   });
 
   test('an account switch during the exchange stores nothing', () async {
+    var exchanges = 0;
     await runWithClient(
       () async {
         final authorization = service.authorize(provider);
@@ -122,8 +131,10 @@ REMA_TOKEN_URL=https://store.example/token
         for (final key in Key.values) {
           expect(await storage.read(provider, key), isNull, reason: key.name);
         }
+        expect(exchanges, 1);
       },
       () => MockClient((_) async {
+        exchanges++;
         await accounts.use(FakeAccounts.user('b'));
         return Response(
           '{"access_token":"a-access","refresh_token":"a-refresh"}',

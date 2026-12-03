@@ -33,9 +33,17 @@ class SecureStorage {
   SecureStorage(this._storage, {FirebaseAuth? auth, Logger? logger})
     : _auth = auth,
       _logger = logger {
-    _subscription = auth?.authStateChanges().listen(
-      (user) => _pending = _pending.then((_) => _onAccountChanged(user)),
-    );
+    _subscription = auth?.authStateChanges().listen((user) {
+      // Count the change before cleanup runs. Cleanup updates its own
+      // previous uid asynchronously, so a switch away and back can finish
+      // first; comparing against that uid would miss the round trip.
+      final uid = user?.uid;
+      if (uid != _observedUid) {
+        _observedUid = uid;
+        _accountGeneration++;
+      }
+      _pending = _pending.then((_) => _onAccountChanged(user));
+    });
   }
 
   static const _prefix = 'store.';
@@ -47,9 +55,17 @@ class SecureStorage {
   Future<void> _pending = Future.value();
   bool _sawFirstEvent = false;
   String? _previousUid;
+  String? _observedUid;
+  int _accountGeneration = 0;
 
   /// The FoodSavr account whose credentials are visible, or null.
   String? get accountId => _auth?.currentUser?.uid;
+
+  /// Increments on every signed-in account change, including sign-out.
+  ///
+  /// Comparing this before and after a multi-step read catches a switch
+  /// away and back, which an account id comparison would miss.
+  int get accountGeneration => _accountGeneration;
 
   /// Completes when pending account cleanup and migration are done.
   @visibleForTesting
@@ -93,10 +109,15 @@ class SecureStorage {
     }
   }
 
-  /// Clears the signed-in account's credentials for [provider].
-  Future<void> clear(Provider provider) async {
+  /// Clears [account]'s credentials for [provider].
+  ///
+  /// [account] is the one captured when the operation started. Pending
+  /// cleanup can switch the signed-in account before this runs, and clearing
+  /// whoever is signed in then would delete the new account's tokens. When
+  /// [account] is omitted, the signed-in account is used.
+  Future<void> clear(Provider provider, {String? account}) async {
     await _pending;
-    final uid = accountId;
+    final uid = account ?? accountId;
     if (uid != null) await _clear(uid, provider);
   }
 

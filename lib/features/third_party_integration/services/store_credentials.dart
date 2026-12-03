@@ -55,6 +55,9 @@ class StoreCredentials {
   /// The signed-in FoodSavr account, to bind a multi-step operation to.
   String? get account => _storage.accountId;
 
+  /// See [SecureStorage.accountGeneration].
+  int get accountGeneration => _storage.accountGeneration;
+
   /// A usable access token for [provider], refreshed first when it expires
   /// within [refreshMargin]; null when the store is not connected.
   ///
@@ -106,6 +109,9 @@ class StoreCredentials {
       if (await _read(owner, provider, Key.access_token) != rejected) {
         throw const StoreTemporarilyUnavailable();
       }
+      // A save started during the read advances the generation and queues
+      // its commit behind this lock. Marking reconnect now would discard it.
+      _ensureCurrent(owner, provider, generation);
       await _markReconnect(owner, provider);
     });
   }
@@ -189,6 +195,7 @@ class StoreCredentials {
       if (response.statusCode == 400 || response.statusCode == 401) {
         if (data?['error'] == 'invalid_grant') {
           _logger.w('Store refresh token rejected: ${provider.name}');
+          _ensureCurrent(owner, provider, generation);
           await _markReconnect(owner, provider);
           throw const StoreReconnectRequired();
         }
@@ -311,19 +318,22 @@ class StoreCredentials {
   Future<void> _markReconnect(String owner, Provider provider) async {
     _supersede(owner, provider);
     _ensureOwner(owner);
-    await _storage.clear(provider);
+    await _storage.clear(provider, account: owner);
     await _write(owner, provider, Key.reconnect_reason, revokedReason);
   }
 
   /// Revokes the grant at the store when it publishes a revocation endpoint
   /// (`<PROVIDER>_REVOCATION_URL`, RFC 7009), then clears the credentials of
-  /// the account that asked. Revocation is best effort; local credentials
-  /// are always cleared. When another account signed in meanwhile, its
-  /// credentials are left alone; the sign-in already removed the previous
-  /// account's.
-  Future<void> revoke(Provider provider) {
-    final owner = _storage.accountId;
-    if (owner == null) return Future.value();
+  /// the account that asked. Revocation is best effort; those credentials
+  /// are always cleared. [account] is who opened the confirmation. When that
+  /// account is no longer signed in, this returns without revoking, so a
+  /// switch during the dialog cannot disconnect whoever is signed in now.
+  /// A switch after revocation starts clears only the account that started it.
+  Future<void> revoke(Provider provider, {String? account}) {
+    final owner = account ?? _storage.accountId;
+    // [account] is who opened the confirmation. A switch while that dialog
+    // was open must not revoke or clear the account that is signed in now.
+    if (owner == null || _storage.accountId != owner) return Future.value();
     _supersede(owner, provider);
     return _locked(owner, provider, () async {
       try {
@@ -354,7 +364,7 @@ class StoreCredentials {
       } catch (error) {
         _logger.w('Store revocation failed: ${provider.name}', error: error);
       } finally {
-        if (_storage.accountId == owner) await _storage.clear(provider);
+        await _storage.clear(provider, account: owner);
       }
     });
   }

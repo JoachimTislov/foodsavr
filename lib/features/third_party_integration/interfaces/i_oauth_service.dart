@@ -7,8 +7,14 @@ abstract class IOAuthService {
   void cancelAuthorization(Provider provider);
   Future<List<Connection>> getConnections();
 
+  /// The account a disconnect confirmation must bind to, or null.
+  String? get signedInAccount;
+
   /// Revokes the grant at the store when possible and clears its tokens.
-  Future<void> disconnect(Provider provider);
+  ///
+  /// [account] is the one that opened the confirmation. When it is no longer
+  /// signed in, the disconnect does nothing.
+  Future<void> disconnect(Provider provider, {String? account});
   Future<Map<String, dynamic>?> fetchUserProfile(Provider provider);
   WebViewController get webViewController;
 }
