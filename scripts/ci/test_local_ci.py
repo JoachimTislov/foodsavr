@@ -100,6 +100,20 @@ class LocalCiTest(unittest.TestCase):
         self.assertIn("reopened, ready_for_review, edited, labeled]", text)
         self.assertIn("github.event.action != 'ready_for_review'", text)
 
+    def test_incomplete_agent_runs_never_get_merge_auto(self):
+        # #516: a paused or failed implement run may leave a partial patch.
+        ops = workflow_text("agent-ops.yml")
+        publish = ops.split("      - name: Commit, push, and open PR\n", 1)[1].split("      - name: Report to the issue\n", 1)[0]
+        self.assertIn("STATUS: ${{ needs.implement.outputs.status }}", publish)
+        guard = publish.index('if [ "$STATUS" != "succeeded" ]; then')
+        auto_heal = publish.index('ready_auto_heal=true')
+        self.assertLess(guard, auto_heal)
+        self.assertIn('elif [ "$HEALING_MODE" = "true" ] && [ "$AUTO_HEAL_MERGE" = "true" ]', publish)
+        self.assertIn('echo "<!-- agent-run: incomplete -->"', publish)
+        self.assertIn('pr_title="${pr_title} (incomplete)"', publish)
+        self.assertEqual(publish.count('--add-label "merge/auto"'), 1)
+        self.assertIn('if [ "$ready_auto_heal" = "true" ]; then', publish)
+
     def test_post_deploy_probe_targets_the_deployed_site(self):
         text = workflow_text("release.yml")
         self.assertIn("url: ${{ steps.live.outputs.url }}", text)
