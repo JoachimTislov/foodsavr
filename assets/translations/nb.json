@@ -686,5 +686,13 @@
 		"moveImmediately": "Flytt til lageret så snart varen er krysset av",
 		"noInventory": "Opprett et lager først, og flytt deretter kjøpte varer dit.",
 		"moveError": "Kunne ikke flytte varen til lageret. Prøv igjen."
+	},
+	"quickActions": {
+		"open": "Åpne",
+		"manual": "Legg til manuelt",
+		"barcode": "Skann strekkode",
+		"expiry": "Registrer utløpsdatoer",
+		"receipt": "Skann kvittering",
+		"import": "Importer handleliste"
 	}
 }

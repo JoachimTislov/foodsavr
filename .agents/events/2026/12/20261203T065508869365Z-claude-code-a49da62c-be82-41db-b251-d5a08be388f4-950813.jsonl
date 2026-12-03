@@ -1,0 +1,1 @@
+{"commits": [], "harness": "claude-code", "issues": ["#608"], "provider": "anthropic", "prs": [], "session_id": "claude-code:a49da62c-be82-41db-b251-d5a08be388f4", "sources": [], "started_at": "2026-12-03T06:55:08+00:00", "status": "active", "stream": "sessions", "summary": "Implement #608 quick actions"}

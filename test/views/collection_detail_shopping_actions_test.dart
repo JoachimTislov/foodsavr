@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/shopping_text_item.dart';
@@ -16,6 +17,7 @@ import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
 import 'package:foodsavr/widgets/collection/shopping_list_item_card.dart';
+import 'package:foodsavr/widgets/common/quick_actions.dart';
 import 'package:foodsavr/widgets/product/view_mode_toggle.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -28,6 +30,8 @@ import '../support/app_flows.dart';
 class _MockCollectionService extends Mock implements CollectionService {}
 
 class _FakeCollection extends Fake implements Collection {}
+
+class _MockAuthService extends Mock implements IAuthService {}
 
 class _FakePreferences extends ChangeNotifier implements PreferencesController {
   @override
@@ -139,6 +143,7 @@ void main() {
     ).thenAnswer((_) async {});
 
     getIt
+      ..registerSingleton<IAuthService>(_MockAuthService())
       ..registerSingleton<ProductService>(
         ProductService(
           repository,
@@ -183,7 +188,7 @@ void main() {
   }
 
   Future<void> move(WidgetTester tester) async {
-    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.tap(find.byType(PopupMenuButton<QuickAction>).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move'));
     await tester.pumpAndSettle();
@@ -504,7 +509,7 @@ void main() {
     ).thenAnswer((_) async => throw StateError('rejected'));
     await pumpList(tester);
 
-    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.tap(find.byType(PopupMenuButton<QuickAction>).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Duplicate'));
     await tester.pumpAndSettle();
@@ -547,7 +552,7 @@ void main() {
       await pumpList(tester);
 
       if (menu == 'popup') {
-        await tester.tap(find.byType(PopupMenuButton<String>).last);
+        await tester.tap(find.byType(PopupMenuButton<QuickAction>).last);
       } else {
         await tester.longPress(find.text('Milk').first);
       }
@@ -601,7 +606,7 @@ void main() {
     await pumpList(tester);
 
     // A free-text item has no product to move or duplicate.
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.byType(PopupMenuButton<QuickAction>));
     await tester.pumpAndSettle();
     expect(find.text('Move'), findsNothing);
     expect(find.text('Duplicate'), findsNothing);

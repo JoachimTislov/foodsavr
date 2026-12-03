@@ -13,6 +13,8 @@ import '../constants/material3_config.dart';
 import '../utils/collection_types.dart';
 import '../widgets/collection/collection_card.dart';
 import '../widgets/collection/collection_kickstart_card.dart';
+import '../widgets/collection/collection_quick_actions.dart';
+import '../widgets/collection/quick_import_shopping_dialog.dart';
 import '../widgets/common/master_detail_layout.dart';
 import '../widgets/common/refresh_on_return.dart';
 import '../widgets/common/retry_scaffold.dart';
@@ -199,10 +201,18 @@ class _CollectionListViewState extends State<CollectionListView> {
                   itemCount: _controller.collections.length,
                   itemBuilder: (context, index) {
                     final collection = _controller.collections[index];
-                    return CollectionCard(
+                    return CollectionQuickActions(
+                      key: ValueKey(collection.id),
                       collection: collection,
-                      productCount: _productCounts[collection.id] ?? 0,
-                      onTap: () => _navigateToCollectionDetail(collection),
+                      productAdd: getIt<ProductAddHelper>(),
+                      quickImport: getIt<QuickImportShopping>(),
+                      onOpen: () => _navigateToCollectionDetail(collection),
+                      onChanged: _refreshAfterChange,
+                      child: CollectionCard(
+                        collection: collection,
+                        productCount: _productCounts[collection.id] ?? 0,
+                        onTap: () => _navigateToCollectionDetail(collection),
+                      ),
                     );
                   },
                 ),

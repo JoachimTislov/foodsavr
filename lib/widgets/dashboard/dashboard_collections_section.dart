@@ -9,6 +9,8 @@ import '../../utils/collection_create_flow.dart';
 import '../../utils/product_add_helper.dart';
 import '../collection/collection_card.dart';
 import '../collection/collection_kickstart_card.dart';
+import '../collection/collection_quick_actions.dart';
+import '../collection/quick_import_shopping_dialog.dart';
 
 /// The user's inventories or shopping lists as a dashboard section, with the
 /// kickstart for creating the first one.
@@ -24,11 +26,13 @@ class DashboardCollectionsSection extends StatelessWidget {
 
   final CollectionCreateFlow createFlow;
   final ProductAddHelper productAdd;
+  final QuickImportShopping quickImport;
 
   const DashboardCollectionsSection({
     super.key,
     required this.createFlow,
     required this.productAdd,
+    required this.quickImport,
     required this.type,
     required this.collections,
     required this.productCounts,
@@ -87,14 +91,21 @@ class DashboardCollectionsSection extends StatelessWidget {
           )
         else
           for (final collection in collections)
-            CollectionCard(
+            CollectionQuickActions(
               key: ValueKey(collection.id),
               collection: collection,
-              productCount:
-                  productCounts[collection.id] ?? collection.itemCount,
-              margin: const EdgeInsets.only(bottom: Material3Config.spacing8),
-              // The dashboard reloads itself once it is shown again.
-              onTap: () => CollectionNavigation.open(context, collection),
+              productAdd: productAdd,
+              quickImport: quickImport,
+              onOpen: () => CollectionNavigation.open(context, collection),
+              onChanged: onChanged,
+              child: CollectionCard(
+                collection: collection,
+                productCount:
+                    productCounts[collection.id] ?? collection.itemCount,
+                margin: const EdgeInsets.only(bottom: Material3Config.spacing8),
+                // The dashboard reloads itself once it is shown again.
+                onTap: () => CollectionNavigation.open(context, collection),
+              ),
             ),
       ],
     );

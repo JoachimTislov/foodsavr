@@ -164,6 +164,7 @@ class DashboardView extends WatchingWidget {
               DashboardCollectionsSection(
                 createFlow: getIt<CollectionCreateFlow>(),
                 productAdd: getIt<ProductAddHelper>(),
+                quickImport: getIt<QuickImportShopping>(),
                 type: CollectionType.inventory,
                 collections: inventories,
                 productCounts: controller.productCounts,
@@ -173,6 +174,7 @@ class DashboardView extends WatchingWidget {
               DashboardCollectionsSection(
                 createFlow: getIt<CollectionCreateFlow>(),
                 productAdd: getIt<ProductAddHelper>(),
+                quickImport: getIt<QuickImportShopping>(),
                 type: CollectionType.shoppingList,
                 collections: controller.shoppingLists,
                 productCounts: controller.productCounts,

@@ -2,9 +2,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/product_model.dart';
+import '../common/quick_actions.dart';
 
 /// A shopping-list row that keeps the bought toggle visible at all times and
-/// exposes quick actions through a long press (or the trailing menu button).
+/// exposes [QuickActions] (also on the trailing menu button).
 class ShoppingListItemCard extends StatelessWidget {
   final Product product;
   final bool bought;
@@ -41,8 +42,32 @@ class ShoppingListItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    return GestureDetector(
-      onLongPress: busy ? null : () => _showActions(context),
+    final actions = [
+      QuickAction(
+        label: 'product.edit'.tr(),
+        icon: Icons.edit_outlined,
+        onSelected: () => _run(context, onEdit),
+      ),
+      if (onMove case final move?)
+        QuickAction(
+          label: 'collection.move'.tr(),
+          icon: Icons.drive_file_move_outlined,
+          onSelected: () => _run(context, move),
+        ),
+      if (onDuplicate case final duplicate?)
+        QuickAction(
+          label: 'collection.duplicate'.tr(),
+          icon: Icons.copy_outlined,
+          onSelected: () => _run(context, duplicate),
+        ),
+      QuickAction(
+        label: 'common.delete'.tr(),
+        icon: Icons.delete_outline,
+        onSelected: () => _run(context, onDelete),
+      ),
+    ];
+    return QuickActions(
+      actions: busy ? const [] : actions,
       child: Card(
         elevation: 1,
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -115,33 +140,12 @@ class ShoppingListItemCard extends StatelessWidget {
                   ),
                 ],
               ),
-              PopupMenuButton<String>(
+              PopupMenuButton<QuickAction>(
                 enabled: !busy,
-                onSelected: (value) => _run(context, switch (value) {
-                  'edit' => onEdit,
-                  'move' => onMove!,
-                  'duplicate' => onDuplicate!,
-                  _ => onDelete,
-                }),
+                onSelected: (action) => action.onSelected(),
                 itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Text('product.edit'.tr()),
-                  ),
-                  if (onMove != null)
-                    PopupMenuItem(
-                      value: 'move',
-                      child: Text('collection.move'.tr()),
-                    ),
-                  if (onDuplicate != null)
-                    PopupMenuItem(
-                      value: 'duplicate',
-                      child: Text('collection.duplicate'.tr()),
-                    ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Text('common.delete'.tr()),
-                  ),
+                  for (final action in actions)
+                    PopupMenuItem(value: action, child: Text(action.label)),
                 ],
               ),
             ],
@@ -166,52 +170,5 @@ class ShoppingListItemCard extends StatelessWidget {
         SnackBar(content: Text('common.somethingWentWrong'.tr())),
       );
     }
-  }
-
-  Future<void> _showActions(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text('product.edit'.tr()),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _run(context, onEdit);
-              },
-            ),
-            if (onMove case final move?)
-              ListTile(
-                leading: const Icon(Icons.drive_file_move_outlined),
-                title: Text('collection.move'.tr()),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _run(context, move);
-                },
-              ),
-            if (onDuplicate case final duplicate?)
-              ListTile(
-                leading: const Icon(Icons.copy_outlined),
-                title: Text('collection.duplicate'.tr()),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _run(context, duplicate);
-                },
-              ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: Text('common.delete'.tr()),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _run(context, onDelete);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

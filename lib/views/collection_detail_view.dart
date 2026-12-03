@@ -43,6 +43,8 @@ import '../utils/view_mode_helper.dart';
 import 'product_detail_view.dart';
 import 'product_form_view.dart';
 import 'receipt_scan_view.dart';
+import '../widgets/product/stock_actions.dart';
+import '../widgets/product/add_product_quick_actions.dart';
 
 class CollectionDetailView extends StatefulWidget {
   final Collection collection;
@@ -161,6 +163,11 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
       await _refreshCollectionAndProducts();
       if (mounted) widget.onChanged?.call(_currentCollection);
     }
+  }
+
+  Future<void> _reloadAndNotify() async {
+    await _refreshCollectionAndProducts();
+    if (mounted) widget.onChanged?.call(_currentCollection);
   }
 
   Future<void> _renameCollection(String name) async {
@@ -775,11 +782,20 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
       onRefresh: _refreshCollectionAndProducts,
       fetchOnInit: true,
       isBodyScrollable: true,
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'collection_detail_fab_${_currentCollection.id}',
-        tooltip: 'product.add'.tr(),
-        onPressed: _openAddProducts,
-        child: const Icon(Icons.add),
+      floatingActionButton: AddProductQuickActions(
+        productAdd: getIt<ProductAddHelper>(),
+        quickImport: getIt<QuickImportShopping>(),
+        camera: getIt<CameraCapability>(),
+        collectionId: _currentCollection.id,
+        isShoppingList: _isShoppingList,
+        onScanReceipt: _isShoppingList ? _scanReceipt : null,
+        onChanged: _reloadAndNotify,
+        child: FloatingActionButton(
+          heroTag: 'collection_detail_fab_${_currentCollection.id}',
+          tooltip: 'product.add'.tr(),
+          onPressed: _openAddProducts,
+          child: const Icon(Icons.add),
+        ),
       ),
       body: ListenableBuilder(
         listenable: Listenable.merge([_query, _preferences]),
@@ -927,7 +943,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                         ),
                       );
                     }
-                    return switch (_query.viewMode) {
+                    final card = switch (_query.viewMode) {
                       ProductViewMode.compact => ProductCardCompact(
                         product: product,
                         onTap: open,
@@ -941,6 +957,17 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                         onTap: open,
                       ),
                     };
+                    return StockActionGestures(
+                      actions: StockActions(
+                        getIt<ProductService>(),
+                        getIt<UserErrors>(),
+                      ),
+                      product: product,
+                      onChanged: () {
+                        if (mounted) unawaited(_reloadAndNotify());
+                      },
+                      child: card,
+                    );
                   },
                 ),
               ),

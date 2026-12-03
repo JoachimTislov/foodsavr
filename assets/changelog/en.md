@@ -1,3 +1,6 @@
+## 2026-12-03
+- Hold (or right-click) an add button to choose how to register products, and a collection card to open it or add to it without opening it.
+
 ## 2026-12-02
 - Mark food as "Used" or "Thrown away" from a product, its card (swipe or long-press) or the dashboard, with undo.
 - Tick off items on a shopping list and tap Done shopping to move them into your default inventory with estimated expiry dates, or have them move as soon as you check them. Swipe an item to remove it, with undo.
