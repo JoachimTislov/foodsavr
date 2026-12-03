@@ -1,0 +1,1 @@
+{"commits": ["0efc4eb14f90bfde63e49145394053602973b030"], "event": "refactor(ci): one AUTO_REVIEW switch replaces SELF_MANAGED_MERGE and AGENT_AUTO_REVIEW_ENABLED", "session_id": "claude-code:f9e671c3-d540-457d-b59a-b48075dc2745", "stream": "ledger", "timestamp": "2026-12-03T20:47:56+00:00"}
