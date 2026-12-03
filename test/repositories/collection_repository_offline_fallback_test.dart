@@ -84,14 +84,17 @@ void main() {
 
       final updates = verify(() => document.update(captureAny())).captured;
       expect(updates, hasLength(2));
+      // Each queued write increments the server's membership revision.
       for (final update in updates.cast<Map<Object, Object?>>()) {
-        expect(update.keys, ['productIds']);
+        expect(update.keys, ['productIds', 'membershipRevision']);
         expect(update['productIds'], isA<FieldValue>());
+        expect(update['membershipRevision'], isA<FieldValue>());
       }
       final created =
           verify(() => document.set(captureAny(), any())).captured.single
               as Map<String, dynamic>;
       expect(created['productIds'], isA<FieldValue>());
+      expect(created['membershipRevision'], isA<FieldValue>());
       verify(
         () => batch.set<Map<String, dynamic>>(document, any(), any()),
       ).called(1);

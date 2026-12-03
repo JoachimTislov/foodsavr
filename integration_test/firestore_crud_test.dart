@@ -277,6 +277,14 @@ void _registerDeletionTests() {
       fresh = await collections.add(
         Collection(id: '', name: 'Fresh', productIds: const [], userId: owner),
       );
+      // The server owns membershipRevision; compare against stored state.
+      Future<Collection> stored(Collection collection) async =>
+          (await collections.get(collection.id))!;
+      source = await stored(source);
+      target = await stored(target);
+      shoppingList = await stored(shoppingList);
+      fresh = await stored(fresh);
+      foreign = (await foreignCollections.get(foreign.id))!;
     });
 
     tearDown(() async {
@@ -285,10 +293,12 @@ void _registerDeletionTests() {
           deleteEmulatorFixture('products/${product.id}'),
         for (final collection in [source, target, shoppingList, foreign, fresh])
           deleteEmulatorFixture('collections/${collection.id}'),
+        deleteEmulatorFixture('products/$missingId'),
       ]);
       collections.afterMembershipRead = null;
       collections.beforeMembershipCommit = null;
       collections.beforeDanglingPrune = null;
+      collections.beforePruneCommit = null;
       productRepository.afterDiscovery = null;
     });
 
@@ -527,6 +537,37 @@ void _registerDeletionTests() {
       final (_, restored) = await collectionService.loadContents(saved);
       expect(restored.map((product) => product.id), [kept.id]);
     });
+
+    testWidgets(
+      'a same-ID re-add inside the prune round trip keeps its membership',
+      (tester) async {
+        await collections.addProduct(fresh.id, kept.id);
+        await remote.collection('products').doc(kept.id).delete();
+        final saved = (await collections.get(fresh.id))!;
+        final remoteCollections = CollectionRepository(
+          remote,
+          SyncStatus(Logger(level: Level.off)),
+        );
+        var attempts = 0;
+        // The first attempt has read the collection and confirmed the product
+        // missing. Recreating and re-adding it now leaves productIds as read.
+        collections.beforePruneCommit = () async {
+          if (attempts++ > 0) return;
+          await remote.collection('products').doc(kept.id).set(kept.toJson());
+          await remoteCollections.addProduct(fresh.id, kept.id);
+        };
+
+        await collections.pruneMissingProducts(fresh.id, [kept.id]);
+
+        // The re-add bumped the revision, so the first commit conflicted.
+        expect(attempts, greaterThan(1));
+        final current = (await remoteCollections.get(fresh.id))!;
+        expect(current.productIds, [kept.id]);
+        expect(current.membershipRevision, saved.membershipRevision + 1);
+        final (_, restored) = await collectionService.loadContents(saved);
+        expect(restored.map((product) => product.id), [kept.id]);
+      },
+    );
 
     testWidgets('a rejected queued add is rolled back and never replayed', (
       tester,
@@ -917,6 +958,30 @@ void _registerDeletionTests() {
 
       expect(await emulatorDocumentExists('products/${member.id}'), isFalse);
       expect(await emulatorDocumentExists('collections/${fresh.id}'), isFalse);
+    });
+
+    testWidgets('move takes a listed product recreated after discovery', (
+      tester,
+    ) async {
+      // missingId was dangling at discovery and is recreated before the move.
+      productRepository.afterDiscovery = () => firestore
+          .collection('products')
+          .doc(missingId)
+          .set(
+            Product(
+              id: missingId,
+              name: 'Recreated',
+              description: '',
+              userId: owner,
+            ).toJson(),
+          );
+
+      await products.deleteCollection(source, destinationId: fresh.id);
+
+      expect(await emulatorDocumentExists('collections/${source.id}'), isFalse);
+      final destination = (await collections.get(fresh.id))!;
+      expect(destination.productIds, unorderedEquals([member.id, missingId]));
+      expect(destination.membershipRevision, fresh.membershipRevision + 1);
     });
 
     testWidgets('move fails and keeps the source when a product vanished', (
