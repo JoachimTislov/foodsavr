@@ -49,6 +49,9 @@ class ActivityTile extends StatelessWidget {
       subtitle: Text('${'activity.actorYou'.tr()} · $time'),
       trailing: entry.reverted
           ? Text('activity.reverted'.tr())
+          // A receipt that names no products has nothing to remove.
+          : entry is ImportEntry && (entry as ImportEntry).productIds.isEmpty
+          ? null
           : TextButton(
               onPressed: onRevert,
               child: Text('activity.revert'.tr()),
