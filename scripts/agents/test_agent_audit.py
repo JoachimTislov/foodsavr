@@ -54,6 +54,14 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(settled[f"tuning.depth.{other}.samples"], 2)
         pinned = audit.tuning_samples({"merged": merged[:1]}, {"depth": knob}, environ={"DEPTH": "4"})
         self.assertEqual(pinned["depth"][0] | {}, {"pr": 1, "value": 4, "mode": "pinned", "queue-hours": 2.0})
+        bounded = knob | {"min": 0, "max": 3}
+        for raw, value in (("9", 3), ("bogus", 0), ("0", 0)):
+            row = audit.tuning_samples({"merged": merged[:1]}, {"depth": bounded}, environ={"DEPTH": raw})
+            self.assertEqual(row["depth"][0]["value"], value)
+        held = pr(4, "2026-12-01T12:00:00Z", "2026-12-01T08:00:00Z")
+        held["timeline"].append({"event": "unlabeled", "label": {"name": "merge/auto"},
+                                 "created_at": "2026-12-01T09:00:00Z"})
+        self.assertIsNone(audit.queue_hours(held))
 
     def test_thresholds_are_alternatives_and_force_bypasses_them(self):
         self.assertFalse(audit.threshold_met(9, 4))

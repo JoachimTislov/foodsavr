@@ -225,12 +225,18 @@ def agent_metrics(data):
 
 
 def queue_hours(pr):
-    """Hours from the last `merge/auto` label before the merge to the merge."""
+    """Hours from the last `merge/auto` label to the merge; None unless still labeled at merge."""
     merged = time(pr.get("merged_at"))
-    labeled = [time(event["created_at"]) for event in pr.get("timeline", [])
-               if event.get("event") == "labeled" and (event.get("label") or {}).get("name") == "merge/auto"
-               and event.get("created_at") and time(event["created_at"]) <= merged] if merged else []
-    return round((merged - max(labeled)).total_seconds() / 3600, 4) if labeled else None
+    if not merged:
+        return None
+    since = None
+    events = sorted((time(event["created_at"]), event["event"]) for event in pr.get("timeline", [])
+                    if event.get("event") in {"labeled", "unlabeled"} and event.get("created_at")
+                    and (event.get("label") or {}).get("name") == "merge/auto")
+    for moment, kind in events:
+        if moment <= merged:
+            since = moment if kind == "labeled" else None
+    return round((merged - since).total_seconds() / 3600, 4) if since else None
 
 
 def tuning_samples(data, knobs=None, environ=os.environ):

@@ -3,7 +3,8 @@
 A knob whose repository variable is unset or ``explore`` rotates through its arms,
 one arm per ``period_days`` (UTC days since the epoch), so every consumer and the
 nightly audit derive the same arm for any moment without shared state. An integer
-variable pins the knob.
+variable pins the knob, normalized the way its consumer applies it: a non-integer
+becomes ``min`` and a value outside ``min``..``max`` is clamped.
 """
 
 from __future__ import annotations
@@ -30,4 +31,10 @@ def resolve(knob: dict, raw: str | None, moment: datetime) -> tuple[int, str]:
     text = (raw or "").strip().lower()
     if text in EXPLORE:
         return arm(knob, moment), "explore"
-    return int(text), "pinned"
+    low, high = knob.get("min", 0), knob.get("max")
+    try:
+        value = int(text)
+    except ValueError:
+        value = low
+    value = max(low, value if high is None else min(high, value))
+    return value, "pinned"
