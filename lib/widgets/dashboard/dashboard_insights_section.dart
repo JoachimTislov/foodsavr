@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../constants/material3_config.dart';
 import '../../models/dashboard_insights.dart';
+import '../../models/waste_insight.dart';
 import '../../services/camera_capability.dart';
 import '../../utils/dashboard_actions.dart';
 import '../common/refresh_on_return.dart';
+import '../insights/waste_insight_card.dart';
 import 'insight_tile.dart';
 
 /// Compact statistics about the user's products, expiries, shopping lists and
@@ -14,6 +16,9 @@ import 'insight_tile.dart';
 /// which the quick actions then omit.
 class DashboardInsightsSection extends StatefulWidget {
   final DashboardInsights insights;
+
+  /// Null leaves the waste card out.
+  final WasteInsight? waste;
 
   /// Reloads the dashboard after an action changed the user's data.
   final Future<void> Function() onChanged;
@@ -26,6 +31,7 @@ class DashboardInsightsSection extends StatefulWidget {
     required this.actions,
     required this.camera,
     required this.insights,
+    this.waste,
     required this.onChanged,
   });
 
@@ -61,6 +67,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
   Widget build(BuildContext context) {
     final insights = widget.insights;
     final textTheme = Theme.of(context).textTheme;
+    final waste = widget.waste;
 
     return RefreshOnReturn(
       onReturn: _detectCamera,
@@ -155,6 +162,13 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                 ),
             ],
           ),
+          if (waste != null) ...[
+            const SizedBox(height: Material3Config.spacing8),
+            WasteInsightCard(
+              insight: waste,
+              onTap: () => context.go('/dashboard/waste'),
+            ),
+          ],
         ],
       ),
     );

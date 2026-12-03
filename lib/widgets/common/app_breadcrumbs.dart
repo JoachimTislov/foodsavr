@@ -60,6 +60,7 @@ class AppBreadcrumbs extends StatelessWidget {
     'products': 'product.all_products',
     'registry': 'dashboard.globalProducts',
     'receipts': 'receipt.listTitle',
+    'waste': 'waste.title',
     'transfer': 'transfer.title',
     'transfers': 'transfer.title',
     'settings': 'settings.title',
