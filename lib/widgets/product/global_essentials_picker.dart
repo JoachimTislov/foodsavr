@@ -277,7 +277,7 @@ class _EssentialListTile extends StatelessWidget {
       selectedTileColor: colorScheme.primaryContainer.withValues(alpha: 0.35),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       onTap: onTap,
-      leading: ProductIcon.fromProduct(product, size: 40),
+      leading: ProductIcon.fromProduct(product, size: AppSizes.control),
       title: Text(
         product.name,
         maxLines: 1,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/product_model.dart';
 import 'product_icon.dart';
+import '../../utils/app_theme.dart';
 
 class ProductListItem extends StatelessWidget {
   final Product product;
@@ -13,7 +14,7 @@ class ProductListItem extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: ListTile(
-        leading: ProductIcon.fromProduct(product, size: 40),
+        leading: ProductIcon.fromProduct(product, size: AppSizes.control),
         title: Text(product.name),
         subtitle: product.description.isNotEmpty
             ? Text(product.description)

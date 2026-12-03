@@ -6,6 +6,7 @@ import '../../constants/product_categories.dart';
 import '../../controllers/preferences_controller.dart';
 import '../../models/product_model.dart';
 import 'product_icon.dart';
+import '../../utils/app_theme.dart';
 
 class ProductCardNormal extends WatchingWidget {
   final Product product;
@@ -57,7 +58,7 @@ class ProductCardNormal extends WatchingWidget {
             children: [
               ProductIcon.fromProduct(
                 product,
-                size: 56,
+                size: AppSizes.controlLarge,
                 iconSize: 30,
                 borderRadius: BorderRadius.circular(12),
               ),

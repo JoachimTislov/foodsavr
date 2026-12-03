@@ -5,6 +5,7 @@ import 'package:watch_it/watch_it.dart';
 import '../../controllers/preferences_controller.dart';
 import '../../models/product_model.dart';
 import 'product_icon.dart';
+import '../../utils/app_theme.dart';
 
 class ProductSelectItem extends WatchingWidget {
   final Product product;
@@ -56,7 +57,7 @@ class ProductSelectItem extends WatchingWidget {
               ),
             ),
             const SizedBox(width: 12),
-            ProductIcon.fromProduct(product, size: 40),
+            ProductIcon.fromProduct(product, size: AppSizes.control),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

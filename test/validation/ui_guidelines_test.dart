@@ -38,6 +38,16 @@ void main() {
     );
   });
 
+  test('product icon boxes of 40 dp or more come from AppSizes', () {
+    expect(
+      matches(
+        RegExp('ProductIcon(\\.fromProduct)?\\([^;]{0,200}?\\bsize:\\s*$large'),
+      ),
+      isEmpty,
+    );
+    expect(matches(RegExp('this\\.size\\s*=\\s*$large')), isEmpty);
+  });
+
   test('add buttons inside a text field come from InlineSubmitField', () {
     final offenders = matches(
       RegExp(r'suffixIcon\s*:[^;]{0,200}?Icons\.add\b'),
