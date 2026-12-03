@@ -69,15 +69,20 @@ class BulkActions {
     return _run(
       messenger,
       onChanged,
-      'selection.moved'.tr(
-        namedArgs: {'count': '${productIds.length}', 'name': destination.name},
-      ),
-      (onRejected) => _service.move(
-        userId,
-        productIds,
-        toId: destination.id,
-        fromId: fromId,
-        onRejected: onRejected,
+      (onRejected) async => (
+        message: 'selection.moved'.tr(
+          namedArgs: {
+            'count': '${productIds.length}',
+            'name': destination.name,
+          },
+        ),
+        undo: await _service.move(
+          userId,
+          productIds,
+          toId: destination.id,
+          fromId: fromId,
+          onRejected: onRejected,
+        ),
       ),
     );
   }
@@ -93,20 +98,21 @@ class BulkActions {
   }) {
     final messenger = ScaffoldMessenger.of(context);
     onStart();
-    return _run(
-      messenger,
-      onChanged,
-      'selection.deleted'.tr(
-        namedArgs: {'count': '${productIds.length + textItemIds.length}'},
-      ),
-      (onRejected) => _service.delete(
+    return _run(messenger, onChanged, (onRejected) async {
+      final deletion = await _service.delete(
         userId,
         productIds,
         listId: listId,
         textItemIds: textItemIds,
         onRejected: onRejected,
-      ),
-    );
+      );
+      return (
+        message: 'selection.deleted'.tr(
+          namedArgs: {'count': '${deletion.count}'},
+        ),
+        undo: deletion.undo,
+      );
+    });
   }
 
   void _showError(
@@ -122,8 +128,8 @@ class BulkActions {
   Future<bool> _run(
     ScaffoldMessengerState messenger,
     VoidCallback onChanged,
-    String message,
-    Future<BulkUndo> Function(VoidCallback onRejected) change,
+    Future<({String message, BulkUndo undo})> Function(VoidCallback onRejected)
+    change,
   ) async {
     // The server's rejection rolls the change back, so the list is reloaded.
     void rejected() {
@@ -141,17 +147,17 @@ class BulkActions {
     }
 
     try {
-      final revert = await change(rejected);
+      final result = await change(rejected);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             duration: const Duration(seconds: 6),
             persist: false,
-            content: Text(message),
+            content: Text(result.message),
             action: SnackBarAction(
               label: 'common.undo'.tr(),
-              onPressed: () => unawaited(undo(revert)),
+              onPressed: () => unawaited(undo(result.undo)),
             ),
           ),
         );
