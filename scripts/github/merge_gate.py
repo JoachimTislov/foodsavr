@@ -75,6 +75,9 @@ STALL_AFTER = timedelta(minutes=60)
 QUEUE_START_GRACE = timedelta(minutes=10)
 REBASE_WAIT = timedelta(minutes=30)
 ONE_WAY = re.compile(r"\*\*Door:\*\*\s*one-way", re.IGNORECASE)
+# Written by agent-ops.yml when an implement run did not succeed, such as a run paused
+# on a provider usage limit: its patch may be half-finished (#516).
+INCOMPLETE_RUN = re.compile(r"<!--\s*agent-run:\s*incomplete\s*-->", re.IGNORECASE)
 BUMP = re.compile(r"\bfrom v?(\d+)\.(\d+)(?:\.(\d+))?\S* to v?(\d+)\.(\d+)(?:\.(\d+))?", re.IGNORECASE)
 
 FREEZE_ISSUES_QUERY = """
@@ -434,6 +437,8 @@ def structural_blocker(
         return "touches security-sensitive paths; requires human merge"
     if ONE_WAY.search(pr.body):
         return "PR body declares a one-way door"
+    if INCOMPLETE_RUN.search(pr.body):
+        return "agent run did not finish; the patch may be partial (remove the agent-run: incomplete marker once complete)"
     if pr.merge_state == "DIRTY":
         return f"conflicts with {BASE}"
     if pr.review_decision == "CHANGES_REQUESTED":

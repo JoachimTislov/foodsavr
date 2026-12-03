@@ -417,6 +417,7 @@ class SelfManagedMergeTest(unittest.TestCase):
             "fork": {"fork": True},
             "not trusted": {"author": "stranger", "author_association": "NONE"},
             "one-way": {"body": "**Door:** one-way"},
+            "agent run did not finish": {"body": "Closes: #1\n\n<!-- agent-run: incomplete -->\n"},
         }
         for reason, kwargs in cases.items():
             with self.subTest(reason):
