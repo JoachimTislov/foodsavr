@@ -18,7 +18,7 @@ void main() {
   const provider = Provider.rema;
   const tokenUrl = 'https://store.example/token';
   late FakeAccounts accounts;
-  late SecureStorage storage;
+  late _HookedStorage storage;
   final requests = <http.Request>[];
 
   StoreCredentials credentials(
@@ -59,7 +59,7 @@ REMA_RECEIPTS=/receipts
     FlutterSecureStorage.setMockInitialValues({});
     requests.clear();
     accounts = FakeAccounts();
-    storage = SecureStorage(const FlutterSecureStorage(), auth: accounts.auth);
+    storage = _HookedStorage(accounts);
     await accounts.use(FakeAccounts.user('a'));
   });
 
@@ -155,10 +155,181 @@ REMA_RECEIPTS=/receipts
       await accounts.use(FakeAccounts.user('b'));
       refreshed.complete(http.Response('{"access_token":"new-access"}', 200));
 
-      await expectLater(token, throwsA(isA<StoreReconnectRequired>()));
+      await expectLater(token, throwsA(isA<StoreAccountChanged>()));
       expect(await storage.read(provider, Key.access_token), isNull);
     },
   );
+
+  test('a save stops when the account switches between writes', () async {
+    final subject = credentials((_) => fail('unexpected request'));
+    storage.afterWrite = (_) async {
+      storage.afterWrite = null;
+      await accounts.use(FakeAccounts.user('b'));
+    };
+
+    await expectLater(
+      subject.save(
+        provider,
+        accessToken: 'a-access',
+        refreshToken: 'a-refresh',
+      ),
+      throwsA(isA<StoreAccountChanged>()),
+    );
+
+    for (final key in Key.values) {
+      expect(await storage.read(provider, key), isNull, reason: key.name);
+    }
+  });
+
+  test('a save for an account that signed out stores nothing', () async {
+    final subject = credentials((_) => fail('unexpected request'));
+    await accounts.use(FakeAccounts.user('b'));
+
+    await expectLater(
+      subject.save(
+        provider,
+        account: 'a',
+        accessToken: 'a-access',
+        refreshToken: 'a-refresh',
+      ),
+      throwsA(isA<StoreAccountChanged>()),
+    );
+
+    expect(await storage.read(provider, Key.access_token), isNull);
+    expect(await storage.read(provider, Key.refresh_token), isNull);
+  });
+
+  for (final (status, error) in [
+    (400, 'invalid_request'),
+    (401, 'invalid_client'),
+    (400, 'unauthorized_client'),
+  ]) {
+    test('a $status $error refresh keeps the connection', () async {
+      await connect(expiresIn: -const Duration(minutes: 5));
+      final subject = credentials(
+        (_) => http.Response('{"error":"$error"}', status),
+      );
+
+      await expectLater(
+        subject.accessToken(provider),
+        throwsA(isA<StoreTemporarilyUnavailable>()),
+      );
+      expect(await subject.reconnectRequired(provider), isFalse);
+      expect(await storage.read(provider, Key.refresh_token), 'refresh');
+      expect(await storage.read(provider, Key.access_token), 'old-access');
+    });
+  }
+
+  test('a disconnect during a refresh commit is not undone', () async {
+    await connect(expiresIn: -const Duration(minutes: 5));
+    final subject = credentials(
+      (request) => request.url.toString() == tokenUrl
+          ? http.Response(
+              '{"access_token":"new-access","refresh_token":"new-refresh"}',
+              200,
+            )
+          : http.Response('', 200),
+    );
+    Future<void>? disconnect;
+    storage.afterWrite = (key) async {
+      if (key != Key.refresh_token || disconnect != null) return;
+      disconnect = subject.revoke(provider);
+    };
+
+    await expectLater(
+      subject.accessToken(provider),
+      throwsA(isA<StoreReconnectRequired>()),
+    );
+    await disconnect;
+
+    for (final key in Key.values) {
+      expect(await storage.read(provider, key), isNull, reason: key.name);
+    }
+    expect(requests.last.url.toString(), 'https://store.example/revoke');
+  });
+
+  test('a refresh answered after a disconnect is discarded', () async {
+    await connect(expiresIn: -const Duration(minutes: 5));
+    final refreshed = Completer<http.Response>();
+    final subject = credentials(
+      (request) => request.url.toString() == tokenUrl
+          ? refreshed.future
+          : http.Response('', 200),
+    );
+
+    final token = subject.accessToken(provider);
+    await pumpEventQueue();
+    final disconnect = subject.revoke(provider);
+    refreshed.complete(
+      http.Response(
+        '{"access_token":"new-access","refresh_token":"new-refresh"}',
+        200,
+      ),
+    );
+
+    await expectLater(token, throwsA(isA<StoreReconnectRequired>()));
+    await disconnect;
+    expect(await storage.read(provider, Key.access_token), isNull);
+    expect(await storage.read(provider, Key.refresh_token), isNull);
+  });
+
+  test('a disconnect keeps the account that signed in meanwhile', () async {
+    await connect(expiresIn: const Duration(hours: 1));
+    final revoked = Completer<http.Response>();
+    final subject = credentials((_) => revoked.future);
+
+    final disconnect = subject.revoke(provider);
+    await pumpEventQueue();
+    await accounts.use(FakeAccounts.user('b'));
+    await subject.save(
+      provider,
+      accessToken: 'b-access',
+      refreshToken: 'b-refresh',
+    );
+    revoked.complete(http.Response('', 200));
+    await disconnect;
+
+    expect(requests.single.bodyFields['token'], 'refresh');
+    expect(await storage.read(provider, Key.access_token), 'b-access');
+    expect(await storage.read(provider, Key.refresh_token), 'b-refresh');
+  });
+
+  test('a second HTTP 401 after a refresh asks to reconnect', () async {
+    await connect(expiresIn: const Duration(hours: 1));
+    final subject = credentials(
+      (_) => http.Response('{"access_token":"new-access"}', 200),
+    );
+    final sent = <String>[];
+
+    await expectLater(
+      subject.send(provider, (token) async {
+        sent.add(token);
+        return http.Response('', 401);
+      }),
+      throwsA(isA<StoreReconnectRequired>()),
+    );
+
+    expect(sent, ['old-access', 'new-access']);
+    expect(await subject.reconnectRequired(provider), isTrue);
+    expect(await storage.read(provider, Key.access_token), isNull);
+    expect(await storage.read(provider, Key.refresh_token), isNull);
+  });
+
+  test('a request accepted after a refresh keeps the connection', () async {
+    await connect(expiresIn: const Duration(hours: 1));
+    final subject = credentials(
+      (_) => http.Response('{"access_token":"new-access"}', 200),
+    );
+
+    final response = await subject.send(
+      provider,
+      (token) async => http.Response('', token == 'new-access' ? 200 : 401),
+    );
+
+    expect(response?.statusCode, 200);
+    expect(await subject.reconnectRequired(provider), isFalse);
+    expect(await storage.read(provider, Key.access_token), 'new-access');
+  });
 
   test('HTTP 401 from the store API refreshes once and retries', () async {
     await connect(expiresIn: const Duration(hours: 1));
@@ -205,6 +376,20 @@ REMA_RECEIPTS=/receipts
 
     expect(await storage.read(provider, Key.access_token), isNull);
   });
+}
+
+/// Secure storage that lets a test act between individual writes.
+class _HookedStorage extends SecureStorage {
+  _HookedStorage(FakeAccounts accounts)
+    : super(const FlutterSecureStorage(), auth: accounts.auth);
+
+  Future<void> Function(Key key)? afterWrite;
+
+  @override
+  Future<void> write(Provider provider, Key key, String? value) async {
+    await super.write(provider, key, value);
+    await afterWrite?.call(key);
+  }
 }
 
 final class _StoreClient extends Client {

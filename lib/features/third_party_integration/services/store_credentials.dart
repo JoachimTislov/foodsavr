@@ -20,8 +20,22 @@ class StoreTemporarilyUnavailable implements Exception {
   const StoreTemporarilyUnavailable();
 }
 
+/// The FoodSavr account an operation started for is no longer signed in;
+/// the operation's result is discarded and nothing more is stored.
+class StoreAccountChanged implements Exception {
+  const StoreAccountChanged();
+}
+
 /// Owns the store token lifecycle for the signed-in account: saving,
 /// single-flight refresh, and revocation.
+///
+/// Every operation binds to the account signed in when it starts and stops
+/// with [StoreAccountChanged] as soon as another account is signed in, so
+/// one account's tokens are never stored under, or cleared from, another.
+/// Commits (saving a grant, storing a refreshed token, marking a grant
+/// rejected) and disconnects for one account and store run one at a time;
+/// a disconnect or a new grant supersedes every commit that started before
+/// it, so an in-flight refresh cannot restore a disconnected store.
 @lazySingleton
 class StoreCredentials {
   StoreCredentials(this._storage, this._client, this._logger);
@@ -34,18 +48,66 @@ class StoreCredentials {
   final SecureStorage _storage;
   final http.Client _client;
   final Logger _logger;
-  final Map<String, Future<String>> _refreshing = {};
+  final Map<(String, Provider), Future<String>> _refreshing = {};
+  final Map<(String, Provider), Future<void>> _locks = {};
+  final Map<(String, Provider), int> _generations = {};
+
+  /// The signed-in FoodSavr account, to bind a multi-step operation to.
+  String? get account => _storage.accountId;
 
   /// A usable access token for [provider], refreshed first when it expires
   /// within [refreshMargin]; null when the store is not connected.
   ///
   /// Throws [StoreReconnectRequired] or [StoreTemporarilyUnavailable] when a
-  /// needed refresh fails.
+  /// needed refresh fails, and [StoreAccountChanged] when the account
+  /// changes meanwhile.
   Future<String?> accessToken(Provider provider) async {
-    final access = await _storage.read(provider, Key.access_token);
+    final owner = _storage.accountId;
+    if (owner == null) return null;
+    final access = await _read(owner, provider, Key.access_token);
     if (access == null) return null;
-    if (!await _expiresSoon(provider)) return access;
+    if (!await _expiresSoon(owner, provider)) return access;
     return refresh(provider, rejected: access);
+  }
+
+  /// Sends [request] with a usable access token for [provider]; null when
+  /// the store is not connected.
+  ///
+  /// On HTTP 401 the token is refreshed once and the request is resent. A
+  /// second 401 means the store rejects the grant: the connection is marked
+  /// for reconnect and [StoreReconnectRequired] is thrown.
+  Future<http.Response?> send(
+    Provider provider,
+    Future<http.Response> Function(String accessToken) request,
+  ) async {
+    final owner = _storage.accountId;
+    if (owner == null) return null;
+    final token = await accessToken(provider);
+    if (token == null) return null;
+    final response = await request(token);
+    _ensureOwner(owner);
+    if (response.statusCode != 401) return response;
+
+    final refreshed = await refresh(provider, rejected: token);
+    final retried = await request(refreshed);
+    _ensureOwner(owner);
+    if (retried.statusCode != 401) return retried;
+    _logger.w('Store rejected the refreshed token: ${provider.name}');
+    await _rejectGrant(owner, provider, refreshed);
+    throw const StoreReconnectRequired();
+  }
+
+  /// Marks [rejected] as a rejected grant, unless a newer grant replaced it
+  /// meanwhile.
+  Future<void> _rejectGrant(String owner, Provider provider, String rejected) {
+    final generation = _generation(owner, provider);
+    return _locked(owner, provider, () async {
+      _ensureCurrent(owner, provider, generation);
+      if (await _read(owner, provider, Key.access_token) != rejected) {
+        throw const StoreTemporarilyUnavailable();
+      }
+      await _markReconnect(owner, provider);
+    });
   }
 
   /// Refreshes the access token after [rejected] failed (expired or HTTP 401).
@@ -54,33 +116,43 @@ class StoreCredentials {
   /// When another caller already replaced [rejected], the stored token is
   /// returned without a new request.
   Future<String> refresh(Provider provider, {required String rejected}) {
-    final flight = '${_storage.accountId}.${provider.name}';
-    return _refreshing[flight] ??= _refresh(provider, rejected).whenComplete(
-      // A block body: returning the removed future would await itself.
-      () {
-        _refreshing.remove(flight);
-      },
-    );
+    final owner = _storage.accountId;
+    if (owner == null) return Future.error(const StoreAccountChanged());
+    final flight = (owner, provider);
+    return _refreshing[flight] ??= _refresh(owner, provider, rejected)
+        .whenComplete(
+          // A block body: returning the removed future would await itself.
+          () {
+            _refreshing.remove(flight);
+          },
+        );
   }
 
-  Future<bool> _expiresSoon(Provider provider) async {
-    final raw = await _storage.read(provider, Key.expires_at);
+  Future<bool> _expiresSoon(String owner, Provider provider) async {
+    final raw = await _read(owner, provider, Key.expires_at);
     final expiresAt = DateTime.tryParse(raw ?? '');
     if (expiresAt == null) return false;
     return !expiresAt.isAfter(DateTime.now().toUtc().add(refreshMargin));
   }
 
-  Future<String> _refresh(Provider provider, String rejected) async {
-    final account = _storage.accountId;
-    final current = await _storage.read(provider, Key.access_token);
+  Future<String> _refresh(
+    String owner,
+    Provider provider,
+    String rejected,
+  ) async {
+    final generation = _generation(owner, provider);
+    final current = await _read(owner, provider, Key.access_token);
     if (current != null &&
         current != rejected &&
-        !await _expiresSoon(provider)) {
+        !await _expiresSoon(owner, provider)) {
       return current;
     }
-    final refreshToken = await _storage.read(provider, Key.refresh_token);
+    final refreshToken = await _read(owner, provider, Key.refresh_token);
     if (refreshToken == null) {
-      await _requireReconnect(provider);
+      await _locked(owner, provider, () async {
+        _ensureCurrent(owner, provider, generation);
+        await _markReconnect(owner, provider);
+      });
       throw const StoreReconnectRequired();
     }
 
@@ -105,40 +177,53 @@ class StoreCredentials {
       throw const StoreTemporarilyUnavailable();
     }
 
-    // Discard the result if the account switched or the store was
-    // disconnected while the request was in flight.
-    if (_storage.accountId != account ||
-        await _storage.read(provider, Key.refresh_token) != refreshToken) {
-      throw const StoreReconnectRequired();
-    }
+    final data = _decode(response.body);
+    return _locked(owner, provider, () async {
+      // Discard the result if the account changed, or the store was
+      // disconnected or reconnected, while the request was in flight.
+      _ensureCurrent(owner, provider, generation);
+      if (await _read(owner, provider, Key.refresh_token) != refreshToken) {
+        throw const StoreReconnectRequired();
+      }
 
-    if (response.statusCode == 400 || response.statusCode == 401) {
-      _logger.w('Store refresh token rejected: ${provider.name}');
-      await _requireReconnect(provider);
-      throw const StoreReconnectRequired();
-    }
-    final data = response.statusCode == 200 ? _decode(response.body) : null;
-    final access = data?['access_token'];
-    if (data == null || access is! String || access.isEmpty) {
-      _logger.w(
-        'Store token refresh failed: ${provider.name} ${response.statusCode}',
+      if (response.statusCode == 400 || response.statusCode == 401) {
+        if (data?['error'] == 'invalid_grant') {
+          _logger.w('Store refresh token rejected: ${provider.name}');
+          await _markReconnect(owner, provider);
+          throw const StoreReconnectRequired();
+        }
+        // Not a rejected grant (for example invalid_client or
+        // invalid_request): keep the connection and retry later.
+        _logger.w(
+          'Store token refresh refused: ${provider.name} '
+          '${response.statusCode} ${data?['error']}',
+        );
+        throw const StoreTemporarilyUnavailable();
+      }
+      final access = data?['access_token'];
+      if (response.statusCode != 200 || access is! String || access.isEmpty) {
+        _logger.w(
+          'Store token refresh failed: ${provider.name} ${response.statusCode}',
+        );
+        throw const StoreTemporarilyUnavailable();
+      }
+      final rotated = data?['refresh_token'];
+      final idToken = data?['id_token'];
+      await _commit(
+        owner,
+        provider,
+        generation,
+        accessToken: access,
+        refreshToken: rotated is String && rotated.isNotEmpty
+            ? rotated
+            : refreshToken,
+        idToken: idToken is String
+            ? idToken
+            : await _read(owner, provider, Key.id_token),
+        accessTokenExpiration: expiration(data?['expires_in']),
       );
-      throw const StoreTemporarilyUnavailable();
-    }
-    final rotated = data['refresh_token'];
-    final idToken = data['id_token'];
-    await save(
-      provider,
-      accessToken: access,
-      refreshToken: rotated is String && rotated.isNotEmpty
-          ? rotated
-          : refreshToken,
-      idToken: idToken is String
-          ? idToken
-          : await _storage.read(provider, Key.id_token),
-      accessTokenExpiration: expiration(data['expires_in']),
-    );
-    return access;
+      return access;
+    });
   }
 
   Map<String, dynamic>? _decode(String body) {
@@ -162,65 +247,176 @@ class StoreCredentials {
     return DateTime.now().toUtc().add(Duration(seconds: seconds));
   }
 
+  /// Saves a new grant for [account] (default: the signed-in account),
+  /// superseding any refresh still in flight for the store.
+  ///
+  /// Throws [StoreAccountChanged], storing nothing more, when [account] is
+  /// not or no longer the signed-in account, and [StoreReconnectRequired]
+  /// when a disconnect starts before the save finished.
   Future<void> save(
     Provider provider, {
+    String? account,
+    required String accessToken,
+    required String refreshToken,
+    String? idToken,
+    DateTime? accessTokenExpiration,
+  }) {
+    final owner = account ?? _storage.accountId;
+    if (owner == null) return Future.error(const StoreAccountChanged());
+    final generation = _supersede(owner, provider);
+    return _locked(
+      owner,
+      provider,
+      () => _commit(
+        owner,
+        provider,
+        generation,
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+        idToken: idToken,
+        accessTokenExpiration: accessTokenExpiration,
+      ),
+    );
+  }
+
+  /// Writes a grant field by field, checking before each write that the
+  /// operation is still current. The refresh token is written first so a
+  /// rotated one is kept even if the commit stops part way.
+  Future<void> _commit(
+    String owner,
+    Provider provider,
+    int generation, {
     required String accessToken,
     required String refreshToken,
     String? idToken,
     DateTime? accessTokenExpiration,
   }) async {
-    await _storage.write(provider, Key.access_token, accessToken);
-    await _storage.write(provider, Key.refresh_token, refreshToken);
-    await _storage.write(provider, Key.id_token, idToken);
-    await _storage.write(
-      provider,
-      Key.expires_at,
-      accessTokenExpiration?.toIso8601String(),
-    );
-    await _storage.write(provider, Key.reconnect_reason, null);
+    for (final (key, value) in [
+      (Key.refresh_token, refreshToken),
+      (Key.id_token, idToken),
+      (Key.expires_at, accessTokenExpiration?.toIso8601String()),
+      (Key.reconnect_reason, null),
+      (Key.access_token, accessToken),
+    ]) {
+      _ensureCurrent(owner, provider, generation);
+      await _write(owner, provider, key, value);
+    }
   }
 
   Future<bool> reconnectRequired(Provider provider) async =>
       await _storage.read(provider, Key.reconnect_reason) != null;
 
-  Future<void> _requireReconnect(Provider provider) async {
+  /// Clears [provider]'s credentials and records the rejected grant. Runs
+  /// inside the commit lock.
+  Future<void> _markReconnect(String owner, Provider provider) async {
+    _supersede(owner, provider);
+    _ensureOwner(owner);
     await _storage.clear(provider);
-    await _storage.write(provider, Key.reconnect_reason, revokedReason);
+    await _write(owner, provider, Key.reconnect_reason, revokedReason);
   }
 
   /// Revokes the grant at the store when it publishes a revocation endpoint
-  /// (`<PROVIDER>_REVOCATION_URL`, RFC 7009), then clears the stored
-  /// credentials. Revocation is best effort; local credentials are always
-  /// cleared.
-  Future<void> revoke(Provider provider) async {
-    try {
-      final refreshToken = await _storage.read(provider, Key.refresh_token);
-      final (token, hint) = refreshToken != null
-          ? (refreshToken, 'refresh_token')
-          : (await _storage.read(provider, Key.access_token), 'access_token');
-      final util = OAuthUtil(provider);
-      final endpoint = util.maybeEnv('REVOCATION_URL');
-      if (token != null && endpoint != null && endpoint.isNotEmpty) {
-        final response = await _client
-            .post(
-              Uri.parse(endpoint),
-              body: {
-                'client_id': util.env('CLIENT_ID'),
-                'token': token,
-                'token_type_hint': hint,
-              },
-            )
-            .timeout(_timeout);
-        if (response.statusCode != 200) {
-          _logger.w(
-            'Store revocation failed: ${provider.name} ${response.statusCode}',
-          );
+  /// (`<PROVIDER>_REVOCATION_URL`, RFC 7009), then clears the credentials of
+  /// the account that asked. Revocation is best effort; local credentials
+  /// are always cleared. When another account signed in meanwhile, its
+  /// credentials are left alone; the sign-in already removed the previous
+  /// account's.
+  Future<void> revoke(Provider provider) {
+    final owner = _storage.accountId;
+    if (owner == null) return Future.value();
+    _supersede(owner, provider);
+    return _locked(owner, provider, () async {
+      try {
+        final refreshToken = await _read(owner, provider, Key.refresh_token);
+        final (token, hint) = refreshToken != null
+            ? (refreshToken, 'refresh_token')
+            : (await _read(owner, provider, Key.access_token), 'access_token');
+        final util = OAuthUtil(provider);
+        final endpoint = util.maybeEnv('REVOCATION_URL');
+        if (token != null && endpoint != null && endpoint.isNotEmpty) {
+          final response = await _client
+              .post(
+                Uri.parse(endpoint),
+                body: {
+                  'client_id': util.env('CLIENT_ID'),
+                  'token': token,
+                  'token_type_hint': hint,
+                },
+              )
+              .timeout(_timeout);
+          if (response.statusCode != 200) {
+            _logger.w(
+              'Store revocation failed: '
+              '${provider.name} ${response.statusCode}',
+            );
+          }
         }
+      } catch (error) {
+        _logger.w('Store revocation failed: ${provider.name}', error: error);
+      } finally {
+        if (_storage.accountId == owner) await _storage.clear(provider);
       }
-    } catch (error) {
-      _logger.w('Store revocation failed: ${provider.name}', error: error);
-    } finally {
-      await _storage.clear(provider);
+    });
+  }
+
+  int _generation(String owner, Provider provider) =>
+      _generations[(owner, provider)] ?? 0;
+
+  /// Starts a new generation, so every commit that started earlier stops.
+  int _supersede(String owner, Provider provider) =>
+      _generations[(owner, provider)] = _generation(owner, provider) + 1;
+
+  void _ensureOwner(String owner) {
+    if (_storage.accountId != owner) throw const StoreAccountChanged();
+  }
+
+  void _ensureCurrent(String owner, Provider provider, int generation) {
+    _ensureOwner(owner);
+    if (_generation(owner, provider) != generation) {
+      throw const StoreReconnectRequired();
     }
+  }
+
+  /// Reads [key] for [owner]; the account is checked on both sides of the
+  /// read so a value read after a switch is never used.
+  Future<String?> _read(String owner, Provider provider, Key key) async {
+    _ensureOwner(owner);
+    final value = await _storage.read(provider, key);
+    _ensureOwner(owner);
+    return value;
+  }
+
+  /// Writes [key] for [owner], checked on both sides like [_read].
+  ///
+  /// [SecureStorage] resolves the account itself; the check runs right
+  /// before the call so the account it resolves is [owner].
+  Future<void> _write(
+    String owner,
+    Provider provider,
+    Key key,
+    String? value,
+  ) async {
+    _ensureOwner(owner);
+    await _storage.write(provider, key, value);
+    _ensureOwner(owner);
+  }
+
+  /// Runs [action] after every earlier locked action for [owner]'s
+  /// [provider] has finished.
+  Future<T> _locked<T>(
+    String owner,
+    Provider provider,
+    Future<T> Function() action,
+  ) {
+    final lock = (owner, provider);
+    final result = (_locks[lock] ?? Future<void>.value()).then((_) => action());
+    final Future<void> done = result.then<void>((_) {}, onError: (_) {});
+    _locks[lock] = done;
+    unawaited(
+      done.then((_) {
+        if (identical(_locks[lock], done)) _locks.remove(lock);
+      }),
+    );
+    return result;
   }
 }

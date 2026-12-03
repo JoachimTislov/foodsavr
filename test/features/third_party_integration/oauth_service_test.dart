@@ -20,6 +20,8 @@ void main() {
   const provider = Provider.rema;
   late _WebViewPlatform platform;
   late OAuthService service;
+  late FakeAccounts accounts;
+  late SecureStorage storage;
 
   setUp(() async {
     dotenv.loadFromString(
@@ -34,11 +36,9 @@ REMA_TOKEN_URL=https://store.example/token
     FlutterSecureStorage.setMockInitialValues({});
     platform = _WebViewPlatform();
     WebViewPlatform.instance = platform;
-    final accounts = FakeAccounts();
-    service = OAuthService(
-      Logger(level: Level.off),
-      SecureStorage(const FlutterSecureStorage(), auth: accounts.auth),
-    );
+    accounts = FakeAccounts();
+    storage = SecureStorage(const FlutterSecureStorage(), auth: accounts.auth);
+    service = OAuthService(Logger(level: Level.off), storage);
     await accounts.use(FakeAccounts.user('a'));
   });
 
@@ -92,6 +92,44 @@ REMA_TOKEN_URL=https://store.example/token
         expect(await service.expiresAt(provider), isNull);
       },
       () => MockClient((_) async => Response('{"error":"invalid_grant"}', 400)),
+    );
+  });
+
+  test('an account switch before the redirect stores nothing', () async {
+    await runWithClient(() async {
+      final authorization = service.authorize(provider);
+      final failure = expectLater(
+        authorization,
+        throwsA(isA<OAuthAuthorizationException>()),
+      );
+      await accounts.use(FakeAccounts.user('b'));
+      await platform.redirect();
+      await failure;
+      expect(await storage.read(provider, Key.access_token), isNull);
+    }, () => MockClient((_) async => fail('Unexpected token exchange')));
+  });
+
+  test('an account switch during the exchange stores nothing', () async {
+    await runWithClient(
+      () async {
+        final authorization = service.authorize(provider);
+        final failure = expectLater(
+          authorization,
+          throwsA(isA<OAuthAuthorizationException>()),
+        );
+        await platform.redirect();
+        await failure;
+        for (final key in Key.values) {
+          expect(await storage.read(provider, key), isNull, reason: key.name);
+        }
+      },
+      () => MockClient((_) async {
+        await accounts.use(FakeAccounts.user('b'));
+        return Response(
+          '{"access_token":"a-access","refresh_token":"a-refresh"}',
+          200,
+        );
+      }),
     );
   });
 

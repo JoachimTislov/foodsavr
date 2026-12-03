@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart' hide Key;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -30,6 +32,7 @@ void main() {
   late StoreCredentials credentials;
   late OAuthController controller;
   final revocations = <http.Request>[];
+  Completer<http.Response>? revocation;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -50,13 +53,14 @@ REMA_REVOCATION_URL=https://store.example/revoke
     FlutterSecureStorage.setMockInitialValues({});
     WebViewPlatform.instance = FakeWebViewPlatform();
     revocations.clear();
+    revocation = null;
     final accounts = FakeAccounts();
     storage = SecureStorage(const FlutterSecureStorage(), auth: accounts.auth);
     credentials = StoreCredentials(
       storage,
       MockClient((request) async {
         revocations.add(request);
-        return http.Response('', 200);
+        return revocation?.future ?? http.Response('', 200);
       }),
       logger,
     );
@@ -119,6 +123,36 @@ REMA_REVOCATION_URL=https://store.example/revoke
     expect(await storage.read(Provider.rema, Key.access_token), isNull);
     expect(await storage.read(Provider.rema, Key.refresh_token), isNull);
     expect(find.text('Connected'), findsNothing);
+  });
+
+  testWidgets('every store waits while one store is disconnecting', (
+    tester,
+  ) async {
+    await arrange();
+    await credentials.save(
+      Provider.rema,
+      accessToken: 'access',
+      refreshToken: 'refresh',
+    );
+    await pumpList(tester);
+    revocation = Completer();
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Disconnect'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
+    await tester.pump();
+
+    final connects = find.widgetWithText(FilledButton, 'Connect');
+    expect(connects, findsWidgets);
+    for (final button in tester.widgetList<FilledButton>(connects)) {
+      expect(button.enabled, isFalse);
+    }
+
+    revocation!.complete(http.Response('', 200));
+    await tester.pumpAndSettle();
+    for (final button in tester.widgetList<FilledButton>(connects)) {
+      expect(button.enabled, isTrue);
+    }
   });
 
   testWidgets('cancelling the confirmation keeps the connection', (
