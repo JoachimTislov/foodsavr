@@ -164,12 +164,16 @@ class StockActionGestures extends StatelessWidget {
   final VoidCallback onChanged;
   final Widget child;
 
+  /// Enters selection mode from the menu.
+  final VoidCallback? onSelect;
+
   const StockActionGestures({
     super.key,
     required this.actions,
     required this.product,
     required this.onChanged,
     required this.child,
+    this.onSelect,
   });
 
   Future<void> _perform(BuildContext context, InventoryCommandType type) =>
@@ -195,7 +199,18 @@ class StockActionGestures extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (product.quantity <= 0 || product.isGlobal) return child;
+    if (product.isGlobal) return child;
+    final inStock = product.quantity > 0;
+    final onSelect = this.onSelect;
+    final select = [
+      if (onSelect != null)
+        QuickAction(
+          label: 'selection.action'.tr(),
+          icon: Icons.checklist,
+          onSelected: onSelect,
+        ),
+    ];
+    if (!inStock) return QuickActions(actions: select, child: child);
     return QuickActions(
       actions: [
         for (final type in _actions)
@@ -204,6 +219,7 @@ class StockActionGestures extends StatelessWidget {
             icon: _icon(type),
             onSelected: () => unawaited(_perform(context, type)),
           ),
+        ...select,
       ],
       child: Dismissible(
         key: ValueKey('stock-${product.id}'),

@@ -7,6 +7,7 @@ import 'package:foodsavr/services/sync_status.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/repositories/bulk_items_repository.dart';
 import 'package:foodsavr/repositories/collection_repository.dart';
 import 'package:foodsavr/repositories/product_repository.dart';
 import 'package:foodsavr/utils/collection_types.dart';
@@ -29,6 +30,7 @@ void main() {
 
 void registerFirestoreCrudTests() {
   _registerDeletionTests();
+  _registerBulkTests();
   group('firestore CRUD integration', () {
     late String owner;
     late String productId;
@@ -1099,4 +1101,68 @@ Future<void> _expectEventually(
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
   expect(await read(), matcher);
+}
+
+void _registerBulkTests() {
+  group('bulk changes', () {
+    testWidgets('bulk delete of 600 items is chunked and undone', (
+      tester,
+    ) async {
+      await signInEmulatorOwner();
+      final owner = FirebaseAuth.instance.currentUser!.uid;
+      final firestore = FirebaseFirestore.instance;
+      final bulk = BulkItemsRepository(
+        firestore,
+        SyncStatus(Logger(level: Level.off)),
+      );
+      final ids = {for (var i = 0; i < 600; i++) 'it-bulk-$owner-$i'};
+      final collection = firestore.collection('collections').doc();
+      await collection.set(
+        Collection(
+          id: collection.id,
+          name: 'Bulk',
+          productIds: ids.toList(),
+          userId: owner,
+        ).toJson(),
+      );
+      final seed = ids.toList();
+      for (var start = 0; start < seed.length; start += 500) {
+        final batch = firestore.batch();
+        for (final id in seed.skip(start).take(500)) {
+          batch.set(
+            firestore.collection('products').doc(id),
+            Product(
+              id: id,
+              name: id,
+              description: '',
+              userId: owner,
+              nonExpiringQuantity: 1,
+            ).toJson(),
+          );
+        }
+        await batch.commit();
+      }
+      Future<(int, int)> count() async {
+        const server = GetOptions(source: Source.server);
+        final products = await firestore
+            .collection('products')
+            .where('userId', isEqualTo: owner)
+            .get(server);
+        final members = (await collection.get(server)).data()!['productIds'];
+        return (products.size, (members as List).length);
+      }
+
+      final undo = await bulk.delete(owner, ids);
+      await firestore.waitForPendingWrites();
+      expect(await count(), (0, 0));
+
+      await undo();
+      await firestore.waitForPendingWrites();
+      expect(await count(), (600, 600));
+
+      await bulk.delete(owner, ids);
+      await firestore.waitForPendingWrites();
+      await collection.delete();
+    });
+  });
 }

@@ -1,4 +1,5 @@
 ## 2026-12-03
+- Hold inne (eller høyreklikk) en vare og velg Velg for å flytte eller slette flere samtidig, med angremulighet.
 - Hold inne (eller høyreklikk) en legg til-knapp for å velge hvordan du registrerer varer, og et samlingskort for å åpne det eller legge til uten å åpne.
 - Ryddigere lister: filtrene ligger under søkefeltet, sorteringen vises i overskriften, oversikten utelater nulltall, en tom handleliste tar én linje, og legg til-knappen for lagre og lister er lettere.
 - Se på oversikten hva du har brukt og kastet de siste 30 dagene, hvordan det utvikler seg og hva du kaster mest, med en visning uke for uke.

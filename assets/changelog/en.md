@@ -1,4 +1,5 @@
 ## 2026-12-03
+- Hold (or right-click) an item and choose Select to move or delete several at once, with undo.
 - Hold (or right-click) an add button to choose how to register products, and a collection card to open it or add to it without opening it.
 - Lists are tidier: filters sit below the search field, the sort order is shown in the heading, the dashboard skips zero figures, an empty shopping list takes one line, and the add button for inventories and lists is lighter.
 - See what you used and threw away in the last 30 days, how it is changing and what you waste most, on the dashboard, with a week-by-week view.

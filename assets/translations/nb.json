@@ -212,6 +212,17 @@
 	"changelog": {
 		"title": "Nyheter"
 	},
+	"selection": {
+		"action": "Velg",
+		"count": "{count} valgt",
+		"all": "Velg alle",
+		"byStatus": "Velg etter status",
+		"move": "Flytt til…",
+		"moved": "Flyttet {count} til {name}",
+		"deleted": "Slettet {count}",
+		"noDestination": "Det finnes ingen annen beholdning å flytte til.",
+		"error": "Kunne ikke fullføre endringen. Prøv igjen."
+	},
 	"common": {
 		"undo": "Angre",
 		"add": "Legg til",

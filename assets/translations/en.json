@@ -212,6 +212,17 @@
 	"changelog": {
 		"title": "What's new"
 	},
+	"selection": {
+		"action": "Select",
+		"count": "{count} selected",
+		"all": "Select all",
+		"byStatus": "Select by status",
+		"move": "Move to…",
+		"moved": "Moved {count} to {name}",
+		"deleted": "Deleted {count}",
+		"noDestination": "There is no other inventory to move to.",
+		"error": "Could not complete the change. Try again."
+	},
 	"common": {
 		"undo": "Undo",
 		"add": "Add",

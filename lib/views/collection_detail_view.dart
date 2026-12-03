@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../controllers/item_selection_controller.dart';
 import '../controllers/list_query_state.dart';
 import '../controllers/preferences_controller.dart';
 import '../constants/material3_config.dart';
@@ -18,6 +19,7 @@ import '../routes/page_trail.dart';
 import '../service_locator.dart';
 import '../utils/user_error.dart';
 import '../services/bought_items_service.dart';
+import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/product_service.dart';
 import '../services/collection_service.dart';
@@ -32,9 +34,12 @@ import '../widgets/common/content_constraint.dart';
 import '../widgets/common/retry_scaffold.dart';
 import '../widgets/common/empty_state_widget.dart';
 import 'add_product_to_collection_view.dart';
-import '../widgets/inventory/list_query_controls.dart';
 import '../widgets/product/add_product_quick_actions.dart';
 import '../widgets/inventory/list_sort_menu.dart';
+import '../widgets/inventory/bulk_actions.dart';
+import '../widgets/inventory/list_query_controls.dart';
+import '../widgets/inventory/selectable_item.dart';
+import '../widgets/inventory/selection_bar.dart';
 import '../widgets/product/product_card_compact.dart';
 import '../widgets/product/product_card_details.dart';
 import '../widgets/product/product_card_normal.dart';
@@ -87,6 +92,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
   /// Products with a change that is still being saved.
   final Set<String> _busyProductIds = {};
   bool _canScan = false;
+  final _selection = ItemSelectionController();
 
   bool get _isShoppingList =>
       _currentCollection.type == CollectionType.shoppingList;
@@ -129,6 +135,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
   @override
   void dispose() {
     _query.dispose();
+    _selection.dispose();
     super.dispose();
   }
 
@@ -799,7 +806,7 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
         ),
       ),
       body: ListenableBuilder(
-        listenable: Listenable.merge([_query, _preferences]),
+        listenable: Listenable.merge([_query, _preferences, _selection]),
         builder: (context, _) => _buildCollection(context),
       ),
     );
@@ -821,6 +828,21 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        if (_selection.isActive)
+          PinnedHeaderSliver(
+            child: SelectionBar(
+              selection: _selection,
+              items: products,
+              expiringSoonDays: _preferences.expiringSoonDays,
+              byStatus: !_isShoppingList,
+              // Free-text items exist only on their shopping list.
+              onMove:
+                  !_selection.among(products.map((p) => p.id)).any(_isTextItem)
+                  ? () => _changeSelected(products, move: true)
+                  : null,
+              onDelete: () => _changeSelected(products, move: false),
+            ),
+          ),
         SliverContentConstraint(
           slivers: [
             SliverToBoxAdapter(
@@ -914,39 +936,49 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                   itemBuilder: (context, index) {
                     final product = products[index];
                     void open() => _navigateToProductDetail(product);
+                    Widget selectable(Widget card) => SelectableItem(
+                      key: ValueKey(product.id),
+                      selected: _selection.contains(product.id),
+                      onToggle: () => _selection.toggle(product.id),
+                      child: card,
+                    );
+                    void select() => _selection.select([product.id]);
                     if (_isShoppingList) {
                       final isText = _isTextItem(product.id);
                       final busy =
                           _finishing || _busyProductIds.contains(product.id);
+                      final itemCard = ShoppingListItemCard(
+                        onSelect: select,
+                        product: product,
+                        bought: _checkedIds.contains(product.id),
+                        busy: busy,
+                        onBoughtChanged: (value) =>
+                            _onBoughtChanged(product, value ?? false),
+                        onIncrease: () => _adjustQuantity(product, 1),
+                        onDecrease: () => product.quantity <= 1
+                            ? _removeFromList(product)
+                            : _adjustQuantity(product, -1),
+                        onTap: isText
+                            ? () => _renameTextItem(product.id)
+                            : open,
+                        onEdit: isText
+                            ? () => _renameTextItem(product.id)
+                            : () => _editProduct(product),
+                        onMove: isText ? null : () => _moveProduct(product),
+                        onDuplicate: isText
+                            ? null
+                            : () => _duplicateProduct(product),
+                        onDelete: isText
+                            ? () => _deleteTextItem(product.id)
+                            : () => _deleteProduct(product),
+                      );
+                      if (_selection.isActive) return selectable(itemCard);
                       return SwipeToRemove(
                         key: ValueKey(product.id),
                         enabled: !busy,
                         onRemove: () =>
                             unawaited(_removeFromList(product, swiped: true)),
-                        child: ShoppingListItemCard(
-                          product: product,
-                          bought: _checkedIds.contains(product.id),
-                          busy: busy,
-                          onBoughtChanged: (value) =>
-                              _onBoughtChanged(product, value ?? false),
-                          onIncrease: () => _adjustQuantity(product, 1),
-                          onDecrease: () => product.quantity <= 1
-                              ? _removeFromList(product)
-                              : _adjustQuantity(product, -1),
-                          onTap: isText
-                              ? () => _renameTextItem(product.id)
-                              : open,
-                          onEdit: isText
-                              ? () => _renameTextItem(product.id)
-                              : () => _editProduct(product),
-                          onMove: isText ? null : () => _moveProduct(product),
-                          onDuplicate: isText
-                              ? null
-                              : () => _duplicateProduct(product),
-                          onDelete: isText
-                              ? () => _deleteTextItem(product.id)
-                              : () => _deleteProduct(product),
-                        ),
+                        child: itemCard,
                       );
                     }
                     final card = switch (_query.viewMode) {
@@ -963,7 +995,9 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                         onTap: open,
                       ),
                     };
+                    if (_selection.isActive) return selectable(card);
                     return StockActionGestures(
+                      onSelect: select,
                       actions: StockActions(
                         getIt<ProductService>(),
                         getIt<UserErrors>(),
@@ -1049,6 +1083,49 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
           ),
       ],
     );
+  }
+
+  Future<void> _changeSelected(
+    List<Product> shown, {
+    required bool move,
+  }) async {
+    final ids = _selection.among(shown.map((item) => item.id));
+    final textIds = ids.where(_isTextItem).toSet();
+    final actions = BulkActions(
+      getIt<BulkItemsService>(),
+      _collectionService,
+      getIt<UserErrors>(),
+    );
+    Future<void> reload() async {
+      try {
+        if (mounted) await _reloadAndNotify();
+      } catch (_) {
+        _showMessage('collection.errorLoadingProducts'.tr());
+      }
+    }
+
+    final done = move
+        ? await actions.move(
+            context,
+            userId: _currentCollection.userId,
+            productIds: ids,
+            fromId: _currentCollection.id,
+            onStart: _selection.clear,
+            onChanged: () => unawaited(reload()),
+          )
+        : await actions.delete(
+            context,
+            userId: _currentCollection.userId,
+            productIds: ids.difference(textIds),
+            listId: _currentCollection.id,
+            textItemIds: textIds,
+            onStart: _selection.clear,
+            onChanged: () => unawaited(reload()),
+          );
+    if (!done) return;
+    for (final id in ids) {
+      await _clearTick(id);
+    }
   }
 
   String _purchaseSummary(BuildContext context, Map<String, dynamic> entry) {
