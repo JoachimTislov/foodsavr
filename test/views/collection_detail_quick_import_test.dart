@@ -163,8 +163,8 @@ void main() {
 
       await pumpDetail(tester, shoppingList);
 
-      // Quick import appears in both toolbar and empty state.
-      expect(find.text('Quick import'), findsNWidgets(2));
+      // The compact empty list relies on the toolbar's Quick import.
+      expect(find.text('Quick import'), findsOneWidget);
 
       await tester.tap(find.text('Quick import').last);
       await tester.pumpAndSettle();
