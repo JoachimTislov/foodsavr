@@ -1,0 +1,1 @@
+{"commits": [], "harness": "claude-code", "issues": ["#382"], "provider": "anthropic", "prs": [], "session_id": "claude-code:ef24d039-3417-4c7e-bccc-09dc510d2e31", "sources": [], "started_at": "2026-12-03T20:30:21+00:00", "status": "active", "stream": "sessions", "summary": "L6 #382 feature-module seam and bundled module registry"}
