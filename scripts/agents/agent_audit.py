@@ -385,7 +385,7 @@ def gh_api(endpoint, *, pages=False, method="GET", data=None):
                                     capture_output=True, text=True)
             if result.returncode == 0:
                 break
-            if attempt == 4 or not TRANSIENT_GH.search(result.stderr or ""):
+            if attempt == 4 or method != "GET" or not TRANSIENT_GH.search(result.stderr or ""):
                 raise subprocess.CalledProcessError(
                     result.returncode, args, result.stdout, result.stderr)
             sleep(delay)
