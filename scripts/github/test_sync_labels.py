@@ -70,6 +70,8 @@ class LabelRulesTest(unittest.TestCase):
 
         def github_api(command, **kwargs):
             endpoint = command[2]
+            if endpoint.endswith("/labels?per_page=100"):
+                return subprocess.CompletedProcess(command, 0, json.dumps([self.config["labels"]]), "")
             if endpoint.endswith("/issues/2/labels") and "POST" in command:
                 labels.update(json.loads(kwargs["input"])["labels"])
             elif "/issues/2/labels/" in endpoint and "DELETE" in command:
@@ -104,6 +106,8 @@ class LabelRulesTest(unittest.TestCase):
         def github_api(command, **kwargs):
             commands.append(command)
             endpoint = command[2]
+            if endpoint.endswith("/labels?per_page=100"):
+                return subprocess.CompletedProcess(command, 0, json.dumps([self.config["labels"]]), "")
             if endpoint.endswith("/issues/7/labels") and "POST" in command:
                 labels.update(json.loads(kwargs["input"])["labels"])
             elif "/issues/7/labels/" in endpoint and "DELETE" in command:
@@ -119,6 +123,7 @@ class LabelRulesTest(unittest.TestCase):
         self.assertEqual(changes["added"], ["status/ci-pending"])
         self.assertIn("merge/auto", labels)
         self.assertFalse(any("PUT" in command for command in commands))
+        self.assertFalse(any(command[2].endswith("/repo/labels") for command in commands))
 
     def test_issue_defaults_to_task_and_preserves_human_labels_in_sync_diff(self):
         labels = self.module.classify(

@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / ".agents/github/labels.json"
-_LABELS_ENSURED = False
+_REPOSITORY_LABELS: dict[str, set[str]] = {}
 
 
 def gh_json(repo: str, endpoint: str) -> Any:
@@ -119,20 +119,34 @@ def stale_labels(current: set[str], config: dict[str, Any]) -> set[str]:
     return {label for label in current if is_managed(label, config.get("managed_prefixes", [])) or label in legacy}
 
 
+def ensure_labels(repo: str, desired: list[str], config: dict[str, Any]) -> None:
+    if repo not in _REPOSITORY_LABELS:
+        result = subprocess.run(
+            ["gh", "api", f"repos/{repo}/labels?per_page=100", "--paginate", "--slurp"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        _REPOSITORY_LABELS[repo] = {
+            label["name"] for page in json.loads(result.stdout) for label in page
+        }
+    existing = _REPOSITORY_LABELS[repo]
+    for label in config.get("labels", []):
+        name = label["name"]
+        if name in desired and name not in existing:
+            result = subprocess.run(
+                ["gh", "api", f"repos/{repo}/labels", "-X", "POST", "-f", f"name={name}",
+                 "-f", f"color={label['color']}", "-f", f"description={label['description']}"],
+                cwd=ROOT, capture_output=True, text=True,
+            )
+            # Concurrent runs can create the same label. The issue update
+            # verifies that the desired labels are available.
+            if result.returncode == 0:
+                existing.add(name)
+
+
 def apply_labels(repo: str, number: int, current: set[str], desired: set[str], config: dict[str, Any]) -> dict[str, list[str]]:
-    global _LABELS_ENSURED
-    if not _LABELS_ENSURED:
-        for label in config.get("labels", []):
-            try:
-                subprocess.run(
-                    ["gh", "api", f"repos/{repo}/labels", "-X", "POST", "-f", f"name={label['name']}", "-f", f"color={label['color']}", "-f", f"description={label['description']}"],
-                    cwd=ROOT, capture_output=True, text=True, check=True,
-                )
-            except subprocess.CalledProcessError:
-                # Existing labels are idempotent; any real failure is surfaced by the issue edit below.
-                pass
-        _LABELS_ENSURED = True
     add = sorted(desired - current)
+    if add:
+        ensure_labels(repo, add, config)
     remove = sorted(stale_labels(current, config) - desired)
     # Write only the difference. Replacing the whole set from the snapshot read
     # earlier would drop labels added meanwhile, such as a concurrent merge/auto.
