@@ -32,6 +32,8 @@ import '../helpers/in_memory_preferences_repository.dart';
 import '../helpers/test_translation_loader.dart';
 import '../support/app_flows.dart';
 
+import '../helpers/fake_waste_insight_generator.dart';
+
 class _Auth extends Mock implements IAuthService {}
 
 class _Products extends Mock implements ProductService {}
@@ -146,6 +148,7 @@ void main() {
           collections,
           preferences,
           _Receipts(),
+          FakeWasteInsightGenerator(),
           Logger(level: Level.off),
         ),
       );

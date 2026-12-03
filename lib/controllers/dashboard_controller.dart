@@ -10,7 +10,9 @@ import '../models/collection_model.dart';
 import '../models/dashboard_insights.dart';
 import '../models/product_model.dart';
 import '../models/receipt_record.dart';
+import '../models/waste_insight.dart';
 import '../services/collection_service.dart';
+import '../services/insights/insight_generator.dart';
 import '../services/product_service.dart';
 import '../utils/collection_types.dart';
 import 'preferences_controller.dart';
@@ -25,6 +27,7 @@ class DashboardController extends ChangeNotifier {
   final CollectionService _collectionService;
   final PreferencesController _preferences;
   final IReceiptRepository _receipts;
+  final InsightGenerator<WasteInsight> _wasteGenerator;
   final Logger _logger;
 
   DashboardController(
@@ -33,6 +36,7 @@ class DashboardController extends ChangeNotifier {
     this._collectionService,
     this._preferences,
     this._receipts,
+    this._wasteGenerator,
     this._logger,
   ) {
     _preferences.addListener(_onPreferencesChanged);
@@ -45,6 +49,7 @@ class DashboardController extends ChangeNotifier {
   Map<String, int> _productCounts = const {};
   DashboardInsights _insights = const DashboardInsights();
   bool _isEmptyAccount = false;
+  WasteInsight? _waste;
   int _loadGeneration = 0;
   int? _loadedExpiringSoonDays;
 
@@ -60,6 +65,9 @@ class DashboardController extends ChangeNotifier {
 
   /// The counts behind the insight tiles.
   DashboardInsights get insights => _insights;
+
+  /// Null until loaded, and when it could not be computed.
+  WasteInsight? get waste => _waste;
 
   /// Whether the user has no inventory, shopping list or product yet.
   bool get isEmptyAccount => _isEmptyAccount;
@@ -80,6 +88,7 @@ class DashboardController extends ChangeNotifier {
       _shoppingLists = const [];
       _productCounts = const {};
       _insights = const DashboardInsights();
+      _waste = null;
       _isEmptyAccount = false;
       notifyListeners();
       return;
@@ -101,6 +110,7 @@ class DashboardController extends ChangeNotifier {
     final products = await _productService.getProducts(userId);
     final productCounts = await _resolveCounts(userId, collections);
     final receipts = await _loadReceipts(userId);
+    final waste = await _loadWaste(userId);
 
     if (generation != _loadGeneration) return;
 
@@ -110,6 +120,7 @@ class DashboardController extends ChangeNotifier {
     _shoppingLists = _ofType(collections, CollectionType.shoppingList);
     _productCounts = productCounts;
     _insights = _buildInsights(products, receipts);
+    _waste = waste;
     _isEmptyAccount = collections.isEmpty && products.isEmpty;
     notifyListeners();
   }
@@ -146,6 +157,15 @@ class DashboardController extends ChangeNotifier {
     } catch (e) {
       _logger.w('Could not load the dashboard receipts: $e');
       return const [];
+    }
+  }
+
+  Future<WasteInsight?> _loadWaste(String userId) async {
+    try {
+      return await _wasteGenerator.generate(userId);
+    } catch (e) {
+      _logger.w('Could not compute the waste insight: $e');
+      return null;
     }
   }
 

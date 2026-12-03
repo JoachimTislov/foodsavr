@@ -14,6 +14,7 @@ import 'package:foodsavr/views/select_products_view.dart';
 import 'package:foodsavr/views/settings_view.dart';
 import 'package:foodsavr/views/splash_view.dart';
 import 'package:foodsavr/views/transfer_management_view.dart';
+import 'package:foodsavr/views/waste_insight_view.dart';
 import 'package:go_router/go_router.dart';
 
 import '../constants/legal_docs.dart';
@@ -142,6 +143,7 @@ class SelectProductsRoute extends GoRouteData with $SelectProductsRoute {
             TypedGoRoute<RegistryRoute>(path: 'registry'),
             TypedGoRoute<ReceiptsRoute>(path: 'receipts'),
             TypedGoRoute<TransferRoute>(path: 'transfer'),
+            TypedGoRoute<WasteRoute>(path: 'waste'),
           ],
         ),
       ],
@@ -256,6 +258,13 @@ class TransferRoute extends GoRouteData with $TransferRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const TransferManagementView();
+}
+
+class WasteRoute extends GoRouteData with $WasteRoute {
+  const WasteRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const WasteInsightView();
 }
 
 class MyInventoryRoute extends GoRouteData with $MyInventoryRoute {

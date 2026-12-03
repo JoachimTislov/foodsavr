@@ -17,6 +17,7 @@ import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/fake_receipt_repository.dart';
+import '../helpers/fake_waste_insight_generator.dart';
 import '../helpers/in_memory_preferences_repository.dart';
 
 class MockAuthService extends Mock implements IAuthService {}
@@ -77,6 +78,7 @@ void main() {
       mockCollectionService,
       preferences,
       FakeReceiptRepository(),
+      FakeWasteInsightGenerator(),
       Logger(level: Level.off),
     );
   });
@@ -286,6 +288,7 @@ void main() {
         mockCollectionService,
         preferences,
         FakeReceiptRepository(),
+        FakeWasteInsightGenerator(),
         Logger(level: Level.off),
       );
       await Future<void>.delayed(Duration.zero);
@@ -469,6 +472,7 @@ void main() {
           mockCollectionService,
           preferences,
           receipts ?? FakeReceiptRepository(),
+          FakeWasteInsightGenerator(),
           Logger(level: Level.off),
         );
         when(() => mockAuthService.getUserId()).thenReturn('user_1');

@@ -249,6 +249,30 @@
 		"outOfStock": "Tomt på lager",
 		"error": "Kunne ikke oppdatere beholdningen"
 	},
+	"waste": {
+		"title": "Brukt og kastet",
+		"period": "Siste {days} dager",
+		"used": "Brukt",
+		"thrownAway": "Kastet",
+		"ratio": "Svinnandel",
+		"trendUp": {
+			"zero": "Opp {count} poeng fra de forrige {days} dagene",
+			"one": "Opp {count} poeng fra de forrige {days} dagene",
+			"other": "Opp {count} poeng fra de forrige {days} dagene"
+		},
+		"trendDown": {
+			"zero": "Ned {count} poeng fra de forrige {days} dagene",
+			"one": "Ned {count} poeng fra de forrige {days} dagene",
+			"other": "Ned {count} poeng fra de forrige {days} dagene"
+		},
+		"trendSame": "Uendret fra de forrige {days} dagene",
+		"topCategories": "Mest kastet",
+		"uncategorized": "Uten kategori",
+		"weekly": "Uke for uke",
+		"weekFrom": "Fra {date}",
+		"emptyTitle": "Ingenting registrert ennå",
+		"emptyBody": "Trykk Brukt eller Kastet på et produkt. LettMat teller disse trykkene for å vise hva du bruker og hva du kaster."
+	},
 	"dashboard": {
 		"actions": "Hurtighandlinger",
 		"createInventory": "Nytt lager",

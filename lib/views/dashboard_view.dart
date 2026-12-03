@@ -110,6 +110,7 @@ class DashboardView extends WatchingWidget {
                 actions: getIt<DashboardActions>(),
                 camera: getIt<CameraCapability>(),
                 insights: insights,
+                waste: controller.waste,
                 onChanged: reload,
               ),
               gap,
