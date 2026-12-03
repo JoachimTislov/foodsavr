@@ -14,7 +14,7 @@
       "description": "Input class; extends LineItem IngestionSource with order and userCommand"
     },
     "provider": { "type": ["string", "null"], "default": null, "description": "e.g. rema, coop, trumf, pizzabakeren; null for app-local input (written as app in the id)" },
-    "externalId": { "type": "string", "description": "Source-assigned ID (transaction ID, receipt hash, client UUID generated once per user action for commands)" },
+    "externalId": { "type": "string", "description": "Source-assigned ID (transaction ID, receipt hash, client UUID generated once per user action for commands; dismissals use undo-<externalId of the undone command> or revert-<receipt hash>, so the create-only rules reject a second undo or revert)" },
     "occurredAt": { "type": "string", "format": "date-time", "description": "When it happened at the source" },
     "receivedAt": { "type": ["string", "null"], "format": "date-time", "default": null, "description": "Server timestamp on write; the client sets it with the server-timestamp sentinel" },
     "payload": { "type": "object", "description": "Source-specific raw data, opaque to everything but its adapter" },

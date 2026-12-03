@@ -170,6 +170,25 @@ void main() {
     expect(find.text('Reverted'), findsOneWidget);
   });
 
+  testWidgets('offers no revert for a receipt without products', (
+    tester,
+  ) async {
+    await pump(tester, [
+      [
+        InboxEvent(
+          id: 'receipt:rema:old',
+          source: 'receipt',
+          receivedAt: _at,
+          occurredAt: _at,
+          payload: const {'store': 'Rema', 'itemCount': 2},
+        ),
+      ],
+    ]);
+
+    expect(find.byType(ActivityTile), findsOneWidget);
+    expect(find.text('Revert'), findsNothing);
+  });
+
   testWidgets('loads older entries on request', (tester) async {
     await pump(tester, [
       [_receipt()],
