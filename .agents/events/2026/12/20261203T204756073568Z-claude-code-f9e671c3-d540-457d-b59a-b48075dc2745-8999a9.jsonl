@@ -1,0 +1,1 @@
+{"commits": ["054383d409fbc2ed3cfc381e1ace9f727961c536"], "event": "fix(ci): implement runs that did not succeed open draft (incomplete) PRs the merge gate refuses", "session_id": "claude-code:f9e671c3-d540-457d-b59a-b48075dc2745", "stream": "ledger", "timestamp": "2026-12-03T20:47:56+00:00"}
