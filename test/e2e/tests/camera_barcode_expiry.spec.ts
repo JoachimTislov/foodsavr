@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { getDevUserUid, openApp, waitForDashboard } from './helpers';
+import { fetchEmulator, getDevUserUid, openApp, waitForDashboard } from './helpers';
 
 const FIRESTORE_HOST = (() => {
   const value = process.env.FIRESTORE_EMULATOR_HOST;
@@ -20,7 +20,7 @@ interface ProductDocument {
 }
 
 async function listProducts(): Promise<ProductDocument[]> {
-  const res = await fetch(
+  const res = await fetchEmulator(
     `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/products?pageSize=300`,
     { headers: EMULATOR_ADMIN },
   );
@@ -36,10 +36,11 @@ const testProducts = async () =>
 async function deleteTestProducts(): Promise<void> {
   for (const doc of await testProducts()) {
     const id = doc.name.split('/').pop() as string;
-    await fetch(
+    const res = await fetchEmulator(
       `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/products/${id}`,
       { method: 'DELETE', headers: EMULATOR_ADMIN },
     );
+    expect(res.ok || res.status === 404, `deleting product ${id} failed: ${res.status}`).toBeTruthy();
   }
 }
 

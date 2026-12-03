@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -88,18 +90,39 @@ Uri _adminDocument(String path) => Uri.http(
 
 const _adminHeaders = {'Authorization': 'Bearer owner'};
 
-Future<void> deleteEmulatorFixture(String path) async {
-  final response = await http.delete(
-    _adminDocument(path),
-    headers: _adminHeaders,
+const _emulatorRetryDelay = Duration(milliseconds: 100);
+
+Future<http.Response> _retryEmulatorRequest(
+  Future<http.Response> Function() request,
+) async {
+  try {
+    final response = await request();
+    if (response.statusCode != 499 && response.statusCode != 503) {
+      return response;
+    }
+  } on SocketException catch (error) {
+    if (!error.message.toLowerCase().contains('connection reset')) rethrow;
+  }
+
+  await Future<void>.delayed(_emulatorRetryDelay);
+  return request();
+}
+
+Future<void> deleteEmulatorFixture(String path, {http.Client? client}) async {
+  final delete = client?.delete ?? http.delete;
+  final response = await _retryEmulatorRequest(
+    () => delete(_adminDocument(path), headers: _adminHeaders),
   );
   if (response.statusCode != 200 && response.statusCode != 404) {
     throw StateError('Emulator cleanup failed for $path: ${response.body}');
   }
 }
 
-Future<bool> emulatorDocumentExists(String path) async {
-  final response = await http.get(_adminDocument(path), headers: _adminHeaders);
+Future<bool> emulatorDocumentExists(String path, {http.Client? client}) async {
+  final get = client?.get ?? http.get;
+  final response = await _retryEmulatorRequest(
+    () => get(_adminDocument(path), headers: _adminHeaders),
+  );
   return switch (response.statusCode) {
     200 => true,
     404 => false,
