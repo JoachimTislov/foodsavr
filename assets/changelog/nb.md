@@ -1,5 +1,6 @@
 ## 2026-12-03
 - Hold inne (eller høyreklikk) en legg til-knapp for å velge hvordan du registrerer varer, og et samlingskort for å åpne det eller legge til uten å åpne.
+- Se på oversikten hva du har brukt og kastet de siste 30 dagene, hvordan det utvikler seg og hva du kaster mest, med en visning uke for uke.
 
 ## 2026-12-02
 - Marker mat som «Brukt» eller «Kastet» fra et produkt, produktkortet (sveip eller hold inne) eller oversikten, med angre.

@@ -249,6 +249,30 @@
 		"outOfStock": "Out of stock",
 		"error": "Could not update the stock"
 	},
+	"waste": {
+		"title": "Used and thrown away",
+		"period": "Last {days} days",
+		"used": "Used",
+		"thrownAway": "Thrown away",
+		"ratio": "Waste ratio",
+		"trendUp": {
+			"zero": "Up {count} points from the previous {days} days",
+			"one": "Up {count} point from the previous {days} days",
+			"other": "Up {count} points from the previous {days} days"
+		},
+		"trendDown": {
+			"zero": "Down {count} points from the previous {days} days",
+			"one": "Down {count} point from the previous {days} days",
+			"other": "Down {count} points from the previous {days} days"
+		},
+		"trendSame": "Unchanged from the previous {days} days",
+		"topCategories": "Most thrown away",
+		"uncategorized": "Uncategorized",
+		"weekly": "Week by week",
+		"weekFrom": "From {date}",
+		"emptyTitle": "Nothing recorded yet",
+		"emptyBody": "Tap Used or Thrown away on a product. LettMat counts those taps to show what you use and what you waste."
+	},
 	"dashboard": {
 		"actions": "Quick Actions",
 		"createInventory": "New Inventory",
