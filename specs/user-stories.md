@@ -109,7 +109,7 @@ Every view follows these rules (#599).
 - **Consistent actions.** The same operation looks, groups and sits in the same place everywhere, and each screen has one obvious primary action.
 - **Empty input.** A submit or add affordance, such as the plus icon in an inline input, is disabled or hidden while the input is empty. Inline fields get this from the shared `InlineSubmitField`.
 - **Fewer boxes.** A widget earns its place only by showing something actionable or non-trivial.
-- **Quick actions.** Tap does the default; long-press (right-click on desktop) lists the actions for that object. Item rows, collection widgets and add buttons share `QuickActions`; an add button lists the ways to register products (#608).
+- **Quick actions.** Tap does the default; long-press (right-click on desktop) lists the actions for that object. Item rows, collection widgets and add buttons share `QuickActions`; an add button lists the ways to register products (#608). Item menus also offer Select, which enters selection mode: select all or by expiry status, then move to an inventory or delete, each with Undo (#350).
 
 ## Test data and web configuration
 
