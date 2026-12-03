@@ -1,7 +1,7 @@
 # Feature module catalog, plans and limits (ADR 0008).
-# Shape: specs/contracts/feature-registry.schema.json
-# Spec-ahead: no code reads this yet. The app will bundle this table so
-# resolution works offline; Remote Config only switches modules off.
+# Shape: specs/schemas/feature-registry.schema.json
+# The app bundles this file so resolution works offline; Remote Config only
+# switches modules off. Code reads the modules; plans and limits are spec-ahead.
 # Dependencies are technical starting points; adjust them in implementation.
 # Prices are store and RevenueCat configuration, not app data (ADR 0008).
 # Paid plans are unlimited (limit null); a hidden fair-use limit against abuse is
@@ -24,6 +24,7 @@ modules:
     trialable: false
     killSwitchable: false
     status: built
+    anchor: lib/services/product_service.dart
   - id: barcodeScan
     description: Barcode scanning with Open Food Facts enrichment
     dependencies: [inventory]
@@ -33,6 +34,7 @@ modules:
     trialable: false
     remoteConfigKey: module_barcode_scan
     status: built
+    anchor: lib/views/barcode_scan_view.dart
   - id: receiptScan
     description: On-device receipt scanning with per-item confirmation; photos deleted after a successful scan
     dependencies: [inventory]
@@ -42,6 +44,7 @@ modules:
     trialable: false
     remoteConfigKey: module_receipt_scan
     status: built
+    anchor: lib/views/receipt_scan_view.dart
     issues: ["#192", "#193"]
   - id: expiryTracking
     description: Expiry dates, expiry OCR, expiring-soon state
@@ -52,6 +55,7 @@ modules:
     trialable: false
     remoteConfigKey: module_expiry_tracking
     status: built
+    anchor: lib/views/batch_expiry_view.dart
   - id: reminders
     description: Default and custom expiry reminders as local notifications
     dependencies: [expiryTracking]

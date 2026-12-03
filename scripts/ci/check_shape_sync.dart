@@ -7,12 +7,21 @@
 //    anchor.
 // 2. Every schema property name matches a field in its declared code anchor
 //    (Dart class), and every required schema property is present in code.
+// 3. The bundled feature-module catalog validates against its schema, its
+//    dependency graph and keys are consistent, built modules have an existing
+//    anchor, and the schema's module properties match FeatureModule.
 // Exits non-zero on any mismatch, so CI fails loudly on spec/code drift.
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:json_schema/json_schema.dart';
+import 'package:yaml/yaml.dart';
+
 final repo = Directory.current.path;
 int failures = 0;
+
+const featureRegistrySchema = 'specs/schemas/feature-registry.schema.json';
 
 void fail(String message) {
   stderr.writeln('SHAPE-SYNC FAIL: $message');
@@ -69,6 +78,8 @@ void checkSchemas() {
   final schemaDir = Directory('$repo/specs/schemas');
   for (final entity in schemaDir.listSync()) {
     if (entity is! File || !entity.path.endsWith('.schema.json')) continue;
+    // Anchored per module, not at the top level: see checkFeatureCatalog.
+    if (entity.path.endsWith(featureRegistrySchema.split('/').last)) continue;
     final schema =
         jsonDecode(entity.readAsStringSync()) as Map<String, dynamic>;
     final desc = schema['description'] as String? ?? '';
@@ -173,9 +184,65 @@ int? _matchingParenIndex(String body) {
   return null;
 }
 
+/// Problems of the feature-module [catalog] (YAML) against [schema] (JSON).
+List<String> featureCatalogErrors(String catalog, String schema) {
+  final instance = jsonDecode(jsonEncode(loadYaml(catalog)));
+  final result = JsonSchema.create(
+    jsonDecode(schema) as Map<String, dynamic>,
+  ).validate(instance);
+  if (!result.isValid) {
+    return [for (final error in result.errors) error.toString()];
+  }
+  try {
+    final registry = FeatureModuleRegistry.parse(catalog);
+    return [
+      for (final entry in (instance as Map<String, dynamic>)['modules'] as List)
+        if (registry.module((entry as Map)['id'] as String) case final module
+            when module.anchor != null &&
+                FileSystemEntity.typeSync('$repo/${module.anchor}') ==
+                    FileSystemEntityType.notFound)
+          '${module.id}: anchor missing in repo: ${module.anchor}',
+    ];
+  } on FormatException catch (e) {
+    return [e.message];
+  }
+}
+
+void checkFeatureCatalog() {
+  final schema = File('$repo/$featureRegistrySchema').readAsStringSync();
+  final catalog = File('$repo/$featureModuleCatalogAsset').readAsStringSync();
+  featureCatalogErrors(
+    catalog,
+    schema,
+  ).forEach((error) => fail('$featureModuleCatalogAsset: $error'));
+
+  final defs = (jsonDecode(schema) as Map<String, dynamic>)[r'$defs'] as Map;
+  final props = ((defs['module'] as Map)['properties'] as Map).keys.toSet();
+  const anchor = 'lib/services/feature_module_registry.dart';
+  final code = File('$repo/$anchor').readAsStringSync();
+  final start = code.indexOf('class FeatureModule {');
+  final end = code.indexOf('\n}', start);
+  if (start < 0 || end < 0) {
+    fail('class FeatureModule not found in $anchor');
+    return;
+  }
+  final fields = _declaredFields(code.substring(start, end), 'FeatureModule');
+  for (final p in props.where((p) => !fields.contains(p))) {
+    fail('module property "$p" not found in $anchor');
+  }
+  for (final f in fields.where((f) => !props.contains(f))) {
+    fail('model field "$f" of FeatureModule missing from schema properties');
+  }
+  stdout.writeln(
+    'feature catalog: ${props.length} module properties checked against '
+    '$anchor',
+  );
+}
+
 void main() {
   checkAnchors();
   checkSchemas();
+  checkFeatureCatalog();
   if (failures > 0) {
     stderr.writeln('$failures shape-sync failure(s)');
     exit(1);
