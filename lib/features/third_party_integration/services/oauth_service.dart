@@ -16,7 +16,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 class OAuthService implements IOAuthService {
   final Logger _logger;
   final SecureStorage _secureStorage;
-  ({Provider provider, OAuthUtil util, Completer<void> result})? _attempt;
+  ({Provider provider, OAuthUtil util, String account, Completer<void> result})?
+  _attempt;
   bool _exchanging = false;
 
   @override
@@ -52,7 +53,12 @@ class OAuthService implements IOAuthService {
               _exchanging = true;
               try {
                 final code = attempt.util.authorizationCode(uri);
-                await _fetchToken(attempt.provider, attempt.util, code);
+                await _fetchToken(
+                  attempt.provider,
+                  attempt.util,
+                  code,
+                  attempt.account,
+                );
                 attempt.result.complete();
               } catch (_) {
                 attempt.result.completeError(
@@ -75,11 +81,17 @@ class OAuthService implements IOAuthService {
       _injectedCredentials ??
       StoreCredentials(_secureStorage, Client(), _logger);
 
+  /// Exchanges [code] and saves the grant for [account], the FoodSavr
+  /// account that started the authorization.
+  ///
+  /// Throws [StoreAccountChanged] when that account is no longer signed in.
   Future<void> _fetchToken(
     Provider provider,
     OAuthUtil util,
     String code,
+    String account,
   ) async {
+    if (_credentials.account != account) throw const StoreAccountChanged();
     final response = await post(
       Uri.parse(util.env('TOKEN_URL')),
       body: util.tokenBody(code),
@@ -108,6 +120,7 @@ class OAuthService implements IOAuthService {
     }
     await _credentials.save(
       provider,
+      account: account,
       accessToken: accessToken,
       refreshToken: refreshToken,
       idToken: idToken is String ? idToken : null,
@@ -118,11 +131,18 @@ class OAuthService implements IOAuthService {
   @override
   Future<void> authorize(Provider provider) async {
     if (_attempt != null) throw const OAuthAuthorizationException();
+    final account = _credentials.account;
+    if (account == null) throw const OAuthAuthorizationException();
 
     final util = OAuthUtil(provider);
     final uri = util.authUri();
     final result = Completer<void>();
-    _attempt = (provider: provider, util: util, result: result);
+    _attempt = (
+      provider: provider,
+      util: util,
+      account: account,
+      result: result,
+    );
 
     try {
       unawaited(
@@ -150,9 +170,19 @@ class OAuthService implements IOAuthService {
     }
   }
 
+  /// The connections of one account; read again when the account changes
+  /// while they are read, so the list never mixes two accounts.
   @override
   Future<List<Connection>> getConnections() async {
     if (WebViewPlatform.instance == null) return [];
+    while (true) {
+      final account = _credentials.account;
+      final connections = await _connections();
+      if (_credentials.account == account) return connections;
+    }
+  }
+
+  Future<List<Connection>> _connections() async {
     final connections = <Connection>[];
     for (final provider in Provider.values) {
       if (!provider.isSupported()) continue;
@@ -176,6 +206,9 @@ class OAuthService implements IOAuthService {
   Future<ConnectionIssue?> _issue(Provider provider) async {
     try {
       await _credentials.accessToken(provider);
+    } on StoreAccountChanged {
+      // getConnections reads the list again for the new account.
+      return null;
     } on StoreReconnectRequired {
       return ConnectionIssue.reconnectRequired;
     } on StoreTemporarilyUnavailable {

@@ -68,7 +68,9 @@ class OAuthConnectionsList extends StatelessWidget {
                     if (i > 0) divider,
                     ConnectionTile(
                       connection: connection,
-                      busy: controller.activeProvider == connection.provider,
+                      // The controller runs one store operation at a time,
+                      // so every store's actions wait for it.
+                      busy: controller.activeProvider != null,
                       onConnect: () => context.go(
                         '/settings/web-view?provider=${connection.provider.name}',
                       ),
