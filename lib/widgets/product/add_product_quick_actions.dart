@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/camera_capability.dart';
 import '../../utils/product_add_helper.dart';
+import '../../views/add_product_to_collection_view.dart';
 import '../collection/quick_import_shopping_dialog.dart';
 import '../common/quick_actions.dart';
 import '../common/refresh_on_return.dart';
@@ -82,8 +83,8 @@ class _AddProductQuickActionsState extends State<AddProductQuickActions> {
   Widget build(BuildContext context) {
     final add = widget.productAdd;
     final id = widget.collectionId;
-    // Expiries belong to stock, so a shopping list passes no target there;
-    // the import targets lists only.
+    // Expiries belong to stock, so a shopping list passes no target there and
+    // adds through its picker, as its tap does; the import targets lists only.
     final inventoryId = widget.isShoppingList ? null : id;
     final listId = widget.isShoppingList ? id : null;
     final scanReceipt = widget.onScanReceipt;
@@ -95,9 +96,12 @@ class _AddProductQuickActionsState extends State<AddProductQuickActions> {
           _action(
             'quickActions.manual'.tr(),
             Icons.edit_outlined,
-            () => add.addManually(context, collectionId: id),
+            listId == null
+                ? () => add.addManually(context, collectionId: id)
+                : () => AddProductToCollectionView.show(context, listId),
           ),
-          if (_canScanBarcodes)
+          // Scanning registers stock, which a shopping list does not hold.
+          if (_canScanBarcodes && !widget.isShoppingList)
             _action(
               'quickActions.barcode'.tr(),
               Icons.qr_code_scanner,
