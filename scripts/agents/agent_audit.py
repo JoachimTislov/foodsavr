@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 from threading import Event
+from time import sleep
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
@@ -38,6 +39,10 @@ BOT = "github-actions[bot]"
 OWNER_WAIT_LABELS = {"risk/security", "triage/needs-info", "triage/ready-for-human"}
 REVIEW_OUTCOMES = ("approved", "blocked", "skipped", "capped", "hollow")
 FAILURES = {"failure", "timed_out", "startup_failure", "action_required"}
+TRANSIENT_GH = re.compile(
+    r"HTTP (?:429|50[0234])\b|rate limit|timed? ?out|connect|EOF|TLS handshake|temporarily unavailable",
+    re.I,
+)
 # Validation-suite jobs of pull-request.yml (#496): a run that executed none of the
 # substantive ones (weekly agent check, `operation=checks` dispatch, reuse-only run)
 # never validated, so its duration must not dilute ci.validation.median-hours.
@@ -369,13 +374,22 @@ def gh_api(endpoint, *, pages=False, method="GET", data=None):
     args = ["gh", "api", "--method", method, endpoint]
     if pages:
         args += ["--paginate", "--slurp"]
+    delay = 1
     with tempfile.TemporaryDirectory(prefix="agent-audit-api-") as directory:
         if data is not None:
             body = Path(directory) / "request.json"
             save(body, data)
             args += ["--input", str(body)]
-        result = subprocess.run(args, stdin=subprocess.DEVNULL, check=True,
-                                capture_output=True, text=True)
+        for attempt in range(5):
+            result = subprocess.run(args, stdin=subprocess.DEVNULL, check=False,
+                                    capture_output=True, text=True)
+            if result.returncode == 0:
+                break
+            if attempt == 4 or not TRANSIENT_GH.search(result.stderr or ""):
+                raise subprocess.CalledProcessError(
+                    result.returncode, args, result.stdout, result.stderr)
+            sleep(delay)
+            delay *= 2
     value = json.loads(result.stdout) if result.stdout else None
     if endpoint == "graphql" and value.get("errors"):
         raise RuntimeError("GitHub GraphQL rejected the audit operation")
@@ -505,6 +519,12 @@ def is_gate_run(run):
     return run["path"].partition("@")[0] == ".github/workflows/merge-gate.yml"
 
 
+def jobs_outage(runs):
+    """True when every jobs list the audit asked for was refused."""
+    attempted = [run for run in runs if run.get("jobs_fetched") or run.get("jobs_unavailable")]
+    return bool(attempted) and all(run.get("jobs_unavailable") for run in attempted)
+
+
 def collect_run_evidence(repo, run, logs_forbidden):
     gate = is_gate_run(run)
     failed = run["conclusion"] in FAILURES
@@ -514,7 +534,14 @@ def collect_run_evidence(repo, run, logs_forbidden):
         return []
     if not (gate or failed or pull_request):
         return []
-    jobs = pages(repo, f"actions/runs/{run['id']}/jobs", field="jobs")
+    try:
+        jobs = pages(repo, f"actions/runs/{run['id']}/jobs", field="jobs")
+    except (subprocess.CalledProcessError, HTTPError):
+        # One missing or rate-limited run must not drop the whole window (#494).
+        run["log_unavailable"] = True
+        run["jobs_unavailable"] = True
+        return []
+    run["jobs_fetched"] = True
     if pull_request:
         run["validation_hours"] = validation_hours(jobs)
     evidence_rows = []
@@ -572,6 +599,8 @@ def collect_details(repo, data, start, end):
                     for number, outcome in actions:
                         if not outcome.startswith("failed") and "rebas" in outcome.lower():
                             rebases[int(number)] += 1
+    if jobs_outage(runs):
+        raise RuntimeError("GitHub refused the jobs list for every run in the audit window")
     data["held"] = len(held)
     gate_logins = {f"{app_name(repo, 'release-gate', owner_suffix=suffix)}[bot]"
                    for suffix in (False, True)}
