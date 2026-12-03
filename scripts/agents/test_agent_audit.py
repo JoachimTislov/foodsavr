@@ -313,29 +313,58 @@ class AuditTests(unittest.TestCase):
         sleep.assert_called_once_with(1)
 
     def test_github_api_waits_out_a_secondary_rate_limit(self):
-        def fail(stderr):
-            return subprocess.CompletedProcess([], 1, "", stderr)
+        def fail(stdout, stderr):
+            return subprocess.CompletedProcess([], 1, stdout, stderr)
 
-        with patch.object(audit.subprocess, "run", return_value=fail("HTTP 403: secondary rate limit")), \
+        limited = "gh: You have exceeded a secondary rate limit (HTTP 403)\n"
+        secondary = "HTTP/2.0 403 Forbidden\nX-RateLimit-Reset: 9999\n\n{}\n"
+        with patch.object(audit, "wall_clock", return_value=1_000), \
+                patch.object(audit.subprocess, "run", return_value=fail(secondary, limited)), \
                 patch.object(audit, "sleep") as sleep:
             with self.assertRaises(subprocess.CalledProcessError):
                 audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs")
         self.assertEqual(sleep.call_args_list[0].args, (60,))
 
-        with patch.object(audit.subprocess, "run",
-                          return_value=fail("HTTP 403: secondary rate limit\nretry-after: 90")), \
+        included = "HTTP/2.0 403 Forbidden\nRetry-After: 90\n\n{\"message\":\"rate limit\"}\n"
+        with patch.object(audit.subprocess, "run", return_value=fail(included, limited)), \
                 patch.object(audit, "sleep") as sleep:
             with self.assertRaises(subprocess.CalledProcessError):
                 audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs")
         self.assertEqual(sleep.call_args_list[0].args, (90,))
 
+        reset = "HTTP/2.0 403 Forbidden\nX-RateLimit-Reset: 1120\n\n{}\n"
         with patch.object(audit, "wall_clock", return_value=1_000), \
                 patch.object(audit.subprocess, "run",
-                             return_value=fail("HTTP 403: rate limit exceeded\nx-ratelimit-reset: 1120")), \
+                             return_value=fail(reset, "gh: API rate limit exceeded (HTTP 403)\n")), \
                 patch.object(audit, "sleep") as sleep:
             with self.assertRaises(subprocess.CalledProcessError):
                 audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs")
         self.assertEqual(sleep.call_args_list[0].args, (120,))
+
+    def test_included_pages_still_parse_as_json(self):
+        stdout = """[
+  HTTP/2.0 200 OK
+X-RateLimit-Remaining: 10
+
+{"jobs": [{"id": 1}]}
+  ,
+  HTTP/2.0 200 OK
+X-RateLimit-Remaining: 9
+
+{"jobs": [{"id": 2}]}
+]
+"""
+        seen = []
+
+        def gh(args, **kwargs):
+            seen.append(args)
+            return subprocess.CompletedProcess(args, 0, stdout, "")
+
+        with patch.object(audit.subprocess, "run", side_effect=gh):
+            self.assertEqual(audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs", pages=True),
+                             [{"jobs": [{"id": 1}]}, {"jobs": [{"id": 2}]}])
+        self.assertIn("--include", seen[0])
+        self.assertIn("--slurp", seen[0])
 
     def test_github_api_does_not_retry_a_missing_resource(self):
         missing = subprocess.CompletedProcess([], 1, "", "HTTP 404: Not Found")
