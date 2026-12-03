@@ -23,6 +23,22 @@ function normalizeHost(value: string | undefined, fallback: string): string {
     : `http://${value}`;
 }
 
+// The emulator can cancel an otherwise valid request while it is shutting
+// down a connection. Requests here have replayable bodies and stable IDs.
+export async function fetchEmulator(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    const response = await fetch(url, init);
+    if (response.status !== 499 && response.status !== 503) return response;
+    await response.body?.cancel();
+  } catch (error) {
+    const cause = (error as { cause?: { code?: string } })?.cause;
+    if (cause?.code !== 'ECONNRESET' && cause?.code !== 'UND_ERR_SOCKET') throw error;
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  return fetch(url, init);
+}
+
 export async function openApp(page: Page, path = '/') {
   await page.goto(path);
   await expect(page.locator('flutter-view, flt-glass-pane').first()).toBeVisible({
@@ -87,7 +103,7 @@ export async function logOut(page: Page) {
 }
 
 export async function getDevUserUid(): Promise<string> {
-  const res = await fetch(
+  const res = await fetchEmulator(
     `${AUTH_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo`,
     {
       method: 'POST',
@@ -116,7 +132,7 @@ export interface SeedCollection {
 const seededCollectionIds = new Set<string>();
 
 export async function seedCollection(collection: SeedCollection): Promise<void> {
-  const res = await fetch(
+  const res = await fetchEmulator(
     `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/collections?documentId=${collection.id}`,
     {
       method: 'POST',
@@ -149,7 +165,7 @@ export async function seedCollection(collection: SeedCollection): Promise<void> 
 // created through the UI dialog get random doc IDs). Unrelated emulator data
 // from other tests survives cleanup.
 export async function deleteSeededCollections(): Promise<void> {
-  const listRes = await fetch(
+  const listRes = await fetchEmulator(
     `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/collections?pageSize=100`,
     { headers: EMULATOR_ADMIN },
   );
@@ -169,7 +185,7 @@ export async function deleteSeededCollections(): Promise<void> {
   }
 
   for (const id of ownedIds) {
-    const res = await fetch(
+    const res = await fetchEmulator(
       `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/collections/${id}`,
       { method: 'DELETE', headers: EMULATOR_ADMIN },
     );
@@ -191,7 +207,7 @@ interface CollectionDocument {
 }
 
 async function listUserCollections(userId: string): Promise<CollectionDocument[]> {
-  const res = await fetch(
+  const res = await fetchEmulator(
     `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/collections?pageSize=100`,
     { headers: EMULATOR_ADMIN },
   );
@@ -216,7 +232,7 @@ export async function getCollectionNames(
 export async function deleteUserCollections(userId: string): Promise<void> {
   for (const doc of await listUserCollections(userId)) {
     const id = doc.name.split('/').pop() as string;
-    const res = await fetch(
+    const res = await fetchEmulator(
       `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/collections/${id}`,
       { method: 'DELETE', headers: EMULATOR_ADMIN },
     );
@@ -231,7 +247,7 @@ export async function deleteUserProducts(userId: string): Promise<void> {
     const query = pageToken
       ? `pageSize=200&pageToken=${encodeURIComponent(pageToken)}`
       : 'pageSize=200';
-    const res = await fetch(
+    const res = await fetchEmulator(
       `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/products?${query}`,
       { headers: EMULATOR_ADMIN },
     );
@@ -243,7 +259,7 @@ export async function deleteUserProducts(userId: string): Promise<void> {
     for (const doc of body.documents ?? []) {
       if (doc.fields?.userId?.stringValue !== userId) continue;
       const id = doc.name.split('/').pop() as string;
-      const delRes = await fetch(
+      const delRes = await fetchEmulator(
         `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/products/${id}`,
         { method: 'DELETE', headers: EMULATOR_ADMIN },
       );
