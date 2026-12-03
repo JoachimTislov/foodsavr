@@ -50,7 +50,7 @@ Two lanes in one batch never share a file region, and no lane touches a locked r
 1. **Seam convention**: a shared seam listed in the registry (translations, DI, spec status tables, shared test fakes, dependency manifests) is split by its convention, and each lane is assigned its slot (a translation namespace and anchor, an append slot, one owning lane).
 2. **Prefactor first**: when two or more candidates need the same seam change, schedule that change as its own lane in this batch and defer the dependents to the next, or file a prefactor issue (with `issue`, blocking the dependents through native edges).
 3. **Stack**: when one candidate genuinely builds on another's code, stack it within the depth limit.
-4. **Defer**: otherwise the lower-priority candidate waits for the next batch.
+4. **Defer**: otherwise the lower-priority candidate waits until the conflicting lane merges, not for the whole batch.
 
 Prioritise among candidates: bugs with `risk/security`, then frontier work that unblocks the most issues, then issues that free hot seams, then the rest. Done when the footprints of the chosen lanes are pairwise disjoint per region.
 
