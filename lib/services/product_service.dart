@@ -630,9 +630,9 @@ class ProductService {
         userId,
         importEventId,
         productIds,
-        onRejected: _invalidateCache,
+        onRejected: invalidateCache,
       );
-      _invalidateCache();
+      invalidateCache();
     } catch (e) {
       _logger.e('Error reverting an import: ${e.runtimeType}');
       rethrow;
