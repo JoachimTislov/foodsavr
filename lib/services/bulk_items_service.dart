@@ -25,7 +25,7 @@ class BulkItemsService {
       productIds,
       toId: toId,
       fromId: fromId,
-      onRejected: onRejected,
+      onRejected: _rejected(onRejected),
     ),
   );
 
@@ -41,9 +41,15 @@ class BulkItemsService {
       productIds,
       listId: listId,
       textItemIds: textItemIds,
-      onRejected: onRejected,
+      onRejected: _rejected(onRejected),
     ),
   );
+
+  /// A rejected write is rolled back, so the cached products are stale.
+  void Function() _rejected(void Function()? onRejected) => () {
+    _products.invalidateCache();
+    onRejected?.call();
+  };
 
   /// Drops the cached products after a change and after its undo.
   Future<BulkUndo> _run(Future<BulkUndo> Function() change) async {
