@@ -46,10 +46,12 @@ Done when every available issue has a verdict with evidence.
 
 Hand the `ready` issues to `queue-planner` (it owns footprints, locks, stacking, and the batch issue); integration speed is set by the number of PRs, so its lanes fold small related issues into one integration unit each (`pipeline-efficiency`, rule 7). Start one `implement` lane per batch row with its lane brief, in parallel: in a delegated session, or through the `implement` operation of `.github/workflows/agent-ops.yml` for lanes that need no human feedback before their PR. Labeling an issue `triage/ready-for-agent` starts that operation, which then owns the issue, so apply the label only to agent-ops lanes (by this session only under an active switch, else listed as an owner action) and never to an issue a delegated lane owns. Each lane finishes through `pr-merge`. This session coordinates: it relays conflicts between lanes and re-runs `pr-integrate` after every merge.
 
+The batch is not a barrier. On every merge, stopped lane, or owner question, re-check blockers and footprints and start each `ready` issue that depends on neither an unmerged lane nor a pending answer (stacking per `queue-planner` where it does). An owner question names what it blocks; answer it yourself when `AGENTS.md` (User preferences) allows. Done when no startable issue is idle.
+
 ## 4. Track
 
 Update the flow tracker issue: rewrite its body to the current state (pass number, switch state, coordinator and sessions, integration map summary, verdict counts, current batch link, owner actions), and comment the pass delta. Log it: `scripts/agents/agentctl log 'flow: pass <n> (<merged> merged, <ready> ready, <closed> closed, <owner> owner)' --issue '#<tracker>'`.
 
 ## 5. Next pass
 
-Start the next pass when the batch's lanes are merged or carried over, or when a merge changes the frontier. Stop when a pass ends with no `ready` issue and no PR this session can advance; report the owner actions and leave the tracker with the resume condition. Headless runs stop at the same point and record it there.
+Start the next pass as soon as a merge changes the frontier; never wait for the whole batch. Stop when a pass ends with no `ready` issue and no PR this session can advance; report the owner actions and leave the tracker with the resume condition. Headless runs stop at the same point and record it there.

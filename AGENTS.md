@@ -9,6 +9,8 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 - Be minimal. Write nothing beyond what the user strictly needs to know.
 - Always log events (what was changed, committed, pushed, replied) when doing repo work.
 - Keep comments and console output professional; no emojis.
+- Do not stop for a question you can answer: with a strong recommendation and a low-risk, reversible change, make it and report it.
+- A question that must be asked blocks only the work that depends on its answer; start or continue everything else before ending the turn.
 - Use `.jsonl` for every repository-maintained log: one JSON object per line, UTF-8, with a final newline and no blank lines. This includes ledgers, session indexes, review follow-ups, rationale, risks, and workflow events. New agent ledger and session records are one file per event under `.agents/events/` (written by `agentctl`, never by hand); validate with `python3 scripts/agents/check_logs.py`; third-party runtime output is outside this rule.
 - Historical repository events are in the frozen [.agents/ledger.jsonl](.agents/ledger.jsonl) and [.agents/sessions/index.jsonl](.agents/sessions/index.jsonl) plus `.agents/events/`; read them through `agentctl` (`context`, `trace`) only when historical context is needed. Never append to the frozen files.
 
@@ -33,7 +35,7 @@ One agent system serves local shells, T3 Code threads, and GitHub runners throug
 
 - Task order: (1) existing PRs, (2) open issues, (3) new issues from the `TODO.md` backlog.
 - The main working folder is for meta tasks (agents, docs, research); source-code changes go in a worktree (`make worktree name=<issue>`).
-- `make check` (analyze, format, test, locale-check) is green before every commit. After two consecutive failures, stop and ask; headless runs record the blocker and stop.
+- `make check` (analyze, format, test, locale-check) is green before every commit. After two consecutive failures, stop retrying blindly and diagnose. Continue when the cause points to a low-risk, reversible fix; otherwise ask (headless: record the blocker), blocking only the dependent work.
 - Commit and push after each completed task or tight batch.
 - A change users can notice adds a line under today's date in `assets/changelog/en.md` and `nb.md`.
 - Never merge to update a branch: no `git merge` of base into a feature branch, no merge commits. Always `git rebase` onto the base and push with `--force-with-lease`.
