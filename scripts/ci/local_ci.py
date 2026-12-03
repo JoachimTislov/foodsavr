@@ -45,6 +45,8 @@ AGENT_JSON = [
     ".agents/workflows/schema.json", ".agents/workflows/result.schema.json",
     ".agents/policies/agent-implement.json",
     ".agents/system.json", ".agents/system.schema.json",
+    ".agents/telemetry/record.schema.json", ".agents/telemetry/storage.schema.json",
+    ".agents/telemetry/storage.json",
 ]
 
 

@@ -418,6 +418,102 @@ class AgentctlTest(unittest.TestCase):
             {"input_tokens": 4, "output_tokens": 6, "total_tokens": 10},
         )
 
+    def test_usage_aggregates_provider_aliases_with_existing_snapshot_rules(self) -> None:
+        module = load_agentctl_module()
+        output = "\n".join(json.dumps(payload) for payload in [
+            {"request_id": "claude", "usage": {"cache_read_input_tokens": 99}},
+            {"request_id": "claude", "usage": {
+                "input_tokens": 2, "output_tokens": 3, "cache_read_input_tokens": 5,
+                "cache_creation_input_tokens": 7, "cost_usd": 0.25,
+            }},
+            {"event_id": "codex", "usage": {
+                "cached_input_tokens": 11, "cache_read_tokens": 99,
+                "cache_write_tokens": 13, "reasoning_tokens": 17,
+            }},
+            {"id": "antigravity", "usage": {
+                "cached_input_tokens": True, "cache_read_tokens": 19,
+                "cache_write_input_tokens": 23, "reasoning_output_tokens": 29,
+            }},
+        ])
+        t3 = json.dumps({"cachedInputTokens": 31, "cacheCreationTokens": 37, "reasoningOutputTokens": 41})
+        self.assertEqual(module.extract_usage(output, t3, json.dumps({
+            "cachedInputTokens": -1, "cacheCreationTokens": float("inf"), "reasoningOutputTokens": float("nan"),
+        })), {
+            "input_tokens": 2, "output_tokens": 3, "total_tokens": 5, "cost_usd": 0.25,
+            "cached_input_tokens": 66, "cache_write_tokens": 80, "reasoning_tokens": 87,
+        })
+
+    def test_usage_only_cache_snapshot_retains_legacy_counters(self) -> None:
+        module = load_agentctl_module()
+        output = '\n'.join([
+            json.dumps({"usage": {"input_tokens": 4, "output_tokens": 6}}),
+            json.dumps({"usage": {"cached_input_tokens": 2}}),
+        ])
+        self.assertEqual(module.extract_usage(output), {
+            "input_tokens": 4, "output_tokens": 6, "total_tokens": 10, "cached_input_tokens": 2,
+        })
+
+    def test_result_usage_enforces_workflow_counter_contract(self) -> None:
+        module = load_agentctl_module()
+        result = {
+            "workflow_id": "audit", "run_id": "run-1", "status": "running",
+            "started_at": "2026-01-01T00:00:00Z", "steps": [], "session_ids": [],
+            "artifacts": [], "events": "events.jsonl", "usage": {}, "ledger_refs": [],
+        }
+        for field in ("cached_input_tokens", "cache_write_tokens", "reasoning_tokens"):
+            for amount in (0, 1.5, -1, float("nan"), float("inf"), True):
+                with self.subTest(field=field, amount=amount):
+                    result["usage"] = {field: amount}
+                    errors = module.result_contract_errors(result)
+                    self.assertEqual(bool(errors), amount not in (0, 1.5))
+        result["usage"] = {"unsupported": 1}
+        self.assertTrue(module.result_contract_errors(result))
+
+    def test_telemetry_record_contract(self) -> None:
+        module = load_agentctl_module()
+        timestamp = "2026-12-03T12:00:00Z"
+        record = {
+            "record_id": "r1", "schema_version": 1, "source": "agentctl",
+            "recorded_at": timestamp, "session_id": "codex:s1",
+            "references": {"issues": ["#447"], "prs": [], "commits": [], "queue_batch": "#660"},
+            "diff_summary": {"files_changed": 2, "insertions": 10, "deletions": 3, "areas": ["agents"]},
+            "usage": {"context_peak_ratio": 1, "cached_input_tokens": 42},
+            "operations": [
+                {"operation": operation, "duration_ms": 2.5, "count": 1, "failure_count": 0}
+                for operation in module.OPERATION_TYPES
+            ],
+            "quota_events": [
+                {"event_type": event, "timestamp": timestamp, "provider": "codex",
+                 "window_id": "5h", "window_duration_mins": 300, "used_percent": 95, "delta_percent": -1}
+                for event in module.QUOTA_EVENT_TYPES
+            ],
+        }
+        self.assertEqual(module.validate_telemetry_record(record), [])
+
+        missing = dict(record)
+        del missing["session_id"]
+        self.assertIn("missing session_id", module.validate_telemetry_record(missing))
+        bad_fields = {
+            "schema_version": True,
+            "source": [],
+            "recorded_at": 42,
+            "prompt": "unexpected payload field",
+            "usage": {"context_peak_ratio": 1.1, "output_tokens": -1, "reasoning_tokens": float("nan")},
+            "operations": [{"operation": "unknown", "duration_ms": float("inf"), "count": True}],
+            "quota_events": [{"event_type": "unknown", "timestamp": timestamp, "used_percent": 101}],
+            "references": {"issues": [False]},
+            "diff_summary": {"insertions": -2},
+        }
+        for field, invalid_value in bad_fields.items():
+            with self.subTest(field=field):
+                errors = module.validate_telemetry_record({**record, field: invalid_value})
+                self.assertTrue(any(field in error for error in errors), errors)
+        errors = module.validate_telemetry_record({**record, **bad_fields})
+        for field in ("context_peak_ratio", "output_tokens", "reasoning_tokens",
+                      "operation", "duration_ms", "count", "failure_count",
+                      "event_type", "provider", "used_percent"):
+            self.assertTrue(any(error.endswith(field) or f"{field} " in error for error in errors), errors)
+
     def test_session_registration_upserts_duplicate_provider_sessions(self) -> None:
         module = load_agentctl_module()
         with tempfile.TemporaryDirectory() as directory:

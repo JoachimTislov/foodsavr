@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent telemetry record v1",
+  "description": "Normalized agent telemetry using redacted metadata. Producers must exclude raw prompts, file contents, and secrets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["record_id", "schema_version", "source", "recorded_at", "session_id"],
+  "properties": {
+    "record_id": {"$ref": "#/$defs/text"},
+    "schema_version": {"type": "integer", "const": 1},
+    "source": {"enum": ["t3-code", "claude-code", "codex", "antigravity", "agentctl", "github-actions"]},
+    "recorded_at": {"$ref": "#/$defs/timestamp"},
+    "started_at": {"$ref": "#/$defs/timestamp"},
+    "completed_at": {"$ref": "#/$defs/timestamp"},
+    "session_id": {"$ref": "#/$defs/text"},
+    "thread_id": {"$ref": "#/$defs/text"},
+    "parent_thread_id": {"$ref": "#/$defs/text"},
+    "run_id": {"$ref": "#/$defs/text"},
+    "harness": {"$ref": "#/$defs/text"},
+    "provider": {"$ref": "#/$defs/text"},
+    "model": {"$ref": "#/$defs/text"},
+    "effort": {"$ref": "#/$defs/text"},
+    "work_type": {"$ref": "#/$defs/text"},
+    "review_tier": {"$ref": "#/$defs/text"},
+    "status": {"$ref": "#/$defs/text"},
+    "references": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issues": {"$ref": "#/$defs/text_list"},
+        "prs": {"$ref": "#/$defs/text_list"},
+        "commits": {"$ref": "#/$defs/text_list"},
+        "queue_batch": {"$ref": "#/$defs/text"}
+      }
+    },
+    "diff_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "files_changed": {"$ref": "#/$defs/count"},
+        "insertions": {"$ref": "#/$defs/count"},
+        "deletions": {"$ref": "#/$defs/count"},
+        "areas": {"$ref": "#/$defs/text_list"}
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {"$ref": "#/$defs/nonnegative"},
+        "cached_input_tokens": {"$ref": "#/$defs/nonnegative"},
+        "cache_write_tokens": {"$ref": "#/$defs/nonnegative"},
+        "output_tokens": {"$ref": "#/$defs/nonnegative"},
+        "reasoning_tokens": {"$ref": "#/$defs/nonnegative"},
+        "total_tokens": {"$ref": "#/$defs/nonnegative"},
+        "cost_usd": {"$ref": "#/$defs/nonnegative"},
+        "context_peak_ratio": {"type": "number", "minimum": 0, "maximum": 1},
+        "attempt_count": {"$ref": "#/$defs/count"},
+        "compaction_count": {"$ref": "#/$defs/count"},
+        "error_count": {"$ref": "#/$defs/count"},
+        "wall_clock_ms": {"$ref": "#/$defs/nonnegative"},
+        "active_compute_ms": {"$ref": "#/$defs/nonnegative"}
+      }
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operation", "duration_ms", "count", "failure_count"],
+        "properties": {
+          "operation": {"$ref": "#/$defs/operation_type"},
+          "duration_ms": {"$ref": "#/$defs/nonnegative"},
+          "count": {"$ref": "#/$defs/count"},
+          "failure_count": {"$ref": "#/$defs/count"}
+        }
+      }
+    },
+    "quota_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["timestamp", "event_type", "provider"],
+        "properties": {
+          "timestamp": {"$ref": "#/$defs/timestamp"},
+          "event_type": {"$ref": "#/$defs/quota_event_type"},
+          "provider": {"$ref": "#/$defs/text"},
+          "window_id": {"$ref": "#/$defs/text"},
+          "window_duration_mins": {"$ref": "#/$defs/count"},
+          "used_percent": {"type": "number", "minimum": 0, "maximum": 100},
+          "resets_at": {"$ref": "#/$defs/timestamp"},
+          "delta_percent": {"type": "number", "minimum": -100, "maximum": 100},
+          "wait_ms": {"$ref": "#/$defs/nonnegative"},
+          "fallback_provider": {"$ref": "#/$defs/text"},
+          "fallback_model": {"$ref": "#/$defs/text"},
+          "reason": {"$ref": "#/$defs/text", "description": "A redacted reason code."}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "timestamp": {"type": "string", "minLength": 1, "format": "date-time"},
+    "text_list": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+    "count": {"type": "integer", "minimum": 0},
+    "nonnegative": {"type": "number", "minimum": 0},
+    "operation_type": {
+      "enum": [
+        "queue_wait", "workspace_prep", "context_load", "model_inference", "file_edit",
+        "command_exec", "local_verify", "acceptance_check", "subagent_delegation", "ci_validation",
+        "pr_review", "rebase_merge", "human_wait", "quota_wait", "compaction_handoff", "other"
+      ]
+    },
+    "quota_event_type": {
+      "enum": ["snapshot_pre", "snapshot_post", "exhausted", "rerouted", "wait", "burn_attribution"]
+    }
+  }
+}

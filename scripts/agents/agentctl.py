@@ -3213,21 +3213,30 @@ def extract_session_id(output: str, *additional_streams: str) -> str | None:
     return match.group(0) if match else None
 
 
+WORKFLOW_USAGE_ALIASES = {
+    "input_tokens": ("input_tokens", "prompt_tokens"),
+    "cached_input_tokens": ("cached_input_tokens", "cache_read_input_tokens", "cache_read_tokens", "cachedInputTokens"),
+    "cache_write_tokens": ("cache_write_tokens", "cache_write_input_tokens", "cache_creation_input_tokens", "cacheCreationTokens"),
+    "output_tokens": ("output_tokens", "completion_tokens"),
+    "reasoning_tokens": ("reasoning_tokens", "reasoning_output_tokens", "reasoningOutputTokens"),
+    "total_tokens": ("total_tokens",),
+    "cost_usd": ("cost_usd", "cost"),
+}
+
+
+def _is_finite_number(value: Any) -> bool:
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
 def _usage_snapshot_from_payload(value: dict[str, Any]) -> dict[str, int | float]:
-    aliases = {
-        "input_tokens": ("input_tokens", "prompt_tokens"),
-        "output_tokens": ("output_tokens", "completion_tokens"),
-        "total_tokens": ("total_tokens",),
-        "cost_usd": ("cost_usd", "cost"),
-    }
     usage = value.get("usage") if isinstance(value.get("usage"), dict) else value
     if not isinstance(usage, dict):
         return {}
     snapshot: dict[str, int | float] = {}
-    for normalized, keys in aliases.items():
+    for normalized, keys in WORKFLOW_USAGE_ALIASES.items():
         for key in keys:
             candidate = usage.get(key)
-            if isinstance(candidate, (int, float)) and not isinstance(candidate, bool) and math.isfinite(candidate) and candidate >= 0:
+            if _is_finite_number(candidate) and candidate >= 0:
                 snapshot[normalized] = candidate
                 break
     return snapshot
@@ -3235,29 +3244,32 @@ def _usage_snapshot_from_payload(value: dict[str, Any]) -> dict[str, int | float
 
 def extract_usage(output: str, *additional_streams: str) -> dict[str, int | float]:
     """Normalize common provider usage fields without retaining provider payloads."""
-    snapshots: dict[str, dict[str, int | float]] = {}
-    latest: dict[str, int | float] | None = None
+    legacy_fields = ("input_tokens", "output_tokens", "total_tokens", "cost_usd")
+    snapshots: dict[tuple[str, bool], dict[str, int | float]] = {}
+    latest: dict[bool, dict[str, int | float]] = {}
     for value in (payload for stream in (output, *additional_streams) for payload in parse_provider_payloads(stream)):
         snapshot = _usage_snapshot_from_payload(value)
         if not snapshot:
             continue
         identity = value.get("request_id") or value.get("event_id") or value.get("id")
-        if isinstance(identity, str) and identity:
-            snapshots[identity] = snapshot
-        else:
-            latest = snapshot
-    selected = list(snapshots.values()) + ([latest] if latest else [])
+        # A cache-only snapshot must not replace the latest input/output counters.
+        for legacy in (True, False):
+            counters = {field: amount for field, amount in snapshot.items() if (field in legacy_fields) == legacy}
+            if counters:
+                if isinstance(identity, str) and identity:
+                    snapshots[identity, legacy] = counters
+                else:
+                    latest[legacy] = counters
+    selected = [*snapshots.values(), *latest.values()]
     totals: dict[str, int | float] = {}
     for snapshot in selected:
         for field, value in snapshot.items():
             totals[field] = totals.get(field, 0) + value
-    if "input_tokens" in totals and "output_tokens" in totals:
-        totals["total_tokens"] = totals["input_tokens"] + totals["output_tokens"]
-    return totals
+    return normalize_usage_totals(totals)
 
 
 def normalize_usage_totals(usage: dict[str, int | float]) -> dict[str, int | float]:
-    """Derive a consistent total when both component counters are available."""
+    """Derive input plus output without adding cache or reasoning counters again."""
     normalized = dict(usage)
     if "input_tokens" in normalized and "output_tokens" in normalized:
         normalized["total_tokens"] = normalized["input_tokens"] + normalized["output_tokens"]
@@ -3389,6 +3401,66 @@ def write_json(path: Path, value: dict[str, Any]) -> None:
     temporary.replace(path)
 
 
+OPERATION_TYPES = (
+    "queue_wait", "workspace_prep", "context_load", "model_inference", "file_edit",
+    "command_exec", "local_verify", "acceptance_check", "subagent_delegation", "ci_validation",
+    "pr_review", "rebase_merge", "human_wait", "quota_wait", "compaction_handoff", "other",
+)
+QUOTA_EVENT_TYPES = ("snapshot_pre", "snapshot_post", "exhausted", "rerouted", "wait", "burn_attribution")
+
+
+def validate_telemetry_record(record: Mapping[str, Any]) -> list[str]:
+    """Check the telemetry record's structure using the versioned contract."""
+    schema = load_json(ROOT / ".agents/telemetry/record.schema.json")
+    errors: list[str] = []
+
+    def check(value: Any, rules: Mapping[str, Any], path: str = "") -> None:
+        if "$ref" in rules:
+            rules = schema["$defs"][rules["$ref"].rsplit("/", 1)[-1]]
+
+        label = path or "record"
+        kind = rules.get("type")
+        if kind == "object":
+            if not isinstance(value, Mapping):
+                errors.append(f"{label} must be an object")
+                return
+            prefix = f"{path}." if path else ""
+            for field in rules.get("required", ()):
+                if field not in value:
+                    errors.append(f"missing {prefix}{field}")
+            for field, item in value.items():
+                field_path = f"{prefix}{field}"
+                if field in rules["properties"]:
+                    check(item, rules["properties"][field], field_path)
+                elif rules.get("additionalProperties") is False:
+                    errors.append(f"{field_path} is not supported")
+        elif kind == "array":
+            if not isinstance(value, list):
+                errors.append(f"{label} must be an array")
+                return
+            for index, item in enumerate(value):
+                check(item, rules["items"], f"{path}[{index}]")
+        elif kind in ("number", "integer"):
+            if not _is_finite_number(value) or (kind == "integer" and value % 1 != 0):
+                errors.append(f"{label} must be a finite {kind}")
+                return
+            if ("minimum" in rules and value < rules["minimum"]) or (
+                "maximum" in rules and value > rules["maximum"]
+            ):
+                errors.append(f"{label} is out of range")
+        elif kind == "string":
+            if not isinstance(value, str) or len(value) < rules.get("minLength", 0):
+                errors.append(f"{label} must be a non-empty string")
+
+        if "const" in rules and value != rules["const"]:
+            errors.append(f"{label} must be {rules['const']}")
+        if "enum" in rules and value not in rules["enum"]:
+            errors.append(f"{label} is not a supported value")
+
+    check(record, schema)
+    return errors
+
+
 def result_contract_errors(value: dict[str, Any]) -> list[str]:
     """Validate the runtime result invariants covered by result.schema.json."""
     errors: list[str] = []
@@ -3417,8 +3489,10 @@ def result_contract_errors(value: dict[str, Any]) -> list[str]:
     if not isinstance(usage, dict):
         errors.append("usage must be an object")
     else:
-        for field in ("input_tokens", "output_tokens", "total_tokens", "cost_usd"):
-            if field in usage and (not isinstance(usage[field], (int, float)) or isinstance(usage[field], bool) or not math.isfinite(usage[field]) or usage[field] < 0):
+        for field, amount in usage.items():
+            if field not in WORKFLOW_USAGE_ALIASES:
+                errors.append(f"usage.{field} is not a supported counter")
+            elif not _is_finite_number(amount) or amount < 0:
                 errors.append(f"usage.{field} must be finite and non-negative")
     for field in ("session_ids", "artifacts", "ledger_refs"):
         if not isinstance(value.get(field), list):
