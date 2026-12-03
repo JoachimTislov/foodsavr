@@ -1,3 +1,6 @@
+## 2026-12-03
+- Hold inne (eller høyreklikk) en legg til-knapp for å velge hvordan du registrerer varer, og et samlingskort for å åpne det eller legge til uten å åpne.
+
 ## 2026-12-02
 - Marker mat som «Brukt» eller «Kastet» fra et produkt, produktkortet (sveip eller hold inne) eller oversikten, med angre.
 - Kryss av varer på en handleliste og trykk Ferdig å handle for å flytte dem til standardlageret med anslåtte utløpsdatoer, eller la dem flyttes så snart du krysser dem av. Sveip en vare for å fjerne den, med angreknapp.

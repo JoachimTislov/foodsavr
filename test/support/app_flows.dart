@@ -36,7 +36,7 @@ void registerAppFlows() {
     () =>
         ProductAddHelper(getIt(), getIt(), getIt(), getIt(), getIt(), getIt()),
   );
-  ensure(() => DashboardActions(getIt(), getIt(), getIt()));
+  ensure(() => DashboardActions(getIt(), getIt()));
   ensure(() => SignOutFlow(getIt(), getIt()));
   ensure(() => QuickImportShopping(getIt(), getIt(), getIt()));
 }
