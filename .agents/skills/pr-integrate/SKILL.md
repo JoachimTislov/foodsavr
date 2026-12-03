@@ -16,14 +16,14 @@ Read-only: produce the **integration map**, one row per open PR, so the agents t
 Paginate every list:
 
 ```sh
-gh pr list --state open --limit 200 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeStateStatus,reviewDecision,labels,author,isCrossRepository,body,updatedAt
+gh pr list --state open --limit 1000 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeStateStatus,reviewDecision,labels,author,isCrossRepository,body,updatedAt
 GITHUB_REPOSITORY=$(gh repo view --json nameWithOwner -q .nameWithOwner) \
   SELF_MANAGED_MERGE=$(gh variable get SELF_MANAGED_MERGE) \
   python3 scripts/github/merge_gate.py   # dry run with CI's mode: the gate's verdict per PR
 gh variable get RISK_BYPASS_UNTIL   # ADR 0012 switch
 ```
 
-With a scope label, keep only PRs that carry it or whose `Closes #N` issue carries it. Done when every PR in scope has its head SHA, base, labels, and the gate's verdict.
+With a scope label, keep only PRs that carry it or whose `Closes #N` issue carries it. Done when every PR in scope has its head SHA, base, labels, and the gate's verdict; the gate skips PRs not based on `develop`, so a stacked PR records `stacked on #<parent>` instead.
 
 ## 2. Identify the owner session
 
@@ -45,7 +45,7 @@ Check each requirement against the current head; the source of each rule is link
 |---|---|---|
 | Not draft, same repository, trusted author | [specs/agent-system.md](../../../specs/agent-system.md#31-trusted-author-auto-merge--adaptive-review-policy) | snapshot fields |
 | Scope delivers the linked issue | `pr-merge`, step 2 | `Closes #N` / `Part of #N` present |
-| No unresolved thread, no changes requested | ADR 0006 | `gh pr view N --json reviewThreads,reviewDecision` |
+| No unresolved thread, no changes requested | ADR 0006 | `gh pr view N --json reviewDecision`; threads via GraphQL `pullRequest.reviewThreads { isResolved }` (paginated) |
 | Every check green on the head | ADR 0006 | `gh pr checks N` |
 | Up to date with base, no conflicts | `AGENTS.md`, Workflow | `mergeStateStatus` (`BEHIND`, `DIRTY`) |
 | Review tier met | `scripts/github/pr_review.py` | gate verdict |
