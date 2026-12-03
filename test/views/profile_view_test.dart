@@ -165,6 +165,7 @@ void main() {
       find.widgetWithText(TextField, 'New Email Address'),
       'new@test.com',
     );
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 

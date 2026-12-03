@@ -340,6 +340,7 @@ void main() {
 
       expect(find.byType(WebAccessView), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'wrong');
+      await tester.pump();
       await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       expect(find.text('That code is incorrect.'), findsOneWidget);
@@ -369,6 +370,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WebAccessView), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'fixture-code');
+      await tester.pump();
       await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       expect(find.byType(DashboardView), findsOneWidget);

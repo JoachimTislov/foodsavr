@@ -27,6 +27,15 @@ void main() {
 
     expect(matches(RegExp('$argument$large')), isEmpty);
     expect(matches(RegExp('$constant$large')), isEmpty);
+    expect(
+      matches(
+        RegExp(
+          r'\bSize(\.(fromHeight|fromWidth|square))?\(\s*([\d.]+\s*,\s*)?'
+          '$large',
+        ),
+      ),
+      isEmpty,
+    );
   });
 
   test('add buttons inside a text field come from InlineSubmitField', () {

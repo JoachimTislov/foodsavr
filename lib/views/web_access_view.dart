@@ -18,6 +18,7 @@ class _WebAccessViewState extends State<WebAccessView> {
   bool _invalid = false;
 
   void _submit() {
+    if (_code.text.trim().isEmpty) return;
     if (!widget.access.unlock(_code.text)) {
       setState(() => _invalid = true);
     }
@@ -55,9 +56,12 @@ class _WebAccessViewState extends State<WebAccessView> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _submit,
-                  child: Text('webAccess.continue'.tr()),
+                ValueListenableBuilder(
+                  valueListenable: _code,
+                  builder: (context, value, _) => FilledButton(
+                    onPressed: value.text.trim().isEmpty ? null : _submit,
+                    child: Text('webAccess.continue'.tr()),
+                  ),
                 ),
                 const PublicPageLinks(),
               ],
