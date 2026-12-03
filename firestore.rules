@@ -97,12 +97,39 @@ service cloud.firestore {
         data.get('productIds', []) is list;
     }
 
+    // membershipRevision counts membership writes (#511): each one
+    // increments it by one, so read-repair conflicts with a concurrent
+    // re-add. Collections written before it existed have none; that reads
+    // as 0.
+    function membershipRevision(data) {
+      return data.get('membershipRevision', 0);
+    }
+
+    // A new collection starts at 0, or at 1 when its first write already
+    // incremented it.
+    function validNewRevision(data) {
+      return membershipRevision(data) is int &&
+        membershipRevision(data) >= 0 &&
+        membershipRevision(data) <= 1;
+    }
+
+    // The revision never decreases and moves by at most one per write. A
+    // write that leaves it unchanged is one that predates the field.
+    function validRevisionStep(before, after) {
+      return membershipRevision(after) is int &&
+        membershipRevision(before) is int &&
+        (membershipRevision(after) == membershipRevision(before) ||
+         membershipRevision(after) == membershipRevision(before) + 1);
+    }
+
     match /collections/{collectionId} {
       allow read: if isOwner(ownerOf(resource.data));
-      allow create: if signedIn() && validCollection(request.resource.data);
+      allow create: if signedIn() && validCollection(request.resource.data) &&
+        validNewRevision(request.resource.data);
       // userId cannot change: it must equal the caller before and after.
       allow update: if isOwner(ownerOf(resource.data)) &&
-        validCollection(request.resource.data);
+        validCollection(request.resource.data) &&
+        validRevisionStep(resource.data, request.resource.data);
       allow delete: if isOwner(ownerOf(resource.data));
     }
 

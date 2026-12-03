@@ -136,9 +136,7 @@ class ProductRepository implements IProductRepository {
       final batch = _firestore.batch();
       for (final collection in collections.docs) {
         if (_productIds(collection).any(productIds.contains)) {
-          batch.update(collection.reference, {
-            'productIds': FieldValue.arrayRemove(productIds),
-          });
+          batch.update(collection.reference, _membershipRemoval(productIds));
         }
       }
       for (final product in removed) {
@@ -207,9 +205,7 @@ class ProductRepository implements IProductRepository {
   ) {
     final batch = _firestore.batch();
     for (final collection in collections) {
-      batch.update(collection, {
-        'productIds': FieldValue.arrayRemove([product.id]),
-      });
+      batch.update(collection, _membershipRemoval([product.id]));
     }
     batch.delete(product);
     return batch.commit();
@@ -262,6 +258,12 @@ class ProductRepository implements IProductRepository {
   List<String> _productIds(DocumentSnapshot<Map<String, dynamic>> snapshot) =>
       List<String>.from(snapshot.data()?['productIds'] as List? ?? const []);
 
+  /// Every membership write increments the collection's revision (#511).
+  static Map<String, Object> _membershipRemoval(List<String> ids) => {
+    'productIds': FieldValue.arrayRemove(ids),
+    Collection.revisionField: FieldValue.increment(1),
+  };
+
   @override
   Future<void> deleteCollection(
     Collection source, {
@@ -311,13 +313,6 @@ class ProductRepository implements IProductRepository {
       }
       final ids = _productIds(currentSource).toSet();
       final resolvedIds = ids.where(ownedProducts.containsKey).toList();
-      // The owner query happened before this transaction. If a new member
-      // appeared meanwhile, retry the operation with a fresh product query.
-      if (ids.difference(source.productIds.toSet()).isNotEmpty) {
-        return StateError(
-          'Collection membership changed. Reload and try again.',
-        );
-      }
 
       if (destinationId != null) {
         final targetRef = collections.doc(destinationId);
@@ -328,22 +323,42 @@ class ProductRepository implements IProductRepository {
                 CollectionType.inventory.name) {
           return StateError('The destination inventory is unavailable.');
         }
-        // Products deleted after the query must not enter the destination.
-        for (final id in resolvedIds) {
-          if (!await _isOwnedProduct(
+        // The move follows the source membership read here, not the owner
+        // query: a listed product recreated under the same ID after that query
+        // must move too (#511).
+        final moved = <String>[];
+        for (final id in ids) {
+          final known = ownedProducts[id];
+          if (known != null) {
+            // Products deleted after the query must not enter the destination.
+            if (!await _isOwnedProduct(transaction, known, source.userId)) {
+              return StateError('A product was deleted. Reload and try again.');
+            }
+            moved.add(id);
+          } else if (await _isOwnedProduct(
             transaction,
-            ownedProducts[id]!,
+            _firestore.collection(_collectionName).doc(id),
             source.userId,
           )) {
-            return StateError('A product was deleted. Reload and try again.');
+            moved.add(id);
           }
+          // Otherwise the ID is dangling (missing or unreadable): skip it.
         }
-        if (resolvedIds.isNotEmpty) {
+        if (moved.isNotEmpty) {
           transaction.update(targetRef, {
-            'productIds': FieldValue.arrayUnion(resolvedIds),
+            'productIds': FieldValue.arrayUnion(moved),
+            Collection.revisionField: FieldValue.increment(1),
           });
         }
       } else {
+        // The owner query and sibling discovery happened before this
+        // transaction. If a new member appeared meanwhile, retry the
+        // operation with a fresh product query.
+        if (ids.difference(source.productIds.toSet()).isNotEmpty) {
+          return StateError(
+            'Collection membership changed. Reload and try again.',
+          );
+        }
         final sharedIds = await _siblingProductIds(transaction, others);
         final deletable = [
           for (final id in resolvedIds)

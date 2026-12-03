@@ -34,10 +34,31 @@ class CollectionRepository implements ICollectionRepository {
   @visibleForTesting
   Future<void> Function()? beforeDanglingPrune;
 
+  /// Runs inside each read-repair prune attempt, after its reads and before
+  /// its commit, so tests can interleave a re-add with that round trip.
+  @visibleForTesting
+  Future<void> Function()? beforePruneCommit;
+
   /// Counts membership writes queued offline.
   final SyncStatus _syncStatus;
 
   CollectionRepository(this._firestore, this._syncStatus);
+
+  /// Every membership write increments the revision (#511). A re-add of a
+  /// listed ID leaves `productIds` unchanged; the increment still changes the
+  /// document, so a read-repair transaction that read it conflicts and
+  /// retries.
+  static const _revisionField = Collection.revisionField;
+
+  static Map<String, Object> _withRevisionBump(Map<String, Object> changes) => {
+    ...changes,
+    _revisionField: FieldValue.increment(1),
+  };
+
+  /// [collection] as a write that sets its membership. The client's copy of
+  /// the revision is never written; the server increments its own.
+  static Map<String, dynamic> _membershipData(Collection collection) =>
+      collection.toJson()..[_revisionField] = FieldValue.increment(1);
 
   /// Returns a validation error before any membership write is staged.
   Future<StateError?> _validateOwnedProducts(
@@ -193,7 +214,7 @@ class CollectionRepository implements ICollectionRepository {
         ? collection.copyWith(id: docRef.id)
         : collection;
     if (savedCollection.productIds.isEmpty) {
-      await docRef.set(savedCollection.toJson());
+      await docRef.set(_membershipData(savedCollection));
       return savedCollection;
     }
     await _writeMembership(
@@ -207,12 +228,12 @@ class CollectionRepository implements ICollectionRepository {
         if (error != null) return error;
         await afterMembershipRead?.call();
         checkDeadline();
-        transaction.set(docRef, savedCollection.toJson());
+        transaction.set(docRef, _membershipData(savedCollection));
         return null;
       },
       queue: () => _queueMembership(
         () => docRef.set({
-          ...savedCollection.toJson(),
+          ..._membershipData(savedCollection),
           'productIds': FieldValue.arrayUnion(savedCollection.productIds),
         }, SetOptions(merge: true)),
       ),
@@ -234,7 +255,11 @@ class CollectionRepository implements ICollectionRepository {
   }) async {
     final docRef = _firestore.collection(_collectionName).doc(collection.id);
     if (metadataOnly) {
-      await docRef.update(_withoutTextItems(collection)..remove('productIds'));
+      await docRef.update(
+        _withoutTextItems(collection)
+          ..remove('productIds')
+          ..remove(_revisionField),
+      );
       return;
     }
     await _writeMembership((
@@ -257,7 +282,11 @@ class CollectionRepository implements ICollectionRepository {
       if (error != null) return error;
       await afterMembershipRead?.call();
       checkDeadline();
-      transaction.update(docRef, _withoutTextItems(collection));
+      transaction.update(
+        docRef,
+        _withoutTextItems(collection)
+          ..[_revisionField] = FieldValue.increment(1),
+      );
       return null;
     });
   }
@@ -343,7 +372,9 @@ class CollectionRepository implements ICollectionRepository {
   Future<void> addProducts(String collectionId, List<String> productIds) async {
     if (productIds.isEmpty) return;
     final docRef = _firestore.collection(_collectionName).doc(collectionId);
-    final membership = {'productIds': FieldValue.arrayUnion(productIds)};
+    final membership = _withRevisionBump({
+      'productIds': FieldValue.arrayUnion(productIds),
+    });
     await _writeMembership((
       transaction,
       verifiedProducts,
@@ -383,7 +414,9 @@ class CollectionRepository implements ICollectionRepository {
   }) async {
     if (productIds.isEmpty) return;
     final docRef = _firestore.collection(_collectionName).doc(collectionId);
-    final removal = {'productIds': FieldValue.arrayRemove(productIds.toList())};
+    final removal = _withRevisionBump({
+      'productIds': FieldValue.arrayRemove(productIds.toList()),
+    });
     // Offline, the write lands in the local cache and syncs on reconnect.
     await _queueMembership(
       () => docRef.update(removal),
@@ -400,12 +433,18 @@ class CollectionRepository implements ICollectionRepository {
   }) async {
     final collections = _firestore.collection(_collectionName);
     final batch = _firestore.batch()
-      ..update(collections.doc(fromId), {
-        'productIds': FieldValue.arrayRemove([productId]),
-      })
-      ..update(collections.doc(toId), {
-        'productIds': FieldValue.arrayUnion([productId]),
-      });
+      ..update(
+        collections.doc(fromId),
+        _withRevisionBump({
+          'productIds': FieldValue.arrayRemove([productId]),
+        }),
+      )
+      ..update(
+        collections.doc(toId),
+        _withRevisionBump({
+          'productIds': FieldValue.arrayUnion([productId]),
+        }),
+      );
     await _queueMembership(batch.commit, onRejected: onRejected);
   }
 
@@ -419,9 +458,12 @@ class CollectionRepository implements ICollectionRepository {
   }) async {
     final collections = _firestore.collection(_collectionName);
     final batch = _firestore.batch()
-      ..update(collections.doc(inventoryId), {
-        'productIds': FieldValue.arrayUnion([productId]),
-      })
+      ..update(
+        collections.doc(inventoryId),
+        _withRevisionBump({
+          'productIds': FieldValue.arrayUnion([productId]),
+        }),
+      )
       ..update(collections.doc(listId), {
         'textItems.$itemId': FieldValue.delete(),
       });
@@ -436,11 +478,15 @@ class CollectionRepository implements ICollectionRepository {
     final docRef = _firestore.collection(_collectionName).doc(collectionId);
     await beforeDanglingPrune?.call();
     await _firestore
-        .runTransaction((transaction) async {
-          // Read the collection first in every attempt. A missing product reads as
-          // permission-denied and stays out of the read set, so a concurrent write
-          // to the collection is what makes the commit conflict and retry.
-          final members = _memberIds(await transaction.get(docRef));
+        .runTransaction<void>((transaction) async {
+          // Read the collection first in every attempt. A missing product
+          // reads as permission-denied and stays out of the read set, so a
+          // concurrent write to the collection is what makes the commit
+          // conflict and retry. Every membership write increments the
+          // revision, so even a no-op re-add changes the document.
+          final collection = await transaction.get(docRef);
+          final members = _memberIds(collection);
+          final revision = _revisionOf(collection);
           final missing = <String>[];
           for (final id in productIds.toSet().where(members.contains)) {
             try {
@@ -453,9 +499,13 @@ class CollectionRepository implements ICollectionRepository {
               missing.add(id);
             }
           }
+          await beforePruneCommit?.call();
           if (missing.isEmpty) return;
+          // The commit requires the collection as read, so the revision is
+          // still [revision] when this lands.
           transaction.update(docRef, {
             'productIds': FieldValue.arrayRemove(missing),
+            _revisionField: revision + 1,
           });
         }, timeout: _transactionTimeout)
         .timeout(_membershipTimeout);
@@ -463,6 +513,10 @@ class CollectionRepository implements ICollectionRepository {
 
   List<String> _memberIds(DocumentSnapshot<Map<String, dynamic>> snapshot) =>
       List<String>.from(snapshot.data()?['productIds'] as List? ?? const []);
+
+  /// Collections written before #511 have no revision; they read as 0.
+  static int _revisionOf(DocumentSnapshot<Map<String, dynamic>> snapshot) =>
+      (snapshot.data()?[_revisionField] as num?)?.toInt() ?? 0;
 
   @override
   Future<void> addCollectionsInBatch(List<Collection> collections) async {
@@ -492,7 +546,7 @@ class CollectionRepository implements ICollectionRepository {
           for (final (:reference, :collection) in writes) {
             transaction.set(
               reference,
-              collection.copyWith(id: reference.id).toJson(),
+              _membershipData(collection.copyWith(id: reference.id)),
             );
           }
           return null;
@@ -500,7 +554,7 @@ class CollectionRepository implements ICollectionRepository {
         queue: () => _queueMembership(() {
           final batch = _firestore.batch();
           for (final (:reference, :collection) in writes) {
-            final data = collection.copyWith(id: reference.id).toJson();
+            final data = _membershipData(collection.copyWith(id: reference.id));
             data['productIds'] = FieldValue.arrayUnion(collection.productIds);
             batch.set(reference, data, SetOptions(merge: true));
           }
@@ -512,7 +566,10 @@ class CollectionRepository implements ICollectionRepository {
 
     final batch = _firestore.batch();
     for (final (:reference, :collection) in writes) {
-      batch.set(reference, collection.copyWith(id: reference.id).toJson());
+      batch.set(
+        reference,
+        _membershipData(collection.copyWith(id: reference.id)),
+      );
     }
     await batch.commit();
   }

@@ -22,7 +22,13 @@
         "additionalProperties": false
       }
     },
-    "userId": { "type": "string" }
+    "userId": { "type": "string" },
+    "membershipRevision": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Counts productIds writes; every membership write increments it by one so read-repair conflicts with a concurrent re-add (#511). Never decreases; missing reads as 0"
+    }
   },
   "additionalProperties": false
 }

@@ -33,7 +33,11 @@ abstract class ICollectionRepository extends IRepository<Collection, String> {
   });
 
   /// Removes each of [productIds] that is still a member and still missing or
-  /// unreadable on the server, atomically with those checks.
+  /// unreadable on the server, atomically with those checks. The removal
+  /// commits only if [Collection.membershipRevision] is unchanged since those
+  /// checks, so a concurrent re-add, even of a still-listed ID, makes it retry.
+  ///
+  /// Every other membership write increments that revision.
   Future<void> pruneMissingProducts(
     String collectionId,
     Iterable<String> productIds,

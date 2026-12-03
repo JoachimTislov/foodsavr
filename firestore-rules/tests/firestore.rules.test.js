@@ -300,6 +300,73 @@ describe('collections write patterns', () => {
   });
 });
 
+describe('collections: membershipRevision', () => {
+  test('a new collection starts at 0 or 1, or without the field', async () => {
+    const db = aliceDb();
+    await assertSucceeds(db.doc('collections/r0').set(ownedCollection(ALICE, 'r0')));
+    await assertSucceeds(
+      db.doc('collections/r1').set(ownedCollection(ALICE, 'r1', { membershipRevision: 0 })),
+    );
+    await assertSucceeds(
+      db.doc('collections/r2').set({
+        ...ownedCollection(ALICE, 'r2', { productIds: ['p1'] }),
+        membershipRevision: FieldValue.increment(1),
+      }),
+    );
+  });
+
+  test('a new collection cannot start at an arbitrary revision', async () => {
+    const db = aliceDb();
+    for (const value of [2, -1, 'one', 1.5]) {
+      await assertFails(
+        db.doc('collections/rx').set(ownedCollection(ALICE, 'rx', { membershipRevision: value })),
+      );
+    }
+  });
+
+  test('a membership write may increment it by one', async () => {
+    await seedDoc('collections/ca', ownedCollection(ALICE, 'ca', { membershipRevision: 3 }));
+    const ref = aliceDb().doc('collections/ca');
+    await assertSucceeds(
+      ref.update({
+        productIds: FieldValue.arrayUnion('p1'),
+        membershipRevision: FieldValue.increment(1),
+      }),
+    );
+    // Read-repair writes the revision it read plus one.
+    await assertSucceeds(
+      ref.update({ productIds: FieldValue.arrayRemove('p1'), membershipRevision: 5 }),
+    );
+    // A metadata edit leaves it unchanged.
+    await assertSucceeds(ref.update({ name: 'Renamed' }));
+  });
+
+  test('a collection without the field reads as revision 0', async () => {
+    await seedDoc('collections/ca', ownedCollection(ALICE, 'ca'));
+    const ref = aliceDb().doc('collections/ca');
+    await assertFails(ref.update({ membershipRevision: 2 }));
+    await assertSucceeds(
+      ref.update({
+        productIds: FieldValue.arrayUnion('p1'),
+        membershipRevision: FieldValue.increment(1),
+      }),
+    );
+  });
+
+  test('a decrement, a jump, a removal or a non-integer is denied', async () => {
+    await seedDoc('collections/ca', ownedCollection(ALICE, 'ca', { membershipRevision: 3 }));
+    const ref = aliceDb().doc('collections/ca');
+    for (const value of [2, 0, 5, 100, 'four', 3.5, null]) {
+      await assertFails(ref.update({ membershipRevision: value }));
+    }
+    await assertFails(ref.update({ membershipRevision: FieldValue.increment(2) }));
+    await assertFails(ref.update({ membershipRevision: FieldValue.increment(-1) }));
+    await assertFails(ref.update({ membershipRevision: FieldValue.delete() }));
+    // A full overwrite that drops the field resets it to 0.
+    await assertFails(ref.set(ownedCollection(ALICE, 'ca')));
+  });
+});
+
 describe('products: app write shapes', () => {
   test('full toJson-style update and personal registry create by the owner', async () => {
     await seedProduct('a1', ownedProduct(ALICE, { registryType: 'current' }));
