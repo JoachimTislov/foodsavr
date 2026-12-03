@@ -370,27 +370,62 @@ def repeated_findings(snapshot):
             if statuses.get(entry["id"]) in {"unchanged", "regressed"}]
 
 
-def retry_wait(stderr, short):
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def gh_response(stdout, *, slurped):
+    """Split `gh api --include` output into header text and a JSON body.
+
+    `--paginate --slurp` inserts one header block before each page and wraps
+    the pages in an array. The returned body is that array, without the blocks.
+    """
+    text = ANSI.sub("", stdout or "")
+    if not re.search(r"(?m)^[ \t]*HTTP/", text):
+        return "", text.strip()
+    headers, bodies = [], []
+    chunks = re.split(r"(?m)^[ \t]*HTTP/", text)[1:]
+    for index, chunk in enumerate(chunks):
+        header, _, body = chunk.partition("\n\n")
+        headers.append(header)
+        body = body.strip()
+        if index < len(chunks) - 1:
+            body = re.sub(r",\s*$", "", body).strip()
+        elif slurped and body.endswith("]"):
+            lines = body.splitlines()
+            if lines and lines[-1].strip() == "]":
+                body = "\n".join(lines[:-1]).rstrip().removesuffix(",").strip()
+        if body:
+            bodies.append(body)
+    payload = "[\n" + ",\n".join(bodies) + "\n]" if slurped else (bodies[-1] if bodies else "")
+    return "\n".join(headers), payload
+
+
+def retry_wait(detail, short):
     """Seconds before the next GET.
 
-    A secondary rate limit waits for `Retry-After` or `X-RateLimit-Reset` when
-    gh prints them, and at least a minute otherwise. Transport failures keep
-    the short delay.
+    A rate limit waits for `Retry-After` or `X-RateLimit-Reset` from the
+    included response, and at least a minute when neither is present.
+    Transport failures keep the short delay.
     """
-    text = stderr or ""
-    after = re.search(r"retry-after:\s*(\d+)", text, re.I)
+    text = detail or ""
+    # A line of its own. The Expose-Headers list names Retry-After without a value.
+    after = re.search(r"(?m)^[ \t]*retry-after:\s*(\d+)\s*$", text, re.I)
     if after:
         return max(int(after[1]), 1)
-    reset = re.search(r"x-ratelimit-reset:\s*(\d+)", text, re.I)
-    if reset:
+    # X-RateLimit-Reset is the primary window and is present on secondary-limit
+    # responses too. Waiting for it would stall the audit for up to an hour.
+    if re.search(r"secondary rate limit", text, re.I):
+        return 60
+    reset = re.search(r"(?m)^[ \t]*x-ratelimit-reset:\s*(\d+)\s*$", text, re.I)
+    if reset and re.search(r"\brate limit\b", text, re.I):
         return max(int(reset[1]) - int(wall_clock()), 1)
-    if re.search(r"secondary rate limit|\brate limit\b", text, re.I):
+    if re.search(r"\brate limit\b", text, re.I):
         return 60
     return short
 
 
 def gh_api(endpoint, *, pages=False, method="GET", data=None):
-    args = ["gh", "api", "--method", method, endpoint]
+    args = ["gh", "api", "--include", "--method", method, endpoint]
     if pages:
         args += ["--paginate", "--slurp"]
     delay = 1
@@ -402,14 +437,16 @@ def gh_api(endpoint, *, pages=False, method="GET", data=None):
         for attempt in range(5):
             result = subprocess.run(args, stdin=subprocess.DEVNULL, check=False,
                                     capture_output=True, text=True)
+            detail = "\n".join(part for part in (result.stderr, gh_response(result.stdout, slurped=pages)[0]) if part)
             if result.returncode == 0:
                 break
-            if attempt == 4 or method != "GET" or not TRANSIENT_GH.search(result.stderr or ""):
+            if attempt == 4 or method != "GET" or not TRANSIENT_GH.search(detail):
                 raise subprocess.CalledProcessError(
                     result.returncode, args, result.stdout, result.stderr)
-            sleep(retry_wait(result.stderr, delay))
+            sleep(retry_wait(detail, delay))
             delay *= 2
-    value = json.loads(result.stdout) if result.stdout else None
+    _, payload = gh_response(result.stdout, slurped=pages)
+    value = json.loads(payload) if payload else None
     if endpoint == "graphql" and value.get("errors"):
         raise RuntimeError("GitHub GraphQL rejected the audit operation")
     return value
