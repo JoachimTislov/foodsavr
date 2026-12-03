@@ -40,7 +40,8 @@ class ProductService {
   }) : _offClient = offClient ?? OpenFoodFactsClient(_logger),
        _lookupQueue = lookupQueue ?? BarcodeLookupQueue.memory();
 
-  void _invalidateCache() {
+  /// Call after writing products past this service.
+  void invalidateCache() {
     _productsCache.clear();
     _pendingFetches.clear();
     _cacheGeneration++;
@@ -180,7 +181,7 @@ class ProductService {
       );
       _validateOrThrow(updatedProduct);
       await _productRepository.update(updatedProduct);
-      _invalidateCache();
+      invalidateCache();
       return ScanAddProductResult(
         product: updatedProduct,
         matchedExisting: true,
@@ -215,7 +216,7 @@ class ProductService {
 
         _validateOrThrow(newProduct);
         final addedProduct = await _productRepository.add(newProduct);
-        _invalidateCache();
+        invalidateCache();
         _logger.i('Created new product from OFF API: $normalizedBarcode');
         return ScanAddProductResult(
           product: addedProduct,
@@ -236,7 +237,7 @@ class ProductService {
         );
         _validateOrThrow(placeholder);
         final saved = await _productRepository.add(placeholder);
-        _invalidateCache();
+        invalidateCache();
         await _lookupQueue.enqueue(
           QueuedBarcodeLookup(
             productId: saved.id,
@@ -303,7 +304,7 @@ class ProductService {
             );
             _validateOrThrow(updated);
             await _productRepository.update(updated);
-            _invalidateCache();
+            invalidateCache();
             resolved++;
           }
         } catch (error, stack) {
@@ -467,7 +468,7 @@ class ProductService {
     _validateOrThrow(product);
     try {
       final addedProduct = await _productRepository.add(product);
-      _invalidateCache();
+      invalidateCache();
       _logger.i('Successfully added product: ${product.name}');
       return addedProduct;
     } catch (e) {
@@ -510,7 +511,7 @@ class ProductService {
     _validateOrThrow(product);
     try {
       await _productRepository.update(product);
-      _invalidateCache();
+      invalidateCache();
       _logger.i('Successfully updated product: ${product.name}');
     } catch (e) {
       _logger.e('Error updating product: $e');
@@ -530,7 +531,7 @@ class ProductService {
     _validateOrThrow(updated);
     try {
       await _productRepository.update(updated);
-      _invalidateCache();
+      invalidateCache();
       return updated;
     } catch (e) {
       _logger.e('Error adding expiry: $e');
@@ -677,9 +678,9 @@ class ProductService {
         product,
         commands,
         // A later rejection rolls the write back; drop the cached stock.
-        onRejected: _invalidateCache,
+        onRejected: invalidateCache,
       );
-      _invalidateCache();
+      invalidateCache();
     } catch (e) {
       _logger.e('Error updating stock: ${e.runtimeType}');
       rethrow;
@@ -694,7 +695,7 @@ class ProductService {
     _logger.i('Deleting product: $id');
     try {
       await _productRepository.delete(id);
-      _invalidateCache();
+      invalidateCache();
       _logger.i('Successfully deleted product: $id');
     } catch (e) {
       _logger.e('Error deleting product: $e');
@@ -711,7 +712,7 @@ class ProductService {
         source,
         destinationId: destinationId,
       );
-      _invalidateCache();
+      invalidateCache();
     } catch (e) {
       _logger.e('Error deleting collection: ${e.runtimeType}');
       rethrow;
