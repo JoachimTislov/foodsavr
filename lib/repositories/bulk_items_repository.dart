@@ -30,12 +30,15 @@ class BulkItemsRepository implements IBulkItemsRepository {
       Set<String>.from(data['productIds'] as List? ?? const []);
 
   /// Commits [groups] in batches of at most [maxBatchSize], never splitting a
-  /// group, so its writes are applied or rejected together.
+  /// group, so its writes are applied or rejected together. [skipGone] suits
+  /// only deletes and their undo, where a vanished collection's updates are
+  /// moot; a move must be rejected whole.
   Future<void> _commit(
     String userId,
     List<List<_Write>> groups,
-    void Function()? onRejected,
-  ) async {
+    void Function()? onRejected, {
+    bool skipGone = false,
+  }) async {
     final batches = <List<_Write>>[];
     for (final group in groups) {
       if (batches.isEmpty ||
@@ -47,15 +50,20 @@ class BulkItemsRepository implements IBulkItemsRepository {
     if (batches.isEmpty) return;
     await _syncStatus.queue(
       () => Future.wait([
-        for (final writes in batches) _commitBatch(userId, writes),
+        for (final writes in batches)
+          _commitBatch(userId, writes, skipGone: skipGone),
       ]),
       onRejected: onRejected,
     );
   }
 
-  /// A collection deleted since discovery rejects the whole batch, so it is
-  /// committed again without that collection's updates.
-  Future<void> _commitBatch(String userId, List<_Write> writes) async {
+  /// A collection deleted since discovery rejects the whole batch; with
+  /// [skipGone] it is committed again without that collection's updates.
+  Future<void> _commitBatch(
+    String userId,
+    List<_Write> writes, {
+    required bool skipGone,
+  }) async {
     Future<void> commit(List<_Write> writes) {
       final batch = _firestore.batch();
       for (final write in writes) {
@@ -67,7 +75,10 @@ class BulkItemsRepository implements IBulkItemsRepository {
     try {
       await commit(writes);
     } on FirebaseException catch (e) {
-      if (e.code != 'not-found' && e.code != 'permission-denied') rethrow;
+      if (!skipGone ||
+          (e.code != 'not-found' && e.code != 'permission-denied')) {
+        rethrow;
+      }
       final existing = await _existingCollections(userId, serverOnly: true);
       final remaining = [
         for (final write in writes)
@@ -76,7 +87,9 @@ class BulkItemsRepository implements IBulkItemsRepository {
             write,
       ];
       if (remaining.length == writes.length) rethrow;
-      if (remaining.isNotEmpty) await _commitBatch(userId, remaining);
+      if (remaining.isNotEmpty) {
+        await _commitBatch(userId, remaining, skipGone: true);
+      }
     }
   }
 
@@ -203,49 +216,59 @@ class BulkItemsRepository implements IBulkItemsRepository {
     // A product and its memberships share a batch, so a rejected batch cannot
     // leave dangling IDs.
     final parts = _parts(stored.keys, memberships);
-    await _commit(userId, [
-      for (final part in parts)
-        [
-          for (final MapEntry(:key, :value) in memberships.entries)
-            if (value.any(part.contains))
-              _remove(key, value.intersection(part)),
-          for (final id in part)
-            (
-              collectionId: null,
-              apply: (batch) => batch.delete(products.doc(id)),
-            ),
-        ],
-      if (textItems.isNotEmpty)
-        [
-          _update(listId!, {
-            for (final id in textItems.keys)
-              'textItems.$id': FieldValue.delete(),
-          }),
-        ],
-    ], onRejected);
-
-    Future<void> undo() async {
-      final existing = await _existingCollections(userId);
-      await _commit(userId, [
+    await _commit(
+      userId,
+      [
         for (final part in parts)
           [
+            for (final MapEntry(:key, :value) in memberships.entries)
+              if (value.any(part.contains))
+                _remove(key, value.intersection(part)),
             for (final id in part)
               (
                 collectionId: null,
-                apply: (batch) => batch.set(products.doc(id), stored[id]!),
+                apply: (batch) => batch.delete(products.doc(id)),
               ),
-            for (final MapEntry(:key, :value) in memberships.entries)
-              if (existing.contains(key) && value.any(part.contains))
-                _union(key, value.intersection(part)),
           ],
-        if (textItems.isNotEmpty && existing.contains(listId))
+        if (textItems.isNotEmpty)
           [
             _update(listId!, {
-              for (final MapEntry(:key, :value) in textItems.entries)
-                'textItems.$key': value,
+              for (final id in textItems.keys)
+                'textItems.$id': FieldValue.delete(),
             }),
           ],
-      ], onRejected);
+      ],
+      onRejected,
+      skipGone: true,
+    );
+
+    Future<void> undo() async {
+      final existing = await _existingCollections(userId);
+      await _commit(
+        userId,
+        [
+          for (final part in parts)
+            [
+              for (final id in part)
+                (
+                  collectionId: null,
+                  apply: (batch) => batch.set(products.doc(id), stored[id]!),
+                ),
+              for (final MapEntry(:key, :value) in memberships.entries)
+                if (existing.contains(key) && value.any(part.contains))
+                  _union(key, value.intersection(part)),
+            ],
+          if (textItems.isNotEmpty && existing.contains(listId))
+            [
+              _update(listId!, {
+                for (final MapEntry(:key, :value) in textItems.entries)
+                  'textItems.$key': value,
+              }),
+            ],
+        ],
+        onRejected,
+        skipGone: true,
+      );
     }
 
     return (count: stored.length + textItems.length, undo: undo);
