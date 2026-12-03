@@ -143,6 +143,10 @@ void main() {
         ),
         GoRoute(path: '/settings', builder: (_, _) => const Text('settings')),
         GoRoute(
+          path: '/dashboard/activity',
+          builder: (_, _) => const Text('activity'),
+        ),
+        GoRoute(
           path: '/dashboard/registry',
           builder: (_, _) => const Text('registry'),
         ),
@@ -302,6 +306,18 @@ void main() {
     );
   });
 
+  testWidgets('the activity feed opens from the quick actions', (tester) async {
+    final router = await pump(tester);
+
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      '/dashboard/activity',
+    );
+  });
+
   testWidgets('Transfer is offered only with several inventories', (
     tester,
   ) async {
@@ -378,7 +394,7 @@ void main() {
         await pump(tester, width: width, language: language);
 
         expect(tester.takeException(), isNull);
-        expect(find.byType(DashboardActionButton), findsNWidgets(8));
+        expect(find.byType(DashboardActionButton), findsNWidgets(9));
         expect(find.textContaining('dashboard.'), findsNothing);
       });
     }

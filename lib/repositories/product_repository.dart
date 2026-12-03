@@ -99,6 +99,68 @@ class ProductRepository implements IProductRepository {
   }
 
   @override
+  Future<void> revertImport(
+    String userId,
+    String importEventId,
+    List<String> productIds, {
+    void Function()? onRejected,
+  }) async {
+    // Only what still exists: the rules reject deleting a missing document.
+    final owned = await _firestore
+        .collection(_collectionName)
+        .where('userId', isEqualTo: userId)
+        .get();
+    final removed = [
+      for (final doc in owned.docs)
+        if (productIds.contains(doc.id)) doc.reference,
+    ];
+    final collections = await _firestore
+        .collection('collections')
+        .where('userId', isEqualTo: userId)
+        .get();
+    // One revert per import: the inbox is create-only, so the same id again
+    // fails the whole batch.
+    final externalId = 'revert-${importEventId.split(':').last}';
+    final id = 'userCommand:app:$externalId';
+    await _syncStatus.queue(() {
+      final batch = _firestore.batch();
+      for (final collection in collections.docs) {
+        if (_productIds(collection).any(productIds.contains)) {
+          batch.update(collection.reference, {
+            'productIds': FieldValue.arrayRemove(productIds),
+          });
+        }
+      }
+      for (final product in removed) {
+        batch.delete(product);
+      }
+      batch.set(
+        _firestore
+            .collection('owners')
+            .doc(userId)
+            .collection('rawEvents')
+            .doc(id),
+        {
+          'id': id,
+          'ownerId': userId,
+          'source': 'userCommand',
+          'provider': null,
+          'externalId': externalId,
+          'occurredAt': Timestamp.now(),
+          'receivedAt': FieldValue.serverTimestamp(),
+          'schemaVersion': 1,
+          'payload': {
+            'type': InventoryCommandType.dismissed.name,
+            'dismissesEventId': importEventId,
+            'productIds': productIds,
+          },
+        },
+      );
+      return batch.commit();
+    }, onRejected: onRejected);
+  }
+
+  @override
   Future<void> delete(String id) async {
     final reference = _firestore.collection(_collectionName).doc(id);
     final snapshot = await reference.get();

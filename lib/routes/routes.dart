@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:foodsavr/features/third_party_integration/widgets/web_view.dart';
 import 'package:foodsavr/utils/collection_types.dart';
+import 'package:foodsavr/views/activity_view.dart';
 import 'package:foodsavr/views/auth_view.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
@@ -144,6 +145,7 @@ class SelectProductsRoute extends GoRouteData with $SelectProductsRoute {
             TypedGoRoute<ReceiptsRoute>(path: 'receipts'),
             TypedGoRoute<TransferRoute>(path: 'transfer'),
             TypedGoRoute<WasteRoute>(path: 'waste'),
+            TypedGoRoute<ActivityRoute>(path: 'activity'),
           ],
         ),
       ],
@@ -265,6 +267,13 @@ class WasteRoute extends GoRouteData with $WasteRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const WasteInsightView();
+}
+
+class ActivityRoute extends GoRouteData with $ActivityRoute {
+  const ActivityRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ActivityView();
 }
 
 class MyInventoryRoute extends GoRouteData with $MyInventoryRoute {

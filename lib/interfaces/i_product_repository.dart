@@ -19,6 +19,16 @@ abstract class IProductRepository extends IRepository<Product, String> {
     void Function()? onRejected,
   });
 
+  /// Removes the [productIds] an import added, with their memberships, and
+  /// records one `dismissed` inbox event for [importEventId] in the same batch.
+  /// A second revert of the same import is rejected.
+  Future<void> revertImport(
+    String userId,
+    String importEventId,
+    List<String> productIds, {
+    void Function()? onRejected,
+  });
+
   Future<List<Product>> getProducts(
     String userId,
   ); // Get user-specific products

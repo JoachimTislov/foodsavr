@@ -608,11 +608,34 @@ class ProductService {
           take,
           now,
           dismisses: original.id,
+          // One undo per command: the inbox rejects the same id again.
+          externalId: 'undo-${original.externalId}',
         ),
       );
     }
     await _writeStock(product!.userId, product, commands);
     return product;
+  }
+
+  /// Removes the products the import [importEventId] added, including later
+  /// changes to them.
+  Future<void> revertImport(
+    String userId,
+    String importEventId,
+    List<String> productIds,
+  ) async {
+    try {
+      await _productRepository.revertImport(
+        userId,
+        importEventId,
+        productIds,
+        onRejected: _invalidateCache,
+      );
+      _invalidateCache();
+    } catch (e) {
+      _logger.e('Error reverting an import: ${e.runtimeType}');
+      rethrow;
+    }
   }
 
   InventoryCommand _command(
@@ -621,8 +644,9 @@ class ProductService {
     StockTake take,
     DateTime occurredAt, {
     String? dismisses,
+    String? externalId,
   }) => InventoryCommand(
-    externalId: _newCommandId(),
+    externalId: externalId ?? _newCommandId(),
     type: type,
     productId: product.id,
     quantity: take.quantity,

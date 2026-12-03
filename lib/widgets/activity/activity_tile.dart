@@ -1,0 +1,58 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../models/activity_entry.dart';
+import '../../models/inventory_command.dart';
+
+/// One feed row: what happened, who did it and when, with its revert action.
+class ActivityTile extends StatelessWidget {
+  const ActivityTile({super.key, required this.entry, required this.onRevert});
+
+  final ActivityEntry entry;
+
+  /// Null while another entry is being reverted.
+  final VoidCallback? onRevert;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, title) = switch (entry) {
+      final ImportEntry import => (
+        Icons.receipt_long_outlined,
+        'activity.import'.tr(
+          namedArgs: {
+            'source': import.store ?? 'activity.receipt'.tr(),
+            'count': '${import.itemCount}',
+          },
+        ),
+      ),
+      final CommandEntry command => (
+        command.type == InventoryCommandType.consumed
+            ? Icons.restaurant
+            : Icons.delete_sweep_outlined,
+        (command.type == InventoryCommandType.consumed
+                ? 'consumption.usedMessage'
+                : 'consumption.thrownAwayMessage')
+            .tr(
+              namedArgs: {
+                'name': command.productName ?? '',
+                'quantity': '${command.quantity}',
+              },
+            ),
+      ),
+    };
+    final time = DateFormat.yMMMd(
+      context.locale.toString(),
+    ).add_Hm().format(entry.time);
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text('${'activity.actorYou'.tr()} · $time'),
+      trailing: entry.reverted
+          ? Text('activity.reverted'.tr())
+          : TextButton(
+              onPressed: onRevert,
+              child: Text('activity.revert'.tr()),
+            ),
+    );
+  }
+}

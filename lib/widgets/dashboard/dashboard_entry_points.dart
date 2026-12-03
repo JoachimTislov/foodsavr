@@ -179,6 +179,11 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                 label: 'dashboard.globalProducts'.tr(),
                 onTap: () => context.go('/dashboard/registry'),
               ),
+              DashboardActionButton(
+                icon: Icons.history,
+                label: 'activity.title'.tr(),
+                onTap: () => context.go('/dashboard/activity'),
+              ),
               if (widget.canTransfer)
                 DashboardActionButton(
                   icon: Icons.move_up,
