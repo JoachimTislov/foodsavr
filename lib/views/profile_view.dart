@@ -372,9 +372,16 @@ class _ChangeEmailSheetFieldsState extends State<_ChangeEmailSheetFields> {
         ),
         const SizedBox(height: 24),
         ListenableBuilder(
-          listenable: widget.controller,
+          listenable: Listenable.merge([
+            widget.controller,
+            _passwordController,
+            _emailController,
+          ]),
           builder: (context, _) => ElevatedButton(
-            onPressed: widget.controller.isLoading
+            onPressed:
+                widget.controller.isLoading ||
+                    _passwordController.text.isEmpty ||
+                    _emailController.text.trim().isEmpty
                 ? null
                 : () async {
                     await widget.controller.changeEmail(
