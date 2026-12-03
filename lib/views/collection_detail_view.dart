@@ -33,9 +33,11 @@ import '../widgets/common/retry_scaffold.dart';
 import '../widgets/common/empty_state_widget.dart';
 import 'add_product_to_collection_view.dart';
 import '../widgets/inventory/list_query_controls.dart';
+import '../widgets/product/add_product_quick_actions.dart';
 import '../widgets/product/product_card_compact.dart';
 import '../widgets/product/product_card_details.dart';
 import '../widgets/product/product_card_normal.dart';
+import '../widgets/product/stock_actions.dart';
 import '../widgets/collection/shopping_list_item_card.dart';
 import '../widgets/collection/swipe_to_remove.dart';
 import '../widgets/product/view_mode_toggle.dart';
@@ -43,8 +45,6 @@ import '../utils/view_mode_helper.dart';
 import 'product_detail_view.dart';
 import 'product_form_view.dart';
 import 'receipt_scan_view.dart';
-import '../widgets/product/stock_actions.dart';
-import '../widgets/product/add_product_quick_actions.dart';
 
 class CollectionDetailView extends StatefulWidget {
   final Collection collection;

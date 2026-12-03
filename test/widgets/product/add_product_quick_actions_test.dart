@@ -81,6 +81,13 @@ void main() {
     expect(find.text('Scan receipt'), findsNothing);
   });
 
+  testWidgets('a shopping list offers no barcode stock flow', (tester) async {
+    await open(tester, canScan: true, isShoppingList: true);
+
+    expect(find.text('Add manually'), findsOneWidget);
+    expect(find.text('Scan barcode'), findsNothing);
+  });
+
   testWidgets('an inventory adds to itself and reloads', (tester) async {
     when(
       () => add.addManually(any(), collectionId: 'c-1'),
