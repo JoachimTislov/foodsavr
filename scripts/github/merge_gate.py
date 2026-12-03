@@ -4,8 +4,11 @@
 Level-triggered: every run reads the whole open-PR queue and takes the next
 safe step (ADR 0006, ADR 0007). Dry run by default; ``--apply`` mutates.
 
-With ``SELF_MANAGED_MERGE=true`` agents and humans manage reviews themselves, so a
-missing review attestation does not block (ADR 0008). Structural blockers stay.
+Repository variable ``AUTO_REVIEW`` picks the review mode (#594, ADR 0008): unset,
+empty or ``false`` (any case) is manual, so agents and humans manage reviews
+themselves and a missing review attestation does not block; any other value is
+auto, so a head-bound attestation at the required tier is required. Structural
+blockers and human holds stay in both modes.
 """
 
 from __future__ import annotations
@@ -68,7 +71,7 @@ SECURITY_PATHS = (
     "firestore.rules",
     "firestore-rules/",
 )
-# Risk signatures that still need a human approval under SELF_MANAGED_MERGE: an explicit
+# Risk signatures that still need a human approval in manual review mode: an explicit
 # hold, or a file list too long for SECURITY_PATHS to be checked completely.
 HUMAN_HOLD_SIGNATURES = frozenset({"one-way-door", "files-truncated", "human-label"})
 STALL_AFTER = timedelta(minutes=60)
@@ -78,6 +81,7 @@ ONE_WAY = re.compile(r"\*\*Door:\*\*\s*one-way", re.IGNORECASE)
 # Written by agent-ops.yml when an implement run did not succeed, such as a run paused
 # on a provider usage limit: its patch may be half-finished (#516).
 INCOMPLETE_RUN = re.compile(r"<!--\s*agent-run:\s*incomplete\s*-->", re.IGNORECASE)
+AUTO_REVIEW_VAR = "AUTO_REVIEW"
 BUMP = re.compile(r"\bfrom v?(\d+)\.(\d+)(?:\.(\d+))?\S* to v?(\d+)\.(\d+)(?:\.(\d+))?", re.IGNORECASE)
 
 FREEZE_ISSUES_QUERY = """
@@ -499,9 +503,19 @@ def blocker(
     return review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=history, self_managed=self_managed)
 
 
+def review_mode(value: str | None) -> str:
+    """Resolve ``AUTO_REVIEW`` to ``auto`` or ``manual`` (#594).
+
+    Unset, empty or ``false`` (any case) is manual; every other value is auto. It
+    mirrors the workflow expression ``vars.AUTO_REVIEW != '' && vars.AUTO_REVIEW != 'false'``,
+    whose string comparison ignores case, so values are not trimmed.
+    """
+    return "manual" if (value or "").lower() in {"", "false"} else "auto"
+
+
 def is_self_managed(value: str | None) -> bool:
-    """Only the exact opt-in relaxes review; AGENT_AUTO_REVIEW_ENABLED never does."""
-    return (value or "").strip().lower() == "true"
+    """Manual review mode: a missing attestation does not block."""
+    return review_mode(value) == "manual"
 
 
 def resolve_freeze_mode(
@@ -1131,8 +1145,11 @@ def summarize(
     freeze_mode: str = "none",
     freeze_reason: str = "",
     train_notes: list[str] | None = None,
+    mode: str = "",
 ) -> str:
     lines = ["## Merge gate", ""]
+    if mode:
+        lines += [f"**Review mode:** `{mode}` (`{AUTO_REVIEW_VAR}`)", ""]
     if freeze_mode != "none":
         reason_text = f" ({freeze_reason})" if freeze_reason else ""
         lines += [f"**Integration freeze active:** `{freeze_mode}`{reason_text}", ""]
@@ -1162,11 +1179,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.apply and not serialize(args.repo):
         print("Superseded by a newer merge-gate run.")
         return 0
-    self_managed = is_self_managed(os.environ.get("SELF_MANAGED_MERGE"))
+    mode = review_mode(os.environ.get(AUTO_REVIEW_VAR))
+    self_managed = mode == "manual"
     if self_managed:
-        print("SELF_MANAGED_MERGE=true: missing agent review attestations do not block.")
-    elif (os.environ.get("AGENT_AUTO_REVIEW_ENABLED") or "").strip().lower() == "false":
-        print("Automatic reviews are off but still required; dispatch one with make agent-review PR=<number>.")
+        print(f"review-mode=manual ({AUTO_REVIEW_VAR} unset or false): missing agent review attestations do not block.")
+    else:
+        print(f"review-mode=auto ({AUTO_REVIEW_VAR} set): a head-bound review attestation is required.")
     gh = GitHub(args.repo, args.apply)
     trusted_bots = trusted_bot_set(args.trusted_bot)
     done: list[str] = []
@@ -1278,6 +1296,7 @@ def main(argv: list[str] | None = None) -> int:
         freeze_mode=freeze_mode,
         freeze_reason=freeze_reason,
         train_notes=train_notes,
+        mode=mode,
     )
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):

@@ -372,6 +372,42 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertIn("[owner] observability/web-monitor:", table)
         self.assertIn("[agent] observability/web-monitor:", table)
 
+    def test_merge_gate_row_reports_the_review_mode(self) -> None:
+        # #594: one AUTO_REVIEW switch; unset, empty or `false` is manual, anything else auto.
+        for value, mode in ((None, "manual"), ("", "manual"), ("FALSE", "manual"), ("true", "auto"), ("1", "auto")):
+            with self.subTest(value=value):
+                def gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+                    ok, payload, error = _healthy_gh_api(root, endpoint)
+                    if "/actions/variables?" in endpoint and value is not None:
+                        payload = {"variables": [*payload["variables"], {"name": "AUTO_REVIEW", "value": value}]}
+                    return ok, payload, error
+
+                report = ss.observe_agent_system(
+                    ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh, gcloud_bucket_check=_healthy_bucket,
+                )
+                component = next(c for c in report["status"]["components"] if c["name"] == "merge-gate")
+                self.assertEqual(component["status"], "Ready")
+                self.assertIn(f"review-mode={mode}", component["message"])
+
+    def test_merge_gate_row_review_mode_is_unknown_without_variables(self) -> None:
+        def gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if "/actions/variables?" in endpoint:
+                return False, None, "forbidden"
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(
+            ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh, gcloud_bucket_check=_healthy_bucket,
+        )
+        component = next(c for c in report["status"]["components"] if c["name"] == "merge-gate")
+        self.assertIn("review-mode=unknown", component["message"])
+
+    def test_manifest_names_the_review_switch(self) -> None:
+        manifest = _load_repo_manifest()
+        self.assertEqual(manifest["spec"]["ciRunners"]["autoReviewVar"], "AUTO_REVIEW")
+        manifest["spec"]["ciRunners"]["autoReviewVar"] = ""
+        self.assertIn("spec.ciRunners.autoReviewVar must be a non-empty string",
+                      " ".join(ss.validate_system_manifest(manifest, "system.json")))
+
     def test_release_status_uses_the_active_topology(self) -> None:
         for topology, branches in (("single", ["develop"]), ("two-stage", ["develop", "stable"])):
             with self.subTest(topology=topology):
