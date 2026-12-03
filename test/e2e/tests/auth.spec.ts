@@ -63,9 +63,9 @@ test('disabled guest sign-in is explained and leaves the landing page usable', a
 
   await guestButton(page).dispatchEvent('click');
 
-  // Scoped to the page: the live region also announces the message.
+  // Flutter exposes the live-region message as the accessible name of a group.
   await expect(
-    page.locator('flt-semantics-host').getByText(/Guest access is not available here yet/),
+    page.getByRole('group', { name: /Guest access is not available here yet/ }),
   ).toBeVisible();
   await expect(guestButton(page)).toBeEnabled();
 });
