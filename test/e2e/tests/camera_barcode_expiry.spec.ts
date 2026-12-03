@@ -109,23 +109,6 @@ const cameraCard = (page: Page, title: string) =>
 const lookupField = (page: Page) =>
   page.getByRole('textbox', { name: 'Barcode or product name' });
 
-// Flutter replaces the input element when focus moves, so type like a user.
-// Erasing key by key works on touch devices, where typing over a selection
-// does not.
-async function typeInto(page: Page, name: string, text: string) {
-  const field = page.getByRole('textbox', { name, exact: true });
-  await field.click();
-  await expect(field).toBeFocused();
-  const current = await field.inputValue();
-  await page.keyboard.press('End');
-  for (let i = 0; i < current.length; i++) {
-    await page.keyboard.press('Backspace');
-  }
-  await expect(field).toHaveValue('');
-  await page.keyboard.type(text, { delay: 30 });
-  await expect(field).toHaveValue(text);
-}
-
 // Browsers have no live scanning, so no button leads to the scanner route; a
 // reload would pass the sign-in splash and lose the path. Navigate in the app.
 async function openScanner(page: Page) {
@@ -145,25 +128,34 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(deleteTestProducts);
 
-test('without live scanning, Add Product opens a modal with barcode and name lookup', async ({
-  page,
-}) => {
+async function openAddProductLookup(page: Page) {
   await openApp(page);
   await waitForDashboard(page);
-
   await page.getByText('Add Product').first().click();
-  await expect(lookupField(page)).toBeVisible({ timeout: 15_000 });
+  const lookup = lookupField(page);
+  await expect(lookup).toBeVisible();
   await expect(page).toHaveURL(/\/dashboard/);
+  await lookup.click();
+  await expect(lookup).toBeFocused();
+  return lookup;
+}
 
-  // A wrong check digit is flagged, and unknown barcodes can be tried again.
-  await typeInto(page, 'Barcode or product name', '7038010009458');
+// Verify both lookup paths with fresh inputs. Flutter hands off the
+// semantics input after submit, so reusing it can discard the next edit.
+test('without live scanning, the Add Product modal explains an unknown barcode', async ({ page }) => {
+  const lookup = await openAddProductLookup(page);
+  await lookup.pressSequentially('7038010009458', { delay: 30 });
   await expect(page.getByText(/check digit does not match/).first()).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(
     page.getByText(/No product found for 7038010009458/).first(),
-  ).toBeVisible({ timeout: 15_000 });
+  ).toBeVisible();
+});
 
-  await typeInto(page, 'Barcode or product name', 'melk');
+test('without live scanning, the Add Product modal can find and save a product by name', async ({ page }) => {
+  const lookup = await openAddProductLookup(page);
+  await lookup.pressSequentially('melk', { delay: 30 });
+  await expect(lookup).toHaveValue('melk');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: /E2E Lettmelk/ }).click();
   await expect(

@@ -41,6 +41,10 @@ async function openDashboard(page: Page, width: number) {
 const wideUnlessMobile = (isMobile: boolean) => (isMobile ? 390 : 1280);
 
 test.describe('Dashboard as the home of the app (#532)', () => {
+  // Keep the tall viewport within the headless renderer's physical size budget
+  // while still exercising the compact layout and mobile input.
+  test.use({ deviceScaleFactor: 1 });
+
   for (const width of [390, 1280]) {
     test(`shows inventory and shopping list sections at ${width}px`, async ({
       page,
@@ -107,15 +111,14 @@ test.describe('Dashboard as the home of the app (#532)', () => {
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test('receipt scanning is offered as an inert insight without a camera, and integrations stay hidden', async ({
+  test('receipt photo scanning is available on web, and integrations stay hidden', async ({
     page,
     isMobile,
   }) => {
     await openDashboard(page, wideUnlessMobile(isMobile));
 
-    // The web app has no live receipt scanning, camera or not.
-    await expect(page.getByText('Receipts registered')).toBeVisible();
-    await expect(page.getByText('No camera available')).toBeVisible();
+    // The web receipt flow accepts a photo even without a live text scanner.
+    await expect(button(page, 'Receipts registered Scan Receipt')).toBeEnabled();
     await expect(button(page, 'Integrations')).toHaveCount(0);
   });
 
