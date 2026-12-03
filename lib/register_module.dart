@@ -1,12 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:foodsavr/constants/preferences_config.dart';
 import 'package:foodsavr/controllers/pwa_install_controller.dart';
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/web_access.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -56,6 +58,14 @@ abstract class RegisterModule {
             BarcodeLookupQueue.preferenceKey,
           },
         ),
+      );
+
+  /// The feature-module catalog bundled with the app (ADR 0008).
+  @preResolve
+  @singleton
+  Future<FeatureModuleRegistry> get featureModules async =>
+      FeatureModuleRegistry.parse(
+        await rootBundle.loadString(featureModuleCatalogAsset),
       );
 
   @Named('supportsPersistence')

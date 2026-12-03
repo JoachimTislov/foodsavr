@@ -16,6 +16,30 @@ import 'dashboard_action_button.dart';
 import 'dashboard_export_dialog.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../services/data_export_service.dart';
+import '../../services/feature_module_registry.dart';
+
+/// Hands the [FeatureModuleRegistry] to the entry points below it. Without a
+/// scope every module counts as enabled.
+class FeatureModuleScope extends InheritedWidget {
+  final FeatureModuleRegistry modules;
+
+  const FeatureModuleScope({
+    super.key,
+    required this.modules,
+    required super.child,
+  });
+
+  static bool isEnabled(BuildContext context, String moduleId) =>
+      context
+          .dependOnInheritedWidgetOfExactType<FeatureModuleScope>()
+          ?.modules
+          .isEnabled(moduleId) ??
+      true;
+
+  @override
+  bool updateShouldNotify(FeatureModuleScope oldWidget) =>
+      modules != oldWidget.modules;
+}
 
 /// The dashboard quick actions: every way to add, import and export data.
 /// Actions listed in [hidden] are offered elsewhere on the dashboard and
@@ -111,6 +135,10 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
 
   @override
   Widget build(BuildContext context) {
+    bool enabled(String id) => FeatureModuleScope.isEnabled(context, id);
+    final inventory = enabled(FeatureModuleIds.inventory);
+    final expiry = enabled(FeatureModuleIds.expiryTracking);
+    final receipts = enabled(FeatureModuleIds.receiptScan);
     // The camera setting and the connections can change on another tab.
     return RefreshOnReturn(
       onReturn: _detectAvailability,
@@ -121,20 +149,22 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
             spacing: Material3Config.spacing12,
             runSpacing: Material3Config.spacing12,
             children: [
-              if (!widget.hidden.contains(DashboardAction.addProduct))
+              if (inventory &&
+                  !widget.hidden.contains(DashboardAction.addProduct))
                 DashboardActionButton(
                   icon: Icons.add_box_outlined,
                   label: 'dashboard.createProduct'.tr(),
                   onTap: () => _run(DashboardAction.addProduct),
                   primary: true,
                 ),
-              if (!widget.hidden.contains(DashboardAction.addExpiry))
+              if (expiry && !widget.hidden.contains(DashboardAction.addExpiry))
                 DashboardActionButton(
                   icon: Icons.event_available_outlined,
                   label: 'product.add_expiry'.tr(),
                   onTap: () => _run(DashboardAction.addExpiry),
                 ),
-              if (!widget.hidden.contains(DashboardAction.scanReceipt))
+              if (receipts &&
+                  !widget.hidden.contains(DashboardAction.scanReceipt))
                 DashboardActionButton(
                   icon: Icons.receipt_long,
                   label: 'receipt.scanShort'.tr(),
@@ -169,22 +199,24 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   label: 'dashboard.createShoppingList'.tr(),
                   onTap: () => _run(DashboardAction.createShoppingList),
                 ),
-              DashboardActionButton(
-                icon: Icons.add_home_outlined,
-                label: 'dashboard.createInventory'.tr(),
-                onTap: _createInventory,
-              ),
-              DashboardActionButton(
-                icon: Icons.public_outlined,
-                label: 'dashboard.globalProducts'.tr(),
-                onTap: () => context.go('/dashboard/registry'),
-              ),
+              if (inventory)
+                DashboardActionButton(
+                  icon: Icons.add_home_outlined,
+                  label: 'dashboard.createInventory'.tr(),
+                  onTap: _createInventory,
+                ),
+              if (inventory)
+                DashboardActionButton(
+                  icon: Icons.public_outlined,
+                  label: 'dashboard.globalProducts'.tr(),
+                  onTap: () => context.go('/dashboard/registry'),
+                ),
               DashboardActionButton(
                 icon: Icons.history,
                 label: 'activity.title'.tr(),
                 onTap: () => context.go('/dashboard/activity'),
               ),
-              if (widget.canTransfer)
+              if (inventory && widget.canTransfer)
                 DashboardActionButton(
                   icon: Icons.move_up,
                   label: 'dashboard.transfer'.tr(),

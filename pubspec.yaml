@@ -66,6 +66,7 @@ dependencies:
   foodsavr_core:
     path: packages/foodsavr_core
   mobile_scanner: ^7.5.0 # BSD-3-Clause
+  yaml: ^3.1.4 # MIT
 
 dev_dependencies:
   integration_test:
@@ -89,6 +90,7 @@ dev_dependencies:
   json_serializable: ^6.15.2 # BSD-3-Clause
   freezed: ^4.0.1 # MIT
   go_router_builder: ^4.5.3 # BSD-3-Clause
+  json_schema: ^5.2.2 # BSL-1.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -105,6 +107,7 @@ flutter:
     - assets/changelog/
     - assets/legal/
     - assets/translations/
+    - specs/registries/feature-modules.yaml
     - path: assets/logos/
       transformers:
         - package: vector_graphics_compiler

@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
@@ -15,6 +18,7 @@ import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/data_export_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_action_button.dart';
@@ -111,6 +115,7 @@ void main() {
     String language = 'en',
     Set<DashboardAction> hidden = const {},
     bool canTransfer = false,
+    FeatureModuleRegistry? modules,
   }) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
@@ -159,6 +164,12 @@ void main() {
     );
     addTearDown(router.dispose);
     await pumpLocalized(tester, null, routerConfig: router, language: language);
+    if (modules != null) {
+      // Above the router, as the shell route places it above the dashboard.
+      final app = tester.widget(find.byType(EasyLocalization));
+      await tester.pumpWidget(FeatureModuleScope(modules: modules, child: app));
+      await tester.pumpAndSettle();
+    }
     return router;
   }
 
@@ -387,6 +398,61 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(router.routeInformationProvider.value.uri.path, '/settings');
+  });
+
+  /// The bundled catalog with [disabled] switched off remotely.
+  FeatureModuleRegistry without(String disabled) {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    final key = FeatureModuleRegistry.parse(
+      catalog,
+    ).module(disabled).remoteConfigKey;
+    return FeatureModuleRegistry.parse(
+      catalog,
+      remoteEnabled: (candidate) => candidate != key,
+    );
+  }
+
+  for (final (module, hiddenLabel) in [
+    (FeatureModuleIds.receiptScan, 'Scan Receipt'),
+    (FeatureModuleIds.expiryTracking, 'Add Expiry'),
+  ]) {
+    testWidgets('disabling $module hides only $hiddenLabel', (tester) async {
+      await pump(tester, modules: without(module));
+
+      expect(find.text(hiddenLabel), findsNothing);
+      expect(find.byType(DashboardActionButton), findsNWidgets(8));
+    });
+  }
+
+  testWidgets('a module depending on a disabled one is hidden with it', (
+    tester,
+  ) async {
+    FeatureModule module(String id, List<String> dependencies) => FeatureModule(
+      id: id,
+      dependencies: dependencies,
+      costClass: 'onDevice',
+      entitlement: 'standard',
+      userHideable: true,
+      trialable: false,
+      killSwitchable: true,
+      remoteConfigKey: 'module_$id',
+      status: 'built',
+    );
+    await pump(
+      tester,
+      modules: FeatureModuleRegistry([
+        module(FeatureModuleIds.inventory, const []),
+        module(FeatureModuleIds.expiryTracking, const []),
+        module(FeatureModuleIds.receiptScan, const [
+          FeatureModuleIds.expiryTracking,
+        ]),
+      ], remoteEnabled: (key) => key != 'module_expiryTracking'),
+    );
+
+    expect(find.text('Add Expiry'), findsNothing);
+    expect(find.text('Scan Receipt'), findsNothing);
+    expect(find.text('Add Product'), findsOneWidget);
+    expect(find.byType(DashboardActionButton), findsNWidgets(7));
   });
 
   for (final language in ['en', 'nb']) {

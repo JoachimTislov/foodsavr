@@ -21,6 +21,7 @@ import 'package:go_router/go_router.dart';
 import '../constants/legal_docs.dart';
 import '../injection.dart';
 import '../services/barcode_lookup_queue.dart';
+import '../services/feature_module_registry.dart';
 import '../services/sync_status.dart';
 import '../widgets/common/pending_sync_banner.dart';
 import '../constants/public_routes.dart';
@@ -29,6 +30,7 @@ import '../views/changelog_view.dart';
 import '../views/legal_document_view.dart';
 import '../models/product_model.dart';
 import '../widgets/common/url_modal_dialog.dart';
+import '../widgets/dashboard/dashboard_entry_points.dart';
 import 'page_trail.dart';
 import '../features/third_party_integration/oauth_controller.dart';
 
@@ -113,6 +115,15 @@ class BarcodeScanRoute extends GoRouteData with $BarcodeScanRoute {
   const BarcodeScanRoute();
 
   @override
+  String? redirect(BuildContext context, GoRouterState state) =>
+      getIt.isRegistered<FeatureModuleRegistry>() &&
+          !getIt<FeatureModuleRegistry>().isEnabled(
+            FeatureModuleIds.barcodeScan,
+          )
+      ? const DashboardRoute().location
+      : null;
+
+  @override
   Widget build(BuildContext context, GoRouterState state) =>
       const BarcodeScanView();
 }
@@ -183,13 +194,21 @@ class MainNavigationRoute extends StatefulShellRouteData {
     BuildContext context,
     GoRouterState state,
     StatefulNavigationShell navigationShell,
-  ) => MainNavigationView(
-    navigationShell: navigationShell,
-    statusBanner: PendingSyncBanner(
-      syncStatus: getIt<SyncStatus>(),
-      lookupQueue: getIt<BarcodeLookupQueue>(),
-    ),
-  );
+  ) {
+    final shell = MainNavigationView(
+      navigationShell: navigationShell,
+      statusBanner: PendingSyncBanner(
+        syncStatus: getIt<SyncStatus>(),
+        lookupQueue: getIt<BarcodeLookupQueue>(),
+      ),
+    );
+    return getIt.isRegistered<FeatureModuleRegistry>()
+        ? FeatureModuleScope(
+            modules: getIt<FeatureModuleRegistry>(),
+            child: shell,
+          )
+        : shell;
+  }
 }
 
 // Each branch reports its pushed pages to its [PageTrail] for the

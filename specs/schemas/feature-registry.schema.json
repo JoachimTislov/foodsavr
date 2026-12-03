@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "foodsavr://feature-registry",
   "title": "FeatureRegistry",
-  "description": "Spec-ahead. Catalog of feature modules, plans and limits, bundled in the app so resolution works offline; the resolution order is defined in ADR 0008. Instance: registries/feature-modules.yaml. No code anchor yet; moves to schemas/ once implemented.",
+  "description": "Catalog of feature modules, plans and limits, bundled in the app so resolution works offline; the resolution order is defined in ADR 0008. Instance: registries/feature-modules.yaml. Code anchor: lib/services/feature_module_registry.dart (FeatureModule holds the module properties; plans and trialDays are not read yet).",
   "type": "object",
   "required": ["version", "trialDays", "modules", "plans"],
   "properties": {
@@ -54,6 +54,7 @@
           "description": "Remote Config boolean parameter: kill switch and rollout gate. Bundled default: true for standard modules; for automation and cloud modules false in production until the pre-paid-launch sign-off is recorded (ADR 0009), true in other environments. Required unless killSwitchable is false"
         },
         "status": { "type": "string", "enum": ["built", "spec-ahead"] },
+        "anchor": { "type": "string", "description": "Repository path of the code that implements a built module" },
         "issues": { "type": "array", "items": { "type": "string", "pattern": "^#[0-9]+$" } }
       },
       "allOf": [
@@ -61,6 +62,10 @@
           "if": { "properties": { "killSwitchable": { "const": false } }, "required": ["killSwitchable"] },
           "then": { "not": { "required": ["remoteConfigKey"] } },
           "else": { "required": ["remoteConfigKey"] }
+        },
+        {
+          "if": { "properties": { "status": { "const": "built" } }, "required": ["status"] },
+          "then": { "required": ["anchor"] }
         },
         {
           "if": { "properties": { "costClass": { "const": "cloud" } }, "required": ["costClass"] },
