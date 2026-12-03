@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent telemetry storage configuration",
+  "description": "Select the branch, local directory, or GCS sink for redacted telemetry JSONL. The branch is the interim shared sink while GCS is unavailable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["backend", "prefix"],
+  "properties": {
+    "backend": {"enum": ["branch", "local", "gcs"]},
+    "prefix": {"const": "telemetry/v1/"},
+    "branch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["remote", "name"],
+      "properties": {
+        "remote": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1}
+      }
+    },
+    "local": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directory"],
+      "properties": {
+        "directory": {"type": "string", "minLength": 1}
+      }
+    },
+    "gcs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bucket", "project", "location", "bucket_override_env"],
+      "properties": {
+        "bucket": {"type": "string", "minLength": 1, "description": "Bucket name without the gs:// scheme."},
+        "project": {"type": "string", "minLength": 1},
+        "location": {"type": "string", "minLength": 1},
+        "bucket_override_env": {
+          "const": "AGENT_TELEMETRY_BUCKET",
+          "description": "A non-empty value overrides the configured bucket when backend is gcs."
+        }
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"backend": {"const": "branch"}}}, "then": {"required": ["branch"]}},
+    {"if": {"properties": {"backend": {"const": "local"}}}, "then": {"required": ["local"]}},
+    {"if": {"properties": {"backend": {"const": "gcs"}}}, "then": {"required": ["gcs"]}}
+  ]
+}

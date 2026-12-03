@@ -1,0 +1,1 @@
+{"event": "L4 intent: standardize agent telemetry for downstream collection and analytics. Goal: satisfy #447 contract, storage and usage acceptance at named seams. Outcome: verified draft PR for the Batch 6 coordinator.", "issues": ["#447"], "session_id": "codex:01a23d35-99a0-73a1-9dfd-ab7a6cd38631", "stream": "ledger", "timestamp": "2026-12-03T18:41:45+00:00"}
