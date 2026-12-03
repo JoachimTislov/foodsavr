@@ -1,0 +1,1 @@
+{"commits": ["7741c7bac558974435ea1d814b412a6516c35752"], "harness": "claude-code", "issues": ["#600"], "provider": "anthropic", "prs": [], "session_id": "claude-code:6f530c86-0009-4a9e-b330-242fc2fefede", "sources": [], "started_at": "2026-12-03T07:13:08+00:00", "status": "active", "stream": "sessions", "summary": "Implement #600 UI polish"}
