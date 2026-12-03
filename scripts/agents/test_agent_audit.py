@@ -303,12 +303,39 @@ class AuditTests(unittest.TestCase):
         def gh(args, **kwargs):
             calls.append(args)
             if len(calls) == 1:
-                return subprocess.CompletedProcess(args, 1, "", "HTTP 429: secondary rate limit")
+                return subprocess.CompletedProcess(args, 1, "", "connection reset by peer")
             return subprocess.CompletedProcess(args, 0, '{"ok": true}\n', "")
 
-        with patch.object(audit.subprocess, "run", side_effect=gh), patch.object(audit, "sleep"):
+        with patch.object(audit.subprocess, "run", side_effect=gh), \
+                patch.object(audit, "sleep") as sleep:
             self.assertEqual(audit.gh_api("repos/example/foodsavr"), {"ok": True})
         self.assertEqual(len(calls), 2)
+        sleep.assert_called_once_with(1)
+
+    def test_github_api_waits_out_a_secondary_rate_limit(self):
+        def fail(stderr):
+            return subprocess.CompletedProcess([], 1, "", stderr)
+
+        with patch.object(audit.subprocess, "run", return_value=fail("HTTP 403: secondary rate limit")), \
+                patch.object(audit, "sleep") as sleep:
+            with self.assertRaises(subprocess.CalledProcessError):
+                audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs")
+        self.assertEqual(sleep.call_args_list[0].args, (60,))
+
+        with patch.object(audit.subprocess, "run",
+                          return_value=fail("HTTP 403: secondary rate limit\nretry-after: 90")), \
+                patch.object(audit, "sleep") as sleep:
+            with self.assertRaises(subprocess.CalledProcessError):
+                audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs")
+        self.assertEqual(sleep.call_args_list[0].args, (90,))
+
+        with patch.object(audit, "wall_clock", return_value=1_000), \
+                patch.object(audit.subprocess, "run",
+                             return_value=fail("HTTP 403: rate limit exceeded\nx-ratelimit-reset: 1120")), \
+                patch.object(audit, "sleep") as sleep:
+            with self.assertRaises(subprocess.CalledProcessError):
+                audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs")
+        self.assertEqual(sleep.call_args_list[0].args, (120,))
 
     def test_github_api_does_not_retry_a_missing_resource(self):
         missing = subprocess.CompletedProcess([], 1, "", "HTTP 404: Not Found")

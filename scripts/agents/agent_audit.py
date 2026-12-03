@@ -18,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 from threading import Event
-from time import sleep
+from time import sleep, time as wall_clock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
@@ -370,6 +370,25 @@ def repeated_findings(snapshot):
             if statuses.get(entry["id"]) in {"unchanged", "regressed"}]
 
 
+def retry_wait(stderr, short):
+    """Seconds before the next GET.
+
+    A secondary rate limit waits for `Retry-After` or `X-RateLimit-Reset` when
+    gh prints them, and at least a minute otherwise. Transport failures keep
+    the short delay.
+    """
+    text = stderr or ""
+    after = re.search(r"retry-after:\s*(\d+)", text, re.I)
+    if after:
+        return max(int(after[1]), 1)
+    reset = re.search(r"x-ratelimit-reset:\s*(\d+)", text, re.I)
+    if reset:
+        return max(int(reset[1]) - int(wall_clock()), 1)
+    if re.search(r"secondary rate limit|\brate limit\b", text, re.I):
+        return 60
+    return short
+
+
 def gh_api(endpoint, *, pages=False, method="GET", data=None):
     args = ["gh", "api", "--method", method, endpoint]
     if pages:
@@ -388,7 +407,7 @@ def gh_api(endpoint, *, pages=False, method="GET", data=None):
             if attempt == 4 or method != "GET" or not TRANSIENT_GH.search(result.stderr or ""):
                 raise subprocess.CalledProcessError(
                     result.returncode, args, result.stdout, result.stderr)
-            sleep(delay)
+            sleep(retry_wait(result.stderr, delay))
             delay *= 2
     value = json.loads(result.stdout) if result.stdout else None
     if endpoint == "graphql" and value.get("errors"):
