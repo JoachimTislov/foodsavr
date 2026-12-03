@@ -59,6 +59,7 @@ class _ProductListViewState extends State<ProductListView> {
   Product? _selected;
   final _selection = ItemSelectionController();
   bool _canScan = false;
+  bool _moving = false;
 
   @override
   void initState() {
@@ -333,6 +334,7 @@ class _ProductListViewState extends State<ProductListView> {
                 if (_selection.isActive) {
                   return SelectableItem(
                     key: ValueKey(product.id),
+                    label: product.name,
                     selected: _selection.contains(product.id),
                     onToggle: () => _selection.toggle(product.id),
                     child: card,
@@ -373,21 +375,30 @@ class _ProductListViewState extends State<ProductListView> {
       if (mounted) _reloadProductsAfterMutation();
     }
 
-    move
-        ? await actions.move(
-            context,
-            userId: userId,
-            productIds: ids,
-            onStart: _selection.clear,
-            onChanged: reload,
-          )
-        : await actions.delete(
-            context,
-            userId: userId,
-            productIds: ids,
-            onStart: _selection.clear,
-            onChanged: reload,
-          );
+    if (!move) {
+      await actions.delete(
+        context,
+        userId: userId,
+        productIds: ids,
+        onStart: _selection.clear,
+        onChanged: reload,
+      );
+      return;
+    }
+    // A second tap must not open another destination dialog.
+    if (_moving) return;
+    _moving = true;
+    try {
+      await actions.move(
+        context,
+        userId: userId,
+        productIds: ids,
+        onStart: _selection.clear,
+        onChanged: reload,
+      );
+    } finally {
+      _moving = false;
+    }
   }
 
   Widget _buildProductCard(Product product) {
