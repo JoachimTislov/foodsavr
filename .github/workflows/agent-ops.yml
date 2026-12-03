@@ -15,8 +15,8 @@ name: Agent Ops
 #   consumed by the merge gate (ADR 0006). Automatic reviews run when the
 #   repository variable AGENT_AUTO_REVIEW_ENABLED is `true`, even with
 #   SELF_MANAGED_MERGE `true`; unset, they are off under SELF_MANAGED_MERGE, and
-#   `false` turns them off. Dispatch and trusted PR-comment requests always
-#   review. Untrusted PR code is never checked out or
+#   `false` turns them off. Dispatch and trusted PR-comment requests bypass that
+#   setting, but draft and fork PRs are still skipped. Untrusted PR code is never checked out or
 #   executed; the jobs check out the default branch and fetch PR metadata and diff
 #   text via the GitHub API. `review` reads untrusted PR text and holds provider
 #   credentials but only a read-only token; `review-publish` holds write permissions

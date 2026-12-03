@@ -17,7 +17,7 @@ The optional **scope label** (for example `area/ui` or a theme label) narrows th
 ## 0. Join the fleet
 
 1. Register the session (`AGENTS.md`, Sessions).
-2. Read the switch: `gh variable get RISK_BYPASS_UNTIL`; active when it is today or later. Read the open flow tracker issue: the previous pass, its carry-over, and the session that ran it.
+2. Read the switch: `gh variable get RISK_BYPASS_UNTIL`; active when it is today or later and no production release has shipped (ADR 0012 ends at the earlier of the two). Read the open flow tracker issue: the previous pass, its carry-over, and the session that ran it.
 3. Discover every other live session (host session listing, `scripts/agents/agentctl context "integration flow"`, open PR owners) and run `align` with each: announce this pass's scope, agree one flow coordinator (an active coordinator from the tracker keeps the role; this session asks to join it), and split the work so no two sessions own the same PR or issue. Done when every live session has acknowledged the split or is recorded `unconfirmed`, and its work is excluded from this pass.
 
 ## 1. Integrate in-flight work
@@ -32,7 +32,7 @@ For each, run `triage` and record one verdict:
 
 | Verdict | Action |
 |---|---|
-| `ready` | brief written; label `triage/ready-for-agent` (by this session only under an active switch, else listed as an owner action) |
+| `ready` | brief written; queued for step 3, unlabeled (the label is applied there) |
 | `done` | already delivered: comment the commit or PR, close |
 | `duplicate` | comment the original, close |
 | `stale` | the claim no longer holds on `develop`: comment the evidence, close as not planned |
@@ -44,7 +44,7 @@ Done when every available issue has a verdict with evidence.
 
 ## 3. Batch and run
 
-Hand the `ready` issues to `queue-planner` (it owns footprints, locks, stacking, and the batch issue); integration speed is set by the number of PRs, so its lanes fold small related issues into one integration unit each (`pipeline-efficiency`, rule 7). Start one `implement` lane per batch row with its lane brief, in parallel: in a delegated session, or through the `implement` operation of `.github/workflows/agent-ops.yml` for lanes that need no human feedback before their PR; each lane finishes through `pr-merge`. This session coordinates: it relays conflicts between lanes and re-runs `pr-integrate` after every merge.
+Hand the `ready` issues to `queue-planner` (it owns footprints, locks, stacking, and the batch issue); integration speed is set by the number of PRs, so its lanes fold small related issues into one integration unit each (`pipeline-efficiency`, rule 7). Start one `implement` lane per batch row with its lane brief, in parallel: in a delegated session, or through the `implement` operation of `.github/workflows/agent-ops.yml` for lanes that need no human feedback before their PR. Labeling an issue `triage/ready-for-agent` starts that operation, which then owns the issue, so apply the label only to agent-ops lanes (by this session only under an active switch, else listed as an owner action) and never to an issue a delegated lane owns. Each lane finishes through `pr-merge`. This session coordinates: it relays conflicts between lanes and re-runs `pr-integrate` after every merge.
 
 ## 4. Track
 
