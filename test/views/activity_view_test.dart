@@ -1,0 +1,186 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/interfaces/i_activity_repository.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/models/inbox_event.dart';
+import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/utils/shelf_life.dart';
+import 'package:foodsavr/validation/validators/product_model_validator.dart';
+import 'package:foodsavr/views/activity_view.dart';
+import 'package:foodsavr/widgets/activity/activity_tile.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../support/fake_product_repository.dart';
+import '../support/localized_app.dart';
+
+class _Auth extends Mock implements IAuthService {}
+
+class _ShelfLife extends Mock implements ShelfLifeService {}
+
+class _Activity implements IActivityRepository {
+  _Activity(this.pages);
+
+  final List<List<InboxEvent>> pages;
+
+  @override
+  Future<InboxPage> page(
+    String userId, {
+    Object? cursor,
+    int limit = 30,
+  }) async {
+    final index = cursor as int? ?? 0;
+    return (
+      events: pages[index],
+      next: index + 1 < pages.length ? index + 1 : null,
+    );
+  }
+}
+
+final _at = DateTime(2026, 3, 2, 12);
+
+InboxEvent _receipt() => InboxEvent(
+  id: 'receipt:rema:abc',
+  source: 'receipt',
+  receivedAt: _at,
+  occurredAt: _at,
+  payload: const {
+    'store': 'Rema',
+    'itemCount': 2,
+    'productIds': ['p1', 'p2'],
+  },
+);
+
+InboxEvent _command(
+  String externalId,
+  String type, {
+  int quantity = 1,
+  String? dismisses,
+}) => InboxEvent(
+  id: 'userCommand:app:$externalId',
+  source: 'userCommand',
+  receivedAt: _at,
+  occurredAt: _at,
+  payload: {
+    'type': type,
+    'productId': 'p3',
+    'quantity': quantity,
+    'productName': 'Milk',
+    'dismissesEventId': ?dismisses,
+  },
+);
+
+Product _product(String id) =>
+    Product(id: id, name: id, description: '', userId: 'user');
+
+void main() {
+  late FakeProductRepository products;
+
+  setUpAll(() async {
+    await setUpLocalizedApp();
+    await initializeDateFormatting('en', null);
+  });
+
+  setUp(() async {
+    await getIt.reset();
+    final auth = _Auth();
+    when(() => auth.getUserId()).thenReturn('user');
+    products = FakeProductRepository([
+      _product('p1'),
+      _product('p2'),
+      _product('p3'),
+      _product('other'),
+    ]);
+    getIt.registerSingleton<IAuthService>(auth);
+    getIt.registerSingleton<ProductService>(
+      ProductService(
+        products,
+        ProductModelValidator(),
+        _ShelfLife(),
+        Logger(level: Level.off),
+      ),
+    );
+  });
+
+  tearDown(() => getIt.reset());
+
+  Future<void> pump(WidgetTester tester, List<List<InboxEvent>> pages) async {
+    getIt.registerSingleton<IActivityRepository>(_Activity(pages));
+    await pumpLocalized(tester, const ActivityView());
+  }
+
+  testWidgets('shows the empty state', (tester) async {
+    await pump(tester, [[]]);
+
+    expect(find.text('No activity yet'), findsOneWidget);
+  });
+
+  testWidgets('shows one entry per import and per action', (tester) async {
+    await pump(tester, [
+      [_command('a', 'discarded'), _command('b', 'discarded'), _receipt()],
+    ]);
+
+    expect(find.byType(ActivityTile), findsNWidgets(2));
+    expect(find.text('Rema: 2 items'), findsOneWidget);
+    expect(find.text('Threw away 2 × Milk'), findsOneWidget);
+  });
+
+  testWidgets('shows a dismissed entry as reverted', (tester) async {
+    await pump(tester, [
+      [
+        _command('c', 'dismissed', dismisses: 'userCommand:app:a'),
+        _command('a', 'consumed'),
+      ],
+    ]);
+
+    expect(find.byType(ActivityTile), findsOneWidget);
+    expect(find.text('Reverted'), findsOneWidget);
+    expect(find.text('Revert'), findsNothing);
+  });
+
+  testWidgets('reverting an import removes exactly its items', (tester) async {
+    await pump(tester, [
+      [_receipt()],
+    ]);
+
+    await tester.tap(find.text('Revert'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Revert'));
+    await tester.pumpAndSettle();
+
+    expect(products.products.map((p) => p.id), ['p3', 'other']);
+    expect(products.revertedImports, ['receipt:rema:abc']);
+    expect(find.text('Reverted'), findsOneWidget);
+  });
+
+  testWidgets('reverting a command puts the units back', (tester) async {
+    await pump(tester, [
+      [_command('a', 'consumed', quantity: 2)],
+    ]);
+
+    await tester.tap(find.text('Revert'));
+    await tester.pumpAndSettle();
+
+    expect((await products.get('p3'))!.quantity, 2);
+    expect(products.commands.single.id, 'userCommand:app:undo-a');
+    expect(products.commands.single.dismissesEventId, 'userCommand:app:a');
+    expect(find.text('Reverted'), findsOneWidget);
+  });
+
+  testWidgets('loads older entries on request', (tester) async {
+    await pump(tester, [
+      [_receipt()],
+      [_command('a', 'consumed')],
+    ]);
+    expect(find.byType(ActivityTile), findsOneWidget);
+
+    await tester.tap(find.text('Show more'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ActivityTile), findsNWidgets(2));
+    expect(find.text('Show more'), findsNothing);
+  });
+}
