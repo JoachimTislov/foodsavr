@@ -57,6 +57,21 @@ class FakeProductRepository implements IProductRepository {
     commands.addAll(written);
   }
 
+  /// Imports reverted through [revertImport].
+  final List<String> revertedImports = [];
+
+  @override
+  Future<void> revertImport(
+    String userId,
+    String importEventId,
+    List<String> productIds, {
+    void Function()? onRejected,
+  }) async {
+    if (deleteError != null) throw deleteError!;
+    products.removeWhere((p) => productIds.contains(p.id));
+    revertedImports.add(importEventId);
+  }
+
   @override
   Future<Product?> get(String id) async {
     final error = getErrorForId?.call(id) ?? getError;

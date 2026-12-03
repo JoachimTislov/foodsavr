@@ -718,5 +718,19 @@
     "expiry": "Register expiry dates",
     "receipt": "Scan receipt",
     "import": "Import shopping list"
+  },
+  "activity": {
+    "title": "Activity",
+    "emptyTitle": "No activity yet",
+    "emptySubtitle": "Receipts you add and food you use or throw away show up here.",
+    "import": "{source}: {count} items",
+    "receipt": "Receipt",
+    "actorYou": "You",
+    "revert": "Revert",
+    "reverted": "Reverted",
+    "revertImportTitle": "Revert this import?",
+    "revertImportBody": "The {count} items it added are removed, including changes made to them since.",
+    "revertError": "Could not revert. It may already be reverted, or the product is gone.",
+    "loadMore": "Show more"
   }
 }

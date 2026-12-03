@@ -20,6 +20,14 @@ class _FakeProduct extends Fake implements Product {}
 
 class _GatedProductRepository implements IProductRepository {
   @override
+  Future<void> revertImport(
+    String userId,
+    String importEventId,
+    List<String> productIds, {
+    void Function()? onRejected,
+  }) => throw UnimplementedError();
+
+  @override
   Future<void> updateStock(
     String userId,
     Product product,
@@ -69,6 +77,14 @@ class _GatedProductRepository implements IProductRepository {
 }
 
 class _CountingProductRepository implements IProductRepository {
+  @override
+  Future<void> revertImport(
+    String userId,
+    String importEventId,
+    List<String> productIds, {
+    void Function()? onRejected,
+  }) => throw UnimplementedError();
+
   @override
   Future<void> updateStock(
     String userId,

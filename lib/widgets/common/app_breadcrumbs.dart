@@ -61,6 +61,7 @@ class AppBreadcrumbs extends StatelessWidget {
     'registry': 'dashboard.globalProducts',
     'receipts': 'receipt.listTitle',
     'waste': 'waste.title',
+    'activity': 'activity.title',
     'transfer': 'transfer.title',
     'transfers': 'transfer.title',
     'settings': 'settings.title',

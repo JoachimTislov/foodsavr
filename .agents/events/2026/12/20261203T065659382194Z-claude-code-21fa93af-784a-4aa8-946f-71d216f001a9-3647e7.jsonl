@@ -1,0 +1,1 @@
+{"commits": [], "harness": "claude-code", "issues": ["#337"], "provider": "anthropic", "prs": [], "session_id": "claude-code:21fa93af-784a-4aa8-946f-71d216f001a9", "sources": [], "started_at": "2026-12-03T06:56:59+00:00", "status": "active", "stream": "sessions", "summary": "Implement #337 activity feed with revert"}

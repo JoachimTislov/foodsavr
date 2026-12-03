@@ -718,5 +718,19 @@
 		"expiry": "Registrer utløpsdatoer",
 		"receipt": "Skann kvittering",
 		"import": "Importer handleliste"
+	},
+	"activity": {
+		"title": "Aktivitet",
+		"emptyTitle": "Ingen aktivitet ennå",
+		"emptySubtitle": "Kvitteringer du legger til og mat du bruker eller kaster vises her.",
+		"import": "{source}: {count} varer",
+		"receipt": "Kvittering",
+		"actorYou": "Du",
+		"revert": "Angre",
+		"reverted": "Angret",
+		"revertImportTitle": "Angre denne importen?",
+		"revertImportBody": "De {count} varene den la til fjernes, også endringer gjort på dem etterpå.",
+		"revertError": "Kunne ikke angre. Det kan allerede være angret, eller produktet er borte.",
+		"loadMore": "Vis mer"
 	}
 }

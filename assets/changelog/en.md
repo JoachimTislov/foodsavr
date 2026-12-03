@@ -1,6 +1,7 @@
 ## 2026-12-03
 - Hold (or right-click) an add button to choose how to register products, and a collection card to open it or add to it without opening it.
 - See what you used and threw away in the last 30 days, how it is changing and what you waste most, on the dashboard, with a week-by-week view.
+- New Activity page on the dashboard: see added receipts and used or thrown-away food, and revert them.
 
 ## 2026-12-02
 - Mark food as "Used" or "Thrown away" from a product, its card (swipe or long-press) or the dashboard, with undo.

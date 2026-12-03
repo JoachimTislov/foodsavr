@@ -27,6 +27,14 @@ class _NotFoundOffClient extends Fake implements OpenFoodFactsClient {
 
 class _FakeProductRepository implements IProductRepository {
   @override
+  Future<void> revertImport(
+    String userId,
+    String importEventId,
+    List<String> productIds, {
+    void Function()? onRejected,
+  }) => throw UnimplementedError();
+
+  @override
   Future<void> updateStock(
     String userId,
     Product product,
