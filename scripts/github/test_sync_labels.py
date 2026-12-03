@@ -125,6 +125,23 @@ class LabelRulesTest(unittest.TestCase):
         self.assertFalse(any("PUT" in command for command in commands))
         self.assertFalse(any(command[2].endswith("/repo/labels") for command in commands))
 
+    def test_apply_creates_only_missing_desired_labels_once_per_repository(self):
+        commands = []
+
+        def github_api(command, **kwargs):
+            commands.append(command)
+            return subprocess.CompletedProcess(command, 0, "[[]]", "")
+
+        with patch.object(self.module.subprocess, "run", side_effect=github_api):
+            for number in (1, 2):
+                self.module.apply_labels("owner/repo", number, set(), {"type/bug"}, self.config)
+
+        listings = [command for command in commands if "--paginate" in command]
+        creations = [command for command in commands if command[2] == "repos/owner/repo/labels"]
+        self.assertEqual(len(listings), 1)
+        self.assertEqual(len(creations), 1)
+        self.assertIn("name=type/bug", creations[0])
+
     def test_issue_defaults_to_task_and_preserves_human_labels_in_sync_diff(self):
         labels = self.module.classify(
             {"number": 2, "title": "Investigate startup", "body": "", "state": "open", "is_pull_request": False},
