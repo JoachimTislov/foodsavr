@@ -39,18 +39,14 @@ base class Client {
   /// [StoreReconnectRequired] when the store still rejects it.
   Future<dynamic> fetch(String env, [String suffix = '']) async {
     final endpoint = dotenv.get(env);
-    final accessToken = await credentials.accessToken(provider);
-    if (accessToken == null) return {};
     final uri = Uri.parse('$baseUrl$endpoint$suffix');
-    var response = await _get(uri, accessToken);
-    if (response.statusCode == 401) {
-      final refreshed = await credentials.refresh(
-        provider,
-        rejected: accessToken,
-      );
-      response = await _get(uri, refreshed);
-      if (response.statusCode == 401) throw const StoreReconnectRequired();
-    }
+    // send records the reconnect reason before a second 401 throws.
+    // Refreshing here left the connection looking usable after the import failed.
+    final response = await credentials.send(
+      provider,
+      (token) => _get(uri, token),
+    );
+    if (response == null) return {};
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
 }

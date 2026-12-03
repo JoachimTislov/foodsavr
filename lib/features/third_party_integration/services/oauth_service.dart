@@ -176,9 +176,10 @@ class OAuthService implements IOAuthService {
   Future<List<Connection>> getConnections() async {
     if (WebViewPlatform.instance == null) return [];
     while (true) {
-      final account = _credentials.account;
+      final generation = _credentials.accountGeneration;
       final connections = await _connections();
-      if (_credentials.account == account) return connections;
+      // An id check misses a switch away and back during the scan.
+      if (_credentials.accountGeneration == generation) return connections;
     }
   }
 
@@ -227,7 +228,12 @@ class OAuthService implements IOAuthService {
   }
 
   @override
-  Future<void> disconnect(Provider provider) => _credentials.revoke(provider);
+  @override
+  String? get signedInAccount => _credentials.account;
+
+  @override
+  Future<void> disconnect(Provider provider, {String? account}) =>
+      _credentials.revoke(provider, account: account);
 
   Future<DateTime?> expiresAt(Provider provider) async {
     final expiresAt = await _secureStorage.read(provider, Key.expires_at);
