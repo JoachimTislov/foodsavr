@@ -106,13 +106,20 @@ class ProductRepository implements IProductRepository {
     void Function()? onRejected,
   }) async {
     // Only what still exists: the rules reject deleting a missing document.
-    final owned = await _firestore
-        .collection(_collectionName)
-        .where('userId', isEqualTo: userId)
-        .get();
     final removed = [
-      for (final doc in owned.docs)
-        if (productIds.contains(doc.id)) doc.reference,
+      // A whereIn filter takes at most 30 values.
+      for (var start = 0; start < productIds.length; start += 30)
+        for (final doc
+            in (await _firestore
+                    .collection(_collectionName)
+                    .where('userId', isEqualTo: userId)
+                    .where(
+                      FieldPath.documentId,
+                      whereIn: productIds.skip(start).take(30).toList(),
+                    )
+                    .get())
+                .docs)
+          doc.reference,
     ];
     final collections = await _firestore
         .collection('collections')

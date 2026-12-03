@@ -54,6 +54,7 @@ class ActivityController extends ChangeNotifier {
   Future<void> revert(ActivityEntry entry) async {
     final userId = _userId;
     if (userId == null || _reverting != null || entry.reverted) return;
+    if (entry is CommandEntry && entry.productRemoved) return;
     _reverting = entry.id;
     _notify();
     try {
@@ -89,6 +90,7 @@ class ActivityController extends ChangeNotifier {
             payload: {
               'type': InventoryCommandType.dismissed.name,
               'dismissesEventId': id,
+              if (entry is ImportEntry) 'productIds': entry.productIds,
             },
           ),
       ]);

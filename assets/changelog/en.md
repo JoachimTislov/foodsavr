@@ -1,4 +1,5 @@
 ## 2026-12-03
+- Deleting several items at once is more reliable and reports how many were deleted, and Activity no longer offers Revert for food from a reverted receipt.
 - Hold (or right-click) an item and choose Select to move or delete several at once, with undo.
 - Hold (or right-click) an add button to choose how to register products, and a collection card to open it or add to it without opening it.
 - Lists are tidier: filters sit below the search field, the sort order is shown in the heading, the dashboard skips zero figures, an empty shopping list takes one line, and the add button for inventories and lists is lighter.
