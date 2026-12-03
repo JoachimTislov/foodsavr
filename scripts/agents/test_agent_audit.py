@@ -318,6 +318,27 @@ class AuditTests(unittest.TestCase):
                 audit.gh_api("repos/example/foodsavr/actions/runs/1")
         sleep.assert_not_called()
 
+    def test_github_api_does_not_retry_a_creating_post(self):
+        calls = []
+
+        def gh(args, **kwargs):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 502: Bad Gateway")
+
+        with patch.object(audit.subprocess, "run", side_effect=gh), \
+                patch.object(audit, "sleep") as sleep:
+            with self.assertRaises(subprocess.CalledProcessError):
+                audit.gh_api("repos/example/foodsavr/issues", method="POST", data={"title": "audit"})
+        self.assertEqual(len(calls), 1)
+        sleep.assert_not_called()
+        calls.clear()
+        with patch.object(audit.subprocess, "run", side_effect=gh), \
+                patch.object(audit, "sleep") as sleep:
+            with self.assertRaises(subprocess.CalledProcessError):
+                audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs")
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(sleep.call_count, 4)
+
     def test_one_jobs_lookup_failure_leaves_the_run_unreadable(self):
         run = {"id": 46138170447, "name": "Pull Request",
                "path": ".github/workflows/pull-request.yml", "conclusion": "success"}
