@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 
 import '../../models/inventory_command.dart';
 import '../../models/product_model.dart';
 import '../../services/product_service.dart';
 import '../../utils/user_error.dart';
 import '../common/adaptive_sheet.dart';
+import '../common/quick_actions.dart';
 
 const _undoDuration = Duration(seconds: 6);
 
@@ -157,8 +157,7 @@ class _StockActionButtonsState extends State<StockActionButtons> {
 }
 
 /// Adds the two actions to a product card without changing its layout: swipe
-/// right for used, left for thrown away, or long-press (secondary click) for a
-/// menu.
+/// right for used, left for thrown away, or use its [QuickActions] menu.
 class StockActionGestures extends StatelessWidget {
   final StockActions actions;
   final Product product;
@@ -175,32 +174,6 @@ class StockActionGestures extends StatelessWidget {
 
   Future<void> _perform(BuildContext context, InventoryCommandType type) =>
       actions.perform(context, product, type, onChanged: (_) => onChanged());
-
-  Future<void> _showMenu(BuildContext context, Offset position) async {
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final type = await showMenu<InventoryCommandType>(
-      context: context,
-      position: RelativeRect.fromRect(
-        overlay.globalToLocal(position) & Size.zero,
-        Offset.zero & overlay.size,
-      ),
-      items: [
-        for (final type in _actions)
-          PopupMenuItem(
-            value: type,
-            child: Row(
-              children: [
-                Icon(_icon(type)),
-                const SizedBox(width: 12),
-                Text(_label(type)),
-              ],
-            ),
-          ),
-      ],
-    );
-    if (type != null && context.mounted) await _perform(context, type);
-  }
 
   Widget _background(
     BuildContext context,
@@ -223,46 +196,40 @@ class StockActionGestures extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (product.quantity <= 0 || product.isGlobal) return child;
-    return Semantics(
-      customSemanticsActions: {
+    return QuickActions(
+      actions: [
         for (final type in _actions)
-          CustomSemanticsAction(label: _label(type)): () =>
-              unawaited(_perform(context, type)),
-      },
-      child: GestureDetector(
-        // The custom actions above are the accessible route; they join the
-        // card's own labelled node.
-        excludeFromSemantics: true,
-        onLongPressStart: (details) =>
-            unawaited(_showMenu(context, details.globalPosition)),
-        onSecondaryTapUp: (details) =>
-            unawaited(_showMenu(context, details.globalPosition)),
-        child: Dismissible(
-          key: ValueKey('stock-${product.id}'),
-          background: _background(
-            context,
-            InventoryCommandType.consumed,
-            AlignmentDirectional.centerStart,
+          QuickAction(
+            label: _label(type),
+            icon: _icon(type),
+            onSelected: () => unawaited(_perform(context, type)),
           ),
-          secondaryBackground: _background(
-            context,
-            InventoryCommandType.discarded,
-            AlignmentDirectional.centerEnd,
-          ),
-          // The card stays; the list reloads with the new stock.
-          confirmDismiss: (direction) async {
-            unawaited(
-              _perform(
-                context,
-                direction == DismissDirection.startToEnd
-                    ? InventoryCommandType.consumed
-                    : InventoryCommandType.discarded,
-              ),
-            );
-            return false;
-          },
-          child: child,
+      ],
+      child: Dismissible(
+        key: ValueKey('stock-${product.id}'),
+        background: _background(
+          context,
+          InventoryCommandType.consumed,
+          AlignmentDirectional.centerStart,
         ),
+        secondaryBackground: _background(
+          context,
+          InventoryCommandType.discarded,
+          AlignmentDirectional.centerEnd,
+        ),
+        // The card stays; the list reloads with the new stock.
+        confirmDismiss: (direction) async {
+          unawaited(
+            _perform(
+              context,
+              direction == DismissDirection.startToEnd
+                  ? InventoryCommandType.consumed
+                  : InventoryCommandType.discarded,
+            ),
+          );
+          return false;
+        },
+        child: child,
       ),
     );
   }

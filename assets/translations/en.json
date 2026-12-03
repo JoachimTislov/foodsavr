@@ -686,5 +686,13 @@
     "moveImmediately": "Move to inventory as soon as checked",
     "noInventory": "Create an inventory first, then move bought items into it.",
     "moveError": "Could not move the item to the inventory. Try again."
+  },
+  "quickActions": {
+    "open": "Open",
+    "manual": "Add manually",
+    "barcode": "Scan barcode",
+    "expiry": "Register expiry dates",
+    "receipt": "Scan receipt",
+    "import": "Import shopping list"
   }
 }

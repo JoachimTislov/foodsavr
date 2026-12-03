@@ -26,6 +26,8 @@ import 'product_detail_view.dart';
 import 'receipt_scan_view.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/app_breadcrumbs.dart';
+import '../widgets/collection/quick_import_shopping_dialog.dart';
+import '../widgets/product/add_product_quick_actions.dart';
 
 class ProductListView extends StatefulWidget {
   final bool showGlobalProducts;
@@ -159,20 +161,28 @@ class _ProductListViewState extends State<ProductListView> {
             ),
           if (!widget.showGlobalProducts && _controller.userId != null)
             const SizedBox(height: 12),
-          FloatingActionButton.extended(
-            heroTag: 'product_list_fab',
-            onPressed: () async {
-              final result = await getIt<ProductAddHelper>()
-                  .startAddProductFlow(context);
-              if (result == true && mounted) {
-                await _reloadProductsAfterMutation();
-              }
+          AddProductQuickActions(
+            productAdd: getIt<ProductAddHelper>(),
+            quickImport: getIt<QuickImportShopping>(),
+            camera: getIt<CameraCapability>(),
+            onChanged: () async {
+              if (mounted) await _reloadProductsAfterMutation();
             },
-            // Without a camera the flow opens manual entry, so the button
-            // must not promise a scanner.
-            icon: Icon(_canScan ? Icons.qr_code_scanner : Icons.add),
-            label: Text(
-              _canScan ? 'product.scanBarcode'.tr() : 'product.add'.tr(),
+            child: FloatingActionButton.extended(
+              heroTag: 'product_list_fab',
+              onPressed: () async {
+                final result = await getIt<ProductAddHelper>()
+                    .startAddProductFlow(context);
+                if (result == true && mounted) {
+                  await _reloadProductsAfterMutation();
+                }
+              },
+              // Without a camera the flow opens manual entry, so the button
+              // must not promise a scanner.
+              icon: Icon(_canScan ? Icons.qr_code_scanner : Icons.add),
+              label: Text(
+                _canScan ? 'product.scanBarcode'.tr() : 'product.add'.tr(),
+              ),
             ),
           ),
         ],

@@ -14,6 +14,7 @@ import '../views/batch_expiry_view.dart';
 import '../views/expiry_scan_view.dart';
 import '../views/product_form_view.dart';
 import '../views/product_detail_view.dart';
+import '../views/receipt_scan_view.dart';
 import 'expiry_date_picker.dart';
 import 'localization.dart';
 import 'user_error.dart';
@@ -47,11 +48,31 @@ class ProductAddHelper {
     final canScan = await _camera.hasCamera();
     if (!context.mounted) return false;
     if (!canScan) {
-      return ProductFormView.show(context, collectionId: collectionId);
+      return addManually(context, collectionId: collectionId);
     }
     final result = await context.push<Object>('/barcode-scan');
     if (!context.mounted) return false;
     return finishAddProductFlow(context, result, collectionId: collectionId);
+  }
+
+  /// Opens the Add Product modal without scanning.
+  Future<bool?> addManually(BuildContext context, {String? collectionId}) =>
+      ProductFormView.show(context, collectionId: collectionId);
+
+  /// Scans a receipt into [collectionId], or the default inventory; true when
+  /// it added products.
+  Future<bool> scanReceipt(BuildContext context, {String? collectionId}) async {
+    final userId = _authService.getUserId();
+    if (userId == null) return false;
+    final ingested = await Navigator.of(context, rootNavigator: true)
+        .push<bool>(
+          MaterialPageRoute(
+            fullscreenDialog: true,
+            builder: (_) =>
+                ReceiptScanView(userId: userId, collectionId: collectionId),
+          ),
+        );
+    return ingested == true;
   }
 
   /// Opens the batch expiry session: pick or scan a product, capture its
