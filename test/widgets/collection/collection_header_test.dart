@@ -74,6 +74,31 @@ void main() {
       );
     }
 
+    testWidgets('the trailing widget sits right-aligned at 320 px', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        CollectionHeader(
+          collection: _collection,
+          productCount: 3,
+          onDelete: () {},
+          onBack: () {},
+          trailing: const Text('Soonest expiry'),
+        ),
+      );
+      tester.view.physicalSize = const Size(320, 800);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final trailing = tester.getRect(find.text('Soonest expiry'));
+      expect(trailing.right, closeTo(320 - 8, 1));
+      expect(
+        trailing.top,
+        greaterThan(tester.getRect(find.text('Pantry')).bottom),
+      );
+    });
+
     testWidgets('tapping the title edits it and Enter saves', (tester) async {
       await pumpHeader(tester);
       expect(find.byType(TextField), findsNothing);
