@@ -21,6 +21,7 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "github"))
 from branch_governance import default_branch_required_checks  # noqa: E402
+from merge_gate import AUTO_REVIEW_VAR, review_mode  # noqa: E402
 from release_topology import TOPOLOGY_CHANNELS, UPSTREAM_REPO  # noqa: E402
 from workflow_inventory import (  # noqa: E402
     DEFAULT_BRANCH_TREE_ENDPOINT,
@@ -91,6 +92,8 @@ def validate_system_manifest(manifest: Any, source: Path | str) -> list[str]:
                 errors.append(f"{source}: spec.ciRunners.{field} must be a non-empty array of strings")
         if "mergeGateWorkflow" in ci and not _non_empty_str(ci.get("mergeGateWorkflow")):
             errors.append(f"{source}: spec.ciRunners.mergeGateWorkflow must be a non-empty string")
+        if "autoReviewVar" in ci and not _non_empty_str(ci.get("autoReviewVar")):
+            errors.append(f"{source}: spec.ciRunners.autoReviewVar must be a non-empty string")
 
     router = spec.get("router")
     if isinstance(router, dict):
@@ -551,24 +554,27 @@ def observe_agent_system(
             ]
             ok_mg, mg_runs, _ = raw["merge_runs"]
             conclusion, run_id = _latest_run_conclusion(mg_runs) if ok_mg else (None, None)
+            # The same resolver the merge gate uses (#594); unknown when variables are unreadable.
+            review_var = ci.get("autoReviewVar", AUTO_REVIEW_VAR)
+            mode_note = f"review-mode={review_mode(variables.get(review_var)) if variables is not None else 'unknown'}"
             if release_app_missing:
                 components.append(_component(
                     "ci-runners", "merge-gate", "0/1", "NotReady", "MissingReleaseGateApp",
-                    f"Missing Release-Gate App configuration: {', '.join(release_app_missing)}.",
+                    f"Missing Release-Gate App configuration: {', '.join(release_app_missing)}; {mode_note}.",
                     condition_type="MergeGateReady", owner="owner",
                     remediation="Use the Release-Gate GitHub App entry in `make human`.",
                 ))
             elif conclusion in {"failure", "timed_out", "startup_failure"}:
                 components.append(_component(
                     "ci-runners", "merge-gate", "0/1", "Failing", "WorkflowFailed",
-                    f"Latest merge-gate run {run_id} ended with {conclusion}.",
+                    f"Latest merge-gate run {run_id} ended with {conclusion}; {mode_note}.",
                     condition_type="MergeGateReady", owner="agent",
                     remediation=f"Inspect `gh run view {run_id} --log-failed`.",
                 ))
             else:
                 components.append(_component(
                     "ci-runners", "merge-gate", "1/1", "Ready", "Healthy",
-                    f"Release-Gate App configured; latest run={conclusion or 'none'}.",
+                    f"Release-Gate App configured; latest run={conclusion or 'none'}; {mode_note}.",
                     condition_type="MergeGateReady",
                 ))
 

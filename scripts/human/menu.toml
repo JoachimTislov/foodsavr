@@ -215,6 +215,15 @@ needs = "gh login"
 vars = [{ name = "PR", prompt = "PR number", required = true }]
 
 [[entry]]
+id = "review-mode"
+group = "merge"
+title = "Choose automatic or manual agent reviews (AUTO_REVIEW)"
+target = "review-mode"
+step = "agent-ops.yml / review, merge-gate.yml"
+needs = "gh login with repository admin"
+vars = [{ name = "MODE", prompt = "Review mode", required = true, choices = ["auto", "manual"], default = "manual" }]
+
+[[entry]]
 id = "dispatch"
 group = "merge"
 title = "Dispatch any workflow that has workflow_dispatch"
