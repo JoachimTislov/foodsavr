@@ -1,4 +1,5 @@
 ## 2026-12-03
+- Sletting av flere varer samtidig er mer pålitelig og viser hvor mange som ble slettet, og aktivitetssiden tilbyr ikke lenger å angre handlinger for mat fra en angret kvittering.
 - Hold inne (eller høyreklikk) en vare og velg Velg for å flytte eller slette flere samtidig, med angremulighet.
 - Hold inne (eller høyreklikk) en legg til-knapp for å velge hvordan du registrerer varer, og et samlingskort for å åpne det eller legge til uten å åpne.
 - Ryddigere lister: filtrene ligger under søkefeltet, sorteringen vises i overskriften, oversikten utelater nulltall, en tom handleliste tar én linje, og legg til-knappen for lagre og lister er lettere.

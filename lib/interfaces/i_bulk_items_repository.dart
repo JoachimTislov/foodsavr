@@ -1,6 +1,9 @@
 /// Puts back what a bulk change removed.
 typedef BulkUndo = Future<void> Function();
 
+/// How many items a delete removed, and how to put them back.
+typedef BulkDeletion = ({int count, BulkUndo undo});
+
 /// Changes many items of one owner at once. Writes apply to the local cache at
 /// once and sync later when offline; [onRejected] reports a later rejection.
 abstract class IBulkItemsRepository {
@@ -15,8 +18,9 @@ abstract class IBulkItemsRepository {
   });
 
   /// Deletes the products [productIds], with their memberships, and the free
-  /// text items [textItemIds] of the shopping list [listId].
-  Future<BulkUndo> delete(
+  /// text items [textItemIds] of the shopping list [listId]. Global and missing
+  /// items are skipped and not counted.
+  Future<BulkDeletion> delete(
     String userId,
     Set<String> productIds, {
     String? listId,

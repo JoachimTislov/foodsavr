@@ -42,16 +42,12 @@ class _Activity implements IActivityRepository {
 
 final _at = DateTime(2026, 3, 2, 12);
 
-InboxEvent _receipt() => InboxEvent(
+InboxEvent _receipt({List<String> ids = const ['p1', 'p2']}) => InboxEvent(
   id: 'receipt:rema:abc',
   source: 'receipt',
   receivedAt: _at,
   occurredAt: _at,
-  payload: const {
-    'store': 'Rema',
-    'itemCount': 2,
-    'productIds': ['p1', 'p2'],
-  },
+  payload: {'store': 'Rema', 'itemCount': 2, 'productIds': ids},
 );
 
 InboxEvent _command(
@@ -168,6 +164,26 @@ void main() {
     expect(products.commands.single.id, 'userCommand:app:undo-a');
     expect(products.commands.single.dismissesEventId, 'userCommand:app:a');
     expect(find.text('Reverted'), findsOneWidget);
+  });
+
+  testWidgets('offers no revert for actions on a reverted import', (
+    tester,
+  ) async {
+    await pump(tester, [
+      [
+        _command('a', 'consumed'),
+        _receipt(ids: ['p3']),
+      ],
+    ]);
+    expect(find.text('Revert'), findsNWidgets(2));
+
+    await tester.tap(find.text('Revert').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Revert'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reverted'), findsOneWidget);
+    expect(find.text('Revert'), findsNothing);
   });
 
   testWidgets('offers no revert for a receipt without products', (

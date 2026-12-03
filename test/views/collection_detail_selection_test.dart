@@ -58,7 +58,7 @@ class _FakeBulkRepository implements IBulkItemsRepository {
   }
 
   @override
-  Future<BulkUndo> delete(
+  Future<BulkDeletion> delete(
     String userId,
     Set<String> productIds, {
     String? listId,

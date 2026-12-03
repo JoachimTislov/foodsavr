@@ -20,30 +20,33 @@ class BulkItemsService {
     String? fromId,
     void Function()? onRejected,
   }) => _run(
-    () => _repository.move(
-      userId,
-      productIds,
-      toId: toId,
-      fromId: fromId,
-      onRejected: _rejected(onRejected),
+    () async => _invalidating(
+      await _repository.move(
+        userId,
+        productIds,
+        toId: toId,
+        fromId: fromId,
+        onRejected: _rejected(onRejected),
+      ),
     ),
   );
 
-  Future<BulkUndo> delete(
+  Future<BulkDeletion> delete(
     String userId,
     Set<String> productIds, {
     String? listId,
     Set<String> textItemIds = const {},
     void Function()? onRejected,
-  }) => _run(
-    () => _repository.delete(
+  }) => _run(() async {
+    final deletion = await _repository.delete(
       userId,
       productIds,
       listId: listId,
       textItemIds: textItemIds,
       onRejected: _rejected(onRejected),
-    ),
-  );
+    );
+    return (count: deletion.count, undo: _invalidating(deletion.undo));
+  });
 
   /// A rejected write is rolled back, so the cached products are stale.
   void Function() _rejected(void Function()? onRejected) => () {
@@ -51,17 +54,18 @@ class BulkItemsService {
     onRejected?.call();
   };
 
-  /// Drops the cached products after a change and after its undo.
-  Future<BulkUndo> _run(Future<BulkUndo> Function() change) async {
+  BulkUndo _invalidating(BulkUndo undo) => () async {
     try {
-      final undo = await change();
-      return () async {
-        try {
-          await undo();
-        } finally {
-          _products.invalidateCache();
-        }
-      };
+      await undo();
+    } finally {
+      _products.invalidateCache();
+    }
+  };
+
+  /// Drops the cached products after a change.
+  Future<T> _run<T>(Future<T> Function() change) async {
+    try {
+      return await change();
     } catch (e) {
       _logger.e('Bulk change failed: ${e.runtimeType}');
       rethrow;

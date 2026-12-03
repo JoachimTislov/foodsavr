@@ -1152,17 +1152,19 @@ void _registerBulkTests() {
         return (products.size, (members as List).length);
       }
 
-      final undo = await bulk.delete(owner, ids);
+      final deletion = await bulk.delete(owner, ids);
+      expect(deletion.count, 600);
       await firestore.waitForPendingWrites();
       expect(await count(), (0, 0));
 
-      await undo();
+      await deletion.undo();
       await firestore.waitForPendingWrites();
       expect(await count(), (600, 600));
 
-      await bulk.delete(owner, ids);
+      final again = await bulk.delete(owner, ids);
       await firestore.waitForPendingWrites();
       await collection.delete();
+      await again.undo();
     });
   });
 }

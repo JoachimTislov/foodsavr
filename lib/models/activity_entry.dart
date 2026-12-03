@@ -22,6 +22,12 @@ sealed class ActivityEntry {
         if (event.payload['type'] == InventoryCommandType.dismissed.name)
           event.payload['dismissesEventId'],
     };
+    // Reverting an import deletes its products.
+    final removed = {
+      for (final event in events)
+        if (event.payload['type'] == InventoryCommandType.dismissed.name)
+          ...?event.payload['productIds'] as List?,
+    };
     final actions = <String, List<InboxEvent>>{};
     for (final event in events) {
       final key = _actionKey(event);
@@ -35,6 +41,7 @@ sealed class ActivityEntry {
           CommandEntry._(
             group,
             group.every((event) => dismissed.contains(event.id)),
+            removed.contains(group.first.payload['productId']),
           ),
     ];
   }
@@ -74,7 +81,10 @@ final class ImportEntry extends ActivityEntry {
 final class CommandEntry extends ActivityEntry {
   final List<InventoryCommand> commands;
 
-  CommandEntry._(List<InboxEvent> events, bool reverted)
+  /// The product is gone, so the units cannot be put back.
+  final bool productRemoved;
+
+  CommandEntry._(List<InboxEvent> events, bool reverted, this.productRemoved)
     : commands = [for (final event in events) _command(event)],
       super(
         id: events.first.id,
