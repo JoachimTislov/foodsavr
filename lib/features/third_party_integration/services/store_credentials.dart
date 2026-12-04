@@ -85,9 +85,14 @@ class StoreCredentials {
   ) async {
     final owner = _storage.accountId;
     if (owner == null) return null;
+    // Captured before the token read. Revoke supersedes the grant while
+    // that read waits, and a later 401 must not mark the disconnected store.
+    final generation = _generation(owner, provider);
     final token = await accessToken(provider);
     if (token == null) return null;
-    final generation = _generation(owner, provider);
+    if (_generation(owner, provider) != generation) {
+      throw const StoreTemporarilyUnavailable();
+    }
     final response = await request(token);
     _ensureOwner(owner);
     if (response.statusCode != 401) return response;
