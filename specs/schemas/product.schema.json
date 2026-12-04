@@ -20,6 +20,7 @@
           "quantity": { "type": "integer", "minimum": 0 },
           "expirationDate": { "type": "string", "format": "date-time" },
           "estimated": { "type": "boolean", "default": false },
+          "estimatedFromHistory": { "type": ["boolean", "null"] },
           "registeredAt": { "type": ["string", "null"], "format": "date-time" }
         }
       },
@@ -29,6 +30,10 @@
     "nonExpiringQuantity": { "type": "integer", "default": 0 },
     "category": { "type": ["string", "null"] },
     "imageUrl": { "type": ["string", "null"] },
+    "receiptChain": { "type": ["string", "null"] },
+    "receiptLineName": { "type": ["string", "null"] },
+    "receiptRemaining": { "type": ["integer", "null"], "minimum": 0 },
+    "receiptMatched": { "type": ["boolean", "null"] },
     "barcode": { "type": ["string", "null"] },
     "isGlobal": { "type": "boolean", "default": false },
     "registryType": {

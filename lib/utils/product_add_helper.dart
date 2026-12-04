@@ -51,8 +51,16 @@ class ProductAddHelper {
     if (!canScan) {
       return addManually(context, collectionId: collectionId);
     }
-    final result = await context.push<Object>('/barcode-scan');
+    final result = await context.push<Object>(
+      Uri(
+        path: '/barcode-scan',
+        queryParameters: collectionId == null
+            ? null
+            : {'collection': collectionId},
+      ).toString(),
+    );
     if (!context.mounted) return false;
+    if (result is bool) return result;
     return finishAddProductFlow(context, result, collectionId: collectionId);
   }
 
@@ -84,16 +92,17 @@ class ProductAddHelper {
   }) => BatchExpiryView.show(context, collectionId: collectionId);
 
   /// Captures an expiry date: scanned where the camera can, picked otherwise.
-  Future<DateTime?> captureExpiryDate(BuildContext context) async {
-    final canScan = await _camera.hasTextScanner();
-    if (!context.mounted) return null;
-    return canScan
-        ? ExpiryScanView.show(context)
-        : pickExpiryDate(
-            context,
-            expiringSoonDays: _preferences.expiringSoonDays,
-          );
-  }
+  Future<bool> canScanExpiry() => _camera.hasTextScanner();
+
+  Future<DateTime?> scanExpiry(BuildContext context) =>
+      ExpiryScanView.show(context);
+
+  Future<DateTime?> pickExpiry(BuildContext context, DateTime? current) =>
+      pickExpiryDate(
+        context,
+        initialDate: current,
+        expiringSoonDays: _preferences.expiringSoonDays,
+      );
 
   /// Completes the flow with what the scanner returned: a barcode, a [Gs1Code],
   /// a chosen [OffProductData] candidate, or a [BarcodeScanAction].

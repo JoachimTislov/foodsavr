@@ -71,7 +71,13 @@ class ProductDetailsCard extends StatelessWidget {
             ProductDetailItem(
               icon: Icons.calendar_today,
               label: 'product.soonest_expiration'.tr(),
-              value: DateFormat.yMMMMd().format(product.soonestExpirationDate!),
+              value: product.expiries
+                  .firstWhere(
+                    (e) => e.expirationDate == product.soonestExpirationDate,
+                  )
+                  .label(
+                    DateFormat.yMMMMd().format(product.soonestExpirationDate!),
+                  ),
             ),
             const SizedBox(height: 20),
             ProductDetailItem(
@@ -146,7 +152,9 @@ class ProductDetailsCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      DateFormat.yMMMd().format(entry.expirationDate),
+                      entry.label(
+                        DateFormat.yMMMd().format(entry.expirationDate),
+                      ),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: statusColor,
                         fontWeight: FontWeight.bold,

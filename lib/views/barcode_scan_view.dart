@@ -10,6 +10,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 
 import '../constants/material3_config.dart';
+import '../controllers/multi_scan_controller.dart';
+import '../controllers/preferences_controller.dart';
+import '../services/collection_service.dart';
+import '../widgets/product/multi_scan_panel.dart';
+import 'product_form_view.dart';
 import '../service_locator.dart';
 import '../services/barcode_scanner_service.dart';
 import '../services/camera_permission_service.dart';
@@ -25,7 +30,13 @@ import '../interfaces/i_auth_service.dart';
 import '../services/product_service.dart';
 
 class BarcodeScanView extends StatefulWidget {
-  const BarcodeScanView({super.key});
+  const BarcodeScanView({
+    super.key,
+    this.collectionId,
+    this.allowSeveral = true,
+  });
+  final String? collectionId;
+  final bool allowSeveral;
 
   @override
   State<BarcodeScanView> createState() => _BarcodeScanViewState();
@@ -56,6 +67,41 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
   /// Whether the browser scanner is showing; it owns the camera itself.
   bool _webScanning = false;
   bool _submitted = false;
+  MultiScanController? _multi;
+
+  Future<void> _finishSeveral() async {
+    final multi = _multi!;
+    try {
+      final id =
+          widget.collectionId ??
+          await getIt<PreferencesController>().resolveDefaultInventoryId();
+      if (!mounted) return;
+      final done = await multi.finish(
+        id,
+        (draft) async =>
+            mounted &&
+            await ProductFormView.show(
+                  context,
+                  prefill: draft,
+                  collectionId: id,
+                ) ==
+                true,
+      );
+      if (mounted && done) {
+        if (context.canPop()) {
+          context.pop(true);
+        } else {
+          context.go('/dashboard');
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('batchExpiry.saveError'.tr())));
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -68,6 +114,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _updateCamera(start: false);
+    _multi?.dispose();
     _lookupFocus.dispose();
     final scanner = _barcodeScannerService;
     if (scanner != null) {
@@ -309,6 +356,22 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
       appBar: AppBar(
         title: Text(scanning ? 'product.scanBarcode'.tr() : 'product.add'.tr()),
         actions: [
+          if (widget.allowSeveral && camera != null && _multi == null)
+            TextButton(
+              onPressed: () {
+                final userId = getIt<IAuthService>().getUserId();
+                if (userId != null) {
+                  setState(
+                    () => _multi = MultiScanController(
+                      getIt<ProductService>(),
+                      getIt<CollectionService>(),
+                      userId,
+                    ),
+                  );
+                }
+              },
+              child: Text('product.scanSeveral'.tr()),
+            ),
           if (camera != null)
             IconButton(
               icon: Icon(_isFlashOn ? Icons.flash_on : Icons.flash_off),
@@ -341,92 +404,102 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                   onError: _onWebError,
                 ),
               ),
-            Expanded(
-              flex: scanning ? 2 : 1,
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(Material3Config.spacing24),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: _manualFormWidth,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (scanning) ...[
-                          Text(
-                            _multipleBarcodesDetected
-                                ? 'product.scanSingleBarcodeHint'.tr()
-                                : _notProductCode
-                                ? 'product.notProductBarcode'.tr()
-                                : 'product.scanBarcodeHint'.tr(),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: Material3Config.spacing16),
-                        ],
-                        if (_cameraLoading) ...[
-                          const LinearProgressIndicator(),
-                          const SizedBox(height: Material3Config.spacing16),
-                        ],
-                        if (_failure case final failure?) ...[
-                          CameraPermissionCard(
-                            status: failure,
-                            onRetry: _retryCamera,
-                            onEnable: _enableAndRetry,
-                            onFallback: _lookupFocus.requestFocus,
-                            fallbackLabel: 'product.enterBarcodeManually'.tr(),
-                            platformHint:
-                                getIt.isRegistered<PwaInstallController>()
-                                ? getIt<PwaInstallController>().platformHint
-                                : null,
-                          ),
-                          const SizedBox(height: Material3Config.spacing16),
-                        ],
-                        if (scanning && scanned != null) ...[
-                          _lookupPanel(scanned),
-                          const SizedBox(height: Material3Config.spacing16),
-                        ],
-                        if (scanning || _cameraLoading)
-                          OutlinedButton.icon(
-                            onPressed: _enterManualMode,
-                            icon: const Icon(Icons.edit_outlined),
-                            label: Text('product.enterBarcodeManually'.tr()),
-                          )
-                        else ...[
-                          _lookupPanel(null),
-                          if (_manualMode &&
-                              _failure == null &&
-                              BarcodeScannerService.supportsLiveScanning) ...[
-                            const SizedBox(height: Material3Config.spacing8),
-                            OutlinedButton.icon(
-                              onPressed: _submitted ? null : _retryCamera,
-                              icon: const Icon(Icons.qr_code_scanner),
-                              label: Text('product.scanBarcode'.tr()),
+            if (_multi case final multi?)
+              Expanded(
+                flex: 2,
+                child: MultiScanPanel(
+                  controller: multi,
+                  onDone: _finishSeveral,
+                ),
+              )
+            else
+              Expanded(
+                flex: scanning ? 2 : 1,
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(Material3Config.spacing24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: _manualFormWidth,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (scanning) ...[
+                            Text(
+                              _multipleBarcodesDetected
+                                  ? 'product.scanSingleBarcodeHint'.tr()
+                                  : _notProductCode
+                                  ? 'product.notProductBarcode'.tr()
+                                  : 'product.scanBarcodeHint'.tr(),
+                              textAlign: TextAlign.center,
                             ),
+                            const SizedBox(height: Material3Config.spacing16),
                           ],
+                          if (_cameraLoading) ...[
+                            const LinearProgressIndicator(),
+                            const SizedBox(height: Material3Config.spacing16),
+                          ],
+                          if (_failure case final failure?) ...[
+                            CameraPermissionCard(
+                              status: failure,
+                              onRetry: _retryCamera,
+                              onEnable: _enableAndRetry,
+                              onFallback: _lookupFocus.requestFocus,
+                              fallbackLabel: 'product.enterBarcodeManually'
+                                  .tr(),
+                              platformHint:
+                                  getIt.isRegistered<PwaInstallController>()
+                                  ? getIt<PwaInstallController>().platformHint
+                                  : null,
+                            ),
+                            const SizedBox(height: Material3Config.spacing16),
+                          ],
+                          if (scanning && scanned != null) ...[
+                            _lookupPanel(scanned),
+                            const SizedBox(height: Material3Config.spacing16),
+                          ],
+                          if (scanning || _cameraLoading)
+                            OutlinedButton.icon(
+                              onPressed: _enterManualMode,
+                              icon: const Icon(Icons.edit_outlined),
+                              label: Text('product.enterBarcodeManually'.tr()),
+                            )
+                          else ...[
+                            _lookupPanel(null),
+                            if (_manualMode &&
+                                _failure == null &&
+                                BarcodeScannerService.supportsLiveScanning) ...[
+                              const SizedBox(height: Material3Config.spacing8),
+                              OutlinedButton.icon(
+                                onPressed: _submitted ? null : _retryCamera,
+                                icon: const Icon(Icons.qr_code_scanner),
+                                label: Text('product.scanBarcode'.tr()),
+                              ),
+                            ],
+                          ],
+                          TextButton(
+                            onPressed: _submitted
+                                ? null
+                                : () => _submit(
+                                    BarcodeScanAction.addWithoutBarcode,
+                                  ),
+                            child: Text('product.addWithoutBarcode'.tr()),
+                          ),
+                          TextButton.icon(
+                            onPressed: _submitted
+                                ? null
+                                : () => _submit(BarcodeScanAction.expiryFirst),
+                            icon: const Icon(Icons.event_outlined),
+                            label: Text('product.expiryFirst'.tr()),
+                          ),
                         ],
-                        TextButton(
-                          onPressed: _submitted
-                              ? null
-                              : () => _submit(
-                                  BarcodeScanAction.addWithoutBarcode,
-                                ),
-                          child: Text('product.addWithoutBarcode'.tr()),
-                        ),
-                        TextButton.icon(
-                          onPressed: _submitted
-                              ? null
-                              : () => _submit(BarcodeScanAction.expiryFirst),
-                          icon: const Icon(Icons.event_outlined),
-                          label: Text('product.expiryFirst'.tr()),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -476,6 +549,19 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     // A GS1 code names the product and, when printed, its expiry. Plain
     // EAN/UPC still goes through the lookup below as a barcode string.
     final gs1 = Gs1Code.parse(raw);
+    if (_multi case final multi?) {
+      final validated = BarcodeValidator.validate(raw);
+      if (gs1 != null || validated.validity != BarcodeValidity.invalidFormat) {
+        unawaited(
+          multi.accept(
+            gs1?.barcode ?? validated.barcode,
+            context.locale.languageCode,
+            printed: gs1?.bestExpiry,
+          ),
+        );
+      }
+      return;
+    }
     if (gs1 != null) {
       if (_notProductCode) setState(() => _notProductCode = false);
       unawaited(HapticFeedback.vibrate());

@@ -406,6 +406,7 @@
 		"quantity_units": "{} units",
 		"saveError": "Could not save the product. Try again.",
 		"scanBarcode": "Scan Barcode",
+		"scanSeveral": "Scan several",
 		"scan_expiry": "Scan Expiry",
 		"scanExpiryHint": "Hold the printed expiry date steady inside the frame",
 		"enterExpiryManually": "Enter expiry manually",
@@ -589,6 +590,7 @@
 		"transfer_items": "Transfer {count} items"
 	},
 	"receipt": {
+		"importNotice": "We use product names and available barcodes to identify items, plus quantity and purchase date when available. We keep the store and receipt reference to prevent duplicate imports.",
 		"photo": {
 			"hint": "Photograph the whole receipt, flat and well lit. The photo is read on your device.",
 			"take": "Take photo",
@@ -698,6 +700,12 @@
 		}
 	},
 	"batchExpiry": {
+		"estimatedDate": "Estimated: {date}",
+		"estimatedCount": "{count} items have estimated dates",
+		"includeLongLife": "Include long-life items",
+		"noneToConfirm": "No dates left to confirm",
+		"registerOwned": "Register what you already have",
+		"scanHint": "A barcode and a date are all you need.",
 		"title": "Add expiry dates",
 		"done": "Done",
 		"scanProduct": "Scan product",

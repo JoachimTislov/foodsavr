@@ -1,3 +1,6 @@
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:foodsavr/services/receipt_barcode_mapping.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_receipt_repository.dart';
@@ -84,6 +87,8 @@ void main() {
   });
 
   setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     nextId = 0;
     created = [];
     productService = _MockProductService();
@@ -113,6 +118,31 @@ void main() {
       () => preferences.resolveDefaultInventoryId(userId: any(named: 'userId')),
     ).thenAnswer((_) async => 'default-inv');
   });
+
+  test(
+    'a remembered barcode is applied only to later receipts at the same chain',
+    () async {
+      await ReceiptBarcodeMapping().remember(
+        'user-1',
+        'Rema 1000',
+        'Milk',
+        '7038010000065',
+      );
+      await service.ingestReceipt(_receipt([_position('Milk')]), 'user-1');
+      await service.ingestReceipt(
+        RecognizedReceipt(
+          positions: [_position('Milk')],
+          timestamp: DateTime.now(),
+          store: const RecognizedStore(
+            value: 'Other store',
+            line: ReceiptTextLine(),
+          ),
+        ),
+        'user-1',
+      );
+      expect(created.map((p) => p.barcode), ['7038010000065', null]);
+    },
+  );
 
   test('returns created products when every line item is saved', () async {
     final products = await service.ingestReceipt(
@@ -234,8 +264,8 @@ void main() {
           bread.expiries.single.expirationDate.difference(before).inDays,
           inInclusiveRange(3, 4),
         );
-        expect(soap.expiries, isEmpty);
-        expect(soap.nonExpiringQuantity, 1);
+        expect(soap.expiries.single.estimated, isTrue);
+        expect(soap.nonExpiringQuantity, 0);
       },
     );
   });

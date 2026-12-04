@@ -124,8 +124,10 @@ class BarcodeScanRoute extends GoRouteData with $BarcodeScanRoute {
       : null;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const BarcodeScanView();
+  Widget build(BuildContext context, GoRouterState state) => BarcodeScanView(
+    collectionId: state.uri.queryParameters['collection'],
+    allowSeveral: state.uri.queryParameters['single'] != '1',
+  );
 }
 
 @TypedGoRoute<SelectProductsRoute>(path: '/select-products')

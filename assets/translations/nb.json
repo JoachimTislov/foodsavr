@@ -406,6 +406,7 @@
 		"quantity_units": "{} enheter",
 		"saveError": "Kunne ikke lagre produktet. Prøv igjen.",
 		"scanBarcode": "Skann strekkode",
+		"scanSeveral": "Skann flere",
 		"scan_expiry": "Skann utløpsdato",
 		"scanExpiryHint": "Hold den trykte utløpsdatoen stille inne i rammen",
 		"enterExpiryManually": "Skriv inn utløpsdato manuelt",
@@ -589,6 +590,7 @@
 		"transfer_items": "Overfør {count} varer"
 	},
 	"receipt": {
+		"importNotice": "Vi bruker produktnavn og tilgjengelige strekkoder for å identifisere varer, samt antall og kjøpsdato når de er tilgjengelige. Butikk og kvitteringsreferanse lagres for å unngå dobbeltimport.",
 		"photo": {
 			"hint": "Ta bilde av hele kvitteringen, flatt og i godt lys. Bildet leses på enheten din.",
 			"take": "Ta bilde",
@@ -698,6 +700,12 @@
 		}
 	},
 	"batchExpiry": {
+		"estimatedDate": "Anslått: {date}",
+		"estimatedCount": "{count} varer har anslått dato",
+		"includeLongLife": "Ta med varer med lang holdbarhet",
+		"noneToConfirm": "Ingen flere datoer å bekrefte",
+		"registerOwned": "Registrer det du allerede har",
+		"scanHint": "En strekkode og en dato er alt du trenger.",
 		"title": "Legg til utløpsdatoer",
 		"done": "Ferdig",
 		"scanProduct": "Skann produkt",

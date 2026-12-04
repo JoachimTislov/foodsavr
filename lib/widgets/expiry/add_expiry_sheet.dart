@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utils/product_add_helper.dart';
+import 'expiry_date_input.dart';
 
 /// Bottom sheet that captures an expiry date and quantity in one step.
 class AddExpirySheet extends StatefulWidget {
@@ -27,11 +28,6 @@ class _AddExpirySheetState extends State<AddExpirySheet> {
   DateTime? _date;
   int _quantity = 1;
 
-  Future<void> _pickDate() async {
-    final date = await widget.productAdd.captureExpiryDate(context);
-    if (date != null && mounted) setState(() => _date = date);
-  }
-
   @override
   Widget build(BuildContext context) {
     final date = _date;
@@ -52,14 +48,10 @@ class _AddExpirySheetState extends State<AddExpirySheet> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _pickDate,
-              icon: const Icon(Icons.event),
-              label: Text(
-                date == null
-                    ? 'batchExpiry.setDate'.tr()
-                    : DateFormat.yMMMd(context.locale.toString()).format(date),
-              ),
+            ExpiryDateInput(
+              productAdd: widget.productAdd,
+              date: date,
+              onChanged: (value) => setState(() => _date = value),
             ),
             Row(
               children: [

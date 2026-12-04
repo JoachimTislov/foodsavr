@@ -14,11 +14,17 @@ Future<DateTime?> pickExpiryDate(
   final soonDays =
       expiringSoonDays ?? PreferencesConfig.defaultExpiringSoonDays;
   final now = DateTime.now();
+  final earliest = now.subtract(const Duration(days: 365));
+  final latest = now.add(const Duration(days: 365 * 10));
   return showDatePicker(
     context: context,
     helpText: 'product.expiryDateHelp'.tr(),
     initialDate: initialDate ?? now.add(Duration(days: soonDays + 1)),
-    firstDate: now.subtract(const Duration(days: 365)),
-    lastDate: now.add(const Duration(days: 365 * 10)),
+    firstDate: initialDate != null && initialDate.isBefore(earliest)
+        ? initialDate
+        : earliest,
+    lastDate: initialDate != null && initialDate.isAfter(latest)
+        ? initialDate
+        : latest,
   );
 }

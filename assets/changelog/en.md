@@ -4,6 +4,8 @@
 
 ## 2026-12-04
 
+- Review estimated dates, match scans to receipt items, or register several products in one camera session.
+
 - Scan a GS1 code to fill the product and its expiry together. When a date is unreadable, the batch expiry flow can estimate it from your history or typical shelf life.
 
 ## 2026-12-03

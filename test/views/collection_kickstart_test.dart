@@ -288,6 +288,7 @@ void main() {
     );
     expect(find.text('Browse common products'), findsNothing);
     expect(find.text('Scan Barcode'), findsNothing);
+    expect(find.text('Register what you already have'), findsNothing);
   });
 
   for (final (label, path) in [
@@ -302,6 +303,8 @@ void main() {
         routes: [GoRoute(path: path, builder: (_, _) => Text('at $path'))],
       );
 
+      expect(find.text('Register what you already have'), findsOneWidget);
+      await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
 

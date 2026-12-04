@@ -209,6 +209,8 @@ void main() {
     await pump(tester);
 
     expect(button(tester, 'Scan Receipt').onTap, isNotNull);
+    expect(button(tester, 'Scan Receipt').primary, isTrue);
+    expect(button(tester, 'Add Product').primary, isFalse);
     expect(find.text('No camera available'), findsNothing);
 
     await tester.tap(find.text('Scan Receipt'));

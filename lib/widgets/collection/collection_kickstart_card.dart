@@ -53,6 +53,14 @@ class CollectionKickstartCard extends StatelessWidget {
       ],
       secondaryActions: [
         if (!isShoppingList) ...[
+          TextButton(
+            onPressed: () async {
+              if (await productAdd.startExpiryFirstFlow(context) == true) {
+                await onChanged();
+              }
+            },
+            child: Text('batchExpiry.registerOwned'.tr()),
+          ),
           TextButton.icon(
             onPressed: () => context.go('/dashboard/registry'),
             icon: const Icon(Icons.public_outlined),

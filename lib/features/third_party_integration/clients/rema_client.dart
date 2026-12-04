@@ -1,4 +1,5 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:foodsavr_core/foodsavr_core.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/models/rema/transaction_details_model.dart';
 import 'package:foodsavr/features/third_party_integration/models/rema/transaction_head_model.dart';
@@ -18,6 +19,8 @@ final class RemaClient extends Client {
 
   Future<List<Product>> getProducts(String userId) async {
     final products = <Product>[];
+    final registeredAt = DateTime.now();
+    final inferer = ShelfLifeInferer();
     for (var head in await _getTransactions()) {
       final transactions = head.transactions;
       if (transactions != null) {
@@ -28,13 +31,29 @@ final class RemaClient extends Client {
           for (TransactionRow row in details.rows ?? []) {
             final id = row.productCode;
             final barcode = row.prodtxt3;
-            final description = row.productDescription;
-            if (id != null && barcode != null && description != null) {
+            if (id != null && (row.prodtxt1 != null || row.prodtxt2 != null)) {
+              final category =
+                  inferer.categorize(row.name.toLowerCase()) ??
+                  FoodCategory.other;
+              final days = inferer.defaultFor(category)!;
+              final pieces = row.pieces ?? 1;
+              if (pieces <= 0) continue;
               products.add(
                 Product(
                   id: id,
                   name: row.name,
-                  description: description,
+                  description: '',
+                  receiptChain: 'Rema 1000',
+                  receiptLineName: row.name,
+                  category: category.name,
+                  expiries: [
+                    ExpiryEntry(
+                      quantity: pieces,
+                      estimated: true,
+                      registeredAt: registeredAt,
+                      expirationDate: registeredAt.add(Duration(days: days)),
+                    ),
+                  ],
                   userId: userId,
                   barcode: barcode,
                 ),

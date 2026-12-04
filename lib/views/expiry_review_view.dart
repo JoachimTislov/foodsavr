@@ -1,0 +1,91 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../controllers/expiry_review_queue.dart';
+import '../models/product_model.dart';
+import '../services/product_service.dart';
+import '../utils/product_add_helper.dart';
+import '../widgets/expiry/expiry_date_input.dart';
+
+class ExpiryReviewView extends StatefulWidget {
+  final List<Product> products;
+  final ProductService service;
+  final ProductAddHelper capture;
+  const ExpiryReviewView({
+    super.key,
+    required this.products,
+    required this.service,
+    required this.capture,
+  });
+  @override
+  State<ExpiryReviewView> createState() => _ExpiryReviewViewState();
+}
+
+class _ExpiryReviewViewState extends State<ExpiryReviewView> {
+  late final _products = {for (final p in widget.products) p.id: p};
+  bool _all = false;
+  bool _saving = false;
+
+  Future<void> _confirm(EstimatedBatch batch, DateTime date) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final updated = await widget.service.confirmExpiry(
+        batch.product.id,
+        batch.entry,
+        date,
+      );
+      _products[updated.id] = updated;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('batchExpiry.saveError'.tr())));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final queue = expiryReviewQueue(_products.values, includeLongLife: _all);
+    return Scaffold(
+      appBar: AppBar(title: Text('batchExpiry.title'.tr())),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          SwitchListTile(
+            value: _all,
+            title: Text('batchExpiry.includeLongLife'.tr()),
+            onChanged: (v) => setState(() => _all = v),
+          ),
+          if (queue.isEmpty) Text('batchExpiry.noneToConfirm'.tr()),
+          if (queue.firstOrNull case final batch?) ...[
+            Text(
+              batch.product.name,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            Text(
+              'batchExpiry.estimatedDate'.tr(
+                namedArgs: {
+                  'date': DateFormat.yMMMd(
+                    context.locale.toString(),
+                  ).format(batch.entry.expirationDate),
+                },
+              ),
+            ),
+            AbsorbPointer(
+              absorbing: _saving,
+              child: ExpiryDateInput(
+                productAdd: widget.capture,
+                date: batch.entry.expirationDate,
+                onChanged: (v) => _confirm(batch, v),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

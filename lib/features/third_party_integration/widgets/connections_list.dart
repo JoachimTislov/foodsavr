@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/material3_config.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../widgets/receipt/grocery_import_notice.dart';
 import '../oauth_controller.dart';
 import 'connection_tile.dart';
 import 'disconnect_confirmation.dart';
@@ -41,6 +42,7 @@ class OAuthConnectionsList extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Material3Config.spacing8),
+            const GroceryImportNotice(),
             Material(
               color: colorScheme.surfaceContainer,
               shape: RoundedRectangleBorder(

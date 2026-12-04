@@ -2,18 +2,20 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../controllers/batch_expiry_controller.dart';
+import '../../utils/product_add_helper.dart';
+import 'expiry_date_input.dart';
 
 /// Second step of a batch session: the chosen product, its expiry date and
 /// quantity, and the save action.
 class BatchExpiryStep extends StatelessWidget {
   final BatchExpiryController controller;
-  final VoidCallback onPickDate;
+  final ProductAddHelper productAdd;
   final VoidCallback onSave;
 
   const BatchExpiryStep({
     super.key,
     required this.controller,
-    required this.onPickDate,
+    required this.productAdd,
     required this.onSave,
   });
 
@@ -23,6 +25,15 @@ class BatchExpiryStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        for (final candidate in controller.receiptCandidates)
+          ListTile(
+            title: Text(candidate.name),
+            subtitle: Text(candidate.receiptChain ?? ''),
+            onTap: () => controller.chooseReceiptLine(
+              candidate,
+              controller.draftBarcode!,
+            ),
+          ),
         if (controller.creating)
           TextFormField(
             key: ValueKey(controller.draftBarcode),
@@ -50,14 +61,10 @@ class BatchExpiryStep extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: onPickDate,
-          icon: const Icon(Icons.event),
-          label: Text(
-            date == null
-                ? 'batchExpiry.setDate'.tr()
-                : DateFormat.yMMMd(context.locale.toString()).format(date),
-          ),
+        ExpiryDateInput(
+          productAdd: productAdd,
+          date: date,
+          onChanged: controller.setDate,
         ),
         const SizedBox(height: 8),
         TextButton(
@@ -87,7 +94,12 @@ class BatchExpiryStep extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.add),
               tooltip: 'batchExpiry.increase'.tr(),
-              onPressed: () => controller.setQuantity(controller.quantity + 1),
+              onPressed:
+                  controller.receiptBarcode == null ||
+                      controller.quantity <
+                          controller.selected!.openReceiptUnits
+                  ? () => controller.setQuantity(controller.quantity + 1)
+                  : null,
             ),
           ],
         ),

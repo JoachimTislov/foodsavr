@@ -112,6 +112,38 @@ void main() {
   });
 
   group('ProductService barcode scan handling', () {
+    test('a repeated scan estimates from confirmed product history', () async {
+      final repository = _FakeProductRepository([
+        Product(
+          id: 'milk',
+          name: 'Milk',
+          description: '',
+          userId: 'user-1',
+          barcode: '7038010000065',
+          expiries: [
+            ExpiryEntry(
+              quantity: 1,
+              registeredAt: DateTime(2025, 1, 1),
+              expirationDate: DateTime(2025, 1, 7),
+            ),
+          ],
+        ),
+      ]);
+      final service = ProductService(
+        repository,
+        mockProductValidator,
+        ShelfLifeService(),
+        Logger(level: Level.off),
+      );
+      await service.addOrIncrementByBarcode(
+        userId: 'user-1',
+        barcode: '7038010000065',
+      );
+      final added = repository.updatedProduct!.expiries.last;
+      expect(added.expirationDate.difference(added.registeredAt!).inDays, 6);
+      expect(added.estimated, isTrue);
+      expect(added.estimatedFromHistory, isTrue);
+    });
     test('increments non-expiring quantity for existing barcode', () async {
       final repository = _FakeProductRepository([
         Product(
