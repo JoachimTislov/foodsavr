@@ -47,7 +47,16 @@ class BarcodeScannerService {
   /// Detects the camera again on the next [hasHardware], for example on a retry.
   static void refreshCameraDetection() => _hasHardware = null;
 
-  final BarcodeScanner _barcodeScanner = BarcodeScanner();
+  /// Formats the camera already accepts, plus Data Matrix and QR so a GS1
+  /// code is read. [BarcodeFormat.all] stays first: it is the previous
+  /// default, and the two named formats are included on top of it.
+  static const formats = <BarcodeFormat>[
+    BarcodeFormat.all,
+    BarcodeFormat.dataMatrix,
+    BarcodeFormat.qrCode,
+  ];
+
+  final BarcodeScanner _barcodeScanner = BarcodeScanner(formats: formats);
 
   Future<List<Barcode>> processImage(InputImage inputImage) =>
       _barcodeScanner.processImage(inputImage);

@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:foodsavr_core/foodsavr_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 
@@ -472,6 +473,16 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
 
     final raw = values.singleOrNull;
     if (raw == null || raw.isEmpty) return;
+    // A GS1 code names the product and, when printed, its expiry. Plain
+    // EAN/UPC still goes through the lookup below as a barcode string.
+    final gs1 = Gs1Code.parse(raw);
+    if (gs1 != null) {
+      if (_notProductCode) setState(() => _notProductCode = false);
+      unawaited(HapticFeedback.vibrate());
+      unawaited(SystemSound.play(SystemSoundType.click));
+      unawaited(_submit(gs1));
+      return;
+    }
     final code = BarcodeValidator.validate(raw);
     final usable = code.validity != BarcodeValidity.invalidFormat;
     if (_notProductCode == usable) {

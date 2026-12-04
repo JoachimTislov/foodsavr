@@ -17,13 +17,15 @@ class WebBarcodeScanner extends StatefulWidget {
     required this.onError,
   });
 
-  /// Product code formats; QR and other codes are not products.
+  /// Retail barcodes plus GS1 Data Matrix and QR.
   static const formats = [
     BarcodeFormat.ean13,
     BarcodeFormat.ean8,
     BarcodeFormat.upcA,
     BarcodeFormat.upcE,
     BarcodeFormat.code128,
+    BarcodeFormat.dataMatrix,
+    BarcodeFormat.qrCode,
   ];
 
   /// The access status behind a scanner failure.

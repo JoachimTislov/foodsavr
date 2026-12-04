@@ -144,6 +144,10 @@ class ProductService {
     required String userId,
     required String barcode,
     String languageCode = 'nb',
+
+    /// A date read from a GS1 code. Stored as confirmed, in place of the
+    /// shelf-life guess this method otherwise makes.
+    DateTime? confirmedExpiry,
   }) async {
     _logger.i('addOrIncrementByBarcode: processing barcode for user $userId');
     final trimmedBarcode = barcode.trim();
@@ -152,6 +156,7 @@ class ProductService {
     }
 
     final normalizedBarcode = normalizeBarcode(trimmedBarcode);
+    final registeredAt = DateTime.now();
 
     final existingProduct = _findByBarcode(
       await _productRepository.getProducts(userId),
@@ -161,24 +166,30 @@ class ProductService {
     if (existingProduct != null) {
       _logger.i('Barcode matched existing product: ${existingProduct.name}');
 
+      if (confirmedExpiry != null) {
+        final updated = existingProduct.withExpiry(
+          confirmedExpiry,
+          registeredAt: registeredAt,
+        );
+        _validateOrThrow(updated);
+        await _productRepository.update(updated);
+        invalidateCache();
+        return ScanAddProductResult(product: updated, matchedExisting: true);
+      }
+
       // Calculate smart default expiry if none exists, else just increment quantity
       final estimatedExpiry = _shelfLifeService.estimateExpiration(
         existingProduct,
       );
-      final newExpiries = List<ExpiryEntry>.from(existingProduct.expiries);
-
-      if (estimatedExpiry != null) {
-        newExpiries.add(
-          ExpiryEntry(quantity: 1, expirationDate: estimatedExpiry),
-        );
-      }
-
-      final updatedProduct = existingProduct.copyWith(
-        expiries: newExpiries,
-        nonExpiringQuantity: estimatedExpiry == null
-            ? existingProduct.nonExpiringQuantity + 1
-            : existingProduct.nonExpiringQuantity,
-      );
+      final updatedProduct = estimatedExpiry == null
+          ? existingProduct.copyWith(
+              nonExpiringQuantity: existingProduct.nonExpiringQuantity + 1,
+            )
+          : existingProduct.withExpiry(
+              estimatedExpiry,
+              estimated: true,
+              registeredAt: registeredAt,
+            );
       _validateOrThrow(updatedProduct);
       await _productRepository.update(updatedProduct);
       invalidateCache();
@@ -199,7 +210,7 @@ class ProductService {
           );
     switch (lookup) {
       case OffFound(product: final data):
-        final estimatedExpiry = _estimateFromTags(data.tags);
+        final estimatedExpiry = confirmedExpiry ?? _estimateFromTags(data.tags);
         final newProduct = Product(
           id: '',
           name: data.name ?? normalizedBarcode,
@@ -210,7 +221,14 @@ class ProductService {
           imageUrl: data.imageUrl,
           tags: data.tags,
           expiries: estimatedExpiry != null
-              ? [ExpiryEntry(quantity: 1, expirationDate: estimatedExpiry)]
+              ? [
+                  ExpiryEntry(
+                    quantity: 1,
+                    expirationDate: estimatedExpiry,
+                    estimated: confirmedExpiry == null,
+                    registeredAt: registeredAt,
+                  ),
+                ]
               : [],
         );
 
@@ -221,9 +239,10 @@ class ProductService {
         return ScanAddProductResult(
           product: addedProduct,
           matchedExisting: false,
-          estimatedExpiryDays: estimatedExpiry
-              ?.difference(DateTime.now())
-              .inDays,
+          // A date from the code is not an assumption about shelf life.
+          estimatedExpiryDays: confirmedExpiry != null
+              ? null
+              : estimatedExpiry?.difference(DateTime.now()).inDays,
         );
       case OffOffline():
         // Save the barcode now and look it up once the connection returns.
@@ -232,8 +251,16 @@ class ProductService {
           name: normalizedBarcode,
           description: '',
           userId: userId,
-          nonExpiringQuantity: 1,
+          nonExpiringQuantity: confirmedExpiry == null ? 1 : 0,
           barcode: normalizedBarcode,
+          expiries: [
+            if (confirmedExpiry != null)
+              ExpiryEntry(
+                quantity: 1,
+                expirationDate: confirmedExpiry,
+                registeredAt: registeredAt,
+              ),
+          ],
         );
         _validateOrThrow(placeholder);
         final saved = await _productRepository.add(placeholder);
@@ -261,8 +288,16 @@ class ProductService {
             name: '',
             description: '',
             userId: userId,
-            nonExpiringQuantity: 1,
+            nonExpiringQuantity: confirmedExpiry == null ? 1 : 0,
             barcode: normalizedBarcode,
+            expiries: [
+              if (confirmedExpiry != null)
+                ExpiryEntry(
+                  quantity: 1,
+                  expirationDate: confirmedExpiry,
+                  registeredAt: registeredAt,
+                ),
+            ],
           ),
           matchedExisting: false,
           notFound: true,
@@ -520,14 +555,24 @@ class ProductService {
   }
 
   /// Adds [quantity] expiring on [date] to the stored product [productId].
+  ///
+  /// [estimated] and [registeredAt] are stored on the entry. A confirmed
+  /// entry merged onto the same day as an estimate stays confirmed.
   Future<Product> addExpiry(
     String productId,
     DateTime date, {
     int quantity = 1,
+    bool estimated = false,
+    DateTime? registeredAt,
   }) async {
     final stored = await _productRepository.get(productId);
     if (stored == null) throw StateError('Product not found: $productId');
-    final updated = stored.withExpiry(date, quantity: quantity);
+    final updated = stored.withExpiry(
+      date,
+      quantity: quantity,
+      estimated: estimated,
+      registeredAt: registeredAt,
+    );
     _validateOrThrow(updated);
     try {
       await _productRepository.update(updated);

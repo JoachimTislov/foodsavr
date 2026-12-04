@@ -23,4 +23,26 @@ void main() {
 
     expect(changed.expiries.single.quantity, 3);
   });
+
+  test('same-day confirmation wins in either registration order', () {
+    final date = DateTime(2027, 1, 1);
+    final confirmedAt = DateTime(2026, 12, 28);
+    for (final estimatedFirst in [false, true]) {
+      final merged = product
+          .copyWith(expiries: [])
+          .withExpiry(
+            date,
+            estimated: estimatedFirst,
+            registeredAt: estimatedFirst ? null : confirmedAt,
+          )
+          .withExpiry(
+            date,
+            estimated: !estimatedFirst,
+            registeredAt: estimatedFirst ? confirmedAt : null,
+          );
+      expect(merged.expiries.single.estimated, isFalse);
+      expect(merged.expiries.single.registeredAt, confirmedAt);
+      expect(merged.expiries.single.quantity, 2);
+    }
+  });
 }

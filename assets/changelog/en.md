@@ -1,3 +1,7 @@
+## 2026-12-04
+
+- Scan a GS1 code to fill the product and its expiry together. When a date is unreadable, the batch expiry flow can estimate it from your history or typical shelf life.
+
 ## 2026-12-03
 - Deleting several items at once is more reliable and reports how many were deleted, and Activity no longer offers Revert for food from a reverted receipt.
 - Hold (or right-click) an item and choose Select to move or delete several at once, with undo.

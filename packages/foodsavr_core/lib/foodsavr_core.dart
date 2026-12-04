@@ -9,8 +9,10 @@
 library;
 
 export 'src/confidence_gate.dart';
+export 'src/gs1.dart';
 export 'src/line_item.dart';
 export 'src/matcher.dart';
 export 'src/normalizer.dart';
+export 'src/observed_shelf_life.dart';
 export 'src/pipeline.dart';
 export 'src/shelf_life.dart';

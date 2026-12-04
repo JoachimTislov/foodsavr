@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:foodsavr_core/foodsavr_core.dart';
 
 import '../interfaces/i_auth_service.dart';
 import '../models/product_model.dart';
@@ -19,6 +20,15 @@ class RegisteredExpiry {
     required this.date,
     required this.quantity,
   });
+}
+
+/// Where [BatchExpiryController.estimate] got the date it proposes.
+enum ExpiryEstimateBasis {
+  /// Median of this household's earlier confirmed dates for the product.
+  history,
+
+  /// [ShelfLifeInferer] category or tag default, when there is no history.
+  typical,
 }
 
 /// State of a batch expiry session: pick or create a product, capture its
@@ -46,7 +56,20 @@ class BatchExpiryController extends ChangeNotifier {
   bool creating = false;
   String draftName = '';
   String? draftBarcode;
+  List<String> draftTags = const [];
   DateTime? date;
+
+  /// When the current item was scanned or chosen. [estimate] adds the shelf
+  /// life to this instant, and [save] stores it as [ExpiryEntry.registeredAt].
+  DateTime? scannedAt;
+
+  /// True when [date] was estimated rather than read from the pack.
+  bool estimated = false;
+
+  /// [ExpiryEstimateBasis.history] or [ExpiryEstimateBasis.typical] while
+  /// [estimated] is true.
+  ExpiryEstimateBasis? estimateBasis;
+
   int quantity = 1;
   bool saving = false;
   final List<RegisteredExpiry> registered = [];
@@ -81,15 +104,27 @@ class BatchExpiryController extends ChangeNotifier {
   void select(Product product) {
     selected = product;
     creating = false;
+    _takeProduct();
     notifyListeners();
   }
 
-  void startNew(String name, {String? barcode}) {
+  void startNew(String name, {String? barcode, List<String> tags = const []}) {
     selected = null;
     creating = true;
     draftName = name;
     draftBarcode = barcode;
+    draftTags = tags;
+    _takeProduct();
     notifyListeners();
+  }
+
+  /// A new product drops an estimate that belonged to the previous one and
+  /// records a fresh scan time. A date the user confirmed is left in place.
+  void _takeProduct() {
+    if (estimated) date = null;
+    estimated = false;
+    estimateBasis = null;
+    scannedAt = DateTime.now();
   }
 
   void setName(String name) {
@@ -102,12 +137,63 @@ class BatchExpiryController extends ChangeNotifier {
     creating = false;
     draftName = '';
     draftBarcode = null;
+    if (estimated) date = null;
+    estimated = false;
+    estimateBasis = null;
+    scannedAt = null;
     notifyListeners();
   }
 
+  /// Records [value] as a confirmed date.
   void setDate(DateTime value) {
     date = value;
+    estimated = false;
+    estimateBasis = null;
     notifyListeners();
+  }
+
+  /// Fills [date] when the pack has no readable date.
+  ///
+  /// The date is the scan time plus the median shelf life of earlier confirmed
+  /// samples for the selected product. Pass [scannedAt] to use that instant;
+  /// otherwise the [scannedAt] already recorded for this item, or now, is
+  /// used, and the chosen instant is stored. Samples that are estimates, or
+  /// that have no [ExpiryEntry.registeredAt], are ignored. With no samples,
+  /// the days come from [ShelfLifeInferer] (a tag, then the category).
+  /// Returns false when neither source has a number of days.
+  bool estimate({DateTime? scannedAt}) {
+    final at = scannedAt ?? this.scannedAt ?? DateTime.now();
+    final product = selected;
+    final samples = <int>[
+      for (final entry in product?.expiries ?? const <ExpiryEntry>[])
+        if (!entry.estimated)
+          if (entry.registeredAt case final registered?)
+            ?ObservedShelfLife.sample(
+              registeredAt: registered,
+              expiresAt: entry.expirationDate,
+            ),
+    ];
+    final median = ObservedShelfLife.median(samples);
+    final int days;
+    final ExpiryEstimateBasis basis;
+    if (median != null) {
+      days = median;
+      basis = ExpiryEstimateBasis.history;
+    } else {
+      final typical = ShelfLifeInferer().estimate(
+        tags: product?.tags ?? draftTags,
+        category: product?.category,
+        normalizedName: productName.toLowerCase(),
+      );
+      days = typical?.days ?? ShelfLifeInferer.defaultDays[FoodCategory.other]!;
+      basis = ExpiryEstimateBasis.typical;
+    }
+    this.scannedAt = at;
+    date = at.add(Duration(days: days));
+    estimated = true;
+    estimateBasis = basis;
+    notifyListeners();
+    return true;
   }
 
   void setQuantity(int value) {
@@ -118,22 +204,44 @@ class BatchExpiryController extends ChangeNotifier {
 
   /// Applies what the barcode scanner returned: an owned product is selected,
   /// an unknown barcode starts a new product named from Open Food Facts.
+  ///
+  /// A [Gs1Code] is looked up by [Gs1Code.barcode]. Its [Gs1Code.bestExpiry],
+  /// when the code carries one, is filled in as a confirmed date. A plain
+  /// barcode string is unchanged. [scannedAt] is the moment this was called.
   Future<void> handleScan(Object? result, String languageCode) async {
+    final scanned = DateTime.now();
     switch (result) {
       case BarcodeScanAction.addWithoutBarcode:
         startNew('');
-      case OffProductData(:final barcode, :final name):
-        if (barcode == null) return startNew(name ?? '');
-        await _handleBarcode(barcode, languageCode, name: name);
-      case String barcode when barcode.isNotEmpty:
-        await _handleBarcode(barcode, languageCode);
+      case Gs1Code code:
+        await _handleBarcode(code.barcode, languageCode);
+        if (code.bestExpiry case final expiry?) setDate(expiry);
+      case OffProductData(:final barcode, :final name, :final tags):
+        if (barcode == null) {
+          startNew(name ?? '', tags: tags);
+        } else {
+          await _handleBarcode(barcode, languageCode, name: name, tags: tags);
+        }
+      case String raw when raw.isNotEmpty:
+        final code = Gs1Code.parse(raw);
+        if (code != null) {
+          await _handleBarcode(code.barcode, languageCode);
+          if (code.bestExpiry case final expiry?) setDate(expiry);
+        } else {
+          await _handleBarcode(raw, languageCode);
+        }
+      default:
+        return;
     }
+    scannedAt = scanned;
+    notifyListeners();
   }
 
   Future<void> _handleBarcode(
     String barcode,
     String languageCode, {
     String? name,
+    List<String> tags = const [],
   }) async {
     final userId = _auth.getUserId();
     final existing = userId == null
@@ -147,9 +255,16 @@ class BatchExpiryController extends ChangeNotifier {
         barcode: barcode,
         languageCode: languageCode,
       );
-      resolved = lookup.exact ? lookup.candidates.first.name : null;
+      if (lookup.exact) {
+        resolved = lookup.candidates.first.name;
+        tags = lookup.candidates.first.tags;
+      }
     }
-    startNew(resolved ?? '', barcode: ProductService.normalizeBarcode(barcode));
+    startNew(
+      resolved ?? '',
+      barcode: ProductService.normalizeBarcode(barcode),
+      tags: tags,
+    );
   }
 
   /// Saves the expiry on the selected or new product and resets the form. A
@@ -168,6 +283,8 @@ class BatchExpiryController extends ChangeNotifier {
           product.id,
           expiry,
           quantity: quantity,
+          estimated: estimated,
+          registeredAt: scannedAt,
         );
       } else {
         final userId = _auth.getUserId();
@@ -179,7 +296,15 @@ class BatchExpiryController extends ChangeNotifier {
             description: '',
             userId: userId,
             barcode: draftBarcode,
-            expiries: [ExpiryEntry(quantity: quantity, expirationDate: expiry)],
+            tags: draftTags,
+            expiries: [
+              ExpiryEntry(
+                quantity: quantity,
+                expirationDate: expiry,
+                estimated: estimated,
+                registeredAt: scannedAt,
+              ),
+            ],
           ),
         );
         newProductId = saved.id;

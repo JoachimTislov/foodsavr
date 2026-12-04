@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:foodsavr_core/foodsavr_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:injectable/injectable.dart';
 
@@ -94,12 +95,16 @@ class ProductAddHelper {
           );
   }
 
-  /// Completes the flow with what the scanner returned: a barcode, a chosen
-  /// [OffProductData] candidate, or a [BarcodeScanAction].
+  /// Completes the flow with what the scanner returned: a barcode, a [Gs1Code],
+  /// a chosen [OffProductData] candidate, or a [BarcodeScanAction].
+  ///
+  /// A GS1 code is looked up by [Gs1Code.barcode]. [confirmedExpiry], or the
+  /// code's [Gs1Code.bestExpiry], is stored as a confirmed date.
   Future<bool?> finishAddProductFlow(
     BuildContext context,
     Object? result, {
     String? collectionId,
+    DateTime? confirmedExpiry,
   }) async {
     if (result == BarcodeScanAction.addWithoutBarcode) {
       return await ProductFormView.show(context, collectionId: collectionId);
@@ -113,6 +118,25 @@ class ProductAddHelper {
         candidate: result,
         collectionId: collectionId,
       );
+    }
+    if (result is Gs1Code) {
+      return finishAddProductFlow(
+        context,
+        result.barcode,
+        collectionId: collectionId,
+        confirmedExpiry: confirmedExpiry ?? result.bestExpiry,
+      );
+    }
+    if (result is String && result.isNotEmpty) {
+      final parsed = Gs1Code.parse(result);
+      if (parsed != null) {
+        return finishAddProductFlow(
+          context,
+          parsed,
+          collectionId: collectionId,
+          confirmedExpiry: confirmedExpiry ?? parsed.bestExpiry,
+        );
+      }
     }
     if (result is! String || result.isEmpty) return false;
 
@@ -139,6 +163,7 @@ class ProductAddHelper {
         userId: userId,
         barcode: result,
         languageCode: context.locale.languageCode,
+        confirmedExpiry: confirmedExpiry,
       );
 
       if (!context.mounted) return false;
