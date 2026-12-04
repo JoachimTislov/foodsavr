@@ -115,16 +115,24 @@ class StoreCredentials {
     _ensureOwner(owner);
     if (retried.statusCode != 401) return retried;
     _logger.w('Store rejected the refreshed token: ${provider.name}');
-    await _rejectGrant(owner, provider, refreshed);
+    await _rejectGrant(owner, provider, refreshed, generation);
     throw const StoreReconnectRequired();
   }
 
   /// Marks [rejected] as a rejected grant, unless a newer grant replaced it
-  /// meanwhile.
-  Future<void> _rejectGrant(String owner, Provider provider, String rejected) {
-    final generation = _generation(owner, provider);
+  /// meanwhile. [generation] is the grant that started the retry: a
+  /// replacement can reuse the access-token string, and the generation read
+  /// after the retry would then clear that replacement.
+  Future<void> _rejectGrant(
+    String owner,
+    Provider provider,
+    String rejected,
+    int generation,
+  ) {
     return _locked(owner, provider, () async {
-      _ensureCurrent(owner, provider, generation);
+      if (_generation(owner, provider) != generation) {
+        throw const StoreTemporarilyUnavailable();
+      }
       if (await _read(owner, provider, Key.access_token) != rejected) {
         throw const StoreTemporarilyUnavailable();
       }

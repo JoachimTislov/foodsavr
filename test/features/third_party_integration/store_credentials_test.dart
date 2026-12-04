@@ -490,6 +490,41 @@ REMA_RECEIPTS=/receipts
     expect(await storage.read(provider, Key.refresh_token), isNull);
   });
 
+  test(
+    'a retry 401 does not clear a replacement that reused the token',
+    () async {
+      await connect(expiresIn: const Duration(hours: 1));
+      final retrying = Completer<void>();
+      final release = Completer<http.Response>();
+      var calls = 0;
+      final subject = credentials(
+        (_) => http.Response('{"access_token":"new-access"}', 200),
+      );
+
+      final sent = subject.send(provider, (token) {
+        calls++;
+        if (calls == 1) return Future.value(http.Response('', 401));
+        retrying.complete();
+        return release.future;
+      });
+      await retrying.future;
+      await subject.save(
+        provider,
+        accessToken: 'new-access',
+        refreshToken: 'replacement-refresh',
+      );
+      release.complete(http.Response('', 401));
+
+      await expectLater(sent, throwsA(isA<StoreTemporarilyUnavailable>()));
+      expect(await subject.reconnectRequired(provider), isFalse);
+      expect(await storage.read(provider, Key.access_token), 'new-access');
+      expect(
+        await storage.read(provider, Key.refresh_token),
+        'replacement-refresh',
+      );
+    },
+  );
+
   test('a request accepted after a refresh keeps the connection', () async {
     await connect(expiresIn: const Duration(hours: 1));
     final subject = credentials(
