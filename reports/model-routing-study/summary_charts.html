@@ -4,26 +4,26 @@
 <meta charset="utf-8">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: var(--font-sans, system-ui, -apple-system, sans-serif); color: var(--foreground); }
+  body { margin: 0; font-family: var(--font-sans, system-ui, -apple-system, sans-serif); color: var(--foreground, #172033); }
   .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
-  .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius, 10px); padding: 16px; }
-  .panel h3 { margin: 0 0 4px 0; font-size: 14px; font-weight: 600; color: var(--foreground); }
-  .panel .sub { margin: 0 0 12px 0; font-size: 11.5px; color: var(--muted-foreground); line-height: 1.4; }
+  .panel { background: var(--card, #ffffff); border: 1px solid var(--border, #cbd5e1); border-radius: var(--radius, 10px); padding: 16px; }
+  .panel h3 { margin: 0 0 4px 0; font-size: 14px; font-weight: 600; color: var(--foreground, #172033); }
+  .panel .sub { margin: 0 0 12px 0; font-size: 11.5px; color: var(--muted-foreground, #475569); line-height: 1.4; }
   .bar-row { display: grid; grid-template-columns: 158px 1fr 130px; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 12px; }
-  .bar-label { font-family: var(--font-mono, monospace); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--foreground); }
-  .bar-val { font-family: var(--font-mono, monospace); font-size: 11px; text-align: right; color: var(--muted-foreground); white-space: nowrap; }
-  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; font-size: 11px; color: var(--muted-foreground); }
+  .bar-label { font-family: var(--font-mono, monospace); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--foreground, #172033); }
+  .bar-val { font-family: var(--font-mono, monospace); font-size: 11px; text-align: right; color: var(--muted-foreground, #475569); white-space: nowrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; font-size: 11px; color: var(--muted-foreground, #475569); }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
   .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   @media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } .bar-row { grid-template-columns: 120px 1fr 98px; } }
   .metric-pair { display: flex; flex-direction: column; gap: 4px; }
-  .mini-track { height: 8px; background: var(--secondary); border-radius: 3px; overflow: hidden; }
+  .mini-track { height: 8px; background: var(--secondary, #e2e8f0); border-radius: 3px; overflow: hidden; }
   .mini-fill { height: 100%; border-radius: 3px; }
   .stack-item { margin-bottom: 11px; }
   .stack-item:last-child { margin-bottom: 0; }
   .stack-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
-  .callout { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius, 8px); background: var(--accent-surface, var(--secondary)); border: 1px solid var(--border); font-size: 11.5px; color: var(--foreground); line-height: 1.45; }
-  .badge { display: inline-block; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-family: var(--font-mono, monospace); font-weight: 600; background: var(--success-surface, var(--secondary)); color: var(--success, var(--chart-2)); }
+  .callout { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius, 8px); background: var(--accent-surface, var(--secondary, #e2e8f0)); border: 1px solid var(--border, #cbd5e1); font-size: 11.5px; color: var(--foreground, #172033); line-height: 1.45; }
+  .badge { display: inline-block; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-family: var(--font-mono, monospace); font-weight: 600; background: var(--success-surface, var(--secondary, #e2e8f0)); color: var(--success, var(--chart-2, #0f766e)); }
 </style>
 </head>
 <body>
@@ -34,9 +34,9 @@
     <h3>Phase 1 — Matched 8-Task Comparison (Seed 1, N=8 / model)</h3>
     <p class="sub">Outcome Score (0–100), Validation Smoothness (0–100) &amp; Bloat-Adjusted Score · L2_analyze_test + precise AC + no-rules</p>
     <div class="legend">
-      <span><span class="dot" style="background:var(--chart-1)"></span>Outcome Score</span>
-      <span><span class="dot" style="background:var(--chart-2)"></span>Validation Smoothness</span>
-      <span><span class="dot" style="background:var(--chart-4)"></span>Bloat-Adjusted Score</span>
+      <span><span class="dot" style="background:var(--chart-1, #2563eb)"></span>Outcome Score</span>
+      <span><span class="dot" style="background:var(--chart-2, #0f766e)"></span>Validation Smoothness</span>
+      <span><span class="dot" style="background:var(--chart-4, #b45309)"></span>Bloat-Adjusted Score</span>
     </div>
     <div id="p1-bars"></div>
     <div class="callout">
@@ -50,8 +50,8 @@
       <h3>Phase 2A — Feedback Loops (N=9 / loop)</h3>
       <p class="sub">Matched T2, T5, T7 · Analyze-only fixes warnings (9/9) but leaves 7/9 self-tests failing at runtime</p>
       <div class="legend">
-        <span><span class="dot" style="background:var(--chart-1)"></span>Outcome</span>
-        <span><span class="dot" style="background:var(--chart-2)"></span>Val Smoothness</span>
+        <span><span class="dot" style="background:var(--chart-1, #2563eb)"></span>Outcome</span>
+        <span><span class="dot" style="background:var(--chart-2, #0f766e)"></span>Val Smoothness</span>
       </div>
       <div id="p2a-bars"></div>
     </div>
@@ -60,8 +60,8 @@
       <h3>Phase 2B — Spec vs Model Size (N=3 / cell)</h3>
       <p class="sub">T2, T5, T7 s1 · Precise AC on cheap model beats terse AC on strong model</p>
       <div class="legend">
-        <span><span class="dot" style="background:var(--chart-1)"></span>Outcome</span>
-        <span><span class="dot" style="background:var(--chart-3)"></span>Pass %</span>
+        <span><span class="dot" style="background:var(--chart-1, #2563eb)"></span>Outcome</span>
+        <span><span class="dot" style="background:var(--chart-3, #9333ea)"></span>Pass %</span>
       </div>
       <div id="p2b-bars"></div>
     </div>
@@ -73,8 +73,8 @@
       <h3>Phase 2D — Context Retrieval (N=5 triples)</h3>
       <p class="sub">Base-commit signatures cut input tokens -29% &amp; lift pass rate 60% → 80%</p>
       <div class="legend">
-        <span><span class="dot" style="background:var(--chart-5)"></span>Input Tokens (vs max)</span>
-        <span><span class="dot" style="background:var(--chart-2)"></span>Best (preloaded)</span>
+        <span><span class="dot" style="background:var(--chart-5, #be185d)"></span>Input Tokens (vs max)</span>
+        <span><span class="dot" style="background:var(--chart-2, #0f766e)"></span>Best (preloaded)</span>
       </div>
       <div id="p2d-bars"></div>
     </div>
@@ -99,9 +99,9 @@ document.getElementById('p1-bars').innerHTML = [
   <div class="bar-row">
     <div class="bar-label">${it.label}</div>
     <div class="metric-pair">
-      <div class="mini-track"><div class="mini-fill" style="width:${it.a}%;background:var(--chart-1)"></div></div>
-      <div class="mini-track"><div class="mini-fill" style="width:${it.b}%;background:var(--chart-2)"></div></div>
-      <div class="mini-track"><div class="mini-fill" style="width:${it.c}%;background:var(--chart-4)"></div></div>
+      <div class="mini-track"><div class="mini-fill" style="width:${it.a}%;background:var(--chart-1, #2563eb)"></div></div>
+      <div class="mini-track"><div class="mini-fill" style="width:${it.b}%;background:var(--chart-2, #0f766e)"></div></div>
+      <div class="mini-track"><div class="mini-fill" style="width:${it.c}%;background:var(--chart-4, #b45309)"></div></div>
     </div>
     <div class="bar-val">${it.meta}</div>
   </div>
@@ -126,13 +126,13 @@ renderStackedDual('p2a-bars', [
   { label: 'L0_no_check (142s)',     a: 87.5, b: 32.8, meta: '87.5 | val 32.8 | 3/9 self' },
   { label: 'L1_analyze_only (178s)', a: 89.2, b: 33.9, meta: '89.2 | val 33.9 | 2/9 self' },
   { label: 'L2_analyze_test (236s)', a: 95.2, b: 94.4, meta: '95.2 | val 94.4 | 9/9 self' },
-], 'var(--chart-1)', 'var(--chart-2)');
+], 'var(--chart-1, #2563eb)', 'var(--chart-2, #0f766e)');
 
 renderStackedDual('p2b-bars', [
   { label: 'Strong + Terse (414s)',   a: 71.1, b: 33.3, meta: '71.1 | 33% pass' },
   { label: 'Cheap + Precise (200s)',  a: 92.8, b: 66.7, meta: '92.8 | 67% pass' },
   { label: 'Strong + Precise (343s)', a: 100,  b: 100,  meta: '100  | 100% pass' },
-], 'var(--chart-1)', 'var(--chart-3)');
+], 'var(--chart-1, #2563eb)', 'var(--chart-3, #9333ea)');
 
 document.getElementById('p2d-bars').innerHTML = [
   { label: 'cold (no hints)',      pct: 95.5, meta: '1.26M in | 60% | 230s', best: false },
@@ -145,7 +145,7 @@ document.getElementById('p2d-bars').innerHTML = [
       <span class="bar-val">${it.meta}</span>
     </div>
     <div class="mini-track" style="height:12px">
-      <div class="mini-fill" style="width:${it.pct}%;background:${it.best?'var(--chart-2)':'var(--chart-5)'}"></div>
+      <div class="mini-fill" style="width:${it.pct}%;background:${it.best?'var(--chart-2, #0f766e)':'var(--chart-5, #be185d)'}"></div>
     </div>
   </div>
 `).join('');
@@ -164,8 +164,8 @@ document.getElementById('p2e-bars').innerHTML = [
       <span class="badge">${it.save}</span>
     </div>
     <div class="metric-pair">
-      <div class="mini-track"><div class="mini-fill" style="width:100%;background:var(--muted-foreground);opacity:0.4"></div></div>
-      <div class="mini-track"><div class="mini-fill" style="width:${pct}%;background:var(--chart-2)"></div></div>
+      <div class="mini-track"><div class="mini-fill" style="width:100%;background:var(--muted-foreground, #475569);opacity:0.4"></div></div>
+      <div class="mini-track"><div class="mini-fill" style="width:${pct}%;background:var(--chart-2, #0f766e)"></div></div>
     </div>
   </div>`;
 }).join('');

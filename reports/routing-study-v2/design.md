@@ -4,6 +4,14 @@
 
 *Written and frozen BEFORE running any study model calls.*
 
+### Archive review notes
+
+R5 had 10 analyzer errors on its parent revision. Its 16 cases were compile/API-gated and provide no parent runtime baseline. The OpenAI L0 treatment also restricted tool access. In that slice 25 of 32 L0 runs produced no code or test edits, so the L0 comparison includes both tool access and verification feedback.
+
+Before a new study, distinguish analyzer invocation failures and skipped or unexecuted test cases from behavioral outcomes. Recalibrate stricter fixtures for receipt completion, collection routing and pending writes, and auth or legal-link behavior against both revisions. Match arm means and uncertainty intervals at the same task weighting, and specify which intervals determine stopping.
+
+Resume records, saved patches, and cached gates need full treatment and source-draft identity. Check concurrent budget reservations before launch, keep quota-skipped cells retryable, and recover independently from timeouts and incomplete result records. Use an isolated evaluator for model-generated code.
+
 ## 1. Research Questions & Primary Hypothesis
 
 **Primary hypothesis (to test, not to confirm):**

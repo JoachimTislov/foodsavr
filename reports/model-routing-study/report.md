@@ -7,12 +7,18 @@
 
 ---
 
+## Archive review notes
+
+The archived prompts, graders, and results describe the runs as executed. The rebuild probe reused a constant subtree, so it did not reliably force dashboard rebuilds. The T7 fixture did not fully establish pre-commit timing and queued-write behavior. The cold recovery prompt also varied requirements, which limits attribution to preloaded context alone.
+
+Before a fresh study, recalibrate regenerated fixtures against both revisions, distinguish evaluator errors and skipped cases from behavioral failures, and credit verification from observed tool calls. Preserve complete patches and scope resume keys to the full run identity. Run model-generated code and tests in an isolated evaluator. A Git worktree separates files but does not isolate processes.
+
 ## 1. Executive Summary & Concrete Recommendations
 
 ### Headline Findings
 1. **Spec precision and test execution beat model size.** On the 3 hardest discriminating tasks (`T2_ui_a11y`, `T5_flow_recovery`, `T7_data_tx`), cheap `gemini-4-hydrogen-low` with **precise acceptance criteria** scored **92.8** (66.7% pass, 199.7s), crushing strong `gemini-4-neon-medium` with **terse issues** at **71.1** (33.3% pass, 413.6s).
 2. **Analyze-clean does NOT replace tests.** Under `L1_analyze_only` (`N=9`), **9/9 (100%)** runs passed `dart analyze` with zero errors/warnings—yet **4/9 (44.4%) still failed hidden functional tests** and **7/9 (77.8%) left their own newly-written tests failing at runtime** (`Validation Smoothness = 33.9` vs `94.4` in `L2_analyze_test`). This directly refutes the prior benchmark's unsupported claim that analyze-clean rates remove the need for verification.
-3. **Cheap workhorses handle 75% of real FoodSavr tasks at ~1/14th the Anthropic cost.** In Phase 1 matched 8-task Seed 1 (`N=8`/model), `claude-haiku-5-5` (**$0.043/task**, 75% pass, 95.9 score, 90.0 validation smoothness) and `gemini-4-hydrogen-low` (75% pass, 96.8 score, 86.2 val, 144.0s, 559K input tokens) matched or beat mid-tier `claude-sonnet-5-5` ($0.348/task, 75% pass, 87.0 score due to 1 timeout) and trailed `claude-opus-5-5` ($0.567/task, 87.5% pass, 97.3 score) by only 1 task (`T2_ui_a11y` / `T7_data_tx`).
+3. **Cheap workhorses handle 75% of real FoodSavr tasks at ~1/14th the Anthropic cost.** In Phase 1 matched 8-task Seed 1 (`N=8`/model), `claude-haiku-5-5` (**$0.043/task**, 75% pass, 95.9 score, 90.0 validation smoothness) and `gemini-4-hydrogen-low` (75% pass, 96.8 score, 86.2 val, 144.0s, 559K input tokens) matched or beat mid-tier `claude-sonnet-5-5` ($0.348/task, 75% pass, 87.0 score due to 1 timeout) and trailed `claude-opus-5-5` ($0.567/task, 87.5% pass, 97.3 score) by one net pass each.
 4. **Preloading target file signatures cuts cold-search waste.** Across matched 3-way triples (`N=5`), adding lightweight pre-extracted base signatures (`preloaded`) improved pass rate (**60% → 80%**), outcome score (**89.2 → 95.7**), wall time (**230.1s → 196.5s**, -15%), input tokens (**1.26M → 0.90M**, -29%), and `claude-haiku-5-5` cost (**$0.0507 → $0.0408**, -20%).
 5. **Live escalation (`cheap draft -> local verifier -> strong fix`) consistently shrinks strong-model token burn (-26% to -48%).** Escalating real failing `L0` drafts to `claude-opus-5-5` or `gemini-4-neon-medium` turned 4/4 failing drafts into 100.0 passes while cutting strong-model input tokens by **-25.5% to -47.6%** and output tokens by **-14.8% to -36.6%** (saving 17.6% Opus USD cost and 33% total wall time on `T5_flow_recovery`).
 6. **Raw `outcome_per_line` is NOT informative across tasks or partial patches.** Its correlation with actual `outcome_score` is weak (`r = +0.211`), while its correlation with `1 / changed_loc` is overwhelming (`r = +0.926`, and `r = +0.791` with `1 / ref_loc`). Failing partial patches repeatedly beat clean passes on the same task. Use **`outcome_score` + `loc_ratio (changed_loc / ref_loc)` + `bloat_adjusted_score`** instead.
@@ -31,7 +37,7 @@
 1. **Triage / Spec Step (highest ROI):** Convert terse issues into **precise, testable acceptance criteria** naming observable behaviors, error keys/strings, and edge cases (+26.5 outcome points, +44.5 pp pass rate vs terse issues).
 2. **Pre-retrieval Step:** Pre-inject the relevant file paths and base-commit symbol/method signatures (e.g., via `repowise` / AST index, ~100 lines). Cuts input tokens ~29%, wall time ~15%, and boosts cheap-model reliability (`haiku` `T7`: 67.5 cold → 88.6 file hints → 100.0 preloaded).
 3. **Execution Loop (`L2_analyze_test` mandatory):** Run a **cheap workhorse** (`gemini-4-hydrogen-low` or `claude-haiku-5-5`) with **both `dart analyze` and targeted `flutter test --no-pub` / Firestore emulator tests enabled**. Never stop at `L0_no_check` or `L1_analyze_only`—both leave 67–78% of self-tests broken at runtime.
-4. **Rules Policy:** Keep `CLAUDE.md` / repo rules enabled for Claude models (helped `haiku` pass `T7` and lowered Claude mean cost from `$0.385 → $0.343`), but keep rules concise for Gemini (`with-rules` added +36% input tokens on `hydrogen-low` with no score gain).
+4. **Rules Policy:** Keep `CLAUDE.md` / repo rules enabled for Claude models (helped `haiku` pass `T7` and lowered Claude mean cost from `$0.385 → $0.343`), but keep rules concise for Gemini (`with-rules` added +27% input tokens on `hydrogen-low` with no score gain).
 5. **Escalation Gate:** If the cheap model's local verification fails (or for broad UI guideline audits like `T2`), pass the **existing draft patch + exact `dart analyze` / `flutter test` failure output** to `claude-opus-5-5` (flows/data) or `gemini-4-neon-medium` / `claude-sonnet-5-5` (UI guidelines).
 
 ---
@@ -194,7 +200,7 @@ Executed on the 3 most discriminating multi-file tasks across areas: `T2_ui_a11y
 | `T2_ui_a11y` → `gemini-4-neon-medium` | 78.3 (64.3s) | 21.4s (err+fail) | **100.0** (338.2s) | 423.9s vs 368.4s (+15%) | **1,669K vs 2,485K (-32.8%)** | **19.1K vs 22.4K (-14.8%)** | — |
 | `T5_flow_recovery` → `gemini-4-neon-medium` | 67.5 (64.7s) | 14.7s (54 err) | **100.0** (307.0s) | 386.4s vs 358.3s (+8%) | **1,532K vs 2,055K (-25.5%)** | **17.3K vs 27.2K (-36.5%)** | — |
 
-**Takeaway:** Across **4/4 live escalations**, starting from a cheap draft + local verifier output reached **100.0 (PASS)** while cutting strong-model input tokens by **26–48%** and diff bloat on `T5` (`neon-medium`: 248 LOC solo → **124 LOC escalated**). Across a realistic portfolio where cheap `L2` already passes ~75% of tasks outright (zero escalation needed) and only ~25% escalate, a **cheap-first + verify + escalate** pipeline cuts Anthropic USD spend by **~70–75%** vs always-Opus (`~$0.043` on 75% of tasks + `~$0.78` on 25% ≈ **$0.23/task** vs **$0.57/task** always-Opus) while matching or exceeding Opus's pass rate!
+**Takeaway:** Across **4/4 live escalations**, starting from a cheap draft + local verifier output reached **100.0 (PASS)** while cutting strong-model input tokens by **26–48%** and diff bloat on `T5` (`neon-medium`: 248 LOC solo → **124 LOC escalated**). Under the illustrative workload assumption that cheap `L2` already passes ~75% of tasks outright (zero escalation needed) and only ~25% escalate, a **cheap-first + verify + escalate** pipeline would cut Anthropic USD spend by **about 60%** vs always-Opus (`~$0.043` on 75% of tasks + `~$0.78` on 25% ≈ **$0.23/task** vs **$0.57/task** always-Opus). This is a cost projection from the stated mix. The four escalations do not establish a portfolio-level pass rate.
 
 ---
 
