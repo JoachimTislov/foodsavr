@@ -4,6 +4,8 @@
 
 ## 2026-12-04
 
+- Bekreft anslåtte datoer, koble skannede varer til kvitteringen, eller registrer flere produkter i samme kameraøkt.
+
 - Skann en GS1-kode for å fylle inn produkt og utløpsdato samtidig. Når datoen er uleselig, kan du anslå den ut fra tidligere registreringer eller vanlig holdbarhet.
 
 ## 2026-12-03

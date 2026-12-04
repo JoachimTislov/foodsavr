@@ -82,7 +82,7 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
   Future<void> _scan() async {
     final languageCode = context.locale.languageCode;
     try {
-      final result = await context.push<Object>('/barcode-scan');
+      final result = await context.push<Object>('/barcode-scan?single=1');
       if (!mounted) return;
       await _controller.handleScan(result, languageCode);
     } catch (e, stack) {
@@ -101,11 +101,6 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
     }
   }
 
-  Future<void> _pickDate() async {
-    final date = await getIt<ProductAddHelper>().captureExpiryDate(context);
-    if (date != null) _controller.setDate(date);
-  }
-
   Future<void> _save() async {
     try {
       await _controller.save();
@@ -114,19 +109,32 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
     }
   }
 
-  void _done() => Navigator.of(context).pop(_controller.registered.isNotEmpty);
+  void _leave() => Navigator.of(context).pop(_controller.registered.isNotEmpty);
+
+  Future<void> _done() async {
+    if (_controller.saving) return;
+    try {
+      await _controller.completeSession();
+      if (mounted) _leave();
+    } catch (error, stack) {
+      _report(error, stack);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) _done();
+      if (!didPop && !_controller.saving) _leave();
     },
     child: Scaffold(
       appBar: AppBar(
         title: Text('batchExpiry.title'.tr()),
         actions: [
-          TextButton(onPressed: _done, child: Text('batchExpiry.done'.tr())),
+          TextButton(
+            onPressed: _controller.saving ? null : _done,
+            child: Text('batchExpiry.done'.tr()),
+          ),
         ],
       ),
       body: ListenableBuilder(
@@ -141,7 +149,7 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
                 if (_controller.hasProduct)
                   BatchExpiryStep(
                     controller: _controller,
-                    onPickDate: _pickDate,
+                    productAdd: getIt<ProductAddHelper>(),
                     onSave: _save,
                   )
                 else

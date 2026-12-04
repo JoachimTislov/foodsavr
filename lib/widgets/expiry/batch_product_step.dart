@@ -31,6 +31,7 @@ class _BatchProductStepState extends State<BatchProductStep> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text('batchExpiry.scanHint'.tr()),
         if (widget.onScan != null) ...[
           FilledButton.tonalIcon(
             onPressed: widget.onScan,

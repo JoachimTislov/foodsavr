@@ -1,0 +1,70 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../controllers/multi_scan_controller.dart';
+
+class MultiScanPanel extends StatelessWidget {
+  const MultiScanPanel({
+    super.key,
+    required this.controller,
+    required this.onDone,
+  });
+  final MultiScanController controller;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => Column(
+      children: [
+        Expanded(
+          child: ListView(
+            children: [
+              for (final b in controller.batches)
+                ListTile(
+                  title: Text(b.name ?? b.barcode),
+                  subtitle: b.date == null
+                      ? null
+                      : Text(
+                          b.estimated
+                              ? 'batchExpiry.estimatedDate'.tr(
+                                  namedArgs: {
+                                    'date': DateFormat.yMMMd().format(b.date!),
+                                  },
+                                )
+                              : DateFormat.yMMMd().format(b.date!),
+                        ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'batchExpiry.decrease'.tr(),
+                        onPressed: controller.saving || b.saved
+                            ? null
+                            : () => controller.adjust(b, -1),
+                        icon: const Icon(Icons.remove),
+                      ),
+                      Text('${b.quantity}'),
+                      IconButton(
+                        tooltip: 'batchExpiry.increase'.tr(),
+                        onPressed: controller.saving || b.saved
+                            ? null
+                            : () => controller.adjust(b, 1),
+                        icon: const Icon(Icons.add),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        FilledButton(
+          onPressed: controller.saving || controller.batches.isEmpty
+              ? null
+              : onDone,
+          child: Text('batchExpiry.done'.tr()),
+        ),
+      ],
+    ),
+  );
+}

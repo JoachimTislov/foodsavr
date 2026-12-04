@@ -32,7 +32,11 @@ class RegisteredExpiryList extends StatelessWidget {
               'batchExpiry.registeredItem'.tr(
                 namedArgs: {
                   'quantity': '${item.quantity}',
-                  'date': format.format(item.date),
+                  'date': item.estimated
+                      ? 'batchExpiry.estimatedDate'.tr(
+                          namedArgs: {'date': format.format(item.date)},
+                        )
+                      : format.format(item.date),
                 },
               ),
             ),

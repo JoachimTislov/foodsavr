@@ -1,0 +1,188 @@
+import 'package:flutter/foundation.dart';
+import 'package:foodsavr_core/foodsavr_core.dart';
+
+import '../models/product_model.dart';
+import '../services/collection_service.dart';
+import '../services/product_service.dart';
+
+class ScannedBatch {
+  ScannedBatch(this.barcode, this.scannedAt, this.date);
+  final String barcode;
+  final DateTime scannedAt;
+  DateTime? date;
+  bool estimated = false;
+  bool fromHistory = false;
+  int quantity = 1;
+  String? name;
+  bool saved = false;
+}
+
+/// Holds the camera session in memory until Done. Successful writes are kept
+/// on retry if a later product or the collection update fails.
+class MultiScanController extends ChangeNotifier {
+  MultiScanController(this.products, this.collections, this.userId);
+  final ProductService products;
+  final CollectionService collections;
+  final String userId;
+  final batches = <ScannedBatch>[];
+  final _last = <String, DateTime>{};
+  final _pending = <Future<void>>{};
+  final _savedIds = <String>{};
+  bool saving = false;
+  bool _closed = false;
+
+  Future<void> accept(
+    String barcode,
+    String language, {
+    DateTime? at,
+    DateTime? printed,
+  }) async {
+    if (saving) return;
+    final now = at ?? DateTime.now();
+    final key = '$barcode/$printed';
+    final previous = _last[key];
+    _last[key] = now;
+    if (previous != null &&
+        now.difference(previous) < const Duration(seconds: 2)) {
+      return;
+    }
+    final existing = batches
+        .where(
+          (b) =>
+              b.barcode == barcode &&
+              (printed == null
+                  ? b.estimated || b.date == null
+                  : !b.estimated && b.date == printed) &&
+              !b.saved,
+        )
+        .firstOrNull;
+    if (existing != null) {
+      existing.quantity++;
+      notifyListeners();
+      return;
+    }
+    final batch = ScannedBatch(barcode, now, printed);
+    batches.add(batch);
+    notifyListeners();
+    final task = _lookup(batch, language);
+    _pending.add(task);
+    try {
+      await task;
+    } finally {
+      _pending.remove(task);
+    }
+  }
+
+  Future<void> _lookup(ScannedBatch batch, String language) async {
+    try {
+      final owned = await products.findOwnedByBarcode(userId, batch.barcode);
+      final lookup = owned == null
+          ? await products.lookupByBarcode(
+              userId: userId,
+              barcode: batch.barcode,
+              languageCode: language,
+            )
+          : null;
+      final item = lookup?.exact == true ? lookup!.candidates.first : null;
+      batch.name = owned?.name ?? item?.name;
+      if (batch.date == null && batch.name != null) {
+        final observed = owned?.observedShelfLifeDays;
+        batch.fromHistory = observed != null;
+        final days =
+            observed ??
+            ShelfLifeInferer()
+                .estimate(
+                  tags: owned?.tags ?? item?.tags ?? [],
+                  category: owned?.category,
+                  normalizedName: batch.name!.toLowerCase(),
+                )
+                ?.days ??
+            ShelfLifeInferer.defaultDays[FoodCategory.other]!;
+        batch.date = batch.scannedAt.add(Duration(days: days));
+        batch.estimated = true;
+      }
+    } catch (_) {
+      // The row stays available for manual registration.
+    }
+    if (!_closed) notifyListeners();
+  }
+
+  void adjust(ScannedBatch batch, int delta) {
+    if (saving || batch.saved) return;
+    batch.quantity += delta;
+    if (batch.quantity <= 0) batches.remove(batch);
+    notifyListeners();
+  }
+
+  Future<bool> finish(
+    String? collectionId,
+    Future<bool> Function(Product draft) editUnknown,
+  ) async {
+    if (saving || batches.isEmpty) return false;
+    saving = true;
+    notifyListeners();
+    try {
+      await Future.wait(_pending.toList());
+      for (final barcode in batches.map((b) => b.barcode).toSet()) {
+        final rows = batches
+            .where((b) => b.barcode == barcode && !b.saved)
+            .toList();
+        if (rows.isEmpty) continue;
+        final owned = await products.findOwnedByBarcode(userId, barcode);
+        var product =
+            owned ??
+            Product(
+              id: '',
+              name: rows.first.name ?? '',
+              description: '',
+              userId: userId,
+              barcode: barcode,
+            );
+        for (final b in rows) {
+          product = b.date == null
+              ? product.copyWith(
+                  nonExpiringQuantity: product.nonExpiringQuantity + b.quantity,
+                )
+              : product.withExpiry(
+                  b.date!,
+                  quantity: b.quantity,
+                  estimated: b.estimated,
+                  fromHistory: b.fromHistory,
+                  registeredAt: b.scannedAt,
+                );
+        }
+        if (product.name.isEmpty) {
+          if (!await editUnknown(product)) return false;
+        } else if (owned == null) {
+          _savedIds.add((await products.createProduct(product)).id);
+        } else {
+          await products.updateProduct(product);
+          _savedIds.add(product.id);
+        }
+        for (final b in rows) {
+          b.saved = true;
+        }
+      }
+      return true;
+    } finally {
+      try {
+        if (collectionId != null && _savedIds.isNotEmpty) {
+          await collections.addProductsToCollection(
+            collectionId,
+            _savedIds.toList(),
+          );
+          _savedIds.clear();
+        }
+      } finally {
+        saving = false;
+        if (!_closed) notifyListeners();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
+  }
+}

@@ -1,4 +1,5 @@
-import 'package:foodsavr_core/foodsavr_core.dart' show ShelfLifeInferer;
+import 'package:foodsavr_core/foodsavr_core.dart'
+    show ShelfLifeInferer, FoodCategory;
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
@@ -8,6 +9,7 @@ import '../interfaces/i_receipt_repository.dart';
 import '../models/product_model.dart';
 import '../models/receipt_record.dart';
 import 'collection_service.dart';
+import 'receipt_barcode_mapping.dart';
 import 'product_service.dart';
 
 /// Converts a recognized supermarket receipt into inventory products.
@@ -93,7 +95,23 @@ class ReceiptIngestionService {
       if (excluded.contains(position)) continue;
       final name = position.product.formattedValue.trim();
       if (name.isEmpty) continue;
-      final product = _productFor(position, name, userId, now);
+      final chain = receipt.store?.value;
+      var product = _productFor(
+        position,
+        name,
+        userId,
+        now,
+        receipt.purchaseDate?.value ?? now,
+      ).copyWith(receiptChain: chain, receiptLineName: name);
+      if (chain != null) {
+        try {
+          product = product.copyWith(
+            barcode: await ReceiptBarcodeMapping().read(userId, chain, name),
+          );
+        } catch (error) {
+          _logger.w('Receipt barcode mapping unavailable', error: error);
+        }
+      }
       try {
         saved.add(await _productService.addProduct(product));
       } catch (e) {
@@ -156,24 +174,25 @@ class ReceiptIngestionService {
     String name,
     String userId,
     DateTime now,
+    DateTime purchased,
   ) {
     final quantity = _quantityFromPosition(position);
     final category = _shelfLife.categorize(name.toLowerCase());
-    final days = category == null ? null : _shelfLife.defaultFor(category);
+    final days = _shelfLife.defaultFor(category ?? FoodCategory.other)!;
     return Product(
       id: '',
       name: name,
       description: '',
       userId: userId,
-      expiries: days == null
-          ? const []
-          : [
-              ExpiryEntry(
-                quantity: quantity,
-                expirationDate: now.add(Duration(days: days)),
-              ),
-            ],
-      nonExpiringQuantity: days == null ? quantity : 0,
+      category: category?.name,
+      expiries: [
+        ExpiryEntry(
+          quantity: quantity,
+          estimated: true,
+          registeredAt: now,
+          expirationDate: purchased.add(Duration(days: days)),
+        ),
+      ],
     );
   }
 

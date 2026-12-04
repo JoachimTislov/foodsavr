@@ -230,7 +230,7 @@ class ProductCardDetails extends WatchingWidget {
                       style: theme.textTheme.bodyMedium,
                     ),
                     Text(
-                      expiryText,
+                      entry.label(expiryText),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: textColor,
                         fontWeight: days <= expiringSoonDays || isEntryExpired

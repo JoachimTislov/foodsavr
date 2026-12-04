@@ -20,7 +20,9 @@ import '../services/receipt_ocr/receipt_photo_reader.dart';
 import '../utils/collection_types.dart';
 import '../widgets/product/camera_blocked_view.dart';
 import '../widgets/receipt/receipt_photo_scan.dart';
+import '../widgets/receipt/grocery_import_notice.dart';
 import 'product_form_view.dart';
+import 'batch_expiry_view.dart';
 import '../controllers/pwa_install_controller.dart';
 
 /// Camera view that scans a supermarket receipt, then ingests the
@@ -251,7 +253,14 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
         title: Text('receipt.scanTitle'.tr()),
         backgroundColor: colorScheme.surface,
       ),
-      body: SafeArea(child: body),
+      body: SafeArea(
+        child: Column(
+          children: [
+            const GroceryImportNotice(),
+            Expanded(child: body),
+          ],
+        ),
+      ),
     );
   }
 
@@ -281,6 +290,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
     setState(() => _isIngesting = true);
     final ingestion = getIt<ReceiptIngestionService>();
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
     final onIngested = widget.onIngested;
     try {
       final result = await ingestion.ingestReceiptDetailed(
@@ -310,6 +320,19 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
                     namedArgs: {'count': '${result.savedProducts.length}'},
                   ),
           ),
+          action: result.alreadyAdded
+              ? null
+              : SnackBarAction(
+                  label: 'batchExpiry.registerOwned'.tr(),
+                  onPressed: () {
+                    if (navigator.mounted) {
+                      BatchExpiryView.show(
+                        navigator.context,
+                        collectionId: result.collectionId,
+                      );
+                    }
+                  },
+                ),
         ),
       );
       Navigator.of(context).pop(!result.alreadyAdded);

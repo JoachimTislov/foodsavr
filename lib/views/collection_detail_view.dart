@@ -1074,6 +1074,20 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
               ),
             ),
           ),
+        if (!_isShoppingList && _currentCollection.productIds.length <= 3)
+          SliverToBoxAdapter(
+            child: TextButton(
+              onPressed: () async {
+                final changed = await getIt<ProductAddHelper>()
+                    .startExpiryFirstFlow(
+                      context,
+                      collectionId: _currentCollection.id,
+                    );
+                if (mounted && changed == true) await _reloadAndNotify();
+              },
+              child: Text('batchExpiry.registerOwned'.tr()),
+            ),
+          ),
         // Keeps the floating button clear of the last rows.
         if (products.isNotEmpty)
           const SliverToBoxAdapter(

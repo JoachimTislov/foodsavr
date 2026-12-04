@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:foodsavr_core/foodsavr_core.dart' show ObservedShelfLife;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:foodsavr_core/foodsavr_core.dart';
@@ -68,10 +69,15 @@ abstract class ExpiryEntry with _$ExpiryEntry {
 
     /// True when [expirationDate] was estimated. Older documents omit it.
     @Default(false) bool estimated,
+    @JsonKey(includeIfNull: false) bool? estimatedFromHistory,
 
     /// When this unit was registered. Older documents omit it.
     DateTime? registeredAt,
   }) = _ExpiryEntry;
+
+  String label(String dateText) => estimated
+      ? 'batchExpiry.estimatedDate'.tr(namedArgs: {'date': dateText})
+      : dateText;
 
   factory ExpiryEntry.fromJson(Map<String, Object?> json) =>
       _$ExpiryEntryFromJson(json);
@@ -83,6 +89,8 @@ abstract class ExpiryEntry with _$ExpiryEntry {
           'quantity': {'integerValue': quantity.toString()},
           'expirationDate': {'stringValue': expirationDate.toIso8601String()},
           'estimated': {'booleanValue': estimated},
+          if (estimatedFromHistory == true)
+            'estimatedFromHistory': {'booleanValue': true},
           if (registeredAt case final registered?)
             'registeredAt': {'stringValue': registered.toIso8601String()},
         },
@@ -141,6 +149,10 @@ abstract class Product with _$Product {
     @JsonKey(fromJson: ProductCategory.normalize) String? category,
     String? imageUrl,
     String? barcode,
+    @JsonKey(includeIfNull: false) String? receiptChain,
+    @JsonKey(includeIfNull: false) String? receiptLineName,
+    @JsonKey(includeIfNull: false) bool? receiptMatched,
+    @JsonKey(includeIfNull: false) int? receiptRemaining,
     @Default(false) bool isGlobal,
 
     /// registryType -> Scope in the shared `products` collection.
@@ -202,6 +214,25 @@ abstract class Product with _$Product {
   }
 
   // Helper method to get total quantity
+  int? get observedShelfLifeDays => ObservedShelfLife.median([
+    for (final entry in expiries)
+      if (!entry.estimated && entry.registeredAt != null)
+        ?ObservedShelfLife.sample(
+          registeredAt: entry.registeredAt!,
+          expiresAt: entry.expirationDate,
+        ),
+  ]);
+
+  int get openReceiptUnits {
+    if (receiptLineName == null || receiptMatched == true) return 0;
+    final available =
+        nonExpiringQuantity +
+        expiries
+            .where((e) => e.estimated)
+            .fold<int>(0, (total, e) => total + e.quantity);
+    return math.min(receiptRemaining ?? available, available);
+  }
+
   int get quantity =>
       nonExpiringQuantity +
       expiries.fold(0, (sum, entry) => sum + entry.quantity);
@@ -303,6 +334,7 @@ abstract class Product with _$Product {
     DateTime date, {
     int quantity = 1,
     bool estimated = false,
+    bool fromHistory = false,
     DateTime? registeredAt,
   }) {
     bool sameDay(DateTime a) =>
@@ -316,6 +348,7 @@ abstract class Product with _$Product {
             quantity: quantity,
             expirationDate: date,
             estimated: estimated,
+            estimatedFromHistory: estimated && fromHistory ? true : null,
             registeredAt: registeredAt,
           ),
         ],
@@ -339,6 +372,13 @@ abstract class Product with _$Product {
                   ? date
                   : entry.expirationDate,
               estimated: existing.estimated && estimated,
+              estimatedFromHistory:
+                  existing.estimated &&
+                      estimated &&
+                      fromHistory &&
+                      existing.estimatedFromHistory == true
+                  ? true
+                  : null,
               registeredAt: mergedRegisteredAt,
             )
           else
@@ -451,6 +491,13 @@ abstract class Product with _$Product {
       'category': {'stringValue': category ?? ''},
       'imageUrl': {'stringValue': imageUrl ?? ''},
       'barcode': {'stringValue': barcode ?? ''},
+      if (receiptRemaining != null)
+        'receiptRemaining': {'integerValue': receiptRemaining.toString()},
+      if (receiptChain != null) 'receiptChain': {'stringValue': receiptChain},
+      if (receiptLineName != null)
+        'receiptLineName': {'stringValue': receiptLineName},
+      if (receiptMatched != null)
+        'receiptMatched': {'booleanValue': receiptMatched},
       'isGlobal': {'booleanValue': isGlobal},
       'tags': {
         'arrayValue': {

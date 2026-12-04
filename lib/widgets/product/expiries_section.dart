@@ -51,7 +51,9 @@ class ExpiriesSection extends StatelessWidget {
           final idx = entry.key;
           final expiry = entry.value;
           return ListTile(
-            title: Text(DateFormat.yMMMd().format(expiry.expirationDate)),
+            title: Text(
+              expiry.label(DateFormat.yMMMd().format(expiry.expirationDate)),
+            ),
             subtitle: Text(
               'product.quantity_units'.tr(args: [expiry.quantity.toString()]),
             ),

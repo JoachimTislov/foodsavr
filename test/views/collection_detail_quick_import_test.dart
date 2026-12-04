@@ -194,6 +194,10 @@ void main() {
 
     await pumpDetail(tester, inventory);
 
+    expect(
+      find.widgetWithText(TextButton, 'Register what you already have'),
+      findsOneWidget,
+    );
     expect(find.text('Quick import'), findsNothing);
   });
 }
