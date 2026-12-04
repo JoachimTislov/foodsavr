@@ -279,6 +279,31 @@ REMA_RECEIPTS=/receipts
     expect(await subject.reconnectRequired(provider), isFalse);
   });
 
+  test(
+    'an expired token observed before disconnect does not mark reconnect',
+    () async {
+      await connect(expiresIn: -const Duration(minutes: 5));
+      final reading = Completer<void>();
+      final release = Completer<void>();
+      storage.afterRead = (key, value) async {
+        if (key != Key.expires_at) return value;
+        storage.afterRead = null;
+        reading.complete();
+        await release.future;
+        return value;
+      };
+      final subject = credentials((_) => http.Response('', 401));
+
+      final sent = subject.send(provider, (_) async => http.Response('', 401));
+      await reading.future;
+      await subject.revoke(provider);
+      release.complete();
+
+      await expectLater(sent, throwsA(isA<StoreTemporarilyUnavailable>()));
+      expect(await subject.reconnectRequired(provider), isFalse);
+    },
+  );
+
   test('a disconnect during the expiry read does not mark reconnect', () async {
     await connect(expiresIn: const Duration(hours: 1));
     final reading = Completer<void>();
@@ -576,12 +601,16 @@ class _HookedStorage extends SecureStorage {
 
   Future<void> Function()? beforeResolve;
   Future<void> Function(Key key)? beforeRead;
+  Future<String?> Function(Key key, String? value)? afterRead;
   Future<void> Function(Key key)? afterWrite;
 
   @override
   Future<String?> read(Provider provider, Key key, {String? account}) async {
     await beforeRead?.call(key);
-    return super.read(provider, key, account: account);
+    final value = await super.read(provider, key, account: account);
+    final hook = afterRead;
+    if (hook == null) return value;
+    return hook(key, value);
   }
 
   @override

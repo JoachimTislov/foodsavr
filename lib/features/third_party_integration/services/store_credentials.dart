@@ -67,9 +67,16 @@ class StoreCredentials {
   Future<String?> accessToken(Provider provider) async {
     final owner = _storage.accountId;
     if (owner == null) return null;
+    // Captured before the expiry read. Revoke can finish while that read
+    // waits, and the value it already observed must not refresh, or mark,
+    // the disconnected store.
+    final generation = _generation(owner, provider);
     final access = await _read(owner, provider, Key.access_token);
     if (access == null) return null;
     if (!await _expiresSoon(owner, provider)) return access;
+    if (_generation(owner, provider) != generation) {
+      throw const StoreTemporarilyUnavailable();
+    }
     return refresh(provider, rejected: access);
   }
 
