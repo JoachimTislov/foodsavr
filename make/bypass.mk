@@ -117,11 +117,20 @@ agent-review:
 
 # Choose automatic or manual reviews (#594): auto sets repository variable AUTO_REVIEW=true,
 # manual deletes it. Manual: no automatic review runs and the merge gate needs no attestation.
+# A missing variable is HTTP 404 (this gh says that, not "not found"). Only that
+# response counts as already unset. Auth and permission errors stay visible, and
+# the target does not report manual mode when the variable is still set.
 # Usage: make review-mode MODE=auto|manual
 review-mode:
 	@case "$(MODE)" in \
 		auto) gh variable set AUTO_REVIEW --body true ;; \
-		manual) gh variable delete AUTO_REVIEW 2>/dev/null || echo "AUTO_REVIEW is already unset." ;; \
+		manual) \
+			err=$$(gh variable delete AUTO_REVIEW 2>&1) || { \
+				case "$$err" in \
+					*HTTP\ 404*|*[Nn]ot\ [Ff]ound*) echo "AUTO_REVIEW is already unset." ;; \
+					*) printf '%s\n' "$$err" >&2; exit 1 ;; \
+				esac; \
+			} ;; \
 		*) echo "Usage: make review-mode MODE=auto|manual" >&2; exit 1 ;; \
 	esac
 	@echo "review-mode=$(MODE)"
