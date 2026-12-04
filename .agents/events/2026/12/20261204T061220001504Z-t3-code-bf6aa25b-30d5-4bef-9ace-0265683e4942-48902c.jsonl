@@ -1,0 +1,1 @@
+{"commits": ["fc6589db03cf88e587a2c9d2cf9b4dfaf9079c64"], "event": "Recorded the schema fix after rebasing onto develop.", "issues": ["#516", "#594"], "prs": ["#687"], "session_id": "t3-code:bf6aa25b-30d5-4bef-9ace-0265683e4942", "stream": "ledger", "timestamp": "2026-12-04T06:12:20+00:00"}
