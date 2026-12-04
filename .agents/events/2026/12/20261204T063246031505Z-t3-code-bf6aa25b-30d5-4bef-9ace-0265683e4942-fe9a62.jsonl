@@ -1,0 +1,1 @@
+{"commits": ["db59db9ceaf3a2a9d97c1b586e87f413145bfa46"], "event": "A connection scan that straddles a currentUser change is read again, and signedInAccount has one override.", "issues": ["#514"], "prs": ["#685"], "session_id": "t3-code:bf6aa25b-30d5-4bef-9ace-0265683e4942", "stream": "ledger", "timestamp": "2026-12-04T06:32:46+00:00"}
