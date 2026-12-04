@@ -1,0 +1,357 @@
+[
+  {
+    "area": "flow",
+    "short": "9ec70706",
+    "sha": "9ec70706af7ed772d6a3f0148d42321de9168faf",
+    "parent": "5d1727655f9590f6261b43d83d167e57b7a247a6",
+    "subject": "fix(shopping): recover from partial item actions",
+    "code_files": [
+      "assets/translations/en.json",
+      "assets/translations/nb.json",
+      "lib/views/collection_detail_view.dart",
+      "lib/views/receipt_scan_view.dart",
+      "lib/widgets/collection/shopping_list_item_card.dart"
+    ],
+    "lib_files": [
+      "lib/views/collection_detail_view.dart",
+      "lib/views/receipt_scan_view.dart",
+      "lib/widgets/collection/shopping_list_item_card.dart"
+    ],
+    "test_paths": [
+      "test/support/fake_product_repository.dart",
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "test_files": [
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "ref_loc": 181,
+    "valid": true,
+    "parent_test_compiles": true,
+    "parent_test_fails": true,
+    "commit_test_passes": true,
+    "parent_lib_errors": 0,
+    "commit_lib_errors": 0,
+    "parent_counts": [
+      7,
+      4
+    ],
+    "commit_counts": [
+      11,
+      0
+    ],
+    "notes": "",
+    "elapsed_s": 163.8
+  },
+  {
+    "area": "flow",
+    "short": "6adb3a35",
+    "sha": "6adb3a357ef24b2d0d74bfee816b24a1f37cfee6",
+    "parent": "118aa746efdb52b6385b6f45fee76173f12a2864",
+    "subject": "fix(auth): bound web OAuth popups with timeout and cancel affordance",
+    "code_files": [
+      "lib/controllers/user_controller.dart",
+      "lib/services/firebase_auth_service.dart",
+      "lib/utils/auth_error_handler.dart",
+      "lib/views/auth_view.dart",
+      "lib/views/landing_page_view.dart",
+      "lib/widgets/auth/social_auth_section.dart",
+      "lib/widgets/settings/social_connections_section.dart",
+      "lib/widgets/settings/social_provider_tile.dart"
+    ],
+    "lib_files": [
+      "lib/controllers/user_controller.dart",
+      "lib/services/firebase_auth_service.dart",
+      "lib/utils/auth_error_handler.dart",
+      "lib/views/auth_view.dart",
+      "lib/views/landing_page_view.dart",
+      "lib/widgets/auth/social_auth_section.dart",
+      "lib/widgets/settings/social_connections_section.dart",
+      "lib/widgets/settings/social_provider_tile.dart"
+    ],
+    "test_paths": [
+      "test/services/auth_service_test.dart",
+      "test/services/user_controller_test.dart",
+      "test/utils/auth_error_handler_test.dart",
+      "test/views/auth_view_test.dart",
+      "test/widgets/settings/social_connections_section_test.dart"
+    ],
+    "test_files": [
+      "test/services/auth_service_test.dart",
+      "test/services/user_controller_test.dart",
+      "test/utils/auth_error_handler_test.dart",
+      "test/views/auth_view_test.dart",
+      "test/widgets/settings/social_connections_section_test.dart"
+    ],
+    "ref_loc": 149,
+    "valid": true,
+    "parent_test_compiles": false,
+    "parent_test_fails": true,
+    "commit_test_passes": true,
+    "parent_lib_errors": 0,
+    "commit_lib_errors": 0,
+    "parent_counts": [
+      25,
+      4
+    ],
+    "commit_counts": [
+      91,
+      0
+    ],
+    "notes": "",
+    "parent_test_compile_errors": [
+      "error - test/services/auth_service_test.dart:233:48 - The method 'withPopupTimeout' isn't defined for the type 'AuthService'. Try correcting the name to the name of an existing method, or defining a method named 'withPopupTimeout'. - undefined_method",
+      "error - test/services/auth_service_test.dart:266:48 - The method 'withPopupTimeout' isn't defined for the type 'AuthService'. Try correcting the name to the name of an existing method, or defining a method named 'withPopupTimeout'. - undefined_method",
+      "error - test/services/auth_service_test.dart:309:48 - The method 'withPopupTimeout' isn't defined for the type 'AuthService'. Try correcting the name to the name of an existing method, or defining a method named 'withPopupTimeout'. - undefined_method",
+      "error - test/services/user_controller_test.dart:177:31 - The getter 'isSocialSignInLoading' isn't defined for the type 'UserController'. Try importing the library that defines 'isSocialSignInLoading', correcting the name to the name of an existing getter, or defining a getter or field named 'isSocialSignInLoading'. - undefined_getter",
+      "error - test/services/user_controller_test.dart:179:24 - The method 'cancelSocialSignIn' isn't defined for the type 'UserController'. Try correcting the name to the name of an existing method, or defining a method named 'cancelSocialSignIn'. - undefined_method"
+    ],
+    "elapsed_s": 157.9
+  },
+  {
+    "area": "flow",
+    "short": "097cde97",
+    "sha": "097cde975efbf714abd8a8a4fa1613e612b03fd1",
+    "parent": "2043bf5473699dcc0834e9447e8c0f2ae6166d74",
+    "subject": "fix(router): not-found view, sign-in return path, legal modal underlay",
+    "code_files": [
+      "assets/translations/en.json",
+      "assets/translations/nb.json",
+      "lib/constants/public_routes.dart",
+      "lib/routes/go_router.dart",
+      "lib/routes/modal_underlay.dart",
+      "lib/routes/redirect.dart",
+      "lib/routes/routes.dart",
+      "lib/views/auth_view.dart",
+      "lib/views/not_found_view.dart",
+      "lib/widgets/common/url_modal_dialog.dart"
+    ],
+    "lib_files": [
+      "lib/constants/public_routes.dart",
+      "lib/routes/go_router.dart",
+      "lib/routes/modal_underlay.dart",
+      "lib/routes/redirect.dart",
+      "lib/routes/routes.dart",
+      "lib/views/auth_view.dart",
+      "lib/views/not_found_view.dart",
+      "lib/widgets/common/url_modal_dialog.dart"
+    ],
+    "test_paths": [
+      "test/router_auth_flow_test.dart"
+    ],
+    "test_files": [
+      "test/router_auth_flow_test.dart"
+    ],
+    "ref_loc": 279,
+    "valid": true,
+    "parent_test_compiles": false,
+    "parent_test_fails": true,
+    "commit_test_passes": true,
+    "parent_lib_errors": 0,
+    "commit_lib_errors": 0,
+    "parent_counts": [
+      0,
+      1
+    ],
+    "commit_counts": [
+      10,
+      0
+    ],
+    "notes": "",
+    "parent_test_compile_errors": [
+      "error - router_auth_flow_test.dart:31:8 - Target of URI doesn't exist: 'package:foodsavr/views/not_found_view.dart'. Try creating the file referenced by the URI, or try using a URI for a file that does exist. - uri_does_not_exist",
+      "error - router_auth_flow_test.dart:502:28 - Undefined name 'NotFoundView'. Try correcting the name to one that is defined, or defining the name. - undefined_identifier"
+    ],
+    "elapsed_s": 181.6
+  },
+  {
+    "area": "data",
+    "short": "45ff0b7b",
+    "sha": "45ff0b7b8267a6203421412def200d3e72b8e119",
+    "parent": "f8468c5dd2cce343c84afff623f6e08b71328ae4",
+    "subject": "fix(collections): never fall back once a membership transaction has staged writes",
+    "code_files": [
+      "lib/repositories/collection_repository.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "lib_files": [
+      "lib/repositories/collection_repository.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "test_paths": [
+      "test/repositories/collection_repository_offline_fallback_test.dart",
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "test_files": [
+      "test/repositories/collection_repository_offline_fallback_test.dart",
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "ref_loc": 95,
+    "valid": true,
+    "parent_test_compiles": true,
+    "parent_test_fails": true,
+    "commit_test_passes": true,
+    "parent_lib_errors": 0,
+    "commit_lib_errors": 0,
+    "parent_counts": [
+      14,
+      1
+    ],
+    "commit_counts": [
+      15,
+      0
+    ],
+    "notes": "",
+    "elapsed_s": 130.6
+  },
+  {
+    "area": "data",
+    "short": "4f14bea8",
+    "sha": "4f14bea8fb1a9a3fa010fe0345e547ba6ba0ebb8",
+    "parent": "68e722ead60f35d5f865bad81b910f85328d1ce0",
+    "subject": "fix(collections): preserve shared products on collection deletion",
+    "code_files": [
+      "assets/translations/en.json",
+      "assets/translations/nb.json",
+      "lib/repositories/collection_repository.dart",
+      "lib/repositories/product_repository.dart",
+      "lib/services/collection_service.dart",
+      "lib/views/collection_detail_view.dart",
+      "lib/views/collection_list_view.dart",
+      "lib/widgets/collection/delete_collection_sheet.dart"
+    ],
+    "lib_files": [
+      "lib/repositories/collection_repository.dart",
+      "lib/repositories/product_repository.dart",
+      "lib/services/collection_service.dart",
+      "lib/views/collection_detail_view.dart",
+      "lib/views/collection_list_view.dart",
+      "lib/widgets/collection/delete_collection_sheet.dart"
+    ],
+    "test_paths": [
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "test_files": [
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "ref_loc": 207,
+    "valid": true,
+    "parent_test_compiles": false,
+    "parent_test_fails": true,
+    "commit_test_passes": true,
+    "parent_lib_errors": 0,
+    "commit_lib_errors": 0,
+    "parent_counts": [
+      0,
+      1
+    ],
+    "commit_counts": [
+      5,
+      0
+    ],
+    "notes": "",
+    "parent_test_compile_errors": [
+      "error - adaptive_collections_test.dart:170:28 - The method 'deleteCollectionOnly' isn't defined for the type 'CollectionService'. Try correcting the name to the name of an existing method, or defining a method named 'deleteCollectionOnly'. - undefined_method"
+    ],
+    "elapsed_s": 137.8
+  },
+  {
+    "area": "data",
+    "short": "c0716d3c",
+    "sha": "c0716d3cadf7f6fe44d9d51ece3152a96a0963e2",
+    "parent": "55db9a710f4b3bd2e5c396bfd0a7bdc4eca5f84a",
+    "subject": "refactor(di): inject the data export section's services",
+    "code_files": [
+      "lib/views/dashboard_view.dart",
+      "lib/views/settings_view.dart",
+      "lib/widgets/dashboard/dashboard_entry_points.dart",
+      "lib/widgets/dashboard/dashboard_export_dialog.dart",
+      "lib/widgets/product/global_essentials_picker.dart",
+      "lib/widgets/settings/data_export_section.dart"
+    ],
+    "lib_files": [
+      "lib/views/dashboard_view.dart",
+      "lib/views/settings_view.dart",
+      "lib/widgets/dashboard/dashboard_entry_points.dart",
+      "lib/widgets/dashboard/dashboard_export_dialog.dart",
+      "lib/widgets/product/global_essentials_picker.dart",
+      "lib/widgets/settings/data_export_section.dart"
+    ],
+    "test_paths": [
+      "test/support/app_flows.dart",
+      "test/views/barcode_scan_view_test.dart",
+      "test/widgets/dashboard/dashboard_entry_points_test.dart",
+      "test/widgets/settings/data_export_section_test.dart"
+    ],
+    "test_files": [
+      "test/views/barcode_scan_view_test.dart",
+      "test/widgets/dashboard/dashboard_entry_points_test.dart",
+      "test/widgets/settings/data_export_section_test.dart"
+    ],
+    "ref_loc": 93,
+    "valid": true,
+    "parent_test_compiles": false,
+    "parent_test_fails": true,
+    "commit_test_passes": true,
+    "parent_lib_errors": 0,
+    "commit_lib_errors": 0,
+    "parent_counts": [
+      4,
+      3
+    ],
+    "commit_counts": [
+      39,
+      0
+    ],
+    "notes": "",
+    "parent_test_compile_errors": [
+      "error - test/widgets/dashboard/dashboard_entry_points_test.dart:135:17 - The named parameter 'exportService' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'exportService'. - undefined_named_parameter",
+      "error - test/widgets/dashboard/dashboard_entry_points_test.dart:136:17 - The named parameter 'authService' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'authService'. - undefined_named_parameter",
+      "error - test/widgets/settings/data_export_section_test.dart:72:11 - The named parameter 'logger' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'logger'. - undefined_named_parameter",
+      "error - test/widgets/settings/data_export_section_test.dart:232:11 - The named parameter 'logger' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'logger'. - undefined_named_parameter"
+    ],
+    "elapsed_s": 125.4
+  },
+  {
+    "area": "data",
+    "short": "f26d7150",
+    "sha": "f26d7150233dd65617c04e55433d01deb1721f94",
+    "parent": "c8ff8945dedd0fae299fab5dfee91a73a2f88dcb",
+    "subject": "fix(collections): resolve the delete sheet count from the fresh source",
+    "code_files": [
+      "lib/services/collection_service.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "lib_files": [
+      "lib/services/collection_service.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "test_paths": [
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "test_files": [
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "ref_loc": 37,
+    "valid": true,
+    "parent_test_compiles": false,
+    "parent_test_fails": true,
+    "commit_test_passes": true,
+    "parent_lib_errors": 0,
+    "commit_lib_errors": 0,
+    "parent_counts": [
+      0,
+      1
+    ],
+    "commit_counts": [
+      7,
+      0
+    ],
+    "notes": "",
+    "parent_test_compile_errors": [
+      "error - adaptive_collections_test.dart:75:25 - The method 'resolveContents' isn't defined for the type '_Collections'. Try correcting the name to the name of an existing method, or defining a method named 'resolveContents'. - undefined_method",
+      "error - adaptive_collections_test.dart:223:28 - The method 'resolveContents' isn't defined for the type 'CollectionService'. Try correcting the name to the name of an existing method, or defining a method named 'resolveContents'. - undefined_method",
+      "error - adaptive_collections_test.dart:284:25 - The method 'resolveContents' isn't defined for the type 'CollectionService'. Try correcting the name to the name of an existing method, or defining a method named 'resolveContents'. - undefined_method"
+    ],
+    "elapsed_s": 95.4
+  }
+]
