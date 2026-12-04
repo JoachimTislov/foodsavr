@@ -398,8 +398,10 @@ class StoreCredentials {
 
   /// Writes [key] for [owner], checked on both sides like [_read].
   ///
-  /// [SecureStorage] resolves the account itself; the check runs right
-  /// before the call so the account it resolves is [owner].
+  /// [SecureStorage.write] waits for account cleanup before it stores the
+  /// value. The key is [owner]'s, not whoever is signed in when that wait
+  /// ends. The check after the write discards the result if the account
+  /// changed.
   Future<void> _write(
     String owner,
     Provider provider,
@@ -407,7 +409,7 @@ class StoreCredentials {
     String? value,
   ) async {
     _ensureOwner(owner);
-    await _storage.write(provider, key, value);
+    await _storage.write(provider, key, value, account: owner);
     _ensureOwner(owner);
   }
 

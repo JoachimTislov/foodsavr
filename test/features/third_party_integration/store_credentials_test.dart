@@ -160,6 +160,29 @@ REMA_RECEIPTS=/receipts
     },
   );
 
+  test(
+    'a save does not store the previous account under the next one',
+    () async {
+      final subject = credentials((_) => fail('unexpected request'));
+      storage.beforeResolve = () async {
+        storage.beforeResolve = null;
+        await accounts.use(FakeAccounts.user('b'));
+      };
+
+      await expectLater(
+        subject.save(
+          provider,
+          accessToken: 'a-access',
+          refreshToken: 'a-refresh',
+        ),
+        throwsA(isA<StoreAccountChanged>()),
+      );
+
+      final stored = await const FlutterSecureStorage().readAll();
+      expect(stored.keys.where((key) => key.startsWith('store.b.')), isEmpty);
+    },
+  );
+
   test('a save stops when the account switches between writes', () async {
     final subject = credentials((_) => fail('unexpected request'));
     storage.afterWrite = (_) async {
@@ -424,11 +447,18 @@ class _HookedStorage extends SecureStorage {
   _HookedStorage(FakeAccounts accounts)
     : super(const FlutterSecureStorage(), auth: accounts.auth);
 
+  Future<void> Function()? beforeResolve;
   Future<void> Function(Key key)? afterWrite;
 
   @override
-  Future<void> write(Provider provider, Key key, String? value) async {
-    await super.write(provider, key, value);
+  Future<void> write(
+    Provider provider,
+    Key key,
+    String? value, {
+    String? account,
+  }) async {
+    await beforeResolve?.call();
+    await super.write(provider, key, value, account: account);
     await afterWrite?.call(key);
   }
 }
