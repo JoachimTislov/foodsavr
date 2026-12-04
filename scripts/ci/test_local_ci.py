@@ -196,6 +196,7 @@ class LocalCiTest(unittest.TestCase):
         self.assertTrue(ci.ci_filters(["firestore.rules"])["rules"])
         self.assertTrue(ci.ci_filters(["packages/foodsavr_core/pubspec.yaml"])["deps"])
         self.assertFalse(any(ci.ci_filters(["scripts/github/merge_gate.py"])[k] for k in ("dart", "web", "deps")))
+        self.assertTrue(ci.ci_filters(["specs/registries/feature-modules.yaml"])["dart"])
 
     def test_design_files_start_no_suites(self):
         files = [".gitignore", "stitch/README.md", "stitch/1.2.0/mobile/landing/README.md",
