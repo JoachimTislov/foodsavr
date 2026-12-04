@@ -22,7 +22,7 @@ Every user-facing capability is a **feature module**. A module declares:
 - `trialable`: whether a one-time trial exists;
 - `killSwitchable`: whether Remote Config may switch it off (default true; false for modules that give users access to their own data, inventory viewing and data portability, which have no Remote Config key).
 
-A module can be disabled without touching any other module: callers ask the resolver, never a plan or a flag directly. The catalog shape is [contracts/feature-registry.schema.json](../contracts/feature-registry.schema.json); the catalog instance, plans and limits are [registries/feature-modules.yaml](../registries/feature-modules.yaml). The app bundles the catalog, so resolution works offline.
+A module can be disabled without touching any other module: callers ask the resolver, never a plan or a flag directly. The catalog shape is [schemas/feature-registry.schema.json](../schemas/feature-registry.schema.json); the catalog instance, plans and limits are [registries/feature-modules.yaml](../registries/feature-modules.yaml). The app bundles the catalog, so resolution works offline.
 
 ### Resolution order
 
