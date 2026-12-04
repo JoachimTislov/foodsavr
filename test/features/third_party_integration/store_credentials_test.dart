@@ -204,6 +204,112 @@ REMA_RECEIPTS=/receipts
     }
   });
 
+  test('a save stops when the same account signs out and back in', () async {
+    final subject = credentials((_) => fail('unexpected request'));
+    storage.beforeResolve = () async {
+      storage.beforeResolve = null;
+      await accounts.use(null);
+      await accounts.use(FakeAccounts.user('a'));
+    };
+
+    await expectLater(
+      subject.save(
+        provider,
+        accessToken: 'a-access',
+        refreshToken: 'a-refresh',
+      ),
+      throwsA(isA<StoreAccountChanged>()),
+    );
+
+    final stored = await const FlutterSecureStorage().readAll();
+    expect(stored.keys.where((key) => key.startsWith('store.')), isEmpty);
+  });
+
+  test('a save writes the access token before its expiry', () async {
+    final order = <Key>[];
+    storage.afterWrite = (key) async {
+      order.add(key);
+    };
+    final subject = credentials((_) => fail('unexpected request'));
+
+    await subject.save(
+      provider,
+      accessToken: 'a-access',
+      refreshToken: 'a-refresh',
+      accessTokenExpiration: DateTime.utc(2030),
+    );
+
+    expect(order.first, Key.refresh_token);
+    expect(
+      order.indexOf(Key.access_token),
+      lessThan(order.indexOf(Key.expires_at)),
+    );
+  });
+
+  test('a read uses the account that started it', () async {
+    await accounts.use(FakeAccounts.user('b'));
+    await storage.idle;
+    const box = FlutterSecureStorage();
+    await box.write(key: 'store.a.rema.access_token', value: 'a-access');
+    await box.write(key: 'store.b.rema.access_token', value: 'b-access');
+
+    expect(
+      await storage.read(provider, Key.access_token, account: 'a'),
+      'a-access',
+    );
+    expect(await storage.read(provider, Key.access_token), 'b-access');
+  });
+
+  test('a 401 after disconnect does not mark reconnect', () async {
+    await connect(expiresIn: const Duration(hours: 1));
+    final pending = Completer<http.Response>();
+    final subject = credentials((request) {
+      if (request.url.toString() == 'https://store.example/revoke') {
+        return http.Response('', 200);
+      }
+      return http.Response('{"access_token":"new-access"}', 200);
+    });
+
+    final sent = subject.send(provider, (_) => pending.future);
+    await pumpEventQueue();
+    await subject.revoke(provider);
+    pending.complete(http.Response('', 401));
+
+    await expectLater(sent, throwsA(isA<StoreTemporarilyUnavailable>()));
+    expect(await subject.reconnectRequired(provider), isFalse);
+  });
+
+  test('a new grant does not join the previous refresh', () async {
+    await connect(expiresIn: -const Duration(minutes: 5));
+    final gate = Completer<http.Response>();
+    var calls = 0;
+    final subject = credentials((_) async {
+      calls++;
+      if (calls == 1) return gate.future;
+      return http.Response(
+        '{"access_token":"second","refresh_token":"second-refresh","expires_in":3600}',
+        200,
+      );
+    });
+
+    final old = subject.accessToken(provider);
+    await pumpEventQueue();
+    await subject.save(
+      provider,
+      accessToken: 'fresh',
+      refreshToken: 'fresh-refresh',
+      accessTokenExpiration: DateTime.now().toUtc().subtract(
+        const Duration(minutes: 5),
+      ),
+    );
+    final next = subject.accessToken(provider);
+    await pumpEventQueue();
+    gate.complete(http.Response('{"error":"invalid_grant"}', 400));
+
+    await expectLater(old, throwsA(isA<StoreReconnectRequired>()));
+    expect(await next, 'second');
+  });
+
   test('a save for an account that signed out stores nothing', () async {
     final subject = credentials((_) => fail('unexpected request'));
     await accounts.use(FakeAccounts.user('b'));
@@ -456,9 +562,16 @@ class _HookedStorage extends SecureStorage {
     Key key,
     String? value, {
     String? account,
+    int? generation,
   }) async {
     await beforeResolve?.call();
-    await super.write(provider, key, value, account: account);
+    await super.write(
+      provider,
+      key,
+      value,
+      account: account,
+      generation: generation,
+    );
     await afterWrite?.call(key);
   }
 }

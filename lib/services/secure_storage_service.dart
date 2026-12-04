@@ -7,6 +7,11 @@ import 'package:foodsavr/features/third_party_integration/models/provider_model.
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
+/// The signed-in account or its session changed while storage waited.
+class AccountSessionChanged implements Exception {
+  const AccountSessionChanged();
+}
+
 enum Key {
   access_token,
   refresh_token,
@@ -19,12 +24,13 @@ enum Key {
 /// Store credentials in [FlutterSecureStorage], scoped to the signed-in
 /// FoodSavr account.
 ///
-/// Keys are `store.<uid>.<provider>.<key>`, and every read and write uses the
-/// current Firebase user's uid. That scoping is the isolation guarantee: one
-/// account never reads another's credentials. The auth listener below only
-/// tidies the device (removing a previous account's tokens on sign-out or an
-/// account switch), and it runs only once this lazy singleton is first
-/// resolved.
+/// Keys are `store.<uid>.<provider>.<key>`. A call that names an account uses
+/// that account's key, including after cleanup switches who is signed in.
+/// A call that does not name an account uses the current Firebase user's uid.
+/// That scoping is the isolation guarantee: one account never reads another's
+/// credentials. The auth listener below only tidies the device (removing a
+/// previous account's tokens on sign-out or an account switch), and it runs
+/// only once this lazy singleton is first resolved.
 ///
 /// Unscoped keys from earlier versions have no verifiable owner; they are
 /// deleted on the first auth event, and those stores must be reconnected.
@@ -71,6 +77,15 @@ class SecureStorage {
   @visibleForTesting
   Future<void> get idle => _pending;
 
+  void _requireSession(String? account, int? generation) {
+    if (generation != null && generation != _accountGeneration) {
+      throw const AccountSessionChanged();
+    }
+    if (account != null && account != accountId) {
+      throw const AccountSessionChanged();
+    }
+  }
+
   static String _scoped(String uid, Provider provider, Key key) =>
       '$_prefix$uid.${provider.name}.${key.name}';
 
@@ -81,9 +96,15 @@ class SecureStorage {
       for (final key in Key.values) _legacy(provider, key),
   };
 
-  Future<String?> read(Provider provider, Key key) async {
+  /// Reads [key] for [account], or for the signed-in account when [account]
+  /// is omitted.
+  ///
+  /// [account] is the one captured when the operation started. Pending
+  /// cleanup can switch the signed-in account before this runs, and the key
+  /// is the captured account's, not whoever is signed in afterwards.
+  Future<String?> read(Provider provider, Key key, {String? account}) async {
     await _pending;
-    final uid = accountId;
+    final uid = account ?? accountId;
     if (uid == null) return null;
     return _storage.read(key: _scoped(uid, provider, key));
   }
@@ -94,14 +115,18 @@ class SecureStorage {
   /// [account] is the one captured when the operation started. Pending
   /// cleanup can switch the signed-in account before this runs, and the
   /// key is the captured account's, not whoever is signed in afterwards.
-  /// Throws [StateError] when no account is available.
+  /// [generation] is that account's session. When either no longer matches,
+  /// this throws [AccountSessionChanged] and stores nothing. Throws
+  /// [StateError] when no account is available.
   Future<void> write(
     Provider provider,
     Key key,
     String? value, {
     String? account,
+    int? generation,
   }) async {
     await _pending;
+    _requireSession(account, generation);
     final uid = account ?? accountId;
     if (uid == null) throw StateError('No signed-in account');
     await _storage.write(key: _scoped(uid, provider, key), value: value);

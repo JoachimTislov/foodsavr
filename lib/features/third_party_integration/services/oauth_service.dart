@@ -16,7 +16,13 @@ import 'package:webview_flutter/webview_flutter.dart';
 class OAuthService implements IOAuthService {
   final Logger _logger;
   final SecureStorage _secureStorage;
-  ({Provider provider, OAuthUtil util, String account, Completer<void> result})?
+  ({
+    Provider provider,
+    OAuthUtil util,
+    String account,
+    int generation,
+    Completer<void> result,
+  })?
   _attempt;
   bool _exchanging = false;
 
@@ -58,6 +64,7 @@ class OAuthService implements IOAuthService {
                   attempt.util,
                   code,
                   attempt.account,
+                  attempt.generation,
                 );
                 attempt.result.complete();
               } catch (_) {
@@ -90,8 +97,12 @@ class OAuthService implements IOAuthService {
     OAuthUtil util,
     String code,
     String account,
+    int generation,
   ) async {
-    if (_credentials.account != account) throw const StoreAccountChanged();
+    if (_credentials.account != account ||
+        _credentials.accountGeneration != generation) {
+      throw const StoreAccountChanged();
+    }
     final response = await post(
       Uri.parse(util.env('TOKEN_URL')),
       body: util.tokenBody(code),
@@ -121,6 +132,7 @@ class OAuthService implements IOAuthService {
     await _credentials.save(
       provider,
       account: account,
+      sessionGeneration: generation,
       accessToken: accessToken,
       refreshToken: refreshToken,
       idToken: idToken is String ? idToken : null,
@@ -133,6 +145,7 @@ class OAuthService implements IOAuthService {
     if (_attempt != null) throw const OAuthAuthorizationException();
     final account = _credentials.account;
     if (account == null) throw const OAuthAuthorizationException();
+    final generation = _credentials.accountGeneration;
 
     final util = OAuthUtil(provider);
     final uri = util.authUri();
@@ -141,6 +154,7 @@ class OAuthService implements IOAuthService {
       provider: provider,
       util: util,
       account: account,
+      generation: generation,
       result: result,
     );
 
