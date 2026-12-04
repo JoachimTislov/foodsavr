@@ -28,14 +28,22 @@
     "gcs": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["bucket", "project", "location", "bucket_override_env"],
+      "required": ["location", "bucket_override_env"],
       "properties": {
-        "bucket": {"type": "string", "minLength": 1, "description": "Bucket name without the gs:// scheme."},
-        "project": {"type": "string", "minLength": 1},
+        "bucket": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bucket name without the gs:// scheme. Instance identity: read it from .agents/instance.local.json or the environment, never from the tracked file."
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCP project. Instance identity: read it from .agents/instance.local.json or the environment, never from the tracked file."
+        },
         "location": {"type": "string", "minLength": 1},
         "bucket_override_env": {
           "const": "AGENT_TELEMETRY_BUCKET",
-          "description": "A non-empty value overrides the configured bucket when backend is gcs."
+          "description": "When backend is gcs, a non-empty value of this variable supplies the bucket and wins over a local value."
         }
       }
     }
