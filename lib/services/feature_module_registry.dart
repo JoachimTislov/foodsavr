@@ -111,13 +111,13 @@ class FeatureModuleRegistry {
       (throw ArgumentError.value(id, 'id', 'unknown feature module'));
 
   /// True when the module and everything it depends on is built and not
-  /// switched off. A module that is not kill-switchable is always on.
+  /// switched off. A module that is not kill-switchable skips only the
+  /// remote step (ADR 0008); it still has to be built.
   bool isEnabled(String moduleId) {
     final entry = module(moduleId);
-    if (!entry.killSwitchable) return true;
-    return entry.isBuilt &&
-        _remoteEnabled(entry.remoteConfigKey!) &&
-        entry.dependencies.every(isEnabled);
+    final built = entry.isBuilt && entry.dependencies.every(isEnabled);
+    if (!entry.killSwitchable) return built;
+    return built && _remoteEnabled(entry.remoteConfigKey!);
   }
 
   void _checkDependencies() {
