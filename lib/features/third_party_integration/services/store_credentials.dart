@@ -48,7 +48,7 @@ class StoreCredentials {
   final SecureStorage _storage;
   final http.Client _client;
   final Logger _logger;
-  final Map<(String, Provider), Future<String>> _refreshing = {};
+  final Map<(String, Provider, int), Future<String>> _refreshing = {};
   final Map<(String, Provider), Future<void>> _locks = {};
   final Map<(String, Provider), int> _generations = {};
 
@@ -87,9 +87,16 @@ class StoreCredentials {
     if (owner == null) return null;
     final token = await accessToken(provider);
     if (token == null) return null;
+    final generation = _generation(owner, provider);
     final response = await request(token);
     _ensureOwner(owner);
     if (response.statusCode != 401) return response;
+    // Revoke or a new grant supersedes this request. Refreshing it would
+    // mark the replacement, or a store the user just disconnected, for
+    // reconnect.
+    if (_generation(owner, provider) != generation) {
+      throw const StoreTemporarilyUnavailable();
+    }
 
     final refreshed = await refresh(provider, rejected: token);
     final retried = await request(refreshed);
@@ -124,7 +131,7 @@ class StoreCredentials {
   Future<String> refresh(Provider provider, {required String rejected}) {
     final owner = _storage.accountId;
     if (owner == null) return Future.error(const StoreAccountChanged());
-    final flight = (owner, provider);
+    final flight = (owner, provider, _generation(owner, provider));
     return _refreshing[flight] ??= _refresh(owner, provider, rejected)
         .whenComplete(
           // A block body: returning the removed future would await itself.
@@ -147,6 +154,7 @@ class StoreCredentials {
     String rejected,
   ) async {
     final generation = _generation(owner, provider);
+    final session = _storage.accountGeneration;
     final current = await _read(owner, provider, Key.access_token);
     if (current != null &&
         current != rejected &&
@@ -220,6 +228,7 @@ class StoreCredentials {
         owner,
         provider,
         generation,
+        session,
         accessToken: access,
         refreshToken: rotated is String && rotated.isNotEmpty
             ? rotated
@@ -263,13 +272,19 @@ class StoreCredentials {
   Future<void> save(
     Provider provider, {
     String? account,
+    int? sessionGeneration,
     required String accessToken,
     required String refreshToken,
     String? idToken,
     DateTime? accessTokenExpiration,
   }) {
     final owner = account ?? _storage.accountId;
-    if (owner == null) return Future.error(const StoreAccountChanged());
+    final session = sessionGeneration ?? _storage.accountGeneration;
+    if (owner == null ||
+        _storage.accountId != owner ||
+        _storage.accountGeneration != session) {
+      return Future.error(const StoreAccountChanged());
+    }
     final generation = _supersede(owner, provider);
     return _locked(
       owner,
@@ -278,6 +293,7 @@ class StoreCredentials {
         owner,
         provider,
         generation,
+        session,
         accessToken: accessToken,
         refreshToken: refreshToken,
         idToken: idToken,
@@ -292,7 +308,8 @@ class StoreCredentials {
   Future<void> _commit(
     String owner,
     Provider provider,
-    int generation, {
+    int generation,
+    int session, {
     required String accessToken,
     required String refreshToken,
     String? idToken,
@@ -301,12 +318,15 @@ class StoreCredentials {
     for (final (key, value) in [
       (Key.refresh_token, refreshToken),
       (Key.id_token, idToken),
-      (Key.expires_at, accessTokenExpiration?.toIso8601String()),
       (Key.reconnect_reason, null),
       (Key.access_token, accessToken),
+      (Key.expires_at, accessTokenExpiration?.toIso8601String()),
     ]) {
       _ensureCurrent(owner, provider, generation);
-      await _write(owner, provider, key, value);
+      if (_storage.accountGeneration != session) {
+        throw const StoreAccountChanged();
+      }
+      await _write(owner, provider, key, value, session: session);
     }
   }
 
@@ -316,10 +336,17 @@ class StoreCredentials {
   /// Clears [provider]'s credentials and records the rejected grant. Runs
   /// inside the commit lock.
   Future<void> _markReconnect(String owner, Provider provider) async {
+    final session = _storage.accountGeneration;
     _supersede(owner, provider);
     _ensureOwner(owner);
     await _storage.clear(provider, account: owner);
-    await _write(owner, provider, Key.reconnect_reason, revokedReason);
+    await _write(
+      owner,
+      provider,
+      Key.reconnect_reason,
+      revokedReason,
+      session: session,
+    );
   }
 
   /// Revokes the grant at the store when it publishes a revocation endpoint
@@ -391,7 +418,7 @@ class StoreCredentials {
   /// read so a value read after a switch is never used.
   Future<String?> _read(String owner, Provider provider, Key key) async {
     _ensureOwner(owner);
-    final value = await _storage.read(provider, key);
+    final value = await _storage.read(provider, key, account: owner);
     _ensureOwner(owner);
     return value;
   }
@@ -399,17 +426,31 @@ class StoreCredentials {
   /// Writes [key] for [owner], checked on both sides like [_read].
   ///
   /// [SecureStorage.write] waits for account cleanup before it stores the
-  /// value. The key is [owner]'s, not whoever is signed in when that wait
-  /// ends. The check after the write discards the result if the account
-  /// changed.
+  /// value. The key is [owner]'s, and [session] is that account's session
+  /// when the commit started. A switch, including a sign-out and sign-in as
+  /// the same account, stores nothing.
   Future<void> _write(
     String owner,
     Provider provider,
     Key key,
-    String? value,
-  ) async {
+    String? value, {
+    required int session,
+  }) async {
     _ensureOwner(owner);
-    await _storage.write(provider, key, value, account: owner);
+    if (_storage.accountGeneration != session) {
+      throw const StoreAccountChanged();
+    }
+    try {
+      await _storage.write(
+        provider,
+        key,
+        value,
+        account: owner,
+        generation: session,
+      );
+    } on AccountSessionChanged {
+      throw const StoreAccountChanged();
+    }
     _ensureOwner(owner);
   }
 

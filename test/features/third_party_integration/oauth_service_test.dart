@@ -118,6 +118,32 @@ REMA_TOKEN_URL=https://store.example/token
     );
   });
 
+  test('a sign-out and sign-in as the same account stores nothing', () async {
+    var exchanges = 0;
+    await runWithClient(
+      () async {
+        final authorization = service.authorize(provider);
+        final failure = expectLater(
+          authorization,
+          throwsA(isA<OAuthAuthorizationException>()),
+        );
+        await platform.redirect();
+        await failure;
+        expect(await storage.read(provider, Key.access_token), isNull);
+        expect(exchanges, 1);
+      },
+      () => MockClient((_) async {
+        exchanges++;
+        await accounts.use(null);
+        await accounts.use(FakeAccounts.user('a'));
+        return Response(
+          '{"access_token":"a-access","refresh_token":"a-refresh"}',
+          200,
+        );
+      }),
+    );
+  });
+
   test('an account switch during the exchange stores nothing', () async {
     var exchanges = 0;
     await runWithClient(
