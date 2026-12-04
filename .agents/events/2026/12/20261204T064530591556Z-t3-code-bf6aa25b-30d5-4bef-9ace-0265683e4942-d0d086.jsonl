@@ -1,0 +1,1 @@
+{"commits": ["bd7ddb6ba38865f915b159fca68ca552c9a5831a"], "event": "review-mode MODE=manual treats only a missing AUTO_REVIEW variable as already unset.", "issues": ["#594", "#516"], "prs": ["#687"], "session_id": "t3-code:bf6aa25b-30d5-4bef-9ace-0265683e4942", "stream": "ledger", "timestamp": "2026-12-04T06:45:30+00:00"}
