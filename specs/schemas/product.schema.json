@@ -18,7 +18,9 @@
         "required": ["quantity", "expirationDate"],
         "properties": {
           "quantity": { "type": "integer", "minimum": 0 },
-          "expirationDate": { "type": "string", "format": "date-time" }
+          "expirationDate": { "type": "string", "format": "date-time" },
+          "estimated": { "type": "boolean", "default": false },
+          "registeredAt": { "type": ["string", "null"], "format": "date-time" }
         }
       },
       "description": "Quantities and their expiration dates (ExpiryEntry)"

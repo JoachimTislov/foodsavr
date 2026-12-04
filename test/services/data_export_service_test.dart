@@ -207,7 +207,12 @@ void main() {
     // The dangling ID is left out; values are exact, formulas included.
     expect(fridgeProducts.map((p) => p['name']), [_milk.name, _cheese.name]);
     expect(fridgeProducts.first['expiries'], [
-      {'quantity': 2, 'expirationDate': '2026-12-03T00:00:00.000'},
+      {
+        'quantity': 2,
+        'expirationDate': '2026-12-03T00:00:00.000',
+        'estimated': false,
+        'registeredAt': null,
+      },
     ]);
     expect(data['products'], hasLength(3));
     expect(data['savedProducts'], hasLength(1));

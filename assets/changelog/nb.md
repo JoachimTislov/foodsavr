@@ -1,3 +1,7 @@
+## 2026-12-04
+
+- Skann en GS1-kode for å fylle inn produkt og utløpsdato samtidig. Når datoen er uleselig, kan du anslå den ut fra tidligere registreringer eller vanlig holdbarhet.
+
 ## 2026-12-03
 - Sletting av flere varer samtidig er mer pålitelig og viser hvor mange som ble slettet, og aktivitetssiden tilbyr ikke lenger å angre handlinger for mat fra en angret kvittering.
 - Hold inne (eller høyreklikk) en vare og velg Velg for å flytte eller slette flere samtidig, med angremulighet.
