@@ -149,25 +149,12 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
             spacing: Material3Config.spacing12,
             runSpacing: Material3Config.spacing12,
             children: [
-              if (inventory &&
-                  !widget.hidden.contains(DashboardAction.addProduct))
-                DashboardActionButton(
-                  icon: Icons.add_box_outlined,
-                  label: 'dashboard.createProduct'.tr(),
-                  onTap: () => _run(DashboardAction.addProduct),
-                  primary: true,
-                ),
-              if (expiry && !widget.hidden.contains(DashboardAction.addExpiry))
-                DashboardActionButton(
-                  icon: Icons.event_available_outlined,
-                  label: 'product.add_expiry'.tr(),
-                  onTap: () => _run(DashboardAction.addExpiry),
-                ),
               if (receipts &&
                   !widget.hidden.contains(DashboardAction.scanReceipt))
                 DashboardActionButton(
                   icon: Icons.receipt_long,
                   label: 'receipt.scanShort'.tr(),
+                  primary: true,
                   onTap: _hasCamera == true
                       ? () => _run(DashboardAction.scanReceipt)
                       : null,
@@ -177,6 +164,26 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   tooltip: _hasCamera == false
                       ? 'dashboard.noCameraHint'.tr()
                       : null,
+                ),
+              if (_integrations?.connections.isNotEmpty ?? false)
+                DashboardActionButton(
+                  icon: Icons.hub_outlined,
+                  label: 'dashboard.integrations'.tr(),
+                  primary: true,
+                  onTap: () => context.go('/settings'),
+                ),
+              if (inventory &&
+                  !widget.hidden.contains(DashboardAction.addProduct))
+                DashboardActionButton(
+                  icon: Icons.add_box_outlined,
+                  label: 'dashboard.createProduct'.tr(),
+                  onTap: () => _run(DashboardAction.addProduct),
+                ),
+              if (expiry && !widget.hidden.contains(DashboardAction.addExpiry))
+                DashboardActionButton(
+                  icon: Icons.event_available_outlined,
+                  label: 'product.add_expiry'.tr(),
+                  onTap: () => _run(DashboardAction.addExpiry),
                 ),
               DashboardActionButton(
                 icon: Icons.playlist_add,
@@ -221,12 +228,6 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   icon: Icons.move_up,
                   label: 'dashboard.transfer'.tr(),
                   onTap: () => context.go('/dashboard/transfer'),
-                ),
-              if (_integrations?.connections.isNotEmpty ?? false)
-                DashboardActionButton(
-                  icon: Icons.hub_outlined,
-                  label: 'dashboard.integrations'.tr(),
-                  onTap: () => context.go('/settings'),
                 ),
             ],
           );

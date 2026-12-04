@@ -42,6 +42,7 @@ class DashboardController extends ChangeNotifier {
     _preferences.addListener(_onPreferencesChanged);
   }
 
+  List<Product> estimatedProducts = const [];
   List<Product> _expired = const [];
   List<Product> _expiringSoon = const [];
   List<Collection> _inventories = const [];
@@ -82,6 +83,7 @@ class DashboardController extends ChangeNotifier {
     _loadedExpiringSoonDays = expiringSoonDays;
     final userId = _authService.getUserId();
     if (userId == null) {
+      estimatedProducts = const [];
       _expired = const [];
       _expiringSoon = const [];
       _inventories = const [];
@@ -114,6 +116,9 @@ class DashboardController extends ChangeNotifier {
 
     if (generation != _loadGeneration) return;
 
+    estimatedProducts = products
+        .where((p) => p.expiries.any((entry) => entry.estimated))
+        .toList();
     _expired = results[0] as List<Product>;
     _expiringSoon = results[1] as List<Product>;
     _inventories = _ofType(collections, CollectionType.inventory);

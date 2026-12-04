@@ -12,6 +12,7 @@ import '../models/product_model.dart';
 import '../interfaces/i_product_repository.dart';
 import '../utils/shelf_life.dart';
 import 'barcode_lookup_queue.dart';
+import 'receipt_barcode_mapping.dart';
 import 'open_food_facts_client.dart';
 
 @lazySingleton
@@ -63,6 +64,9 @@ class ProductService {
         .firstOrNull;
   }
 
+  static bool isStoreBarcode(String barcode) =>
+      RegExp(r'^2[0-9][0-9]{11}$').hasMatch(barcode);
+
   /// The last positive preview, handed to the add that follows it.
   (String, OffFound)? _previewed;
 
@@ -78,6 +82,7 @@ class ProductService {
         _findByBarcode(await getProducts(userId), barcode.trim()) != null) {
       return const ProductLookupResult(owned: true);
     }
+    if (isStoreBarcode(normalized)) return const ProductLookupResult();
     final lookup = await _offClient.lookup(
       normalized,
       languageCode: languageCode,
@@ -177,10 +182,10 @@ class ProductService {
         return ScanAddProductResult(product: updated, matchedExisting: true);
       }
 
-      // Calculate smart default expiry if none exists, else just increment quantity
-      final estimatedExpiry = _shelfLifeService.estimateExpiration(
-        existingProduct,
-      );
+      final observed = existingProduct.observedShelfLifeDays;
+      final estimatedExpiry = observed == null
+          ? _shelfLifeService.estimateExpiration(existingProduct)
+          : registeredAt.add(Duration(days: observed));
       final updatedProduct = estimatedExpiry == null
           ? existingProduct.copyWith(
               nonExpiringQuantity: existingProduct.nonExpiringQuantity + 1,
@@ -188,6 +193,7 @@ class ProductService {
           : existingProduct.withExpiry(
               estimatedExpiry,
               estimated: true,
+              fromHistory: observed != null,
               registeredAt: registeredAt,
             );
       _validateOrThrow(updatedProduct);
@@ -202,7 +208,9 @@ class ProductService {
 
     final previewed = _previewed;
     _previewed = null;
-    final lookup = previewed != null && previewed.$1 == normalizedBarcode
+    final lookup = isStoreBarcode(normalizedBarcode)
+        ? const OffNotFound()
+        : previewed != null && previewed.$1 == normalizedBarcode
         ? previewed.$2
         : await _offClient.lookup(
             normalizedBarcode,
@@ -563,6 +571,7 @@ class ProductService {
     DateTime date, {
     int quantity = 1,
     bool estimated = false,
+    bool fromHistory = false,
     DateTime? registeredAt,
   }) async {
     final stored = await _productRepository.get(productId);
@@ -571,6 +580,7 @@ class ProductService {
       date,
       quantity: quantity,
       estimated: estimated,
+      fromHistory: fromHistory,
       registeredAt: registeredAt,
     );
     _validateOrThrow(updated);
@@ -583,6 +593,88 @@ class ProductService {
       rethrow;
     }
   }
+
+  Future<Product> matchReceiptLine(
+    Product line,
+    String barcode,
+    DateTime expiry, {
+    required bool estimated,
+    required int quantity,
+    required DateTime registeredAt,
+  }) => _serialized(() async {
+    final stored = await _productRepository.get(line.id);
+    if (stored == null ||
+        stored != line ||
+        quantity < 1 ||
+        quantity > stored.openReceiptUnits) {
+      throw StateError('Receipt line changed');
+    }
+    final undated = min(quantity, stored.nonExpiringQuantity);
+    var remaining = quantity - undated;
+    final entries = <ExpiryEntry>[];
+    for (final entry in stored.expiries) {
+      final take = entry.estimated ? min(remaining, entry.quantity) : 0;
+      remaining -= take;
+      if (entry.quantity > take) {
+        entries.add(entry.copyWith(quantity: entry.quantity - take));
+      }
+    }
+    final open = stored.openReceiptUnits - quantity;
+    final updated = stored
+        .copyWith(
+          barcode: barcode,
+          receiptMatched: open == 0,
+          receiptRemaining: open,
+          nonExpiringQuantity: stored.nonExpiringQuantity - undated,
+          expiries: entries,
+        )
+        .withExpiry(
+          expiry,
+          quantity: quantity,
+          registeredAt: registeredAt,
+          estimated: estimated,
+        );
+    await updateProduct(updated);
+    final chain = stored.receiptChain;
+    if (chain != null) {
+      try {
+        await ReceiptBarcodeMapping().remember(
+          stored.userId,
+          chain,
+          stored.receiptLineName!,
+          barcode,
+        );
+      } catch (error) {
+        _logger.w(
+          'Receipt item saved but the local barcode mapping could not be cached',
+          error: error,
+        );
+      }
+    }
+    return updated;
+  });
+
+  Future<Product> confirmExpiry(
+    String productId,
+    ExpiryEntry estimate,
+    DateTime date,
+  ) => _serialized(() async {
+    final stored = await _productRepository.get(productId);
+    if (stored == null) throw StateError('Product no longer exists');
+    final entries = [...stored.expiries];
+    if (!estimate.estimated || !entries.remove(estimate)) {
+      throw StateError('Expiry changed');
+    }
+    final confirmed = stored
+        .copyWith(expiries: entries)
+        .withExpiry(
+          date,
+          quantity: estimate.quantity,
+          registeredAt: estimate.registeredAt,
+        );
+    await updateProduct(confirmed);
+    return confirmed;
+  });
 
   /// Records that [quantity] units of [productId] were used or thrown away.
   /// The stock change and its events are written together; an out-of-stock

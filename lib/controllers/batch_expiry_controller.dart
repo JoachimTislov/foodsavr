@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:foodsavr_core/foodsavr_core.dart';
 
 import '../interfaces/i_auth_service.dart';
@@ -15,7 +18,10 @@ class RegisteredExpiry {
   final DateTime date;
   final int quantity;
 
+  final bool estimated;
+
   const RegisteredExpiry({
+    this.estimated = false,
     required this.name,
     required this.date,
     required this.quantity,
@@ -56,6 +62,8 @@ class BatchExpiryController extends ChangeNotifier {
   bool creating = false;
   String draftName = '';
   String? draftBarcode;
+  List<Product> receiptCandidates = const [];
+  String? receiptBarcode;
   List<String> draftTags = const [];
   DateTime? date;
 
@@ -84,9 +92,84 @@ class BatchExpiryController extends ChangeNotifier {
       !saving &&
       (selected != null || draftName.trim().isNotEmpty);
 
+  final _local = SharedPreferencesAsync();
+  bool _restored = false;
+  bool _disposed = false;
+
+  String? get _progressKey {
+    final user = _auth.getUserId();
+    return user == null
+        ? null
+        : 'expirySession.${jsonEncode([user, collectionId])}';
+  }
+
+  Future<void> completeSession() async {
+    if (_progressKey case final key?) await _local.remove(key);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   Future<void> load() async {
     owned = await _products.getProducts(_auth.getUserId());
+    if (!_restored && _progressKey != null) {
+      _restored = true;
+      try {
+        final rows = await _local.getStringList(_progressKey!);
+        if (registered.isEmpty && rows != null) {
+          for (final row in rows) {
+            final data = jsonDecode(row);
+            if (data case [
+              String name,
+              String date,
+              int quantity,
+              bool estimated,
+            ]) {
+              final parsed = DateTime.tryParse(date);
+              if (parsed != null) {
+                registered.add(
+                  RegisteredExpiry(
+                    name: name,
+                    date: parsed,
+                    quantity: quantity,
+                    estimated: estimated,
+                  ),
+                );
+              }
+            }
+          }
+        }
+      } catch (error) {
+        debugPrint('Could not restore the expiry session: $error');
+      }
+    }
     notifyListeners();
+  }
+
+  Future<void> _recordProgress() async {
+    if (_progressKey case final key?) {
+      try {
+        await _local.setStringList(key, [
+          for (final r in registered)
+            jsonEncode([
+              r.name,
+              r.date.toIso8601String(),
+              r.quantity,
+              r.estimated,
+            ]),
+        ]);
+      } catch (error) {
+        debugPrint('Could not cache the saved expiry session: $error');
+      }
+    }
   }
 
   /// Own products whose name or barcode contains [query].
@@ -102,6 +185,8 @@ class BatchExpiryController extends ChangeNotifier {
   }
 
   void select(Product product) {
+    receiptCandidates = const [];
+    receiptBarcode = null;
     selected = product;
     creating = false;
     _takeProduct();
@@ -109,6 +194,8 @@ class BatchExpiryController extends ChangeNotifier {
   }
 
   void startNew(String name, {String? barcode, List<String> tags = const []}) {
+    receiptCandidates = const [];
+    receiptBarcode = null;
     selected = null;
     creating = true;
     draftName = name;
@@ -132,6 +219,8 @@ class BatchExpiryController extends ChangeNotifier {
   }
 
   void clearProduct() {
+    receiptCandidates = const [];
+    receiptBarcode = null;
     selected = null;
     creating = false;
     draftName = '';
@@ -187,7 +276,10 @@ class BatchExpiryController extends ChangeNotifier {
   }
 
   void setQuantity(int value) {
-    if (value < 1) return;
+    if (value < 1 ||
+        (receiptBarcode != null && value > selected!.openReceiptUnits)) {
+      return;
+    }
     quantity = value;
     notifyListeners();
   }
@@ -227,6 +319,15 @@ class BatchExpiryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void chooseReceiptLine(Product product, String barcode) {
+    final at = scannedAt;
+    select(product);
+    scannedAt = at ?? scannedAt;
+    receiptBarcode = barcode;
+    quantity = product.openReceiptUnits;
+    notifyListeners();
+  }
+
   Future<void> _handleBarcode(
     String barcode,
     String languageCode, {
@@ -237,6 +338,16 @@ class BatchExpiryController extends ChangeNotifier {
     final existing = userId == null
         ? null
         : await _products.findOwnedByBarcode(userId, barcode);
+    final normalized = ProductService.normalizeBarcode(barcode);
+    final open = owned
+        .where(
+          (p) =>
+              p.openReceiptUnits > 0 &&
+              (p.barcode == null || p.barcode == normalized),
+        )
+        .toList();
+    final exact = open.where((p) => p.barcode == normalized).firstOrNull;
+    if (exact != null) return chooseReceiptLine(exact, normalized);
     if (existing != null) return select(existing);
     var resolved = name;
     if (resolved == null) {
@@ -255,6 +366,17 @@ class BatchExpiryController extends ChangeNotifier {
       barcode: ProductService.normalizeBarcode(barcode),
       tags: tags,
     );
+    final matcher = FuzzyMatcher(minConfidence: 0);
+    final query = LineItem(
+      id: barcode,
+      rawName: resolved ?? '',
+      normalizedName: (resolved ?? '').toLowerCase(),
+    );
+    double score(Product p) => matcher.match(query, [
+      CatalogProduct(id: p.id, name: p.receiptLineName!),
+    ]).confidence;
+    open.sort((a, b) => score(b).compareTo(score(a)));
+    receiptCandidates = open.take(3).toList();
   }
 
   /// Saves the expiry on the selected or new product and resets the form. A
@@ -269,13 +391,23 @@ class BatchExpiryController extends ChangeNotifier {
     try {
       final Product saved;
       if (selected case final product?) {
-        saved = await _products.addExpiry(
-          product.id,
-          expiry,
-          quantity: quantity,
-          estimated: estimated,
-          registeredAt: scannedAt,
-        );
+        saved = receiptBarcode != null
+            ? await _products.matchReceiptLine(
+                product,
+                receiptBarcode!,
+                expiry,
+                quantity: quantity,
+                estimated: estimated,
+                registeredAt: scannedAt ?? DateTime.now(),
+              )
+            : await _products.addExpiry(
+                product.id,
+                expiry,
+                quantity: quantity,
+                estimated: estimated,
+                fromHistory: estimateBasis == ExpiryEstimateBasis.history,
+                registeredAt: scannedAt,
+              );
       } else {
         final userId = _auth.getUserId();
         if (userId == null) throw StateError('No signed-in user');
@@ -301,8 +433,14 @@ class BatchExpiryController extends ChangeNotifier {
       }
       registered.insert(
         0,
-        RegisteredExpiry(name: saved.name, date: expiry, quantity: quantity),
+        RegisteredExpiry(
+          name: saved.name,
+          date: expiry,
+          quantity: quantity,
+          estimated: estimated,
+        ),
       );
+      await _recordProgress();
       clearProduct();
       date = null;
       quantity = 1;

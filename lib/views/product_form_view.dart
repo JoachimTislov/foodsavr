@@ -243,7 +243,12 @@ class _ProductFormContentState extends State<_ProductFormContent> {
             ? captured
             : [
                 if (suggestedDate != null)
-                  ExpiryEntry(quantity: 1, expirationDate: suggestedDate),
+                  ExpiryEntry(
+                    quantity: 1,
+                    expirationDate: suggestedDate,
+                    estimated: true,
+                    registeredAt: DateTime.now(),
+                  ),
               ],
         nonExpiringQuantity: captured.isNotEmpty
             ? _nonExpiringQuantity
@@ -585,7 +590,12 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     _suggested = null;
     final date = _estimatedExpiry();
     if (date == null) return;
-    _suggested = ExpiryEntry(quantity: 1, expirationDate: date);
+    _suggested = ExpiryEntry(
+      quantity: 1,
+      expirationDate: date,
+      estimated: true,
+      registeredAt: DateTime.now(),
+    );
     _expiries.add(_suggested!);
   }
 
@@ -618,7 +628,11 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         return;
       }
       _expiriesEdited = true;
-      _expiries[index] = _expiries[index].copyWith(expirationDate: date);
+      _expiries[index] = _expiries[index].copyWith(
+        expirationDate: date,
+        estimated: false,
+        estimatedFromHistory: null,
+      );
     });
   }
 }

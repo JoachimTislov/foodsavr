@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
 import 'package:watch_it/watch_it.dart';
 
+import 'expiry_review_view.dart';
 import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 import '../controllers/dashboard_controller.dart';
@@ -140,6 +141,47 @@ class DashboardView extends WatchingWidget {
                 canTransfer: inventories.length > 1,
               ),
               gap,
+              if (insights.recentReceiptItemCount > 0 &&
+                  insights.productCount <= 20)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.qr_code_scanner),
+                    title: Text('batchExpiry.registerOwned'.tr()),
+                    onTap: () async {
+                      if (await getIt<ProductAddHelper>().startExpiryFirstFlow(
+                            context,
+                          ) ==
+                          true) {
+                        await reload();
+                      }
+                    },
+                  ),
+                ),
+              if (controller.estimatedProducts.isNotEmpty)
+                Card(
+                  child: ListTile(
+                    title: Text(
+                      'batchExpiry.estimatedCount'.tr(
+                        namedArgs: {
+                          'count': controller.estimatedProducts.length
+                              .toString(),
+                        },
+                      ),
+                    ),
+                    onTap: () async {
+                      await Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => ExpiryReviewView(
+                            products: controller.estimatedProducts,
+                            service: getIt<ProductService>(),
+                            capture: getIt<ProductAddHelper>(),
+                          ),
+                        ),
+                      );
+                      await reload();
+                    },
+                  ),
+                ),
               if (controller.expired.isNotEmpty) ...[
                 ExpiredItemsSection(
                   stockActions: StockActions(
