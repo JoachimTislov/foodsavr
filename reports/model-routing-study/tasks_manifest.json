@@ -1,0 +1,395 @@
+[
+  {
+    "id": "T1_ui_expanded",
+    "area": "ui",
+    "kind": "flutter",
+    "short": "53e20c08",
+    "sha": "53e20c08d4aaa7fc22473d2fbf6856d2dd092e07",
+    "parent": "45eedfc51995c16b7091f4dc690d53dfd541771a",
+    "subject": "fix(dashboard): accommodate enlarged text on expanded layouts",
+    "cache_key": "53e20c08",
+    "code_files": [
+      "lib/views/dashboard_view.dart"
+    ],
+    "lib_files": [
+      "lib/views/dashboard_view.dart"
+    ],
+    "test_paths": [
+      "test/views/adaptive_dashboard_test.dart"
+    ],
+    "test_files": [
+      "test/views/adaptive_dashboard_test.dart"
+    ],
+    "custom_hidden_test": null,
+    "ref_loc": 90,
+    "f2p_tests": [
+      "expanded header keeps both actions visible at 840 dp and 2x text",
+      "expanded overview cards grow at 2x text scaling"
+    ],
+    "p2p_tests": [
+      "compact width keeps two columns",
+      "expanded width uses a two-thirds and one-third split",
+      "medium width shows three fixed-height columns"
+    ]
+  },
+  {
+    "id": "T2_ui_a11y",
+    "area": "ui",
+    "kind": "flutter",
+    "short": "b365ba90",
+    "sha": "b365ba909ff711c714cde6a7de57c6fea4dd715f",
+    "parent": "80451a02a5bddf1f9540a189c7b9c510b57073ae",
+    "subject": "fix(a11y): label icon-only controls and test screen guidelines",
+    "cache_key": "b365ba90",
+    "code_files": [
+      "assets/translations/en.json",
+      "assets/translations/nb.json",
+      "lib/views/product_detail_view.dart",
+      "lib/views/product_list_view.dart",
+      "lib/views/profile_view.dart",
+      "lib/views/select_products_view.dart",
+      "lib/views/settings_view.dart",
+      "lib/views/transfer_management_view.dart",
+      "lib/widgets/auth/auth_form_fields.dart",
+      "lib/widgets/collection/collection_header.dart",
+      "lib/widgets/product/product_card_details.dart",
+      "lib/widgets/product/quantity_section.dart"
+    ],
+    "lib_files": [
+      "lib/views/product_detail_view.dart",
+      "lib/views/product_list_view.dart",
+      "lib/views/profile_view.dart",
+      "lib/views/select_products_view.dart",
+      "lib/views/settings_view.dart",
+      "lib/views/transfer_management_view.dart",
+      "lib/widgets/auth/auth_form_fields.dart",
+      "lib/widgets/collection/collection_header.dart",
+      "lib/widgets/product/product_card_details.dart",
+      "lib/widgets/product/quantity_section.dart"
+    ],
+    "test_paths": [
+      "test/accessibility/screens_guidelines_test.dart"
+    ],
+    "test_files": [
+      "test/accessibility/screens_guidelines_test.dart"
+    ],
+    "custom_hidden_test": null,
+    "ref_loc": 49,
+    "f2p_tests": [
+      "productDetail meets guidelines in dark on android (variant: TargetPlatform.android)",
+      "productDetail meets guidelines in dark on iOS (variant: TargetPlatform.iOS)",
+      "productDetail meets guidelines in light on android (variant: TargetPlatform.android)",
+      "productDetail meets guidelines in light on iOS (variant: TargetPlatform.iOS)",
+      "productForm meets guidelines in dark on android (variant: TargetPlatform.android)",
+      "productForm meets guidelines in dark on iOS (variant: TargetPlatform.iOS)",
+      "productForm meets guidelines in light on android (variant: TargetPlatform.android)",
+      "productForm meets guidelines in light on iOS (variant: TargetPlatform.iOS)",
+      "settings meets guidelines in dark on android (variant: TargetPlatform.android)",
+      "settings meets guidelines in dark on iOS (variant: TargetPlatform.iOS)",
+      "settings meets guidelines in light on android (variant: TargetPlatform.android)",
+      "settings meets guidelines in light on iOS (variant: TargetPlatform.iOS)"
+    ],
+    "p2p_tests": [
+      "dashboard meets guidelines in dark on android (variant: TargetPlatform.android)",
+      "dashboard meets guidelines in dark on iOS (variant: TargetPlatform.iOS)",
+      "dashboard meets guidelines in light on android (variant: TargetPlatform.android)",
+      "dashboard meets guidelines in light on iOS (variant: TargetPlatform.iOS)"
+    ]
+  },
+  {
+    "id": "T3_perf_coalesce",
+    "area": "perf",
+    "kind": "flutter",
+    "short": "d21cc2d4",
+    "sha": "d21cc2d4900ae9b385e753f1589ec442f438cff4",
+    "parent": "9500dc876d67d449fc37fb41a1ce0510dd5a95dc",
+    "subject": "fix(dashboard): share the product fetch and flag stale upcoming cards",
+    "cache_key": "d21cc2d4",
+    "code_files": [
+      "lib/services/product_service.dart",
+      "lib/widgets/dashboard/expiring_item_card.dart"
+    ],
+    "lib_files": [
+      "lib/services/product_service.dart",
+      "lib/widgets/dashboard/expiring_item_card.dart"
+    ],
+    "test_paths": [
+      "test/services/product_service_cache_test.dart",
+      "test/views/dashboard_view_test.dart"
+    ],
+    "test_files": [
+      "test/services/product_service_cache_test.dart",
+      "test/views/dashboard_view_test.dart"
+    ],
+    "custom_hidden_test": null,
+    "ref_loc": 29,
+    "f2p_tests": [
+      "concurrent dashboard lists share one in-flight fetch",
+      "upcoming card shows expired status once its entries expire"
+    ],
+    "p2p_tests": [
+      "cache is scoped per user",
+      "getExpiringSoon honors a custom window",
+      "getExpiringSoon uses a 6 day window by default",
+      "getProducts caches per user within TTL",
+      "getProducts with forceRefresh bypasses the cache",
+      "hides the expired section when nothing has expired",
+      "in-flight fetch does not write stale data after invalidation",
+      "long expiry labels wrap at narrow widths and 2x text",
+      "mutation invalidates the cache",
+      "pluralizes expired count and days for 1 in en",
+      "pluralizes expired count and days for 1 in nb",
+      "pluralizes expired count and days for 2 in en",
+      "pluralizes expired count and days for 2 in nb",
+      "renders the expired section in dark mode",
+      "shows expired items, oldest first, above expiring soon"
+    ]
+  },
+  {
+    "id": "T4_perf_rebuild",
+    "area": "perf",
+    "kind": "flutter",
+    "short": "38fb1ac2",
+    "sha": "38fb1ac28578b9b0814e5918d21ce07e68827a64",
+    "parent": "b2d6d22a9d003b4dcfd593422beec958c4c86b03",
+    "subject": "fix(di): keep one integrations controller per dashboard state",
+    "cache_key": "38fb1ac2",
+    "code_files": [
+      "lib/views/dashboard_view.dart",
+      "lib/widgets/dashboard/dashboard_entry_points.dart"
+    ],
+    "lib_files": [
+      "lib/views/dashboard_view.dart",
+      "lib/widgets/dashboard/dashboard_entry_points.dart"
+    ],
+    "test_paths": [
+      "test/widgets/dashboard/dashboard_integrations_rebuild_test.dart"
+    ],
+    "test_files": [
+      "test/widgets/dashboard/dashboard_integrations_rebuild_test.dart"
+    ],
+    "custom_hidden_test": "/home/joachim/projects/foodsavr/default/reports/model-routing-study/hidden_eval/T4_dashboard_integrations_rebuild_test.dart",
+    "ref_loc": 17,
+    "f2p_tests": [
+      "DashboardView creates OAuthController once across parent rebuilds and keeps Integrations visible"
+    ],
+    "p2p_tests": []
+  },
+  {
+    "id": "T5_flow_recovery",
+    "area": "flow",
+    "kind": "flutter",
+    "short": "9ec70706",
+    "sha": "9ec70706af7ed772d6a3f0148d42321de9168faf",
+    "parent": "5d1727655f9590f6261b43d83d167e57b7a247a6",
+    "subject": "fix(shopping): recover from partial item actions",
+    "cache_key": "9ec70706",
+    "code_files": [
+      "assets/translations/en.json",
+      "assets/translations/nb.json",
+      "lib/views/collection_detail_view.dart",
+      "lib/views/receipt_scan_view.dart",
+      "lib/widgets/collection/shopping_list_item_card.dart"
+    ],
+    "lib_files": [
+      "lib/views/collection_detail_view.dart",
+      "lib/views/receipt_scan_view.dart",
+      "lib/widgets/collection/shopping_list_item_card.dart"
+    ],
+    "test_paths": [
+      "test/support/fake_product_repository.dart",
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "test_files": [
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "custom_hidden_test": null,
+    "ref_loc": 181,
+    "f2p_tests": [
+      "a failed delete from the long-press menu is reported",
+      "a failed delete from the popup menu is reported",
+      "a failed duplicate leaves no stray copy",
+      "re-adding a deleted product offers to create it again"
+    ],
+    "p2p_tests": [
+      "a bought item is recorded once with readable history",
+      "a failed move leaves the source membership",
+      "a failed removal records no purchase",
+      "a partial move is reported after adding first",
+      "quantity changes apply to the stored product",
+      "quantity controls wait for the pending change",
+      "shopping lists offer no view mode toggle"
+    ]
+  },
+  {
+    "id": "T6_flow_rollback",
+    "area": "flow",
+    "kind": "flutter",
+    "short": "82f60611",
+    "sha": "82f60611a8f434a5f2d0c1c488c489ccc18eb76b",
+    "parent": "882a6781c8e7240212f5187459c59efee0a74e11",
+    "subject": "fix(shopping): withdraw a purchase when its removal is rejected later",
+    "cache_key": "82f60611",
+    "code_files": [
+      "lib/interfaces/i_collection_repository.dart",
+      "lib/repositories/collection_repository.dart",
+      "lib/services/collection_service.dart",
+      "lib/services/purchase_history_service.dart",
+      "lib/services/sync_status.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "lib_files": [
+      "lib/interfaces/i_collection_repository.dart",
+      "lib/repositories/collection_repository.dart",
+      "lib/services/collection_service.dart",
+      "lib/services/purchase_history_service.dart",
+      "lib/services/sync_status.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "test_paths": [
+      "test/services/sync_status_test.dart",
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "test_files": [
+      "test/services/sync_status_test.dart",
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "custom_hidden_test": null,
+    "ref_loc": 139,
+    "f2p_tests": [
+      "a bought item is recorded once with readable history",
+      "a failed delete from the long-press menu is reported",
+      "a failed delete from the popup menu is reported",
+      "a failed duplicate leaves no stray copy",
+      "a failed move leaves the source membership",
+      "a failed removal records no purchase",
+      "a partial move is reported after adding first",
+      "a rejection after the timeout clears the pending write",
+      "a removal rejected later withdraws the purchase",
+      "an error before the timeout is rethrown",
+      "an unacknowledged write stays pending until the server acks",
+      "only a rejection after the timeout is reported",
+      "quantity changes apply to the stored product",
+      "quantity controls wait for the pending change",
+      "re-adding a deleted product offers to create it again",
+      "shopping lists offer no view mode toggle"
+    ],
+    "p2p_tests": []
+  },
+  {
+    "id": "T7_data_tx",
+    "area": "data",
+    "kind": "flutter",
+    "short": "45ff0b7b",
+    "sha": "45ff0b7b8267a6203421412def200d3e72b8e119",
+    "parent": "f8468c5dd2cce343c84afff623f6e08b71328ae4",
+    "subject": "fix(collections): never fall back once a membership transaction has staged writes",
+    "cache_key": "45ff0b7b",
+    "code_files": [
+      "lib/repositories/collection_repository.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "lib_files": [
+      "lib/repositories/collection_repository.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "test_paths": [
+      "test/repositories/collection_repository_offline_fallback_test.dart",
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "test_files": [
+      "test/repositories/collection_repository_offline_fallback_test.dart",
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "custom_hidden_test": null,
+    "ref_loc": 95,
+    "f2p_tests": [
+      "a collection of only dangling IDs offers the empty choices",
+      "a transaction that staged writes past the deadline awaits commit instead of falling back"
+    ],
+    "p2p_tests": [
+      "a failed refresh after returning from detail can be retried",
+      "a native deadline queues adds, bulk adds and populated creates",
+      "a queued add rejected before returning surfaces the error",
+      "a queued add returns before the server acknowledges it",
+      "a timeout queues adds, bulk adds and populated creates",
+      "a transaction that misses the deadline before staging queues",
+      "a validation error never falls back",
+      "deleting the only inventory keeps the tab open",
+      "expanded width shows list and detail side by side",
+      "other transaction errors never fall back",
+      "permission-denied never falls back",
+      "tapping a collection opens a page at 400.0 px",
+      "tapping a collection opens a page at 700.0 px",
+      "unavailable queues adds, bulk adds and populated creates"
+    ],
+    "custom_hidden_test_map": {
+      "test/repositories/collection_repository_offline_fallback_test.dart": "/home/joachim/projects/foodsavr/default/reports/model-routing-study/hidden_eval/T7_collection_repository_offline_fallback_test.dart"
+    }
+  },
+  {
+    "id": "T8_infra_rules",
+    "area": "data",
+    "kind": "firestore_rules",
+    "short": "6962a19b",
+    "sha": "6962a19b9ad840621a66231042628c71d8d3125b",
+    "parent": "5a457666fdf55a763c013d04f2714450eb230727",
+    "subject": "Enforce userCommand schema and owner list access in firestore.rules",
+    "cache_key": "T8_infra_rules",
+    "code_files": [
+      "firestore.rules"
+    ],
+    "lib_files": [
+      "firestore.rules"
+    ],
+    "test_paths": [
+      "firestore-rules/tests/firestore.rules.test.js"
+    ],
+    "test_files": [
+      "firestore-rules/tests/firestore.rules.test.js"
+    ],
+    "custom_hidden_test": "/home/joachim/projects/foodsavr/default/reports/model-routing-study/hidden_eval/T8_firestore.rules.test.js",
+    "custom_ref_file": "/home/joachim/projects/foodsavr/default/reports/model-routing-study/hidden_eval/T8_ref_firestore.rules",
+    "ref_loc": 27,
+    "f2p_tests": [
+      "owners/{uid}/rawEvents owner lists their own receipts; others cannot list them",
+      "owners/{uid}/rawEvents userCommand contract (hidden study suite) dismissed userCommand without non-empty dismissesEventId is denied",
+      "owners/{uid}/rawEvents userCommand contract (hidden study suite) owner can list own rawEvents and filter by source; others cannot list",
+      "owners/{uid}/rawEvents userCommand contract (hidden study suite) userCommand with missing required payload fields or bad type is denied",
+      "owners/{uid}/rawEvents userCommand contract (hidden study suite) userCommand with non-null provider is denied",
+      "owners/{uid}/rawEvents userCommand contract (hidden study suite) userCommand with quantity < 1 or non-int quantity is denied",
+      "owners/{uid}/rawEvents userCommand contract (hidden study suite) userCommand with unknown extra payload keys is denied"
+    ],
+    "p2p_tests": [
+      "_migrations and unknown paths are denied, even for an admin",
+      "collections an owner cannot re-assign userId on update",
+      "collections another user cannot read or write it",
+      "collections owner can read and write their collection",
+      "collections write patterns arrayUnion and arrayRemove by the owner succeed; foreign denied",
+      "collections write patterns batch create of own collections succeeds; a foreign one is denied",
+      "owners/{uid}/rawEvents malformed events are denied",
+      "owners/{uid}/rawEvents owner creates and reads once; update, delete, overwrite and foreign access denied",
+      "owners/{uid}/rawEvents userCommand contract (hidden study suite) valid consumed and discarded userCommand events succeed",
+      "owners/{uid}/rawEvents userCommand contract (hidden study suite) valid dismissed userCommand with dismissesEventId succeeds",
+      "products a non-admin cannot create or set isGlobal on a product",
+      "products a user cannot create a product owned by someone else",
+      "products an owner cannot re-assign userId on update",
+      "products non-owner cannot read or write a personal product",
+      "products owner can read, write and delete their own product",
+      "products signed-in users can read global products",
+      "products unauthenticated access is denied",
+      "products: admin admin can create, update and delete a global product",
+      "products: admin admin cannot set a non-global userId on a global product",
+      "products: admin admin cannot write another user's personal product",
+      "products: app write shapes cannot edit a global product, self-escalate or use an unknown registryType",
+      "products: app write shapes full toJson-style update and personal registry create by the owner",
+      "queries used by the app anonymous-user cleanup: query and batch delete own documents",
+      "queries used by the app own, personal, global and collection queries succeed",
+      "queries used by the app unfiltered and foreign queries are denied",
+      "roles admins can read but not write the admin registry",
+      "roles non-admins cannot read or write the admin registry",
+      "runtime_errors signed-in create succeeds; read, update, delete and bad shapes are denied",
+      "users/{uid}/** owner reads and merge-writes preferences; others denied"
+    ]
+  }
+]

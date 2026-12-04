@@ -1,0 +1,1 @@
+{"event": "Resumed OpenAI seed 1 factorial using existing routing study v2 runner after quota reset; Google and Anthropic still waiting on reported resets", "issues": ["#650"], "session_id": "t3-code:bc838b1d-756b-4262-93bf-e56666f3e7c8", "stream": "ledger", "timestamp": "2026-12-03T18:40:40+00:00"}

@@ -1,0 +1,470 @@
+[
+  {
+    "id": "R1_ui_a11y",
+    "area": "ui",
+    "kind": "flutter",
+    "short": "b365ba90",
+    "sha": "b365ba909ff711c714cde6a7de57c6fea4dd715f",
+    "parent": "80451a02a5bddf1f9540a189c7b9c510b57073ae",
+    "subject": "fix(a11y): label icon-only controls and test screen guidelines",
+    "cache_key": "b365ba90",
+    "code_files": [
+      "assets/translations/en.json",
+      "assets/translations/nb.json",
+      "lib/views/product_detail_view.dart",
+      "lib/views/product_list_view.dart",
+      "lib/views/profile_view.dart",
+      "lib/views/select_products_view.dart",
+      "lib/views/settings_view.dart",
+      "lib/views/transfer_management_view.dart",
+      "lib/widgets/auth/auth_form_fields.dart",
+      "lib/widgets/collection/collection_header.dart",
+      "lib/widgets/product/product_card_details.dart",
+      "lib/widgets/product/quantity_section.dart"
+    ],
+    "lib_files": [
+      "lib/views/product_detail_view.dart",
+      "lib/views/product_list_view.dart",
+      "lib/views/profile_view.dart",
+      "lib/views/select_products_view.dart",
+      "lib/views/settings_view.dart",
+      "lib/views/transfer_management_view.dart",
+      "lib/widgets/auth/auth_form_fields.dart",
+      "lib/widgets/collection/collection_header.dart",
+      "lib/widgets/product/product_card_details.dart",
+      "lib/widgets/product/quantity_section.dart"
+    ],
+    "test_paths": [
+      "test/accessibility/screens_guidelines_test.dart"
+    ],
+    "test_files": [
+      "test/accessibility/screens_guidelines_test.dart"
+    ],
+    "custom_hidden_test_map": {
+      "test/accessibility/screens_guidelines_test.dart": "/home/joachim/projects/foodsavr/default/reports/routing-study-v2/hidden_eval/R1_screens_guidelines_test.dart"
+    },
+    "ref_loc": 49,
+    "parent_test_analyze_errors": 0,
+    "f2p_tests": [
+      "productDetail meets guidelines in dark on android (variant: TargetPlatform.android)",
+      "productDetail meets guidelines in dark on iOS (variant: TargetPlatform.iOS)",
+      "productDetail meets guidelines in light on android (variant: TargetPlatform.android)",
+      "productDetail meets guidelines in light on iOS (variant: TargetPlatform.iOS)",
+      "productForm meets guidelines in dark on android (variant: TargetPlatform.android)",
+      "productForm meets guidelines in dark on iOS (variant: TargetPlatform.iOS)",
+      "productForm meets guidelines in light on android (variant: TargetPlatform.android)",
+      "productForm meets guidelines in light on iOS (variant: TargetPlatform.iOS)",
+      "settings meets guidelines in dark on android (variant: TargetPlatform.android)",
+      "settings meets guidelines in dark on iOS (variant: TargetPlatform.iOS)",
+      "settings meets guidelines in light on android (variant: TargetPlatform.android)",
+      "settings meets guidelines in light on iOS (variant: TargetPlatform.iOS)"
+    ],
+    "p2p_tests": [
+      "dashboard meets guidelines in dark on android (variant: TargetPlatform.android)",
+      "dashboard meets guidelines in dark on iOS (variant: TargetPlatform.iOS)",
+      "dashboard meets guidelines in light on android (variant: TargetPlatform.android)",
+      "dashboard meets guidelines in light on iOS (variant: TargetPlatform.iOS)",
+      "profile meets guidelines in dark on android (variant: TargetPlatform.android)",
+      "profile meets guidelines in dark on iOS (variant: TargetPlatform.iOS)",
+      "profile meets guidelines in light on android (variant: TargetPlatform.android)",
+      "profile meets guidelines in light on iOS (variant: TargetPlatform.iOS)"
+    ]
+  },
+  {
+    "id": "R2_ui_narrow_2x",
+    "area": "ui",
+    "kind": "flutter",
+    "short": "9500dc87",
+    "sha": "9500dc876d67d449fc37fb41a1ce0510dd5a95dc",
+    "parent": "297b42c2316a2997258e2cfd6df2c70e5ac57b0d",
+    "subject": "fix(dashboard): let cards and section headers adapt to narrow, large text",
+    "cache_key": "9500dc87",
+    "code_files": [
+      "lib/views/dashboard_view.dart",
+      "lib/widgets/dashboard/expired_items_section.dart",
+      "lib/widgets/dashboard/expiring_item_card.dart",
+      "lib/widgets/dashboard/expiring_soon_section.dart"
+    ],
+    "lib_files": [
+      "lib/views/dashboard_view.dart",
+      "lib/widgets/dashboard/expired_items_section.dart",
+      "lib/widgets/dashboard/expiring_item_card.dart",
+      "lib/widgets/dashboard/expiring_soon_section.dart"
+    ],
+    "test_paths": [
+      "test/views/dashboard_view_test.dart"
+    ],
+    "test_files": [
+      "test/views/dashboard_view_test.dart"
+    ],
+    "custom_hidden_test_map": {},
+    "ref_loc": 62,
+    "parent_test_analyze_errors": 0,
+    "f2p_tests": [
+      "long expiry labels wrap at narrow widths and 2x text"
+    ],
+    "p2p_tests": [
+      "hides the expired section when nothing has expired",
+      "pluralizes expired count and days for 1 in en",
+      "pluralizes expired count and days for 1 in nb",
+      "pluralizes expired count and days for 2 in en",
+      "pluralizes expired count and days for 2 in nb",
+      "renders the expired section in dark mode",
+      "shows expired items, oldest first, above expiring soon"
+    ]
+  },
+  {
+    "id": "R3_ui_expanded_2x",
+    "area": "ui",
+    "kind": "flutter",
+    "short": "53e20c08",
+    "sha": "53e20c08d4aaa7fc22473d2fbf6856d2dd092e07",
+    "parent": "45eedfc51995c16b7091f4dc690d53dfd541771a",
+    "subject": "fix(dashboard): accommodate enlarged text on expanded layouts",
+    "cache_key": "53e20c08",
+    "code_files": [
+      "lib/views/dashboard_view.dart"
+    ],
+    "lib_files": [
+      "lib/views/dashboard_view.dart"
+    ],
+    "test_paths": [
+      "test/views/adaptive_dashboard_test.dart"
+    ],
+    "test_files": [
+      "test/views/adaptive_dashboard_test.dart"
+    ],
+    "custom_hidden_test_map": {},
+    "ref_loc": 90,
+    "parent_test_analyze_errors": 0,
+    "f2p_tests": [
+      "expanded header keeps both actions visible at 840 dp and 2x text",
+      "expanded overview cards grow at 2x text scaling"
+    ],
+    "p2p_tests": [
+      "compact width keeps two columns",
+      "expanded width uses a two-thirds and one-third split",
+      "medium width shows three fixed-height columns"
+    ]
+  },
+  {
+    "id": "R4_flow_recovery",
+    "area": "flow",
+    "kind": "flutter",
+    "short": "9ec70706",
+    "sha": "9ec70706af7ed772d6a3f0148d42321de9168faf",
+    "parent": "5d1727655f9590f6261b43d83d167e57b7a247a6",
+    "subject": "fix(shopping): recover from partial item actions",
+    "cache_key": "9ec70706",
+    "code_files": [
+      "assets/translations/en.json",
+      "assets/translations/nb.json",
+      "lib/views/collection_detail_view.dart",
+      "lib/views/receipt_scan_view.dart",
+      "lib/widgets/collection/shopping_list_item_card.dart"
+    ],
+    "lib_files": [
+      "lib/views/collection_detail_view.dart",
+      "lib/views/receipt_scan_view.dart",
+      "lib/widgets/collection/shopping_list_item_card.dart"
+    ],
+    "test_paths": [
+      "test/support/fake_product_repository.dart",
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "test_files": [
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "custom_hidden_test_map": {
+      "test/views/collection_detail_shopping_actions_test.dart": "/home/joachim/projects/foodsavr/default/reports/routing-study-v2/hidden_eval/R4_collection_detail_shopping_actions_test.dart"
+    },
+    "ref_loc": 181,
+    "parent_test_analyze_errors": 0,
+    "f2p_tests": [
+      "a failed delete from the long-press menu is reported",
+      "a failed delete from the popup menu is reported",
+      "a failed duplicate leaves no stray copy",
+      "re-adding a deleted product offers to create it again"
+    ],
+    "p2p_tests": [
+      "a bought item is recorded once with readable history",
+      "a failed move leaves the source membership",
+      "a failed removal records no purchase",
+      "a partial move is reported after adding first",
+      "quantity changes apply to the stored product",
+      "quantity controls wait for the pending change",
+      "shopping lists offer no view mode toggle"
+    ]
+  },
+  {
+    "id": "R5_flow_rollback",
+    "area": "flow",
+    "kind": "flutter",
+    "short": "82f60611",
+    "sha": "82f60611a8f434a5f2d0c1c488c489ccc18eb76b",
+    "parent": "882a6781c8e7240212f5187459c59efee0a74e11",
+    "subject": "fix(shopping): withdraw a purchase when its removal is rejected later",
+    "cache_key": "82f60611",
+    "code_files": [
+      "lib/interfaces/i_collection_repository.dart",
+      "lib/repositories/collection_repository.dart",
+      "lib/services/collection_service.dart",
+      "lib/services/purchase_history_service.dart",
+      "lib/services/sync_status.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "lib_files": [
+      "lib/interfaces/i_collection_repository.dart",
+      "lib/repositories/collection_repository.dart",
+      "lib/services/collection_service.dart",
+      "lib/services/purchase_history_service.dart",
+      "lib/services/sync_status.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "test_paths": [
+      "test/services/sync_status_test.dart",
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "test_files": [
+      "test/services/sync_status_test.dart",
+      "test/views/collection_detail_shopping_actions_test.dart"
+    ],
+    "custom_hidden_test_map": {},
+    "ref_loc": 139,
+    "parent_test_analyze_errors": 10,
+    "f2p_tests": [
+      "a bought item is recorded once with readable history",
+      "a failed delete from the long-press menu is reported",
+      "a failed delete from the popup menu is reported",
+      "a failed duplicate leaves no stray copy",
+      "a failed move leaves the source membership",
+      "a failed removal records no purchase",
+      "a partial move is reported after adding first",
+      "a rejection after the timeout clears the pending write",
+      "a removal rejected later withdraws the purchase",
+      "an error before the timeout is rethrown",
+      "an unacknowledged write stays pending until the server acks",
+      "only a rejection after the timeout is reported",
+      "quantity changes apply to the stored product",
+      "quantity controls wait for the pending change",
+      "re-adding a deleted product offers to create it again",
+      "shopping lists offer no view mode toggle"
+    ],
+    "p2p_tests": []
+  },
+  {
+    "id": "R6_data_tx",
+    "area": "data",
+    "kind": "flutter",
+    "short": "45ff0b7b",
+    "sha": "45ff0b7b8267a6203421412def200d3e72b8e119",
+    "parent": "f8468c5dd2cce343c84afff623f6e08b71328ae4",
+    "subject": "fix(collections): never fall back once a membership transaction has staged writes",
+    "cache_key": "45ff0b7b",
+    "code_files": [
+      "lib/repositories/collection_repository.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "lib_files": [
+      "lib/repositories/collection_repository.dart",
+      "lib/views/collection_detail_view.dart"
+    ],
+    "test_paths": [
+      "test/repositories/collection_repository_offline_fallback_test.dart",
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "test_files": [
+      "test/repositories/collection_repository_offline_fallback_test.dart",
+      "test/views/adaptive_collections_test.dart"
+    ],
+    "custom_hidden_test_map": {
+      "test/repositories/collection_repository_offline_fallback_test.dart": "/home/joachim/projects/foodsavr/default/reports/routing-study-v2/hidden_eval/R6_collection_repository_offline_fallback_test.dart",
+      "test/views/adaptive_collections_test.dart": "/home/joachim/projects/foodsavr/default/reports/routing-study-v2/hidden_eval/R6_adaptive_collections_test.dart"
+    },
+    "ref_loc": 95,
+    "parent_test_analyze_errors": 0,
+    "f2p_tests": [
+      "a collection of only dangling IDs offers the empty choices",
+      "a transaction that staged writes past the deadline awaits commit instead of falling back"
+    ],
+    "p2p_tests": [
+      "a failed refresh after returning from detail can be retried",
+      "a native deadline queues adds, bulk adds and populated creates",
+      "a queued add rejected before returning surfaces the error",
+      "a queued add returns before the server acknowledges it",
+      "a timeout queues adds, bulk adds and populated creates",
+      "a transaction that misses the deadline before staging queues",
+      "a validation error never falls back",
+      "deleting the only inventory keeps the tab open",
+      "expanded width shows list and detail side by side",
+      "other transaction errors never fall back",
+      "permission-denied never falls back",
+      "tapping a collection opens a page at 400.0 px",
+      "tapping a collection opens a page at 700.0 px",
+      "unavailable queues adds, bulk adds and populated creates"
+    ]
+  },
+  {
+    "id": "R7_auth_retry",
+    "area": "auth",
+    "kind": "flutter",
+    "short": "66b14ce2",
+    "sha": "66b14ce22dcdffeaa2a15f192c38809ad400bf14",
+    "parent": "9f1fffdb8bd3eabd3e67a7d7200fa3566c58ff0f",
+    "subject": "fix(auth): show retryable errors for failed sign-ins",
+    "cache_key": "66b14ce2",
+    "code_files": [
+      "assets/translations/en.json",
+      "assets/translations/nb.json",
+      "lib/services/firebase_auth_service.dart",
+      "lib/utils/auth_error_handler.dart",
+      "lib/views/auth_view.dart",
+      "lib/widgets/auth/auth_status_messages.dart",
+      "lib/widgets/auth/guest_sign_in_button.dart"
+    ],
+    "lib_files": [
+      "lib/services/firebase_auth_service.dart",
+      "lib/utils/auth_error_handler.dart",
+      "lib/views/auth_view.dart",
+      "lib/widgets/auth/auth_status_messages.dart",
+      "lib/widgets/auth/guest_sign_in_button.dart"
+    ],
+    "test_paths": [
+      "test/services/auth_service_test.dart",
+      "test/views/auth_view_test.dart"
+    ],
+    "test_files": [
+      "test/services/auth_service_test.dart",
+      "test/views/auth_view_test.dart"
+    ],
+    "custom_hidden_test_map": {
+      "test/services/auth_service_test.dart": "/home/joachim/projects/foodsavr/default/reports/routing-study-v2/hidden_eval/R7_auth_service_test.dart",
+      "test/views/auth_view_test.dart": "/home/joachim/projects/foodsavr/default/reports/routing-study-v2/hidden_eval/R7_auth_view_test.dart"
+    },
+    "ref_loc": 208,
+    "parent_test_analyze_errors": 0,
+    "f2p_tests": [
+      "AuthService a rejected guest sign-in is reported as a sign-in failure",
+      "AuthService an App Check rejection is reported apart from auth failures",
+      "a failed email sign-in shows an error and retries",
+      "landing guest sign-in failures stay on screen with distinct messages and retry",
+      "login: Continue with Facebook shows an error and retries",
+      "login: Continue with Google shows an error and retries"
+    ],
+    "p2p_tests": [
+      "AuthService Facebook SDK failure is distinct from cancellation",
+      "AuthService Facebook SDK unavailable after native registration failure",
+      "AuthService a wrong password is not reported",
+      "AuthService account verification must succeed before deletion starts",
+      "AuthService deleteAccount with no current user does nothing",
+      "AuthService deletion keeps the Auth account and local tokens when cleanup fails",
+      "AuthService guest deletion commits data cleanup before deleting the Auth user",
+      "AuthService on web Facebook reports a disabled web provider without OAuth details",
+      "AuthService on web closing the popup maps to an aborted sign-in",
+      "AuthService on web deleteAccount web reauthenticate normalizes cancel and times out",
+      "AuthService on web linkFacebookProvider and linkGoogleProvider normalize popup cancel and time out",
+      "AuthService on web signInWithFacebook times out with popup-timeout on hanging popup",
+      "AuthService on web signInWithFacebook uses the Firebase popup",
+      "AuthService on web signInWithGoogle uses the Firebase popup",
+      "AuthService sendPasswordResetEmail calls FirebaseAuth",
+      "AuthService signIn with rememberMe=false (default) sets Persistence.SESSION",
+      "AuthService signIn with rememberMe=true sets Persistence.LOCAL",
+      "AuthService signInAsGuest calls signInAnonymously",
+      "AuthService signInAsGuest propagates disabled anonymous sign-in",
+      "AuthService signInWithFacebook signs in with Firebase credential",
+      "AuthService signInWithFacebook throws when the user cancels",
+      "AuthService signInWithGoogle keeps other SDK failures",
+      "AuthService signInWithGoogle reports MissingPluginException as unavailable",
+      "AuthService signInWithGoogle reports UnimplementedError as unavailable",
+      "AuthService signInWithGoogle reports clientConfigurationError as unavailable",
+      "AuthService signInWithGoogle reports providerConfigurationError as unavailable",
+      "AuthService signInWithGoogle requires an ID token",
+      "AuthService signInWithGoogle retries initialization after a failure",
+      "AuthService signInWithGoogle signs in with Firebase credential",
+      "AuthService signInWithGoogle throws a clear error when canceled",
+      "AuthService signOut calls signOut",
+      "AuthService signUp calls createUserWithEmailAndPassword",
+      "AuthService signUp links credentials when current user is anonymous",
+      "a password reset message offers no retry",
+      "account linking a cancelled Facebook login links nothing",
+      "account linking links Google through the native SDK",
+      "account linking links an email and password to the current user",
+      "account linking refuses to link a guest or a signed-out session",
+      "an existing guest goes back to the dashboard",
+      "default provisioning guest creates no inventory or shopping list",
+      "default provisioning guest-to-email creates no inventory or shopping list",
+      "default provisioning sign-in creates no inventory or shopping list",
+      "default provisioning sign-up creates no inventory or shopping list",
+      "deletion sign-in offers no guest access or back link",
+      "hanging Facebook sign-in can be cancelled on AuthView",
+      "landing \"Get started\" opens signup",
+      "landing \"I already have an account\" opens login",
+      "landing at 1280.0 offers sign-up and sign-in",
+      "landing at 390.0 offers sign-up and sign-in",
+      "landing guest sign-in opens the dashboard",
+      "login shows the LettMat brand, a back link and the notice",
+      "signup has only the implicit agreement notice",
+      "signup submits without ticking anything",
+      "the Privacy Policy link opens /legal/privacy",
+      "the Terms of Service link opens /legal/terms",
+      "the back link returns to the landing page"
+    ]
+  },
+  {
+    "id": "R8_router_auth",
+    "area": "auth",
+    "kind": "flutter",
+    "short": "097cde97",
+    "sha": "097cde975efbf714abd8a8a4fa1613e612b03fd1",
+    "parent": "2043bf5473699dcc0834e9447e8c0f2ae6166d74",
+    "subject": "fix(router): not-found view, sign-in return path, legal modal underlay",
+    "cache_key": "097cde97",
+    "code_files": [
+      "assets/translations/en.json",
+      "assets/translations/nb.json",
+      "lib/constants/public_routes.dart",
+      "lib/routes/go_router.dart",
+      "lib/routes/modal_underlay.dart",
+      "lib/routes/redirect.dart",
+      "lib/routes/routes.dart",
+      "lib/views/auth_view.dart",
+      "lib/views/not_found_view.dart",
+      "lib/widgets/common/url_modal_dialog.dart"
+    ],
+    "lib_files": [
+      "lib/constants/public_routes.dart",
+      "lib/routes/go_router.dart",
+      "lib/routes/modal_underlay.dart",
+      "lib/routes/redirect.dart",
+      "lib/routes/routes.dart",
+      "lib/views/auth_view.dart",
+      "lib/views/not_found_view.dart",
+      "lib/widgets/common/url_modal_dialog.dart"
+    ],
+    "test_paths": [
+      "test/router_auth_flow_test.dart"
+    ],
+    "test_files": [
+      "test/router_auth_flow_test.dart"
+    ],
+    "custom_hidden_test_map": {
+      "test/router_auth_flow_test.dart": "/home/joachim/projects/foodsavr/default/reports/routing-study-v2/hidden_eval/R8_router_auth_flow_test.dart"
+    },
+    "ref_loc": 279,
+    "parent_test_analyze_errors": 0,
+    "f2p_tests": [
+      "Auth routing regression a cold start places the legal modal once auth is known",
+      "Auth routing regression a deep-linked legal modal opens over its page, signed in",
+      "Auth routing regression a deep-linked legal modal opens over its page, signed out",
+      "Auth routing regression an unknown path shows not-found with a way home, signed in",
+      "Auth routing regression an unknown path shows not-found with a way home, signed out",
+      "Auth routing regression sign-in returns to the requested protected path",
+      "Auth routing regression signing out of a protected page shows the landing page"
+    ],
+    "p2p_tests": [
+      "Auth routing regression canonical paths, legacy aliases, and # hash URLs open legal and delete-account modals",
+      "Auth routing regression public routes and deletion sign-in bypass the web code",
+      "Auth routing regression sign-in ignores a return path outside the app"
+    ]
+  }
+]
