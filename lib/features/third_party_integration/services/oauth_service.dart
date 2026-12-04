@@ -170,16 +170,21 @@ class OAuthService implements IOAuthService {
     }
   }
 
-  /// The connections of one account; read again when the account changes
-  /// while they are read, so the list never mixes two accounts.
+  /// The connections of one account. Read again when the account changes
+  /// during the scan, so the list never mixes two accounts.
   @override
   Future<List<Connection>> getConnections() async {
     if (WebViewPlatform.instance == null) return [];
     while (true) {
       final generation = _credentials.accountGeneration;
+      final account = _credentials.account;
       final connections = await _connections();
-      // An id check misses a switch away and back during the scan.
-      if (_credentials.accountGeneration == generation) return connections;
+      // Generation moves when the auth event arrives, including a switch
+      // away and back. currentUser can move before that event.
+      if (_credentials.accountGeneration == generation &&
+          _credentials.account == account) {
+        return connections;
+      }
     }
   }
 
@@ -227,7 +232,6 @@ class OAuthService implements IOAuthService {
         : null;
   }
 
-  @override
   @override
   String? get signedInAccount => _credentials.account;
 
