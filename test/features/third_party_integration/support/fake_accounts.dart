@@ -29,4 +29,10 @@ class FakeAccounts {
     _current = user;
     _changes.add(user);
   }
+
+  /// Points [FirebaseAuth.currentUser] at [user] without an auth event.
+  ///
+  /// Sign-in calls update [FirebaseAuth.currentUser] before
+  /// [FirebaseAuth.authStateChanges] emits.
+  void stage(User? user) => _current = user;
 }

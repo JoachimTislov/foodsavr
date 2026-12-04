@@ -1,6 +1,7 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_util.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
@@ -161,7 +162,54 @@ REMA_TOKEN_URL=https://store.example/token
     controller.cancelConnection();
     await second;
   });
+
+  test(
+    'getConnections drops a scan that straddles a currentUser change',
+    () async {
+      final switched = FakeAccounts();
+      final box = _MemoryStorage();
+      const expiresAt = '2099-01-01T00:00:00.000Z';
+      final values = <String, String>{
+        'store.a.coop.access_token': 'a-coop',
+        'store.a.coop.expires_at': expiresAt,
+        'store.b.rema.access_token': 'b-rema',
+        'store.b.rema.expires_at': expiresAt,
+      };
+      var sawRema = false;
+      when(() => box.read(key: any(named: 'key'))).thenAnswer((
+        invocation,
+      ) async {
+        final key = invocation.namedArguments[#key] as String;
+        if (!sawRema && key.contains('.rema.')) {
+          sawRema = true;
+          switched.stage(FakeAccounts.user('b'));
+        }
+        return values[key];
+      });
+      final switchedStorage = SecureStorage(box, auth: switched.auth);
+      final switchedService = OAuthService(
+        Logger(level: Level.off),
+        switchedStorage,
+      );
+      await switched.use(FakeAccounts.user('a'));
+
+      final connections = await switchedService.getConnections();
+
+      expect(
+        connections.map((connection) => connection.accessToken),
+        isNot(contains('a-coop')),
+      );
+      expect(
+        connections
+            .singleWhere((connection) => connection.provider == Provider.rema)
+            .accessToken,
+        'b-rema',
+      );
+    },
+  );
 }
+
+class _MemoryStorage extends Mock implements FlutterSecureStorage {}
 
 class _WebViewPlatform extends WebViewPlatform {
   late _WebViewController controller;
