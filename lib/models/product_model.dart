@@ -261,7 +261,7 @@ abstract class Product with _$Product {
     final existing = expiries[index];
     // The confirmed side keeps its registration time. Two estimates, or two
     // confirmed dates, keep the one already stored.
-    final DateTime? mergedRegisteredAt = !existing.estimated && estimated
+    final mergedRegisteredAt = !existing.estimated && estimated
         ? existing.registeredAt
         : existing.estimated && !estimated
         ? registeredAt
