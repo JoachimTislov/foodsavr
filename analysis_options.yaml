@@ -14,6 +14,9 @@ analyzer:
     # Standalone pure Dart package (not an app dependency); analyzed by
     # .github/actions/deploy-levels-check after its own `dart pub get`.
     - packages/foodsavr_deploy/**
+    # Benchmark fixtures are analyzed after the runner copies them into test/.
+    - reports/model-routing-study/hidden_eval/**
+    - reports/routing-study-v2/hidden_eval/**
     - web/**
 include: package:flutter_lints/flutter.yaml
 
