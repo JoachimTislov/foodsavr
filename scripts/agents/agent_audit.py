@@ -371,29 +371,40 @@ def repeated_findings(snapshot):
 
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
+# A response starts at HTTP/ even when gh glues the slurp wrapper to it
+# (`[HTTP/2.0 200` and `,HTTP/2.0 200` with color off).
+RESPONSE_START = re.compile(r"(?m)(?:^|[,\[]\s*)\s*HTTP/\d+(?:\.\d+)? \d{3}")
 
 
 def gh_response(stdout, *, slurped):
     """Split `gh api --include` output into header text and a JSON body.
 
-    `--paginate --slurp` inserts one header block before each page and wraps
-    the pages in an array. The returned body is that array, without the blocks.
+    Header lines end in CRLF and the blank line after them is `\\r\\n\\r\\n`.
+    With color off, `--paginate --slurp` writes `[HTTP/…` and `,HTTP/…` with
+    the closing `]` glued to the last page. The returned body is the page
+    array without those blocks.
     """
-    text = ANSI.sub("", stdout or "")
-    if not re.search(r"(?m)^[ \t]*HTTP/", text):
+    text = ANSI.sub("", (stdout or "").replace("\r\n", "\n").replace("\r", "\n"))
+    if not RESPONSE_START.search(text):
         return "", text.strip()
     headers, bodies = [], []
-    chunks = re.split(r"(?m)^[ \t]*HTTP/", text)[1:]
+    chunks = RESPONSE_START.split(text)[1:]
+    last = len(chunks) - 1
     for index, chunk in enumerate(chunks):
         header, _, body = chunk.partition("\n\n")
         headers.append(header)
         body = body.strip()
-        if index < len(chunks) - 1:
+        if not slurped:
+            pass
+        elif index < last:
             body = re.sub(r",\s*$", "", body).strip()
-        elif slurped and body.endswith("]"):
+        elif body.endswith("]"):
             lines = body.splitlines()
-            if lines and lines[-1].strip() == "]":
-                body = "\n".join(lines[:-1]).rstrip().removesuffix(",").strip()
+            if len(lines) > 1 and lines[-1].strip() == "]":
+                body = "\n".join(lines[:-1])
+            else:
+                body = body[:-1]
+            body = body.rstrip().removesuffix(",").strip()
         if body:
             bodies.append(body)
     payload = "[\n" + ",\n".join(bodies) + "\n]" if slurped else (bodies[-1] if bodies else "")
