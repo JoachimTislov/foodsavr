@@ -16,7 +16,7 @@ This folder is the canonical spec of FoodSavr (#212). Code and existing docs are
 10. [status.md](status.md) — built vs spec'd vs unbuilt, and the session ledger
 11. [decisions/](decisions/) — ADRs
 
-Shaped artifacts (authoritative where they exist, per ADR 0004): [schemas/](schemas/) and [registries/](registries/services.yaml) — mechanically validated against code (registry anchors; schema properties vs anchored model fields, in both directions) by `scripts/ci/check_shape_sync.dart` in CI. [contracts/](contracts/mcp-tools.yaml) (MCP tools; raw/domain event schemas per ADR 0005; feature registry, entitlement and legal-document schemas per ADR 0008 and ADR 0009, with the spec-ahead catalog [registries/feature-modules.yaml](registries/feature-modules.yaml)) are spec-ahead and not validated by that checker.
+Shaped artifacts (authoritative where they exist, per ADR 0004): [schemas/](schemas/) and [registries/](registries/services.yaml) — mechanically validated against code (registry anchors; schema properties vs anchored model fields, in both directions) by `scripts/ci/check_shape_sync.dart` in CI. That includes the feature registry shape [schemas/feature-registry.schema.json](schemas/feature-registry.schema.json) and the bundled catalog [registries/feature-modules.yaml](registries/feature-modules.yaml). [contracts/](contracts/mcp-tools.yaml) (MCP tools; raw/domain event schemas per ADR 0005; entitlement and legal-document schemas per ADR 0008 and ADR 0009) are spec-ahead and not validated by that checker.
 
 ## Authoritative vs derived
 
