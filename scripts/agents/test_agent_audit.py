@@ -317,7 +317,15 @@ class AuditTests(unittest.TestCase):
             return subprocess.CompletedProcess([], 1, stdout, stderr)
 
         limited = "gh: You have exceeded a secondary rate limit (HTTP 403)\n"
-        secondary = "HTTP/2.0 403 Forbidden\nX-RateLimit-Reset: 9999\n\n{}\n"
+        # Captured from `gh api --include` (gh 2.105, color off): the status
+        # line ends in LF and every header line, including the blank line, in CRLF.
+        secondary = (
+            "HTTP/2.0 403 Forbidden\n"
+            "Access-Control-Expose-Headers: ETag, Link, Location, Retry-After, X-RateLimit-Reset\r\n"
+            "X-RateLimit-Reset: 9999\r\n"
+            "\r\n"
+            "{}"
+        )
         with patch.object(audit, "wall_clock", return_value=1_000), \
                 patch.object(audit.subprocess, "run", return_value=fail(secondary, limited)), \
                 patch.object(audit, "sleep") as sleep:
@@ -325,14 +333,25 @@ class AuditTests(unittest.TestCase):
                 audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs")
         self.assertEqual(sleep.call_args_list[0].args, (60,))
 
-        included = "HTTP/2.0 403 Forbidden\nRetry-After: 90\n\n{\"message\":\"rate limit\"}\n"
+        included = (
+            "HTTP/2.0 403 Forbidden\n"
+            "Access-Control-Expose-Headers: ETag, Link, Location, Retry-After, X-RateLimit-Reset\r\n"
+            "Retry-After: 90\r\n"
+            "\r\n"
+            "{\"message\":\"secondary rate limit\"}"
+        )
         with patch.object(audit.subprocess, "run", return_value=fail(included, limited)), \
                 patch.object(audit, "sleep") as sleep:
             with self.assertRaises(subprocess.CalledProcessError):
                 audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs")
         self.assertEqual(sleep.call_args_list[0].args, (90,))
 
-        reset = "HTTP/2.0 403 Forbidden\nX-RateLimit-Reset: 1120\n\n{}\n"
+        reset = (
+            "HTTP/2.0 403 Forbidden\n"
+            "X-RateLimit-Reset: 1120\r\n"
+            "\r\n"
+            "{}"
+        )
         with patch.object(audit, "wall_clock", return_value=1_000), \
                 patch.object(audit.subprocess, "run",
                              return_value=fail(reset, "gh: API rate limit exceeded (HTTP 403)\n")), \
@@ -342,29 +361,63 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(sleep.call_args_list[0].args, (120,))
 
     def test_included_pages_still_parse_as_json(self):
-        stdout = """[
-  HTTP/2.0 200 OK
-X-RateLimit-Remaining: 10
-
-{"jobs": [{"id": 1}]}
-  ,
-  HTTP/2.0 200 OK
-X-RateLimit-Remaining: 9
-
-{"jobs": [{"id": 2}]}
-]
-"""
+        # Color off (CI, and `NO_COLOR`): `[HTTP/…` and `,HTTP/…`, CRLF headers,
+        # and the slurp `]` glued to the last page. Captured from gh 2.105
+        # against api.github.com and from the reviewer's HTTP/1.0 stub.
+        captured = [
+            (
+                "[HTTP/2.0 200 OK\n"
+                "X-RateLimit-Remaining: 10\r\n"
+                "\r\n"
+                "{\"jobs\":[{\"id\":1}]}\n"
+                ",HTTP/2.0 200 OK\n"
+                "X-RateLimit-Remaining: 9\r\n"
+                "\r\n"
+                "{\"jobs\":[{\"id\":2}]}]"
+            ),
+            (
+                "[HTTP/1.0 200 OK\r\n"
+                "Server: x\r\n"
+                "\r\n"
+                "{\"jobs\":[{\"id\":1}]}\r\n"
+                ",HTTP/1.0 200 OK\r\n"
+                "Server: x\r\n"
+                "\r\n"
+                "{\"jobs\":[{\"id\":2}]}]"
+            ),
+            # Color on: the wrapper `[` and the comma sit on their own lines.
+            (
+                "[\n"
+                "  HTTP/2.0 200 OK\n"
+                "X-RateLimit-Remaining: 10\r\n"
+                "\r\n"
+                "{\"jobs\": [{\"id\": 1}]}\n"
+                "  ,\n"
+                "  HTTP/2.0 200 OK\n"
+                "X-RateLimit-Remaining: 9\r\n"
+                "\r\n"
+                "{\"jobs\": [{\"id\": 2}]}\n"
+                "]\n"
+            ),
+        ]
         seen = []
 
         def gh(args, **kwargs):
             seen.append(args)
-            return subprocess.CompletedProcess(args, 0, stdout, "")
+            return subprocess.CompletedProcess(args, 0, captured[len(seen) - 1], "")
 
-        with patch.object(audit.subprocess, "run", side_effect=gh):
-            self.assertEqual(audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs", pages=True),
-                             [{"jobs": [{"id": 1}]}, {"jobs": [{"id": 2}]}])
+        for _stdout in captured:
+            with patch.object(audit.subprocess, "run", side_effect=gh):
+                self.assertEqual(
+                    audit.gh_api("repos/example/foodsavr/actions/runs/1/jobs", pages=True),
+                    [{"jobs": [{"id": 1}]}, {"jobs": [{"id": 2}]}],
+                )
         self.assertIn("--include", seen[0])
         self.assertIn("--slurp", seen[0])
+        single = "HTTP/2.0 200 OK\nServer: x\r\n\r\n{\"ok\":true}"
+        with patch.object(audit.subprocess, "run",
+                          return_value=subprocess.CompletedProcess([], 0, single, "")):
+            self.assertEqual(audit.gh_api("repos/example/foodsavr"), {"ok": True})
 
     def test_github_api_does_not_retry_a_missing_resource(self):
         missing = subprocess.CompletedProcess([], 1, "", "HTTP 404: Not Found")
