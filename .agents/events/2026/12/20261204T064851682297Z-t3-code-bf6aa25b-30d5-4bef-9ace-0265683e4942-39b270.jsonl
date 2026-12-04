@@ -1,0 +1,1 @@
+{"commits": ["015a4c71d7a9151cfc87598e41eb65095c1bc9f2"], "event": "isEnabled skips only the remote step for a module that is not kill-switchable, so spec-ahead dataPortability stays off.", "issues": ["#382"], "prs": ["#688"], "session_id": "t3-code:bf6aa25b-30d5-4bef-9ace-0265683e4942", "stream": "ledger", "timestamp": "2026-12-04T06:48:51+00:00"}
