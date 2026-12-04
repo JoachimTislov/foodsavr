@@ -63,7 +63,8 @@
               "minItems": 1,
               "items": { "type": "string", "minLength": 1 }
             },
-            "mergeGateWorkflow": { "type": "string", "minLength": 1 }
+            "mergeGateWorkflow": { "type": "string", "minLength": 1 },
+            "autoReviewVar": { "type": "string", "minLength": 1 }
           }
         },
         "router": {
