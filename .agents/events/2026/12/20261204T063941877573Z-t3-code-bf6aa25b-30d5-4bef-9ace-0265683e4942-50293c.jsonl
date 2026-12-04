@@ -1,0 +1,1 @@
+{"commits": ["262173d6716c0318e82d2e5c925a3783b9135a0b"], "event": "Rebased #677 onto develop e042c5e69aca. Tip 262173d6716c0318e82d2e5c925a3783b9135a0b keeps the emulator retry and guest assertion fixes.", "issues": ["#620"], "prs": ["#677"], "session_id": "t3-code:bf6aa25b-30d5-4bef-9ace-0265683e4942", "stream": "ledger", "timestamp": "2026-12-04T06:39:41+00:00"}
