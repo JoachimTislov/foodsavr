@@ -279,6 +279,27 @@ REMA_RECEIPTS=/receipts
     expect(await subject.reconnectRequired(provider), isFalse);
   });
 
+  test('a disconnect during the expiry read does not mark reconnect', () async {
+    await connect(expiresIn: const Duration(hours: 1));
+    final reading = Completer<void>();
+    final release = Completer<void>();
+    storage.beforeRead = (key) async {
+      if (key != Key.expires_at) return;
+      storage.beforeRead = null;
+      reading.complete();
+      await release.future;
+    };
+    final subject = credentials((_) => http.Response('', 401));
+
+    final sent = subject.send(provider, (_) async => http.Response('', 401));
+    await reading.future;
+    await subject.revoke(provider);
+    release.complete();
+
+    await expectLater(sent, throwsA(isA<StoreTemporarilyUnavailable>()));
+    expect(await subject.reconnectRequired(provider), isFalse);
+  });
+
   test('a new grant does not join the previous refresh', () async {
     await connect(expiresIn: -const Duration(minutes: 5));
     final gate = Completer<http.Response>();
@@ -554,7 +575,14 @@ class _HookedStorage extends SecureStorage {
     : super(const FlutterSecureStorage(), auth: accounts.auth);
 
   Future<void> Function()? beforeResolve;
+  Future<void> Function(Key key)? beforeRead;
   Future<void> Function(Key key)? afterWrite;
+
+  @override
+  Future<String?> read(Provider provider, Key key, {String? account}) async {
+    await beforeRead?.call(key);
+    return super.read(provider, key, account: account);
+  }
 
   @override
   Future<void> write(
