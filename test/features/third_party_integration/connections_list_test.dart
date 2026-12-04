@@ -49,7 +49,7 @@ REMA_REVOCATION_URL=https://store.example/revoke
 
   /// Builds the subject inside the test zone so storage futures run on the
   /// fake clock.
-  Future<void> arrange() async {
+  Future<FakeAccounts> arrange() async {
     FlutterSecureStorage.setMockInitialValues({});
     WebViewPlatform.instance = FakeWebViewPlatform();
     revocations.clear();
@@ -69,6 +69,7 @@ REMA_REVOCATION_URL=https://store.example/revoke
       logger,
     );
     await accounts.use(FakeAccounts.user('a'));
+    return accounts;
   }
 
   Future<void> pumpList(WidgetTester tester) async {
@@ -156,6 +157,34 @@ REMA_REVOCATION_URL=https://store.example/revoke
       expect(button.enabled, isTrue);
     }
   });
+
+  testWidgets(
+    'a disconnect started while signed out does not revoke the next account',
+    (tester) async {
+      final accounts = await arrange();
+      await credentials.save(
+        Provider.rema,
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      );
+      await pumpList(tester);
+      await accounts.use(null);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Disconnect'));
+      await tester.pumpAndSettle();
+      expect(find.text('Disconnect Rema?'), findsNothing);
+
+      await accounts.use(FakeAccounts.user('b'));
+      await credentials.save(
+        Provider.rema,
+        accessToken: 'b-access',
+        refreshToken: 'b-refresh',
+      );
+
+      expect(revocations, isEmpty);
+      expect(await storage.read(Provider.rema, Key.access_token), 'b-access');
+    },
+  );
 
   testWidgets('cancelling the confirmation keeps the connection', (
     tester,

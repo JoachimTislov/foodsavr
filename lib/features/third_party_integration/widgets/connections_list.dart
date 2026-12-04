@@ -77,6 +77,9 @@ class OAuthConnectionsList extends StatelessWidget {
                       onDisconnect: () async {
                         final provider = connection.provider;
                         final account = controller.signedInAccount;
+                        // A stale button while signed out must not open a
+                        // confirmation that would revoke whoever signs in next.
+                        if (account == null) return;
                         if (await DisconnectConfirmation.show(
                           context,
                           provider,
