@@ -137,8 +137,11 @@ void main() {
 
     for (final id in ['dataPortability', 'inventory']) {
       expect(registry.module(id).remoteConfigKey, isNull, reason: id);
-      expect(registry.isEnabled(id), isTrue, reason: id);
     }
+    // spec-ahead: the build does not support it, so the skipped remote step
+    // does not leave it enabled.
+    expect(registry.isEnabled('dataPortability'), isFalse);
+    expect(registry.isEnabled('inventory'), isTrue);
     expect(asked, isEmpty);
   });
 
