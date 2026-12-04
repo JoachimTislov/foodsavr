@@ -88,12 +88,21 @@ class SecureStorage {
     return _storage.read(key: _scoped(uid, provider, key));
   }
 
-  /// Writes [value] for the signed-in account; a null [value] deletes it.
+  /// Writes [value] for [account], or for the signed-in account when
+  /// [account] is omitted. A null [value] deletes it.
   ///
-  /// Throws [StateError] when no account is signed in.
-  Future<void> write(Provider provider, Key key, String? value) async {
+  /// [account] is the one captured when the operation started. Pending
+  /// cleanup can switch the signed-in account before this runs, and the
+  /// key is the captured account's, not whoever is signed in afterwards.
+  /// Throws [StateError] when no account is available.
+  Future<void> write(
+    Provider provider,
+    Key key,
+    String? value, {
+    String? account,
+  }) async {
     await _pending;
-    final uid = accountId;
+    final uid = account ?? accountId;
     if (uid == null) throw StateError('No signed-in account');
     await _storage.write(key: _scoped(uid, provider, key), value: value);
   }
