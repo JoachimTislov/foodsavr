@@ -54,13 +54,22 @@ enum ProductStatus {
   }
 }
 
-/// Entry for a specific quantity expiring on a specific date
+/// Entry for a specific quantity expiring on a specific date.
+///
+/// [estimated] and [registeredAt] stay optional so a document written before
+/// they existed still reads: confirmed, and with no registration time.
 @freezed
 abstract class ExpiryEntry with _$ExpiryEntry {
   const ExpiryEntry._();
   const factory ExpiryEntry({
     required int quantity,
     required DateTime expirationDate,
+
+    /// True when [expirationDate] was estimated. Older documents omit it.
+    @Default(false) bool estimated,
+
+    /// When this unit was registered. Older documents omit it.
+    DateTime? registeredAt,
   }) = _ExpiryEntry;
 
   factory ExpiryEntry.fromJson(Map<String, Object?> json) =>
@@ -72,6 +81,9 @@ abstract class ExpiryEntry with _$ExpiryEntry {
         'fields': {
           'quantity': {'integerValue': quantity.toString()},
           'expirationDate': {'stringValue': expirationDate.toIso8601String()},
+          'estimated': {'booleanValue': estimated},
+          if (registeredAt case final registered?)
+            'registeredAt': {'stringValue': registered.toIso8601String()},
         },
       },
     };
@@ -221,20 +233,51 @@ abstract class Product with _$Product {
 
   /// A copy with [quantity] more expiring on [date]. It joins the entry of the
   /// same calendar day, if there is one, and is appended otherwise.
-  Product withExpiry(DateTime date, {int quantity = 1}) {
+  ///
+  /// Merging a confirmed entry and an estimated one keeps the day confirmed.
+  /// [estimated] remains set only when both sides are estimates.
+  Product withExpiry(
+    DateTime date, {
+    int quantity = 1,
+    bool estimated = false,
+    DateTime? registeredAt,
+  }) {
     bool sameDay(DateTime a) =>
         a.year == date.year && a.month == date.month && a.day == date.day;
     final index = expiries.indexWhere((e) => sameDay(e.expirationDate));
+    if (index < 0) {
+      return copyWith(
+        expiries: [
+          ...expiries,
+          ExpiryEntry(
+            quantity: quantity,
+            expirationDate: date,
+            estimated: estimated,
+            registeredAt: registeredAt,
+          ),
+        ],
+      );
+    }
+    final existing = expiries[index];
+    // The confirmed side keeps its registration time. Two estimates, or two
+    // confirmed dates, keep the one already stored.
+    final DateTime? mergedRegisteredAt = !existing.estimated && estimated
+        ? existing.registeredAt
+        : existing.estimated && !estimated
+        ? registeredAt
+        : existing.registeredAt ?? registeredAt;
     return copyWith(
-      expiries: index < 0
-          ? [...expiries, ExpiryEntry(quantity: quantity, expirationDate: date)]
-          : [
-              for (final (i, entry) in expiries.indexed)
-                if (i == index)
-                  entry.copyWith(quantity: entry.quantity + quantity)
-                else
-                  entry,
-            ],
+      expiries: [
+        for (final (i, entry) in expiries.indexed)
+          if (i == index)
+            entry.copyWith(
+              quantity: entry.quantity + quantity,
+              estimated: existing.estimated && estimated,
+              registeredAt: mergedRegisteredAt,
+            )
+          else
+            entry,
+      ],
     );
   }
 

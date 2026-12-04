@@ -60,6 +60,19 @@ class BatchExpiryStep extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
+        TextButton(
+          onPressed: controller.saving ? null : () => controller.estimate(),
+          child: Text('batchExpiry.estimate'.tr()),
+        ),
+        if (controller.estimated && date != null) ...[
+          Text(
+            controller.estimateBasis == ExpiryEstimateBasis.history
+                ? 'batchExpiry.estimatedFromHistory'.tr()
+                : 'batchExpiry.estimatedFromTypical'.tr(),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+        ],
         Row(
           children: [
             Expanded(child: Text('batchExpiry.quantity'.tr())),
