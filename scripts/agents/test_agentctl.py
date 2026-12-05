@@ -453,6 +453,31 @@ class AgentctlTest(unittest.TestCase):
             "input_tokens": 4, "output_tokens": 6, "total_tokens": 10, "cached_input_tokens": 2,
         })
 
+    def test_usage_partial_snapshots_for_one_request_merge_counters(self) -> None:
+        module = load_agentctl_module()
+        output = "\n".join([
+            json.dumps({"request_id": "r1", "usage": {"input_tokens": 4, "output_tokens": 6}}),
+            json.dumps({"request_id": "r1", "usage": {"cost_usd": 0.5}}),
+        ])
+        self.assertEqual(module.extract_usage(output), {
+            "input_tokens": 4, "output_tokens": 6, "total_tokens": 10, "cost_usd": 0.5,
+        })
+
+    def test_telemetry_timestamps_require_rfc3339(self) -> None:
+        module = load_agentctl_module()
+        record = {
+            "record_id": "r1", "schema_version": 1, "source": "agentctl",
+            "recorded_at": "2026-12-03T12:00:00Z", "session_id": "codex:s1",
+        }
+        for value in ("2026-12-03T12:00:00Z", "2026-12-03T12:00:00.5+01:00"):
+            with self.subTest(value=value):
+                record["recorded_at"] = value
+                self.assertEqual(module.validate_telemetry_record(record), [])
+        for value in ("yesterday", "2026-13-03T12:00:00Z", "2026-12-03", "2026-12-03T12:00:00"):
+            with self.subTest(value=value):
+                record["recorded_at"] = value
+                self.assertTrue(module.validate_telemetry_record(record))
+
     def test_result_usage_enforces_workflow_counter_contract(self) -> None:
         module = load_agentctl_module()
         result = {
