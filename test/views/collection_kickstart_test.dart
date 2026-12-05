@@ -86,9 +86,8 @@ void main() {
     when(
       () => collections.getCollectionsForUser('user', type: any(named: 'type')),
     ).thenAnswer((_) async => List.of(stored));
-    when(
-      () => collections.resolveCounts('user', any()),
-    ).thenAnswer((_) async => {});
+    when(() => collections.resolveCounts('user', any()))
+        .thenAnswer((_) async => {});
     when(() => collections.addCollection(any())).thenAnswer((call) async {
       final added = (call.positionalArguments.single as Collection).copyWith(
         id: 'new',

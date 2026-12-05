@@ -33,9 +33,8 @@ void main() {
       productIds: [],
     );
     final quickImport = _MockImport();
-    when(
-      () => quickImport.show(any(), collectionId: 's-1'),
-    ).thenAnswer((_) async => true);
+    when(() => quickImport.show(any(), collectionId: 's-1'))
+        .thenAnswer((_) async => true);
     var opened = 0;
     var changes = 0;
     await pumpLocalized(

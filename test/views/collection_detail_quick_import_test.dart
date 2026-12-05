@@ -138,28 +138,25 @@ void main() {
     'shopping list empty state shows Quick import and imports items',
     (tester) async {
       var current = shoppingList;
-      when(
-        () => collectionService.getCollection('shop-1'),
-      ).thenAnswer((_) async => current);
-      when(
-        () => collectionService.loadContents(any()),
-      ).thenAnswer((_) async => (current, <Product>[]));
-      when(() => collectionService.addTextItems('shop-1', any())).thenAnswer((
-        invocation,
-      ) async {
-        final added =
-            invocation.positionalArguments[1]
-                as Iterable<({String name, int quantity})>;
-        current = current.copyWith(
-          textItems: {
-            for (final (index, item) in added.indexed)
-              'text_$index': ShoppingTextItem(
-                name: item.name,
-                quantity: item.quantity,
-              ),
-          },
-        );
-      });
+      when(() => collectionService.getCollection('shop-1'))
+          .thenAnswer((_) async => current);
+      when(() => collectionService.loadContents(any()))
+          .thenAnswer((_) async => (current, <Product>[]));
+      when(() => collectionService.addTextItems('shop-1', any()))
+          .thenAnswer((invocation) async {
+            final added =
+                invocation.positionalArguments[1]
+                    as Iterable<({String name, int quantity})>;
+            current = current.copyWith(
+              textItems: {
+                for (final (index, item) in added.indexed)
+                  'text_$index': ShoppingTextItem(
+                    name: item.name,
+                    quantity: item.quantity,
+                  ),
+              },
+            );
+          });
 
       await pumpDetail(tester, shoppingList);
 
@@ -185,12 +182,10 @@ void main() {
   testWidgets('inventory detail view does not show shopping Quick import', (
     tester,
   ) async {
-    when(
-      () => collectionService.getCollection('inv-1'),
-    ).thenAnswer((_) async => inventory);
-    when(
-      () => collectionService.loadContents(inventory),
-    ).thenAnswer((_) async => (inventory, <Product>[]));
+    when(() => collectionService.getCollection('inv-1'))
+        .thenAnswer((_) async => inventory);
+    when(() => collectionService.loadContents(inventory))
+        .thenAnswer((_) async => (inventory, <Product>[]));
 
     await pumpDetail(tester, inventory);
 

@@ -106,9 +106,8 @@ void main() {
     collections = _MockCollectionService();
     history = PurchaseHistoryService(Logger(level: Level.off));
     preferences = _FakePreferences();
-    when(
-      () => collections.getCollection('shop-1'),
-    ).thenAnswer((_) async => shoppingList.copyWith(productIds: members));
+    when(() => collections.getCollection('shop-1'))
+        .thenAnswer((_) async => shoppingList.copyWith(productIds: members));
     when(() => collections.loadContents(any())).thenAnswer(
       (_) async => (
         shoppingList.copyWith(productIds: members),
@@ -136,12 +135,10 @@ void main() {
         onRejected: any(named: 'onRejected'),
       ),
     ).thenAnswer((_) async => members = []);
-    when(
-      () => collections.getInventoriesByProductId(userId, any()),
-    ).thenAnswer((_) async => []);
-    when(
-      () => collections.addProductToCollection('inv-1', 'milk'),
-    ).thenAnswer((_) async {});
+    when(() => collections.getInventoriesByProductId(userId, any()))
+        .thenAnswer((_) async => []);
+    when(() => collections.addProductToCollection('inv-1', 'milk'))
+        .thenAnswer((_) async {});
 
     getIt
       ..registerSingleton<IAuthService>(_MockAuthService())
@@ -439,9 +436,8 @@ void main() {
   });
 
   testWidgets('swiping removes an item and Undo restores it', (tester) async {
-    when(
-      () => collections.addProductToCollection('shop-1', 'milk'),
-    ).thenAnswer((_) async => members = ['milk']);
+    when(() => collections.addProductToCollection('shop-1', 'milk'))
+        .thenAnswer((_) async => members = ['milk']);
     await history.saveChecked('shop-1', {'milk'});
     await pumpList(tester);
 
@@ -516,9 +512,8 @@ void main() {
   });
 
   testWidgets('a failed duplicate leaves no stray copy', (tester) async {
-    when(
-      () => collections.addProductToCollection('inv-1', any()),
-    ).thenAnswer((_) async => throw StateError('rejected'));
+    when(() => collections.addProductToCollection('inv-1', any()))
+        .thenAnswer((_) async => throw StateError('rejected'));
     await pumpList(tester);
 
     await tester.tap(find.byType(PopupMenuButton<QuickAction>).last);
@@ -537,11 +532,10 @@ void main() {
     await history.record(userId, [
       milk.copyWith(id: 'gone', name: 'Eggs', nonExpiringQuantity: 6),
     ], PurchaseSource.manual);
-    when(() => collections.addProductToCollection('shop-1', any())).thenAnswer((
-      invocation,
-    ) async {
-      members = [...members, invocation.positionalArguments[1] as String];
-    });
+    when(() => collections.addProductToCollection('shop-1', any()))
+        .thenAnswer((invocation) async {
+          members = [...members, invocation.positionalArguments[1] as String];
+        });
     await pumpList(tester);
 
     await tester.tap(find.text('Re-add'));
@@ -600,9 +594,8 @@ void main() {
         onRejected: any(named: 'onRejected'),
       ),
     ).thenAnswer((_) async => textItems = {});
-    when(
-      () => collections.addProductToCollection('inv-1', any()),
-    ).thenAnswer((_) async {});
+    when(() => collections.addProductToCollection('inv-1', any()))
+        .thenAnswer((_) async {});
     when(
       () => collections.stockTextItem(
         'shop-1',
@@ -612,9 +605,8 @@ void main() {
         onRejected: any(named: 'onRejected'),
       ),
     ).thenAnswer((_) async => textItems = {});
-    when(
-      () => collections.addTextItems('shop-1', any()),
-    ).thenAnswer((_) async {});
+    when(() => collections.addTextItems('shop-1', any()))
+        .thenAnswer((_) async {});
     await pumpList(tester);
 
     // A free-text item has no product to move or duplicate.
@@ -646,9 +638,8 @@ void main() {
   testWidgets('counting down to zero removes the item and can be undone', (
     tester,
   ) async {
-    when(
-      () => collections.addProductToCollection('shop-1', 'milk'),
-    ).thenAnswer((_) async => members = ['milk']);
+    when(() => collections.addProductToCollection('shop-1', 'milk'))
+        .thenAnswer((_) async => members = ['milk']);
     await pumpList(tester);
 
     await tester.tap(find.byTooltip('Remove from list'));
@@ -666,9 +657,8 @@ void main() {
   });
 
   testWidgets('typing in the add field saves free-text items', (tester) async {
-    when(
-      () => collections.addTextItems('shop-1', any()),
-    ).thenAnswer((_) async {});
+    when(() => collections.addTextItems('shop-1', any()))
+        .thenAnswer((_) async {});
     await pumpList(tester);
     final field = find.widgetWithText(TextField, 'Add item, e.g. 2x milk');
 

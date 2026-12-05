@@ -13,11 +13,13 @@ import 'package:mocktail/mocktail.dart';
 import '../helpers/fake_receipt_repository.dart';
 import '../helpers/fake_waste_insight_generator.dart';
 import '../helpers/in_memory_preferences_repository.dart';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+
 import '../support/app_flows.dart';
 
 class MockAuthService extends Mock implements IAuthService {}
@@ -40,9 +42,8 @@ void main() {
   setUp(() async {
     await getIt.reset();
     final authService = MockAuthService();
-    when(
-      () => authService.authStateChanges,
-    ).thenAnswer((_) => const Stream.empty());
+    when(() => authService.authStateChanges)
+        .thenAnswer((_) => const Stream.empty());
     getIt.registerSingleton<IAuthService>(authService);
     final productService = MockProductService();
     when(() => productService.getExpired(any())).thenAnswer((_) async => []);
@@ -80,20 +81,16 @@ void main() {
 
       // Initial state: user_1 is logged in
       when(() => authService.getUserId()).thenReturn('user_1');
-      when(
-        () => productService.getExpiringSoon('user_1', expiringSoonDays: 6),
-      ).thenAnswer((_) async => []);
-      when(
-        () => collectionService.getCollectionsForUser('user_1'),
-      ).thenAnswer((_) async => []);
+      when(() => productService.getExpiringSoon('user_1', expiringSoonDays: 6))
+          .thenAnswer((_) async => []);
+      when(() => collectionService.getCollectionsForUser('user_1'))
+          .thenAnswer((_) async => []);
 
       // Also need to stub user_2 to prevent MissingStubError during the second fetch
-      when(
-        () => productService.getExpiringSoon('user_2', expiringSoonDays: 6),
-      ).thenAnswer((_) async => []);
-      when(
-        () => collectionService.getCollectionsForUser('user_2'),
-      ).thenAnswer((_) async => []);
+      when(() => productService.getExpiringSoon('user_2', expiringSoonDays: 6))
+          .thenAnswer((_) async => []);
+      when(() => collectionService.getCollectionsForUser('user_2'))
+          .thenAnswer((_) async => []);
 
       await tester.pumpWidget(
         EasyLocalization(

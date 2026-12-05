@@ -125,9 +125,8 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       );
       if (!mounted) return;
       setState(() => _currentProduct = updated);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('product.expiryAdded'.tr())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('product.expiryAdded'.tr())));
     } catch (e, stack) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

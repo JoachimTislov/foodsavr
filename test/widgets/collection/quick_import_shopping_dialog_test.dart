@@ -59,9 +59,8 @@ void main() {
     final auth = _MockAuthService();
     when(auth.getUserId).thenReturn(userId);
     collectionService = _MockCollectionService();
-    when(
-      () => collectionService.addTextItems(any(), any()),
-    ).thenAnswer((_) async {});
+    when(() => collectionService.addTextItems(any(), any()))
+        .thenAnswer((_) async {});
 
     getIt
       ..registerSingleton<ProductService>(productService)

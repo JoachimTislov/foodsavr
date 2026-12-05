@@ -60,9 +60,8 @@ class DashboardCollectionsSection extends StatelessWidget {
                   isShoppingList
                       ? 'dashboard.shoppingList'.tr()
                       : 'dashboard.myInventory'.tr(),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

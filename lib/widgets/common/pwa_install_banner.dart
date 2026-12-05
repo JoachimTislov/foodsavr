@@ -102,9 +102,8 @@ class PwaInstallSheet extends StatelessWidget {
     if (!context.mounted) return;
 
     if (result == PwaPromptResult.accepted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('pwa.installed_snackbar'.tr())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('pwa.installed_snackbar'.tr())));
     } else if (result == PwaPromptResult.unavailable) {
       await show(context, platformHint: controller.platformHint);
     }

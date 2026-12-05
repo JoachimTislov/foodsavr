@@ -52,9 +52,8 @@ void main() {
     setUp(() {
       repository = _Repository();
       stored = [];
-      when(
-        () => repository.getCollections('user'),
-      ).thenAnswer((_) async => List.of(stored));
+      when(() => repository.getCollections('user'))
+          .thenAnswer((_) async => List.of(stored));
       when(() => repository.add(any())).thenAnswer((call) async {
         final added = (call.positionalArguments.single as Collection).copyWith(
           id: 'id${stored.length}',

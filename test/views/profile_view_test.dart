@@ -106,9 +106,8 @@ void main() {
   });
 
   testWidgets('a password account can reset its password', (tester) async {
-    when(
-      () => mockAuthService.sendPasswordResetEmail(any()),
-    ).thenAnswer((_) async {});
+    when(() => mockAuthService.sendPasswordResetEmail(any()))
+        .thenAnswer((_) async {});
     await pumpProfile(tester);
 
     expect(find.text('Add password'), findsNothing);
@@ -117,9 +116,8 @@ void main() {
     await tester.tap(find.text('Send reset link'));
     await tester.pumpAndSettle();
 
-    verify(
-      () => mockAuthService.sendPasswordResetEmail('test@test.com'),
-    ).called(1);
+    verify(() => mockAuthService.sendPasswordResetEmail('test@test.com'))
+        .called(1);
     expect(
       find.text('Password reset email sent. Check your inbox.'),
       findsOneWidget,

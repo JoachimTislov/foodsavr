@@ -61,9 +61,8 @@ class _DeleteAccountViewState extends State<DeleteAccountView> {
     if (deleted) {
       setState(() => _deleted = true);
     } else if (controller.errorMessage case final error?) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
     }
   }
 

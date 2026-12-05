@@ -11,6 +11,7 @@ import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+
 import '../support/app_flows.dart';
 
 class _Preferences extends Mock implements PreferencesController {}

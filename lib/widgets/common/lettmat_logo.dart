@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:vector_graphics/vector_graphics.dart';
+
 import '../../utils/app_theme.dart';
 
 /// Displays the LettMat leaf mark on a transparent background.

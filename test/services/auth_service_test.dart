@@ -68,9 +68,8 @@ void main() {
     setUp(() {
       user = MockUser();
       when(() => user.isAnonymous).thenReturn(false);
-      when(
-        () => user.linkWithCredential(any()),
-      ).thenAnswer((_) async => mockUserCredential);
+      when(() => user.linkWithCredential(any()))
+          .thenAnswer((_) async => mockUserCredential);
       when(() => mockFirebaseAuth.currentUser).thenReturn(user);
     });
 
@@ -89,12 +88,10 @@ void main() {
 
     test('links Google through the native SDK', () async {
       final account = MockGoogleSignInAccount();
-      when(
-        () => account.authentication,
-      ).thenReturn(MockGoogleSignInAuthentication());
-      when(
-        () => mockGoogleSignIn.authenticate(),
-      ).thenAnswer((_) async => account);
+      when(() => account.authentication)
+          .thenReturn(MockGoogleSignInAuthentication());
+      when(() => mockGoogleSignIn.authenticate())
+          .thenAnswer((_) async => account);
 
       await authService.linkGoogleProvider();
 
@@ -148,9 +145,8 @@ void main() {
         logger: mockLogger,
         errorReporter: errorReporter,
       );
-      when(
-        () => mockFirebaseAuth.signInWithPopup(any()),
-      ).thenAnswer((_) async => mockUserCredential);
+      when(() => mockFirebaseAuth.signInWithPopup(any()))
+          .thenAnswer((_) async => mockUserCredential);
     });
 
     test('signInWithGoogle uses the Firebase popup', () async {
@@ -158,9 +154,9 @@ void main() {
 
       expect(result, mockUserCredential);
       final provider =
-          verify(
-                () => mockFirebaseAuth.signInWithPopup(captureAny()),
-              ).captured.single
+          verify(() => mockFirebaseAuth.signInWithPopup(captureAny()))
+                  .captured
+                  .single
               as AuthProvider;
       expect(provider.providerId, GoogleAuthProvider.PROVIDER_ID);
       verifyNever(() => mockGoogleSignIn.initialize());
@@ -172,9 +168,9 @@ void main() {
 
       expect(result, mockUserCredential);
       final provider =
-          verify(
-                () => mockFirebaseAuth.signInWithPopup(captureAny()),
-              ).captured.single
+          verify(() => mockFirebaseAuth.signInWithPopup(captureAny()))
+                  .captured
+                  .single
               as AuthProvider;
       expect(provider.providerId, FacebookAuthProvider.PROVIDER_ID);
       verifyNever(() => mockFacebookAuth.login());
@@ -212,9 +208,8 @@ void main() {
     );
 
     test('closing the popup maps to an aborted sign-in', () async {
-      when(
-        () => mockFirebaseAuth.signInWithPopup(any()),
-      ).thenThrow(FirebaseAuthException(code: 'popup-closed-by-user'));
+      when(() => mockFirebaseAuth.signInWithPopup(any()))
+          .thenThrow(FirebaseAuthException(code: 'popup-closed-by-user'));
 
       expect(
         () => webAuthService.signInWithGoogle(),
@@ -243,9 +238,8 @@ void main() {
           errorReporter: errorReporter,
           popupTimeout: const Duration(milliseconds: 20),
         );
-        when(
-          () => mockFirebaseAuth.signInWithPopup(any()),
-        ).thenAnswer((_) => Completer<UserCredential>().future);
+        when(() => mockFirebaseAuth.signInWithPopup(any()))
+            .thenAnswer((_) => Completer<UserCredential>().future);
 
         await expectLater(
           fastTimeoutWebAuth.signInWithFacebook(),
@@ -261,48 +255,43 @@ void main() {
       },
     );
 
-    test(
-      'linkFacebookProvider and linkGoogleProvider normalize popup cancel and time out',
-      () async {
-        final fastTimeoutWebAuth = AuthService.withPopupTimeout(
-          mockFirebaseAuth,
-          googleSignIn: mockGoogleSignIn,
-          facebookAuth: mockFacebookAuth,
-          supportsPersistence: true,
-          isWeb: true,
-          accountDataRepository: dataRepository,
-          secureStorage: secureStorage,
-          logger: mockLogger,
-          errorReporter: errorReporter,
-          popupTimeout: const Duration(milliseconds: 20),
-        );
-        final user = MockUser();
-        when(() => user.isAnonymous).thenReturn(false);
-        when(() => mockFirebaseAuth.currentUser).thenReturn(user);
+    test('linkFacebookProvider and linkGoogleProvider normalize popup cancel and time out', () async {
+      final fastTimeoutWebAuth = AuthService.withPopupTimeout(
+        mockFirebaseAuth,
+        googleSignIn: mockGoogleSignIn,
+        facebookAuth: mockFacebookAuth,
+        supportsPersistence: true,
+        isWeb: true,
+        accountDataRepository: dataRepository,
+        secureStorage: secureStorage,
+        logger: mockLogger,
+        errorReporter: errorReporter,
+        popupTimeout: const Duration(milliseconds: 20),
+      );
+      final user = MockUser();
+      when(() => user.isAnonymous).thenReturn(false);
+      when(() => mockFirebaseAuth.currentUser).thenReturn(user);
 
-        for (final link in [
-          fastTimeoutWebAuth.linkFacebookProvider,
-          fastTimeoutWebAuth.linkGoogleProvider,
+      for (final link in [
+        fastTimeoutWebAuth.linkFacebookProvider,
+        fastTimeoutWebAuth.linkGoogleProvider,
+      ]) {
+        for (final cancelCode in [
+          'popup-closed-by-user',
+          'cancelled-popup-request',
         ]) {
-          for (final cancelCode in [
-            'popup-closed-by-user',
-            'cancelled-popup-request',
-          ]) {
-            when(
-              () => user.linkWithPopup(any()),
-            ).thenThrow(FirebaseAuthException(code: cancelCode));
+          when(() => user.linkWithPopup(any()))
+              .thenThrow(FirebaseAuthException(code: cancelCode));
 
-            await expectLater(link(), throwsAuthCode('ERROR_ABORTED_BY_USER'));
-          }
-
-          when(
-            () => user.linkWithPopup(any()),
-          ).thenAnswer((_) => Completer<UserCredential>().future);
-
-          await expectLater(link(), throwsAuthCode('popup-timeout'));
+          await expectLater(link(), throwsAuthCode('ERROR_ABORTED_BY_USER'));
         }
-      },
-    );
+
+        when(() => user.linkWithPopup(any()))
+            .thenAnswer((_) => Completer<UserCredential>().future);
+
+        await expectLater(link(), throwsAuthCode('popup-timeout'));
+      }
+    });
 
     test(
       'deleteAccount web reauthenticate normalizes cancel and times out',
@@ -321,25 +310,22 @@ void main() {
         );
         final user = MockUser();
         final facebookInfo = MockUserInfo();
-        when(
-          () => facebookInfo.providerId,
-        ).thenReturn(FacebookAuthProvider.PROVIDER_ID);
+        when(() => facebookInfo.providerId)
+            .thenReturn(FacebookAuthProvider.PROVIDER_ID);
         when(() => user.isAnonymous).thenReturn(false);
         when(() => user.uid).thenReturn('uid-1');
         when(() => user.providerData).thenReturn([facebookInfo]);
         when(() => mockFirebaseAuth.currentUser).thenReturn(user);
 
-        when(
-          () => user.reauthenticateWithPopup(any()),
-        ).thenThrow(FirebaseAuthException(code: 'popup-closed-by-user'));
+        when(() => user.reauthenticateWithPopup(any()))
+            .thenThrow(FirebaseAuthException(code: 'popup-closed-by-user'));
         await expectLater(
           fastTimeoutWebAuth.deleteAccount(reauthenticate: true),
           throwsAuthCode('ERROR_ABORTED_BY_USER'),
         );
 
-        when(
-          () => user.reauthenticateWithPopup(any()),
-        ).thenAnswer((_) => Completer<UserCredential>().future);
+        when(() => user.reauthenticateWithPopup(any()))
+            .thenAnswer((_) => Completer<UserCredential>().future);
         await expectLater(
           fastTimeoutWebAuth.deleteAccount(reauthenticate: true),
           throwsAuthCode('popup-timeout'),
@@ -368,15 +354,12 @@ void main() {
       when(() => user.isAnonymous).thenReturn(true);
       when(() => mockUserCredential.user).thenReturn(user);
       when(() => mockFirebaseAuth.currentUser).thenReturn(user);
-      when(
-        () => mockFirebaseAuth.setPersistence(Persistence.SESSION),
-      ).thenAnswer((_) async {});
-      when(
-        () => mockFirebaseAuth.signInAnonymously(),
-      ).thenAnswer((_) async => mockUserCredential);
-      when(
-        () => user.linkWithCredential(any()),
-      ).thenAnswer((_) async => mockUserCredential);
+      when(() => mockFirebaseAuth.setPersistence(Persistence.SESSION))
+          .thenAnswer((_) async {});
+      when(() => mockFirebaseAuth.signInAnonymously())
+          .thenAnswer((_) async => mockUserCredential);
+      when(() => user.linkWithCredential(any()))
+          .thenAnswer((_) async => mockUserCredential);
       when(
         () => mockFirebaseAuth.signInWithEmailAndPassword(
           email: email,
@@ -430,15 +413,13 @@ void main() {
           ),
         ).thenAnswer((_) async => mockUserCredential);
 
-        when(
-          () => mockFirebaseAuth.setPersistence(Persistence.SESSION),
-        ).thenAnswer((_) async {});
+        when(() => mockFirebaseAuth.setPersistence(Persistence.SESSION))
+            .thenAnswer((_) async {});
 
         await authService.signIn(email: email, password: password);
 
-        verify(
-          () => mockFirebaseAuth.setPersistence(Persistence.SESSION),
-        ).called(1);
+        verify(() => mockFirebaseAuth.setPersistence(Persistence.SESSION))
+            .called(1);
         verify(
           () => mockFirebaseAuth.signInWithEmailAndPassword(
             email: email,
@@ -456,9 +437,8 @@ void main() {
         ),
       ).thenAnswer((_) async => mockUserCredential);
 
-      when(
-        () => mockFirebaseAuth.setPersistence(Persistence.LOCAL),
-      ).thenAnswer((_) async {});
+      when(() => mockFirebaseAuth.setPersistence(Persistence.LOCAL))
+          .thenAnswer((_) async {});
 
       await authService.signIn(
         email: email,
@@ -466,9 +446,8 @@ void main() {
         rememberMe: true,
       );
 
-      verify(
-        () => mockFirebaseAuth.setPersistence(Persistence.LOCAL),
-      ).called(1);
+      verify(() => mockFirebaseAuth.setPersistence(Persistence.LOCAL))
+          .called(1);
       verify(
         () => mockFirebaseAuth.signInWithEmailAndPassword(
           email: email,
@@ -505,9 +484,8 @@ void main() {
       final mockUser = MockUser();
       when(() => mockFirebaseAuth.currentUser).thenReturn(mockUser);
       when(() => mockUser.isAnonymous).thenReturn(true);
-      when(
-        () => mockUser.linkWithCredential(any()),
-      ).thenAnswer((_) async => mockUserCredential);
+      when(() => mockUser.linkWithCredential(any()))
+          .thenAnswer((_) async => mockUserCredential);
 
       final result = await authService.signUp(email: email, password: password);
 
@@ -522,28 +500,24 @@ void main() {
     });
 
     test('sendPasswordResetEmail calls FirebaseAuth', () async {
-      when(
-        () => mockFirebaseAuth.sendPasswordResetEmail(email: email),
-      ).thenAnswer((_) async {});
+      when(() => mockFirebaseAuth.sendPasswordResetEmail(email: email))
+          .thenAnswer((_) async {});
 
       await authService.sendPasswordResetEmail(email);
 
-      verify(
-        () => mockFirebaseAuth.sendPasswordResetEmail(email: email),
-      ).called(1);
+      verify(() => mockFirebaseAuth.sendPasswordResetEmail(email: email))
+          .called(1);
     });
 
     test('signInWithGoogle signs in with Firebase credential', () async {
       final mockAccount = MockGoogleSignInAccount();
       final mockAuth = MockGoogleSignInAuthentication();
 
-      when(
-        () => mockGoogleSignIn.authenticate(),
-      ).thenAnswer((_) async => mockAccount);
+      when(() => mockGoogleSignIn.authenticate())
+          .thenAnswer((_) async => mockAccount);
       when(() => mockAccount.authentication).thenReturn(mockAuth);
-      when(
-        () => mockFirebaseAuth.signInWithCredential(any()),
-      ).thenAnswer((_) async => mockUserCredential);
+      when(() => mockFirebaseAuth.signInWithCredential(any()))
+          .thenAnswer((_) async => mockUserCredential);
 
       final result = await authService.signInWithGoogle();
 
@@ -562,13 +536,11 @@ void main() {
       when(() => mockGoogleSignIn.initialize()).thenAnswer((_) async {
         if (calls++ == 0) throw Exception('init failed');
       });
-      when(
-        () => mockGoogleSignIn.authenticate(),
-      ).thenAnswer((_) async => mockAccount);
+      when(() => mockGoogleSignIn.authenticate())
+          .thenAnswer((_) async => mockAccount);
       when(() => mockAccount.authentication).thenReturn(mockAuth);
-      when(
-        () => mockFirebaseAuth.signInWithCredential(any()),
-      ).thenAnswer((_) async => mockUserCredential);
+      when(() => mockFirebaseAuth.signInWithCredential(any()))
+          .thenAnswer((_) async => mockUserCredential);
 
       await expectLater(authService.signInWithGoogle(), throwsException);
       expect(await authService.signInWithGoogle(), mockUserCredential);
@@ -596,9 +568,8 @@ void main() {
       GoogleSignInExceptionCode.providerConfigurationError,
     ]) {
       test('signInWithGoogle reports ${code.name} as unavailable', () async {
-        when(
-          () => mockGoogleSignIn.authenticate(),
-        ).thenThrow(GoogleSignInException(code: code));
+        when(() => mockGoogleSignIn.authenticate())
+            .thenThrow(GoogleSignInException(code: code));
 
         await expectLater(
           authService.signInWithGoogle(),
@@ -615,9 +586,8 @@ void main() {
       test(
         'signInWithGoogle reports ${error.runtimeType} as unavailable',
         () async {
-          when(
-            () => mockGoogleSignIn.initialize(),
-          ).thenAnswer((_) => Future.error(error));
+          when(() => mockGoogleSignIn.initialize())
+              .thenAnswer((_) => Future.error(error));
 
           await expectLater(
             authService.signInWithGoogle(),
@@ -630,12 +600,10 @@ void main() {
 
     test('signInWithGoogle requires an ID token', () async {
       final account = MockGoogleSignInAccount();
-      when(
-        () => mockGoogleSignIn.authenticate(),
-      ).thenAnswer((_) async => account);
-      when(
-        () => account.authentication,
-      ).thenReturn(const GoogleSignInAuthentication(idToken: null));
+      when(() => mockGoogleSignIn.authenticate())
+          .thenAnswer((_) async => account);
+      when(() => account.authentication)
+          .thenReturn(const GoogleSignInAuthentication(idToken: null));
 
       await expectLater(
         authService.signInWithGoogle(),
@@ -654,9 +622,8 @@ void main() {
     });
 
     test('signInAsGuest propagates disabled anonymous sign-in', () async {
-      when(
-        () => mockFirebaseAuth.signInAnonymously(),
-      ).thenThrow(FirebaseAuthException(code: 'admin-restricted-operation'));
+      when(() => mockFirebaseAuth.signInAnonymously())
+          .thenThrow(FirebaseAuthException(code: 'admin-restricted-operation'));
 
       await expectLater(
         authService.signInAsGuest(),
@@ -689,9 +656,8 @@ void main() {
     );
 
     test('a rejected guest sign-in is reported as a sign-in failure', () async {
-      when(
-        () => mockFirebaseAuth.signInAnonymously(),
-      ).thenThrow(FirebaseAuthException(code: 'internal-error'));
+      when(() => mockFirebaseAuth.signInAnonymously())
+          .thenThrow(FirebaseAuthException(code: 'internal-error'));
 
       await expectLater(
         authService.signInAsGuest(),
@@ -705,9 +671,8 @@ void main() {
     });
 
     test('a wrong password is not reported', () async {
-      when(
-        () => mockFirebaseAuth.setPersistence(Persistence.SESSION),
-      ).thenAnswer((_) async {});
+      when(() => mockFirebaseAuth.setPersistence(Persistence.SESSION))
+          .thenAnswer((_) async {});
       when(
         () => mockFirebaseAuth.signInWithEmailAndPassword(
           email: email,
@@ -731,9 +696,8 @@ void main() {
       when(() => mockResult.status).thenReturn(LoginStatus.success);
       when(() => mockResult.accessToken).thenReturn(mockToken);
       when(() => mockToken.tokenString).thenReturn('token-string');
-      when(
-        () => mockFirebaseAuth.signInWithCredential(any()),
-      ).thenAnswer((_) async => mockUserCredential);
+      when(() => mockFirebaseAuth.signInWithCredential(any()))
+          .thenAnswer((_) async => mockUserCredential);
 
       final result = await authService.signInWithFacebook();
 
@@ -743,9 +707,8 @@ void main() {
     });
 
     test('Facebook SDK failure is distinct from cancellation', () async {
-      when(
-        () => mockFacebookAuth.login(),
-      ).thenAnswer((_) async => LoginResult(status: LoginStatus.failed));
+      when(() => mockFacebookAuth.login())
+          .thenAnswer((_) async => LoginResult(status: LoginStatus.failed));
 
       await expectLater(
         authService.signInWithFacebook(),
@@ -763,9 +726,8 @@ void main() {
     test(
       'Facebook SDK unavailable after native registration failure',
       () async {
-        when(
-          () => mockFacebookAuth.login(),
-        ).thenThrow(MissingPluginException());
+        when(() => mockFacebookAuth.login())
+            .thenThrow(MissingPluginException());
 
         await expectLater(
           authService.signInWithFacebook(),
@@ -789,9 +751,8 @@ void main() {
     );
 
     test('signInWithFacebook throws when the user cancels', () async {
-      when(
-        () => mockFacebookAuth.login(),
-      ).thenAnswer((_) async => LoginResult(status: LoginStatus.cancelled));
+      when(() => mockFacebookAuth.login())
+          .thenAnswer((_) async => LoginResult(status: LoginStatus.cancelled));
 
       await expectLater(
         authService.signInWithFacebook(),
@@ -876,9 +837,8 @@ void main() {
       verifyZeroInteractions(secureStorage);
       verifyNever(() => user.delete());
 
-      when(
-        () => user.reauthenticateWithCredential(any()),
-      ).thenAnswer((_) async => mockUserCredential);
+      when(() => user.reauthenticateWithCredential(any()))
+          .thenAnswer((_) async => mockUserCredential);
       await authService.deleteAccount(
         reauthenticate: true,
         password: 'password',
@@ -909,9 +869,8 @@ void main() {
     });
 
     test('signInAsGuest calls signInAnonymously', () async {
-      when(
-        () => mockFirebaseAuth.signInAnonymously(),
-      ).thenAnswer((_) async => mockUserCredential);
+      when(() => mockFirebaseAuth.signInAnonymously())
+          .thenAnswer((_) async => mockUserCredential);
 
       final result = await authService.signInAsGuest();
 
