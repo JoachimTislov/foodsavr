@@ -173,7 +173,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
       _descriptionController.text = essential.description;
       _selectedCategory = normalizedCategory;
       final source = widget.prefill;
-      _barcode = essential.barcode ?? source?.barcode;
+      _barcode = source?.barcode ?? essential.barcode;
       _imageUrl = essential.imageUrl ?? source?.imageUrl;
       _tags = essential.tags.isNotEmpty
           ? essential.tags
@@ -190,9 +190,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
       _nameController.text = name;
     }
     final barcode = candidate.barcode;
-    _barcode = barcode == null
-        ? widget.prefill?.barcode
-        : ProductService.normalizeBarcode(barcode);
+    _barcode =
+        widget.prefill?.barcode ??
+        (barcode == null ? null : ProductService.normalizeBarcode(barcode));
     _imageUrl = candidate.imageUrl;
     _tags = candidate.tags;
     _selectedCategory =
@@ -202,7 +202,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
 
   /// Suggests an expiry for the new choice and keeps at least one unit.
   void _ensureStock() {
-    _refreshSuggestedExpiry();
+    if (widget.prefill == null || _nonExpiringQuantity == 0) {
+      _refreshSuggestedExpiry();
+    }
     if (_expiries.isEmpty && _nonExpiringQuantity == 0) {
       _nonExpiringQuantity = 1;
     }
@@ -229,17 +231,18 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         for (final entry in _expiries)
           if (!identical(entry, _suggested)) entry,
       ];
+      final hasStock = captured.isNotEmpty || _nonExpiringQuantity > 0;
       final product = Product(
         id: '',
         name: essential.name,
         description: essential.description,
         userId: userId,
         category: normalizedCategory,
-        barcode: essential.barcode,
+        barcode: widget.prefill?.barcode ?? essential.barcode,
         imageUrl: essential.imageUrl,
         tags: essential.tags,
         mappedFromProductId: essential.id,
-        expiries: captured.isNotEmpty
+        expiries: hasStock
             ? captured
             : [
                 if (suggestedDate != null)
@@ -250,7 +253,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                     registeredAt: DateTime.now(),
                   ),
               ],
-        nonExpiringQuantity: captured.isNotEmpty
+        nonExpiringQuantity: hasStock
             ? _nonExpiringQuantity
             : (suggestedDate == null ? 1 : 0),
       );
