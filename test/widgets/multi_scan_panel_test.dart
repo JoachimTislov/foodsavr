@@ -14,7 +14,7 @@ import '../support/localized_app.dart';
 
 void main() {
   setUpAll(setUpLocalizedApp);
-  testWidgets('repeated scans debounce and Done writes once per product', (
+  testWidgets('repeated frames count once and Done writes once per product', (
     tester,
   ) async {
     final harness = AddProductHarness();
@@ -58,8 +58,8 @@ void main() {
     for (final event in [
       ('7038010000065', 0),
       ('7038010000065', 1),
-      ('7038010000072', 2),
-      ('7038010000065', 4),
+      ('7038010000072', 1),
+      ('7038010000065', 1),
     ]) {
       scanner.add(event);
       await tester.pumpAndSettle();

@@ -8,7 +8,7 @@ import '../support/add_product_harness.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('UPC-A and EAN-13 reads of one pack share a row', () async {
+  test('a stationary package counts once across barcode formats', () async {
     final harness = AddProductHarness();
     await harness.register();
     final controller = MultiScanController(getIt(), getIt(), 'user');
@@ -18,7 +18,7 @@ void main() {
     await controller.accept('0036000291452', 'en', at: DateTime(2027, 1, 2));
 
     expect(controller.batches.single.barcode, '0036000291452');
-    expect(controller.batches.single.quantity, 2);
+    expect(controller.batches.single.quantity, 1);
   });
 
   test('retrying Done after a partial form save does not add twice', () async {

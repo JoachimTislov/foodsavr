@@ -356,7 +356,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
       appBar: AppBar(
         title: Text(scanning ? 'product.scanBarcode'.tr() : 'product.add'.tr()),
         actions: [
-          if (widget.allowSeveral && scanning && _multi == null)
+          if (widget.allowSeveral && camera != null && _multi == null)
             TextButton(
               onPressed: () {
                 final userId = getIt<IAuthService>().getUserId();
@@ -559,6 +559,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     if (_multipleBarcodesDetected != multipleBarcodes) {
       setState(() => _multipleBarcodesDetected = multipleBarcodes);
     }
+    if (values.isEmpty) _multi?.clearFrame();
 
     final raw = values.singleOrNull;
     if (raw == null || raw.isEmpty) return;

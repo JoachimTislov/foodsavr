@@ -27,11 +27,14 @@ class MultiScanController extends ChangeNotifier {
   final CollectionService collections;
   final String userId;
   final batches = <ScannedBatch>[];
-  final _last = <String, DateTime>{};
+  (String barcode, DateTime? printed)? _visibleCode;
   final _pending = <Future<void>>{};
   final _savedIds = <String>{};
   bool saving = false;
   bool _closed = false;
+
+  /// A frame without barcodes allows the same package code to be read again.
+  void clearFrame() => _visibleCode = null;
 
   Future<void> accept(
     String barcode,
@@ -41,14 +44,9 @@ class MultiScanController extends ChangeNotifier {
   }) async {
     if (saving) return;
     barcode = ProductService.normalizeBarcode(barcode);
-    final now = at ?? DateTime.now();
-    final key = '$barcode/$printed';
-    final previous = _last[key];
-    _last[key] = now;
-    if (previous != null &&
-        now.difference(previous) < const Duration(seconds: 2)) {
-      return;
-    }
+    final code = (barcode, printed);
+    if (_visibleCode == code) return;
+    _visibleCode = code;
     final existing = batches
         .where(
           (b) =>
@@ -64,7 +62,7 @@ class MultiScanController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final batch = ScannedBatch(barcode, now, printed);
+    final batch = ScannedBatch(barcode, at ?? DateTime.now(), printed);
     batches.add(batch);
     notifyListeners();
     final task = _lookup(batch, language);
