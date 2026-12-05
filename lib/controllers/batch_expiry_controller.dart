@@ -154,8 +154,8 @@ class BatchExpiryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _recordProgress() async {
-    if (_progressKey case final key?) {
+  Future<void> _recordProgress(String? key) async {
+    if (key != null) {
       try {
         await _local.setStringList(key, [
           for (final r in registered)
@@ -392,6 +392,8 @@ class BatchExpiryController extends ChangeNotifier {
     if (!canSave || expiry == null) return;
     saving = true;
     notifyListeners();
+    // The signed-in user can change while the write is pending.
+    final progressKey = _progressKey;
     String? newProductId;
     try {
       final Product saved;
@@ -404,6 +406,7 @@ class BatchExpiryController extends ChangeNotifier {
                 quantity: quantity,
                 estimated: estimated,
                 registeredAt: scannedAt ?? DateTime.now(),
+                fromHistory: estimateBasis == ExpiryEstimateBasis.history,
               )
             : await _products.addExpiry(
                 product.id,
@@ -445,10 +448,16 @@ class BatchExpiryController extends ChangeNotifier {
           estimated: estimated,
         ),
       );
-      await _recordProgress();
+      await _recordProgress(progressKey);
       clearProduct();
       date = null;
       quantity = 1;
+    } on ReceiptLineChanged {
+      // The cached line is stale, so it has to be chosen again.
+      clearProduct();
+      quantity = 1;
+      await load();
+      rethrow;
     } finally {
       saving = false;
       notifyListeners();
