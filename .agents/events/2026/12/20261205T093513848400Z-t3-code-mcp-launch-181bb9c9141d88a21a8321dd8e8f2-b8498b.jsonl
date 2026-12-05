@@ -1,0 +1,1 @@
+{"event": "Paused auto-merge on #697 to address new findings on duplicate observations after undo. Kept repository-required trace events and version bump.", "prs": ["#697"], "session_id": "t3-code:mcp:launch:181bb9c9141d88a21a8321dd8e8f21fb613bd3d4dd5e87ed0b5568f9d652a1ac", "stream": "ledger", "timestamp": "2026-12-05T09:35:13+00:00"}

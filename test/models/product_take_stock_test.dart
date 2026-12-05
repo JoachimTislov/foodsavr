@@ -70,6 +70,51 @@ void main() {
     expect(restored.observedShelfLifeDays, isNull);
   });
 
+  test('same-day undo counts the archived observation once', () {
+    final confirmed = product.copyWith(
+      expiries: [
+        ExpiryEntry(
+          quantity: 1,
+          expirationDate: DateTime(2030, 1, 1, 18, 30),
+          registeredAt: DateTime(2029, 12, 25, 12),
+        ),
+        ExpiryEntry(
+          quantity: 1,
+          expirationDate: later,
+          registeredAt: DateTime(2030, 1, 31),
+        ),
+      ],
+    );
+    final (product: depleted, :takes) = confirmed.takeStock(1);
+    final estimated = depleted.withExpiry(soon, estimated: true);
+    final restored = estimated.returnStock(takes.single);
+    expect(restored.observedShelfLifeDays, 4);
+    expect(restored.expiries.last.expirationDate, takes.single.expirationDate);
+  });
+
+  test('deduplicates an archived observation restored with UTC timestamps', () {
+    final confirmed = product.copyWith(
+      expiries: [
+        ExpiryEntry(
+          quantity: 1,
+          expirationDate: DateTime(2030, 1, 1, 18, 30),
+          registeredAt: DateTime(2029, 12, 25, 12),
+        ),
+        ExpiryEntry(
+          quantity: 1,
+          expirationDate: later,
+          registeredAt: DateTime(2030, 1, 31),
+        ),
+      ],
+    );
+    final (product: depleted, :takes) = confirmed.takeStock(1);
+    final restored = depleted.withExpiry(
+      takes.single.expirationDate!.toUtc(),
+      registeredAt: takes.single.registeredAt!.toUtc(),
+    );
+    expect(restored.observedShelfLifeDays, 4);
+  });
+
   test('never takes more than the stock', () {
     final (product: left, :takes) = product.takeStock(9);
 

@@ -157,7 +157,7 @@ abstract class Product with _$Product {
       _$ProductFromJson(json);
 
   int? get observedShelfLifeDays => ObservedShelfLife.median(
-    {...shelfLifeHistory, ..._observations(expiries)}.values,
+    {..._observations(expiries), ...shelfLifeHistory}.values,
   );
 
   static Map<String, int> _observations(Iterable<ExpiryEntry> entries) {
@@ -171,8 +171,9 @@ abstract class Product with _$Product {
         expiresAt: expiry,
       );
       if (days != null) {
-        observations['${registered.toIso8601String()}/${expiry.toIso8601String()}'] =
-            days;
+        final registrationKey = registered.toUtc().toIso8601String();
+        final expiryKey = expiry.toUtc().toIso8601String();
+        observations['$registrationKey/$expiryKey'] = days;
       }
     }
     return observations;
@@ -180,11 +181,11 @@ abstract class Product with _$Product {
 
   Map<String, int> _archiveDepletedExpiries(List<int> left) {
     final history = {
-      ...shelfLifeHistory,
       ..._observations([
         for (final (index, entry) in expiries.indexed)
           if (left[index] == 0) entry,
       ]),
+      ...shelfLifeHistory,
     };
     final newestFirst = history.keys.toList()..sort((a, b) => b.compareTo(a));
     return {
@@ -327,6 +328,9 @@ abstract class Product with _$Product {
           if (i == index)
             entry.copyWith(
               quantity: entry.quantity + quantity,
+              expirationDate: existing.estimated && !estimated
+                  ? date
+                  : entry.expirationDate,
               estimated: existing.estimated && estimated,
               registeredAt: mergedRegisteredAt,
             )
