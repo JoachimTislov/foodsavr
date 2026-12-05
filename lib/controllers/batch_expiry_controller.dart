@@ -321,7 +321,12 @@ class BatchExpiryController extends ChangeNotifier {
 
   void chooseReceiptLine(Product product, String barcode) {
     final at = scannedAt;
+    // A suggested receipt line can replace the product from the current scan.
+    final scannedDate = receiptCandidates.contains(product) && !estimated
+        ? date
+        : null;
     select(product);
+    date = scannedDate;
     scannedAt = at ?? scannedAt;
     receiptBarcode = barcode;
     quantity = product.openReceiptUnits;
