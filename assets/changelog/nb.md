@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Start registreringen av maten du allerede har fra velkomstkortet.
 - Anslåtte utløpsdatoer bruker tidligere bekreftede datoer også etter at siste vare er brukt, og teller kalenderdager når klokken stilles.
 
 ## 2026-12-04

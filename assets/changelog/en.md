@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Start registering the food you already have from the welcome card.
 - Expiry estimates remember confirmed dates after you use the last item and count calendar days across clock changes.
 
 ## 2026-12-04
