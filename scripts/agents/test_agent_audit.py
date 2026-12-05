@@ -100,12 +100,9 @@ class AuditTests(unittest.TestCase):
                      {"name": "Pull Request", "conclusion": "success", "run_attempt": 1,
                       "run_started_at": "2026-11-24T05:00:00Z",
                       "updated_at": "2026-11-24T08:30:00Z", "validation_hours": 1.0}],
-            "sessions": [{"session_id": "codex:a", "provider": "openai", "harness": "codex",
-                          "issues": ["#42"], "status": "completed"}],
-            "ended_sessions": [{"session_id": "codex:a", "issues": ["#42"], "status": "completed"},
-                               {"session_id": "codex:b", "issues": [], "status": "completed"}],
-            "ledger": [{"run_id": "r", "status": "unavailable"}],
-            "commit_trailers": ["codex:a", ""],
+            "delivery_commits": ["feat: one\n\nAgent-Session: codex:a",
+                                 "feat: two\n\nAgent-Session:\n  - codex: a",
+                                 "fix: human\n\nAgent-Session: none (human)", "fix: missing"],
         }
         metrics = audit.compute_metrics(data, start, end)
         expected = {
@@ -116,8 +113,8 @@ class AuditTests(unittest.TestCase):
             "review.codex.approved-share": 1, "review.codex.hollow-share": 1,
             "review.redispatched": 1, "ci.maven-429": 1, METRIC: 1,
             "ci.agent-review.cancel-rate": 1, "ci.validation.rerun-rate": 1,
-            "ci.validation.median-hours": 1.5, "agent.provider.openai": 1, "agent.harness.codex": 1,
-            "agent.quota-or-unavailable-runs": 1, "agent.closed-lanes-without-delivery": 1,
+            "ci.validation.median-hours": 1.5, "agent.delivered-sessions": 1, "agent.delivered-harness.codex": 1,
+            "agent.actions-runs": 1,
             "agent.commits-missing-trailer": 1,
         }
         self.assertEqual({key: metrics[key] for key in expected}, expected)

@@ -10,9 +10,9 @@ metadata:
 
 1. Commit pending work with `commit`; run `python3 scripts/ci/check_pr_base.py` and rebase if it fails.
 2. A user-visible change bumps the version once: `make bump-version part=<major|minor|patch>` (rules: [specs/ci-workflows.md](../../../specs/ci-workflows.md#versioning-and-release-tags)).
-3. Push with `make push` (it uses `--force-with-lease`, so it also pushes a rebased branch). Every change, log-only commits included, reaches `develop` through a PR: direct pushes to `develop` are refused by the rulesets. Create the PR with `--base develop`.
+3. Push with `make push` (it uses `--force-with-lease`, so it also pushes a rebased branch). Every change reaches `develop` through a PR: direct pushes to `develop` are refused by the rulesets. Create the PR with `--base develop`.
 4. Write the body to a temporary file and create the PR ready for review (ADR 0003): `gh pr create --title "type(scope): summary" --body-file <file>`. Use `--draft` only for speculative work you will not finish this session.
-5. Link the PR per the host's rules and log it (`agentctl log "opened PR" --pr '#N'`).
+5. Link the PR per the host’s rules.
 
 ## Body
 

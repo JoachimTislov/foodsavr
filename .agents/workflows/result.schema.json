@@ -6,7 +6,7 @@
     "resets_at": {"type": "string", "format": "date-time"}
   },
   "type": "object",
-  "required": ["workflow_id", "run_id", "status", "started_at", "steps", "session_ids", "artifacts", "events", "usage", "ledger_refs"],
+  "required": ["workflow_id", "run_id", "status", "started_at", "steps", "session_ids", "artifacts", "events", "usage"],
   "allOf": [
     {
       "if": {"properties": {"status": {"enum": ["planned", "succeeded", "failed", "cancelled", "unavailable", "awaiting_acceptance"]}}},
@@ -74,8 +74,7 @@
         "cost_usd": {"type": "number", "minimum": 0}
       },
       "additionalProperties": false
-    },
-    "ledger_refs": {"type": "array", "items": {"type": "string"}}
+    }
   },
   "additionalProperties": true
 }

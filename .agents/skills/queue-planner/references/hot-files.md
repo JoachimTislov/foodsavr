@@ -22,7 +22,7 @@ The count finds files; the conventions below are what the history does not show.
 | `pubspec.yaml`, `pubspec.lock` | One lane per batch adds or bumps dependencies. |
 | `test/support/`, `test/helpers/` (shared fakes) | The lane that creates a fake owns it for the batch. Other lanes keep fakes local to their test file and move to the shared one after it merges. |
 | `specs/sync-ledger.jsonl` | Append-only. A rebase conflict keeps both sides in timestamp order; `python3 scripts/agents/check_logs.py` validates. |
-| `.agents/events/`, `.agents/ledger.jsonl`, `.agents/sessions/index.jsonl` | Not hot (#397): every agent log record is its own event file, so lanes never share a log file. The two legacy files are frozen; a lane that appends to one is a defect. |
+| `.agents/events/`, `.agents/ledger.jsonl`, `.agents/sessions/index.jsonl` | Frozen history (#665). |
 
 ## Hot files without a seam
 

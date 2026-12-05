@@ -18,7 +18,7 @@ Query it from any harness:
 
 ```sh
 scripts/agents/agentctl query "FoodSavr TODO"
-scripts/agents/agentctl context "current app status and open work"
+# For current code and delivery history, see the knowledge skill.
 scripts/agents/agentctl sessions list
 scripts/agents/agentctl --database .agents/state/knowledge.sqlite3 sessions find "#236"
 scripts/agents/agentctl query "repository-health run-"

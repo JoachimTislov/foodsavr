@@ -30,12 +30,7 @@ worktree, and the runner commits and publishes the exported patch.
 CI runners can supply trusted, environment-specific manifests without changing
 the repository source layer. Set `AGENT_RUNNERS_FILE`, `AGENT_POLICY_FILE`, and
 `AGENT_ROUTER_FILE` to override the provider, policy, and router manifests.
-Set `AGENT_SESSION_INDEX`, `AGENT_LEDGER_FILE`, `AGENT_EVENTS_DIR`,
-`AGENT_KNOWLEDGE_SCHEMA`, and `AGENT_KNOWLEDGE_DB` to override the session,
-ledger, event, and disposable knowledge locations (a custom index or ledger
-file is single-file mode: `agentctl` appends to it instead of writing events). These overrides
-are runner configuration, not workflow input, and must never be populated from
-an untrusted pull request.
+Set `AGENT_KNOWLEDGE_SCHEMA` and `AGENT_KNOWLEDGE_DB` through trusted runner configuration. Workflow results and per-run `events.jsonl` belong under disposable runner state or in Actions artifacts.
 
 Required adapter lifecycle:
 
@@ -43,14 +38,14 @@ Required adapter lifecycle:
 2. `start` — workflow ID, run ID, prompt/context, policy, and worktree.
 3. `events` — normalized session ID, tool events, files, provider output, and
    usage counters. `agentctl` persists these as ignored `events.jsonl` run
-   artifacts and never copies raw provider payloads into the ledger. Provider
+   artifacts. Provider
    artifacts are normalized by default; raw capture requires explicit
    `--capture-raw` plus a policy allowance, and is redacted and mode-restricted.
 4. `result` — acceptance checks, artifacts, references, and final status.
 5. `cancel` — bounded cancellation and cleanup.
 
 Usage is best-effort and provider-neutral: recognized token/cost fields are
-aggregated into the result's `usage` object and session record. Missing usage
+aggregated into the result's `usage` object. Missing usage
 does not fail a run; missing required session IDs still does. Provider-specific
 fields are declared in `providers.json` so adapters can add mappings without
 changing workflow files.

@@ -9,7 +9,7 @@
       "source of truth sync status",
       "agent setup provider compatibility"
     ],
-    "files": ["AGENTS.md", "TODO.md", "specs/status.md", ".agents/ledger.jsonl"],
+    "files": ["AGENTS.md", "TODO.md", "specs/status.md", "specs/agent-system.md"],
     "skills": ["flutter-standards", "research"]
   },
   "steps": [
