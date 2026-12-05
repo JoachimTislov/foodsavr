@@ -17,6 +17,11 @@ import 'receipt_barcode_mapping.dart';
 import 'open_food_facts_client.dart';
 
 @lazySingleton
+/// The receipt line no longer matches what the caller selected.
+class ReceiptLineChanged extends StateError {
+  ReceiptLineChanged() : super('Receipt line changed');
+}
+
 class ProductService {
   static const _cacheTtl = Duration(minutes: 2);
 
@@ -603,13 +608,14 @@ class ProductService {
     required bool estimated,
     required int quantity,
     required DateTime registeredAt,
+    bool fromHistory = false,
   }) => _serialized(() async {
     final stored = await _productRepository.get(line.id);
     if (stored == null ||
         stored != line ||
         quantity < 1 ||
         quantity > stored.openReceiptUnits) {
-      throw StateError('Receipt line changed');
+      throw ReceiptLineChanged();
     }
     final undated = min(quantity, stored.nonExpiringQuantity);
     var remaining = quantity - undated;
@@ -635,6 +641,7 @@ class ProductService {
           quantity: quantity,
           registeredAt: registeredAt,
           estimated: estimated,
+          fromHistory: fromHistory,
         );
     await updateProduct(updated);
     final chain = stored.receiptChain;

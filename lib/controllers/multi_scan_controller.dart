@@ -14,6 +14,8 @@ class ScannedBatch {
   bool fromHistory = false;
   int quantity = 1;
   String? name;
+  String? imageUrl;
+  List<String> tags = const [];
   bool saved = false;
 }
 
@@ -38,6 +40,7 @@ class MultiScanController extends ChangeNotifier {
     DateTime? printed,
   }) async {
     if (saving) return;
+    barcode = ProductService.normalizeBarcode(barcode);
     final now = at ?? DateTime.now();
     final key = '$barcode/$printed';
     final previous = _last[key];
@@ -85,6 +88,8 @@ class MultiScanController extends ChangeNotifier {
           : null;
       final item = lookup?.exact == true ? lookup!.candidates.first : null;
       batch.name = owned?.name ?? item?.name;
+      batch.imageUrl = item?.imageUrl;
+      batch.tags = item?.tags ?? const [];
       if (batch.date == null && batch.name != null) {
         final observed = owned?.observedShelfLifeDays;
         batch.fromHistory = observed != null;
@@ -137,6 +142,8 @@ class MultiScanController extends ChangeNotifier {
               description: '',
               userId: userId,
               barcode: barcode,
+              imageUrl: rows.first.imageUrl,
+              tags: rows.first.tags,
             );
         for (final b in rows) {
           product = b.date == null
@@ -152,7 +159,18 @@ class MultiScanController extends ChangeNotifier {
                 );
         }
         if (product.name.isEmpty) {
-          if (!await editUnknown(product)) return false;
+          if (!await editUnknown(product)) {
+            // The form can create the product and still report failure; the
+            // rows must not be applied to it again on retry.
+            final created = await products.findOwnedByBarcode(userId, barcode);
+            if (created != null) {
+              _savedIds.add(created.id);
+              for (final b in rows) {
+                b.saved = true;
+              }
+            }
+            return false;
+          }
         } else if (owned == null) {
           _savedIds.add((await products.createProduct(product)).id);
         } else {

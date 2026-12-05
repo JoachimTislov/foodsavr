@@ -356,7 +356,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
       appBar: AppBar(
         title: Text(scanning ? 'product.scanBarcode'.tr() : 'product.add'.tr()),
         actions: [
-          if (widget.allowSeveral && camera != null && _multi == null)
+          if (widget.allowSeveral && scanning && _multi == null)
             TextButton(
               onPressed: () {
                 final userId = getIt<IAuthService>().getUserId();
@@ -407,9 +407,25 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
             if (_multi case final multi?)
               Expanded(
                 flex: 2,
-                child: MultiScanPanel(
-                  controller: multi,
-                  onDone: _finishSeveral,
+                child: Column(
+                  children: [
+                    if (_failure case final failure?)
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: CameraPermissionCard(
+                            status: failure,
+                            onRetry: _retryCamera,
+                            onEnable: _enableAndRetry,
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: MultiScanPanel(
+                        controller: multi,
+                        onDone: _finishSeveral,
+                      ),
+                    ),
+                  ],
                 ),
               )
             else

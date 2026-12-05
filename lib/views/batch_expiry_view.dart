@@ -41,6 +41,7 @@ class BatchExpiryView extends StatefulWidget {
 class _BatchExpiryViewState extends State<BatchExpiryView> {
   late final BatchExpiryController _controller;
   bool _canScan = false;
+  bool _completing = false;
 
   @override
   void initState() {
@@ -102,6 +103,7 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
   }
 
   Future<void> _save() async {
+    if (_completing) return;
     try {
       await _controller.save();
     } catch (e, stack) {
@@ -112,11 +114,13 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
   void _leave() => Navigator.of(context).pop(_controller.registered.isNotEmpty);
 
   Future<void> _done() async {
-    if (_controller.saving) return;
+    if (_controller.saving || _completing) return;
+    setState(() => _completing = true);
     try {
       await _controller.completeSession();
       if (mounted) _leave();
     } catch (error, stack) {
+      if (mounted) setState(() => _completing = false);
       _report(error, stack);
     }
   }
@@ -125,14 +129,14 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
   Widget build(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && !_controller.saving) _leave();
+      if (!didPop && !_controller.saving && !_completing) _leave();
     },
     child: Scaffold(
       appBar: AppBar(
         title: Text('batchExpiry.title'.tr()),
         actions: [
           TextButton(
-            onPressed: _controller.saving ? null : _done,
+            onPressed: _controller.saving || _completing ? null : _done,
             child: Text('batchExpiry.done'.tr()),
           ),
         ],
