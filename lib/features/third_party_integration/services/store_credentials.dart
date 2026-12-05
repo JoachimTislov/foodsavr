@@ -48,9 +48,11 @@ class StoreCredentials {
   final SecureStorage _storage;
   final http.Client _client;
   final Logger _logger;
-  final Map<(String, Provider, int), Future<String>> _refreshing = {};
+  final Map<(String, Provider, int), Future<(String, int)>> _refreshing = {};
   final Map<(String, Provider), Future<void>> _locks = {};
   final Map<(String, Provider), int> _generations = {};
+  final Map<(String, Provider), int> _revisions = {};
+  final Map<(String, Provider), int> _disconnecting = {};
 
   /// The signed-in FoodSavr account, to bind a multi-step operation to.
   String? get account => _storage.accountId;
@@ -67,16 +69,21 @@ class StoreCredentials {
   Future<String?> accessToken(Provider provider) async {
     final owner = _storage.accountId;
     if (owner == null) return null;
+    if (_isDisconnecting(owner, provider)) return null;
     // Captured before the expiry read. Revoke can finish while that read
     // waits, and the value it already observed must not refresh, or mark,
     // the disconnected store.
     final generation = _generation(owner, provider);
     final access = await _read(owner, provider, Key.access_token);
     if (access == null) return null;
-    if (!await _expiresSoon(owner, provider)) return access;
-    if (_generation(owner, provider) != generation) {
+    final expiresSoon = await _expiresSoon(owner, provider);
+    // Revoke can finish while the expiry read waits; the old token must not
+    // be returned for a disconnected store.
+    if (_generation(owner, provider) != generation ||
+        _isDisconnecting(owner, provider)) {
       throw const StoreTemporarilyUnavailable();
     }
+    if (!expiresSoon) return access;
     return refresh(provider, rejected: access);
   }
 
@@ -95,45 +102,63 @@ class StoreCredentials {
     // Captured before the token read. Revoke supersedes the grant while
     // that read waits, and a later 401 must not mark the disconnected store.
     final generation = _generation(owner, provider);
+    // Captured so a response from an earlier FoodSavr session, after a
+    // sign-out and sign-in as the same account, is never used.
+    final session = _storage.accountGeneration;
     final token = await accessToken(provider);
     if (token == null) return null;
-    if (_generation(owner, provider) != generation) {
-      throw const StoreTemporarilyUnavailable();
-    }
+    _ensureGrant(owner, provider, generation, session);
     final response = await request(token);
-    _ensureOwner(owner);
+    _ensureSession(owner, session);
     if (response.statusCode != 401) return response;
     // Revoke or a new grant supersedes this request. Refreshing it would
     // mark the replacement, or a store the user just disconnected, for
     // reconnect.
-    if (_generation(owner, provider) != generation) {
-      throw const StoreTemporarilyUnavailable();
-    }
+    _ensureGrant(owner, provider, generation, session);
 
-    final refreshed = await refresh(provider, rejected: token);
+    final (refreshed, revision) = await _refreshFlight(owner, provider, token);
+    // Revoke may start while the refresh commits; do not send its token.
+    _ensureGrant(owner, provider, generation, session);
     final retried = await request(refreshed);
-    _ensureOwner(owner);
+    _ensureSession(owner, session);
     if (retried.statusCode != 401) return retried;
     _logger.w('Store rejected the refreshed token: ${provider.name}');
-    await _rejectGrant(owner, provider, refreshed, generation);
+    await _rejectGrant(
+      owner,
+      provider,
+      refreshed,
+      generation,
+      revision,
+      session,
+    );
     throw const StoreReconnectRequired();
   }
 
   /// Marks [rejected] as a rejected grant, unless a newer grant replaced it
   /// meanwhile. [generation] is the grant that started the retry: a
   /// replacement can reuse the access-token string, and the generation read
-  /// after the retry would then clear that replacement.
+  /// after the retry would then clear that replacement. [revision] is the
+  /// refresh that supplied [rejected]: a newer refresh can store the same
+  /// access-token string with a rotated refresh token, and must be kept.
+  /// [session] is the FoodSavr session that sent the request.
   Future<void> _rejectGrant(
     String owner,
     Provider provider,
     String rejected,
     int generation,
+    int revision,
+    int session,
   ) {
     return _locked(owner, provider, () async {
-      if (_generation(owner, provider) != generation) {
+      _ensureGrant(owner, provider, generation, session);
+      if (_revision(owner, provider) != revision) {
         throw const StoreTemporarilyUnavailable();
       }
       if (await _read(owner, provider, Key.access_token) != rejected) {
+        throw const StoreTemporarilyUnavailable();
+      }
+      _ensureSession(owner, session);
+      if (_revision(owner, provider) != revision) {
         throw const StoreTemporarilyUnavailable();
       }
       // A save started during the read advances the generation and queues
@@ -151,6 +176,19 @@ class StoreCredentials {
   Future<String> refresh(Provider provider, {required String rejected}) {
     final owner = _storage.accountId;
     if (owner == null) return Future.error(const StoreAccountChanged());
+    return _refreshFlight(
+      owner,
+      provider,
+      rejected,
+    ).then((result) => result.$1);
+  }
+
+  /// The refreshed token and the revision that stored it.
+  Future<(String, int)> _refreshFlight(
+    String owner,
+    Provider provider,
+    String rejected,
+  ) {
     final flight = (owner, provider, _generation(owner, provider));
     return _refreshing[flight] ??= _refresh(owner, provider, rejected)
         .whenComplete(
@@ -168,18 +206,19 @@ class StoreCredentials {
     return !expiresAt.isAfter(DateTime.now().toUtc().add(refreshMargin));
   }
 
-  Future<String> _refresh(
+  Future<(String, int)> _refresh(
     String owner,
     Provider provider,
     String rejected,
   ) async {
     final generation = _generation(owner, provider);
     final session = _storage.accountGeneration;
+    final revision = _revision(owner, provider);
     final current = await _read(owner, provider, Key.access_token);
     if (current != null &&
         current != rejected &&
         !await _expiresSoon(owner, provider)) {
-      return current;
+      return (current, revision);
     }
     final refreshToken = await _read(owner, provider, Key.refresh_token);
     if (refreshToken == null) {
@@ -258,7 +297,7 @@ class StoreCredentials {
             : await _read(owner, provider, Key.id_token),
         accessTokenExpiration: expiration(data?['expires_in']),
       );
-      return access;
+      return (access, _bumpRevision(owner, provider));
     });
   }
 
@@ -382,6 +421,10 @@ class StoreCredentials {
     // was open must not revoke or clear the account that is signed in now.
     if (owner == null || _storage.accountId != owner) return Future.value();
     _supersede(owner, provider);
+    final lock = (owner, provider);
+    // Token reads see no connection from now on, so no request starts with
+    // credentials that are being disconnected.
+    _disconnecting[lock] = (_disconnecting[lock] ?? 0) + 1;
     return _locked(owner, provider, () async {
       try {
         final refreshToken = await _read(owner, provider, Key.refresh_token);
@@ -413,6 +456,13 @@ class StoreCredentials {
       } finally {
         await _storage.clear(provider, account: owner);
       }
+    }).whenComplete(() {
+      final pending = (_disconnecting[lock] ?? 1) - 1;
+      if (pending > 0) {
+        _disconnecting[lock] = pending;
+      } else {
+        _disconnecting.remove(lock);
+      }
     });
   }
 
@@ -422,6 +472,37 @@ class StoreCredentials {
   /// Starts a new generation, so every commit that started earlier stops.
   int _supersede(String owner, Provider provider) =>
       _generations[(owner, provider)] = _generation(owner, provider) + 1;
+
+  int _revision(String owner, Provider provider) =>
+      _revisions[(owner, provider)] ?? 0;
+
+  /// Records a successful refresh, even one that reuses the token string.
+  int _bumpRevision(String owner, Provider provider) =>
+      _revisions[(owner, provider)] = _revision(owner, provider) + 1;
+
+  bool _isDisconnecting(String owner, Provider provider) =>
+      _disconnecting.containsKey((owner, provider));
+
+  void _ensureSession(String owner, int session) {
+    _ensureOwner(owner);
+    if (_storage.accountGeneration != session) {
+      throw const StoreAccountChanged();
+    }
+  }
+
+  /// The grant [generation] for [session] is still the current one.
+  void _ensureGrant(
+    String owner,
+    Provider provider,
+    int generation,
+    int session,
+  ) {
+    _ensureSession(owner, session);
+    if (_generation(owner, provider) != generation ||
+        _isDisconnecting(owner, provider)) {
+      throw const StoreTemporarilyUnavailable();
+    }
+  }
 
   void _ensureOwner(String owner) {
     if (_storage.accountId != owner) throw const StoreAccountChanged();
@@ -471,7 +552,7 @@ class StoreCredentials {
     } on AccountSessionChanged {
       throw const StoreAccountChanged();
     }
-    _ensureOwner(owner);
+    _ensureSession(owner, session);
   }
 
   /// Runs [action] after every earlier locked action for [owner]'s
