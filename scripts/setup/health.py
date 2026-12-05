@@ -206,6 +206,9 @@ def _single(check: dict[str, Any], ctx: Context, config: dict[str, Any]) -> Resu
         wanted = {n for n, s in registry.items() if "github" in s.get("sinks", ["github"])} & _workflow_refs()
         missing = sorted(wanted - ctx.configured)
         return not missing, ", ".join(missing) or "none"
+    if kind == "local-script":
+        ok, last = _run_script(ctx.live or Live(""), check["argv"], {})
+        return ok, "passes" if ok else last
     if ctx.live is None:
         return NOT_PROBED
     if kind == "workflow-run":
