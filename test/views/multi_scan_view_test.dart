@@ -202,6 +202,11 @@ void main() {
 
       await frame(tester, []);
       await frame(tester, [a]);
+      expect(quantity('Milk', 2), findsOneWidget);
+
+      await frame(tester, []);
+      await frame(tester, []);
+      await frame(tester, [a]);
       await frame(tester, [a]);
       expect(quantity('Milk', 3), findsOneWidget);
     },

@@ -62,6 +62,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
   bool _suspended = false;
   bool _manualMode = false;
   bool _multipleBarcodesDetected = false;
+  bool _previousFrameEmpty = false;
   bool _isFlashOn = false;
 
   /// Whether the browser scanner is showing; it owns the camera itself.
@@ -559,7 +560,9 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     if (_multipleBarcodesDetected != multipleBarcodes) {
       setState(() => _multipleBarcodesDetected = multipleBarcodes);
     }
-    if (values.isEmpty) _multi?.clearFrame();
+    // A decoder can briefly lose a code while the package is still in view.
+    if (values.isEmpty && _previousFrameEmpty) _multi?.clearFrame();
+    _previousFrameEmpty = values.isEmpty;
 
     final raw = values.singleOrNull;
     if (raw == null || raw.isEmpty) return;
