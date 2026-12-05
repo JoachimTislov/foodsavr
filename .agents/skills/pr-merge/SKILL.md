@@ -15,7 +15,7 @@ The merge gate (ADR 0006) does the merging; this skill makes a PR mergeable and 
 
 For more than one PR, start from the `pr-integrate` map: it names each PR's owner session, unmet requirements, and order.
 
-1. **Own it.** Only the PR's owner session writes to it. Find the owner with `scripts/agents/agentctl context "<PR or branch>"`; another session's PR gets your findings, not your pushes. Coordinating with other sessions: [align/COORDINATION.md](../align/COORDINATION.md). Remove `merge/auto` before resuming work, then fetch.
+1. **Own it.** Only the PR’s owner session writes to it. Find the owner with `pr-integrate`. Send findings to the owning session for another session’s PR. See [session coordination](../align/COORDINATION.md). Remove `merge/auto` before resuming work, then fetch.
 2. **Finalize scope.** Run `align` against the originating issue: the diff delivers its acceptance criteria or an agreed phase of them. Unfinished promised work is a blocker, not a follow-up.
 3. **Resolve comments.** `pr-comments` lists what is open; `pr-resolve` works through it. Threads waiting on an owner decision stay open with a reply.
 4. **Quality.** Run `pr-quality` on the head; fix its failing criteria.
@@ -32,4 +32,4 @@ Post `@dependabot rebase` as a PR comment and wait for the bot and CI; never reb
 
 ## Finish
 
-Done when every in-scope PR is merged (report its SHA, and log it with `agentctl log ... --pr '#N' --commit <sha>`) or has a named blocker, owner, and resume condition.
+Done when every in-scope PR is merged with its SHA reported, or has a named blocker, owner, and next action.

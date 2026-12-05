@@ -20,6 +20,6 @@ Tracker operations and labels: [.agents/tracker.md](../../tracker.md).
    Every body ends in acceptance criteria an agent can check.
 3. **Title**: a Conventional Commit subject (`fix: crash on login`, `feat: google sign-in`).
 4. **Create**: write the body to a temporary file, then `gh issue create --title "<title>" --body-file <file>`. Managed `type/` labels are applied by the label workflow; `triage/ready-for-agent` is the owner's to apply.
-5. **Log**: `agentctl sessions register ... --issue '#N'`.
+5. Add an `Agent-Session: <harness>:<id>` footer to the issue body when the session ID is available.
 
 Done when the issue exists (or the duplicate is commented) and its acceptance criteria are checkable.

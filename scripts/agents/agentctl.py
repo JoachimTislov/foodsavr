@@ -81,11 +81,10 @@ def now() -> str:
 
 
 def events_dir_for(legacy: Path, relative: Path) -> Path | None:
-    """Events directory paired with a log location (#397), or None in single-file mode.
+    """Frozen event directory paired with the historical aggregate file.
 
-    The repository's legacy `.agents/ledger.jsonl` and `.agents/sessions/index.jsonl` are frozen:
-    they are read, never written, and pair with `.agents/events/`. `AGENT_EVENTS_DIR` selects a
-    directory for any location; a custom file path (tests, CI scratch copies) stays single-file.
+    An explicit `AGENT_EVENTS_DIR` can supply a separate historical snapshot.
+    A custom aggregate file alone is read without the repository event directory.
     """
     override = os.environ.get("AGENT_EVENTS_DIR")
     if override:
@@ -445,6 +444,7 @@ def session_reference_map(connection: sqlite3.Connection, session_id: str) -> di
 
 
 def context(args: argparse.Namespace) -> int:
+    print("Deprecated: use Repowise for code and decisions, Git trailers and GitHub for delivery, and harness history for sessions.", file=sys.stderr)
     connection = fresh_catalog(Path(args.database).expanduser())
     docs = connection.execute(
         "SELECT title, path, snippet(document_search, 1, '[', ']', '…', 20) AS snippet "
@@ -471,7 +471,18 @@ def context(args: argparse.Namespace) -> int:
     commits = commit_rationale(connection, Path(args.database).expanduser(), args.term, args.limit)
     connection.close()
     identity = tr.detect_session()
-    print(json.dumps({"term": args.term, "current_session": identity.as_dict() if identity else None, "documents": [dict(row) for row in docs], "sessions": [dict(row) for row in sessions], "runs": [dict(row) for row in runs], "commits": commits}, indent=2))
+    result = {"term": args.term, "current_session": identity.as_dict() if identity else None,
+              "documents": [dict(row) for row in docs], "sessions": sessions,
+              "runs": [dict(row) for row in runs], "commits": commits}
+    history = records(INDEX)
+    try:
+        tr.classify(ROOT, args.term, history)
+    except ValueError:
+        pass  # Free-text queries use the local catalog.
+    else:
+        result["trace"] = tr.trace(ROOT, args.term, history, ledger_rows(),
+                                   getattr(args, "online", False) or os.environ.get("AGENTCTL_ONLINE") == "1")
+    print(json.dumps(result, indent=2))
     return 0
 
 
@@ -612,31 +623,10 @@ def session_find(args: argparse.Namespace) -> int:
     return 0
 
 
-def session_register(args: argparse.Namespace) -> int:
-    """Register or update a session. Identity is auto-detected from the environment unless given."""
-    root = Path(args.root).expanduser()
-    refs = normalized_refs(args, root)
-    fields: dict[str, Any] = {}
-    if args.transcript:
-        fields["transcript"] = args.transcript
-    if args.started_at:
-        fields["started_at"] = args.started_at
-    identity = current_identity(args)
-    archived = archive_for_end(identity.session_id) if args.status == "completed" and not args.no_archive else None
-    if archived and archived.get("status") == "archived":
-        fields.update(archive_fields(archived))
-    record = ensure_session(Path(args.index).expanduser(), identity, args.summary, args.status,
-                            ended_at=now() if args.status == "completed" else None, fields=fields, **refs)
-    output = {**record, "archive": {k: v for k, v in archived.items() if k != "manifest"}} if archived else record
-    print(json.dumps(output, indent=2, sort_keys=True))
-    return 0
-
-
 def session_current(args: argparse.Namespace) -> int:
-    """Show the auto-detected session, whether it is registered, how to reopen it, and hook status."""
+    """Show the auto-detected session, how to reopen it, and hook status."""
     identity = tr.detect_session()
     print(json.dumps({"session": identity.as_dict() if identity else None,
-                      "registered": bool(identity and tr.find_record(records(Path(args.index).expanduser()), identity.session_id)),
                       "locators": [tr.locate(i) for i in ([identity.session_id, *identity.related] if identity else [])],
                       "hooks": tr.hooks_status(Path(args.root).expanduser())}, indent=2, sort_keys=True))
     return 0 if identity else 1
@@ -668,115 +658,14 @@ def skills_command(args: argparse.Namespace) -> int:
     return 1 if errors else 0
 
 
-def write_session_records(index: Path, values: list[dict[str, Any]]) -> None:
-    if index.suffix != ".jsonl":
-        raise ValueError("session indexes must use .jsonl")
-    index.parent.mkdir(parents=True, exist_ok=True)
-    temporary = index.with_suffix(index.suffix + ".tmp")
-    temporary.write_text("".join(json.dumps(item, sort_keys=True, allow_nan=False) + "\n" for item in values), encoding="utf-8")
-    temporary.replace(index)
-
-
-def upsert_session_records(existing: list[dict[str, Any]], incoming: dict[str, Any]) -> list[dict[str, Any]]:
-    """Keep one record per session while retaining attempt history."""
-    result = list(existing)
-    key = incoming.get("session_id")
-    match = next((item for item in result if item.get("session_id") == key), None)
-    if match is None:
-        result.append(incoming)
-        return result
-    attempts = [*match.get("attempts", []), *incoming.get("attempts", [])]
-    match.update(incoming)
-    if attempts:
-        match["attempts"] = attempts
-    return result
-
-
-def heal_session_index(index: Path = INDEX) -> int:
-    """Compact duplicate session lines of a single-file index. The frozen legacy index is never rewritten (#397)."""
-    if events_dir_for(index, el.LEGACY_SESSIONS_REL) is not None:
-        return 0
-    current = records(index, fold=False)
-    healed = tr.fold_records(current)
-    if healed != current:
-        write_session_records(index, healed)
-    return len(current) - len(healed)
-
-
-
-# ---- traceability (#271): session identity, ledger writer, trace, PR check, provenance
+# ---- traceability (#271): session identity, frozen history, trace, PR check, provenance
 
 def ledger_path() -> Path:
     return configured_path("AGENT_LEDGER_FILE", ROOT / el.LEGACY_LEDGER_REL)
 
 
-def append_session_line(index: Path, record: dict[str, Any]) -> None:
-    """Record a session as its own event file; single-file indexes (tests, CI scratch) still append."""
-    if index.suffix != ".jsonl":
-        raise ValueError("session indexes must use .jsonl")
-    directory = events_dir_for(index, el.LEGACY_SESSIONS_REL)
-    if directory is not None:
-        el.write_event(directory, "sessions", record, record.get("session_id"))
-        return
-    index.parent.mkdir(parents=True, exist_ok=True)
-    needs_newline = index.exists() and index.stat().st_size > 0 and not index.read_bytes().endswith(b"\n")
-    with index.open("a", encoding="utf-8") as stream:
-        stream.write(("\n" if needs_newline else "") + json.dumps(record, sort_keys=True, allow_nan=False) + "\n")
-
-
 def equivalence_cache(database: Path = DATABASE) -> Path:
     return configured_path("AGENT_EQUIVALENCE_CACHE", database.parent / "equivalence.json")
-
-
-def ensure_session(index: Path, identity: Any, summary: str | None = None, status: str | None = None,
-                   issues: list[str] = (), prs: list[str] = (), sources: list[str] = (), commits: list[str] = (),
-                   ended_at: str | None = None, fields: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Upsert the session record, unioning references; never drops existing data."""
-    current = records(index)
-    match = tr.find_record(current, identity.session_id)
-    record = dict(match) if match else {
-        "session_id": identity.session_id, "provider": identity.provider, "harness": identity.harness,
-        "started_at": now(), "status": "active", "summary": "", "issues": [], "prs": [], "sources": [], "commits": [],
-    }
-    for field, values in (("issues", issues), ("prs", prs), ("sources", sources), ("commits", commits)):
-        if values or field in record:
-            record[field] = tr.unique([*record.get(field, []), *values])
-    related = tr.unique([*record.get("related", []), *identity.related])
-    if related:
-        record["related"] = related
-    if summary:
-        record["summary"] = summary
-    elif not record.get("summary"):
-        record["summary"] = "(auto-registered; no summary yet)"
-    if status:
-        record["status"] = status
-    if ended_at:
-        record["ended_at"] = ended_at
-    record.update(fields or {})
-    if record != match:  # append-only: parallel branches union-merge, readers fold, `maintain` compacts
-        append_session_line(index, record)
-    return record
-
-
-def normalized_refs(args: argparse.Namespace, root: Path) -> dict[str, list[str]]:
-    slug = tr.repo_slug(root)
-    return {
-        "issues": [tr.normalize_number_ref(v, "issue", slug) for v in getattr(args, "issue", [])],
-        "prs": [tr.normalize_number_ref(v, "pr", slug) for v in getattr(args, "pr", [])],
-        "commits": [tr.normalize_commit(v, root) for v in getattr(args, "commit", [])],
-        "sources": list(getattr(args, "source", [])),
-    }
-
-
-def current_identity(args: argparse.Namespace) -> Any:
-    explicit = getattr(args, "session_id", None)
-    if explicit:
-        harness = getattr(args, "harness", None) or (explicit.split(":", 1)[0] if tr.PREFIX_RE.match(explicit) else "agent")
-        return tr.Identity(tr.normalize_session_id(explicit, harness), harness, getattr(args, "provider", None) or "unknown", [], "--session-id")
-    identity = tr.detect_session()
-    if identity is None:
-        raise ValueError("no agent session detected (set AGENT_SESSION_ID=<harness>:<id> or pass --session-id; `log --human` records a human event)")
-    return identity
 
 
 # ---- session transcript archive (#278)
@@ -791,35 +680,19 @@ def make_redactor() -> Any:
     return sa.Redactor(sa.registry_secrets(ROOT / "scripts/secrets/registry.toml", os.environ, sa.env_files(ROOT)))
 
 
-def archive_fields(result: dict[str, Any]) -> dict[str, Any]:
-    return {"transcript": result["uri"], "transcript_sha256": result["sha256"], "archived_at": now()}
-
-
-def archive_for_end(session_id: str) -> dict[str, Any] | None:
-    """Archive on `sessions register --status completed` when configured. Failures warn and never block."""
-    config = archive_config()
-    if config is None:
-        return None
-    try:
-        return sa.archive(session_id, config, make_redactor())
-    except sa.ArchiveError as error:
-        print(f"warning: session transcript not archived: {error}", file=sys.stderr)
-        return {"status": "failed", "session_id": session_id, "reason": str(error)}
-
-
-def session_archive_command(args: argparse.Namespace, index: Path, root: Path) -> int:
+def session_archive_command(args: argparse.Namespace, index: Path) -> int:
     config = archive_config()
     if config is None:
         raise ValueError("archiving is not configured: set AGENT_SESSION_PROJECT (or sessionArchive.project in .agents/instance.local.json; make setup)")
     if getattr(args, "all", False):
         return backfill_archive(args, index, config)
-    session_id = tr.normalize_session_id(args.session, getattr(args, "harness", None)) if args.session else current_identity(args).session_id
+    if args.session:
+        session_id = tr.normalize_session_id(args.session)
+    elif identity := tr.detect_session():
+        session_id = identity.session_id
+    else:
+        raise ValueError("no agent session detected (pass --session or set AGENT_SESSION_ID=<harness>:<id>)")
     result = sa.archive(session_id, config, make_redactor(), dry_run=args.dry_run)
-    if result["status"] == "archived":
-        harness = sa.split_session_id(session_id)[0]
-        known = tr.find_record(records(index), session_id)
-        identity = tr.Identity(session_id, harness, (known or {}).get("provider", "unknown"), [], "archive")
-        ensure_session(index, identity, fields=archive_fields(result))
     if args.json:
         print(json.dumps(result, indent=2, sort_keys=True))
     else:
@@ -847,9 +720,6 @@ def backfill_archive(args: argparse.Namespace, index: Path, config: Mapping[str,
             result = sa.archive(session_id, config, redactor, gcloud=gcloud, dry_run=args.dry_run)
         except (sa.ArchiveError, OSError) as error:
             result = {"status": "failed", "session_id": session_id, "reason": str(error)}
-        if result["status"] == "archived":
-            identity = tr.Identity(session_id, sa.split_session_id(session_id)[0], record.get("provider", "unknown"), [], "archive")
-            ensure_session(index, identity, fields=archive_fields(result))
         counts[result["status"]] += 1
         results.append({k: v for k, v in result.items() if k in ("status", "session_id", "uri", "reason")})
     summary = {"pending": len(pending), **dict(counts), "results": results}
@@ -924,27 +794,10 @@ def provision_archive_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def log_command(args: argparse.Namespace) -> int:
-    root = Path(args.root).expanduser()
-    refs = normalized_refs(args, root)
-    index = Path(args.index).expanduser()
-    if args.human:
-        session_id = tr.HUMAN
-    else:
-        session_id = ensure_session(index, current_identity(args), None, None, **refs)["session_id"]
-    event: dict[str, Any] = {"session_id": session_id, "event": args.event}
-    for field in ("commits", "issues", "prs", "sources"):
-        if refs[field]:
-            event[field] = refs[field]
-    written = append_ledger(ledger_path(), event)
-    print(json.dumps({"timestamp": now(), **event, **({"event_file": path_reference(written)} if written != ledger_path() else {})},
-                     indent=2, sort_keys=True))
-    return 0
-
-
 def trace_command(args: argparse.Namespace) -> int:
+    print("Deprecated: use Repowise for code and decisions, Git trailers and GitHub for delivery, and harness history for sessions.", file=sys.stderr)
     root = Path(args.root).expanduser()
-    online = args.online or os.environ.get("AGENTCTL_ONLINE") == "1"
+    online = getattr(args, "online", False) or os.environ.get("AGENTCTL_ONLINE") == "1"
     index = Path(args.index).expanduser()
     sessions, ledger = records(index), ledger_rows()
     direct = tf.DirectFacts(root, sessions, ledger, equivalence_cache(Path(args.database).expanduser()))
@@ -963,8 +816,7 @@ def hook_command(args: argparse.Namespace) -> int:
 
 def check_pr_command(args: argparse.Namespace) -> int:
     body = Path(args.body_file).read_text(encoding="utf-8") if args.body_file else os.environ.get("PR_BODY", "")
-    result = tr.check_pr(Path(args.root).expanduser(), args.base, args.head, body, args.author or os.environ.get("PR_AUTHOR", ""),
-                         records(INDEX))
+    result = tr.check_pr(Path(args.root).expanduser(), args.base, args.head, body, args.author or os.environ.get("PR_AUTHOR", ""))
     print(json.dumps(result, indent=2, sort_keys=True))
     for message in result["errors"]:
         print(f"::error::{message}", file=sys.stderr)
@@ -1013,23 +865,6 @@ def history_coverage(root: Path, sessions: list[dict[str, Any]], ledger: list[di
             "unresolved_sample": unresolved[:5]}
 
 
-def archive_report(sessions: list[dict[str, Any]]) -> dict[str, Any]:
-    """Transcript archive health: config, gcloud availability/auth (cheap, time-bounded), unarchived sessions."""
-    config = archive_config()
-    gcloud = sa.Gcloud((config or {}).get("project"))
-    archivable = [r for r in sessions if str(r.get("session_id", "")).split(":", 1)[0] in sa.ARCHIVABLE]
-    missing = [r["session_id"] for r in archivable if not r.get("transcript")]
-    return {
-        "configured": config is not None,
-        "bucket": f"gs://{sa.bucket_name(config)}/{config['prefix']}" if config else None,
-        "project": (config or {}).get("project"), "location": (config or {}).get("location"),
-        "gcloud_available": gcloud.available(),
-        "gcloud_authenticated": gcloud.authenticated() if gcloud.available() else False,
-        "hint": None if config and gcloud.available() else "install gcloud and run `gcloud auth login`; owner provisions the bucket with `agentctl sessions provision-archive`",
-        "archivable_sessions": len(archivable), "sessions_without_archive": len(missing), "sessions_without_archive_sample": missing[:5],
-    }
-
-
 def traceability_report(root: Path = ROOT, limit: int = 50) -> dict[str, Any]:
     """Gaps that make work un-debuggable: report only, never fail."""
     identity = tr.detect_session()
@@ -1041,15 +876,11 @@ def traceability_report(root: Path = ROOT, limit: int = 50) -> dict[str, Any]:
         moment = tr.parse_time(info["date"]) if info else None
         if info and moment and moment >= cutoff and not tr.is_bot(info["author"], info["email"]) and not tr.declared_sessions(info["message"]):
             missing.append(f"{sha[:9]} {info['subject']}")
-    registered = bool(identity and tr.find_record(sessions, identity.session_id))
     return {
         "current_session": identity.as_dict() if identity else None,
-        "current_session_registered": registered if identity else None,
-        "register_command": None if registered or not identity else "scripts/agents/agentctl sessions register --summary '<what this session is doing>' --issue '#N'",
         "main_coverage": history_coverage(root, sessions, ledger, limit),
         "hooks": tr.hooks_status(root),
         "recent_commits_without_session": missing,
-        "archive": archive_report(sessions),
         "sessions_without_refs": [r.get("session_id") for r in sessions if not any(r.get(f) for f in ("issues", "prs", "commits", "sources"))],
         "ledger_entries_without_session": sum(1 for e in ledger if not tr.is_legacy(e) and not e.get("session_id")),
     }
@@ -1816,7 +1647,7 @@ def validate_policy_config(policy: dict[str, Any], source: Any = POLICY) -> list
     errors: list[str] = []
     allowed_fields = {
         "schema_version", "id", "description", "filesystem", "network", "git", "github",
-        "allow_hosts", "require_draft_pr", "require_session_id", "require_ledger_event",
+        "allow_hosts", "require_draft_pr", "require_session_id",
         "require_acceptance", "allow_raw_artifacts",
     }
     for field in sorted(set(policy) - allowed_fields):
@@ -1837,7 +1668,7 @@ def validate_policy_config(policy: dict[str, Any], source: Any = POLICY) -> list
         hosts = policy["allow_hosts"]
         if not isinstance(hosts, list) or not all(isinstance(item, str) and item.strip() for item in hosts):
             errors.append(f"{source}: allow_hosts must be an array of non-empty strings")
-    for field in ("require_draft_pr", "require_session_id", "require_ledger_event", "require_acceptance", "allow_raw_artifacts"):
+    for field in ("require_draft_pr", "require_session_id", "require_acceptance", "allow_raw_artifacts"):
         if field in policy and not isinstance(policy[field], bool):
             errors.append(f"{source}: {field} must be boolean")
     return errors
@@ -2289,7 +2120,6 @@ def _local_system_snapshot() -> ss.LocalSnapshot:
     rw_perms = {field: rw_policy.get(field, "none") for field in ("filesystem", "network", "git", "github")}
     providers_ro = {p: capability_report(p, effective_spec(spec, ro_perms), ro_perms) for p, spec in runner_specs.items()}
     providers_rw = {p: capability_report(p, effective_spec(spec, rw_perms), rw_perms) for p, spec in runner_specs.items()}
-    sessions = records(INDEX)
     return ss.LocalSnapshot(
         manifest_errors=manifest_errors,
         skills_errors=skills_errors,
@@ -2299,7 +2129,6 @@ def _local_system_snapshot() -> ss.LocalSnapshot:
         providers_read_only=providers_ro,
         providers_write=providers_rw,
         router_status=_router_status_payload(),
-        archive_report=archive_report(sessions),
     )
 
 
@@ -2336,10 +2165,6 @@ def agent_activity(runs: Path, ref: datetime) -> list[dict[str, str]]:
                 activity.append({"state": state, "task": workflow, "detail": str(reason or "see agentctl runs list")})
         except (OSError, ValueError, KeyError, TypeError):
             continue
-    for session in reversed(records(INDEX)):
-        started = hu.parse_iso(session.get("started_at"))
-        if session.get("status") == "active" and started and 0 <= (ref - started).total_seconds() < 86400:
-            activity.append({"state": "registered", "task": str(session.get("summary") or session["session_id"])})
     return activity[:5]
 
 
@@ -3355,60 +3180,6 @@ def append_event(path: Path, event: dict[str, Any]) -> None:
         stream.flush()
 
 
-def append_ledger(path: Path, event: dict[str, Any]) -> Path:
-    """Write a ledger event: one event file for the repository ledger (#397), a plain append for a scratch file."""
-    directory = events_dir_for(path, el.LEGACY_LEDGER_REL)
-    if directory is None:
-        append_event(path, event)
-        return path
-    return el.write_event(directory, "ledger", {"timestamp": now(), **event}, event.get("session_id"))
-
-
-def append_session_record(provider: str, session_id: str, run_id: str, summary: str, status: str = "completed", attempt: int | None = None, usage: dict[str, int | float] | None = None, references: dict[str, list[str]] | None = None) -> None:
-    references = references or {}
-    record = {
-        "session_id": f"{provider}:{session_id}",
-        "provider": provider,
-        "harness": provider,
-        "started_at": now(),
-        "status": status,
-        "issues": list(references.get("issues", [])),
-        "prs": list(references.get("prs", [])),
-        "sources": list(references.get("sources", [])),
-        "commits": list(references.get("commits", [])),
-        "summary": summary,
-        "run_id": run_id,
-    }
-    INDEX.parent.mkdir(parents=True, exist_ok=True)
-    existing = records(INDEX)
-    key = record["session_id"]
-    match = next((item for item in existing if item.get("session_id") == key), None)
-    attempt_record = {"run_id": run_id, "status": status}
-    if attempt is not None:
-        attempt_record["attempt"] = attempt
-    if usage:
-        attempt_record["usage"] = usage
-    if match is not None:
-        match.update({"status": status, "summary": summary, "run_id": run_id, "updated_at": now()})
-        for field in ("issues", "prs", "sources", "commits"):
-            match[field] = sorted(set(match.get(field, [])) | set(references.get(field, [])))
-        match.setdefault("attempts", []).append(attempt_record)
-        if usage:
-            match["usage"] = usage
-    else:
-        if attempt is not None:
-            record["attempt"] = attempt
-        if usage:
-            record["usage"] = usage
-        record["attempts"] = [attempt_record]
-        existing.append(record)
-        match = record
-    if events_dir_for(INDEX, el.LEGACY_SESSIONS_REL) is not None:
-        append_session_line(INDEX, match)  # the frozen legacy index is never rewritten
-        return
-    write_session_records(INDEX, existing)
-
-
 def write_json(path: Path, value: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -3482,7 +3253,7 @@ def validate_telemetry_record(record: Mapping[str, Any]) -> list[str]:
 def result_contract_errors(value: dict[str, Any]) -> list[str]:
     """Validate the runtime result invariants covered by result.schema.json."""
     errors: list[str] = []
-    for field in ("workflow_id", "run_id", "status", "started_at", "steps", "session_ids", "artifacts", "events", "usage", "ledger_refs"):
+    for field in ("workflow_id", "run_id", "status", "started_at", "steps", "session_ids", "artifacts", "events", "usage"):
         if field not in value:
             errors.append(f"missing {field}")
     statuses = {"planned", "running", "succeeded", "failed", "cancelled", "unavailable", "awaiting_acceptance"}
@@ -3512,7 +3283,7 @@ def result_contract_errors(value: dict[str, Any]) -> list[str]:
                 errors.append(f"usage.{field} is not a supported counter")
             elif not _is_finite_number(amount) or amount < 0:
                 errors.append(f"usage.{field} must be finite and non-negative")
-    for field in ("session_ids", "artifacts", "ledger_refs"):
+    for field in ("session_ids", "artifacts"):
         if not isinstance(value.get(field), list):
             errors.append(f"{field} must be an array")
     if isinstance(value.get("session_ids"), list):
@@ -3565,7 +3336,7 @@ def repair_legacy_run_artifacts(runs: Path) -> int:
             for field in ("workflow_id", "run_id", "started_at")
         ):
             continue
-        if all(field in result for field in ("events", "usage", "steps", "session_ids", "artifacts", "ledger_refs", "completed_at")):
+        if all(field in result for field in ("events", "usage", "steps", "session_ids", "artifacts", "completed_at")):
             continue
         run_dir = result_path.parent
         events_path = run_dir / "events.jsonl"
@@ -3577,7 +3348,6 @@ def repair_legacy_run_artifacts(runs: Path) -> int:
         result.setdefault("steps", [])
         result.setdefault("session_ids", [])
         result.setdefault("artifacts", [])
-        result.setdefault("ledger_refs", [])
         result.setdefault("completed_at", result.get("started_at") or now())
         event_reference = path_reference(events_path)
         if event_reference not in result["artifacts"]:
@@ -3620,9 +3390,6 @@ def recover_interrupted_runs(runs: Path) -> int:
             result["worktree_cleanup_error"] = cleanup_error
         else:
             append_event(events, {"type": "worktree.cleaned"})
-        result["ledger_refs"].append(append_ledger_event(
-            result["run_id"], result["workflow_id"], "none", result["status"], path_reference(result_path), result.get("references"),
-        ))
         write_result(result_path, result)
         try:
             active_path.unlink()
@@ -3863,23 +3630,6 @@ def write_provider_artifact(
     write_json(path, normalized)
     path.chmod(0o600)
     return normalized
-
-
-def append_ledger_event(run_id: str, workflow_id: str, provider: str, status: str, artifact: str | None = None, references: dict[str, list[str]] | None = None, *, reason: str | None = None) -> str:
-    ledger = ledger_path()
-    identity = tr.detect_session()
-    written = append_ledger(ledger, {
-        "session_id": identity.session_id if identity else f"agentctl:{run_id}",
-        "type": "workflow.completed",
-        "run_id": run_id,
-        "workflow_id": workflow_id,
-        "provider": provider,
-        "status": status,
-        "artifact": artifact or f".agents/state/runs/{run_id}/result.json",
-        "references": references or {},
-        **({"reason": reason} if reason else {}),
-    })
-    return f"{path_reference(written)}#{run_id}"
 
 
 def available_providers(candidates: list[str], specs: dict[str, dict[str, Any]]) -> list[str]:
@@ -4161,7 +3911,7 @@ def workflow_run(args: argparse.Namespace) -> int:
     append_event(events_path, {"type": "run.started", "workflow_id": workflow["id"], "run_id": run_id})
     result: dict[str, Any] = {
         "workflow_id": workflow["id"], "run_id": run_id, "status": "planned",
-        "started_at": now(), "steps": [], "session_ids": [], "artifacts": [path_reference(events_path)], "ledger_refs": [],
+        "started_at": now(), "steps": [], "session_ids": [], "artifacts": [path_reference(events_path)],
         "events": path_reference(events_path), "usage": {},
         "provider": provider or "auto",
         "references": workflow.get("references", {}),
@@ -4211,11 +3961,6 @@ def workflow_run(args: argparse.Namespace) -> int:
         result["steps"] = planned_steps
         result["completed_at"] = now()
         append_event(events_path, {"type": "run.completed", "status": "planned"})
-        if policy.get("require_ledger_event", True):
-            result["ledger_refs"].append(append_ledger_event(
-                run_id, workflow["id"], provider or "none", result["status"],
-                path_reference(run_dir / "result.json"), workflow.get("references"),
-            ))
         write_result(run_dir / "result.json", result)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0
@@ -4229,11 +3974,6 @@ def workflow_run(args: argparse.Namespace) -> int:
         result["policy_errors"] = permission_errors
         result["completed_at"] = now()
         append_event(events_path, {"type": "run.completed", "status": result["status"], "reason": result["reason"]})
-        result["ledger_refs"].append(append_ledger_event(
-            run_id, workflow["id"], provider or "none", result["status"],
-            path_reference(run_dir / "result.json"),
-            workflow.get("references"),
-        ))
         write_result(run_dir / "result.json", result)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 1
@@ -4248,9 +3988,6 @@ def workflow_run(args: argparse.Namespace) -> int:
         result["error"] = str(error)
         result["completed_at"] = now()
         append_event(events_path, {"type": "run.completed", "status": result["status"], "reason": result["reason"]})
-        result["ledger_refs"].append(append_ledger_event(
-            run_id, workflow["id"], "none", result["status"], path_reference(run_dir / "result.json"), workflow.get("references"),
-        ))
         write_result(run_dir / "result.json", result)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 1
@@ -4280,10 +4017,6 @@ def workflow_run(args: argparse.Namespace) -> int:
             result["error"] = worktree_error
             result["completed_at"] = now()
             append_event(events_path, {"type": "run.completed", "status": result["status"], "reason": result["reason"]})
-            result["ledger_refs"].append(append_ledger_event(
-                run_id, workflow["id"], "none", result["status"], path_reference(run_dir / "result.json"),
-                workflow.get("references"),
-            ))
             write_result(run_dir / "result.json", result)
             print(json.dumps(result, indent=2, sort_keys=True))
             return 1
@@ -4418,10 +4151,6 @@ def workflow_run(args: argparse.Namespace) -> int:
                 if namespaced:
                     if namespaced not in result["session_ids"]:
                         result["session_ids"].append(namespaced)
-                    append_session_record(
-                        selected, namespaced.split(":", 1)[1], run_id, f"Workflow {workflow['id']} step {step_id}",
-                        status=attempt_result["status"], attempt=attempt, usage=usage, references=workflow.get("references"),
-                    )
             except (OSError, ValueError, sqlite3.Error, subprocess.TimeoutExpired) as error:
                 attempt_result.update(status="unavailable" if failure else "failed", error=str(error))
             attempts.append(attempt_result)
@@ -4501,16 +4230,6 @@ def workflow_run(args: argparse.Namespace) -> int:
         "type": "run.completed", "status": result["status"], "usage": result["usage"],
         **({"reason": result["reason"], **quota_failure} if result["status"] == "unavailable" else {}),
     })
-    try:
-        result["ledger_refs"].append(append_ledger_event(
-            run_id, workflow["id"], ",".join(result["providers"]) or "none", result["status"],
-            path_reference(run_dir / "result.json"),
-            workflow.get("references"), reason=result.get("reason"),
-        ))
-    except OSError as error:
-        if result["status"] != "unavailable":
-            raise
-        result["ledger_error"] = str(error)
     write_result(run_dir / "result.json", result)
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["status"] in {"succeeded", "unavailable"} else 1
@@ -4534,9 +4253,6 @@ def workflow_cancel(args: argparse.Namespace) -> int:
     result["completed_at"] = now()
     events = run_dir / Path(str(result.get("events", "events.jsonl"))).name
     append_event(events, {"type": "run.cancelled", "status": "cancelled", "reason": result["reason"]})
-    result["ledger_refs"].append(append_ledger_event(
-        result["run_id"], result["workflow_id"], "none", result["status"], path_reference(result_path), result.get("references"),
-    ))
     write_result(result_path, result)
     active_path = run_dir / "active.json"
     try:
@@ -4583,7 +4299,6 @@ def policy_compile(args: argparse.Namespace) -> int:
         "github": policy["github"],
         "allow_hosts": policy.get("allow_hosts", []),
         "require_session_id": policy.get("require_session_id", True),
-        "require_ledger_event": policy.get("require_ledger_event", True),
         "require_acceptance": policy.get("require_acceptance", True),
         "require_draft_pr": policy.get("require_draft_pr", True),
         "enforced": capability["policy_safe"],
@@ -4603,14 +4318,12 @@ def maintain(args: argparse.Namespace) -> int:
         errors.extend(validate_workflow_file(path))
     database = Path(args.database).expanduser()
     errors.extend(validate_run_artifacts(database.parent / "runs"))
-    compacted = heal_session_index(INDEX)  # fold duplicate session lines left by parallel branches
     try:
         rebuild(argparse.Namespace(database=str(database)), emit=False)
     except (OSError, ValueError, sqlite3.Error) as error:
         errors.append(f"knowledge rebuild failed: {error}")
     result = {
         "status": "healthy" if not errors else "failed",
-        "compacted_session_lines": compacted,
         "knowledge": str(database),
         "workflows": [str(path.relative_to(ROOT)) for path in workflow_paths if "schema" not in path.name],
         "errors": errors,
@@ -4625,12 +4338,7 @@ def maintain(args: argparse.Namespace) -> int:
 
 
 def heal(args: argparse.Namespace) -> int:
-    """Repair disposable derived state without invoking providers or editing source.
-
-    Tracked logs (session index, ledger) are never rewritten here: duplicate session
-    lines are legal (`merge=union`), so CI's clean-tree check must not trip on them.
-    `maintain` is the only command that compacts them.
-    """
+    """Repair disposable derived state without invoking providers or editing source."""
     workflow_paths = sorted((ROOT / ".agents/workflows").glob("*.json"))
     errors: list[str] = validate_declarative_manifests()
     for path in workflow_paths:
@@ -4658,19 +4366,6 @@ def heal(args: argparse.Namespace) -> int:
     return 0 if not errors else 1
 
 
-def add_session_options(parser: argparse.ArgumentParser, summary: bool = True) -> None:
-    parser.add_argument("--session-id", help="override the auto-detected session")
-    parser.add_argument("--harness")
-    parser.add_argument("--provider")
-    parser.add_argument("--status")
-    parser.add_argument("--issue", action="append", default=[])
-    parser.add_argument("--pr", action="append", default=[])
-    parser.add_argument("--commit", action="append", default=[])
-    parser.add_argument("--source", action="append", default=[])
-    if summary:
-        parser.add_argument("--summary")
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", default=str(DATABASE))
@@ -4682,6 +4377,7 @@ def build_parser() -> argparse.ArgumentParser:
     query_parser.add_argument("term")
     query_parser.add_argument("--limit", type=int, default=10)
     context_parser = commands.add_parser("context")
+    context_parser.add_argument("--online", action="store_true", help="resolve explicit references with GitHub")
     context_parser.add_argument("term")
     context_parser.add_argument("--limit", type=int, default=10)
     runs_parser = commands.add_parser("runs", help="query bounded workflow-run projections")
@@ -4764,12 +4460,6 @@ def build_parser() -> argparse.ArgumentParser:
     compile_policy = policy_commands.add_parser("compile")
     compile_policy.add_argument("--provider", required=True)
     compile_policy.add_argument("--path", default=str(POLICY))
-    log = commands.add_parser("log", help="append a ledger event with the current session and validated refs")
-    log.add_argument("event")
-    log.add_argument("--index", default=str(INDEX))
-    log.add_argument("--root", default=str(ROOT))
-    log.add_argument("--human", action="store_true", help="record as a human-authored event (no agent session)")
-    add_session_options(log, summary=False)
     trace = commands.add_parser("trace", help="explain why a commit, PR, issue, path:line, run or session exists")
     trace.add_argument("ref")
     trace.add_argument("--json", action="store_true")
@@ -4783,7 +4473,7 @@ def build_parser() -> argparse.ArgumentParser:
     hook.add_argument("message_file")
     hook.add_argument("source", nargs="?")
     hook.add_argument("--root", default=".")
-    check_pr = commands.add_parser("check-pr", help="fail unless every PR commit or the PR body names an Agent-Session")
+    check_pr = commands.add_parser("check-pr", help="enforce Agent-Session trailers on PR commits with human and bot exemptions")
     check_pr.add_argument("--base", required=True)
     check_pr.add_argument("--head", required=True)
     check_pr.add_argument("--body-file", help="PR description file (default: $PR_BODY)")
@@ -4808,19 +4498,6 @@ def build_parser() -> argparse.ArgumentParser:
     finding.add_argument("--provider")
     sessions.add_argument("--root", default=str(ROOT))
     session_commands.add_parser("current", help="show the auto-detected session and how to reopen it")
-    register = session_commands.add_parser("register", help="register or update a session (identity auto-detected from the environment)")
-    register.add_argument("--session-id", help="default: detected (AGENT_SESSION_ID, T3CODE_THREAD_ID, CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID, GitHub Actions)")
-    register.add_argument("--provider")
-    register.add_argument("--harness")
-    register.add_argument("--status", help="`completed` also stamps ended_at")
-    register.add_argument("--started-at")
-    register.add_argument("--issue", action="append", default=[])
-    register.add_argument("--pr", action="append", default=[])
-    register.add_argument("--source", action="append", default=[])
-    register.add_argument("--commit", action="append", default=[])
-    register.add_argument("--transcript")
-    register.add_argument("--no-archive", action="store_true", help="with --status completed: do not archive the transcript")
-    register.add_argument("--summary")
     archive_parser = session_commands.add_parser("archive", help="redact, bundle and upload a session transcript (default: the current session)")
     archive_parser.add_argument("--session", help="session id (default: detected)")
     archive_parser.add_argument("--all", action="store_true", help="backfill every archivable session without an archived transcript")
@@ -4848,8 +4525,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.command == "log":
-        return log_command(args)
     if args.command == "trace":
         return trace_command(args)
     if args.command == "hook":
@@ -4901,15 +4576,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "sessions" and args.session_command == "find":
         return session_find(args)
     if args.command == "sessions" and args.session_command == "archive":
-        return session_archive_command(args, Path(args.index).expanduser(), Path(args.root).expanduser())
+        return session_archive_command(args, Path(args.index).expanduser())
     if args.command == "sessions" and args.session_command == "fetch":
         return session_fetch(args, Path(args.index).expanduser())
     if args.command == "sessions" and args.session_command == "provision-archive":
         return provision_archive_command(args)
     if args.command == "sessions" and args.session_command == "current":
         return session_current(args)
-    if args.command == "sessions" and args.session_command == "register":
-        return session_register(args)
     if args.command == "sessions" and args.session_command == "commits":
         return session_commits(args)
     if args.command == "skills":

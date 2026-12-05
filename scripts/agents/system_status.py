@@ -116,15 +116,6 @@ def validate_system_manifest(manifest: Any, source: Path | str) -> list[str]:
             errors.append(f"{source}: spec.observability.postDeployProbeJob must be a non-empty string")
         if not _non_empty_str_list(obs.get("wifVarsAllOf")):
             errors.append(f"{source}: spec.observability.wifVarsAllOf must be a non-empty array of strings")
-        archive = obs.get("transcriptArchive")
-        if not isinstance(archive, dict):
-            errors.append(f"{source}: spec.observability.transcriptArchive must be an object")
-        else:
-            if not _non_empty_str(archive.get("configFile")):
-                errors.append(f"{source}: spec.observability.transcriptArchive.configFile must be a non-empty string")
-            if not isinstance(archive.get("verifyBucket"), bool):
-                errors.append(f"{source}: spec.observability.transcriptArchive.verifyBucket must be a boolean")
-
     delivery = spec.get("delivery")
     if isinstance(delivery, dict):
         if not _non_empty_str(delivery.get("promoteWorkflow")):
@@ -160,26 +151,6 @@ def default_gh_api(root: Path, endpoint: str) -> tuple[bool, Any, str]:
     return _run_json(["gh", "api", "--method", "GET", endpoint], cwd=root, timeout=8.0)
 
 
-def default_gcloud_bucket_check(root: Path, bucket: str, project: str | None) -> tuple[str, str]:
-    """Return ('exists'|'missing'|'error', detail) without printing credentials."""
-    if not shutil.which("gcloud"):
-        return "error", "gcloud CLI not installed"
-    cmd = ["gcloud", "storage", "buckets", "describe", f"gs://{bucket}", "--format=value(name)"]
-    if project:
-        cmd.append(f"--project={project}")
-    try:
-        proc = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=8.0, check=False)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        return "error", str(error)
-    if proc.returncode == 0:
-        return "exists", f"gs://{bucket}"
-    stderr = (proc.stderr or proc.stdout).strip()
-    if "404" in stderr or "not found" in stderr.lower() or "does not exist" in stderr.lower():
-        return "missing", f"gs://{bucket} not found (404)"
-    first = stderr.splitlines()[0] if stderr else f"exit {proc.returncode}"
-    return "error", first
-
-
 @dataclass
 class LocalSnapshot:
     manifest_errors: list[str]
@@ -190,7 +161,6 @@ class LocalSnapshot:
     providers_read_only: dict[str, dict[str, Any]]
     providers_write: dict[str, dict[str, Any]]
     router_status: dict[str, Any]
-    archive_report: dict[str, Any]
 
 
 def _component(
@@ -375,7 +345,6 @@ def observe_agent_system(
     *,
     offline: bool = False,
     gh_api: Callable[[Path, str], tuple[bool, Any, str]] = default_gh_api,
-    gcloud_bucket_check: Callable[[Path, str, str | None], tuple[str, str]] = default_gcloud_bucket_check,
 ) -> dict[str, Any]:
     """Reconcile desired AgentSystem spec against observed state (read-only)."""
     spec = manifest["spec"]
@@ -458,13 +427,6 @@ def observe_agent_system(
 
     # Fetch remote state if online.
     remote = None if offline else _extract_repo_remote_state(root, spec, gh_api)
-    bucket_status: tuple[str, str] | None = None
-    archive_bucket = (local.archive_report or {}).get("bucket")
-    archive_project = (local.archive_report or {}).get("project")
-    if not offline and obs["transcriptArchive"]["verifyBucket"] and archive_bucket:
-        bucket_name = str(archive_bucket).removeprefix("gs://").split("/", 1)[0]
-        bucket_status = gcloud_bucket_check(root, bucket_name, archive_project)
-
     def _remote_unavailable(namespace: str, name: str, condition_type: str, reason: str, detail: str) -> dict[str, Any]:
         return _component(
             namespace, name, "0/1", "Unknown", reason, detail,
@@ -478,7 +440,6 @@ def observe_agent_system(
             ("ci-runners", "governance", "GovernanceEnforced"),
             ("observability", "web-monitor", "WebMonitorHealthy"),
             ("observability", "fault-intake", "FaultIntakeReady"),
-            ("observability", "transcript-archive", "ArchiveStorageReady"),
             ("delivery", "promote-channels", "ReleasePipelineReady"),
             ("delivery", "workflows", "WorkflowsClean"),
         ):
@@ -704,44 +665,6 @@ def observe_agent_system(
                     "observability", "fault-intake", "1/1", "Ready", "Healthy",
                     "GCP WIF variables and telemetry polling are configured.",
                     condition_type="FaultIntakeReady",
-                ))
-
-        # 9. observability/transcript-archive
-        arch = local.archive_report or {}
-        if not arch.get("configured"):
-            components.append(_component(
-                "observability", "transcript-archive", "0/1", "NotReady", "Unconfigured",
-                f"Archive config missing ({obs['transcriptArchive']['configFile']}).",
-                condition_type="ArchiveStorageReady", owner="owner",
-            ))
-        elif bucket_status is not None and bucket_status[0] == "missing":
-            unarchived = arch.get("sessions_without_archive", 0)
-            components.append(_component(
-                "observability", "transcript-archive", "0/1", "NotReady", "BucketNotFound",
-                f"{bucket_status[1]} ({unarchived} session(s) unarchived).",
-                condition_type="ArchiveStorageReady", owner="owner",
-                remediation="Run `scripts/agents/agentctl sessions provision-archive --apply`.",
-            ))
-        elif bucket_status is not None and bucket_status[0] == "error":
-            components.append(_component(
-                "observability", "transcript-archive", "0/1", "Unknown", "GCloudCheckFailed",
-                bucket_status[1], condition_type="ArchiveStorageReady", owner="owner",
-                remediation="Run `gcloud auth login` and verify access to the archive bucket.",
-            ))
-        else:
-            unarchived = arch.get("sessions_without_archive", 0)
-            if unarchived:
-                components.append(_component(
-                    "observability", "transcript-archive", "1/1", "Degraded", "UnarchivedSessions",
-                    f"Bucket reachable; {unarchived} session(s) without archive.",
-                    condition_type="ArchiveStorageReady", owner="agent",
-                    remediation="Run `scripts/agents/agentctl sessions archive` for pending sessions.",
-                ))
-            else:
-                components.append(_component(
-                    "observability", "transcript-archive", "1/1", "Ready", "Healthy",
-                    f"Bucket {arch.get('bucket')} reachable; all archivable sessions archived.",
-                    condition_type="ArchiveStorageReady",
                 ))
 
         # 10. delivery/promote-channels

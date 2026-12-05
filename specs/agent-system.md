@@ -8,34 +8,19 @@ One agent controller, `scripts/agents/agentctl`, governs workflows, policies, ro
 
 - **Shared instructions**: `AGENTS.md` (with `CLAUDE.md` and `GEMINI.md` symlinked to it) defines universal session, verification, secret, and integration rules.
 - **Canonical skills**: `.agents/skills/` is the single source of truth; `scripts/agents/agentctl skills sync` generates `.claude/skills/`, `.gemini/skills/`, and `.gemini/commands/` projections, verified in CI by `scripts/agents/agentctl skills check`. Skills chain into each other through `metadata.chain` (`x ¤ y`: y invokes x) and `metadata.variant-of`; the check rejects unknown targets, unmentioned chains, and cycles, and the catalog renders the graph (rules: `.agents/skills/writing-for-agents/SKILL-MECHANICS.md#chaining`).
-- **Execution boundary**: [ADR 0003](decisions/0003-autonomous-execution-boundary.md) authorizes autonomous execution of revertable actions (task branches, PRs, focused CI fixes, ledger logging) while requiring explicit owner approval for protected-branch pushes outside the merge gate, deployments, secrets, and one-way doors. [ADR 0012](decisions/0012-pre-production-risk-bypass.md) lifts the human-merge and non-production stop conditions while the `RISK_BYPASS_UNTIL` switch is active; `integration-flow` and `pr-integrate` run the queue under it.
+- **Execution boundary**: [ADR 0003](decisions/0003-autonomous-execution-boundary.md) authorizes autonomous execution of revertable actions (task branches, PRs, focused CI fixes) while requiring explicit owner approval for protected-branch pushes outside the merge gate, deployments, secrets, and one-way doors. [ADR 0012](decisions/0012-pre-production-risk-bypass.md) lifts the human-merge and non-production stop conditions while the `RISK_BYPASS_UNTIL` switch is active; `integration-flow` and `pr-integrate` run the queue under it.
 
 ## 2. Using the Agent System
 
-### 2.1 Session Registration & Traceability
+### 2.1 Session traceability
 
-Every coding or documentation session registers and logs its actions so work remains auditable across local and CI runs (#271).
+Every agent commit carries an `Agent-Session` trailer (#271). The `prepare-commit-msg` hook detects the harness identity and writes the trailer. `agentctl check-pr` checks the commits against the PR base. List commits for a session with `agentctl sessions commits <harness>:<id>`.
 
-**Stateless sessions** (owner intent, 2026-12-02): the repository's written record says why its content exists, so no session's state is needed to understand or continue the work. That record is the session IDs, the `Agent-Session` trailers, the ledger and session events, and the issues, PRs and specs they reference. A session transcript is only a source of clarification when that record is not enough. It is archived outside the repository ([transcript archive](../.agents/sessions/README.md#transcript-archive-278), #626) and fetched on demand with `agentctl sessions fetch`. An automation or skill must not depend on a transcript to decide or justify a change. When a reason exists only in a transcript, the session writes it into the record: a ledger event, the issue or PR body, or the spec.
+Keep sessions stateless by recording why a change exists in its commit, issue, PR or spec. Use Repowise for repository code, decisions and history. Use Git trailers and GitHub PR commits, closing-issue links and workflow metadata for delivery provenance. Use harness history for liveness, end times and work without a commit. Report unavailable evidence when those sources lack it.
 
+The repository ledger, session index and per-event records are frozen (#665, superseding #579). Deprecated `agentctl context` and `trace` retain historical reads and derive current links from Git and, with `--online`, GitHub. [Existing archive pointers](../.agents/sessions/README.md#transcript-archive-278) remain readable. The health report tracks runner activity from runtime results. Session completion has no automatic archive action.
 
-1. **Register on start**:
-   ```sh
-   scripts/agents/agentctl sessions register \
-     --session-id '<harness>:<id>' \
-     --provider <provider> \
-     --harness <harness> \
-     --summary '...'
-   ```
-   Update with `--issue '#N'`, `--pr '#N'`, or `--commit <sha>` as artifacts are created. Each registration is a `sessions` event file under `.agents/events/`; the session index is folded from the events at read time (latest record per session wins).
-2. **Commit trailer**: Every agent commit includes an `Agent-Session` trailer. The `prepare-commit-msg` hook writes it as a block that names each harness once (`render_session_block` in `scripts/agents/traceability.py`):
-   ```text
-   Agent-Session:
-     - <harness>: <id>, <id>
-   ```
-   Readers also accept the single-line form `Agent-Session: <harness>:<id>`. List commits for a session with `scripts/agents/agentctl sessions commits <harness>:<id>`.
-3. **Ledger events**: `scripts/agents/agentctl log` writes each event as its own file, `.agents/events/<YYYY>/<MM>/<UTC timestamp>-<session slug>-<6 hex>.jsonl`, holding one UTF-8 JSON object with a `"stream": "ledger"` or `"sessions"` field (#397). No two branches share a log file, so logging never makes a PR conflict. The legacy `.agents/ledger.jsonl` and `.agents/sessions/index.jsonl` are frozen: writers never append to them (and no check fails when in-flight branches still do), readers read them before the events, ordered by timestamp. `AGENT_EVENTS_DIR` relocates the events; a custom `AGENT_LEDGER_FILE` or `AGENT_SESSION_INDEX` file is a single-file mode for tests and CI scratch copies. Label sync ignores log-only paths for `area/agents`. Validate all logs, including event files, with `python3 scripts/agents/check_logs.py`.
-4. **Context lookup**: Run `scripts/agents/agentctl context "<query>"` or `scripts/agents/agentctl sessions find` before resuming prior work.
+Workflow result JSON, per-run `events.jsonl` and provenance artifacts are runtime evidence. They live in disposable runner state or Actions artifacts. The review history and spec sync ledger serve independent purposes.
 
 ### 2.2 Declarative Workflows & Model Routing
 
@@ -131,15 +116,15 @@ The `audit` operation of the [Agent Ops workflow](../../.github/workflows/agent-
 
 ### Inputs
 
-The audit reads sessions and ledger events through `agentctl`, review attestations from `agent-review-history`, and GitHub PR, timeline, workflow run, check and commit metadata.
+The audit reads delivery from Git commit trailers, Actions run counts from GitHub, and review attestations from `agent-review-history`, and GitHub PR, timeline, workflow run, check and commit metadata.
 
 ### Gate
 
-The audit window starts at the previous completed audit's cutoff. The first attempt starts with the preceding 24 hours. Set the repository variables `AUDIT_MIN_SESSIONS` and `AUDIT_MIN_MERGED_PRS` to change the defaults of 10 new sessions or 5 merged PRs. Meeting either minimum completes the audit. Below both thresholds, the workflow records a deferred entry, exits successfully, and carries the same window forward. Dispatch with `force` to bypass the gate.
+The audit window starts at the previous completed audit's cutoff. The first attempt starts with the preceding 24 hours. Set the repository variables `AUDIT_MIN_SESSIONS` and `AUDIT_MIN_MERGED_PRS` to change the defaults of 10 distinct session IDs on delivered commits or 5 merged PRs. Meeting either minimum completes the audit. Below both thresholds, the workflow records a deferred entry, exits successfully, and carries the same window forward. Dispatch with `force` to bypass the gate.
 
 ### Metrics
 
-The collector measures PR flow and owner-wait labels, review outcomes and redispatches, CI outcomes and Maven 429 evidence, session activity, quota exhaustion, delivery and missing commit trailers. The first completed audit establishes the baseline. Later audits report numeric deltas and classify prior findings as resolved, improving, unchanged, regressed, or not observed (the metric is absent from the window).
+The collector measures PR flow and owner-wait labels, review outcomes and redispatches, CI outcomes and Maven 429 evidence, distinct sessions on delivered commits, Agent Ops run counts, and missing commit trailers. The first completed audit establishes the baseline. Delivery counts cover non-merge commits reachable from the audited checkout. Session end times and undelivered sessions require harness history. Workflow metadata gives run counts and conclusions. Provider-specific quota exhaustion requires a runtime artifact. Later audits report numeric deltas and classify prior findings as resolved, improving, unchanged, regressed, or not observed (the metric is absent from the window).
 
 The behind count uses known PR heads and the merge predecessor. Later force pushes can make a historical head unavailable. The collector includes CI runs created from one day before the window when they complete inside the window. It uses merge-gate evidence when readable and uses `merge/auto` removal events as a proxy otherwise. CI log availability is reported alongside matching signatures.
 
