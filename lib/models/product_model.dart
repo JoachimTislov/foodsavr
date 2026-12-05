@@ -157,7 +157,10 @@ abstract class Product with _$Product {
       _$ProductFromJson(json);
 
   int? get observedShelfLifeDays => ObservedShelfLife.median(
-    {..._observations(expiries), ...shelfLifeHistory}.values,
+    _recentObservations({
+      ..._observations(expiries),
+      ...shelfLifeHistory,
+    }).values,
   );
 
   static Map<String, int> _observations(Iterable<ExpiryEntry> entries) {
@@ -179,14 +182,18 @@ abstract class Product with _$Product {
     return observations;
   }
 
-  Map<String, int> _archiveDepletedExpiries(List<int> left) {
-    final history = {
-      ..._observations([
-        for (final (index, entry) in expiries.indexed)
-          if (left[index] == 0) entry,
-      ]),
-      ...shelfLifeHistory,
-    };
+  Map<String, int> _archiveDepletedExpiries(List<int> left) =>
+      _recentObservations({
+        ..._observations([
+          for (final (index, entry) in expiries.indexed)
+            if (left[index] == 0) entry,
+        ]),
+        ...shelfLifeHistory,
+      });
+
+  static Map<String, int> _recentObservations(Map<String, int> history) {
+    if (history.length <= ObservedShelfLife.maxSamples) return history;
+    // Each key starts with the registration timestamp in UTC.
     final newestFirst = history.keys.toList()..sort((a, b) => b.compareTo(a));
     return {
       for (final key in newestFirst.take(ObservedShelfLife.maxSamples))
