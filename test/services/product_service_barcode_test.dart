@@ -140,7 +140,11 @@ void main() {
         barcode: '7038010000065',
       );
       final added = repository.updatedProduct!.expiries.last;
-      expect(added.expirationDate.difference(added.registeredAt!).inDays, 6);
+      final registered = added.registeredAt!;
+      expect(
+        added.expirationDate,
+        DateTime(registered.year, registered.month, registered.day + 6),
+      );
       expect(added.estimated, isTrue);
       expect(added.estimatedFromHistory, isTrue);
     });

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:foodsavr_core/foodsavr_core.dart' show ObservedShelfLife;
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:foodsavr/interfaces/i_validator.dart';
@@ -185,7 +186,7 @@ class ProductService {
       final observed = existingProduct.observedShelfLifeDays;
       final estimatedExpiry = observed == null
           ? _shelfLifeService.estimateExpiration(existingProduct)
-          : registeredAt.add(Duration(days: observed));
+          : ObservedShelfLife.expiryDate(registeredAt, observed);
       final updatedProduct = estimatedExpiry == null
           ? existingProduct.copyWith(
               nonExpiringQuantity: existingProduct.nonExpiringQuantity + 1,
@@ -202,7 +203,8 @@ class ProductService {
       return ScanAddProductResult(
         product: updatedProduct,
         matchedExisting: true,
-        estimatedExpiryDays: estimatedExpiry?.difference(DateTime.now()).inDays,
+        estimatedExpiryDays:
+            observed ?? estimatedExpiry?.difference(DateTime.now()).inDays,
       );
     }
 

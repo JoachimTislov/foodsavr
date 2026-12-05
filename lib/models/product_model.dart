@@ -213,16 +213,6 @@ abstract class Product with _$Product {
     };
   }
 
-  // Helper method to get total quantity
-  int? get observedShelfLifeDays => ObservedShelfLife.median([
-    for (final entry in expiries)
-      if (!entry.estimated && entry.registeredAt != null)
-        ?ObservedShelfLife.sample(
-          registeredAt: entry.registeredAt!,
-          expiresAt: entry.expirationDate,
-        ),
-  ]);
-
   int get openReceiptUnits {
     if (receiptLineName == null || receiptMatched == true) return 0;
     final available =
