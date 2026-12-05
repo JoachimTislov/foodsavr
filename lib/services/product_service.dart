@@ -16,12 +16,12 @@ import 'barcode_lookup_queue.dart';
 import 'receipt_barcode_mapping.dart';
 import 'open_food_facts_client.dart';
 
-@lazySingleton
 /// The receipt line no longer matches what the caller selected.
 class ReceiptLineChanged extends StateError {
   ReceiptLineChanged() : super('Receipt line changed');
 }
 
+@lazySingleton
 class ProductService {
   static const _cacheTtl = Duration(minutes: 2);
 
