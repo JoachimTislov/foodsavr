@@ -86,7 +86,7 @@
         "observability": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["autoHealVar", "telemetryPollVar", "wifVarsAllOf", "webMonitorWorkflow", "transcriptArchive"],
+          "required": ["autoHealVar", "telemetryPollVar", "wifVarsAllOf", "webMonitorWorkflow"],
           "properties": {
             "autoHealVar": { "type": "string", "minLength": 1 },
             "telemetryPollVar": { "type": "string", "minLength": 1 },

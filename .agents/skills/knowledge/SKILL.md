@@ -8,12 +8,12 @@ metadata:
 
 # Knowledge
 
-Use Repowise first for repository structure, code history, and decisions. Use its MCP tools when available, or the CLI for search and history. Cite the file, decision, commit, or GitHub record supporting each answer.
+Use Repowise first for repository structure, code history, and decisions. Use its MCP tools when available, or the CLI (`.agents/state/repowise/bin/repowise`) for search and history. When Repowise is unavailable (CI skips it), say so and search the code and Git history directly. Cite the file, decision, commit, or GitHub record supporting each answer.
 
 | Question | Source |
 | --- | --- |
 | Where is this implemented, and what depends on it? | Repowise search, symbol, and dependency tools |
-| Why did this code change? | Repowise `get_why` with `include: ["history"]` or `repowise why <path> --full`, then `git show` or `git log -L` |
+| Why did this code change? | Repowise `get_why` with `include: ["history"]` or `.agents/state/repowise/bin/repowise why <path> --full`, then `git show` or `git log -L` |
 | Which session delivered a commit or PR? | Git `Agent-Session` trailers and `gh pr view <N> --json body,commits,closingIssuesReferences` |
 | Which PR resolved an issue? | `gh issue view <N> --json body,closedByPullRequestsReferences` |
 | What ran, and what checks passed? | `gh run view <run-id>` and `gh pr checks <N>`, plus result artifacts when available |
