@@ -240,6 +240,7 @@ REMA_RECEIPTS=/receipts
     );
 
     expect(order.first, Key.refresh_token);
+    expect(order, containsAll([Key.access_token, Key.expires_at]));
     expect(
       order.indexOf(Key.access_token),
       lessThan(order.indexOf(Key.expires_at)),
