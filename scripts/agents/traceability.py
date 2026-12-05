@@ -647,7 +647,9 @@ class Tracer:
                 self.pr_titles[f"#{number}"] = f"{data.get('title', '')} [{data.get('state', '')}]"
                 for value in declared_sessions(data.get("body") or ""):
                     self.add_session(value, f"pr-body #{number}")
-                self.issues.update(f"#{issue['number']}" for issue in data.get("closingIssuesReferences") or [])
+                repo = repo_slug(self.root)
+                self.issues.update(f"#{issue['number']}" for issue in data.get("closingIssuesReferences") or []
+                                   if repo and (issue.get("url") or "").startswith(f"https://github.com/{repo}/issues/"))
                 if not from_commit:
                     for commit in data.get("commits") or []:
                         sha = commit.get("oid")

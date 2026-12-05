@@ -116,6 +116,13 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: scripts/agents/agentctl check-pr --base "$BASE_SHA" --head "$HEAD_SHA"
 
+      - name: "Preflight: frozen agent records unchanged"
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git diff --exit-code --name-status "$BASE_SHA...$HEAD_SHA" -- .agents/events .agents/ledger.jsonl .agents/sessions/index.jsonl
+
       - name: "Preflight: validate active repository JSONL"
         if: github.event_name == 'pull_request'
         run: python3 scripts/agents/check_logs.py
