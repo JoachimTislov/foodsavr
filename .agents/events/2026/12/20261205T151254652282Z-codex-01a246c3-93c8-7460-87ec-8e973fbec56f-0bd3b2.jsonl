@@ -1,0 +1,1 @@
+{"commits": [], "harness": "codex", "issues": ["#351"], "provider": "codex", "prs": [], "session_id": "codex:01a246c3-93c8-7460-87ec-8e973fbec56f", "sources": [], "started_at": "2026-12-05T15:12:54+00:00", "status": "active", "stream": "sessions", "summary": "Implement immediate deliberate repeat scans and verify expiry batches through the scanner view"}
