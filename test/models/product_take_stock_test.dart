@@ -115,6 +115,31 @@ void main() {
     expect(restored.observedShelfLifeDays, 4);
   });
 
+  test('uses the ten newest distinct active and archived observations', () {
+    final confirmed = product.copyWith(
+      expiries: [
+        for (var day = 1; day <= 6; day++)
+          ExpiryEntry(
+            quantity: 1,
+            registeredAt: DateTime(2030, 1, day),
+            expirationDate: DateTime(2030, 1, day + 30),
+          ),
+        for (var day = 1; day <= 6; day++)
+          ExpiryEntry(
+            quantity: 1,
+            registeredAt: DateTime(2030, 3, day),
+            expirationDate: DateTime(2030, 3, day + 2),
+          ),
+      ],
+    );
+    expect(confirmed.observedShelfLifeDays, 2);
+    final (product: partlyUsed, :takes) = confirmed.takeStock(3);
+    expect(partlyUsed.shelfLifeHistory, hasLength(3));
+    expect(partlyUsed.observedShelfLifeDays, 2);
+    final restored = partlyUsed.returnStock(takes.first);
+    expect(restored.observedShelfLifeDays, 2);
+  });
+
   test('never takes more than the stock', () {
     final (product: left, :takes) = product.takeStock(9);
 
