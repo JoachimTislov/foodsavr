@@ -68,6 +68,13 @@ class DashboardView extends WatchingWidget {
       }
     }
 
+    Future<void> registerOwned() async {
+      if (await getIt<ProductAddHelper>().startExpiryFirstFlow(context) ==
+          true) {
+        await reload();
+      }
+    }
+
     final padding = WindowSize.of(context).isExpanded
         ? Material3Config.spacing32
         : Material3Config.spacing24;
@@ -104,7 +111,7 @@ class DashboardView extends WatchingWidget {
               ),
               gap,
               if (controller.isEmptyAccount) ...[
-                const AccountKickstartCard(),
+                AccountKickstartCard(onRegisterOwned: registerOwned),
                 gap,
               ],
               DashboardInsightsSection(
@@ -141,20 +148,14 @@ class DashboardView extends WatchingWidget {
                 canTransfer: inventories.length > 1,
               ),
               gap,
-              if (insights.recentReceiptItemCount > 0 &&
+              if (!controller.isEmptyAccount &&
+                  insights.recentReceiptItemCount > 0 &&
                   insights.productCount <= 20)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.qr_code_scanner),
                     title: Text('batchExpiry.registerOwned'.tr()),
-                    onTap: () async {
-                      if (await getIt<ProductAddHelper>().startExpiryFirstFlow(
-                            context,
-                          ) ==
-                          true) {
-                        await reload();
-                      }
-                    },
+                    onTap: registerOwned,
                   ),
                 ),
               if (controller.estimatedProducts.isNotEmpty)
@@ -209,6 +210,7 @@ class DashboardView extends WatchingWidget {
                 productAdd: getIt<ProductAddHelper>(),
                 quickImport: getIt<QuickImportShopping>(),
                 type: CollectionType.inventory,
+                offerRegistration: !controller.isEmptyAccount,
                 collections: inventories,
                 productCounts: controller.productCounts,
                 onChanged: reload,

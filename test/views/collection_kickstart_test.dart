@@ -14,6 +14,7 @@ import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/purchase_history_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
+import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/collection_list_view.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/widgets/collection/account_kickstart_card.dart';
@@ -351,6 +352,21 @@ void main() {
       });
     }
   }
+
+  testWidgets('the account kickstart opens registration', (tester) async {
+    await pump(tester, const DashboardView());
+
+    const label = 'Register what you already have';
+    final registration = find.descendant(
+      of: find.byType(AccountKickstartCard),
+      matching: find.widgetWithText(TextButton, label),
+    );
+    expect(find.text(label), findsOneWidget);
+    await tester.tap(registration);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BatchExpiryView), findsOneWidget);
+  });
 
   testWidgets('empty dashboard offers each create action once', (tester) async {
     await pump(tester, const Scaffold(body: DashboardView()));

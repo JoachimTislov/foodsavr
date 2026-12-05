@@ -17,6 +17,7 @@ class CollectionKickstartCard extends StatelessWidget {
 
   /// Fills the available width instead of stopping at the card's maximum.
   final bool fillWidth;
+  final bool offerRegistration;
 
   final ProductAddHelper productAdd;
   final CollectionCreateFlow createFlow;
@@ -28,6 +29,7 @@ class CollectionKickstartCard extends StatelessWidget {
     required this.productAdd,
     required this.createFlow,
     this.fillWidth = false,
+    this.offerRegistration = true,
   });
 
   @override
@@ -53,14 +55,15 @@ class CollectionKickstartCard extends StatelessWidget {
       ],
       secondaryActions: [
         if (!isShoppingList) ...[
-          TextButton(
-            onPressed: () async {
-              if (await productAdd.startExpiryFirstFlow(context) == true) {
-                await onChanged();
-              }
-            },
-            child: Text('batchExpiry.registerOwned'.tr()),
-          ),
+          if (offerRegistration)
+            TextButton(
+              onPressed: () async {
+                if (await productAdd.startExpiryFirstFlow(context) == true) {
+                  await onChanged();
+                }
+              },
+              child: Text('batchExpiry.registerOwned'.tr()),
+            ),
           TextButton.icon(
             onPressed: () => context.go('/dashboard/registry'),
             icon: const Icon(Icons.public_outlined),
