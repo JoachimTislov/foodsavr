@@ -10,6 +10,7 @@ import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/utils/app_theme.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
+
 import '../support/app_flows.dart';
 
 class _Auth extends Mock implements IAuthService {}
@@ -52,9 +53,8 @@ void main() {
                   ? AppTheme.lightTheme
                   : AppTheme.darkTheme,
               builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: TextScaler.noScaling),
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.noScaling),
                 child: child!,
               ),
               home: screen == 'scanner'

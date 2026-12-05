@@ -26,6 +26,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/in_memory_preferences_repository.dart';
 import '../../support/localized_app.dart';
+
 import 'package:foodsavr/utils/collection_create_flow.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/services/camera_capability.dart';

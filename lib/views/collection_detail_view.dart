@@ -272,9 +272,8 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('collection.deleteError'.tr())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('collection.deleteError'.tr())));
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
@@ -329,9 +328,8 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Runs [change] unless another change to [productId] is still pending.
@@ -1055,9 +1053,8 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                 children: [
                   Text(
                     'collection.purchaseHistory'.tr(),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   for (final entry in _purchaseHistory.take(10))
@@ -1160,9 +1157,9 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
       '${entry['quantity']}',
       source,
       if (purchasedAt != null)
-        DateFormat.yMMMd(
-          context.locale.toString(),
-        ).add_Hm().format(purchasedAt),
+        DateFormat.yMMMd(context.locale.toString())
+            .add_Hm()
+            .format(purchasedAt),
     ].join(' · ');
   }
 

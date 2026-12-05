@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/constants/changelog.dart';
 
 void main() {
-  List<String> read(String languageCode) => File(
-    Changelog.assetPathFor(languageCode),
-  ).readAsLinesSync().where((line) => line.isNotEmpty).toList();
+  List<String> read(String languageCode) =>
+      File(Changelog.assetPathFor(languageCode))
+          .readAsLinesSync()
+          .where((line) => line.isNotEmpty)
+          .toList();
 
   for (final languageCode in ['en', 'nb']) {
     test('the $languageCode changelog has dated sections, newest first', () {

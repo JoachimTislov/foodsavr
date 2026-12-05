@@ -85,9 +85,8 @@ void main() {
     collections = _MockCollectionService();
     history = PurchaseHistoryService(Logger(level: Level.off));
     preferences = _FakePreferences();
-    when(
-      () => collections.getCollection('shop-1'),
-    ).thenAnswer((_) async => shoppingList.copyWith(productIds: members));
+    when(() => collections.getCollection('shop-1'))
+        .thenAnswer((_) async => shoppingList.copyWith(productIds: members));
     when(() => collections.loadContents(any())).thenAnswer(
       (_) async => (
         shoppingList.copyWith(productIds: members),
@@ -100,12 +99,10 @@ void main() {
         type: CollectionType.inventory,
       ),
     ).thenAnswer((_) async => [inventory]);
-    when(
-      () => collections.removeProductFromCollection('shop-1', 'milk'),
-    ).thenAnswer((_) async => members = []);
-    when(
-      () => collections.addProductToCollection('inv-1', 'milk'),
-    ).thenAnswer((_) async {});
+    when(() => collections.removeProductFromCollection('shop-1', 'milk'))
+        .thenAnswer((_) async => members = []);
+    when(() => collections.addProductToCollection('inv-1', 'milk'))
+        .thenAnswer((_) async {});
 
     getIt
       ..registerSingleton<ProductService>(
@@ -180,9 +177,8 @@ void main() {
   });
 
   testWidgets('a failed removal records no purchase', (tester) async {
-    when(
-      () => collections.removeProductFromCollection('shop-1', 'milk'),
-    ).thenAnswer((_) async => throw StateError('rejected'));
+    when(() => collections.removeProductFromCollection('shop-1', 'milk'))
+        .thenAnswer((_) async => throw StateError('rejected'));
     await pumpList(tester);
 
     await tester.tap(find.byType(Checkbox));
@@ -194,9 +190,8 @@ void main() {
 
   testWidgets('quantity controls wait for the pending change', (tester) async {
     final removal = Completer<void>();
-    when(
-      () => collections.removeProductFromCollection('shop-1', 'milk'),
-    ).thenAnswer((_) => removal.future);
+    when(() => collections.removeProductFromCollection('shop-1', 'milk'))
+        .thenAnswer((_) => removal.future);
     await pumpList(tester);
 
     await tester.tap(find.byType(Checkbox));
@@ -227,9 +222,8 @@ void main() {
   });
 
   testWidgets('a failed move leaves the source membership', (tester) async {
-    when(
-      () => collections.addProductToCollection('inv-1', 'milk'),
-    ).thenAnswer((_) async => throw StateError('rejected'));
+    when(() => collections.addProductToCollection('inv-1', 'milk'))
+        .thenAnswer((_) async => throw StateError('rejected'));
     await pumpList(tester);
 
     await move(tester);
@@ -241,9 +235,8 @@ void main() {
   });
 
   testWidgets('a failed duplicate leaves no stray copy', (tester) async {
-    when(
-      () => collections.addProductToCollection('inv-1', any()),
-    ).thenAnswer((_) async => throw StateError('rejected'));
+    when(() => collections.addProductToCollection('inv-1', any()))
+        .thenAnswer((_) async => throw StateError('rejected'));
     await pumpList(tester);
 
     await tester.tap(find.byType(PopupMenuButton<String>).last);
@@ -262,11 +255,10 @@ void main() {
     await history.record(userId, [
       milk.copyWith(id: 'gone', name: 'Eggs', nonExpiringQuantity: 6),
     ], PurchaseSource.manual);
-    when(() => collections.addProductToCollection('shop-1', any())).thenAnswer((
-      invocation,
-    ) async {
-      members = [...members, invocation.positionalArguments[1] as String];
-    });
+    when(() => collections.addProductToCollection('shop-1', any()))
+        .thenAnswer((invocation) async {
+          members = [...members, invocation.positionalArguments[1] as String];
+        });
     await pumpList(tester);
 
     await tester.tap(find.text('Re-add'));
@@ -312,9 +304,8 @@ void main() {
   }
 
   testWidgets('a partial move is reported after adding first', (tester) async {
-    when(
-      () => collections.removeProductFromCollection('shop-1', 'milk'),
-    ).thenAnswer((_) async => throw StateError('rejected'));
+    when(() => collections.removeProductFromCollection('shop-1', 'milk'))
+        .thenAnswer((_) async => throw StateError('rejected'));
     await pumpList(tester);
 
     await move(tester);

@@ -59,15 +59,15 @@ void main() {
       );
       expect(dashboardPages.last.translationKey, 'dashboard.globalProducts');
       expect(
-        AppBreadcrumbs.resolveBreadcrumbs(
-          '/dashboard/my-products',
-        ).last.translationKey,
+        AppBreadcrumbs.resolveBreadcrumbs('/dashboard/my-products')
+            .last
+            .translationKey,
         'product.all_products',
       );
       expect(
-        AppBreadcrumbs.resolveBreadcrumbs(
-          '/dashboard/receipts',
-        ).last.translationKey,
+        AppBreadcrumbs.resolveBreadcrumbs('/dashboard/receipts')
+            .last
+            .translationKey,
         'receipt.listTitle',
       );
 

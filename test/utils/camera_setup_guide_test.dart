@@ -36,11 +36,9 @@ void main() {
 
   test('every step is translated in both languages', () {
     for (final language in ['en', 'nb']) {
-      final json =
-          jsonDecode(
-                File('assets/translations/$language.json').readAsStringSync(),
-              )
-              as Map<String, dynamic>;
+      final json = jsonDecode(
+        File('assets/translations/$language.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
       for (final hint in PwaPlatformHint.values) {
         for (final key in cameraSetupSteps(hint)) {
           Object? node = json;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../utils/app_theme.dart';
 
 /// A titled card of settings rows separated by dividers.

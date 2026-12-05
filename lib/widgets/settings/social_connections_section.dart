@@ -84,9 +84,8 @@ class _SocialConnectionsSectionState extends State<SocialConnectionsSection> {
     }
     if (!mounted || attemptId != _attemptId) return;
     if (message != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 

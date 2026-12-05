@@ -40,9 +40,9 @@ class ActivityTile extends StatelessWidget {
             ),
       ),
     };
-    final time = DateFormat.yMMMd(
-      context.locale.toString(),
-    ).add_Hm().format(entry.time);
+    final time = DateFormat.yMMMd(context.locale.toString())
+        .add_Hm()
+        .format(entry.time);
     return ListTile(
       leading: Icon(icon),
       title: Text(title),

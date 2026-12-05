@@ -36,13 +36,11 @@ void main() {
     when(() => firestore.collection('owners')).thenReturn(owners);
     when(() => owners.doc('user')).thenReturn(owner);
     when(() => owner.collection('rawEvents')).thenReturn(owners);
-    when(
-      () => owners.doc(any(that: startsWith('userCommand'))),
-    ).thenReturn(_MockDocumentReference());
+    when(() => owners.doc(any(that: startsWith('userCommand'))))
+        .thenReturn(_MockDocumentReference());
     for (final reference in [products, collections]) {
-      when(
-        () => reference.where('userId', isEqualTo: 'user'),
-      ).thenReturn(reference);
+      when(() => reference.where('userId', isEqualTo: 'user'))
+          .thenReturn(reference);
       when(reference.get).thenAnswer((_) async => snapshot);
     }
     final queried = <List<Object?>>[];

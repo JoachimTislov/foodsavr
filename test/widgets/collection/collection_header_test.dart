@@ -10,6 +10,7 @@ import 'package:foodsavr/widgets/collection/collection_kickstart_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_translation_loader.dart';
+
 import 'package:foodsavr/utils/collection_create_flow.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:mocktail/mocktail.dart';

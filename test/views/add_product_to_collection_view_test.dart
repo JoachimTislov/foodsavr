@@ -88,9 +88,8 @@ void main() {
     final auth = _MockAuthService();
     when(auth.getUserId).thenReturn(userId);
     collectionService = _MockCollectionService();
-    when(
-      () => collectionService.addProductsToCollection(any(), any()),
-    ).thenAnswer((_) async {});
+    when(() => collectionService.addProductsToCollection(any(), any()))
+        .thenAnswer((_) async {});
 
     getIt
       ..registerSingleton<ProductService>(productService)

@@ -96,9 +96,8 @@ void main() {
     when(() => auth.currentUser).thenReturn(null);
 
     final products = _Products();
-    when(
-      () => products.getExpired(any()),
-    ).thenAnswer((_) async => [_product('expired', -2)]);
+    when(() => products.getExpired(any()))
+        .thenAnswer((_) async => [_product('expired', -2)]);
     when(
       () => products.getExpiringSoon(
         _userId,
@@ -111,9 +110,8 @@ void main() {
       () =>
           collections.getCollectionsForUser(_userId, type: any(named: 'type')),
     ).thenAnswer((_) async => []);
-    when(
-      () => collections.getInventoriesByProductId(_userId, any()),
-    ).thenAnswer((_) async => []);
+    when(() => collections.getInventoriesByProductId(_userId, any()))
+        .thenAnswer((_) async => []);
 
     final oauth = _OAuth();
     when(oauth.getConnections).thenAnswer((_) async => []);
@@ -191,9 +189,8 @@ void main() {
                       ? AppTheme.lightTheme
                       : AppTheme.darkTheme,
                   builder: (context, child) => MediaQuery(
-                    data: MediaQuery.of(
-                      context,
-                    ).copyWith(textScaler: TextScaler.noScaling),
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: TextScaler.noScaling),
                     child: child!,
                   ),
                   home: home(screen),

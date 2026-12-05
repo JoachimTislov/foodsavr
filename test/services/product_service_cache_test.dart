@@ -146,9 +146,8 @@ void main() {
   setUp(() {
     mockProductValidator = _MockIValidatorProduct();
     mockShelfLifeService = _MockShelfLifeService();
-    when(
-      () => mockProductValidator.validate(any()),
-    ).thenReturn(const ValidationResult([]));
+    when(() => mockProductValidator.validate(any()))
+        .thenReturn(const ValidationResult([]));
   });
 
   ProductService makeService(IProductRepository repository) => ProductService(

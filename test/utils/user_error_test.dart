@@ -20,9 +20,8 @@ void main() {
     final stack = StackTrace.current;
 
     expect(errors.message(error, 'Could not save.', stack), 'Could not save.');
-    verify(
-      () => logger.w('Could not save.', error: error, stackTrace: stack),
-    ).called(1);
+    verify(() => logger.w('Could not save.', error: error, stackTrace: stack))
+        .called(1);
   });
 
   test('a validation error names its rule instead of the fallback', () {

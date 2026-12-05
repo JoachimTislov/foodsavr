@@ -53,9 +53,8 @@ void main() {
       providerInfo('google.com'),
       providerInfo('facebook.com'),
     ]);
-    when(
-      () => auth.linkFacebookProvider(),
-    ).thenAnswer((_) async => useUser(linked));
+    when(() => auth.linkFacebookProvider())
+        .thenAnswer((_) async => useUser(linked));
     var changes = 0;
     await pumpSection(tester, onChanged: () => changes++);
 
@@ -87,9 +86,8 @@ void main() {
   ]) {
     testWidgets('handles $code when connecting', (tester) async {
       useUser(signedInUser([providerInfo('password')]));
-      when(
-        () => auth.linkGoogleProvider(),
-      ).thenThrow(FirebaseAuthException(code: code));
+      when(() => auth.linkGoogleProvider())
+          .thenThrow(FirebaseAuthException(code: code));
       await pumpSection(tester);
 
       await tester.tap(find.text('Connect').first);
@@ -139,9 +137,8 @@ void main() {
     tester,
   ) async {
     useUser(signedInUser([providerInfo('password')]));
-    when(
-      () => auth.linkFacebookProvider(),
-    ).thenThrow(FirebaseAuthException(code: 'popup-timeout'));
+    when(() => auth.linkFacebookProvider())
+        .thenThrow(FirebaseAuthException(code: 'popup-timeout'));
     await pumpSection(tester);
 
     await tester.tap(find.text('Connect').last);

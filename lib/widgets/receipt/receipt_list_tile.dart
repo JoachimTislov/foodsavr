@@ -12,9 +12,8 @@ class ReceiptListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = DateFormat.yMMMd(
-      context.locale.toString(),
-    ).format(record.purchaseDate ?? record.occurredAt);
+    final date = DateFormat.yMMMd(context.locale.toString())
+        .format(record.purchaseDate ?? record.occurredAt);
     return ListTile(
       leading: const Icon(Icons.receipt_long_outlined),
       title: Text(record.store ?? 'receipt.unknownStore'.tr()),

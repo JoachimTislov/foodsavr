@@ -64,61 +64,54 @@ void main() {
       );
     });
 
-    test(
-      'all legal assets are finalized with LettMat branding and real contact email',
-      () async {
-        for (final env in const ['development', 'production']) {
-          for (final locale in const ['en', 'nb']) {
-            for (final doc in LegalDoc.values) {
-              final content = await LegalDocs.load(
-                doc,
-                locale,
-                environment: env,
-              );
-              expect(
-                content.trim(),
-                isNotEmpty,
-                reason: '$env/$locale/$doc should not be empty',
-              );
-              expect(
-                content,
-                contains(LegalDocs.contactEmail),
-                reason: '$env/$locale/$doc must include real contact email',
-              );
-              expect(
-                content,
-                contains('LettMat'),
-                reason: '$env/$locale/$doc must mention LettMat',
-              );
-              expect(
-                content,
-                isNot(contains('todo@gmail.com')),
-                reason: '$env/$locale/$doc must not contain placeholder email',
-              );
-              expect(
-                content,
-                isNot(contains('placeholder.invalid')),
-                reason: '$env/$locale/$doc must not contain placeholder domain',
-              );
-              expect(
-                content,
-                isNot(contains('Draft for human review')),
-                reason: '$env/$locale/$doc must not contain draft banner',
-              );
-              expect(
-                content,
-                isNot(contains('Utkast til manuell gjennomgang')),
-                reason: '$env/$locale/$doc must not contain draft banner',
-              );
-              expect(
-                content,
-                isNot(contains('TODO')),
-                reason: '$env/$locale/$doc must not contain TODO markers',
-              );
-            }
+    test('all legal assets are finalized with LettMat branding and real contact email', () async {
+      for (final env in const ['development', 'production']) {
+        for (final locale in const ['en', 'nb']) {
+          for (final doc in LegalDoc.values) {
+            final content = await LegalDocs.load(doc, locale, environment: env);
+            expect(
+              content.trim(),
+              isNotEmpty,
+              reason: '$env/$locale/$doc should not be empty',
+            );
+            expect(
+              content,
+              contains(LegalDocs.contactEmail),
+              reason: '$env/$locale/$doc must include real contact email',
+            );
+            expect(
+              content,
+              contains('LettMat'),
+              reason: '$env/$locale/$doc must mention LettMat',
+            );
+            expect(
+              content,
+              isNot(contains('todo@gmail.com')),
+              reason: '$env/$locale/$doc must not contain placeholder email',
+            );
+            expect(
+              content,
+              isNot(contains('placeholder.invalid')),
+              reason: '$env/$locale/$doc must not contain placeholder domain',
+            );
+            expect(
+              content,
+              isNot(contains('Draft for human review')),
+              reason: '$env/$locale/$doc must not contain draft banner',
+            );
+            expect(
+              content,
+              isNot(contains('Utkast til manuell gjennomgang')),
+              reason: '$env/$locale/$doc must not contain draft banner',
+            );
+            expect(
+              content,
+              isNot(contains('TODO')),
+              reason: '$env/$locale/$doc must not contain TODO markers',
+            );
           }
         }
-      },
-    );
+      }
+    });
   });
 }

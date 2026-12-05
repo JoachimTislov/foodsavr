@@ -157,10 +157,8 @@ abstract class Product with _$Product {
       _$ProductFromJson(json);
 
   int? get observedShelfLifeDays => ObservedShelfLife.median(
-    _recentObservations({
-      ..._observations(expiries),
-      ...shelfLifeHistory,
-    }).values,
+    _recentObservations({..._observations(expiries), ...shelfLifeHistory})
+        .values,
   );
 
   static Map<String, int> _observations(Iterable<ExpiryEntry> entries) {

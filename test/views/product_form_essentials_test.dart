@@ -88,14 +88,12 @@ void main() {
         userId: userId,
       ),
     );
-    when(
-      () => collectionService.addProductToCollection(any(), any()),
-    ).thenAnswer((_) async {});
+    when(() => collectionService.addProductToCollection(any(), any()))
+        .thenAnswer((_) async {});
 
     final preferences = _MockPreferencesController();
-    when(
-      () => preferences.resolveDefaultInventoryId(),
-    ).thenAnswer((_) async => null);
+    when(() => preferences.resolveDefaultInventoryId())
+        .thenAnswer((_) async => null);
     when(() => preferences.expiringSoonDays).thenReturn(6);
 
     getIt
@@ -179,9 +177,8 @@ void main() {
       expect(created.barcode, '7090000000011');
       expect(created.mappedFromProductId, template.id);
       expect(created.expiries, hasLength(1));
-      verify(
-        () => collectionService.addProductToCollection('inv', created.id),
-      ).called(1);
+      verify(() => collectionService.addProductToCollection('inv', created.id))
+          .called(1);
     },
   );
 
@@ -199,9 +196,8 @@ void main() {
     final created = repository.added.last;
     expect(created.name, 'Whole Milk');
     expect(created.barcode, '7090000000011');
-    verify(
-      () => collectionService.addProductToCollection('inv', created.id),
-    ).called(1);
+    verify(() => collectionService.addProductToCollection('inv', created.id))
+        .called(1);
     expect(find.text('Essentials'), findsNothing);
   });
 
