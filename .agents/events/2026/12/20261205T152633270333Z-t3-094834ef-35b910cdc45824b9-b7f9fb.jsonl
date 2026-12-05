@@ -1,0 +1,1 @@
+{"event": "Integrated #351 and #682 into #708 and verified regressions for missed camera frames and reused retailer-specific barcodes", "issues": ["#678", "#351", "#682"], "prs": ["#708"], "session_id": "t3:094834ef-35b910cdc45824b9", "stream": "ledger", "timestamp": "2026-12-05T15:26:33+00:00"}

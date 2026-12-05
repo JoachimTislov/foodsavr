@@ -139,6 +139,48 @@ void main() {
     },
   );
 
+  test('asks which receipt to match when two stores reuse a code', () async {
+    final harness = AddProductHarness();
+    await harness.register();
+    const code = '2098765432101';
+    const first = Product(
+      id: 'apples',
+      name: 'Loose apples',
+      description: '',
+      userId: 'user',
+      barcode: code,
+      receiptChain: 'Store A',
+      receiptLineName: 'APL',
+      nonExpiringQuantity: 1,
+    );
+    final second = first.copyWith(
+      id: 'pears',
+      name: 'Loose pears',
+      receiptChain: 'Store B',
+      receiptLineName: 'PR',
+    );
+    harness.repository.products.addAll([first, second]);
+    final controller = BatchExpiryController(
+      products: getIt(),
+      collections: getIt(),
+      preferences: getIt(),
+      auth: getIt(),
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+
+    await controller.handleScan(code, 'en');
+
+    expect(controller.selected, isNull);
+    expect(controller.receiptCandidates, unorderedEquals([first, second]));
+    expect(harness.openFoodFacts.lookups, isEmpty);
+    controller.chooseReceiptLine(second, controller.draftBarcode!);
+    controller.setDate(DateTime(2027, 1, 1));
+    await controller.save();
+
+    expect(harness.repository.updated.single.id, second.id);
+  });
+
   test(
     'matches a store code once without external lookup and remembers its chain',
     () async {
