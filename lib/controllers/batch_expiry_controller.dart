@@ -284,8 +284,8 @@ class BatchExpiryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Applies what the barcode scanner returned: an owned product is selected,
-  /// an unknown barcode starts a new product named from Open Food Facts.
+  /// Matches an exact open receipt line first. Otherwise an owned product or
+  /// new draft is shown alongside any suggested receipt lines.
   ///
   /// A [Gs1Code] is looked up by [Gs1Code.barcode]. Its [Gs1Code.bestExpiry],
   /// when the code carries one, is filled in as a confirmed date. A plain
@@ -339,23 +339,24 @@ class BatchExpiryController extends ChangeNotifier {
     String? name,
     List<String> tags = const [],
   }) async {
+    final normalized = ProductService.normalizeBarcode(barcode);
+    final open = owned.where((p) => p.openReceiptUnits > 0);
+    final exact = open
+        .where(
+          (p) =>
+              p.barcode != null &&
+              ProductService.normalizeBarcode(p.barcode!) == normalized,
+        )
+        .firstOrNull;
+    if (exact != null) return chooseReceiptLine(exact, normalized);
+
     final userId = _auth.getUserId();
     final existing = userId == null
         ? null
         : await _products.findOwnedByBarcode(userId, barcode);
-    final normalized = ProductService.normalizeBarcode(barcode);
-    final open = owned
-        .where(
-          (p) =>
-              p.openReceiptUnits > 0 &&
-              (p.barcode == null || p.barcode == normalized),
-        )
-        .toList();
-    final exact = open.where((p) => p.barcode == normalized).firstOrNull;
-    if (exact != null) return chooseReceiptLine(exact, normalized);
-    if (existing != null) return select(existing);
-    var resolved = name;
-    if (resolved == null) {
+    final storeCode = ProductService.isStoreBarcode(normalized);
+    var resolved = storeCode ? null : existing?.name ?? name;
+    if (!storeCode && resolved == null && existing == null) {
       final lookup = await _products.lookupByBarcode(
         userId: userId,
         barcode: barcode,
@@ -366,11 +367,16 @@ class BatchExpiryController extends ChangeNotifier {
         tags = lookup.candidates.first.tags;
       }
     }
-    startNew(
-      resolved ?? '',
-      barcode: ProductService.normalizeBarcode(barcode),
-      tags: tags,
-    );
+    if (existing != null) {
+      select(existing);
+      draftBarcode = normalized;
+    } else {
+      startNew(
+        resolved ?? '',
+        barcode: normalized,
+        tags: storeCode ? [] : tags,
+      );
+    }
     final matcher = FuzzyMatcher(minConfidence: 0);
     final query = LineItem(
       id: barcode,
@@ -380,8 +386,9 @@ class BatchExpiryController extends ChangeNotifier {
     double score(Product p) => matcher.match(query, [
       CatalogProduct(id: p.id, name: p.receiptLineName!),
     ]).confidence;
-    open.sort((a, b) => score(b).compareTo(score(a)));
-    receiptCandidates = open.take(3).toList();
+    final suggestions = open.where((p) => p.barcode == null).toList()
+      ..sort((a, b) => score(b).compareTo(score(a)));
+    receiptCandidates = suggestions.take(3).toList();
   }
 
   /// Saves the expiry on the selected or new product and resets the form. A

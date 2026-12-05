@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/batch_expiry_controller.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/services/open_food_facts_client.dart';
 import 'package:foodsavr/services/receipt_barcode_mapping.dart';
 import 'package:foodsavr/service_locator.dart';
 
@@ -8,6 +9,102 @@ import '../support/add_product_harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'uses normalized barcode across chains before name suggestions',
+    () async {
+      final harness = AddProductHarness();
+      await harness.register();
+      const line = Product(
+        id: 'line',
+        name: 'Receipt milk',
+        description: '',
+        userId: 'user',
+        barcode: '036000291452',
+        receiptChain: 'Store B',
+        receiptLineName: 'Milk',
+        nonExpiringQuantity: 1,
+      );
+      harness.repository.products.addAll([
+        line.copyWith(
+          id: 'closed',
+          receiptChain: 'Store A',
+          receiptMatched: true,
+        ),
+        line.copyWith(id: 'suggestion', barcode: null),
+        line,
+      ]);
+      final controller = BatchExpiryController(
+        products: getIt(),
+        collections: getIt(),
+        preferences: getIt(),
+        auth: getIt(),
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      await controller.handleScan('0036000291452', 'en');
+
+      expect(controller.selected, line);
+      expect(controller.receiptBarcode, '0036000291452');
+      expect(controller.receiptCandidates, isEmpty);
+      expect(harness.openFoodFacts.lookups, isEmpty);
+    },
+  );
+
+  test(
+    'an owned barcode still offers the three closest receipt lines',
+    () async {
+      final harness = AddProductHarness();
+      await harness.register();
+      const product = Product(
+        id: 'known',
+        name: 'Milk',
+        description: '',
+        userId: 'user',
+        barcode: '7038010000065',
+      );
+      final lines = [
+        for (final name in ['Coffee', 'Bread', 'Apple', 'Milk'])
+          Product(
+            id: name,
+            name: name,
+            description: '',
+            userId: 'user',
+            receiptChain: 'Store A',
+            receiptLineName: name,
+            nonExpiringQuantity: 1,
+          ),
+      ];
+      harness.repository.products.addAll([product, ...lines]);
+      final controller = BatchExpiryController(
+        products: getIt(),
+        collections: getIt(),
+        preferences: getIt(),
+        auth: getIt(),
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      await controller.handleScan(']Q3010703801000006517271231', 'en');
+
+      expect(controller.selected, product);
+      expect(controller.receiptCandidates, hasLength(3));
+      expect(controller.receiptCandidates.first, lines.last);
+      expect(harness.openFoodFacts.lookups, isEmpty);
+      controller.chooseReceiptLine(lines.last, controller.draftBarcode!);
+      expect(controller.date, DateTime(2027, 12, 31));
+      await controller.save();
+
+      expect(harness.repository.updated.single.id, lines.last.id);
+      expect(harness.repository.updated.single.openReceiptUnits, 0);
+      await controller.handleScan(product.barcode!, 'en');
+      expect(
+        controller.receiptCandidates.map((line) => line.id),
+        isNot(contains('Milk')),
+      );
+    },
+  );
 
   test(
     'keeps a scanned GS1 date when choosing a suggested receipt line',
@@ -64,15 +161,22 @@ void main() {
         auth: getIt(),
       );
       await controller.load();
+      addTearDown(controller.dispose);
       const code = '2098765432101';
       await controller.handleScan(code, 'en');
       expect(controller.receiptCandidates, [line]);
       expect(harness.openFoodFacts.lookups, isEmpty);
       expect(harness.openFoodFacts.searches, isEmpty);
+      await controller.handleScan(
+        const OffProductData(barcode: code, name: 'Catalog name'),
+        'en',
+      );
+      expect(controller.draftName, isEmpty);
       controller.chooseReceiptLine(line, code);
       controller.setQuantity(1);
       controller.setDate(DateTime(2027, 1, 1));
       await controller.save();
+      expect(harness.repository.updated.single.name, 'Loose apples');
       expect(harness.repository.updated.single.openReceiptUnits, 2);
       await controller.handleScan(code, 'en');
       expect(controller.quantity, 2);
@@ -82,6 +186,9 @@ void main() {
       expect(matched.expiries.map((e) => e.quantity), [1, 2]);
       expect(matched.receiptMatched, true);
       expect(matched.quantity, 3);
+      expect(matched.name, 'Loose apples');
+      expect(harness.openFoodFacts.lookups, isEmpty);
+      expect(harness.openFoodFacts.searches, isEmpty);
       expect(harness.repository.added, isEmpty);
       final resumed = BatchExpiryController(
         products: getIt(),

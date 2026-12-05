@@ -1,0 +1,1 @@
+{"commits": [], "harness": "codex", "issues": ["#682"], "provider": "openai", "prs": [], "session_id": "codex:01a246c3-959c-7bd3-806a-67d4b016fca2", "sources": [], "started_at": "2026-12-05T15:13:30+00:00", "status": "active", "stream": "sessions", "summary": "Implement receipt barcode matching lane"}
