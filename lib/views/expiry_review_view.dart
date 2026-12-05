@@ -37,6 +37,7 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
       );
       _products[updated.id] = updated;
     } catch (_) {
+      await _refresh(batch.product);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -44,6 +45,24 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Drops or updates a product that changed elsewhere, so the queue moves on.
+  Future<void> _refresh(Product stale) async {
+    try {
+      final current = await widget.service.getProducts(
+        stale.userId,
+        forceRefresh: true,
+      );
+      final fresh = current.where((p) => p.id == stale.id).firstOrNull;
+      if (fresh == null) {
+        _products.remove(stale.id);
+      } else {
+        _products[stale.id] = fresh;
+      }
+    } catch (_) {
+      // Keep the queued batch so the write can be retried.
     }
   }
 
