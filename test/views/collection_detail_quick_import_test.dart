@@ -13,10 +13,13 @@ import 'package:foodsavr/services/purchase_history_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
+import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../helpers/test_translation_loader.dart';
 import '../support/fake_product_repository.dart';
@@ -79,6 +82,8 @@ void main() {
   setUp(() async {
     await getIt.reset();
     SharedPreferences.setMockInitialValues({});
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     repository = FakeProductRepository();
     final shelfLife = _MockShelfLifeService();
     when(() => shelfLife.estimateExpiration(any())).thenReturn(null);
@@ -182,7 +187,7 @@ void main() {
     },
   );
 
-  testWidgets('inventory detail view does not show shopping Quick import', (
+  testWidgets('empty inventory opens registration for that inventory', (
     tester,
   ) async {
     when(
@@ -194,10 +199,17 @@ void main() {
 
     await pumpDetail(tester, inventory);
 
-    expect(
-      find.widgetWithText(TextButton, 'Register what you already have'),
-      findsOneWidget,
+    final register = find.widgetWithText(
+      TextButton,
+      'Register what you already have',
     );
+    expect(register, findsOneWidget);
     expect(find.text('Quick import'), findsNothing);
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<BatchExpiryView>(find.byType(BatchExpiryView)).collectionId,
+      inventory.id,
+    );
   });
 }

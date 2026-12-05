@@ -27,6 +27,7 @@ class DashboardCollectionsSection extends StatelessWidget {
   final CollectionCreateFlow createFlow;
   final ProductAddHelper productAdd;
   final QuickImportShopping quickImport;
+  final bool offerRegistration;
 
   const DashboardCollectionsSection({
     super.key,
@@ -37,6 +38,7 @@ class DashboardCollectionsSection extends StatelessWidget {
     required this.collections,
     required this.productCounts,
     required this.onChanged,
+    this.offerRegistration = true,
   });
 
   Future<void> _create(BuildContext context) async {
@@ -88,6 +90,7 @@ class DashboardCollectionsSection extends StatelessWidget {
             productAdd: productAdd,
             createFlow: createFlow,
             fillWidth: true,
+            offerRegistration: offerRegistration,
           )
         else
           for (final collection in collections)

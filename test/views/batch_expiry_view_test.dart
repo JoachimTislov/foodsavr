@@ -1,10 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../support/add_product_harness.dart';
 import '../support/localized_app.dart';
+
+class _ExpiryCapture extends Mock implements ProductAddHelper {
+  _ExpiryCapture({required this.available});
+
+  final bool available;
+  final scannedDate = DateTime(2027, 2, 3);
+
+  @override
+  Future<bool> canScanExpiry() async => available;
+
+  @override
+  Future<DateTime?> scanExpiry(BuildContext context) async => scannedDate;
+}
 
 void main() {
   late AddProductHarness harness;
@@ -19,6 +35,40 @@ void main() {
       const Product(id: 'p1', name: 'Milk', description: '', userId: 'user'),
     );
   });
+
+  tearDown(() => getIt.reset());
+
+  for (final cameraAvailable in [true, false]) {
+    testWidgets('batch expiry camera available = $cameraAvailable', (
+      tester,
+    ) async {
+      final capture = _ExpiryCapture(available: cameraAvailable);
+      await getIt.unregister<ProductAddHelper>();
+      getIt.registerSingleton<ProductAddHelper>(capture);
+      harness.useTallWindow(tester);
+      await pumpLocalized(tester, const BatchExpiryView());
+      await tester.enterText(find.byType(TextField), 'mil');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Milk'));
+      await tester.pumpAndSettle();
+
+      final scan = find.text('Scan Expiry');
+      expect(scan, cameraAvailable ? findsOneWidget : findsNothing);
+      expect(find.text('Set expiry date'), findsOneWidget);
+      if (cameraAvailable) {
+        await tester.tap(scan);
+        await tester.pumpAndSettle();
+        expect(find.text('Feb 3, 2027'), findsOneWidget);
+
+        await tester.tap(find.text('Save and add next'));
+        await tester.pumpAndSettle();
+        expect(
+          harness.repository.updated.single.expiries.single.expirationDate,
+          capture.scannedDate,
+        );
+      }
+    }, variant: desktop);
+  }
 
   testWidgets('an existing product gets an expiry and is listed', (
     tester,
