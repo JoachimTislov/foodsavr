@@ -645,6 +645,8 @@ class ProductService {
       final take = (
         expirationDate: original.expirationDate,
         quantity: original.quantity,
+        estimated: original.estimated,
+        registeredAt: original.registeredAt,
       );
       product = product!.returnStock(take);
       commands.add(
@@ -697,6 +699,8 @@ class ProductService {
     productId: product.id,
     quantity: take.quantity,
     expirationDate: take.expirationDate,
+    estimated: take.estimated,
+    registeredAt: take.registeredAt,
     occurredAt: occurredAt,
     productName: product.name,
     barcode: product.barcode,

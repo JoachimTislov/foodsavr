@@ -7,6 +7,18 @@ abstract final class ObservedShelfLife {
   /// Observations kept per product; older ones are dropped first.
   static const maxSamples = 10;
 
+  /// Adds calendar days in the time zone of [registeredAt].
+  static DateTime expiryDate(DateTime registeredAt, int days) {
+    final date = DateTime.utc(
+      registeredAt.year,
+      registeredAt.month,
+      registeredAt.day + days,
+    );
+    return registeredAt.isUtc
+        ? date
+        : DateTime(date.year, date.month, date.day);
+  }
+
   /// Whole days from [registeredAt] to [expiresAt], or null when the date
   /// had already passed (a unit registered after its expiry says nothing
   /// about the product's shelf life).

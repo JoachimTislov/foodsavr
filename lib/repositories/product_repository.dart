@@ -67,6 +67,7 @@ class ProductRepository implements IProductRepository {
       batch.update(_firestore.collection(_collectionName).doc(product.id), {
         'expiries': [for (final entry in product.expiries) entry.toJson()],
         'nonExpiringQuantity': product.nonExpiringQuantity,
+        'shelfLifeHistory': product.shelfLifeHistory,
       });
       final inbox = _firestore
           .collection('owners')
@@ -87,6 +88,8 @@ class ProductRepository implements IProductRepository {
             'productId': command.productId,
             'quantity': command.quantity,
             'expirationDate': command.expirationDate?.toUtc().toIso8601String(),
+            if (command.estimated) 'estimated': true,
+            'registeredAt': ?command.registeredAt?.toUtc().toIso8601String(),
             'productName': command.productName,
             'barcode': command.barcode,
             'category': command.category,

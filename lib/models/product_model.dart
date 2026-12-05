@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:foodsavr_core/foodsavr_core.dart';
 
 import '../constants/preferences_config.dart';
 import '../constants/product_categories.dart';
@@ -136,6 +137,7 @@ abstract class Product with _$Product {
     @Default([])
     List<ExpiryEntry> expiries, // Quantities and their expiration dates
     @Default(0) int nonExpiringQuantity,
+    @Default({}) Map<String, int> shelfLifeHistory,
     @JsonKey(fromJson: ProductCategory.normalize) String? category,
     String? imageUrl,
     String? barcode,
@@ -153,6 +155,43 @@ abstract class Product with _$Product {
 
   factory Product.fromJson(Map<String, Object?> json) =>
       _$ProductFromJson(json);
+
+  int? get observedShelfLifeDays => ObservedShelfLife.median(
+    {...shelfLifeHistory, ..._observations(expiries)}.values,
+  );
+
+  static Map<String, int> _observations(Iterable<ExpiryEntry> entries) {
+    final observations = <String, int>{};
+    for (final entry in entries) {
+      final registered = entry.registeredAt;
+      if (entry.estimated || registered == null) continue;
+      final expiry = entry.expirationDate;
+      final days = ObservedShelfLife.sample(
+        registeredAt: registered,
+        expiresAt: expiry,
+      );
+      if (days != null) {
+        observations['${registered.toIso8601String()}/${expiry.toIso8601String()}'] =
+            days;
+      }
+    }
+    return observations;
+  }
+
+  Map<String, int> _archiveDepletedExpiries(List<int> left) {
+    final history = {
+      ...shelfLifeHistory,
+      ..._observations([
+        for (final (index, entry) in expiries.indexed)
+          if (left[index] == 0) entry,
+      ]),
+    };
+    final newestFirst = history.keys.toList()..sort((a, b) => b.compareTo(a));
+    return {
+      for (final key in newestFirst.take(ObservedShelfLife.maxSamples))
+        key: history[key]!,
+    };
+  }
 
   // Helper method to get total quantity
   int get quantity =>
@@ -181,6 +220,7 @@ abstract class Product with _$Product {
     }
     return copyWith(
       nonExpiringQuantity: nonExpiringQuantity - undated,
+      shelfLifeHistory: _archiveDepletedExpiries(left),
       expiries: [
         for (final (index, entry) in expiries.indexed)
           if (left[index] > 0) entry.copyWith(quantity: left[index]),
@@ -207,13 +247,23 @@ abstract class Product with _$Product {
       takes.add((
         expirationDate: expiries[index].expirationDate,
         quantity: taken,
+        estimated: expiries[index].estimated,
+        registeredAt: expiries[index].registeredAt,
       ));
     }
     final undated = math.min(remaining, nonExpiringQuantity);
-    if (undated > 0) takes.add((expirationDate: null, quantity: undated));
+    if (undated > 0) {
+      takes.add((
+        expirationDate: null,
+        quantity: undated,
+        estimated: false,
+        registeredAt: null,
+      ));
+    }
     return (
       product: copyWith(
         nonExpiringQuantity: nonExpiringQuantity - undated,
+        shelfLifeHistory: _archiveDepletedExpiries(left),
         expiries: [
           for (final (index, entry) in expiries.indexed)
             if (left[index] > 0) entry.copyWith(quantity: left[index]),
@@ -228,7 +278,12 @@ abstract class Product with _$Product {
     final date = take.expirationDate;
     return date == null
         ? adjustQuantity(take.quantity)
-        : withExpiry(date, quantity: take.quantity);
+        : withExpiry(
+            date,
+            quantity: take.quantity,
+            estimated: take.estimated,
+            registeredAt: take.registeredAt,
+          );
   }
 
   /// A copy with [quantity] more expiring on [date]. It joins the entry of the
@@ -373,6 +428,15 @@ abstract class Product with _$Product {
         },
       },
       'nonExpiringQuantity': {'integerValue': nonExpiringQuantity.toString()},
+      if (shelfLifeHistory.isNotEmpty)
+        'shelfLifeHistory': {
+          'mapValue': {
+            'fields': {
+              for (final sample in shelfLifeHistory.entries)
+                sample.key: {'integerValue': sample.value.toString()},
+            },
+          },
+        },
       'category': {'stringValue': category ?? ''},
       'imageUrl': {'stringValue': imageUrl ?? ''},
       'barcode': {'stringValue': barcode ?? ''},
