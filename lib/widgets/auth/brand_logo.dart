@@ -24,8 +24,10 @@ class BrandLogo extends StatelessWidget {
         const SizedBox(width: 12),
         Text(
           'auth.brand'.tr(),
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+          ),
         ),
       ],
     );

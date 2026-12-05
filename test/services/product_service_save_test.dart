@@ -55,8 +55,9 @@ void main() {
       'not-found result carries the scanned barcode and writes nothing',
       () async {
         final repository = FakeProductRepository();
-        final result = await _service(repository)
-            .addOrIncrementByBarcode(userId: 'user-1', barcode: '999001');
+        final result = await _service(
+          repository,
+        ).addOrIncrementByBarcode(userId: 'user-1', barcode: '999001');
 
         expect(result.notFound, isTrue);
         expect(result.product.barcode, '0000000999001');
@@ -102,8 +103,9 @@ void main() {
       () async {
         final repository = FakeProductRepository();
 
-        final saved = await _service(repository)
-            .createProduct(scannedDraft, withPersonalTemplate: true);
+        final saved = await _service(
+          repository,
+        ).createProduct(scannedDraft, withPersonalTemplate: true);
 
         expect(repository.added, hasLength(2));
         final personal = repository.added.first;
@@ -133,8 +135,9 @@ void main() {
     test('increment keeps registryType and mappedFromProductId', () async {
       final repository = FakeProductRepository([known]);
 
-      await _service(repository)
-          .addOrIncrementByBarcode(userId: 'user-1', barcode: '1234567');
+      await _service(
+        repository,
+      ).addOrIncrementByBarcode(userId: 'user-1', barcode: '1234567');
 
       final updated = repository.updated.single;
       expect(updated.nonExpiringQuantity, 2);

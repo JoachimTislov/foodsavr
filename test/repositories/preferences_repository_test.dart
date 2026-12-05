@@ -45,8 +45,9 @@ void main() {
     prefs = await createPrefs();
     firestore = _MockFirestore();
     docRef = _MockDocRef();
-    when(() => firestore.doc('users/user-1/settings/preferences'))
-        .thenReturn(docRef);
+    when(
+      () => firestore.doc('users/user-1/settings/preferences'),
+    ).thenReturn(docRef);
     repository = PreferencesRepository(
       firestore,
       prefs,
@@ -109,8 +110,9 @@ void main() {
     );
 
     test('load fills defaults for keys missing from the document', () async {
-      when(() => docRef.get())
-          .thenAnswer((_) async => snapshot({'defaultInventoryId': 'inv-1'}));
+      when(
+        () => docRef.get(),
+      ).thenAnswer((_) async => snapshot({'defaultInventoryId': 'inv-1'}));
 
       final loaded = await repository.load('user-1');
 
@@ -126,9 +128,9 @@ void main() {
 
       expect(repository.getCached('user-1'), updated);
       final options =
-          verify(() => docRef.set(updated.toJson(), captureAny()))
-                  .captured
-                  .single
+          verify(
+                () => docRef.set(updated.toJson(), captureAny()),
+              ).captured.single
               as SetOptions;
       expect(options.merge, isTrue);
     });
@@ -169,8 +171,9 @@ void main() {
         repository.save('user-1', local),
         throwsA(isA<FirebaseException>()),
       );
-      when(() => docRef.get())
-          .thenAnswer((_) async => snapshot({'expiringSoonDays': 9}));
+      when(
+        () => docRef.get(),
+      ).thenAnswer((_) async => snapshot({'expiringSoonDays': 9}));
 
       expect(await repository.load('user-1'), local);
       expect(repository.getCached('user-1'), local);
@@ -184,8 +187,9 @@ void main() {
       });
       await expectLater(repository.save('user-1', local), throwsException);
       fail = false;
-      when(() => docRef.get())
-          .thenAnswer((_) async => snapshot({'expiringSoonDays': 9}));
+      when(
+        () => docRef.get(),
+      ).thenAnswer((_) async => snapshot({'expiringSoonDays': 9}));
 
       expect(await repository.load('user-1'), local);
       await Future<void>.delayed(Duration.zero);
@@ -197,37 +201,46 @@ void main() {
       verify(() => docRef.set(local.toJson(), any())).called(2);
     });
 
-    test('loading another account preserves a pending preference change', () async {
-      final user2DocRef = _MockDocRef();
-      when(() => firestore.doc('users/user-2/settings/preferences'))
-          .thenReturn(user2DocRef);
-      when(() => docRef.set(any(), any())).thenThrow(Exception('offline'));
-      const user1Local = UserPreferences(expiringSoonDays: 4);
-      await expectLater(repository.save('user-1', user1Local), throwsException);
+    test(
+      'loading another account preserves a pending preference change',
+      () async {
+        final user2DocRef = _MockDocRef();
+        when(
+          () => firestore.doc('users/user-2/settings/preferences'),
+        ).thenReturn(user2DocRef);
+        when(() => docRef.set(any(), any())).thenThrow(Exception('offline'));
+        const user1Local = UserPreferences(expiringSoonDays: 4);
+        await expectLater(
+          repository.save('user-1', user1Local),
+          throwsException,
+        );
 
-      when(() => user2DocRef.get())
-          .thenAnswer((_) async => snapshot({'expiringSoonDays': 8}));
-      expect(
-        await repository.load('user-2'),
-        const UserPreferences(expiringSoonDays: 8),
-      );
+        when(
+          () => user2DocRef.get(),
+        ).thenAnswer((_) async => snapshot({'expiringSoonDays': 8}));
+        expect(
+          await repository.load('user-2'),
+          const UserPreferences(expiringSoonDays: 8),
+        );
 
-      // A's pending marker must survive B's successful cache refresh and cause
-      // a new repository instance to retry A instead of reading stale data.
-      when(() => docRef.get())
-          .thenAnswer((_) async => snapshot({'expiringSoonDays': 9}));
-      final restarted = PreferencesRepository(
-        firestore,
-        await createPrefs(),
-        Logger(level: Level.off),
-      );
-      expect(await restarted.load('user-1'), user1Local);
-      expect(restarted.getCached('user-1'), user1Local);
-      expect(
-        restarted.getCached('user-2'),
-        const UserPreferences(expiringSoonDays: 8),
-      );
-    });
+        // A's pending marker must survive B's successful cache refresh and cause
+        // a new repository instance to retry A instead of reading stale data.
+        when(
+          () => docRef.get(),
+        ).thenAnswer((_) async => snapshot({'expiringSoonDays': 9}));
+        final restarted = PreferencesRepository(
+          firestore,
+          await createPrefs(),
+          Logger(level: Level.off),
+        );
+        expect(await restarted.load('user-1'), user1Local);
+        expect(restarted.getCached('user-1'), user1Local);
+        expect(
+          restarted.getCached('user-2'),
+          const UserPreferences(expiringSoonDays: 8),
+        );
+      },
+    );
 
     test('the cache never leaks preferences to another account', () async {
       when(() => docRef.set(any(), any())).thenAnswer((_) async {});

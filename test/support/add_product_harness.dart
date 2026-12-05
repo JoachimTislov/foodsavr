@@ -57,15 +57,17 @@ class AddProductHarness {
         userId: 'user',
       ),
     );
-    when(() => collections.addProductToCollection(any(), any()))
-        .thenAnswer((_) async {});
+    when(
+      () => collections.addProductToCollection(any(), any()),
+    ).thenAnswer((_) async {});
     when(
       () => collections.getCollectionsForUser('user', type: any(named: 'type')),
     ).thenAnswer((_) async => []);
     final preferences = _Preferences();
     when(preferences.resolveDefaultInventoryId).thenAnswer((_) async => null);
-    when(() => preferences.resolveDefaultInventoryId(userId: 'user'))
-        .thenAnswer((_) async => null);
+    when(
+      () => preferences.resolveDefaultInventoryId(userId: 'user'),
+    ).thenAnswer((_) async => null);
     when(() => preferences.expiringSoonDays).thenReturn(6);
     final scanner = _ExpiryScanner();
     when(scanner.close).thenAnswer((_) async {});

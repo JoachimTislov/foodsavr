@@ -54,8 +54,9 @@ class _ReceiptDetailsSheetState extends State<ReceiptDetailsSheet> {
     final theme = Theme.of(context);
     final record = widget.record;
     final locale = context.locale.toString();
-    final date = DateFormat.yMMMMd(locale)
-        .format(record.purchaseDate ?? record.occurredAt);
+    final date = DateFormat.yMMMMd(
+      locale,
+    ).format(record.purchaseDate ?? record.occurredAt);
     final count = 'receipt.items'.tr(
       namedArgs: {'count': '${record.itemCount}'},
     );

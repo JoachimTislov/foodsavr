@@ -265,9 +265,9 @@ void _registerDeletionTests() {
         id: 'foreign-$owner',
         name: 'Other owner',
         productIds: [member.id],
-        userId: FirebaseAuth.instanceFor(app: foreignFirestore.app)
-            .currentUser!
-            .uid,
+        userId: FirebaseAuth.instanceFor(
+          app: foreignFirestore.app,
+        ).currentUser!.uid,
       );
       // The foreign owner seeds a legacy reference outside client validation.
       await foreignFirestore
@@ -540,8 +540,9 @@ void _registerDeletionTests() {
             .addProducts(fresh.id, [kept.id])
             .timeout(const Duration(seconds: 5));
         expect(
-          (await collectionRef.get(const GetOptions(source: Source.cache)))
-              .data()!['productIds'],
+          (await collectionRef.get(
+            const GetOptions(source: Source.cache),
+          )).data()!['productIds'],
           [kept.id],
         );
         // Another device deletes the collection, so the server rejects the add.
@@ -641,12 +642,15 @@ void _registerDeletionTests() {
             deletion = products.deleteProduct(member.id).then((_) {
               acknowledged = true;
             });
-            await Future.any([localRemoval.then<void>((_) {}), deletion])
-                .timeout(const Duration(seconds: 10));
+            await Future.any([
+              localRemoval.then<void>((_) {}),
+              deletion,
+            ]).timeout(const Duration(seconds: 10));
             expect(acknowledged, isFalse);
             expect(
-              (await productRef.get(const GetOptions(source: Source.cache)))
-                  .exists,
+              (await productRef.get(
+                const GetOptions(source: Source.cache),
+              )).exists,
               isFalse,
             );
             expect(

@@ -89,12 +89,15 @@ void main() {
     collections = _Collections();
     products = _Products();
     saved = [];
-    when(() => collections.getCollectionsForUser(_userId))
-        .thenAnswer((_) async => [_fridge, _weekend, _empty]);
-    when(() => products.getProducts(_userId, forceRefresh: true))
-        .thenAnswer((_) async => [_milk, _cheese, _bread]);
-    when(() => products.getPersonalProducts(_userId))
-        .thenAnswer((_) async => [_template]);
+    when(
+      () => collections.getCollectionsForUser(_userId),
+    ).thenAnswer((_) async => [_fridge, _weekend, _empty]);
+    when(
+      () => products.getProducts(_userId, forceRefresh: true),
+    ).thenAnswer((_) async => [_milk, _cheese, _bread]);
+    when(
+      () => products.getPersonalProducts(_userId),
+    ).thenAnswer((_) async => [_template]);
     service = DataExportService(
       collections,
       products,

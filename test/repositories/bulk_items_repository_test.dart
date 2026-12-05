@@ -80,10 +80,12 @@ void main() {
     ]) {
       final reference = _MockCollectionReference();
       when(() => firestore.collection(name)).thenReturn(reference);
-      when(() => reference.where('userId', isEqualTo: 'user'))
-          .thenReturn(reference);
-      when(() => reference.get(any()))
-          .thenAnswer((_) async => _snapshot(documents()));
+      when(
+        () => reference.where('userId', isEqualTo: 'user'),
+      ).thenReturn(reference);
+      when(
+        () => reference.get(any()),
+      ).thenAnswer((_) async => _snapshot(documents()));
       when(reference.get).thenAnswer((_) async => _snapshot(documents()));
       when(() => reference.doc(any())).thenAnswer(
         (call) => _FakeDocument(call.positionalArguments.single as String),

@@ -42,8 +42,9 @@ void main() {
   setUp(() async {
     await getIt.reset();
     final authService = MockAuthService();
-    when(() => authService.authStateChanges)
-        .thenAnswer((_) => const Stream.empty());
+    when(
+      () => authService.authStateChanges,
+    ).thenAnswer((_) => const Stream.empty());
     getIt.registerSingleton<IAuthService>(authService);
     final productService = MockProductService();
     when(() => productService.getExpired(any())).thenAnswer((_) async => []);
@@ -81,16 +82,20 @@ void main() {
 
       // Initial state: user_1 is logged in
       when(() => authService.getUserId()).thenReturn('user_1');
-      when(() => productService.getExpiringSoon('user_1', expiringSoonDays: 6))
-          .thenAnswer((_) async => []);
-      when(() => collectionService.getCollectionsForUser('user_1'))
-          .thenAnswer((_) async => []);
+      when(
+        () => productService.getExpiringSoon('user_1', expiringSoonDays: 6),
+      ).thenAnswer((_) async => []);
+      when(
+        () => collectionService.getCollectionsForUser('user_1'),
+      ).thenAnswer((_) async => []);
 
       // Also need to stub user_2 to prevent MissingStubError during the second fetch
-      when(() => productService.getExpiringSoon('user_2', expiringSoonDays: 6))
-          .thenAnswer((_) async => []);
-      when(() => collectionService.getCollectionsForUser('user_2'))
-          .thenAnswer((_) async => []);
+      when(
+        () => productService.getExpiringSoon('user_2', expiringSoonDays: 6),
+      ).thenAnswer((_) async => []);
+      when(
+        () => collectionService.getCollectionsForUser('user_2'),
+      ).thenAnswer((_) async => []);
 
       await tester.pumpWidget(
         EasyLocalization(

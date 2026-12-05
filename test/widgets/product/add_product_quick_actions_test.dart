@@ -89,8 +89,9 @@ void main() {
   });
 
   testWidgets('an inventory adds to itself and reloads', (tester) async {
-    when(() => add.addManually(any(), collectionId: 'c-1'))
-        .thenAnswer((_) async => true);
+    when(
+      () => add.addManually(any(), collectionId: 'c-1'),
+    ).thenAnswer((_) async => true);
     await open(tester, canScan: false);
 
     await tester.tap(find.text('Add manually'));
@@ -102,8 +103,9 @@ void main() {
   testWidgets('a shopping list is the import target, not the expiry one', (
     tester,
   ) async {
-    when(() => quickImport.show(any(), collectionId: 'c-1'))
-        .thenAnswer((_) async => false);
+    when(
+      () => quickImport.show(any(), collectionId: 'c-1'),
+    ).thenAnswer((_) async => false);
     when(() => add.startExpiryFirstFlow(any())).thenAnswer((_) async => false);
     await open(tester, canScan: false, isShoppingList: true);
 

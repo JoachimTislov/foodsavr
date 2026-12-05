@@ -83,9 +83,9 @@ class _AddExpirySheetState extends State<AddExpirySheet> {
             FilledButton(
               onPressed: date == null
                   ? null
-                  : () =>
-                        Navigator.of(context)
-                            .pop((date: date, quantity: _quantity)),
+                  : () => Navigator.of(
+                      context,
+                    ).pop((date: date, quantity: _quantity)),
               child: Text('common.add'.tr()),
             ),
           ],

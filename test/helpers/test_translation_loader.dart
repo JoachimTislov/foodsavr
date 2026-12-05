@@ -9,9 +9,13 @@ class TestTranslationLoader extends AssetLoader {
   final Map<String, dynamic> _translations;
 
   TestTranslationLoader([String languageCode = 'en'])
-    : _translations = jsonDecode(
-        File('assets/translations/$languageCode.json').readAsStringSync(),
-      ) as Map<String, dynamic>;
+    : _translations =
+          jsonDecode(
+                File(
+                  'assets/translations/$languageCode.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
 
   @override
   Future<Map<String, dynamic>> load(String path, Locale locale) async =>

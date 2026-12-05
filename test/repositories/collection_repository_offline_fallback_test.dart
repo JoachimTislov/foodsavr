@@ -92,8 +92,9 @@ void main() {
           verify(() => document.set(captureAny(), any())).captured.single
               as Map<String, dynamic>;
       expect(created['productIds'], isA<FieldValue>());
-      verify(() => batch.set<Map<String, dynamic>>(document, any(), any()))
-          .called(1);
+      verify(
+        () => batch.set<Map<String, dynamic>>(document, any(), any()),
+      ).called(1);
       verify(() => batch.commit()).called(1);
     });
   }
@@ -134,8 +135,9 @@ void main() {
     transactionFails(FirebaseException(plugin: 'p', code: 'unavailable'));
     final acknowledgement = Completer<void>();
     addTearDown(acknowledgement.complete);
-    when(() => document.update(any()))
-        .thenAnswer((_) => acknowledgement.future);
+    when(
+      () => document.update(any()),
+    ).thenAnswer((_) => acknowledgement.future);
 
     await repository.addProduct('c1', 'p1').timeout(const Duration(seconds: 2));
 

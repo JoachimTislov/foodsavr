@@ -6,8 +6,9 @@ import 'package:test/test.dart';
 void main() {
   test('schema limits Hosting site IDs to 6–30 characters', () {
     final schema = jsonDecode(
-      File('../../specs/schemas/deployment-instance.schema.json')
-          .readAsStringSync(),
+      File(
+        '../../specs/schemas/deployment-instance.schema.json',
+      ).readAsStringSync(),
     );
     final pattern = RegExp(
       schema[r'$defs']['hostingSiteId']['pattern'] as String,

@@ -97,8 +97,9 @@ class _DeleteCollectionSheetState extends State<DeleteCollectionSheet> {
             const SizedBox(height: 8),
           ],
           FilledButton(
-            onPressed: () => Navigator.of(context)
-                .pop(DeleteCollectionChoice(deleteProducts: canDeleteProducts)),
+            onPressed: () => Navigator.of(
+              context,
+            ).pop(DeleteCollectionChoice(deleteProducts: canDeleteProducts)),
             style: FilledButton.styleFrom(
               backgroundColor: theme.colorScheme.error,
               foregroundColor: theme.colorScheme.onError,

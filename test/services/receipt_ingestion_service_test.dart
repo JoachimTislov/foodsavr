@@ -106,8 +106,9 @@ void main() {
       created.add(saved);
       return saved;
     });
-    when(() => collectionService.addProductsToCollection(any(), any()))
-        .thenAnswer((_) async {});
+    when(
+      () => collectionService.addProductsToCollection(any(), any()),
+    ).thenAnswer((_) async {});
     when(
       () => preferences.resolveDefaultInventoryId(userId: any(named: 'userId')),
     ).thenAnswer((_) async => 'default-inv');
@@ -123,8 +124,9 @@ void main() {
   });
 
   test('throws when saving a line item fails', () async {
-    when(() => productService.addProduct(any()))
-        .thenThrow(Exception('storage write failed'));
+    when(
+      () => productService.addProduct(any()),
+    ).thenThrow(Exception('storage write failed'));
 
     expect(
       () => service.ingestReceipt(
@@ -138,9 +140,9 @@ void main() {
   test('creates products with an empty id for the repository to assign', () {
     final receipt = _receipt([_position('Milk')]);
     return service.ingestReceipt(receipt, 'user-1').then((_) {
-      final captured = verify(() => productService.addProduct(captureAny()))
-          .captured
-          .cast<Product>();
+      final captured = verify(
+        () => productService.addProduct(captureAny()),
+      ).captured.cast<Product>();
       expect(captured.single.id, isEmpty);
     });
   });
@@ -257,8 +259,9 @@ void main() {
       expect(second.alreadyAdded, isTrue);
       expect(second.savedProducts, isEmpty);
       expect(created.length, 2);
-      verify(() => collectionService.addProductsToCollection('inv-1', any()))
-          .called(1);
+      verify(
+        () => collectionService.addProductsToCollection('inv-1', any()),
+      ).called(1);
       expect(receipts.records.length, 1);
     });
 
@@ -303,8 +306,9 @@ void main() {
     });
 
     test('a failed ingest records nothing so the user can retry', () async {
-      when(() => productService.addProduct(any()))
-          .thenThrow(Exception('storage write failed'));
+      when(
+        () => productService.addProduct(any()),
+      ).thenThrow(Exception('storage write failed'));
       final receipt = _receipt([_position('Milk')]);
 
       await expectLater(

@@ -100,8 +100,9 @@ void main() {
     final products = _Products();
     // No stored products or collections, so the audit covers the kickstart.
     when(() => products.getProducts(any())).thenAnswer((_) async => []);
-    when(() => products.getExpired(any()))
-        .thenAnswer((_) async => [_product('expired', -2)]);
+    when(
+      () => products.getExpired(any()),
+    ).thenAnswer((_) async => [_product('expired', -2)]);
     when(
       () => products.getExpiringSoon(
         _userId,
@@ -114,8 +115,9 @@ void main() {
       () =>
           collections.getCollectionsForUser(_userId, type: any(named: 'type')),
     ).thenAnswer((_) async => []);
-    when(() => collections.getInventoriesByProductId(_userId, any()))
-        .thenAnswer((_) async => []);
+    when(
+      () => collections.getInventoriesByProductId(_userId, any()),
+    ).thenAnswer((_) async => []);
 
     final oauth = _OAuth();
     when(oauth.getConnections).thenAnswer((_) async => []);
@@ -200,8 +202,9 @@ void main() {
                       ? AppTheme.lightTheme
                       : AppTheme.darkTheme,
                   builder: (context, child) => MediaQuery(
-                    data: MediaQuery.of(context)
-                        .copyWith(textScaler: TextScaler.noScaling),
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.noScaling),
                     child: child!,
                   ),
                   home: home(screen),

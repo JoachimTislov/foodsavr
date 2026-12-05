@@ -53,8 +53,9 @@ void main() {
                   ? AppTheme.lightTheme
                   : AppTheme.darkTheme,
               builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.noScaling),
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.noScaling),
                 child: child!,
               ),
               home: screen == 'scanner'

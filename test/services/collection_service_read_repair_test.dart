@@ -38,10 +38,12 @@ void main() {
         authoritative: true,
       ),
     );
-    when(() => repository.isProductMissingOrUnreadable(any()))
-        .thenAnswer((_) async => true);
-    when(() => repository.pruneMissingProducts(any(), any()))
-        .thenAnswer((_) async {});
+    when(
+      () => repository.isProductMissingOrUnreadable(any()),
+    ).thenAnswer((_) async => true);
+    when(
+      () => repository.pruneMissingProducts(any(), any()),
+    ).thenAnswer((_) async {});
   });
 
   test('loadContents drops dangling IDs with one exact removal', () async {
@@ -50,9 +52,9 @@ void main() {
     expect(products.map((p) => p.id), ['a', 'b']);
     expect(cleaned.productIds, ['a', 'b']);
     final removed =
-        verify(() => repository.pruneMissingProducts('c1', captureAny()))
-                .captured
-                .single
+        verify(
+              () => repository.pruneMissingProducts('c1', captureAny()),
+            ).captured.single
             as Iterable<String>;
     expect(removed.toSet(), {'ghost', 'ghost-2'});
     verifyNever(() => repository.addProducts(any(), any()));
@@ -63,9 +65,9 @@ void main() {
 
     expect(counts, {'c1': 2});
     final removed =
-        verify(() => repository.pruneMissingProducts('c1', captureAny()))
-                .captured
-                .single
+        verify(
+              () => repository.pruneMissingProducts('c1', captureAny()),
+            ).captured.single
             as Iterable<String>;
     expect(removed.toSet(), {'ghost', 'ghost-2'});
   });
@@ -89,24 +91,26 @@ void main() {
   test(
     'repair skips an ID that a direct server read can still resolve',
     () async {
-      when(() => repository.isProductMissingOrUnreadable('ghost'))
-          .thenAnswer((_) async => false);
+      when(
+        () => repository.isProductMissingOrUnreadable('ghost'),
+      ).thenAnswer((_) async => false);
 
       final (loaded, _) = await service.loadContents(collection);
 
       expect(loaded.productIds, ['a', 'b']);
       final removed =
-          verify(() => repository.pruneMissingProducts('c1', captureAny()))
-                  .captured
-                  .single
+          verify(
+                () => repository.pruneMissingProducts('c1', captureAny()),
+              ).captured.single
               as Iterable<String>;
       expect(removed, ['ghost-2']);
     },
   );
 
   test('a failed server confirmation never prunes or fails the read', () async {
-    when(() => repository.isProductMissingOrUnreadable(any()))
-        .thenThrow(Exception('unavailable'));
+    when(
+      () => repository.isProductMissingOrUnreadable(any()),
+    ).thenThrow(Exception('unavailable'));
 
     final (loaded, visible) = await service.loadContents(collection);
 
@@ -132,8 +136,9 @@ void main() {
   test('a queued repair does not delay a read', () async {
     final acknowledgement = Completer<void>();
     addTearDown(acknowledgement.complete);
-    when(() => repository.pruneMissingProducts(any(), any()))
-        .thenAnswer((_) => acknowledgement.future);
+    when(
+      () => repository.pruneMissingProducts(any(), any()),
+    ).thenAnswer((_) => acknowledgement.future);
 
     final (_, visible) = await service.loadContents(collection);
     expect(visible.map((product) => product.id), ['a', 'b']);
@@ -142,8 +147,9 @@ void main() {
   });
 
   test('a failed repair never fails the read', () async {
-    when(() => repository.pruneMissingProducts(any(), any()))
-        .thenThrow(Exception('offline'));
+    when(
+      () => repository.pruneMissingProducts(any(), any()),
+    ).thenThrow(Exception('offline'));
 
     final (_, products) = await service.loadContents(collection);
     final counts = await service.resolveCounts('u1', [collection]);
