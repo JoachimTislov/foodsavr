@@ -1,0 +1,1 @@
+{"commits": [], "harness": "claude", "issues": ["#710"], "provider": "anthropic", "prs": [], "session_id": "claude:5bf48b0d-b919-4b4b-bc7f-5bbfc74cfba5", "sources": [], "started_at": "2026-12-05T15:52:49+00:00", "status": "active", "stream": "sessions", "summary": "File issue #710: Grafana dashboards for repo stats"}
