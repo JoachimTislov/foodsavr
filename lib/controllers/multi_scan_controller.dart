@@ -98,7 +98,7 @@ class MultiScanController extends ChangeNotifier {
                 )
                 ?.days ??
             ShelfLifeInferer.defaultDays[FoodCategory.other]!;
-        batch.date = batch.scannedAt.add(Duration(days: days));
+        batch.date = ObservedShelfLife.expiryDate(batch.scannedAt, days);
         batch.estimated = true;
       }
     } catch (_) {

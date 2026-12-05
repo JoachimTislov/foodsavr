@@ -110,6 +110,7 @@ void main() {
   Future<void> openForm(
     WidgetTester tester, {
     Product? product,
+    Product? prefill,
     String? collectionId,
   }) async {
     tester.view.physicalSize = const Size(900, 1000);
@@ -134,6 +135,7 @@ void main() {
                   onPressed: () => ProductFormView.show(
                     context,
                     product: product,
+                    prefill: prefill,
                     collectionId: collectionId,
                   ),
                   child: const Text('open'),
@@ -203,6 +205,30 @@ void main() {
       () => collectionService.addProductToCollection('inv', created.id),
     ).called(1);
     expect(find.text('Essentials'), findsNothing);
+  });
+
+  testWidgets('quick-adding an essential keeps scanned stock and barcode', (
+    tester,
+  ) async {
+    const scan = Product(
+      id: '',
+      name: '',
+      description: '',
+      userId: userId,
+      barcode: '7038010000065',
+      nonExpiringQuantity: 2,
+    );
+    await openForm(tester, collectionId: 'inv', prefill: scan);
+    await tester.tap(find.text('Browse essentials'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Quick add').first);
+    await tester.pumpAndSettle();
+
+    final created = repository.added.last;
+    expect(created.name, wholeMilk.name);
+    expect(created.barcode, scan.barcode);
+    expect(created.nonExpiringQuantity, 2);
+    expect(created.expiries, isEmpty);
   });
 
   testWidgets('hides Browse essentials when editing an existing product', (
