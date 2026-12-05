@@ -2275,7 +2275,9 @@ class TraceabilityTest(unittest.TestCase):
         with patch.object(self.tr, "repo_slug", return_value="o/r"), patch.object(self.tr, "gh_json") as gh:
             gh.side_effect = [
                 {"closedByPullRequestsReferences": [{"number": 7, "url": "https://github.com/o/r/pull/7"}]},
-                {"title": "Fix", "state": "OPEN", "closingIssuesReferences": [{"number": 6}],
+                {"title": "Fix", "state": "OPEN", "closingIssuesReferences": [
+                    {"number": 6, "url": "https://github.com/o/r/issues/6"},
+                    {"number": 9, "url": "https://github.com/other/repo/issues/9"}],
                  "commits": [{"oid": "a" * 40, "messageHeadline": "fix: change",
                               "messageBody": "Agent-Session: codex:new"}]},
             ]
@@ -2898,6 +2900,9 @@ class ArchiveTest(unittest.TestCase):
         summary = json.loads(result.stdout)
         self.assertEqual(summary["pending"], 1, "the claude alias is archivable; unsupported harnesses stay excluded")
         self.assertEqual(sum(v for k, v in summary.items() if k in ("archived", "skipped")), 1)
+        again = json.loads(self.cli("sessions", "archive", "--all", "--json").stdout)
+        self.assertEqual(again["pending"], 1 - summary.get("archived", 0), "archived sessions are not uploaded again")
+        self.assertEqual(self.index.read_bytes(), frozen)
 
 if __name__ == "__main__":
     unittest.main()

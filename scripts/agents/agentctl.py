@@ -709,7 +709,11 @@ def backfill_archive(args: argparse.Namespace, index: Path, config: Mapping[str,
         prefix = session_id.split(":", 1)[0]
         return tr.HARNESS_ALIASES.get(prefix, prefix)
 
-    pending = [r for r in records(index) if harness(str(r.get("session_id", ""))) in sa.ARCHIVABLE and not r.get("transcript")]
+    # The session index is frozen, so completed backfills are remembered in disposable state.
+    done_file = Path(args.database).expanduser().parent / "archived-sessions.jsonl"
+    done = {row.get("session_id") for row in tr.read_jsonl(done_file)}
+    pending = [r for r in records(index) if harness(str(r.get("session_id", ""))) in sa.ARCHIVABLE
+               and not r.get("transcript") and r["session_id"] not in done]
     redactor, gcloud = make_redactor(), sa.Gcloud(config.get("project"))
     counts: Counter[str] = Counter()
     results = []
@@ -720,6 +724,8 @@ def backfill_archive(args: argparse.Namespace, index: Path, config: Mapping[str,
             result = sa.archive(session_id, config, redactor, gcloud=gcloud, dry_run=args.dry_run)
         except (sa.ArchiveError, OSError) as error:
             result = {"status": "failed", "session_id": session_id, "reason": str(error)}
+        if result["status"] == "archived":
+            append_event(done_file, {"session_id": session_id, "uri": result["uri"]})
         counts[result["status"]] += 1
         results.append({k: v for k, v in result.items() if k in ("status", "session_id", "uri", "reason")})
     summary = {"pending": len(pending), **dict(counts), "results": results}
