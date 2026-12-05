@@ -8,6 +8,40 @@ import '../support/add_product_harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'keeps a scanned GS1 date when choosing a suggested receipt line',
+    () async {
+      final harness = AddProductHarness();
+      await harness.register();
+      const line = Product(
+        id: 'line',
+        name: 'Milk',
+        description: '',
+        userId: 'user',
+        receiptChain: 'Store A',
+        receiptLineName: 'Milk',
+        nonExpiringQuantity: 1,
+      );
+      harness.repository.products.add(line);
+      final controller = BatchExpiryController(
+        products: getIt(),
+        collections: getIt(),
+        preferences: getIt(),
+        auth: getIt(),
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+      await controller.handleScan(']Q3010703801000006517271231', 'en');
+      expect(controller.receiptCandidates, [line]);
+
+      controller.chooseReceiptLine(line, '7038010000065');
+
+      expect(controller.date, DateTime(2027, 12, 31));
+      expect(controller.canSave, isTrue);
+    },
+  );
+
   test(
     'matches a store code once without external lookup and remembers its chain',
     () async {
