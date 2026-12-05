@@ -73,6 +73,5 @@ Report a routing table, highest reach first (a `card` when it helps):
 | Cluster | Sources | Reach | Outcome | Link | Reason |
 ```
 
-Then log it: `scripts/agents/agentctl log feedback-routed --source <source>` with each created issue or PR passed as `--issue` or `--pr`.
 
 Done when every cluster row has a link (or `noise`), and the log event is written.

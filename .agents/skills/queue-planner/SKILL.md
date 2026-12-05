@@ -11,7 +11,7 @@ metadata:
 
 Turn the open backlog into a **batch**: a set of **lanes** that agents implement in parallel and the merge gate integrates without any lane blocking another. A lane is one integration unit (`pipeline-efficiency`, rule 7): one or more small issues (or explicit parts), one commit each, on one worktree branch and one PR, and an exclusive **footprint** (the file regions it may change). The tracker, labels, and queue operations are configured in [.agents/tracker.md](../../tracker.md); blocking edges and the **frontier** mean what they mean in `/to-tickets` and `/wayfinder`; seam and prefactor vocabulary comes from `codebase-design`.
 
-Planning writes only tracker records and a log event. Implementation, labels such as `triage/ready-for-agent`, and `merge/auto` stay with the owner and the implementing lanes; while the ADR 0012 switch is active, `integration-flow` applies `triage/ready-for-agent` itself.
+Planning writes tracker records. Implementation, readiness labels, and PR updates belong to their respective skills.
 
 ## 1. Snapshot
 
@@ -67,7 +67,6 @@ Each implementing agent gets the lane brief from [references/queue-issue.md](ref
 
 1. Create the queue issue from [references/queue-issue.md](references/queue-issue.md#queue-issue): title `Queue: batch N - <theme>`, label `queue:batch`.
 2. Add native blocked-by edges and cross-links the plan revealed; leave other issue content unchanged.
-3. Log it: `scripts/agents/agentctl log 'queue: batch N planned (<lanes>)' --issue '#<queue issue>'`.
 
 ## 8. Feed back
 

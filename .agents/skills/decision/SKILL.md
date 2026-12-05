@@ -17,7 +17,7 @@ Read in order; stop when the area is settled. Within a source, the newest entry 
 1. **ADRs** in `specs/decisions/` and the `specs/` domain they govern (a superseding ADR names what it replaces).
 2. **Convention tests and checks**: a test or CI check that pins a rule is a decision in force, written as code.
 3. **The thread**: earlier replies on the same comment and the PR conversation.
-4. **The line's history**: `git log -L <start>,<end>:<file>` and `scripts/agents/agentctl trace <path:line>`.
+4. **The line’s history**. Use Repowise `get_why` with `include: ["history"]` and `git log -L <start>,<end>:<file>`.
 5. **The tracker**: the issue the work closes, and its decisions.
 6. **Owner instructions** given in the session, and loaded memory.
 

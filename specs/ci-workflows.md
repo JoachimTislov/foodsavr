@@ -251,7 +251,7 @@ FoodSavr maintains a strictly linear, rebase-only `develop` history (`required_l
    - `risk/security` and one-way-door PRs still require human review and merge; `merge/priority` never bypasses approval boundaries or required checks.
 3. **Batch and sibling-thread preservation**:
    - Before editing shared files, inspect every open PR's diff and hot-file hunk ranges so preempting PRs stay disjoint from active or quota-paused sibling PRs.
-   - Record the freeze and preemption as a comment on the active `queue:batch` issue and in `.agents/events/` via `agentctl log`; never overwrite or delete the active batch's lanes or the planned next batch.
+   - Record the freeze and preemption as a comment on the active `queue:batch` issue.
 4. **Thaw**:
    - Once the preempting work lands on `develop` (and `merge-gate.yml` is re-enabled if disabled), remove `merge/freeze` from the coordinating issue and clear `MERGE_GATE_FREEZE` if set. Paused batch PRs automatically resume integration on the next gate reconciliation.
 5. **Speculative rebase train (multiplexed validation)**:

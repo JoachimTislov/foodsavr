@@ -48,12 +48,6 @@ def _healthy_local() -> ss.LocalSnapshot:
             "remote_ready": False,
             "remote_blockers": ["remote disabled"],
         },
-        archive_report={
-            "configured": True,
-            "bucket": "gs://foodsavr-agent-transcripts/sessions/",
-            "project": "foodsavr-prod",
-            "sessions_without_archive": 0,
-        },
     )
 
 
@@ -94,10 +88,6 @@ def _healthy_gh_api(root: Path, endpoint: str) -> tuple[bool, Any, str]:
         return True, {"workflow_runs": [{"id": 9001, "conclusion": "success", "status": "completed",
                                           "display_title": "Release: promote, Ops & Maintenance: web-monitor"}]}, ""
     return False, None, f"unexpected endpoint {endpoint}"
-
-
-def _healthy_bucket(_root: Path, bucket: str, _project: str | None) -> tuple[str, str]:
-    return "exists", f"gs://{bucket}"
 
 
 class TestSystemManifestValidation(unittest.TestCase):
@@ -143,7 +133,6 @@ class TestObserveAgentSystem(unittest.TestCase):
                 _healthy_local(),
                 offline=False,
                 gh_api=_healthy_gh_api,
-                gcloud_bucket_check=_healthy_bucket,
             )
             self.assertEqual(report["apiVersion"], ss.API_VERSION)
             self.assertEqual(report["kind"], ss.KIND)
@@ -153,10 +142,10 @@ class TestObserveAgentSystem(unittest.TestCase):
             self.assertEqual(components["agent-implement"]["status"], "Ready")
             self.assertEqual(components["promote-channels"]["status"], "Ready")
             self.assertEqual(report["status"]["phase"], "Ready")
-            self.assertEqual(report["status"]["ready"], "11/11")
+            self.assertEqual(report["status"]["ready"], "10/10")
             self.assertEqual(report["status"]["reconcile"], {"owner": [], "agent": []})
             table = ss.render_table(report)
-            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=11/11", table)
+            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=10/10", table)
             self.assertNotIn("Conditions (not ready):", table)
             self.assertNotIn("Reconcile:", table)
 
@@ -168,7 +157,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             offline=True,
         )
         self.assertEqual(report["status"]["phase"], "Ready")
-        self.assertEqual(report["status"]["ready"], "3/11")
+        self.assertEqual(report["status"]["ready"], "3/10")
         self.assertTrue(report["status"]["offline"])
         remote_comps = [c for c in report["status"]["components"] if c["namespace"] != "control-plane"]
         self.assertTrue(all(c["status"] == "Unknown" and c["reason"] == "OfflineMode" for c in remote_comps))
@@ -222,7 +211,7 @@ class TestObserveAgentSystem(unittest.TestCase):
 
                 report = ss.observe_agent_system(
                     ROOT, _load_repo_manifest(), _healthy_local(),
-                    gh_api=gh, gcloud_bucket_check=_healthy_bucket,
+                    gh_api=gh,
                 )
                 component = next(c for c in report["status"]["components"] if c["name"] == "web-monitor")
                 self.assertEqual(component["reason"], expected_reason)
@@ -261,7 +250,7 @@ class TestObserveAgentSystem(unittest.TestCase):
 
                 report = ss.observe_agent_system(
                     ROOT, _load_repo_manifest(), _healthy_local(),
-                    gh_api=gh, gcloud_bucket_check=_healthy_bucket,
+                    gh_api=gh,
                 )
                 component = next(c for c in report["status"]["components"] if c["name"] == "web-monitor")
                 self.assertEqual((component["status"], component["reason"]), expected)
@@ -278,7 +267,7 @@ class TestObserveAgentSystem(unittest.TestCase):
 
         report = ss.observe_agent_system(
             ROOT, _load_repo_manifest(), _healthy_local(),
-            gh_api=gh, gcloud_bucket_check=_healthy_bucket,
+            gh_api=gh,
         )
         component = next(c for c in report["status"]["components"] if c["name"] == "promote-channels")
         self.assertEqual(component["status"], "Unknown")
@@ -331,11 +320,7 @@ class TestObserveAgentSystem(unittest.TestCase):
                 ]}, ""
             return _healthy_gh_api(root, endpoint)
 
-        def missing_bucket(_root: Path, bucket: str, _project: str | None) -> tuple[str, str]:
-            return "missing", f"gs://{bucket} not found (404)"
-
         local = _healthy_local()
-        local.archive_report["sessions_without_archive"] = 2
 
         with tempfile.TemporaryDirectory() as tmpdir:
             report = ss.observe_agent_system(
@@ -344,11 +329,10 @@ class TestObserveAgentSystem(unittest.TestCase):
                 local,
                 offline=False,
                 gh_api=unhealthy_gh,
-                gcloud_bucket_check=missing_bucket,
             )
 
         self.assertEqual(report["status"]["phase"], "NotReady")
-        self.assertEqual(report["status"]["ready"], "3/11")
+        self.assertEqual(report["status"]["ready"], "3/10")
         by_name = {c["name"]: c for c in report["status"]["components"]}
         self.assertEqual(by_name["agent-implement"]["reason"], "MissingHarnessSecrets,MissingAgentApp")
         self.assertEqual(by_name["merge-gate"]["reason"], "MissingReleaseGateApp")
@@ -357,7 +341,6 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertIn("Detect changed areas", by_name["governance"]["message"])
         self.assertEqual(by_name["web-monitor"]["reason"], "LiveProbeFailed,AutoHealDisabled")
         self.assertEqual(by_name["fault-intake"]["reason"], "MissingWIFVars")
-        self.assertEqual(by_name["transcript-archive"]["reason"], "BucketNotFound")
         self.assertEqual(by_name["promote-channels"]["reason"], "MissingReleaseBranch")
         self.assertIn("Missing branch(es) on origin: weekly, stable (", by_name["promote-channels"]["message"])
         self.assertEqual(by_name["workflows"]["reason"], "OrphanedActiveWorkflows")
@@ -383,7 +366,7 @@ class TestObserveAgentSystem(unittest.TestCase):
                     return ok, payload, error
 
                 report = ss.observe_agent_system(
-                    ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh, gcloud_bucket_check=_healthy_bucket,
+                    ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh,
                 )
                 component = next(c for c in report["status"]["components"] if c["name"] == "merge-gate")
                 self.assertEqual(component["status"], "Ready")
@@ -396,7 +379,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             return _healthy_gh_api(root, endpoint)
 
         report = ss.observe_agent_system(
-            ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh, gcloud_bucket_check=_healthy_bucket,
+            ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh,
         )
         component = next(c for c in report["status"]["components"] if c["name"] == "merge-gate")
         self.assertIn("review-mode=unknown", component["message"])
@@ -423,7 +406,7 @@ class TestObserveAgentSystem(unittest.TestCase):
                     return _healthy_gh_api(root, endpoint)
 
                 report = ss.observe_agent_system(
-                    ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh, gcloud_bucket_check=_healthy_bucket,
+                    ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh,
                 )
                 component = next(c for c in report["status"]["components"] if c["name"] == "promote-channels")
                 self.assertEqual(component["status"], "Ready")
@@ -442,7 +425,7 @@ class TestObserveAgentSystem(unittest.TestCase):
                     return _healthy_gh_api(root, endpoint)
 
                 report = ss.observe_agent_system(
-                    ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh, gcloud_bucket_check=_healthy_bucket,
+                    ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh,
                 )
                 component = next(c for c in report["status"]["components"] if c["name"] == "workflows")
                 self.assertEqual(component["reason"], reason)
@@ -469,7 +452,7 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertEqual(payload["apiVersion"], ss.API_VERSION)
         self.assertEqual(payload["kind"], ss.KIND)
         self.assertTrue(payload["status"]["offline"])
-        self.assertEqual(len(payload["status"]["components"]), 11)
+        self.assertEqual(len(payload["status"]["components"]), 10)
 
         strict_bad = copy.deepcopy(_load_repo_manifest())
         strict_bad["spec"]["router"]["mode"] = "remote"

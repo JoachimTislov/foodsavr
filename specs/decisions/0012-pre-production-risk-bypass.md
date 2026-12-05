@@ -31,7 +31,7 @@ The bypass never covers:
 - deleting branches the rulesets protect or the history branches (#622), and force-pushes to branches another session owns;
 - new spec concepts (ADR 0002).
 
-Every bypassed action is logged with `scripts/agents/agentctl log 'bypass: <requirement skipped>' --pr '#N'` (or `--issue`), so the owner can audit the window afterwards.
+Record the bypassed requirement in the affected PR or issue for audit.
 
 ## Consequences
 

@@ -14,7 +14,7 @@ Alignment is three lines both sides agree on:
 - **Goal**: what done looks like, as a checkable criterion.
 - **Outcome**: the artifact that will exist (issue, PR, spec change, answer), and where.
 
-1. Draft the three lines from what you have: the request, the issue, `scripts/agents/agentctl context "<topic>"` for prior sessions.
+1. Draft the three lines from the request, the issue, and any prior context found through `knowledge`.
 2. Mark anything inferred rather than stated. When the lines span several items, show them as a `card`.
 3. Confirm:
    - **A2H** (owner present): show the three lines and ask only about the inferred parts, as one question. Silence on the stated parts is agreement.

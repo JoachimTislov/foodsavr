@@ -1,8 +1,7 @@
 # Session coordination
 
 Use live channels for negotiation and durable records for recovery. Discover
-the transport before promising delivery; the repo session index identifies
-work but does not deliver messages to a running harness.
+the transport before promising delivery. Use the host to contact a running session.
 
 ## Establish coordination authority
 
@@ -43,7 +42,7 @@ scope or sending duplicate requests to the human.
 
 ## Discover owners
 
-Run `scripts/agents/agentctl context "<PR, branch, or objective>"` and consult
+Use the PR body, commit trailers, and host session links to find prior work. Consult
 session records when they exist. Correlate them with current thread/task
 state, checked-out worktrees, recent PR comments, and Actions run status.
 Record whether a session is actively writing, reviewing, waiting, or has
@@ -104,8 +103,7 @@ The runner delivery work is tracked in
 [#256](https://github.com/JoachimTislov/foodsavr/issues/256). Consult its current
 status and actual runner capabilities rather than assuming it is implemented.
 
-Use runner-local ledger/session paths when required by its policy. Persist
-the final sanitized handoff through the approved GitHub record or Actions
+Persist the final sanitized handoff through the approved GitHub record or Actions
 artifact before shutdown. If policy forbids that write, return the handoff to
 the controlling session and identify the missing capability. Never change the
 runner's token permissions or expose an unauthenticated callback to unblock

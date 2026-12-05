@@ -32,7 +32,7 @@ Bisect only when the bug appeared between two known commits **and** a tight pass
 
 ## Result
 
-Exit `0` with a culprit, `1` with no single culprit, `2` on setup error, `130` on abort. The report (and `--json`) holds `first_bad`, `skipped`, `candidates`, `git show --stat` and `scripts/agents/agentctl trace <sha>` provenance (PR, issue, session).
+Exit `0` with a culprit, `1` with no single culprit, `2` on setup error, and `130` on abort. The report includes culprit commit provenance when available.
 
 - **Skipped or unbuildable commits**: when only skipped commits remain, the `candidates` bound the culprit. Fix the skip cause (`--setup`, narrower `--paths`) and rerun, or inspect the candidates by hand.
 - **Flaky repro**: a wrong culprit usually means a flaky check; make the reproducer deterministic and rerun.

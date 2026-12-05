@@ -22,7 +22,7 @@ Pointers: issue, PR, branch, files, commands (path:line)
 - **Compress**: each line earns its place; restate nothing in `AGENTS.md`, `specs/`, or the tracker; point at it.
 - **For an agent**: add the skills it should load and the completion criterion. When it will judge work, load `bias` first.
 - **For a human**: lead with the goal and the next action they take, as a `card` when state or flow is involved; add the shortest command for any owner step.
-- **For a later session**: write it to a file outside the repo (the OS temp dir or scratchpad) or to the PR or issue, name the skills the next agent should load, and register it with the session (`agentctl sessions register --summary`). Arguments describe what the next session focuses on.
+- **For a later session**: write it to a file outside the repo (the OS temp dir or scratchpad) or to the PR or issue, name the skills the next agent should load. Arguments describe what the next session focuses on.
 - **Redact** secrets, credentials, and personal data in every package.
 
 Done when the recipient could start without asking you anything.

@@ -26,12 +26,11 @@ scripts/agents/agentctl router plan .agents/workflows/repository-health.json
 ```
 
 The plan includes the providers available on the current runner. An adapter
-must record the provider session ID, result artifact, acceptance outcome, and
-ledger references before a run can be considered complete.
+must record the provider session ID, result artifact and acceptance outcome before a run can be considered complete.
 
 Workflows may declare `references.issues`, `references.prs`,
 `references.sources`, and `references.commits`. The runner carries these
-references into the result, provider-session record, and ledger event so every
+references into the runtime result so every
 orchestration outcome remains traceable without inferring links from prose.
 
 Provider-specific headless metadata lives in
@@ -57,8 +56,7 @@ and routing reason are persisted in the step result and event stream.
 `limits.max_attempts` and `on_failure: retry` bound recovery;
 `on_failure: continue` records the failure and proceeds while the overall run
 remains failed. A successful execution requires a provider session ID when the
-policy requires one, passing acceptance commands, and a ledger reference in the
-persisted result. A step that has no policy-safe provider is recorded as
+policy requires one, and passing acceptance commands. A step that has no policy-safe provider is recorded as
 `unavailable`, which is a valid terminal result and does not masquerade as a
 provider failure.
 
@@ -86,12 +84,12 @@ edit source files, invoke a provider, or push a branch. Provider execution
 remains an explicit adapter decision governed by workflow permissions.
 
 Agent-system CI also runs the repository-health workflow in provider-free dry
-run mode with a runner-local ledger and SQLite projection. This exercises run
-artifact, event, reference, and ledger persistence without invoking a harness
+run mode with runner-local results and a SQLite projection. This exercises run
+result, runtime events, and reference persistence without invoking a harness
 or modifying tracked repository state.
 
 Use `workflow cancel <run-id>` to transition a planned or running artifact to
-`cancelled`. The controller records a cancellation event and ledger reference,
+`cancelled`. The controller records a runtime cancellation event,
 removes the active marker, and signals the owning runner when its process is
 still present. Terminal runs are left unchanged.
 

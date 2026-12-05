@@ -324,7 +324,7 @@ class AgentctlTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "db"
             output = io.StringIO()
-            with patch.object(module, "append_ledger_event", return_value="ledger#dry-run"), contextlib.redirect_stdout(output):
+            with contextlib.redirect_stdout(output):
                 exit_code = module.workflow_run(argparse.Namespace(
                     path=str(WORKFLOW), provider="auto", execute=False, database=str(database),
                 ))
@@ -332,7 +332,7 @@ class AgentctlTest(unittest.TestCase):
             run = json.loads(output.getvalue())
             self.assertEqual(run["status"], "planned")
             self.assertEqual(len(run["steps"]), 2)
-            self.assertEqual(run["ledger_refs"], ["ledger#dry-run"])
+            self.assertNotIn("ledger_refs", run)
             self.assertIn('"type": "run.completed"', Path(run["events"]).read_text())
             self.assertTrue((database.parent / "runs" / run["run_id"] / "result.json").exists())
 
@@ -539,57 +539,6 @@ class AgentctlTest(unittest.TestCase):
                       "event_type", "provider", "used_percent"):
             self.assertTrue(any(error.endswith(field) or f"{field} " in error for error in errors), errors)
 
-    def test_session_registration_upserts_duplicate_provider_sessions(self) -> None:
-        module = load_agentctl_module()
-        with tempfile.TemporaryDirectory() as directory:
-            index = Path(directory) / "sessions.jsonl"
-            with patch.object(module, "INDEX", index):
-                module.append_session_record("fake", "same", "run-1", "first", status="failed", attempt=1)
-                module.append_session_record("fake", "same", "run-1", "second", status="succeeded", attempt=2, references={"issues": ["#213"], "prs": ["#236"]})
-            records = [json.loads(line) for line in index.read_text().splitlines()]
-            self.assertEqual(len(records), 1)
-            self.assertEqual(records[0]["status"], "succeeded")
-            self.assertEqual(len(records[0]["attempts"]), 2)
-            self.assertEqual(records[0]["issues"], ["#213"])
-            self.assertEqual(records[0]["prs"], ["#236"])
-
-    def test_log_writers_reject_legacy_paths_and_non_json_numbers(self) -> None:
-        module = load_agentctl_module()
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            with self.assertRaisesRegex(ValueError, "must use .jsonl"):
-                module.append_event(root / "events.log", {"type": "test"})
-            with self.assertRaisesRegex(ValueError, "must use .jsonl"):
-                module.write_session_records(root / "index.md", [])
-            index = root / "index.jsonl"
-            index.write_text('{"existing":true}\n')
-            with self.assertRaises(ValueError):
-                module.write_session_records(index, [{"usage": float("nan")}])
-            self.assertEqual(index.read_text(), '{"existing":true}\n')
-            with self.assertRaises(ValueError):
-                module.append_event(root / "events.jsonl", {"usage": float("inf")})
-            self.assertEqual((root / "events.jsonl").read_text(), "")
-
-    def test_ledger_and_session_references_are_preserved(self) -> None:
-        module = load_agentctl_module()
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / ".agents").mkdir()
-            (root / ".agents/ledger.jsonl").write_text('{"event":"existing"}\n')
-            index = root / "sessions.jsonl"
-            with patch.object(module, "ROOT", root), patch.object(module, "INDEX", index):
-                module.append_session_record("fake", "session-1", "run-1", "summary", references={"issues": ["#212"], "prs": ["#236"]})
-                module.append_ledger_event("run-1", "audit", "fake", "succeeded", references={"issues": ["#212"], "prs": ["#236|injected\nrow"]})
-            session = json.loads(index.read_text())
-            self.assertEqual(session["issues"], ["#212"])
-            self.assertEqual(session["prs"], ["#236"])
-            self.assertEqual((root / ".agents/ledger.jsonl").read_text(), '{"event":"existing"}\n')  # frozen legacy log
-            (event_file,) = (root / ".agents/events").rglob("*.jsonl")
-            event = json.loads(event_file.read_text())
-            self.assertEqual(event["stream"], "ledger")
-            self.assertEqual(event["references"], {"issues": ["#212"], "prs": ["#236|injected\nrow"]})
-            self.assertEqual(len(event_file.read_text().splitlines()), 1)
-
     def test_context_exposes_session_references_without_transcript(self) -> None:
         module = load_agentctl_module()
         with tempfile.TemporaryDirectory() as directory:
@@ -619,22 +568,9 @@ class AgentctlTest(unittest.TestCase):
             self.assertEqual(found[0]["references"]["pr"], ["#236"])
             self.assertNotIn("transcript", found[0])
 
-    def test_heal_deduplicates_legacy_session_index(self) -> None:
-        module = load_agentctl_module()
-        with tempfile.TemporaryDirectory() as directory:
-            index = Path(directory) / "sessions.jsonl"
-            duplicate = {"session_id": "codex:same", "provider": "codex", "status": "failed", "attempts": [{"attempt": 1}]}
-            current = {"session_id": "codex:same", "provider": "codex", "status": "succeeded", "attempts": [{"attempt": 2}]}
-            index.write_text("\n".join(json.dumps(item) for item in (duplicate, current)) + "\n")
-            self.assertEqual(module.heal_session_index(index), 1)
-            records = [json.loads(line) for line in index.read_text().splitlines()]
-            self.assertEqual(len(records), 1)
-            self.assertEqual(records[0]["status"], "succeeded")
-            self.assertEqual([item["attempt"] for item in records[0]["attempts"]], [1, 2])
-
     def test_heal_recovers_abandoned_running_artifact(self) -> None:
         module = load_agentctl_module()
-        with tempfile.TemporaryDirectory() as directory, patch.object(module, "append_ledger_event", return_value="ledger#recovered"):
+        with tempfile.TemporaryDirectory() as directory:
             run_dir = Path(directory) / "run-1"
             events = run_dir / "events.jsonl"
             events.parent.mkdir(parents=True)
@@ -663,7 +599,7 @@ class AgentctlTest(unittest.TestCase):
 
     def test_workflow_cancel_terminalizes_run_and_rejects_path_traversal(self) -> None:
         module = load_agentctl_module()
-        with tempfile.TemporaryDirectory() as directory, patch.object(module, "append_ledger_event", return_value="ledger#cancelled"):
+        with tempfile.TemporaryDirectory() as directory:
             run_dir = Path(directory) / "runs" / "cancel-test"
             events = run_dir / "events.jsonl"
             events.parent.mkdir(parents=True)
@@ -722,8 +658,7 @@ class AgentctlTest(unittest.TestCase):
                  patch.object(module, "version_for", return_value="fake 1.0"), \
                  patch.object(module.subprocess, "run", side_effect=fake_run), \
                  patch.object(module, "POLICY", policy_path), \
-                 patch.object(module, "INDEX", root / "sessions.jsonl"), \
-                 patch.object(module, "append_ledger_event", return_value="ledger#isolated"):
+                 patch.object(module, "INDEX", root / "sessions.jsonl"):
                 with contextlib.redirect_stdout(output):
                     exit_code = module.workflow_run(argparse.Namespace(path=str(workflow_path), provider="auto", execute=True, database=str(database)))
             self.assertEqual(exit_code, 0)
@@ -757,7 +692,6 @@ class AgentctlTest(unittest.TestCase):
                  patch.object(module.hu, "probe_all", return_value=quota) as probe, \
                  patch.object(module, "resolve_workflow_context", return_value=""), \
                  patch.object(module, "provider_command") as command, \
-                 patch.object(module, "append_ledger_event", return_value="ledger#quota") as ledger, \
                  contextlib.redirect_stdout(output):
                 status = module.workflow_run(argparse.Namespace(
                     path=str(path), provider="auto", execute=True, database=str(root / "knowledge.sqlite3"),
@@ -773,8 +707,6 @@ class AgentctlTest(unittest.TestCase):
             self.assertEqual(result["steps"][0]["route_reason"], "all-providers-quota-exhausted")
             probe.assert_called_once()
             command.assert_not_called()
-            ledger.assert_called_once()
-            self.assertEqual(ledger.call_args.kwargs["reason"], result["reason"])
             result_path = root / "runs" / result["run_id"] / "result.json"
             review = subprocess.run(
                 [sys.executable, str(ROOT / "scripts/github/pr_review.py"), "record-review",
@@ -876,7 +808,8 @@ class AgentctlTest(unittest.TestCase):
                 self.assertTrue(any(event.get("failure_kind") == "quota_exhausted" for event in events))
                 self.assertIn(b"+recover this\r\n", Path(result["patch"]).read_bytes())
                 self.assertFalse(Path(result["worktree"]).exists())
-                self.assertEqual(json.loads(ledger.read_text())["status"], result["status"])
+                self.assertFalse(ledger.exists())
+                self.assertFalse((root / "sessions.jsonl").exists())
                 if all_exhausted:
                     self.assertEqual(result["reason"], "quota-exhausted")
                     self.assertEqual(result["resets_at"], module.hu.iso_utc(first_reset))
@@ -931,8 +864,7 @@ class AgentctlTest(unittest.TestCase):
                  patch.object(module.shutil, "which", return_value="/usr/bin/fake"), \
                  patch.object(module, "version_for", return_value="fake 1.0"), \
                  patch.object(module.subprocess, "run", side_effect=fake_run), \
-                 patch.object(module, "INDEX", index), \
-                 patch.object(module, "append_ledger_event", return_value="ledger#retry-test"):
+                 patch.object(module, "INDEX", index):
                 with contextlib.redirect_stdout(output):
                     exit_code = module.workflow_run(argparse.Namespace(
                         path=str(workflow_path), provider="auto", execute=True, database=str(database),
@@ -951,8 +883,7 @@ class AgentctlTest(unittest.TestCase):
             self.assertNotIn("raw_output", json.loads(Path(artifact).read_text()))
             self.assertEqual([attempt["status"] for attempt in result["steps"][0]["attempts"]], ["failed", "succeeded"])
             self.assertEqual(result["steps"][0]["route_reason"], "deterministic-fallback")
-            records = [json.loads(line) for line in index.read_text().splitlines()]
-            self.assertEqual([record["status"] for record in records], ["failed", "succeeded"])
+            self.assertFalse(index.exists())
 
     def test_execute_rejects_permissions_outside_policy(self) -> None:
         module = load_agentctl_module()
@@ -963,7 +894,7 @@ class AgentctlTest(unittest.TestCase):
             workflow["permissions"]["network"] = "full"
             workflow_path.write_text(json.dumps(workflow))
             output = io.StringIO()
-            with patch.object(module, "append_ledger_event", return_value="ledger#policy-test"), contextlib.redirect_stdout(output):
+            with contextlib.redirect_stdout(output):
                 exit_code = module.workflow_run(argparse.Namespace(
                     path=str(workflow_path), provider="codex", execute=True,
                     database=str(Path(directory) / "knowledge.sqlite3"),
@@ -972,7 +903,7 @@ class AgentctlTest(unittest.TestCase):
             result = json.loads(output.getvalue())
             self.assertEqual(result["status"], "unavailable")
             self.assertIn("completed_at", result)
-            self.assertEqual(result["ledger_refs"], ["ledger#policy-test"])
+            self.assertNotIn("ledger_refs", result)
             self.assertIn('"type": "run.completed"', Path(result["events"]).read_text())
 
     def test_context_failure_terminalizes_started_run(self) -> None:
@@ -983,8 +914,7 @@ class AgentctlTest(unittest.TestCase):
             workflow["id"] = "context-failure"
             workflow_path.write_text(json.dumps(workflow))
             output = io.StringIO()
-            with patch.object(module, "resolve_workflow_context", side_effect=ValueError("stale context")), \
-                 patch.object(module, "append_ledger_event", return_value="ledger#context-failure"):
+            with patch.object(module, "resolve_workflow_context", side_effect=ValueError("stale context")):
                 with contextlib.redirect_stdout(output):
                     exit_code = module.workflow_run(argparse.Namespace(
                         path=str(workflow_path), provider="auto", execute=True,
@@ -1067,7 +997,6 @@ class AgentctlTest(unittest.TestCase):
                  patch.object(module.hu, "probe_all", return_value={}), \
                  patch.object(module, "resolve_workflow_context", return_value=""), \
                  patch.object(module.subprocess, "run") as run, \
-                 patch.object(module, "append_ledger_event", return_value="ledger#prompt-limit"), \
                  contextlib.redirect_stdout(output):
                 status = module.workflow_run(argparse.Namespace(
                     path=str(path), provider="antigravity", execute=True, database=str(root / "knowledge.sqlite3"),
@@ -2188,27 +2117,6 @@ class TraceabilityTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             tr.normalize_commit("HEAD-ish", self.repo)
 
-    def test_sessions_register_detects_identity_and_current_reports_it(self) -> None:
-        env = {"CLAUDE_CODE_SESSION_ID": "abc-1", "T3CODE_THREAD_ID": "th-9"}
-        root = ["--root", str(self.repo)]
-        out = json.loads(self.cli("sessions", *root, "register", "--summary", "work", "--issue", "271", "--pr", "https://github.com/o/r/pull/7", env=env).stdout)
-        self.assertEqual(out["session_id"], "t3-code:th-9")  # same convention as sessions on main
-        self.assertEqual((out["issues"], out["prs"], out["related"], out["provider"]), (["#271"], ["#7"], ["claude-code:abc-1"], "anthropic"))
-        self.cli("sessions", *root, "register", "--issue", "#272", env=env)
-        rows = [json.loads(line) for line in self.index.read_text().splitlines()]
-        self.assertGreater(len(rows), 1)  # appended, never rewritten
-        rows = self.tr.fold_records(rows)
-        self.assertEqual(len(rows), 1)
-        self.assertEqual((rows[0]["issues"], rows[0]["summary"]), (["#271", "#272"], "work"))
-        current = json.loads(self.cli("sessions", *root, "current", env=env).stdout)
-        self.assertEqual((current["session"]["session_id"], current["registered"]), ("t3-code:th-9", True))
-        explicit = json.loads(self.cli("sessions", *root, "register", "--session-id", "vibe:s1", "--provider", "mistral", "--summary", "manual").stdout)
-        self.assertEqual((explicit["harness"], explicit["provider"]), ("vibe", "mistral"))
-        self.assertEqual(self.cli("sessions", *root, "current", check=False).returncode, 1)
-        self.assertNotEqual(self.cli("sessions", *root, "register", check=False).returncode, 0)  # nothing detected, nothing given
-        context = json.loads(self.cli("context", "work", env=env).stdout)
-        self.assertEqual(context["current_session"]["session_id"], "t3-code:th-9")
-
     def test_trace_session_uses_the_shared_commit_by_trailer_lookup(self) -> None:
         module = load_agentctl_module()
         self.commit("chore: base")
@@ -2257,55 +2165,14 @@ class TraceabilityTest(unittest.TestCase):
         status = self.tr.hooks_status(self.repo)
         self.assertTrue(status["installed"])
         agent = self.commit("feat: agent work", env=clean_env(CLAUDE_CODE_SESSION_ID="s1"), name="a")
+        second = self.commit("feat: more agent work", env=clean_env(CLAUDE_CODE_SESSION_ID="s1"), name="c")
         human = self.commit("fix: human work", name="b")
+        self.assertEqual(self.tr.declared_sessions(self.git("log", "-1", "--format=%B", second)), ["claude-code:s1"])
+        self.assertFalse((self.repo / ".agents").exists())
+        self.assertFalse(self.index.exists())
+        self.assertFalse(self.ledger.exists())
         self.assertEqual(self.tr.declared_sessions(self.git("log", "-1", "--format=%B", agent)), ["claude-code:s1"])
         self.assertEqual(self.tr.declared_sessions(self.git("log", "-1", "--format=%B", human)), [])
-
-    # -- C. ledger writer and log validation
-    def test_log_writes_session_id_canonical_refs_and_registers_session(self) -> None:
-        sha = self.commit("init")
-        env = {"CLAUDE_CODE_SESSION_ID": "abc-1"}
-        args = ("log", "did a thing", "--root", str(self.repo), "--pr", "https://github.com/o/r/pull/7", "--issue", "271", "--commit", "HEAD", "--source", "https://example.com")
-        entry = json.loads(self.cli(*args, env=env).stdout)
-        self.assertEqual((entry["session_id"], entry["prs"], entry["issues"], entry["commits"]), ("claude-code:abc-1", ["#7"], ["#271"], [sha]))
-        stored = json.loads(self.ledger.read_text())
-        self.assertEqual(stored["session_id"], "claude-code:abc-1")
-        self.assertTrue(self.ledger.read_text().endswith("\n"))
-        self.assertEqual(json.loads(self.index.read_text())["prs"], ["#7"])
-        human = json.loads(self.cli("log", "human event", "--human", "--root", str(self.repo)).stdout)
-        self.assertEqual(human["session_id"], "human")
-        failed = self.cli("log", "no session", "--root", str(self.repo), check=False)
-        self.assertEqual(failed.returncode, 2)
-        self.assertIn("no agent session", failed.stderr)
-        bad = self.cli("log", "bad ref", "--root", str(self.repo), "--pr", "later", env=env, check=False)
-        self.assertEqual(bad.returncode, 2)
-
-    def test_check_logs_grandfathers_legacy_and_requires_session_on_new_events(self) -> None:
-        spec = importlib.util.spec_from_file_location("check_logs_under_test", ROOT / "scripts/agents/check_logs.py")
-        logs = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(logs)
-        root = self.dir / "logs"
-        (root / ".agents/sessions").mkdir(parents=True)
-        legacy = [{"timestamp": "2026-11-20T10:00:00+00:00", "event": "old"}, {"date": "2026-10-01", "event": "older"}]
-        new = "2026-11-22T10:00:00+00:00"
-        self.write_jsonl(root / ".agents/sessions/index.jsonl", [
-            {"session_id": "01a1-legacy", "started_at": "2026-11-20T00:00:00+00:00"},
-            {"session_id": "claude-code:abc", "started_at": new}])
-
-        def errors(rows: list[dict]) -> list[str]:
-            self.write_jsonl(root / ".agents/ledger.jsonl", rows)
-            return logs.check(root, [".agents/ledger.jsonl", ".agents/sessions/index.jsonl"])
-
-        self.assertEqual(errors(legacy), [])
-        self.assertEqual(errors([*legacy, {"timestamp": new, "event": "ok", "session_id": "claude-code:abc"}]), [])
-        self.assertEqual(errors([*legacy, {"timestamp": new, "event": "ok", "session_id": "human"}]), [])
-        self.assertEqual(errors([*legacy, {"timestamp": new, "event": "ok", "session_id": "github-actions:o/r/1/1"}]), [])
-        self.assertTrue(any("needs `session_id`" in e for e in errors([{"timestamp": new, "event": "x"}])))
-        self.assertTrue(any("not registered" in e for e in errors([{"timestamp": new, "event": "x", "session_id": "codex:nope"}])))
-        self.assertTrue(any("invalid session_id" in e for e in errors([{"timestamp": new, "event": "x", "session_id": "nope"}])))
-        self.assertTrue(any("ISO `timestamp`" in e for e in errors([{"date": new, "event": "x", "session_id": "human"}])))
-        self.write_jsonl(root / ".agents/sessions/index.jsonl", [{"session_id": "bare-new", "started_at": new}])
-        self.assertTrue(any("canonical" in e for e in logs.check(root, [".agents/sessions/index.jsonl"])))
 
     # -- D/E. trace
     def squash_fixture(self) -> dict[str, str]:
@@ -2342,7 +2209,6 @@ class TraceabilityTest(unittest.TestCase):
             self.assertIn("#271", result["issues"])
             self.assertTrue(any("Build the thing" in item["text"] for item in result["why"]))
             self.assertEqual([e["event"] for e in result["ledger"]], ["Opened PR 7"])
-        self.assertTrue(any("codex:zzz" in gap for gap in self.traced("#7")["gaps"]))
 
     def test_trace_commit_blame_session_issue_and_legacy_alias(self) -> None:
         refs = self.squash_fixture()
@@ -2405,6 +2271,22 @@ class TraceabilityTest(unittest.TestCase):
             self.assertIsNone(self.tr.gh_json(["pr", "view", "7"]))
             self.assertEqual(run.call_args.kwargs["timeout"], 10)
 
+    def test_online_trace_joins_issue_to_remote_pr_and_commit_trailer(self) -> None:
+        with patch.object(self.tr, "repo_slug", return_value="o/r"), patch.object(self.tr, "gh_json") as gh:
+            gh.side_effect = [
+                {"closedByPullRequestsReferences": [{"number": 7, "url": "https://github.com/o/r/pull/7"}]},
+                {"title": "Fix", "state": "OPEN", "closingIssuesReferences": [{"number": 6}],
+                 "commits": [{"oid": "a" * 40, "messageHeadline": "fix: change",
+                              "messageBody": "Agent-Session: codex:new"}]},
+            ]
+            result = self.tr.trace(self.repo, "issue:6", [], [], online=True)
+        self.assertEqual(result["prs"], ["#7"])
+        self.assertEqual(result["issues"], ["#6"])
+        self.assertEqual([s["session_id"] for s in result["sessions"]], ["codex:new"])
+        self.assertEqual([c["sha"] for c in result["commits"]], ["a" * 40])
+        self.assertEqual(result["ledger"], [])
+        self.assertEqual(result["gaps"], [])
+
     # -- F. PR check
     def check_pr(self, body: str = "", author: str = "") -> subprocess.CompletedProcess[str]:
         args = ["check-pr", "--root", str(self.repo), "--base", "main", "--head", "topic"]
@@ -2426,7 +2308,6 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(informational.returncode, 1)
         mixed = self.check_pr("Agent-Session: none (human)\n")
         self.assertIn("mixed authorship", mixed.stderr)
-        self.assertIn("not in the session index", mixed.stderr)
         placeholder = self.check_pr("Agent-Session: <harness:session-id | none (human)>\n")
         self.assertEqual(placeholder.returncode, 1)
         self.assertIn("::warning::", placeholder.stderr)
@@ -2524,7 +2405,7 @@ class TraceabilityTest(unittest.TestCase):
         self.assertIn("open: claude --resume abc-1", self.cli("trace", "claude-code:abc-1", "--root", str(self.repo)).stdout)
 
     # union-merge friendly index
-    def test_duplicate_index_lines_fold_and_writers_only_append(self) -> None:
+    def test_duplicate_frozen_index_lines_fold_on_read(self) -> None:
         module = load_agentctl_module()
         rows = [{"session_id": "a:1", "status": "active", "issues": ["#1"], "attempts": [{"attempt": 1}], "summary": "first"},
                 {"session_id": "b:2", "status": "active"},
@@ -2536,16 +2417,6 @@ class TraceabilityTest(unittest.TestCase):
         self.write_jsonl(self.index, rows)
         self.assertEqual(len(module.records(self.index)), 2)
         self.assertEqual(len(module.records(self.index, fold=False)), 3)
-        identity = self.tr.Identity("a:1", "a", "unknown", [], "test")
-        before = self.index.read_text()
-        module.ensure_session(self.index, identity)  # nothing new: no write
-        self.assertEqual(self.index.read_text(), before)
-        module.ensure_session(self.index, identity, prs=["#7"])
-        self.assertTrue(self.index.read_text().startswith(before))  # appended
-        self.assertEqual(module.records(self.index)[0]["prs"], ["#7"])
-        self.assertEqual(module.heal_session_index(self.index), 2)  # `maintain`/`heal` compact: 4 lines -> 2
-        self.assertEqual(len(self.index.read_text().splitlines()), 2)
-
     def test_check_logs_accepts_duplicate_index_lines_and_gitattributes_declare_union(self) -> None:
         spec = importlib.util.spec_from_file_location("check_logs_dupes", ROOT / "scripts/agents/check_logs.py")
         logs = importlib.util.module_from_spec(spec)
@@ -2590,7 +2461,7 @@ class TraceabilityTest(unittest.TestCase):
         facts.connection.close()
 
     # doctor
-    def test_doctor_reports_registration_command_and_equivalence_coverage(self) -> None:
+    def test_doctor_reports_equivalence_coverage(self) -> None:
         module = load_agentctl_module()
         old, new = self.rebased_fixture("subject")
         self.commit("feat: tagged\n\nAgent-Session: claude-code:abc-1", name="t.txt")
@@ -2598,14 +2469,12 @@ class TraceabilityTest(unittest.TestCase):
         env = {"AGENT_LEDGER_FILE": str(self.ledger), "AGENT_EQUIVALENCE_CACHE": str(self.dir / "eq.json"), "CLAUDE_CODE_SESSION_ID": "fresh-1"}
         with patch.object(module, "INDEX", self.index), patch.dict(module.os.environ, env):
             report = module.traceability_report(self.repo)
-        self.assertIs(report["current_session_registered"], False)
-        self.assertIn("agentctl sessions register", report["register_command"])
         coverage = report["main_coverage"]
         self.assertEqual((coverage["trailer"], coverage["rebase-equivalent"], coverage["unresolved"]), (1, 1, 3))  # base + main-moved + nobody
         self.assertEqual(coverage["coverage_pct"], 40.0)
 
     # -- round 3: heal vs maintain, ended_at, --infer
-    def test_heal_never_rewrites_tracked_logs_but_maintain_compacts(self) -> None:
+    def test_heal_and_maintain_leave_frozen_index_untouched(self) -> None:
         module = load_agentctl_module()
         rows = [{"session_id": "a:1", "status": "active"}, {"session_id": "a:1", "status": "completed"}]
         self.write_jsonl(self.index, rows)
@@ -2616,17 +2485,7 @@ class TraceabilityTest(unittest.TestCase):
             module.heal(args)
             self.assertEqual(self.index.read_text(), before)
             module.maintain(args)
-        self.assertEqual(len(self.index.read_text().splitlines()), 1)
-        self.assertEqual(json.loads(self.index.read_text())["status"], "completed")
-
-    def test_session_end_records_ended_at(self) -> None:
-        env = {"CLAUDE_CODE_SESSION_ID": "abc-1"}
-        self.cli("sessions", "--root", str(self.repo), "register", "--summary", "work", env=env)
-        self.assertNotIn("ended_at", self.tr.fold_records(self.tr.read_jsonl(self.index))[0])
-        self.cli("sessions", "--root", str(self.repo), "register", "--status", "completed", env=env)
-        record = self.tr.fold_records(self.tr.read_jsonl(self.index))[0]
-        self.assertEqual(record["status"], "completed")
-        self.assertIsNotNone(self.tr.parse_time(record["ended_at"]))
+        self.assertEqual(self.index.read_text(), before)
 
     def test_trace_infer_is_opt_in_labelled_and_not_coverage(self) -> None:
         module = load_agentctl_module()
@@ -2974,39 +2833,19 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(self.calls(), [])
         self.assertFalse(self.index.exists(), "dry run records nothing")
 
-    def test_session_archive_fetch_commands_and_index_record(self) -> None:
+    def test_archive_fetch_uses_bucket_or_frozen_pointer(self) -> None:
         archived = json.loads(self.cli("sessions", "archive", "--json").stdout)
-        record = self.tr.fold_records(self.tr.read_jsonl(self.index))[0]
-        self.assertEqual((record["transcript"], record["transcript_sha256"]), (archived["uri"], archived["sha256"]))
-        self.assertIsNotNone(self.tr.parse_time(record["archived_at"]))
+        self.assertFalse(self.index.exists())
         fetched = self.cli("sessions", "fetch", self.session).stdout.strip()
         self.assertTrue(fetched.startswith(str(self.dir / "cache/claude-code")) and fetched.endswith(archived["sha256"]))
         self.assertTrue((Path(fetched) / "transcript.jsonl").is_file())
+        self.index.write_text(json.dumps({"session_id": self.session, "transcript": archived["uri"]}) + "\n")
         before = len(self.calls())
         self.assertEqual(self.cli("sessions", "fetch", self.session).stdout.strip(), fetched)  # cached
         self.assertEqual(len(self.calls()), before)
         traced = json.loads(self.cli("trace", self.session, "--json", "--root", str(ROOT)).stdout)
         self.assertEqual(traced["sessions"][0]["archive"]["fetch"], f"scripts/agents/agentctl sessions fetch {self.session}")
         self.assertIn("fetch:   scripts/agents/agentctl sessions fetch", self.cli("trace", self.session, "--root", str(ROOT)).stdout)
-
-    def test_session_completion_archives_automatically_and_never_blocks(self) -> None:
-        ended = json.loads(self.cli("sessions", "--root", str(ROOT), "register", "--status", "completed", "--summary", "work").stdout)
-        self.assertEqual(ended["archive"]["status"], "archived")
-        record = self.tr.fold_records(self.tr.read_jsonl(self.index))[0]
-        self.assertEqual((record["status"], record["transcript"]), ("completed", ended["archive"]["uri"]))
-        calls = len(self.calls())
-        skipped = json.loads(self.cli("sessions", "--root", str(ROOT), "register", "--status", "completed", "--no-archive").stdout)
-        self.assertNotIn("archive", skipped)
-        self.assertEqual(len(self.calls()), calls)
-        self.index.unlink()
-        failed = self.cli("sessions", "--root", str(ROOT), "register", "--status", "completed", "--summary", "again", FAKE_GCLOUD_FAIL="1")
-        self.assertEqual(failed.returncode, 0)
-        self.assertIn("warning: session transcript not archived", failed.stderr)
-        self.assertIn("gcloud auth login", failed.stderr)
-        self.assertEqual(json.loads(failed.stdout)["archive"]["status"], "failed")
-        self.assertNotIn("transcript", self.tr.fold_records(self.tr.read_jsonl(self.index))[0])
-        nothing = json.loads(self.cli("sessions", "--root", str(ROOT), "register", "--status", "completed", CLAUDE_CODE_SESSION_ID="no-transcript").stdout)
-        self.assertEqual(nothing["archive"]["status"], "skipped")
 
     def test_unauthenticated_gcloud_gives_actionable_message(self) -> None:
         result = self.cli("sessions", "archive", check=False, FAKE_GCLOUD_AUTH="0")
@@ -3053,33 +2892,12 @@ class ArchiveTest(unittest.TestCase):
         aliased = self.session.replace("claude-code:", "claude:", 1)
         self.index.write_text("".join(json.dumps({"session_id": sid, "started_at": "2026-11-22T00:00:00+00:00"}) + "\n"
                                       for sid in (aliased, "gemini-cli:unsupported")))
+        frozen = self.index.read_bytes()
         result = self.cli("sessions", "archive", "--all", "--json")
+        self.assertEqual(self.index.read_bytes(), frozen)
         summary = json.loads(result.stdout)
         self.assertEqual(summary["pending"], 1, "the claude alias is archivable; unsupported harnesses stay excluded")
         self.assertEqual(sum(v for k, v in summary.items() if k in ("archived", "skipped")), 1)
-
-    def test_doctor_archive_report_and_index_transcript_rule(self) -> None:
-        module = load_agentctl_module()
-        self.index.write_text(json.dumps({"session_id": self.session, "started_at": "2026-11-22T00:00:00+00:00"}) + "\n")
-        with patch.dict(module.os.environ, self.env()):
-            report = module.archive_report(self.tr.read_jsonl(self.index))
-        self.assertEqual((report["configured"], report["gcloud_available"], report["gcloud_authenticated"]), (True, True, True))
-        self.assertEqual((report["sessions_without_archive"], report["bucket"]), (1, "gs://test-bucket/sessions/"))
-        spec = importlib.util.spec_from_file_location("check_logs_archive", ROOT / "scripts/agents/check_logs.py")
-        logs = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(logs)
-        root = self.dir / "repo"
-        (root / ".agents/sessions").mkdir(parents=True)
-        index = root / ".agents/sessions/index.jsonl"
-        base = {"session_id": self.session, "started_at": "2026-11-22T00:00:00+00:00"}
-        index.write_text(json.dumps({**base, "transcript": "/home/me/.claude/x.jsonl"}) + "\n")
-        self.assertTrue(any("gs://" in e for e in logs.check(root, [".agents/sessions/index.jsonl"])))
-        index.write_text(json.dumps({**base, "transcript": "gs://b/sessions/claude-code/x/" + "a" * 64 + ".tar.gz"}) + "\n")
-        self.assertEqual(logs.check(root, [".agents/sessions/index.jsonl"]), [])
-        legacy = {"session_id": "01a1", "started_at": "2026-11-20T00:00:00+00:00", "transcript": "/old/local/path"}
-        index.write_text(json.dumps(legacy) + "\n")
-        self.assertEqual(logs.check(root, [".agents/sessions/index.jsonl"]), [])
-
 
 if __name__ == "__main__":
     unittest.main()

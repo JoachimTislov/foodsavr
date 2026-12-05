@@ -225,26 +225,28 @@ def ci_metrics(runs):
     return metrics
 
 
+def delivered_sessions(messages):
+    """Unique agent IDs on commit messages, excluding explicit human markers."""
+    return {session for message in messages for session in agentctl.tr.declared_sessions(message)
+            if session != agentctl.tr.HUMAN}
+
+
+def delivery_commits(start, end):
+    # Git's date filters are inclusive at both ends. Apply the audit's window explicitly.
+    raw = git("log", "--no-merges", "--format=%cI%x00%B", "-z",
+              "--since-as-filter=" + start.isoformat(), "--until=" + end.isoformat())
+    fields = iter(raw.split("\x00"))
+    return [message for stamp, message in zip(fields, fields) if in_window(stamp, start, end)]
+
+
 def agent_metrics(data):
-    sessions = data["sessions"]
-    metrics = {"agent.sessions": len(sessions)}
-    for field in ("provider", "harness"):
-        for value, count in Counter(key(str(row.get(field) or "unknown")) for row in sessions).items():
-            metrics[f"agent.{field}.{value}"] = count
-    runs = {row["run_id"] for row in data.get("window_ledger", data["ledger"]) if row.get("run_id") and
-            (row.get("status") == "unavailable" or row.get("failure_kind") == "quota_exhausted"
-             or row.get("reason") == "quota-exhausted")}
-    metrics["agent.quota-or-unavailable-runs"] = len(runs)
-    delivered = {row.get("session_id") for row in data["ledger"]
-                 if row.get("prs") or (row.get("references") or {}).get("prs")
-                 or re.search(r"\b(pushed|opened pr)\b", str(row.get("event") or row.get("summary") or row.get("message") or ""), re.I)}
-    metrics["agent.closed-lanes-without-delivery"] = sum(
-        row.get("status") in {"completed", "failed", "cancelled"} and bool(row.get("issues"))
-        and not row.get("prs") and row["session_id"] not in delivered for row in data.get("ended_sessions", sessions)
-    )
-    metrics["agent.commits-missing-trailer"] = sum(
-        not trailers.strip() for trailers in data["commit_trailers"]
-    )
+    commits = data["delivery_commits"]
+    sessions = delivered_sessions(commits)
+    metrics = {"agent.delivered-sessions": len(sessions)}
+    for harness, count in Counter(key(session.split(":", 1)[0]) for session in sessions).items():
+        metrics[f"agent.delivered-harness.{harness}"] = count
+    metrics["agent.actions-runs"] = sum(workflow_name(run).startswith("Agent ") for run in data["runs"])
+    metrics["agent.commits-missing-trailer"] = sum(not agentctl.tr.declared_sessions(message) for message in commits)
     return metrics
 
 
@@ -491,12 +493,6 @@ def public_pages(endpoint):
 
 
 def collect_sources(repo, start, end):
-    # A folded session can be updated long after it started. Cohort on its start time.
-    registrations = agentctl.records()
-    sessions = [row for row in registrations if in_window(row.get("started_at"), start, end)]
-    ended_sessions = [row for row in registrations if in_window(row.get("ended_at"), start, end)]
-    ledger = [row for row in agentctl.ledger_rows()
-              if (moment := agentctl.tr.record_time(row)) and moment <= end]
     reviews = [row for row in rows(Path(".agents/reviews/history.jsonl"))
                if row.get("type") == "review" and in_window(row.get("timestamp"), start, end)]
     candidates = pages(repo, "pulls", state="open")
@@ -509,7 +505,7 @@ def collect_sources(repo, start, end):
             break
     candidates = [pr for pr in candidates if time(pr["created_at"]) <= end]
     return {
-        "sessions": sessions, "ended_sessions": ended_sessions, "ledger": ledger, "reviews": reviews,
+        "delivery_commits": delivery_commits(start, end), "reviews": reviews,
         "open": candidates, "merged": merged,
     }
 
@@ -700,12 +696,6 @@ def collect_details(repo, data, start, end):
                        and in_window(event.get("created_at"), start, end)
                        for pr in data["merged"] + data["open"] for event in pr["timeline"])
         data["held"] = max(data["held"], removals)
-    data["window_ledger"] = [row for row in data["ledger"]
-                             if start < agentctl.tr.record_time(row) <= end]
-    commits = git("log", "--format=%H%x00%(trailers:key=Agent-Session,valueonly)",
-                  "--since-as-filter=" + start.isoformat(), "--until=" + end.isoformat())
-    data["commit_trailers"] = [record.partition("\x00")[2] for record in commits.splitlines()
-                               if "\x00" in record]
 
 
 def collect(args):
@@ -720,7 +710,7 @@ def collect(args):
         time(history[0]["start"]) if history else end - timedelta(days=1))
     repo = os.environ["GITHUB_REPOSITORY"]
     data = collect_sources(repo, start, end)
-    sessions, merged = len(data["sessions"]), len(data["merged"])
+    sessions, merged = len(delivered_sessions(data["delivery_commits"])), len(data["merged"])
     snapshot = {
         "run_id": run_id, "start": start.isoformat(), "end": end.isoformat(),
         "sessions": sessions, "merged": merged, "status": "deferred",
@@ -846,7 +836,7 @@ def finding_body(finding):
 
 def report(snapshot):
     if snapshot["status"] == "deferred":
-        return (f"Audit deferred. The window has {snapshot['sessions']} new sessions "
+        return (f"Audit deferred. The window has {snapshot['sessions']} sessions with delivered commits "
                 f"and {snapshot['merged']} merged PRs.")
     label = "Baseline" if snapshot["baseline"] else "Comparison with the previous audit"
     lines = [f"## {label}", "", f"{snapshot['start']} through {snapshot['end']}", "",

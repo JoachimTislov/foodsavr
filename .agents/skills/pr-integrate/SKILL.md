@@ -29,11 +29,11 @@ With a scope label, keep only PRs that carry it or whose `Closes #N` issue carri
 
 Per PR, in order, stopping at the first hit:
 
-1. `scripts/agents/agentctl trace '#N'` and `scripts/agents/agentctl context '#N'`: sessions registered with `--pr`, and the `Agent-Session` trailers on its commits.
-2. The head branch: `scripts/agents/agentctl context '<headRefName>'`; in T3, the thread whose worktree holds that branch.
+1. Inspect the PR body and commits with `gh pr view <N> --json body,commits,headRefName`. Use the `Agent-Session` trailers to identify candidate owners.
+2. In T3, match the head branch to the thread whose worktree holds it.
 3. The author: Dependabot and other bots own their own PRs; a human author with no session is `owner: human`.
 
-Record liveness the way [align/COORDINATION.md](../align/COORDINATION.md#discover-owners) defines it: `active`, `waiting`, `finished`, or `unknown`. A `finished` or `unknown` owner leaves the PR **orphaned**; an orphan may be adopted by the next session that registers with `--pr`, after the attempted handoff is recorded.
+Record liveness the way [align/COORDINATION.md](../align/COORDINATION.md#discover-owners) defines it: `active`, `waiting`, `finished`, or `unknown`. A `finished` or `unknown` owner leaves the PR **orphaned**; an orphan may be adopted after the new session records the attempted handoff and its session ID on the PR.
 
 Cooperation is the default: every `active` or `waiting` owner is contacted before the map is final. Send each one its PR rows in the COORDINATION.md handoff format through the host's session messaging (T3: the owner's thread; locally: `ListAgents` and `SendMessage`), and record its reply (`ready at <sha>`, `working`, or `hold: <reason>`) in the row. A coordinator that already owns the scope receives the whole map instead and decides; silence leaves the row `unconfirmed`, never transfers ownership.
 
@@ -68,6 +68,6 @@ Integration order: stack parents before children, then the gate's order (oldest 
 
 ## 5. Report
 
-Output the map as a table: `PR | head | owner session (liveness) | unmet requirements | next action | actor`. Then log it: `scripts/agents/agentctl log 'integrate: map of <n> PRs (<ready> ready, <blocked> blocked)'`.
+Output the map as a table with PR, head, owner session and liveness, unmet requirements, next action, and actor.
 
 Done when every open PR has a row with a named actor; a PR with no determinable owner is listed as orphaned, never skipped.

@@ -17,7 +17,7 @@ Apply `eval` with this yardstick and evidence.
 
 **Evidence**, per code unit in scope:
 
-- the **reason**: the spec line or ADR it serves, found with `knowledge` (`get_why`, `agentctl trace <path:line>`);
+- the **reason**. Use `knowledge` and Repowise `get_why` to find the spec or ADR it serves.
 - **orphans**: domain code with no traceable reason, and spec rules with no code (spec-ahead rules are expected; `specs/status.md` says which);
 - **contradictions**: code that does what the spec forbids, or names a concept differently.
 

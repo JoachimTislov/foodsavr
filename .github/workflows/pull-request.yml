@@ -6,7 +6,7 @@ name: Pull Request
 # PR check, so a PR update boots one workflow instead of eight.
 #
 # Stage 1, `Decide whether to run CI` (required check): PR base freshness, commit
-#   traceability and event logs, dependency review, then every suite decision. A
+#   traceability and active JSONL logs, dependency review, then every suite decision. A
 #   failed preflight fails this required check, so the skipped suites behind it never
 #   count as passing (ADR 0006).
 # Stage 2: `Check & Test` (required), release scripts, agent system, documentation
@@ -116,7 +116,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: scripts/agents/agentctl check-pr --base "$BASE_SHA" --head "$HEAD_SHA"
 
-      - name: "Preflight: validate agent event logs"
+      - name: "Preflight: validate active repository JSONL"
         if: github.event_name == 'pull_request'
         run: python3 scripts/agents/check_logs.py
 
@@ -329,11 +329,8 @@ jobs:
         run: python3 scripts/ci/local_ci.py --group agents
       - name: Exercise declarative workflow lifecycle
         env:
-          AGENT_LEDGER_FILE: ${{ runner.temp }}/agent-ledger.jsonl
-          AGENT_SESSION_INDEX: ${{ runner.temp }}/sessions.jsonl
           AGENT_KNOWLEDGE_DB: ${{ runner.temp }}/knowledge.sqlite3
         run: |
-          cp .agents/ledger.jsonl "$AGENT_LEDGER_FILE"
           report="$RUNNER_TEMP/repository-health.json"
           code=0
           scripts/agents/agentctl workflow run .agents/workflows/repository-health.json > "$report" || code=$?
@@ -348,7 +345,8 @@ jobs:
             echo "::error title=Repository health failed::status=${status:-unreadable}, exit code=${code}"
             exit 1
           fi
-          test -s "$AGENT_LEDGER_FILE"
+          test -s "$(jq -er '.events' "$report")"
+          git diff --exit-code -- .agents/events .agents/ledger.jsonl .agents/sessions/index.jsonl
       - name: Check generated state is ignored
         run: test -z "$(git status --porcelain)"
 

@@ -16,9 +16,8 @@ The optional **scope label** (for example `area/ui` or a theme label) narrows th
 
 ## 0. Join the fleet
 
-1. Register the session (`AGENTS.md`, Sessions).
-2. Read the switch: `gh variable get RISK_BYPASS_UNTIL`; active when it is today or later and no production release has shipped (ADR 0012 ends at the earlier of the two). Read the open flow tracker issue: the previous pass, its carry-over, and the session that ran it.
-3. Discover every other live session (host session listing, `scripts/agents/agentctl context "integration flow"`, open PR owners) and run `align` with each: announce this pass's scope, agree one flow coordinator (an active coordinator from the tracker keeps the role; this session asks to join it), and split the work so no two sessions own the same PR or issue. Done when every live session has acknowledged the split or is recorded `unconfirmed`, and its work is excluded from this pass.
+1. Read the switch: `gh variable get RISK_BYPASS_UNTIL`; active when it is today or later and no production release has shipped (ADR 0012 ends at the earlier of the two). Read the open flow tracker issue: the previous pass, its carry-over, and the session that ran it.
+2. Find live sessions through the host and PR owners through `pr-integrate`. Use `align` to agree scope, coordinator and lane ownership with each session. Keep an active coordinator in the role. Mark unconfirmed owners and exclude their lanes from this pass.
 
 ## 1. Integrate in-flight work
 
@@ -50,7 +49,7 @@ The batch is not a barrier. On every merge, stopped lane, or owner question, re-
 
 ## 4. Track
 
-Update the flow tracker issue: rewrite its body to the current state (pass number, switch state, coordinator and sessions, integration map summary, verdict counts, current batch link, owner actions), and comment the pass delta. Log it: `scripts/agents/agentctl log 'flow: pass <n> (<merged> merged, <ready> ready, <closed> closed, <owner> owner)' --issue '#<tracker>'`.
+Update the flow tracker issue with the pass number, switch state, coordinator and sessions, integration map summary, verdict counts, current batch link and owner actions. Comment with the changes from this pass.
 
 ## 5. Next pass
 

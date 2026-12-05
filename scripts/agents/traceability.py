@@ -535,8 +535,9 @@ class Tracer:
         return [i for i, e in enumerate(self.ledger) if number in ref_numbers(e.get(field))
                 or (field == "prs" and number in ref_numbers(e.get("references", {}).get("prs")))]
 
-    def add_commit(self, rev: str, via: str, deep: bool = True) -> dict[str, Any] | None:
-        info = self.facts.info(rev)
+    def add_commit(self, rev: str, via: str, deep: bool = True,
+                   remote: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        info = self.facts.info(rev) or remote
         if info is None:
             return None
         sha = info["sha"]
@@ -557,7 +558,7 @@ class Tracer:
             self.link_recorded(sha, f"commit {sha[:9]}")
             if not info["sessions"]:
                 self.link_equivalents(info)
-            if self.online and not self.session_via_for(info):
+            if self.online and not info["prs"]:
                 self.link_online_prs(info)
             if self.infer and not self.session_via_for(info):
                 self.link_inferred(info)
@@ -641,11 +642,25 @@ class Tracer:
                         self.add_commit(sha, f"trailer of a session on #{number} (inferred)")
                 self.notes.append(f"PR #{number} is not named in any commit subject (rebase merge); commits are inferred from session trailers, use --online for exact ones")
         if self.online:
-            data = gh_json(["pr", "view", str(number), "--json", "title,body,state,mergeCommit,commits,url"])
+            data = gh_json(["pr", "view", str(number), "--json", "title,body,state,mergeCommit,commits,url,closingIssuesReferences"])
             if data:
                 self.pr_titles[f"#{number}"] = f"{data.get('title', '')} [{data.get('state', '')}]"
                 for value in declared_sessions(data.get("body") or ""):
                     self.add_session(value, f"pr-body #{number}")
+                self.issues.update(f"#{issue['number']}" for issue in data.get("closingIssuesReferences") or [])
+                if not from_commit:
+                    for commit in data.get("commits") or []:
+                        sha = commit.get("oid")
+                        if not sha:
+                            continue
+                        subject = commit.get("messageHeadline") or ""
+                        remote = {
+                            "sha": sha, "subject": subject,
+                            "message": f"{subject}\n\n{commit.get('messageBody') or ''}",
+                            "date": commit.get("authoredDate") or "",
+                            "author": next(iter(commit.get("authors") or []), {}).get("name") or "",
+                        }
+                        self.add_commit(sha, f"commit on #{number} (gh)", deep=False, remote=remote)
                 oid = (data.get("mergeCommit") or {}).get("oid")
                 if oid and not from_commit:
                     # Rebase merge (this repo's policy): mergeCommit is the tip of N rewritten commits.
@@ -673,6 +688,16 @@ class Tracer:
                 continue  # the PR's own squash commit, not an issue mention
             self.add_commit(sha, f"mentions #{number}", deep=False)
             hits = True
+        if self.online:
+            data = gh_json(["issue", "view", str(number), "--json", "body,closedByPullRequestsReferences"])
+            if data:
+                hits = True
+                for value in declared_sessions(data.get("body") or ""):
+                    self.add_session(value, f"issue-body #{number}")
+                repo = repo_slug(self.root)
+                for pr in data.get("closedByPullRequestsReferences") or []:
+                    if repo and (pr.get("url") or "").startswith(f"https://github.com/{repo}/pull/"):
+                        self.pr(f"#{pr['number']}")
         if force or hits:
             self.issues.add(f"#{number}")
 
@@ -680,9 +705,7 @@ class Tracer:
         self.add_session(session_id, "query")
         record = find_record(self.sessions, session_id)
         aliases = [session_id] + ([record["session_id"], *record.get("related", [])] if record else [])
-        if record is None:
-            self.gaps.append(f"session {session_id} is not registered in the session index")
-        else:
+        if record:
             for ref in record.get("commits", []):
                 self.add_commit(str(ref), "index", deep=False)
             for ref in record.get("prs", []):
@@ -708,9 +731,6 @@ class Tracer:
             self.gaps.append(f"run {run_id} not resolvable offline; pass --online (needs gh) or a provenance artifact")
 
     def finish(self) -> None:
-        for session_id in self.session_via:
-            if find_record(self.sessions, session_id) is None and session_id != HUMAN and not session_id.startswith(("github-actions:", "agentctl:")):
-                self.gaps.append(f"session {session_id} is not registered in the session index")
         if not self.session_via and not self.gaps:
             self.gaps.append("no session linked to this reference")
         self.gaps = unique(self.gaps)
@@ -847,13 +867,12 @@ def is_bot(name: str, email: str = "") -> bool:
     return "[bot]" in text or name.lower() in {"dependabot", "github-actions", "github-actions[bot]"}
 
 
-def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "",
-             sessions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "") -> dict[str, Any]:
     """Rebase merges drop the PR body, so ownership must live in the commits.
 
     Every non-bot commit needs an `Agent-Session:` trailer. The PR body may only
     declare `none (human)`, which exempts trailer-less (human) commits. Session
-    IDs in the body are informational. Unknown trailer sessions only warn.
+    IDs in the body are informational.
     """
     body_values = declared_sessions(body)
     human_body = HUMAN in body_values
@@ -876,10 +895,6 @@ def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "",
         commits.append({"sha": sha, "subject": info["subject"], "sessions": found, "status": status})
         if status == "missing":
             missing.append(commits[-1])
-        if sessions is not None:
-            for value in agent:
-                if find_record(sessions, value) is None and not value.startswith(("github-actions:", "agentctl:")):
-                    warnings.append(f"{sha[:9]}: session {value} is not in the session index (run `agentctl sessions register` before pushing)")
     errors = []
     if missing:
         errors.append(
