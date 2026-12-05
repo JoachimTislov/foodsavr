@@ -106,6 +106,10 @@ final class CommandEntry extends ActivityEntry {
       expirationDate: DateTime.tryParse(
         payload['expirationDate'] as String? ?? '',
       )?.toLocal(),
+      estimated: payload['estimated'] == true,
+      registeredAt: DateTime.tryParse(
+        payload['registeredAt'] as String? ?? '',
+      )?.toLocal(),
       occurredAt: event.occurredAt,
       productName: payload['productName'] as String?,
       barcode: payload['barcode'] as String?,

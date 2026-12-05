@@ -1,3 +1,7 @@
+## 2026-12-05
+
+- Anslåtte utløpsdatoer bruker tidligere bekreftede datoer også etter at siste vare er brukt, og teller kalenderdager når klokken stilles.
+
 ## 2026-12-04
 
 - Skann en GS1-kode for å fylle inn produkt og utløpsdato samtidig. Når datoen er uleselig, kan du anslå den ut fra tidligere registreringer eller vanlig holdbarhet.

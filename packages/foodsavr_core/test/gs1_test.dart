@@ -158,6 +158,14 @@ void main() {
       expect(code.bestBefore, DateTime(2027, 3, 1));
     });
 
+    test('accepts an uppercase URL scheme', () {
+      final code = Gs1Code.parse(
+        'HTTPS://ID.GS1.ORG/01/07038010000065?17=270315',
+        now: now,
+      );
+      expect(code?.expiry, DateTime(2027, 3, 15));
+    });
+
     test('pads a shorter GTIN and allows a path prefix', () {
       final code = Gs1Code.parse(
         'https://brand.example/products/01/7038010000065?17=270315',

@@ -3,6 +3,18 @@ import 'package:test/test.dart';
 
 void main() {
   group('ObservedShelfLife', () {
+    test('adds a calendar day across the fall clock change', () {
+      final registered = DateTime(2026, 10, 25, 0, 30);
+      expect(
+        ObservedShelfLife.expiryDate(registered, 1),
+        DateTime(2026, 10, 26),
+      );
+      expect(
+        ObservedShelfLife.expiryDate(DateTime.utc(2026, 12, 31, 22), 1),
+        DateTime.utc(2027, 1, 1),
+      );
+    });
+
     test('a sample counts calendar days and ignores the time of day', () {
       expect(
         ObservedShelfLife.sample(

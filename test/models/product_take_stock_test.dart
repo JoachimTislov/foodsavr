@@ -20,13 +20,54 @@ void main() {
     final (product: left, :takes) = product.takeStock(4);
 
     expect(takes, [
-      (expirationDate: soon, quantity: 2),
-      (expirationDate: later, quantity: 1),
-      (expirationDate: null, quantity: 1),
+      (expirationDate: soon, quantity: 2, estimated: false, registeredAt: null),
+      (
+        expirationDate: later,
+        quantity: 1,
+        estimated: false,
+        registeredAt: null,
+      ),
+      (expirationDate: null, quantity: 1, estimated: false, registeredAt: null),
     ]);
     expect(left.expiries, isEmpty);
     expect(left.nonExpiringQuantity, 1);
     expect(takes.fold(left, (p, take) => p.returnStock(take)).quantity, 5);
+  });
+
+  test('depleted confirmed batches still inform shelf life', () {
+    final registered = DateTime(2029, 12, 25);
+    final confirmed = product.copyWith(
+      expiries: [
+        ExpiryEntry(
+          quantity: 1,
+          expirationDate: soon,
+          registeredAt: registered,
+        ),
+      ],
+      nonExpiringQuantity: 0,
+    );
+    final (product: emptied, :takes) = confirmed.takeStock(1);
+    final reloaded = Product.fromJson(emptied.toJson());
+    expect(reloaded.expiries, isEmpty);
+    expect(reloaded.observedShelfLifeDays, 7);
+    expect(confirmed.adjustQuantity(-1).observedShelfLifeDays, 7);
+    expect(reloaded.returnStock(takes.single).observedShelfLifeDays, 7);
+  });
+
+  test('restores a taken estimate with its registration time', () {
+    final registered = DateTime(2029, 12, 25);
+    final estimated = ExpiryEntry(
+      quantity: 1,
+      expirationDate: soon,
+      registeredAt: registered,
+      estimated: true,
+    );
+    final (product: emptied, :takes) = product
+        .copyWith(expiries: [estimated])
+        .takeStock(1);
+    final restored = emptied.returnStock(takes.single);
+    expect(restored.expiries.single, estimated);
+    expect(restored.observedShelfLifeDays, isNull);
   });
 
   test('never takes more than the stock', () {

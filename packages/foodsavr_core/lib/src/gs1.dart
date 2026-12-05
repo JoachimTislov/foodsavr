@@ -61,7 +61,7 @@ class Gs1Code {
   }
 
   static bool _isUri(String input) =>
-      input.startsWith('http://') || input.startsWith('https://');
+      RegExp(r'^https?://', caseSensitive: false).hasMatch(input);
 
   static Gs1Code? _fromElements(Map<String, String> ai, DateTime now) {
     final gtin = ai['01'];

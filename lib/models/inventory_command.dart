@@ -5,7 +5,12 @@ enum InventoryCommandType { consumed, discarded, dismissed }
 
 /// Units taken from one expiry entry; a null [expirationDate] is the
 /// non-expiring pool.
-typedef StockTake = ({DateTime? expirationDate, int quantity});
+typedef StockTake = ({
+  DateTime? expirationDate,
+  int quantity,
+  bool estimated,
+  DateTime? registeredAt,
+});
 
 /// One user command for the event inbox (ADR 0005).
 class InventoryCommand {
@@ -16,6 +21,10 @@ class InventoryCommand {
   final int quantity;
   final DateTime? expirationDate;
   final DateTime occurredAt;
+
+  /// Expiry metadata used when undoing a stock change.
+  final bool estimated;
+  final DateTime? registeredAt;
 
   /// Snapshot so history survives deleting the product.
   final String? productName;
@@ -32,6 +41,8 @@ class InventoryCommand {
     required this.quantity,
     required this.occurredAt,
     this.expirationDate,
+    this.estimated = false,
+    this.registeredAt,
     this.productName,
     this.barcode,
     this.category,

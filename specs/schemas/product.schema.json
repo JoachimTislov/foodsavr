@@ -25,6 +25,7 @@
       },
       "description": "Quantities and their expiration dates (ExpiryEntry)"
     },
+    "shelfLifeHistory": { "type": "object", "default": {}, "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "Recent confirmed shelf-life observations keyed by registration and expiry dates" },
     "nonExpiringQuantity": { "type": "integer", "default": 0 },
     "category": { "type": ["string", "null"] },
     "imageUrl": { "type": ["string", "null"] },
