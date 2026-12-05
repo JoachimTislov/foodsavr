@@ -36,9 +36,8 @@ void main() {
       for (final collection in [_inventory, _shoppingList])
         collection.id: collection,
     };
-    when(
-      () => repository.getCollections('user'),
-    ).thenAnswer((_) async => stored.values.toList());
+    when(() => repository.getCollections('user'))
+        .thenAnswer((_) async => stored.values.toList());
     when(() => repository.delete(any())).thenAnswer((call) async {
       stored.remove(call.positionalArguments.single);
     });

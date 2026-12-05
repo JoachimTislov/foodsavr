@@ -39,9 +39,8 @@ void main() {
     await getIt.reset();
     authService = _MockAuthService();
     when(() => authService.currentUser).thenReturn(null);
-    when(
-      () => authService.authStateChanges,
-    ).thenAnswer((_) => const Stream.empty());
+    when(() => authService.authStateChanges)
+        .thenAnswer((_) => const Stream.empty());
     getIt.registerFactory<UserController>(
       () => UserController(authService, Logger(level: Level.off)),
     );
@@ -149,9 +148,8 @@ void main() {
   });
 
   testWidgets('signup submits without ticking anything', (tester) async {
-    when(
-      () => authService.signUp(email: 'a@b.com', password: 'password123'),
-    ).thenAnswer((_) async => _MockUserCredential());
+    when(() => authService.signUp(email: 'a@b.com', password: 'password123'))
+        .thenAnswer((_) async => _MockUserCredential());
     await pumpView(tester, const AuthView(isLogin: false));
 
     await tester.enterText(find.byType(TextFormField).first, 'a@b.com');
@@ -159,9 +157,8 @@ void main() {
     await tester.tap(find.text('Register'));
     await tester.pumpAndSettle();
 
-    verify(
-      () => authService.signUp(email: 'a@b.com', password: 'password123'),
-    ).called(1);
+    verify(() => authService.signUp(email: 'a@b.com', password: 'password123'))
+        .called(1);
   });
 
   for (final (label, path) in [
@@ -188,9 +185,8 @@ void main() {
   });
 
   testWidgets('landing guest sign-in opens the dashboard', (tester) async {
-    when(
-      () => authService.signInAsGuest(),
-    ).thenAnswer((_) async => _MockUserCredential());
+    when(() => authService.signInAsGuest())
+        .thenAnswer((_) async => _MockUserCredential());
     await pumpView(tester, const LandingPageView());
 
     await tester.tap(guestButton);
@@ -242,9 +238,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(message), findsOneWidget);
 
-      when(
-        () => authService.signInAsGuest(),
-      ).thenAnswer((_) async => _MockUserCredential());
+      when(() => authService.signInAsGuest())
+          .thenAnswer((_) async => _MockUserCredential());
       await tester.tap(find.text('Try Again'));
       await tester.pumpAndSettle();
 
@@ -255,9 +250,8 @@ void main() {
   testWidgets('a failed email sign-in shows an error and retries', (
     tester,
   ) async {
-    when(
-      () => authService.signIn(email: 'a@b.com', password: 'password123'),
-    ).thenAnswer((_) => Future.error(Exception('offline')));
+    when(() => authService.signIn(email: 'a@b.com', password: 'password123'))
+        .thenAnswer((_) => Future.error(Exception('offline')));
     await pumpView(tester, const AuthView());
 
     await tester.enterText(find.byType(TextFormField).first, 'a@b.com');
@@ -271,9 +265,8 @@ void main() {
     await tester.tap(find.text('Try Again'));
     await tester.pumpAndSettle();
 
-    verify(
-      () => authService.signIn(email: 'a@b.com', password: 'password123'),
-    ).called(2);
+    verify(() => authService.signIn(email: 'a@b.com', password: 'password123'))
+        .called(2);
   });
 
   for (final (button, serviceCall, message) in [
@@ -316,9 +309,8 @@ void main() {
   }
 
   testWidgets('a password reset message offers no retry', (tester) async {
-    when(
-      () => authService.sendPasswordResetEmail('a@b.com'),
-    ).thenAnswer((_) => Future.error(Exception('offline')));
+    when(() => authService.sendPasswordResetEmail('a@b.com'))
+        .thenAnswer((_) => Future.error(Exception('offline')));
     await pumpView(tester, const AuthView());
 
     await tester.enterText(find.byType(TextFormField).first, 'a@b.com');
@@ -377,9 +369,8 @@ void main() {
     tester,
   ) async {
     final completer = Completer<UserCredential>();
-    when(
-      () => authService.signInWithFacebook(),
-    ).thenAnswer((_) => completer.future);
+    when(() => authService.signInWithFacebook())
+        .thenAnswer((_) => completer.future);
     await pumpView(tester, const AuthView());
 
     await tester.tap(find.text('Continue with Facebook'));

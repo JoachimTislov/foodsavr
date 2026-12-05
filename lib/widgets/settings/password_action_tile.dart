@@ -6,6 +6,7 @@ import '../../interfaces/i_auth_service.dart';
 import 'add_password_form.dart';
 import 'password_reset_form.dart';
 import 'settings_action_row.dart';
+
 import 'package:logger/logger.dart';
 
 /// "Add password" for accounts that only sign in through a social provider,
@@ -60,9 +61,9 @@ class _PasswordActionTileState extends State<PasswordActionTile> {
     if (sent && mounted) _notify('auth.reset.email_sent'.tr());
   }
 
-  void _notify(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _notify(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) {

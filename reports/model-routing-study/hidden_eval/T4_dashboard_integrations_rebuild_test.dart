@@ -55,12 +55,10 @@ void main() {
     when(() => auth.getUserId()).thenReturn('user');
 
     products = _Products();
-    when(
-      () => products.getProducts('user'),
-    ).thenAnswer((_) async => <Product>[]);
-    when(
-      () => products.getExpired('user'),
-    ).thenAnswer((_) async => <Product>[]);
+    when(() => products.getProducts('user'))
+        .thenAnswer((_) async => <Product>[]);
+    when(() => products.getExpired('user'))
+        .thenAnswer((_) async => <Product>[]);
     when(
       () => products.getExpiringSoon(
         'user',
@@ -74,9 +72,8 @@ void main() {
     ).thenAnswer((_) async => <Collection>[]);
 
     receipts = _Receipts();
-    when(
-      () => receipts.list('user'),
-    ).thenAnswer((_) async => <ReceiptRecord>[]);
+    when(() => receipts.list('user'))
+        .thenAnswer((_) async => <ReceiptRecord>[]);
 
     oauth = _OAuth();
     when(oauth.getConnections).thenAnswer(
@@ -173,8 +170,7 @@ void main() {
       expect(
         oauthFactoryCalls,
         1,
-        reason:
-            'OAuthController factory must be called once per DashboardEntryPoints state, not on every DashboardView rebuild',
+        reason: 'OAuthController factory must be called once per DashboardEntryPoints state, not on every DashboardView rebuild',
       );
       expect(find.text('Integrations'), findsOneWidget);
     },

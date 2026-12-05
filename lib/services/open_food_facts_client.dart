@@ -65,15 +65,13 @@ final class OffSearchOffline extends OffSearchResult {
   const OffSearchOffline();
 }
 
-typedef OffFetch =
-    Future<off.ProductResultV3> Function(
-      off.ProductQueryConfiguration configuration,
-    );
+typedef OffFetch = Future<off.ProductResultV3> Function(
+  off.ProductQueryConfiguration configuration,
+);
 
-typedef OffSearchFetch =
-    Future<off.SearchResult> Function(
-      off.ProductSearchQueryConfiguration configuration,
-    );
+typedef OffSearchFetch = Future<off.SearchResult> Function(
+  off.ProductSearchQueryConfiguration configuration,
+);
 
 /// Barcode lookups and searches against Open Food Facts with a timeout and an
 /// honest offline result.

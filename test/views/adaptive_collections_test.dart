@@ -16,6 +16,7 @@ import 'package:foodsavr/widgets/collection/collection_kickstart_card.dart';
 import 'package:foodsavr/widgets/collection/delete_collection_sheet.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../support/app_flows.dart';
 
 class _Auth extends Mock implements IAuthService {}
@@ -64,24 +65,19 @@ void main() {
     final auth = _Auth();
     when(() => auth.getUserId()).thenReturn('user');
     final collections = _Collections();
-    when(
-      () => collections.getCollectionsForUser('user'),
-    ).thenAnswer((_) async => [_pantry, _fridge]);
+    when(() => collections.getCollectionsForUser('user'))
+        .thenAnswer((_) async => [_pantry, _fridge]);
     when(() => collections.getCollection(any())).thenAnswer(
       (i) async => i.positionalArguments.first == 'c1' ? _pantry : _fridge,
     );
-    when(
-      () => collections.resolveCounts('user', any()),
-    ).thenAnswer((_) async => {'c1': 0, 'c2': 0});
-    when(
-      () => collections.loadContents(_pantry),
-    ).thenAnswer((_) async => (_pantry, <Product>[]));
-    when(
-      () => collections.loadContents(_fridge),
-    ).thenAnswer((_) async => (_fridge, <Product>[]));
-    when(
-      () => collections.resolveContents(_pantry),
-    ).thenAnswer((_) async => (_pantry, <Product>[], authoritative: true));
+    when(() => collections.resolveCounts('user', any()))
+        .thenAnswer((_) async => {'c1': 0, 'c2': 0});
+    when(() => collections.loadContents(_pantry))
+        .thenAnswer((_) async => (_pantry, <Product>[]));
+    when(() => collections.loadContents(_fridge))
+        .thenAnswer((_) async => (_fridge, <Product>[]));
+    when(() => collections.resolveContents(_pantry))
+        .thenAnswer((_) async => (_pantry, <Product>[], authoritative: true));
     getIt
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<CollectionService>(collections)
@@ -134,17 +130,15 @@ void main() {
     await tester.pumpAndSettle();
 
     final collections = getIt<CollectionService>();
-    when(
-      () => collections.getCollectionsForUser('user'),
-    ).thenAnswer((_) async => throw StateError('offline'));
+    when(() => collections.getCollectionsForUser('user'))
+        .thenAnswer((_) async => throw StateError('offline'));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(SnackBarAction), findsOneWidget);
 
-    when(
-      () => collections.getCollectionsForUser('user'),
-    ).thenAnswer((_) async => [_fridge]);
+    when(() => collections.getCollectionsForUser('user'))
+        .thenAnswer((_) async => [_fridge]);
     await tester.tap(find.byType(SnackBarAction));
     await tester.pumpAndSettle();
     expect(find.text('Pantry'), findsNothing);
@@ -176,14 +170,12 @@ void main() {
   testWidgets('deleting the only inventory keeps the tab open', (tester) async {
     final collections = getIt<CollectionService>();
     var deleted = false;
-    when(
-      () => collections.getCollectionsForUser('user'),
-    ).thenAnswer((_) async => deleted ? [] : [_pantry]);
-    when(() => collections.deleteCollectionOnly(_pantry.id)).thenAnswer((
-      _,
-    ) async {
-      deleted = true;
-    });
+    when(() => collections.getCollectionsForUser('user'))
+        .thenAnswer((_) async => deleted ? [] : [_pantry]);
+    when(() => collections.deleteCollectionOnly(_pantry.id))
+        .thenAnswer((_) async {
+          deleted = true;
+        });
 
     await tester.pumpWidget(
       EasyLocalization(
@@ -224,9 +216,8 @@ void main() {
     );
     final collections = getIt<CollectionService>();
     var deleted = false;
-    when(
-      () => collections.getCollectionsForUser('user'),
-    ).thenAnswer((_) async => deleted ? [] : [ghosts]);
+    when(() => collections.getCollectionsForUser('user'))
+        .thenAnswer((_) async => deleted ? [] : [ghosts]);
     when(() => collections.getCollection('c3')).thenAnswer((_) async => ghosts);
     when(() => collections.loadContents(ghosts)).thenAnswer(
       (_) async => (ghosts.copyWith(productIds: const []), <Product>[]),
@@ -285,15 +276,12 @@ void main() {
     );
     final collections = getIt<CollectionService>();
     var added = false;
-    when(
-      () => collections.getCollectionsForUser('user'),
-    ).thenAnswer((_) async => [_pantry]);
-    when(
-      () => collections.getCollection('c1'),
-    ).thenAnswer((_) async => added ? stocked : _pantry);
-    when(
-      () => collections.resolveContents(stocked),
-    ).thenAnswer((_) async => (stocked, [milk], authoritative: true));
+    when(() => collections.getCollectionsForUser('user'))
+        .thenAnswer((_) async => [_pantry]);
+    when(() => collections.getCollection('c1'))
+        .thenAnswer((_) async => added ? stocked : _pantry);
+    when(() => collections.resolveContents(stocked))
+        .thenAnswer((_) async => (stocked, [milk], authoritative: true));
     when(
       () => collections.getCollectionsForUser(
         'user',

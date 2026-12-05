@@ -32,9 +32,8 @@ void main() {
         body: Builder(
           builder: (context) => TextButton(
             onPressed: () async {
-              result = await Navigator.of(
-                context,
-              ).push<Object>(MaterialPageRoute(builder: (_) => view));
+              result = await Navigator.of(context)
+                  .push<Object>(MaterialPageRoute(builder: (_) => view));
             },
             child: const Text('open'),
           ),

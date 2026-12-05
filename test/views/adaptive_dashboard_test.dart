@@ -43,9 +43,10 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     translations = TestTranslationLoader();
     // Use the SDK’s Material font so 2x tests reflect actual text widths.
-    final flutterArtifacts = File(
-      Platform.resolvedExecutable,
-    ).parent.parent.parent;
+    final flutterArtifacts = File(Platform.resolvedExecutable)
+        .parent
+        .parent
+        .parent;
     final roboto = File.fromUri(
       flutterArtifacts.uri.resolve('material_fonts/Roboto-Regular.ttf'),
     );

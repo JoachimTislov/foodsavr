@@ -93,9 +93,8 @@ void main() {
           verify(() => document.set(captureAny(), any())).captured.single
               as Map<String, dynamic>;
       expect(created['productIds'], isA<FieldValue>());
-      verify(
-        () => batch.set<Map<String, dynamic>>(document, any(), any()),
-      ).called(1);
+      verify(() => batch.set<Map<String, dynamic>>(document, any(), any()))
+          .called(1);
       verify(() => batch.commit()).called(1);
     });
   }
@@ -124,9 +123,8 @@ void main() {
     transactionFails(FirebaseException(plugin: 'p', code: 'unavailable'));
     final acknowledgement = Completer<void>();
     addTearDown(acknowledgement.complete);
-    when(
-      () => document.update(any()),
-    ).thenAnswer((_) => acknowledgement.future);
+    when(() => document.update(any()))
+        .thenAnswer((_) => acknowledgement.future);
 
     await repository.addProduct('c1', 'p1').timeout(const Duration(seconds: 2));
 
@@ -191,50 +189,45 @@ void main() {
     verifyNever(() => document.update(any()));
   });
 
-  test(
-    'a transaction that staged writes past the deadline awaits commit instead of falling back',
-    () async {
-      final productsCol = _MockCollectionReference();
-      final productDoc = _MockDocumentReference();
-      final colSnap = _MockDocumentSnapshot();
-      final productSnap = _MockDocumentSnapshot();
-      final tx = _MockTransaction();
-      when(() => firestore.collection('products')).thenReturn(productsCol);
-      when(() => productsCol.doc('p1')).thenReturn(productDoc);
-      when(() => colSnap.exists).thenReturn(true);
-      when(
-        () => colSnap.data(),
-      ).thenReturn(populated.copyWith(productIds: const []).toJson());
-      when(() => productSnap.exists).thenReturn(true);
-      when(
-        () => productSnap.data(),
-      ).thenReturn({'userId': 'u1', 'isGlobal': false});
-      when(() => tx.get(document)).thenAnswer((_) async => colSnap);
-      when(() => tx.get(productDoc)).thenAnswer((_) async => productSnap);
-      when(() => tx.update(document, any())).thenReturn(tx);
+  test('a transaction that staged writes past the deadline awaits commit instead of falling back', () async {
+    final productsCol = _MockCollectionReference();
+    final productDoc = _MockDocumentReference();
+    final colSnap = _MockDocumentSnapshot();
+    final productSnap = _MockDocumentSnapshot();
+    final tx = _MockTransaction();
+    when(() => firestore.collection('products')).thenReturn(productsCol);
+    when(() => productsCol.doc('p1')).thenReturn(productDoc);
+    when(() => colSnap.exists).thenReturn(true);
+    when(() => colSnap.data())
+        .thenReturn(populated.copyWith(productIds: const []).toJson());
+    when(() => productSnap.exists).thenReturn(true);
+    when(() => productSnap.data())
+        .thenReturn({'userId': 'u1', 'isGlobal': false});
+    when(() => tx.get(document)).thenAnswer((_) async => colSnap);
+    when(() => tx.get(productDoc)).thenAnswer((_) async => productSnap);
+    when(() => tx.update(document, any())).thenReturn(tx);
 
-      final commitDone = Completer<void>();
-      when(
-        () => firestore.runTransaction<StateError?>(
-          any(),
-          timeout: any(named: 'timeout'),
-        ),
-      ).thenAnswer((inv) async {
-        final handler =
-            inv.positionalArguments[0]
-                as Future<StateError?> Function(Transaction);
-        final err = await handler(tx);
-        await commitDone.future;
-        return err;
-      });
+    final commitDone = Completer<void>();
+    when(
+      () => firestore.runTransaction<StateError?>(
+        any(),
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer((inv) async {
+      final handler =
+          inv.positionalArguments[0]
+              as Future<StateError?> Function(Transaction);
+      final err = await handler(tx);
+      await commitDone.future;
+      return err;
+    });
 
-      final future = repository.addProduct('c1', 'p1');
-      await Future<void>.delayed(const Duration(milliseconds: 2300));
-      commitDone.complete();
-      await future.timeout(const Duration(seconds: 5));
+    final future = repository.addProduct('c1', 'p1');
+    await Future<void>.delayed(const Duration(milliseconds: 2300));
+    commitDone.complete();
+    await future.timeout(const Duration(seconds: 5));
 
-      verify(() => tx.update(document, any())).called(1);
-      verifyNever(() => document.update(any()));
-    },
-  );
+    verify(() => tx.update(document, any())).called(1);
+    verifyNever(() => document.update(any()));
+  });
 }

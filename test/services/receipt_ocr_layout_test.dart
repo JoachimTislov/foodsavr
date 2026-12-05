@@ -10,11 +10,9 @@ void main() {
 
   test('the receipt parser reads real browser reader output', () async {
     // Produced by tesseract.js 7.0.0 from a rendered Norwegian receipt.
-    final page =
-        jsonDecode(
-              File('test/fixtures/receipt_ocr_page.json').readAsStringSync(),
-            )
-            as Map<String, dynamic>;
+    final page = jsonDecode(
+      File('test/fixtures/receipt_ocr_page.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
 
     final receipt = await ReceiptTextProcessor.processText(
       recognizedTextFromOcrPage(page),
