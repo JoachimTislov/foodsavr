@@ -45,8 +45,9 @@ void main() {
     when(() => mockUser.uid).thenReturn('test-uid');
     when(() => mockUserCredential.user).thenReturn(mockUser);
     when(() => mockAuthService.currentUser).thenReturn(mockUser);
-    when(() => mockAuthService.authStateChanges)
-        .thenAnswer((_) => Stream<User?>.fromIterable([mockUser]));
+    when(
+      () => mockAuthService.authStateChanges,
+    ).thenAnswer((_) => Stream<User?>.fromIterable([mockUser]));
 
     authController = UserController(
       mockAuthService,
@@ -167,8 +168,9 @@ void main() {
       'cancelSocialSignIn clears loading and ignores late completion',
       () async {
         final completer = Completer<UserCredential>();
-        when(() => mockAuthService.signInWithFacebook())
-            .thenAnswer((_) => completer.future);
+        when(
+          () => mockAuthService.signInWithFacebook(),
+        ).thenAnswer((_) => completer.future);
 
         final future = authController.signInWithFacebook();
         expect(authController.isLoading, isTrue);
@@ -192,8 +194,9 @@ void main() {
         Exception('offline'),
         'auth.error.guest_failed',
       );
-      when(() => mockAuthService.signInAsGuest())
-          .thenAnswer((_) async => mockUserCredential);
+      when(
+        () => mockAuthService.signInAsGuest(),
+      ).thenAnswer((_) async => mockUserCredential);
 
       expect(await authController.signInAsGuest(), isTrue);
 
@@ -205,8 +208,9 @@ void main() {
     test(
       'Facebook provider misconfiguration sets an actionable error',
       () async {
-        when(() => mockAuthService.signInWithFacebook())
-            .thenThrow(FirebaseAuthException(code: 'operation-not-allowed'));
+        when(
+          () => mockAuthService.signInWithFacebook(),
+        ).thenThrow(FirebaseAuthException(code: 'operation-not-allowed'));
 
         await authController.signInWithFacebook();
 
@@ -263,13 +267,15 @@ void main() {
         const password = 'password';
         authController.isLogin = false;
 
-        when(() => mockAuthService.signUp(email: email, password: password))
-            .thenAnswer((_) async => mockUserCredential);
+        when(
+          () => mockAuthService.signUp(email: email, password: password),
+        ).thenAnswer((_) async => mockUserCredential);
 
         await authController.authenticate(email: email, password: password);
 
-        verify(() => mockAuthService.signUp(email: email, password: password))
-            .called(1);
+        verify(
+          () => mockAuthService.signUp(email: email, password: password),
+        ).called(1);
         verifyNever(
           () => mockCollectionService.getCollectionsForUser('test-uid'),
         );
@@ -278,8 +284,9 @@ void main() {
     );
 
     test('signInAsGuest calls auth service guest sign-in', () async {
-      when(() => mockAuthService.signInAsGuest())
-          .thenAnswer((_) async => mockUserCredential);
+      when(
+        () => mockAuthService.signInAsGuest(),
+      ).thenAnswer((_) async => mockUserCredential);
 
       expect(await authController.signInAsGuest(), isTrue);
 
@@ -350,8 +357,9 @@ void main() {
     });
 
     test('forgotPassword sets success message on success', () async {
-      when(() => mockAuthService.sendPasswordResetEmail('test@test.com'))
-          .thenAnswer((_) async {});
+      when(
+        () => mockAuthService.sendPasswordResetEmail('test@test.com'),
+      ).thenAnswer((_) async {});
 
       await authController.forgotPassword('test@test.com');
 

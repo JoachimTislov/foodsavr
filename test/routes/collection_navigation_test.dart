@@ -64,13 +64,16 @@ void main() {
     final auth = _Auth();
     when(auth.getUserId).thenReturn('user');
     collections = _Collections();
-    when(() => collections.resolveCounts('user', any()))
-        .thenAnswer((_) async => {});
+    when(
+      () => collections.resolveCounts('user', any()),
+    ).thenAnswer((_) async => {});
     for (final list in [weekend, party]) {
-      when(() => collections.getCollection(list.id))
-          .thenAnswer((_) async => list);
-      when(() => collections.loadContents(list))
-          .thenAnswer((_) async => (list, <Product>[]));
+      when(
+        () => collections.getCollection(list.id),
+      ).thenAnswer((_) async => list);
+      when(
+        () => collections.loadContents(list),
+      ).thenAnswer((_) async => (list, <Product>[]));
     }
     getIt
       ..registerSingleton<IAuthService>(auth)
@@ -147,8 +150,9 @@ void main() {
     ('one of several lists', [weekend, party]),
   ]) {
     testWidgets('opening $label selects its tab, also again', (tester) async {
-      when(() => collections.getCollectionsForUser('user'))
-          .thenAnswer((_) async => stored);
+      when(
+        () => collections.getCollectionsForUser('user'),
+      ).thenAnswer((_) async => stored);
       await pump(tester, 400);
 
       for (var visit = 0; visit < 2; visit++) {

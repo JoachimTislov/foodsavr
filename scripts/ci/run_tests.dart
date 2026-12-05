@@ -47,9 +47,9 @@ Set<String> transitiveDeps(String entry) {
               : 'lib/${parts.skip(1).join('/')}';
         } else {
           final base = File(file).parent.path;
-          final candidate = Uri.file('$base/$spec')
-              .normalizePath()
-              .toFilePath();
+          final candidate = Uri.file(
+            '$base/$spec',
+          ).normalizePath().toFilePath();
           path = File(candidate).existsSync() ? candidate : '';
         }
         if (path.isNotEmpty &&

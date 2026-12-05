@@ -40,8 +40,9 @@ void main() {
     mockFirestore = _MockFirebaseFirestore();
     mockCollection = _MockCollectionReference();
     mockDocument = _MockDocumentReference();
-    when(() => mockFirestore.collection('runtime_errors'))
-        .thenReturn(mockCollection);
+    when(
+      () => mockFirestore.collection('runtime_errors'),
+    ).thenReturn(mockCollection);
     when(() => mockCollection.add(any())).thenAnswer((_) async => mockDocument);
   });
 
@@ -270,23 +271,25 @@ void main() {
     test('handles unavailable or throwing JS bridge safely', () async {
       final unavailable = CrashlyticsWebErrorReporter(
         logger: logger,
-        jsRecorder: ({
-          required String errorType,
-          required String message,
-          required String stack,
-          required bool fatal,
-        }) => false,
+        jsRecorder:
+            ({
+              required String errorType,
+              required String message,
+              required String stack,
+              required bool fatal,
+            }) => false,
       );
       await unavailable.recordError(StateError('boom'), StackTrace.current);
 
       final throwing = CrashlyticsWebErrorReporter(
         logger: logger,
-        jsRecorder: ({
-          required String errorType,
-          required String message,
-          required String stack,
-          required bool fatal,
-        }) => throw StateError('js failure'),
+        jsRecorder:
+            ({
+              required String errorType,
+              required String message,
+              required String stack,
+              required bool fatal,
+            }) => throw StateError('js failure'),
       );
       await throwing.recordError(StateError('boom'), StackTrace.current);
     });
@@ -411,8 +414,9 @@ void main() {
         FlutterErrorDetails(exception: StateError('after failure')),
       );
 
-      verify(() => mockDelegate.recordFlutterError(any(), fatal: false))
-          .called(1);
+      verify(
+        () => mockDelegate.recordFlutterError(any(), fatal: false),
+      ).called(1);
     });
   });
 }

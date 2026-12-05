@@ -72,8 +72,9 @@ void checkSchemas() {
     final schema =
         jsonDecode(entity.readAsStringSync()) as Map<String, dynamic>;
     final desc = schema['description'] as String? ?? '';
-    final anchorMatch = RegExp(r'Code anchor:\s*([\w/.]+\.dart|[\w/.]+)')
-        .firstMatch(desc);
+    final anchorMatch = RegExp(
+      r'Code anchor:\s*([\w/.]+\.dart|[\w/.]+)',
+    ).firstMatch(desc);
     if (anchorMatch == null) {
       fail('${entity.path}: no "Code anchor:" in description');
       continue;

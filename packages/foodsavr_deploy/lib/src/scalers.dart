@@ -173,8 +173,9 @@ class HostingStorageScaler implements Scaler {
     final sites = <String>{};
     await for (final site in _list(projectPath, 'sites')) {
       final name = site['name'] as String;
-      final match = RegExp(r'^projects/[a-zA-Z0-9_-]+/(sites/[a-z0-9-]+)$')
-          .firstMatch(name);
+      final match = RegExp(
+        r'^projects/[a-zA-Z0-9_-]+/(sites/[a-z0-9-]+)$',
+      ).firstMatch(name);
       if (match == null || match.end != name.length) {
         throw FormatException('Invalid Hosting site name', name);
       }

@@ -75,8 +75,9 @@ class QuickActions extends StatelessWidget {
         // A long-press tooltip inside would win over the menu; hovering still
         // shows it.
         child: TooltipTheme(
-          data: TooltipTheme.of(context)
-              .copyWith(triggerMode: TooltipTriggerMode.manual),
+          data: TooltipTheme.of(
+            context,
+          ).copyWith(triggerMode: TooltipTriggerMode.manual),
           child: child,
         ),
       ),

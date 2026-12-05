@@ -114,8 +114,9 @@ class _PendingSyncBannerState extends State<PendingSyncBanner> {
       ),
       content: Text(
         'common.pendingChanges'.plural(count, namedArgs: {'count': '$count'}),
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: colors.onSecondaryContainer),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: colors.onSecondaryContainer),
       ),
     );
   }

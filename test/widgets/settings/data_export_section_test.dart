@@ -41,13 +41,16 @@ void main() {
     auth = MockAuthService();
     when(() => auth.getUserId()).thenReturn('user-1');
     collections = _Collections();
-    when(() => collections.getCollectionsForUser('user-1'))
-        .thenAnswer((_) async => _lists);
+    when(
+      () => collections.getCollectionsForUser('user-1'),
+    ).thenAnswer((_) async => _lists);
     products = _Products();
-    when(() => products.getProducts('user-1', forceRefresh: true))
-        .thenAnswer((_) async => []);
-    when(() => products.getPersonalProducts('user-1'))
-        .thenAnswer((_) async => []);
+    when(
+      () => products.getProducts('user-1', forceRefresh: true),
+    ).thenAnswer((_) async => []);
+    when(
+      () => products.getPersonalProducts('user-1'),
+    ).thenAnswer((_) async => []);
     saved = [];
     service = DataExportService(
       collections,
@@ -182,8 +185,9 @@ void main() {
   });
 
   testWidgets('reports a failed export', (tester) async {
-    when(() => products.getProducts('user-1', forceRefresh: true))
-        .thenThrow(Exception('offline'));
+    when(
+      () => products.getProducts('user-1', forceRefresh: true),
+    ).thenThrow(Exception('offline'));
     await pumpSection(tester, 390);
 
     await tester.tap(find.text('Export all (CSV)'));
@@ -195,11 +199,12 @@ void main() {
 
   testWidgets('offers a retry when the lists cannot be loaded', (tester) async {
     var attempts = 0;
-    when(() => collections.getCollectionsForUser('user-1'))
-        .thenAnswer((_) async {
-          if (attempts++ == 0) throw Exception('offline');
-          return _lists;
-        });
+    when(() => collections.getCollectionsForUser('user-1')).thenAnswer((
+      _,
+    ) async {
+      if (attempts++ == 0) throw Exception('offline');
+      return _lists;
+    });
     await pumpSection(tester, 390);
 
     expect(find.text('Could not load your lists.'), findsOneWidget);

@@ -51,8 +51,9 @@ class ExpiryDateParser {
   static DateTime? findExpiryDate(String text) {
     DateTime? fallback;
     for (final line in text.split(RegExp(r'[\n\r]+'))) {
-      final dates = _parseDates(line)
-          .where((candidate) => _isPlausible(candidate.date));
+      final dates = _parseDates(
+        line,
+      ).where((candidate) => _isPlausible(candidate.date));
       final hint = _expiryHintPattern.firstMatch(line);
       ({int start, DateTime date})? hinted;
       for (final candidate in dates) {
