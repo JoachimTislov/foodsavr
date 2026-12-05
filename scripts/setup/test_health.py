@@ -2,6 +2,7 @@ import json
 import re
 import subprocess
 from unittest import TestCase
+from unittest.mock import patch
 
 import health
 
@@ -72,7 +73,7 @@ class HealthTest(TestCase):
     def test_every_check_uses_a_known_kind_and_profile(self):
         config = health.load()
         kinds = {"probe", "branches", "github", "github-any", "event-policy", "environments",
-                 "wif", "site", "workflow-run", "script", "registry"}
+                 "wif", "site", "workflow-run", "script", "local-script", "registry"}
         ids = [check["id"] for check in config["check"]]
         self.assertEqual(len(ids), len(set(ids)))
         for check in config["check"]:
@@ -138,8 +139,11 @@ class HealthTest(TestCase):
                 self.assertIn(f'"{check["declined_step"]}"', source, check["id"])
 
     def test_local_dev_needs_no_github(self):
-        report = evaluate(probe(), profile="local-dev")
-        self.assertEqual(set(checks(report)), {"local-stubs", "git-hooks"})
+        with patch.object(health.Live, "script", return_value=(False, "MCP unavailable")) as script:
+            report = evaluate(probe(), profile="local-dev")
+        script.assert_called_once_with(["python3", "scripts/setup/repowise_tool.py", "check"], env={})
+        self.assertEqual(set(checks(report)), {"local-stubs", "git-hooks", "repowise"})
+        self.assertFalse(report["ready"])
 
     def test_script_checks_bind_to_target_repository_and_reject_mismatched_checkout(self):
         recorded = []

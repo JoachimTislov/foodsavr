@@ -90,7 +90,16 @@ class ParseAndScaffoldTest(unittest.TestCase):
         self.assertIsNone(setupctl.parse_github_repo("https://gitlab.com/alice/foodsavr.git"))
 
     def test_scaffold_local_is_idempotent_and_preserves_existing_files(self):
-        with tempfile.TemporaryDirectory() as td:
+        original_run = setupctl._run
+
+        def run_without_install(argv, **kwargs):
+            if argv == ["make", "-s", "knowledge-setup"]:
+                return subprocess.CompletedProcess(argv, 0, "", "")
+            return original_run(argv, **kwargs)
+
+        with tempfile.TemporaryDirectory() as td, patch.object(
+            setupctl, "_run", side_effect=run_without_install,
+        ) as run:
             root = Path(td)
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
 
@@ -108,6 +117,7 @@ class ParseAndScaffoldTest(unittest.TestCase):
             self.assertEqual(second["created"], [])
             self.assertEqual(len(second["skipped"]), 2)
             self.assertEqual((root / "assets/.env").read_text(encoding="utf-8"), "CUSTOM_KEY=1\n")
+            self.assertEqual(sum(call.args[0] == ["make", "-s", "knowledge-setup"] for call in run.call_args_list), 2)
 
 
 class PlanAndVerifyTest(unittest.TestCase):
@@ -171,7 +181,8 @@ class PlanAndVerifyTest(unittest.TestCase):
             local_ok=True,
         )
         probe["github"]["event_policy"] = {"state": "match", "policy_id": 7, "detail": "matches"}
-        self.assertTrue(setupctl.verify_profile(probe, profile="local-dev")["ready"])
+        with patch.object(setupctl.health.Live, "script", return_value=(True, "")):
+            self.assertTrue(setupctl.verify_profile(probe, profile="local-dev")["ready"])
         self.assertTrue(setupctl.verify_profile(probe, profile="fork-agents")["ready"])
         # Offline full-cloud never reads as healthy: the live platform checks are unprobed.
         self.assertFalse(setupctl.verify_profile(probe, profile="full-cloud")["ready"])

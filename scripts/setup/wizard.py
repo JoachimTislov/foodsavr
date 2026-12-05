@@ -456,6 +456,8 @@ class Setup:
 
     def prerequisites(self):
         tools = [("flutter", "https://docs.flutter.dev/install")]
+        if not self.cloud:
+            tools.append(("uv", "https://docs.astral.sh/uv/getting-started/installation/"))
         if self.cloud:
             tools.extend([("gh", "https://cli.github.com"), ("terraform", "https://developer.hashicorp.com/terraform/install")])
         if self.firebase:
@@ -521,7 +523,10 @@ class Setup:
             and self.config.get("release_topology") == self.topology
             and self.config.get("repo") == self.repo
         )
-        return self.step("Local development files", ready, scaffold)
+        if not self.cloud:
+            ready = ready and run("make", "-s", "knowledge-check", quiet=True) == 0
+        title = "Local development files" if self.cloud else "Local development files and Repowise"
+        return self.step(title, ready, scaffold)
 
     def branch_refs_ready(self, info):
         return set(TOPOLOGY_BRANCHES[self.topology]) <= set(info["branches"])

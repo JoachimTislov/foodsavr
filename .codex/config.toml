@@ -1,0 +1,4 @@
+[mcp_servers.repowise]
+command = "python3"
+args = ["scripts/setup/repowise_tool.py", "mcp"]
+startup_timeout_sec = 150
