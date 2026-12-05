@@ -120,18 +120,19 @@ void main() {
   });
 
   test(
-    'a remembered barcode is applied only to later receipts at the same chain',
+    'a remembered barcode applies only to the same user, chain and receipt text',
     () async {
       await ReceiptBarcodeMapping().remember(
         'user-1',
         'Rema 1000',
-        'Milk',
+        ' MLK ',
         '7038010000065',
       );
-      await service.ingestReceipt(_receipt([_position('Milk')]), 'user-1');
+      final sameChain = _receipt([_position('Mlk'), _position('Milk')]);
+      await service.ingestReceipt(sameChain, 'user-1');
       await service.ingestReceipt(
         RecognizedReceipt(
-          positions: [_position('Milk')],
+          positions: [_position('Mlk')],
           timestamp: DateTime.now(),
           store: const RecognizedStore(
             value: 'Other store',
@@ -140,7 +141,15 @@ void main() {
         ),
         'user-1',
       );
-      expect(created.map((p) => p.barcode), ['7038010000065', null]);
+      await service.ingestReceipt(sameChain, 'user-2');
+      expect(created.map((p) => p.barcode), [
+        '7038010000065',
+        null,
+        null,
+        null,
+        null,
+      ]);
+      expect(created.first.name, 'Mlk');
     },
   );
 
