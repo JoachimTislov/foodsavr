@@ -1,0 +1,1 @@
+{"event": "Reproduced cross-product expiry carryover and added a regression test. Kept the same-day confirmed merge required by #680; the requested split in #697 would change that decision.", "prs": ["#697"], "session_id": "t3-code:mcp:launch:181bb9c9141d88a21a8321dd8e8f21fb613bd3d4dd5e87ed0b5568f9d652a1ac", "stream": "ledger", "timestamp": "2026-12-05T03:01:45+00:00"}

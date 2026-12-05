@@ -45,6 +45,19 @@ void main() {
     },
   );
 
+  test('an undated scan clears the previous product expiry', () async {
+    final yogurt = milk.copyWith(id: 'yogurt', barcode: '4006381333931');
+    harness.repository.products.addAll([milk, yogurt]);
+    await controller.handleScan(']Q3010703801000006517271231', 'en');
+    expect(controller.date, DateTime(2027, 12, 31));
+
+    await controller.handleScan(yogurt.barcode!, 'en');
+
+    expect(controller.selected?.id, yogurt.id);
+    expect(controller.date, isNull);
+    expect(controller.canSave, isFalse);
+  });
+
   for (final history in [true, false]) {
     test(
       'saves scan-time estimate with confirmed history = $history',
