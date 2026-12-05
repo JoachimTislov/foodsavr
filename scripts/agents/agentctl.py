@@ -3228,6 +3228,21 @@ def _is_finite_number(value: Any) -> bool:
     return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
+_RFC3339_DATETIME = re.compile(
+    r"\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})\Z"
+)
+
+
+def _is_rfc3339_datetime(value: str) -> bool:
+    if not _RFC3339_DATETIME.match(value):
+        return False
+    try:
+        datetime.fromisoformat(value.replace("z", "Z").replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
 def _usage_snapshot_from_payload(value: dict[str, Any]) -> dict[str, int | float]:
     usage = value.get("usage") if isinstance(value.get("usage"), dict) else value
     if not isinstance(usage, dict):
@@ -3257,9 +3272,9 @@ def extract_usage(output: str, *additional_streams: str) -> dict[str, int | floa
             counters = {field: amount for field, amount in snapshot.items() if (field in legacy_fields) == legacy}
             if counters:
                 if isinstance(identity, str) and identity:
-                    snapshots[identity, legacy] = counters
+                    snapshots.setdefault((identity, legacy), {}).update(counters)
                 else:
-                    latest[legacy] = counters
+                    latest.setdefault(legacy, {}).update(counters)
     selected = [*snapshots.values(), *latest.values()]
     totals: dict[str, int | float] = {}
     for snapshot in selected:
@@ -3451,6 +3466,9 @@ def validate_telemetry_record(record: Mapping[str, Any]) -> list[str]:
         elif kind == "string":
             if not isinstance(value, str) or len(value) < rules.get("minLength", 0):
                 errors.append(f"{label} must be a non-empty string")
+                return
+            if rules.get("format") == "date-time" and not _is_rfc3339_datetime(value):
+                errors.append(f"{label} must be an RFC 3339 date-time")
 
         if "const" in rules and value != rules["const"]:
             errors.append(f"{label} must be {rules['const']}")
