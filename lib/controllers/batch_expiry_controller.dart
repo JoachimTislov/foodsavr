@@ -118,10 +118,9 @@ class BatchExpiryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A new product drops an estimate that belonged to the previous one and
-  /// records a fresh scan time. A date the user confirmed is left in place.
+  /// Starts a fresh expiry entry for the newly selected product.
   void _takeProduct() {
-    if (estimated) date = null;
+    date = null;
     estimated = false;
     estimateBasis = null;
     scannedAt = DateTime.now();
@@ -137,7 +136,7 @@ class BatchExpiryController extends ChangeNotifier {
     creating = false;
     draftName = '';
     draftBarcode = null;
-    if (estimated) date = null;
+    date = null;
     estimated = false;
     estimateBasis = null;
     scannedAt = null;
