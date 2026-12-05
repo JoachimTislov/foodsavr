@@ -29,16 +29,16 @@ class WizardTest(TestCase):
         state = {
             "local_config": {"profile": "local-dev", "repo": "owner/repo", "release_topology": "single"},
             "local_files": {"hooks_configured": True, "instance_local": True},
-            "tools": {"flutter": True},
+            "tools": {"flutter": True, "uv": True},
             "github": {"target_repo": "owner/repo"},
         }
         output = StringIO()
         args = Namespace(repo=None, profile="local-dev", list=False)
         with patch.object(wizard, "probe_environment", return_value=state), patch.object(
             wizard, "scaffold_local"
-        ) as scaffold, redirect_stdout(output):
+        ) as scaffold, patch.object(wizard, "run", return_value=0), redirect_stdout(output):
             self.assertEqual(wizard.setup(args, False), 0)
-        self.assertEqual(output.getvalue(), "Local development files ready.\n")
+        self.assertEqual(output.getvalue(), "Local development files and Repowise ready.\n")
         scaffold.assert_not_called()
 
     def cloud_setup(self):
