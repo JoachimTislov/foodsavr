@@ -1,6 +1,10 @@
 # For humans
 
-Run `make setup`.
+Run `make setup`. The local-dev profile uses [uv](https://docs.astral.sh/uv/getting-started/installation/) to install the pinned Repowise in the checkout. It builds a local index without model calls and disables Repowise telemetry. Run `make setup-verify` to check the pin, the saved telemetry setting, the local index and the MCP connection.
+
+Start your MCP client from the repository root and approve its project configuration if prompted. Repowise refreshes the index when a new MCP server starts. Run `make knowledge` to refresh it on demand, or `make knowledge-setup` to repair the installation. Restart the MCP session to pick up changes during a long-running session.
+
+CI runners skip Repowise installation and indexing. Existing CI checks and unattended workflows can run without its index. If a CI workflow starts using Repowise, add it to that workflow's setup explicitly.
 
 ## Approvals and intent
 

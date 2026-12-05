@@ -10,7 +10,8 @@ Read-only / local-only subcommands (safe for agents):
                        and ``human_actions`` (plus optional generated ``.tfvars``).
   - ``scaffold-local`` Idempotently scaffold local-dev stubs (``assets/.env``,
                        ``google-services.json``, ``.agents/instance.local.json``)
-                       and git hooks without overwriting existing real config.
+                       and git hooks without overwriting existing real config. The local-dev
+                       profile also installs and indexes with Repowise.
   - ``verify``         Verify every prerequisite for the chosen profile.
 
 Mutating GitHub subcommands (human-executed only; refuse unattended agent envs):
@@ -195,7 +196,7 @@ def probe_environment(
     offline: bool = False,
 ) -> dict[str, Any]:
     """Read-only probe of local tools, git remotes, local stubs, and GitHub state."""
-    tool_names = ("git", "gh", "terraform", "flutter", "dart", "gcloud", "python3", "claude", "codex", "agy")
+    tool_names = ("git", "gh", "terraform", "flutter", "dart", "gcloud", "python3", "uv", "claude", "codex", "agy")
     tools = {name: shutil.which(name) is not None for name in tool_names}
 
     remotes = detect_git_remotes(root)
@@ -349,10 +350,11 @@ def build_plan(
 
     # 1. Local development scaffold (always safe for agents)
     local_files = probe["local_files"]
-    if not all(local_files.values()):
+    if profile == "local-dev" or not all(local_files.values()):
         agent_actions.append({
             "id": "scaffold-local",
-            "title": "Scaffold gitignored local-dev files and .githooks",
+            "title": "Set up local files, Git hooks and Repowise" if profile == "local-dev"
+                     else "Scaffold gitignored local-dev files and .githooks",
             "command": (
                 f"python3 scripts/setup/setupctl.py scaffold-local "
                 f"--profile {profile} --topology {chosen_topology} --repo {effective_repo}"
@@ -362,6 +364,8 @@ def build_plan(
     if profile == "local-dev":
         if not probe["tools"].get("flutter"):
             blockers.append("Install Flutter SDK before running the app locally.")
+        if not probe["tools"].get("uv"):
+            blockers.append("Install uv to set up Repowise.")
         return {
             "profile": profile,
             "topology": chosen_topology,
@@ -585,6 +589,12 @@ def scaffold_local(
     hooks_proc = _run(["git", "config", "core.hooksPath", ".githooks"], cwd=root)
     hooks_updated = hooks_proc.returncode == 0
 
+    if profile == "local-dev":
+        repowise = _run(["make", "-s", "knowledge-setup"], cwd=root, timeout=900)
+        if repowise.returncode:
+            detail = (repowise.stdout + repowise.stderr).strip().splitlines()
+            raise RuntimeError("Repowise setup failed. Run make knowledge-setup for details.\n" + "\n".join(detail[-8:]))
+
     instance_payload: dict[str, Any] = {
         "schema_version": 1,
         "profile": profile,
@@ -598,7 +608,7 @@ def scaffold_local(
         "created": created,
         "skipped": skipped,
         "hooks_configured": hooks_updated,
-        "instance_local": str(instance_path.relative_to(root)),
+        "instance_local": os.path.relpath(instance_path, root),
     }
 
 
