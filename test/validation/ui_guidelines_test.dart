@@ -49,8 +49,9 @@ void main() {
   });
 
   test('add buttons inside a text field come from InlineSubmitField', () {
-    final offenders = matches(RegExp(r'suffixIcon\s*:[^;]{0,200}?Icons\.add\b'))
-        .where((match) => !match.contains('inline_submit_field.dart'));
+    final offenders = matches(
+      RegExp(r'suffixIcon\s*:[^;]{0,200}?Icons\.add\b'),
+    ).where((match) => !match.contains('inline_submit_field.dart'));
     expect(offenders, isEmpty);
   });
 }

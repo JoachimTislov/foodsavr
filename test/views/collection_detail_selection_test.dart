@@ -107,8 +107,9 @@ void main() {
       'pantry': {},
     };
     final collections = _MockCollectionService();
-    when(() => collections.getCollection('fridge'))
-        .thenAnswer((_) async => fridge);
+    when(
+      () => collections.getCollection('fridge'),
+    ).thenAnswer((_) async => fridge);
     when(() => collections.loadContents(any())).thenAnswer(
       (_) async => (
         fridge.copyWith(productIds: members['fridge']!.toList()),

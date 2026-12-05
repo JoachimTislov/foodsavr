@@ -198,8 +198,9 @@ void main() {
         ..._expiringIn('tomorrow', 1).expiries,
       ],
     );
-    when(() => products.getExpired('user'))
-        .thenAnswer((_) async => [_expiringIn('ten', -10), mixed]);
+    when(
+      () => products.getExpired('user'),
+    ).thenAnswer((_) async => [_expiringIn('ten', -10), mixed]);
     when(
       () => products.getExpiringSoon(
         'user',
@@ -278,8 +279,9 @@ void main() {
   testWidgets('long expiry labels wrap at narrow widths and 2x text', (
     tester,
   ) async {
-    when(() => products.getExpired('user'))
-        .thenAnswer((_) async => [_expiringIn('ancient', -1000)]);
+    when(
+      () => products.getExpired('user'),
+    ).thenAnswer((_) async => [_expiringIn('ancient', -1000)]);
 
     await pump(tester, width: 320, textScale: 2);
 
@@ -316,8 +318,9 @@ void main() {
     when(
       () => collections.getCollectionsForUser('user', type: any(named: 'type')),
     ).thenAnswer((_) async => stored);
-    when(() => collections.resolveCounts('user', stored))
-        .thenAnswer((_) async => {'fridge': 7, 'weekend': 3});
+    when(
+      () => collections.resolveCounts('user', stored),
+    ).thenAnswer((_) async => {'fridge': 7, 'weekend': 3});
   }
 
   Finder section(CollectionType type) => find.byWidgetPredicate(
@@ -455,8 +458,9 @@ void main() {
   });
 
   testWidgets('renders the expired section in dark mode', (tester) async {
-    when(() => products.getExpired('user'))
-        .thenAnswer((_) async => [_expiringIn('old', -3)]);
+    when(
+      () => products.getExpired('user'),
+    ).thenAnswer((_) async => [_expiringIn('old', -3)]);
 
     await pump(tester, mode: ThemeMode.dark);
 

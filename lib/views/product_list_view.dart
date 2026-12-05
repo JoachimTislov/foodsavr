@@ -125,8 +125,9 @@ class _ProductListViewState extends State<ProductListView> {
       await _fetchProducts();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('product.errorLoading'.tr())));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('product.errorLoading'.tr())));
     }
   }
 
@@ -267,8 +268,9 @@ class _ProductListViewState extends State<ProductListView> {
                 if (!AppBreadcrumbs.handlesBack(context)) ...[
                   IconButton(
                     icon: const Icon(Icons.arrow_back),
-                    tooltip: MaterialLocalizations.of(context)
-                        .backButtonTooltip,
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).backButtonTooltip,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   const SizedBox(width: 8),

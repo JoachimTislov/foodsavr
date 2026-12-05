@@ -63,8 +63,9 @@ void main() {
         userId: userId,
       ),
     );
-    when(() => collectionService.addProductToCollection(any(), any()))
-        .thenAnswer((_) async {});
+    when(
+      () => collectionService.addProductToCollection(any(), any()),
+    ).thenAnswer((_) async {});
 
     getIt.registerSingleton<ProductService>(productService);
     getIt.registerSingleton<CollectionService>(collectionService);
@@ -72,8 +73,9 @@ void main() {
     // No default inventory: a new product without a collection stays
     // standalone, as before preferences existed.
     final preferences = _MockPreferencesController();
-    when(() => preferences.resolveDefaultInventoryId())
-        .thenAnswer((_) async => null);
+    when(
+      () => preferences.resolveDefaultInventoryId(),
+    ).thenAnswer((_) async => null);
     when(() => preferences.expiringSoonDays).thenReturn(6);
     getIt.registerSingleton<PreferencesController>(preferences);
     registerAppFlows();
@@ -163,8 +165,9 @@ void main() {
     expect(current.barcode, '0000000999001');
     expect(current.id, isNotEmpty);
     expect(current.registryType, 'current');
-    verify(() => collectionService.addProductToCollection('inv', current.id))
-        .called(1);
+    verify(
+      () => collectionService.addProductToCollection('inv', current.id),
+    ).called(1);
     expect(addButton, findsNothing);
   });
 
@@ -172,10 +175,11 @@ void main() {
     tester,
   ) async {
     var attempts = 0;
-    when(() => collectionService.addProductToCollection(any(), any()))
-        .thenAnswer((_) async {
-          if (attempts++ == 0) throw Exception('offline');
-        });
+    when(
+      () => collectionService.addProductToCollection(any(), any()),
+    ).thenAnswer((_) async {
+      if (attempts++ == 0) throw Exception('offline');
+    });
     await openForm(tester, prefill: scanned, collectionId: 'inv');
     await tester.enterText(find.byType(TextFormField).first, 'Oat drink');
 

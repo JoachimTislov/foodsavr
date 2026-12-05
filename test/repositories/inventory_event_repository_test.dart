@@ -61,8 +61,9 @@ void main() {
     final docs = [for (final data in documents) _Doc()..stub(data)];
     when(() => snapshot.docs).thenReturn(docs);
 
-    final commands = await InventoryEventRepository(firestore)
-        .listSince('user', since);
+    final commands = await InventoryEventRepository(
+      firestore,
+    ).listSince('user', since);
 
     expect(commands, hasLength(1));
     expect(commands.single.type, InventoryCommandType.discarded);

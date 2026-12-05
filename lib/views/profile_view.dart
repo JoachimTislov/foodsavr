@@ -141,8 +141,9 @@ class _ProfileViewState extends State<ProfileView> {
     final success = controller.successMessage;
     final error = controller.errorMessage;
     if (success == null && error == null) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(success ?? error!)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(success ?? error!)));
   }
 
   void _showChangeEmailSheet(BuildContext context, UserController controller) {
@@ -349,8 +350,9 @@ class _ChangeEmailSheetFieldsState extends State<_ChangeEmailSheetFields> {
       children: [
         Text(
           'profile.change_email'.tr(),
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 16),
         TextField(

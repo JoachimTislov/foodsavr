@@ -151,8 +151,9 @@ void main() async {
       getIt.registerSingleton<Logger>(Logger(level: Level.off));
 
       mockAuthService = _MockAuthService();
-      when(() => mockAuthService.authStateChanges)
-          .thenAnswer((_) => const Stream.empty());
+      when(
+        () => mockAuthService.authStateChanges,
+      ).thenAnswer((_) => const Stream.empty());
       when(() => mockAuthService.currentUser).thenReturn(null);
       getIt.registerLazySingleton<IAuthService>(() => mockAuthService);
 
@@ -178,8 +179,9 @@ void main() async {
           ),
         ],
       );
-      when(() => mockCollectionService.getCollectionsForUser('user-1'))
-          .thenAnswer((_) async => []);
+      when(
+        () => mockCollectionService.getCollectionsForUser('user-1'),
+      ).thenAnswer((_) async => []);
       getIt.registerSingleton<CollectionService>(mockCollectionService);
       getIt.registerSingleton<ProductService>(_MockProductService());
       when(() => mockAuthService.getUserId()).thenReturn('user-1');
@@ -243,10 +245,12 @@ void main() async {
             break;
         }
       }
-      when(() => groceryStoreAuthService.authorize(any()))
-          .thenAnswer((_) async {});
-      when(() => groceryStoreAuthService.fetchUserProfile(any()))
-          .thenAnswer((_) async => null);
+      when(
+        () => groceryStoreAuthService.authorize(any()),
+      ).thenAnswer((_) async {});
+      when(
+        () => groceryStoreAuthService.fetchUserProfile(any()),
+      ).thenAnswer((_) async => null);
       getIt.registerLazySingleton<IOAuthService>(() => groceryStoreAuthService);
       getIt.registerSingleton<OAuthController>(
         OAuthController(groceryStoreAuthService, getIt<Logger>()),
@@ -409,8 +413,9 @@ void main() async {
         addTearDown(() => tester.view.physicalSize = const Size(1200, 2800));
         final user = _MockUser();
         when(() => user.displayName).thenReturn('Kari Nordmann');
-        when(() => user.email)
-            .thenReturn('kari.nordmann.lang.adresse@example.com');
+        when(
+          () => user.email,
+        ).thenReturn('kari.nordmann.lang.adresse@example.com');
         when(() => user.isAnonymous).thenReturn(false);
         when(() => user.photoURL).thenReturn(null);
         when(() => user.providerData).thenReturn(const []);
