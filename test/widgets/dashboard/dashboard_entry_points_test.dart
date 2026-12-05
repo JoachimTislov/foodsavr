@@ -211,6 +211,8 @@ void main() {
     expect(button(tester, 'Scan Receipt').onTap, isNotNull);
     expect(button(tester, 'Scan Receipt').primary, isTrue);
     expect(button(tester, 'Add Product').primary, isFalse);
+    expect(button(tester, 'Add Expiry').primary, isFalse);
+    expect(find.text('Register what you already have'), findsNothing);
     expect(find.text('No camera available'), findsNothing);
 
     await tester.tap(find.text('Scan Receipt'));
@@ -396,6 +398,7 @@ void main() {
     getIt.registerSingleton(OAuthController(oauth, Logger(level: Level.off)));
     final router = await pump(tester);
 
+    expect(button(tester, 'Integrations').primary, isTrue);
     await tester.tap(find.text('Integrations'));
     await tester.pumpAndSettle();
 

@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
 
-/// Welcomes an account without collections or products. The dashboard sections
-/// below it carry the actions, so none are repeated here.
+/// Welcomes an account without collections or products and offers registration.
 class AccountKickstartCard extends StatelessWidget {
-  const AccountKickstartCard({super.key});
+  final VoidCallback onRegisterOwned;
+
+  const AccountKickstartCard({super.key, required this.onRegisterOwned});
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +49,10 @@ class AccountKickstartCard extends StatelessWidget {
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
+                  ),
+                  TextButton(
+                    onPressed: onRegisterOwned,
+                    child: Text('batchExpiry.registerOwned'.tr()),
                   ),
                 ],
               ),

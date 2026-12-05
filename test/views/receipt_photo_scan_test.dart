@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:foodsavr/services/receipt_ocr/ocr_page_layout.dart';
 import 'package:foodsavr/services/receipt_ocr/receipt_photo_reader.dart';
+import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:mocktail/mocktail.dart';
@@ -60,10 +63,13 @@ void main() {
 
   Future<void> pump(WidgetTester tester) async {
     harness.useTallWindow(tester);
-    await pumpLocalized(
-      tester,
-      ReceiptScanView(userId: 'user', photoReader: reader),
+    await pumpLocalized(tester, const Scaffold());
+    Navigator.of(tester.element(find.byType(Scaffold))).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ReceiptScanView(userId: 'user', photoReader: reader),
+      ),
     );
+    await tester.pumpAndSettle();
   }
 
   testWidgets('a photo is read, checked and added without left-out items', (
@@ -78,9 +84,11 @@ void main() {
       ),
     ).thenAnswer(
       (_) async => const ReceiptIngestionResult(
-        savedProducts: [],
+        savedProducts: [
+          Product(id: 'p1', name: 'Bananas', description: '', userId: 'user'),
+        ],
         failedItems: 0,
-        alreadyAdded: true,
+        collectionId: 'inv',
       ),
     );
     await pump(tester);
@@ -113,6 +121,13 @@ void main() {
     final excluded = captured[1] as Set<RecognizedPosition>;
     expect(receipt.positions, hasLength(4));
     expect(excluded.single.product.formattedValue, 'LETTMELK 1L');
+
+    await tester.tap(find.text('Register what you already have'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<BatchExpiryView>(find.byType(BatchExpiryView)).collectionId,
+      'inv',
+    );
   });
 
   testWidgets('a failed read explains itself and can be retried', (
