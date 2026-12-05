@@ -58,6 +58,19 @@ void main() {
     expect(controller.canSave, isFalse);
   });
 
+  test('estimates from a confirmed batch after its stock is used', () async {
+    final depleted = milk
+        .withExpiry(DateTime(2026, 12, 7), registeredAt: DateTime(2026, 12, 1))
+        .takeStock(1)
+        .product;
+    harness.repository.products.add(Product.fromJson(depleted.toJson()));
+    await controller.handleScan(milk.barcode!, 'en');
+
+    expect(controller.estimate(scannedAt: scanned), isTrue);
+    expect(controller.estimateBasis, ExpiryEstimateBasis.history);
+    expect(controller.date, DateTime(2027, 1, 7));
+  });
+
   for (final history in [true, false]) {
     test(
       'saves scan-time estimate with confirmed history = $history',

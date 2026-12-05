@@ -1,3 +1,7 @@
+## 2026-12-05
+
+- Expiry estimates remember confirmed dates after you use the last item and count calendar days across clock changes.
+
 ## 2026-12-04
 
 - Scan a GS1 code to fill the product and its expiry together. When a date is unreadable, the batch expiry flow can estimate it from your history or typical shelf life.

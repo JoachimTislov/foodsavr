@@ -163,16 +163,7 @@ class BatchExpiryController extends ChangeNotifier {
   bool estimate({DateTime? scannedAt}) {
     final at = scannedAt ?? this.scannedAt ?? DateTime.now();
     final product = selected;
-    final samples = <int>[
-      for (final entry in product?.expiries ?? const <ExpiryEntry>[])
-        if (!entry.estimated)
-          if (entry.registeredAt case final registered?)
-            ?ObservedShelfLife.sample(
-              registeredAt: registered,
-              expiresAt: entry.expirationDate,
-            ),
-    ];
-    final median = ObservedShelfLife.median(samples);
+    final median = product?.observedShelfLifeDays;
     final int days;
     final ExpiryEstimateBasis basis;
     if (median != null) {
@@ -188,7 +179,7 @@ class BatchExpiryController extends ChangeNotifier {
       basis = ExpiryEstimateBasis.typical;
     }
     this.scannedAt = at;
-    date = at.add(Duration(days: days));
+    date = ObservedShelfLife.expiryDate(at, days);
     estimated = true;
     estimateBasis = basis;
     notifyListeners();
