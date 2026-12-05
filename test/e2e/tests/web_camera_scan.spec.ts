@@ -113,6 +113,7 @@ async function scanAndExpect(page: Page) {
   await expect(page.getByText('Scan Barcode').first()).toBeVisible({ timeout: 30_000 });
   await expect(cameraCard(page, 'Camera scanning is not available')).toHaveCount(0);
   await expect(cameraCard(page, 'Camera permission denied')).toHaveCount(0);
+  await expect(page.getByText('Scan several', { exact: true })).toHaveCount(0);
 
   // The recognized code fills the lookup, which validates it and asks for it.
   await expect(

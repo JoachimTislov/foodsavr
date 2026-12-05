@@ -340,21 +340,27 @@ class BatchExpiryController extends ChangeNotifier {
     List<String> tags = const [],
   }) async {
     final normalized = ProductService.normalizeBarcode(barcode);
+    final storeCode = ProductService.isStoreBarcode(normalized);
     final open = owned.where((p) => p.openReceiptUnits > 0);
-    final exact = open
-        .where(
-          (p) =>
-              p.barcode != null &&
-              ProductService.normalizeBarcode(p.barcode!) == normalized,
-        )
-        .firstOrNull;
-    if (exact != null) return chooseReceiptLine(exact, normalized);
+    final exact = open.where(
+      (p) =>
+          p.barcode != null &&
+          ProductService.normalizeBarcode(p.barcode!) == normalized,
+    );
+    final firstMatch = exact.firstOrNull;
+    if (firstMatch != null) {
+      if (!storeCode || exact.skip(1).isEmpty) {
+        return chooseReceiptLine(firstMatch, normalized);
+      }
+      startNew('', barcode: normalized);
+      receiptCandidates = exact.toList();
+      return;
+    }
 
     final userId = _auth.getUserId();
-    final existing = userId == null
+    final existing = userId == null || storeCode
         ? null
         : await _products.findOwnedByBarcode(userId, barcode);
-    final storeCode = ProductService.isStoreBarcode(normalized);
     var resolved = storeCode ? null : existing?.name ?? name;
     if (!storeCode && resolved == null && existing == null) {
       final lookup = await _products.lookupByBarcode(
