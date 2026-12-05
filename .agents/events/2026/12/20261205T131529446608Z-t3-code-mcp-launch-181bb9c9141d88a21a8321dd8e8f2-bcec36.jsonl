@@ -1,0 +1,1 @@
+{"commits": ["662e135858b03da2947cb105ef957757dcbabe91"], "event": "Fixed quick-add dropping scanned stock and barcode; rebased #698 onto develop; 1136 app and 64 core tests passed", "session_id": "t3-code:mcp:launch:181bb9c9141d88a21a8321dd8e8f21fb613bd3d4dd5e87ed0b5568f9d652a1ac", "stream": "ledger", "timestamp": "2026-12-05T13:15:29+00:00"}
