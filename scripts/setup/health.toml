@@ -30,6 +30,7 @@
 #                   integration branch; optionally the latest whose title contains
 #                   `run_name`, for one operation of a shared workflow) succeeded and
 #                   has no annotation containing `marker` (live)
+#   local-script    `argv` exits 0 on the local checkout, including offline
 #   script          `argv` exits 0; skipped when the probe value at `skip_when.path`
 #                   equals `skip_when.equals` (live)
 #   registry        registered GitHub-sink secrets (scripts/secrets/registry.toml)
@@ -60,11 +61,10 @@ fix = "make hooks"
 [[check]]
 id = "repowise"
 profiles = ["local-dev"]
-kind = "script"
-argv = ["make", "-s", "knowledge-check"]
-detail = "pinned repowise installed for the knowledge skill"
+kind = "local-script"
+argv = ["python3", "scripts/setup/repowise_tool.py", "check"]
+detail = "pinned Repowise, telemetry disabled, repository index reachable over MCP"
 fix = "make knowledge-setup"
-advisory = true
 
 # --- GitHub ------------------------------------------------------------------
 
