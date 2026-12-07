@@ -44,12 +44,29 @@ class ExtractorTests(unittest.TestCase):
             row("event_msg", rate_limits={
                 "primary": {"used_percent": 12, "rate_limit_reached_type": "primary"},
             }),
+            row("event_msg", rate_limits={
+                "rate_limit_reached_type": "primary",
+                "primary": {"used_percent": 40, "window_minutes": 300},
+                "secondary": {"used_percent": 10, "window_minutes": 10080},
+            }),
+            row("event_msg", rate_limits={
+                "rate_limit_reached_type": "weekly",
+                "primary": {"used_percent": 20, "window_minutes": 300},
+                "secondary": {"used_percent": 80, "window_minutes": 10080},
+            }),
         )
         record, = codex.extract(root=self.root, home=self.home)
         self.assertEqual(record["usage"]["input_tokens"], 7)
         self.assertEqual(record["references"]["commits"], ["a" * 40])
-        self.assertEqual([(event["window_id"], event["event_type"]) for event in record["quota_events"]],
-                         [("5h", "exhausted"), ("weekly", "snapshot_post"), ("5h", "exhausted")])
+        self.assertEqual(
+            [(event["window_id"], event["event_type"]) for event in record["quota_events"]],
+            [
+                ("5h", "exhausted"), ("weekly", "snapshot_post"),
+                ("5h", "exhausted"),
+                ("5h", "exhausted"), ("weekly", "snapshot_post"),
+                ("5h", "snapshot_post"), ("weekly", "exhausted"),
+            ],
+        )
         self.assertNotIn(SECRET, json.dumps(record))
 
     def test_claude_streamed_usage_and_child_session(self):
