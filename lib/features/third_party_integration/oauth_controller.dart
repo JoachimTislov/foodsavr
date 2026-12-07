@@ -6,14 +6,24 @@ import 'package:logger/logger.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'interfaces/i_oauth_service.dart';
+import 'interfaces/source_adapter.dart';
 import 'oauth_util.dart';
+import 'services/source_adapter_registry.dart';
 
 @injectable
 class OAuthController extends ChangeNotifier {
-  OAuthController(this._oauthService, this._logger);
+  OAuthController(
+    this._oauthService,
+    this._logger, {
+    SourceAdapterRegistry? sources,
+  }) : sources = sources ?? SourceAdapterRegistry.connectable(_oauthService);
 
   final IOAuthService _oauthService;
   final Logger _logger;
+
+  /// The registered sources; the list shows the connected ones in this
+  /// order.
+  final SourceAdapterRegistry sources;
 
   List<Connection> connections = [];
   Provider? activeProvider;
@@ -23,7 +33,13 @@ class OAuthController extends ChangeNotifier {
 
   Future<void> loadConnections() async {
     connectionFailed = false;
-    connections = await _oauthService.getConnections();
+    final byProvider = {
+      for (final connection in await _oauthService.getConnections())
+        connection.provider: connection,
+    };
+    connections = [
+      for (final adapter in sources.adapters) ?byProvider[adapter.provider],
+    ];
     notifyListeners();
   }
 
@@ -45,7 +61,7 @@ class OAuthController extends ChangeNotifier {
     activeProvider = provider;
     notifyListeners();
     try {
-      await _oauthService.disconnect(provider, account: account);
+      await _adapter(provider).disconnect(account: account);
     } catch (error, stack) {
       _logger.e(
         'Failed to disconnect grocery provider',
@@ -66,8 +82,7 @@ class OAuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _oauthService.authorize(provider);
-      await _oauthService.fetchUserProfile(provider);
+      await _adapter(provider).connect();
       await loadConnections();
     } on OAuthAuthorizationCancelled {
       return;
@@ -79,4 +94,8 @@ class OAuthController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  SourceAdapter _adapter(Provider provider) =>
+      sources.of(provider) ??
+      (throw StateError('No source adapter for ${provider.name}'));
 }

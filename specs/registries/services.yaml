@@ -75,11 +75,37 @@ third_party_integrations:
       domain: integrations
       status: researched
       description: Researched only, no client exists
+  source_adapters:
+    - id: source_adapter
+      anchor: lib/features/third_party_integration/interfaces/source_adapter.dart
+      domain: integrations
+      status: built
+      description: Purchase-source interface (capabilities, connect, disconnect, listTransactions) with typed SourceException kinds (#329)
+    - id: rema_adapter
+      anchor: lib/features/third_party_integration/adapters/rema_adapter.dart
+      domain: integrations
+      status: built
+      description: Rema 1000 purchase history over rema_client
+    - id: coop_adapter
+      anchor: lib/features/third_party_integration/adapters/coop_adapter.dart
+      domain: integrations
+      status: stub
+      description: Connectable; listTransactions reports unavailable until #194
+    - id: trumf_adapter
+      anchor: lib/features/third_party_integration/adapters/trumf_adapter.dart
+      domain: integrations
+      status: stub
+      description: Connectable; listTransactions reports unavailable (no client)
   services:
     - id: import_service
       anchor: lib/features/third_party_integration/services/import_service.dart
       domain: integrations
       status: built
+    - id: source_adapter_registry
+      anchor: lib/features/third_party_integration/services/source_adapter_registry.dart
+      domain: integrations
+      status: built
+      description: DI-populated adapter list the connection list and the import iterate
     - id: oauth_service
       anchor: lib/features/third_party_integration/services/oauth_service.dart
       domain: integrations
