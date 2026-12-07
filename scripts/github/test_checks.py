@@ -168,6 +168,148 @@ class JobAwareRollupTest(unittest.TestCase):
         self.assertFalse(checks.is_ignored({"__typename": "StatusContext", "context": "Validation result"}))
 
 
+def app_run(slug, name, conclusion, status="COMPLETED", minutes=0):
+    """A check run posted by another GitHub App (no workflow run)."""
+    return {
+        "__typename": "CheckRun",
+        "name": name,
+        "status": status,
+        "conclusion": conclusion,
+        "startedAt": at(minutes),
+        "checkSuite": {"app": {"slug": slug}, "workflowRun": None},
+    }
+
+
+class ReadinessTest(unittest.TestCase):
+    """#635: one readiness rule for a head SHA, read from .github/check-classes.json."""
+
+    def test_pending_third_party_check_is_ready(self):
+        result = checks.readiness([run("SUCCESS"), app_run("repowise-bot", "Repowise review", None, status="IN_PROGRESS")])
+        self.assertTrue(result.ready, result.blocking)
+        self.assertEqual(result.blocking, [])
+
+    def test_pending_first_party_run_is_not_ready(self):
+        result = checks.readiness([run("SUCCESS", name="a"), run(None, name="Check & Test", status="IN_PROGRESS")])
+        self.assertFalse(result.ready)
+        self.assertEqual(result.blocking, ["Validation / Check & Test: in_progress"])
+
+    def test_failed_advisory_job_is_ready(self):
+        result = checks.readiness([run("SUCCESS"), run("FAILURE", name="Daily CI triage alert", workflow="Pull Request")])
+        self.assertTrue(result.ready, result.blocking)
+
+    def test_unclassified_check_counts_as_first_party(self):
+        unknown = app_run("brand-new-app", "New scanner", None, status="QUEUED")
+        self.assertEqual(checks.check_class(unknown), checks.CLASSES.default)
+        self.assertTrue(checks.CLASSES.classes[checks.CLASSES.default].blocking)
+        result = checks.readiness([run("SUCCESS"), unknown])
+        self.assertFalse(result.ready)
+        self.assertEqual(result.blocking, ["brand-new-app / New scanner: queued"])
+
+    def test_failed_first_party_run_is_not_ready(self):
+        result = checks.readiness([run("TIMED_OUT")])
+        self.assertEqual(result.blocking, ["Validation / Check & Test: timed_out"])
+
+    def test_success_skipped_and_neutral_are_green(self):
+        result = checks.readiness([run("SUCCESS", name="a"), run("SKIPPED", name="b"), run("NEUTRAL", name="c")])
+        self.assertTrue(result.ready)
+
+    def test_stale_and_cancelled_first_party_runs_block(self):
+        for conclusion in ("STALE", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"):
+            with self.subTest(conclusion=conclusion):
+                self.assertFalse(checks.readiness([run(conclusion)]).ready)
+
+    def test_failed_or_cancelled_third_party_check_is_ignored(self):
+        for conclusion in ("FAILURE", "CANCELLED"):
+            with self.subTest(conclusion=conclusion):
+                contexts = [run("SUCCESS"), app_run("coderabbitai", "CodeRabbit", conclusion)]
+                self.assertTrue(checks.readiness(contexts).ready)
+                self.assertEqual(checks.rollup_state(contexts), "SUCCESS")
+
+    def test_failed_gitguardian_check_never_blocks(self):
+        contexts = [run("SUCCESS"), app_run("gitguardian", "GitGuardian Security Checks", "FAILURE")]
+        self.assertTrue(checks.readiness(contexts).ready)
+
+    def test_pending_status_context_blocks(self):
+        status = {"__typename": "StatusContext", "context": "Validation result", "state": "PENDING"}
+        self.assertEqual(checks.readiness([run("SUCCESS"), status]).blocking, ["Validation result: pending"])
+
+    def test_head_without_blocking_checks_is_not_ready(self):
+        result = checks.readiness([app_run("coderabbitai", "CodeRabbit", "SUCCESS")])
+        self.assertFalse(result.ready)
+        self.assertEqual(result.blocking, [checks.NO_BLOCKING_CHECKS])
+
+    def test_rollup_agrees_with_readiness(self):
+        cases = [
+            [run("SUCCESS"), app_run("repowise-bot", "Repowise review", None, status="IN_PROGRESS")],
+            [run(None, status="IN_PROGRESS")],
+            [run("FAILURE")],
+            [run("SUCCESS"), run("FAILURE", name="Daily CI triage alert", workflow="Pull Request")],
+        ]
+        for contexts in cases:
+            with self.subTest(contexts=contexts):
+                self.assertEqual(checks.readiness(contexts).ready, checks.rollup_state(contexts) == "SUCCESS")
+
+
+class FetchContextsTest(unittest.TestCase):
+    def test_follows_pagination(self):
+        import json
+
+        pages = {
+            None: ([run("SUCCESS")], True, "c1"),
+            "c1": ([run("FAILURE", name="Web validation")], False, None),
+        }
+        seen = []
+
+        def gh(*args):
+            cursor = next((a.split("=", 1)[1] for a in args if a.startswith("cursor=")), None)
+            seen.append(cursor)
+            nodes, more, end = pages[cursor]
+            return json.dumps({"data": {"repository": {"pullRequest": {
+                "headRefOid": "abc",
+                "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {
+                    "pageInfo": {"hasNextPage": more, "endCursor": end}, "nodes": nodes,
+                }}}}]},
+            }}}})
+
+        head, contexts = checks.fetch_pr_contexts("o/r", 7, gh=gh)
+        self.assertEqual((head, seen), ("abc", [None, "c1"]))
+        self.assertEqual(checks.readiness(contexts).blocking, ["Validation / Web validation: failure"])
+
+
+class CheckClassDataTest(unittest.TestCase):
+    def test_rules_name_declared_classes(self):
+        data = checks.load_classes()
+        self.assertIn(data.default, data.classes)
+        for rule in data.rules:
+            self.assertIn(rule.cls, data.classes)
+
+    def test_unknown_class_is_rejected(self):
+        import json
+        import tempfile
+
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump({"default": "first", "classes": {"first": {"blocking": True}},
+                       "rules": [{"class": "nope", "app": "x"}]}, handle)
+        with self.assertRaises(ValueError):
+            checks.load_classes(Path(handle.name))
+
+    def test_the_three_owner_classes(self):
+        # #635 owner intent (2026-12-02): exactly first-party, third-party and advisory.
+        self.assertEqual(len(checks.CLASSES.classes), 3)
+        self.assertEqual(sum(c.blocking for c in checks.CLASSES.classes.values()), 1)
+
+    def test_class_names_live_only_in_checks_and_the_data_file(self):
+        names = list(checks.CLASSES.classes)
+        consumers = sorted((ROOT / "scripts/github").glob("*.py")) + [ROOT / "scripts/agents/system_status.py"]
+        offenders = []
+        for path in consumers:
+            if path.name in {"checks.py", "test_checks.py"}:
+                continue
+            text = path.read_text(encoding="utf-8")
+            offenders += [f"{path.name}: {name}" for name in names if f'"{name}"' in text or f"'{name}'" in text]
+        self.assertEqual(offenders, [])
+
+
 HOLD = "Validation status (hold)"
 
 

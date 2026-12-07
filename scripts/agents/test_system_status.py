@@ -142,10 +142,10 @@ class TestObserveAgentSystem(unittest.TestCase):
             self.assertEqual(components["agent-implement"]["status"], "Ready")
             self.assertEqual(components["promote-channels"]["status"], "Ready")
             self.assertEqual(report["status"]["phase"], "Ready")
-            self.assertEqual(report["status"]["ready"], "10/10")
+            self.assertEqual(report["status"]["ready"], "11/11")
             self.assertEqual(report["status"]["reconcile"], {"owner": [], "agent": []})
             table = ss.render_table(report)
-            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=10/10", table)
+            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=11/11", table)
             self.assertNotIn("Conditions (not ready):", table)
             self.assertNotIn("Reconcile:", table)
 
@@ -157,7 +157,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             offline=True,
         )
         self.assertEqual(report["status"]["phase"], "Ready")
-        self.assertEqual(report["status"]["ready"], "3/10")
+        self.assertEqual(report["status"]["ready"], "3/11")
         self.assertTrue(report["status"]["offline"])
         remote_comps = [c for c in report["status"]["components"] if c["namespace"] != "control-plane"]
         self.assertTrue(all(c["status"] == "Unknown" and c["reason"] == "OfflineMode" for c in remote_comps))
@@ -332,7 +332,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             )
 
         self.assertEqual(report["status"]["phase"], "NotReady")
-        self.assertEqual(report["status"]["ready"], "3/10")
+        self.assertEqual(report["status"]["ready"], "4/11")
         by_name = {c["name"]: c for c in report["status"]["components"]}
         self.assertEqual(by_name["agent-implement"]["reason"], "MissingHarnessSecrets,MissingAgentApp")
         self.assertEqual(by_name["merge-gate"]["reason"], "MissingReleaseGateApp")
@@ -440,6 +440,87 @@ class TestObserveAgentSystem(unittest.TestCase):
                 else:
                     self.assertEqual(actions, [])
 
+    def branch_ci(self, runs_by_branch, workflows=None):
+        """Observe delivery/branch-ci with per-branch run lists."""
+        workflows = workflows or [
+            {"id": 11, "name": "Pull Request", "state": "active", "path": ".github/workflows/ci.yml"},
+            {"id": 12, "name": "Release", "state": "active", "path": ".github/workflows/ci.yml"},
+        ]
+
+        def gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if "/actions/workflows?" in endpoint:
+                return True, {"workflows": workflows}, ""
+            if "/runs?branch=" in endpoint:
+                workflow_id = int(endpoint.split("/actions/workflows/", 1)[1].split("/", 1)[0])
+                branch = endpoint.split("branch=", 1)[1].split("&", 1)[0]
+                runs = [r for r in runs_by_branch.get(branch, []) if r["workflow_id"] == workflow_id]
+                return True, {"workflow_runs": runs}, ""
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh)
+        return next(c for c in report["status"]["components"] if c["name"] == "branch-ci"), report
+
+    @staticmethod
+    def wf_run(run_id, workflow_id, conclusion, event="push", status="completed"):
+        return {"id": run_id, "workflow_id": workflow_id, "status": status, "conclusion": conclusion, "event": event,
+                "html_url": f"https://github.com/JoachimTislov/foodsavr/actions/runs/{run_id}"}
+
+    def test_branch_ci_reports_red_daily_and_links_the_run(self) -> None:
+        # The state on November 29, 2026 (#620): Pull Request failed on daily and blocked Release.
+        component, report = self.branch_ci({
+            "develop": [self.wf_run(1, 12, "success")],
+            "daily": [self.wf_run(46758508551, 12, "success"), self.wf_run(46758508673, 11, "failure")],
+            "weekly": [self.wf_run(3, 11, "success")],
+        })
+        self.assertEqual((component["namespace"], component["status"], component["reason"]),
+                         ("delivery", "Failed", "BranchCIRed"))
+        self.assertIn("daily: Pull Request run 46758508673 failure", component["message"])
+        actions = [a for a in report["status"]["reconcile"]["agent"] if a["component"] == "delivery/branch-ci"]
+        self.assertEqual(len(actions), 1)
+        self.assertIn("https://github.com/JoachimTislov/foodsavr/actions/runs/46758508673", actions[0]["action"])
+        self.assertEqual(report["status"]["phase"], "NotReady")
+
+    def test_branch_ci_ready_when_latest_runs_are_green(self) -> None:
+        component, _ = self.branch_ci({
+            "daily": [self.wf_run(5, 11, "success"), self.wf_run(4, 11, "failure"), self.wf_run(6, 12, "neutral")],
+        })
+        self.assertEqual((component["status"], component["reason"]), ("Ready", "Healthy"))
+
+    def test_branch_ci_judges_the_run_not_its_job_classes(self) -> None:
+        # A red merge-gate run on develop (its jobs are advisory for merge readiness) still counts.
+        workflows = [{"id": 13, "name": "Merge gate", "state": "active", "path": ".github/workflows/ci.yml"}]
+        component, _ = self.branch_ci({"develop": [self.wf_run(7, 13, "failure", event="schedule")]}, workflows=workflows)
+        self.assertEqual(component["status"], "Failed")
+        self.assertIn("develop: Merge gate run 7 failure", component["message"])
+
+    def test_branch_ci_skips_cancelled_pr_scoped_and_retired_runs(self) -> None:
+        component, _ = self.branch_ci({"develop": [
+            self.wf_run(9, 11, "cancelled"),
+            self.wf_run(10, 11, "failure", event="pull_request_target"),
+            self.wf_run(11, 99, "failure"),
+            self.wf_run(12, 12, None, status="in_progress"),
+            self.wf_run(8, 11, "failure"),
+        ]})
+        self.assertEqual(component["status"], "Failed")
+        self.assertIn("develop: Pull Request run 8 failure", component["message"])
+        self.assertNotIn("run 11 ", component["message"])
+
+    def test_branch_ci_without_runs_is_ready(self) -> None:
+        # No red run means nothing to fix; the message shows that no run was observed.
+        component, _ = self.branch_ci({})
+        self.assertEqual(component["status"], "Ready")
+        self.assertIn("develop, daily, weekly, stable (0 workflow run(s))", component["message"])
+
+    def test_branch_ci_unknown_when_runs_cannot_be_read(self) -> None:
+        def gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if "/runs?branch=" in endpoint:
+                return False, None, "HTTP 502"
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh)
+        component = next(c for c in report["status"]["components"] if c["name"] == "branch-ci")
+        self.assertEqual((component["status"], component["reason"]), ("Unknown", "GitHubAPIError"))
+
     def test_cli_offline_status_json_and_strict(self) -> None:
         proc = subprocess.run(
             [str(CLI), "status", "--offline", "-o", "json"],
@@ -452,7 +533,7 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertEqual(payload["apiVersion"], ss.API_VERSION)
         self.assertEqual(payload["kind"], ss.KIND)
         self.assertTrue(payload["status"]["offline"])
-        self.assertEqual(len(payload["status"]["components"]), 10)
+        self.assertEqual(len(payload["status"]["components"]), 11)
 
         strict_bad = copy.deepcopy(_load_repo_manifest())
         strict_bad["spec"]["router"]["mode"] = "remote"

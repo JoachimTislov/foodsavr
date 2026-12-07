@@ -1,52 +1,120 @@
-"""Shared GitHub check-run and status-context evaluation for merge_gate and promote_release."""
+"""Shared GitHub check evaluation: the green-CI rule (#635) for the merge gate, promotion and agents.
+
+Check classes live in `.github/check-classes.json`; this module is their only reader.
+`python3 scripts/github/checks.py ready <PR>` applies the readiness rule to a PR head.
+"""
 
 from __future__ import annotations
 
+import argparse
+import json
+import subprocess
+import sys
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
 
 QUEUE_CHECK = "Detect changed areas"
-# This is an informational attestation status, not an independent required check.
-# The review evaluator is the authority and binds approval to the head SHA.
-IGNORED_STATUSES = {"Review verdict"}
 ANY_JOB = "*"
-# (workflow, job) check runs. Agent Ops and Ops & Maintenance also run jobs whose
-# failures must count (implementation, audit, monitoring), so they match by job.
-# Names of the workflows retired by #496 stay for runs still on older heads.
-REVIEW_CHECKS: frozenset[tuple[str, str]] = frozenset({
-    ("Agent Ops", "Adaptive PR review"),
-    ("Agent Ops", "Record review and attest"),
-    ("Agent review", ANY_JOB),
-})
-IGNORED_CHECKS: frozenset[tuple[str, str]] = REVIEW_CHECKS | frozenset({
-    ("Merge gate", ANY_JOB),
-    ("Agent Ops", "Wake the merge gate"),
-    ("Ops & Maintenance", "Synchronize GitHub labels"),
-    ("Release", "Fast-forward release channel"),
-    ("Synchronize GitHub labels", ANY_JOB),
-    ("Promote develop to main", ANY_JOB),
-    ("Promote release channels", ANY_JOB),
-})
-FAILED = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"}
+CLASSES_PATH = Path(__file__).resolve().parents[2] / ".github/check-classes.json"
+FAILED = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"}
+GREEN = {"SUCCESS", "SKIPPED", "NEUTRAL"}
+NO_BLOCKING_CHECKS = "no blocking check reported on this head"
+
+
+@dataclass(frozen=True)
+class CheckClass:
+    blocking: bool
+    description: str = ""
+
+
+@dataclass(frozen=True)
+class Rule:
+    cls: str
+    app: str | None = None
+    workflow: str | None = None
+    job: str | None = None
+    status: str | None = None
+    review: bool = False
+
+
+@dataclass(frozen=True)
+class CheckClasses:
+    default: str
+    classes: dict[str, CheckClass]
+    rules: tuple[Rule, ...] = field(default_factory=tuple)
+
+
+def load_classes(path: Path = CLASSES_PATH) -> CheckClasses:
+    """Read and validate the check-class data file."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    classes = {
+        name: CheckClass(bool(spec["blocking"]), str(spec.get("description", "")))
+        for name, spec in data["classes"].items()
+    }
+    default = data["default"]
+    if default not in classes:
+        raise ValueError(f"{path}: default class {default!r} is not declared")
+    rules = []
+    for raw in data.get("rules", []):
+        rule = Rule(raw["class"], raw.get("app"), raw.get("workflow"), raw.get("job"), raw.get("status"), bool(raw.get("review")))
+        if rule.cls not in classes:
+            raise ValueError(f"{path}: rule {raw} names undeclared class {rule.cls!r}")
+        if rule.status is None and rule.app is None and rule.workflow is None:
+            raise ValueError(f"{path}: rule {raw} matches nothing (needs app, workflow or status)")
+        rules.append(rule)
+    return CheckClasses(default, classes, tuple(rules))
+
+
+CLASSES = load_classes()
 
 
 def _workflow_name(context: dict[str, Any]) -> str | None:
     return (((context.get("checkSuite") or {}).get("workflowRun") or {}).get("workflow") or {}).get("name")
 
 
-def _matches(context: dict[str, Any], checks: frozenset[tuple[str, str]]) -> bool:
-    workflow = _workflow_name(context)
-    return (workflow, ANY_JOB) in checks or (workflow, context.get("name")) in checks
+def _app_slug(context: dict[str, Any]) -> str | None:
+    app = (context.get("checkSuite") or {}).get("app")
+    return app.get("slug") if isinstance(app, dict) else None
+
+
+def _rule_matches(rule: Rule, context: dict[str, Any]) -> bool:
+    if context.get("__typename") == "StatusContext":
+        return rule.status is not None and rule.status == context.get("context")
+    if rule.status is not None:
+        return False
+    if rule.app is not None and rule.app != _app_slug(context):
+        return False
+    if rule.workflow is not None and rule.workflow != _workflow_name(context):
+        return False
+    return rule.job in (None, ANY_JOB) or rule.job == context.get("name")
+
+
+def _rule(context: dict[str, Any], classes: CheckClasses = CLASSES) -> Rule | None:
+    return next((rule for rule in classes.rules if _rule_matches(rule, context)), None)
+
+
+def check_class(context: dict[str, Any], classes: CheckClasses = CLASSES) -> str:
+    """Class of a check run or status context; an unmatched check gets the default (fails safe)."""
+    rule = _rule(context, classes)
+    return rule.cls if rule else classes.default
+
+
+def is_blocking(context: dict[str, Any]) -> bool:
+    """True when the check must be green before a head is ready."""
+    return CLASSES.classes[check_class(context)].blocking
 
 
 def is_ignored(context: dict[str, Any]) -> bool:
-    """True for metadata check runs (merge gate, review, label sync, promotion) outside rollups."""
-    return context.get("__typename") == "CheckRun" and _matches(context, IGNORED_CHECKS)
+    """True for non-blocking checks (third-party, advisory), ignored even while pending."""
+    return not is_blocking(context)
 
 
 def is_review(context: dict[str, Any]) -> bool:
     """True for adaptive review check runs (review and attestation jobs)."""
-    return context.get("__typename") == "CheckRun" and _matches(context, REVIEW_CHECKS)
+    rule = _rule(context)
+    return context.get("__typename") == "CheckRun" and rule is not None and rule.review
 
 
 def _key(context: dict[str, Any]) -> tuple[str | None, ...]:
@@ -113,24 +181,57 @@ def effective_runs(contexts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [c for c in contexts if any(c is k for k in keep) and not superseded(c)]
 
 
-def rollup_state(contexts: list[dict[str, Any]]) -> str | None:
-    """Aggregate head checks like GitHub's rollup, excluding metadata workflows."""
-    states = []
+def _state(context: dict[str, Any]) -> tuple[str, str]:
+    """(SUCCESS | PENDING | FAILURE, raw state) of one check run or status context."""
+    if context.get("__typename") == "StatusContext":
+        raw = str(context.get("state") or "")
+        return {"SUCCESS": "SUCCESS", "PENDING": "PENDING", "EXPECTED": "PENDING"}.get(raw, "FAILURE"), raw
+    if context.get("status") != "COMPLETED":
+        return "PENDING", str(context.get("status") or "QUEUED")
+    raw = str(context.get("conclusion") or "")
+    return ("SUCCESS" if raw in GREEN else "FAILURE"), raw
+
+
+def _label(context: dict[str, Any]) -> str:
+    if context.get("__typename") == "StatusContext":
+        return str(context.get("context"))
+    return f"{_workflow_name(context) or _app_slug(context) or 'unknown'} / {context.get('name')}"
+
+
+@dataclass(frozen=True)
+class Readiness:
+    ready: bool
+    blocking: list[str]
+
+
+def readiness(contexts: list[dict[str, Any]]) -> Readiness:
+    """The green-CI rule for one head (#635).
+
+    Every blocking check (see `.github/check-classes.json`) has completed as success,
+    skipped or neutral, and at least one exists. Non-blocking checks are ignored even
+    while pending. `blocking` lists each check that keeps the head from being ready.
+    """
+    blocking: list[str] = []
+    seen = False
     for c in effective_runs(contexts):
-        if c.get("__typename") == "CheckRun":
-            if is_ignored(c):
-                continue
-            states.append(
-                "PENDING"
-                if c.get("status") != "COMPLETED"
-                else "FAILURE"
-                if c.get("conclusion") in FAILED
-                else "SUCCESS"
-            )
-        elif c.get("__typename") == "StatusContext" and c.get("context") not in IGNORED_STATUSES:
-            states.append(
-                {"SUCCESS": "SUCCESS", "PENDING": "PENDING", "EXPECTED": "PENDING"}.get(c.get("state"), "FAILURE")
-            )
+        if c.get("__typename") not in {"CheckRun", "StatusContext"} or not is_blocking(c):
+            continue
+        seen = True
+        state, raw = _state(c)
+        if state != "SUCCESS":
+            blocking.append(f"{_label(c)}: {raw.lower()}")
+    if not seen:
+        blocking.append(NO_BLOCKING_CHECKS)
+    return Readiness(not blocking, blocking)
+
+
+def rollup_state(contexts: list[dict[str, Any]]) -> str | None:
+    """Aggregate the blocking head checks: FAILURE, PENDING, SUCCESS, or None when there are none."""
+    states = [
+        _state(c)[0]
+        for c in effective_runs(contexts)
+        if c.get("__typename") in {"CheckRun", "StatusContext"} and is_blocking(c)
+    ]
     if not states:
         return None
     return "FAILURE" if "FAILURE" in states else "PENDING" if "PENDING" in states else "SUCCESS"
@@ -178,3 +279,83 @@ def review_check_state(contexts: list[dict[str, Any]]) -> tuple[bool, datetime |
 def review_check_running(contexts: list[dict[str, Any]]) -> bool:
     """Return True when a trusted adaptive review check run is active on this head."""
     return review_check_state(contexts)[0]
+
+
+CONTEXTS_QUERY = """
+query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      headRefOid
+      commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          __typename
+          ... on CheckRun { name status conclusion startedAt databaseId checkSuite { app { slug } workflowRun { databaseId workflow { name } } } }
+          ... on StatusContext { context state description }
+        }
+      } } } } }
+    }
+  }
+}
+"""
+
+
+def _gh(*args: str) -> str:
+    proc = subprocess.run(["gh", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError((proc.stderr or proc.stdout).strip() or f"gh {args[0]} failed")
+    return proc.stdout
+
+
+def fetch_pr_contexts(repo: str, number: int, gh: Callable[..., str] = _gh) -> tuple[str, list[dict[str, Any]]]:
+    """(head SHA, every check run and status context on it), following pagination."""
+    owner, name = repo.split("/", 1)
+    head = ""
+    contexts: list[dict[str, Any]] = []
+    cursor: str | None = None
+    while True:
+        args = ["api", "graphql", "-f", f"query={CONTEXTS_QUERY}", "-F", f"owner={owner}", "-F", f"name={name}",
+                "-F", f"number={number}"]
+        if cursor:
+            args += ["-F", f"cursor={cursor}"]
+        pr = json.loads(gh(*args))["data"]["repository"]["pullRequest"]
+        head = pr["headRefOid"]
+        commits = pr["commits"]["nodes"]
+        rollup = (commits[0]["commit"].get("statusCheckRollup") or {}) if commits else {}
+        page = rollup.get("contexts") or {"nodes": [], "pageInfo": {}}
+        contexts += page["nodes"]
+        info = page.get("pageInfo") or {}
+        if not info.get("hasNextPage"):
+            return head, contexts
+        cursor = info.get("endCursor")
+
+
+def _default_repo() -> str:
+    return _gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Apply the green-CI readiness rule (#635).")
+    sub = parser.add_subparsers(dest="command", required=True)
+    ready = sub.add_parser("ready", help="exit 0 only when every blocking check on the PR head is green")
+    ready.add_argument("pr", type=int)
+    ready.add_argument("--repo", default=None)
+    args = parser.parse_args(argv)
+    try:
+        repo = args.repo or _default_repo()
+        head, contexts = fetch_pr_contexts(repo, args.pr)
+    except (RuntimeError, KeyError, TypeError, json.JSONDecodeError) as error:
+        print(f"error: could not read checks for #{args.pr}: {error}", file=sys.stderr)
+        return 2
+    result = readiness(contexts)
+    for line in result.blocking:
+        print(f"blocking: {line}")
+    if result.ready:
+        print(f"ready: #{args.pr} at {head}; merge with --match-head-commit {head}")
+        return 0
+    print(f"not ready: #{args.pr} at {head} ({len(result.blocking)} blocking)")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -55,6 +55,13 @@ def pr(number, state="CLEAN", rollup="SUCCESS", labels=(gate.LABEL,), **kw):
     )
 
 
+class OfflineGitHub(gate.GitHub):
+    """Base for fakes driving main(): branch heads report no GitGuardian failure, so no network call."""
+
+    def branch_check_runs(self, branch):
+        return {"check_runs": []}
+
+
 def actions(prs, owner="", trusted_bots=gate.DEFAULT_TRUSTED_BOTS, history=()):
     return [
         (a, p.number)
@@ -593,6 +600,14 @@ class ParseTest(unittest.TestCase):
                                             },
                                         },
                                         {"__typename": "StatusContext", "context": "x", "state": "SUCCESS"},
+                                        {
+                                            "__typename": "CheckRun",
+                                            "name": "GitGuardian Security Checks",
+                                            "status": "COMPLETED",
+                                            "conclusion": "FAILURE",
+                                            "databaseId": 901,
+                                            "checkSuite": {"app": {"slug": "gitguardian"}, "workflowRun": None},
+                                        },
                                     ]
                                 }
                             },
@@ -628,6 +643,8 @@ class ParseTest(unittest.TestCase):
             (1, True, False, True, "SUCCESS", True, "CONTRIBUTOR", ["pubspec.lock"], 1),
         )
         self.assertEqual(p.rebase_requested, datetime(2026, 11, 21, 11, 0, tzinfo=timezone.utc))
+        # A failed GitGuardian check is recorded for the follow-up but leaves the rollup green (#635).
+        self.assertEqual(p.gitguardian_runs, (901,))
 
 
 class PatchEquivalentMergeGateTest(unittest.TestCase):
@@ -1130,7 +1147,7 @@ class MainFreezeSafetyTest(unittest.TestCase):
         ready_pr = pr(10, files=["docs/a.md"])
         executed: list[tuple[str, int]] = []
 
-        class FakeGitHub(gate.GitHub):
+        class FakeGitHub(OfflineGitHub):
             def prs(self):
                 return [ready_pr]
 
@@ -1167,7 +1184,7 @@ class MainFreezeSafetyTest(unittest.TestCase):
         executed: list[tuple[str, int]] = []
         freeze_calls = 0
 
-        class FakeGitHub(gate.GitHub):
+        class FakeGitHub(OfflineGitHub):
             def prs(self):
                 return [normal_pr]
 
@@ -1350,14 +1367,35 @@ class RiskBypassTest(unittest.TestCase):
         self.assertNotIn("Risk bypass", gate.summarize([], []))
 
 
+def contexts_payload(head, contexts):
+    return json.dumps({"data": {"repository": {"pullRequest": {
+        "headRefOid": head,
+        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {
+            "pageInfo": {"hasNextPage": False}, "nodes": contexts,
+        }}}}]},
+    }}}})
+
+
+def green_run(name="Check & Test", conclusion="SUCCESS", status="COMPLETED"):
+    return {
+        "__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion,
+        "checkSuite": {"app": {"slug": "github-actions"}, "workflowRun": {"workflow": {"name": "Pull Request"}}},
+    }
+
+
 class RecordingGitHub(gate.GitHub):
-    def __init__(self, fail_comment=False):
+    def __init__(self, fail_comment=False, contexts=None, live_head=None):
         super().__init__("owner/repo", apply=True)
         self.calls = []
         self.fail_comment = fail_comment
+        self.contexts = [green_run()] if contexts is None else contexts
+        self.live_head = live_head
 
     def run(self, *args, stdin=None):
         self.calls.append(args)
+        if args[:2] == ("api", "graphql") and any("statusCheckRollup" in a for a in args):
+            number = int(next(a for a in args if a.startswith("number=")).split("=", 1)[1])
+            return contexts_payload(self.live_head or f"{number:07d}", self.contexts)
         if args[:2] == ("pr", "view"):
             return json.dumps({"state": "MERGED", "mergeCommit": {"oid": "f" * 40}})
         if args[:2] == ("pr", "comment") and self.fail_comment:
@@ -1365,6 +1403,165 @@ class RecordingGitHub(gate.GitHub):
         if args[:2] == ("variable", "get"):
             raise RuntimeError("gh variable failed: HTTP 403")
         return ""
+
+
+class ReadinessBeforeMergeTest(unittest.TestCase):
+    """#635: the gate re-applies the readiness rule to the live head right before merging."""
+
+    def merges(self, gh):
+        return [c for c in gh.calls if c[:2] == ("pr", "merge")]
+
+    def test_merges_when_live_head_is_ready_despite_pending_third_party_check(self):
+        third_party = {"__typename": "CheckRun", "name": "Repowise review", "status": "IN_PROGRESS", "conclusion": None,
+                       "checkSuite": {"app": {"slug": "repowise-bot"}, "workflowRun": None}}
+        gh = RecordingGitHub(contexts=[green_run(), third_party])
+        outcome = gh.execute("merge", pr(7))
+        self.assertTrue(outcome.startswith("merged"), outcome)
+        self.assertEqual(len(self.merges(gh)), 1)
+
+    def test_pending_first_party_check_on_live_head_stops_the_merge(self):
+        gh = RecordingGitHub(contexts=[green_run(), green_run("Web validation", None, "IN_PROGRESS")])
+        outcome = gh.execute("merge", pr(7))
+        self.assertTrue(outcome.startswith(gate.NOT_READY), outcome)
+        self.assertIn("Pull Request / Web validation: in_progress", outcome)
+        self.assertEqual(self.merges(gh), [])
+
+    def test_moved_head_stops_the_merge(self):
+        gh = RecordingGitHub(live_head="f" * 40)
+        outcome = gh.execute("merge", pr(7))
+        self.assertTrue(outcome.startswith(gate.NOT_READY), outcome)
+        self.assertEqual(self.merges(gh), [])
+
+    def test_not_ready_bypassed_merge_writes_no_audit(self):
+        gh = RecordingGitHub(contexts=[green_run(conclusion="FAILURE")])
+        outcome = gh.execute("merge", bypass_pr(7), bypass=(["risk/security"], datetime(2027, 3, 2).date()))
+        self.assertTrue(outcome.startswith(gate.NOT_READY), outcome)
+        self.assertFalse([c for c in gh.calls if c[:2] in {("pr", "merge"), ("pr", "comment")}])
+
+    def test_unreadable_live_checks_raise_a_runtime_error(self):
+        class Broken(RecordingGitHub):
+            def run(self, *args, stdin=None):
+                if args[:2] == ("api", "graphql"):
+                    return json.dumps({"data": {"repository": {"pullRequest": None}}})
+                return super().run(*args, stdin=stdin)
+
+        with self.assertRaises(RuntimeError):
+            Broken().execute("merge", pr(7))
+
+    def test_branch_check_runs_reads_only_a_missing_branch_as_empty(self):
+        class Failing(RecordingGitHub):
+            def __init__(self, message):
+                super().__init__()
+                self.message = message
+
+            def run(self, *args, stdin=None):
+                raise RuntimeError(self.message)
+
+        self.assertEqual(Failing("gh api failed: HTTP 404: Not Found").branch_check_runs("weekly"), {"check_runs": []})
+        with self.assertRaises(RuntimeError):
+            Failing("gh api failed: HTTP 401: Bad credentials").branch_check_runs("weekly")
+
+    def test_main_counts_a_not_ready_skip_as_no_merge(self):
+        ready_pr = pr(10, files=["docs/a.md"])
+        calls = []
+
+        class FakeGitHub(OfflineGitHub):
+            def prs(self):
+                return [ready_pr]
+
+            def freeze_issues(self):
+                return []
+
+            def populate_patch_ids(self, prs):
+                pass
+
+            def risk_bypass_value(self):
+                return None, None
+
+            def execute(self, action, p, bypass=None):
+                calls.append(action)
+                return f"{gate.NOT_READY} at {p.head[:7]}: Pull Request / Check & Test: in_progress"
+
+            def train_ref_states(self):
+                return {}
+
+            def sync_train(self, train_plan, **kwargs):
+                return []
+
+            def gitguardian_subjects(self, prs):
+                return []
+
+        with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True):
+            with redirect_stdout(io.StringIO()):
+                rc = gate.main(["--repo", "owner/repo", "--apply"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls, ["merge"])
+
+
+class GitGuardianGateTest(unittest.TestCase):
+    """#635: the gate step runs the GitGuardian follow-up; a flagged secret never blocks a merge."""
+
+    def test_query_requests_check_run_ids(self):
+        self.assertIn("conclusion startedAt databaseId", gate.QUERY)
+
+    def run_main(self, follow_up):
+        flagged = pr(10, files=["docs/a.md"], gitguardian_runs=(901,))
+        executed = []
+
+        class FakeGitHub(OfflineGitHub):
+            def prs(self):
+                return [flagged] if not executed else []
+
+            def freeze_issues(self):
+                return []
+
+            def populate_patch_ids(self, prs):
+                pass
+
+            def risk_bypass_value(self):
+                return None, None
+
+            def execute(self, action, p, bypass=None):
+                executed.append((action, p.number))
+                return "merged as abc1234"
+
+            def train_ref_states(self):
+                return {}
+
+            def sync_train(self, train_plan, **kwargs):
+                return []
+
+            def branch_check_runs(self, branch):
+                return {"check_runs": []}
+
+        stdout = io.StringIO()
+        with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
+                mock.patch.object(gate.gitguardian_followup, "follow_up", side_effect=follow_up):
+            with redirect_stdout(stdout):
+                rc = gate.main(["--repo", "owner/repo", "--apply"])
+        return rc, executed, stdout.getvalue()
+
+    def test_flagged_pr_still_merges_and_gets_a_follow_up(self):
+        seen = []
+
+        def follow_up(repo, subjects, gh, registry=None):
+            seen.extend(subjects)
+            return ["GitGuardian #10: opened #99"], []
+
+        rc, executed, out = self.run_main(follow_up)
+        self.assertEqual(rc, 0)
+        self.assertEqual(executed, [("merge", 10)])
+        self.assertEqual([(s.kind, s.ref, s.check_run_ids) for s in seen], [("pr", "#10", (901,))])
+        self.assertIn("GitGuardian #10: opened #99", out)
+
+    def test_failed_follow_up_fails_the_run_after_merging(self):
+        def follow_up(repo, subjects, gh, registry=None):
+            return [], ["#10: gh api failed: 403"]
+
+        rc, executed, out = self.run_main(follow_up)
+        self.assertEqual(rc, 1)
+        self.assertEqual(executed, [("merge", 10)])
+        self.assertIn("GitGuardian follow-up failed", out)
 
 
 class RiskBypassAuditTest(unittest.TestCase):
@@ -1411,7 +1608,7 @@ class RiskBypassAuditTest(unittest.TestCase):
         security_pr = bypass_pr(10, labels=(gate.LABEL, gate.SECURITY_LABEL), files=["docs/a.md"])
         executed = []
 
-        class FakeGitHub(gate.GitHub):
+        class FakeGitHub(OfflineGitHub):
             def prs(self):
                 return [security_pr] if not executed else []
 

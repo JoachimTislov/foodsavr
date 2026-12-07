@@ -196,6 +196,86 @@ RUNS_PAGE_BUDGET = 5
 PROBE_SCAN_BUDGET = 10
 
 
+# delivery/branch-ci (#635): the latest completed run of each active workflow on each
+# long-lived branch, judged by the run's own conclusion (check classes decide merge
+# readiness only, so a red merge-gate or advisory job still turns its run red). PR- and issue-scoped events run on the default branch but judge
+# a PR or an issue, not the branch, so they are left out; a cancelled or skipped run
+# is no verdict, so the previous run of that workflow decides.
+BRANCH_CI_SKIPPED_EVENTS = frozenset({
+    "pull_request", "pull_request_target", "pull_request_review", "pull_request_review_comment",
+    "issues", "issue_comment",
+})
+BRANCH_CI_NO_VERDICT = frozenset({"cancelled", "skipped", "stale"})
+BRANCH_CI_RED = frozenset({"failure", "timed_out", "startup_failure", "action_required"})
+
+
+# Issue- and label-triggered runs share a workflow with scheduled ones; a full page
+# keeps the latest scheduled or push run in view.
+BRANCH_CI_RUNS_PER_WORKFLOW = 100
+
+
+def _branch_runs_endpoint(workflow_id: Any, branch: str) -> str:
+    # Per workflow, so a busy workflow (merge gate, label sync) cannot push another out of the page.
+    return (
+        f"repos/{{owner}}/{{repo}}/actions/workflows/{workflow_id}/runs?branch={branch}&status=completed"
+        f"&per_page={BRANCH_CI_RUNS_PER_WORKFLOW}&exclude_pull_requests=true"
+    )
+
+
+def _fetch_branch_runs(
+    root: Path,
+    gh_api: Callable[[Path, str], tuple[bool, Any, str]],
+    workflows_result: tuple[bool, Any, str],
+    branches: list[str],
+) -> dict[str, tuple[bool, Any, str]]:
+    """Recent completed runs of every active workflow on each branch, merged per branch."""
+    ok_wf, wf_payload, _ = workflows_result
+    if not ok_wf or not isinstance(wf_payload, dict):
+        return {}
+    ids = [w.get("id") for w in wf_payload.get("workflows") or [] if isinstance(w, dict) and w.get("state") == "active"]
+    jobs = [(b, wid) for b in branches for wid in ids]
+    if not jobs:
+        return {b: (True, {"workflow_runs": []}, "") for b in branches}
+    with ThreadPoolExecutor(max_workers=min(8, len(jobs))) as pool:
+        futures = {job: pool.submit(gh_api, root, _branch_runs_endpoint(job[1], job[0])) for job in jobs}
+        fetched = {job: fut.result() for job, fut in futures.items()}
+    merged: dict[str, tuple[bool, Any, str]] = {}
+    for branch in branches:
+        runs: list[Any] = []
+        error = ""
+        for wid in ids:
+            ok, payload, err = fetched[(branch, wid)]
+            if not ok:
+                error = error or err or f"runs of workflow {wid} on {branch} unavailable"
+                continue
+            runs += [r for r in (payload or {}).get("workflow_runs") or [] if isinstance(r, dict)]
+        merged[branch] = (False, None, error) if error else (True, {"workflow_runs": runs}, "")
+    return merged
+
+
+def latest_branch_runs(runs_payload: Any, workflows_payload: Any) -> list[tuple[str, dict[str, Any]]]:
+    """(workflow name, latest run with a verdict) for each active workflow, newest-first input."""
+    workflows = (workflows_payload or {}).get("workflows") if isinstance(workflows_payload, dict) else None
+    names = {
+        w.get("id"): str(w.get("name") or w.get("path"))
+        for w in workflows or []
+        if isinstance(w, dict) and w.get("state") == "active"
+    }
+    latest: dict[Any, dict[str, Any]] = {}
+    for run in _matching_runs(runs_payload, None):
+        workflow_id = run.get("workflow_id")
+        if (
+            run.get("status") != "completed"
+            or run.get("conclusion") in BRANCH_CI_NO_VERDICT
+            or run.get("event") in BRANCH_CI_SKIPPED_EVENTS
+            or workflow_id not in names
+            or workflow_id in latest
+        ):
+            continue
+        latest[workflow_id] = run
+    return [(names[workflow_id], run) for workflow_id, run in latest.items()]
+
+
 def _matching_runs(runs_payload: Any, run_name: str | None) -> list[dict[str, Any]]:
     if not isinstance(runs_payload, dict):
         return []
@@ -277,10 +357,17 @@ def _latest_probe_observation(
     return None, None
 
 
+def branch_ci_candidates(default_branch: str) -> list[str]:
+    """Every branch any release topology may promote to, after the default branch."""
+    channels = [b for topology in TOPOLOGY_CHANNELS.values() for b in topology]
+    return list(dict.fromkeys([default_branch, *channels]))
+
+
 def _extract_repo_remote_state(
     root: Path,
     spec: dict[str, Any],
     gh_api: Callable[[Path, str], tuple[bool, Any, str]],
+    default_branch: str = "develop",
 ) -> dict[str, Any]:
     """Fetch GitHub API snapshots concurrently with bounded timeouts."""
     ci = spec["ciRunners"]
@@ -322,6 +409,9 @@ def _extract_repo_remote_state(
     ):
         if run_name:
             results[key] = _search_named_run(root, gh_api, workflow, run_name, results[key])
+
+    for branch, result in _fetch_branch_runs(root, gh_api, results["workflows"], branch_ci_candidates(default_branch)).items():
+        results[f"branch_runs:{branch}"] = result
 
     # Expand active branch rulesets to inspect required status checks.
     ruleset_details: list[dict[str, Any]] = []
@@ -426,7 +516,7 @@ def observe_agent_system(
         ))
 
     # Fetch remote state if online.
-    remote = None if offline else _extract_repo_remote_state(root, spec, gh_api)
+    remote = None if offline else _extract_repo_remote_state(root, spec, gh_api, meta["defaultBranch"])
     def _remote_unavailable(namespace: str, name: str, condition_type: str, reason: str, detail: str) -> dict[str, Any]:
         return _component(
             namespace, name, "0/1", "Unknown", reason, detail,
@@ -442,6 +532,7 @@ def observe_agent_system(
             ("observability", "fault-intake", "FaultIntakeReady"),
             ("delivery", "promote-channels", "ReleasePipelineReady"),
             ("delivery", "workflows", "WorkflowsClean"),
+            ("delivery", "branch-ci", "BranchCIGreen"),
         ):
             components.append(_remote_unavailable(ns, name, ctype, "OfflineMode", "Skipped remote probe (--offline)."))
     else:
@@ -748,6 +839,50 @@ def observe_agent_system(
                 "All active repository workflow files exist on the default branch.",
                 condition_type="WorkflowsClean",
             ))
+
+        # 12. delivery/branch-ci: latest run of each active workflow on each long-lived branch (#635)
+        ci_branches = [default_branch, *TOPOLOGY_CHANNELS.get(topology or "", {})]
+        if branch_names is not None:
+            ci_branches = [b for b in ci_branches if b in branch_names]
+        fetch_errors = [
+            raw.get(f"branch_runs:{b}", (False, None, f"{b} runs not fetched"))[2]
+            for b in ci_branches
+            if not raw.get(f"branch_runs:{b}", (False, None, ""))[0]
+        ]
+        if not ok_wf or fetch_errors:
+            components.append(_remote_unavailable(
+                "delivery", "branch-ci", "BranchCIGreen", "GitHubAPIError", wf_err or "; ".join(fetch_errors),
+            ))
+        else:
+            red: list[tuple[str, str, dict[str, Any]]] = []
+            observed = 0
+            for branch in ci_branches:
+                for workflow, run in latest_branch_runs(raw[f"branch_runs:{branch}"][1], wf_payload):
+                    observed += 1
+                    if run.get("conclusion") in BRANCH_CI_RED:
+                        red.append((branch, workflow, run))
+            if red:
+                comp = _component(
+                    "delivery", "branch-ci", f"0/{len(ci_branches)}", "Failed", "BranchCIRed",
+                    "; ".join(f"{b}: {w} run {r.get('id')} {r.get('conclusion')}" for b, w, r in red),
+                    condition_type="BranchCIGreen", owner="agent",
+                )
+                comp["remediations"] = [
+                    {
+                        "owner": "agent",
+                        "action": f"Fix the red `{w}` run on `{b}`: {r.get('html_url') or r.get('id')} "
+                                  f"(`gh run view {r.get('id')} --log-failed`).",
+                    }
+                    for b, w, r in red
+                ]
+                comp["remediation"] = "; ".join(item["action"] for item in comp["remediations"])
+                components.append(comp)
+            else:
+                components.append(_component(
+                    "delivery", "branch-ci", f"{len(ci_branches)}/{len(ci_branches)}", "Ready", "Healthy",
+                    f"Latest workflow runs are green on {', '.join(ci_branches)} ({observed} workflow run(s)).",
+                    condition_type="BranchCIGreen",
+                ))
 
     evaluated = [c for c in components if c["status"] != "Unknown"] if offline else components
     ready_count = sum(1 for c in components if c["status"] == "Ready")
