@@ -1,0 +1,578 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
+import 'package:foodsavr/services/ingestion_pipeline.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
+import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
+import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
+import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/interfaces/i_receipt_repository.dart';
+import 'package:foodsavr/models/receipt_record.dart';
+import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/services/receipt_ingestion_service.dart';
+import 'package:foodsavr/services/secure_storage_service.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:receipt_recognition/receipt_recognition.dart';
+import 'package:receipt_recognition/src/services/ocr/receipt_text_line.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+class _MockProductService extends Mock implements ProductService {}
+
+class _MockCollectionService extends Mock implements CollectionService {}
+
+class _MockPreferences extends Mock implements PreferencesController {}
+
+class _MockAuthService extends Mock implements IAuthService {}
+
+class _FakeProduct extends Fake implements Product {}
+
+class _InMemoryReceipts implements IReceiptRepository {
+  final Map<String, ReceiptRecord> records = {};
+
+  @override
+  Future<bool> exists(String userId, String receiptId) async =>
+      records.containsKey('$userId/$receiptId');
+
+  @override
+  Future<bool> create(String userId, ReceiptRecord record) async {
+    final key = '$userId/${record.id}';
+    if (records.containsKey(key)) return false;
+    records[key] = record;
+    return true;
+  }
+
+  @override
+  Future<List<ReceiptRecord>> list(String userId) async =>
+      records.values.toList();
+}
+
+class _StaticPurchaseAdapter implements SourceAdapter {
+  _StaticPurchaseAdapter(this.transactions);
+
+  final List<RawTransaction> transactions;
+
+  @override
+  String get id => 'rema';
+
+  @override
+  String get displayName => 'Rema';
+
+  @override
+  String get logoPath => 'assets/logos/rema.svg';
+
+  @override
+  Set<SourceCapability> get capabilities => const {
+    SourceCapability.purchaseHistory,
+  };
+
+  @override
+  Future<Connection?> connection() async =>
+      Connection(sourceId: id, connected: true);
+
+  @override
+  bool get usesWebView => false;
+
+  @override
+  Future<void> connect() async {}
+
+  @override
+  void cancelConnect() {}
+
+  @override
+  Future<void> disconnect({String? account}) async {}
+
+  @override
+  Future<TransactionPage> listTransactions({String? since}) async =>
+      TransactionPage(transactions);
+}
+
+RecognizedPosition _position(String name, {double price = 25.0}) =>
+    RecognizedPosition(
+      product: RecognizedProduct(line: const ReceiptTextLine(), value: name),
+      price: RecognizedPrice(line: const ReceiptTextLine(), value: price),
+      timestamp: DateTime(2026, 12, 1),
+      operation: Operation.none,
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const catalog = [
+    CatalogProduct(
+      id: 'cat-milk',
+      name: 'Tine Helmelk',
+      barcode: '7038010000737',
+    ),
+    CatalogProduct(id: 'cat-bread', name: 'Grovbrød'),
+    CatalogProduct(id: 'cat-cheese', name: 'Norvegia Gulost'),
+  ];
+
+  setUpAll(() {
+    registerFallbackValue(_FakeProduct());
+  });
+
+  group('IngestionPipeline', () {
+    late IngestionPipeline pipeline;
+
+    setUp(() {
+      pipeline = IngestionPipeline();
+    });
+
+    test('normalizes, matches, infers shelf life, and accepts exact match', () {
+      final result = pipeline.ingest(
+        const IngestionInput(
+          id: 'r1',
+          rawName: '2 STK TINE HELMELK',
+          source: IngestionSource.receipt,
+          metadata: IngestionMetadata(
+            sourceId: 'receipt',
+            storeChain: 'Rema 1000',
+            rawLineName: '2 STK TINE HELMELK',
+            sourceQuantity: 1,
+          ),
+        ),
+        catalog: catalog,
+      );
+
+      expect(result.isAccepted, isTrue);
+      expect(result.outcome, IngestionOutcome.accepted);
+      expect(result.decision, ConfidenceDecision.autoAdd);
+      expect(result.rejectionReason, isNull);
+      expect(result.item?.normalizedName, 'tine helmelk');
+      expect(result.item?.quantity, 2);
+      expect(result.item?.unit, LineItemUnit.piece);
+      expect(result.item?.matchedProductId, 'cat-milk');
+      expect(result.item?.matchConfidence, 1.0);
+      expect(result.shelfLifeDays, 7);
+      expect(result.inferredCategory, FoodCategory.dairy);
+      expect(result.inventoryQuantity, 2);
+    });
+
+    test('flags plausible mid-confidence match as pending confirmation', () {
+      final result = pipeline.ingest(
+        const IngestionInput(
+          id: 'r2',
+          rawName: 'Helmelk',
+          source: IngestionSource.receipt,
+        ),
+        catalog: catalog,
+      );
+
+      expect(result.isPending, isTrue);
+      expect(result.needsConfirmation, isTrue);
+      expect(result.requiresReview, isTrue);
+      expect(result.outcome, IngestionOutcome.pending);
+      expect(result.decision, ConfidenceDecision.confirm);
+      expect(result.item?.matchedProductId, 'cat-milk');
+      expect(result.item?.matchConfidence, inInclusiveRange(0.55, 0.85));
+    });
+
+    test('holds garbage or unmatched line as rejected lowConfidence', () {
+      final result = pipeline.ingest(
+        const IngestionInput(
+          id: 'r3',
+          rawName: 'XXXX 0000 1234',
+          source: IngestionSource.receipt,
+        ),
+        catalog: catalog,
+      );
+
+      expect(result.isRejected, isTrue);
+      expect(result.isInvalid, isFalse);
+      expect(result.requiresReview, isTrue);
+      expect(result.outcome, IngestionOutcome.rejected);
+      expect(result.rejectionReason, IngestionRejectionReason.lowConfidence);
+      expect(result.decision, ConfidenceDecision.hold);
+      expect(result.item?.matchedProductId, isNull);
+    });
+
+    test('rejects invalid inputs cleanly without throwing', () {
+      final blank = pipeline.ingest(
+        const IngestionInput(
+          id: 'bad-1',
+          rawName: '   ',
+          source: IngestionSource.receipt,
+        ),
+        catalog: catalog,
+      );
+      final punctuation = pipeline.ingest(
+        const IngestionInput(
+          id: 'bad-2',
+          rawName: '---!!!',
+          source: IngestionSource.receipt,
+        ),
+        catalog: catalog,
+      );
+      final zeroQty = pipeline.ingest(
+        const IngestionInput(
+          id: 'bad-3',
+          rawName: 'Tine Helmelk',
+          quantity: 0,
+          source: IngestionSource.loyaltyApi,
+        ),
+        catalog: catalog,
+      );
+      final negativeQty = pipeline.ingest(
+        const IngestionInput(
+          id: 'bad-4',
+          rawName: 'Tine Helmelk',
+          quantity: -2,
+          source: IngestionSource.barcode,
+        ),
+        catalog: catalog,
+      );
+
+      for (final invalid in [blank, punctuation, zeroQty, negativeQty]) {
+        expect(invalid.outcome, IngestionOutcome.rejected);
+        expect(invalid.rejectionReason, IngestionRejectionReason.invalidInput);
+        expect(invalid.isInvalid, isTrue);
+        expect(invalid.requiresReview, isFalse);
+        expect(invalid.item, isNull);
+      }
+    });
+
+    test('exact barcode match short-circuits at confidence 1.0 even with '
+        'padded or mismatched name', () {
+      final result = pipeline.ingestBarcode(
+        barcode: '7038010000737',
+        fallbackName: 'Ukjent Strekkode',
+        catalog: catalog,
+      );
+
+      expect(result.isAccepted, isTrue);
+      expect(result.decision, ConfidenceDecision.autoAdd);
+      expect(result.match.confidence, 1.0);
+      expect(result.item?.matchedProductId, 'cat-milk');
+      expect(result.shelfLifeDays, 7);
+    });
+
+    test('barcode-only exact match infers shelf life from matched product', () {
+      final result = pipeline.ingestBarcode(
+        barcode: '7038010000737',
+        catalog: catalog,
+      );
+
+      expect(result.isAccepted, isTrue);
+      expect(result.match.confidence, 1.0);
+      expect(result.item?.matchedProductId, 'cat-milk');
+      expect(result.inferredCategory, FoodCategory.dairy);
+      expect(result.shelfLifeDays, 7);
+    });
+
+    test('matches barcodes across 13-digit zero-padding differences', () {
+      const paddedCatalog = [
+        CatalogProduct(
+          id: 'cat-short',
+          name: 'Tine Melk',
+          barcode: '0000000123456',
+        ),
+      ];
+      final result = pipeline.ingestBarcode(
+        barcode: '123456',
+        catalog: paddedCatalog,
+      );
+
+      expect(result.isAccepted, isTrue);
+      expect(result.match.confidence, 1.0);
+      expect(result.item?.matchedProductId, 'cat-short');
+    });
+
+    test(
+      'preserves discrete source quantity when name embeds weight/volume',
+      () {
+        final result = pipeline.ingest(
+          const IngestionInput(
+            id: 'w1',
+            rawName: 'Norvegia Gulost 500g',
+            source: IngestionSource.receipt,
+            quantity: 2,
+            metadata: IngestionMetadata(sourceQuantity: 2),
+          ),
+          catalog: catalog,
+        );
+
+        expect(result.item?.unit, LineItemUnit.gram);
+        expect(result.item?.quantity, 500);
+        expect(result.inventoryQuantity, 2);
+
+        final product = pipeline.toProduct(
+          result,
+          userId: 'u1',
+          now: DateTime(2026, 12, 1),
+        );
+        expect(product.expiries.single.quantity, 2);
+      },
+    );
+
+    test('catalogFromProducts carries barcode and receiptLineName keyword', () {
+      final products = [
+        const Product(
+          id: 'u-milk',
+          name: 'Tine Helmelk',
+          description: '',
+          userId: 'u1',
+          barcode: '7038010000737',
+          receiptLineName: 'TINE H-MELK',
+        ),
+      ];
+
+      final built = IngestionPipeline.catalogFromProducts(products);
+      expect(built.single.id, 'u-milk');
+      expect(built.single.barcode, '7038010000737');
+      expect(built.single.keywords, ['TINE H-MELK']);
+
+      final match = pipeline.ingest(
+        const IngestionInput(
+          id: 'kw-1',
+          rawName: 'TINE H-MELK',
+          source: IngestionSource.receipt,
+        ),
+        catalog: built,
+      );
+      expect(match.item?.matchedProductId, 'u-milk');
+    });
+
+    test('batch partitions accepted, pending, rejected, and invalid items '
+        'while preserving order', () {
+      final batch = pipeline.ingestBatch(const [
+        IngestionInput(
+          id: 'a',
+          rawName: '2 STK TINE HELMELK',
+          source: IngestionSource.receipt,
+        ),
+        IngestionInput(
+          id: 'b',
+          rawName: 'Helmelk',
+          source: IngestionSource.receipt,
+        ),
+        IngestionInput(
+          id: 'c',
+          rawName: 'XXXX 0000',
+          source: IngestionSource.receipt,
+        ),
+        IngestionInput(
+          id: 'd',
+          rawName: '   ',
+          source: IngestionSource.receipt,
+        ),
+      ], catalog: catalog);
+
+      expect(batch.items.map((e) => e.input.id), ['a', 'b', 'c', 'd']);
+      expect(batch.accepted.map((e) => e.input.id), ['a']);
+      expect(batch.pending.map((e) => e.input.id), ['b']);
+      expect(batch.rejected.map((e) => e.input.id), ['c', 'd']);
+      expect(batch.invalid.map((e) => e.input.id), ['d']);
+      expect(batch.reviewRequired.map((e) => e.input.id), ['b', 'c']);
+      expect(batch.hasPending, isTrue);
+    });
+  });
+
+  group('cross-source equivalence (receipt, Rema import, barcode)', () {
+    late IngestionPipeline pipeline;
+    late _MockProductService productService;
+    late _MockCollectionService collectionService;
+    late _MockPreferences preferences;
+    late _InMemoryReceipts receipts;
+    late ReceiptIngestionService receiptService;
+    late BarcodeScannerService barcodeService;
+
+    setUp(() {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      FlutterSecureStorage.setMockInitialValues({});
+      pipeline = IngestionPipeline();
+      productService = _MockProductService();
+      collectionService = _MockCollectionService();
+      preferences = _MockPreferences();
+      receipts = _InMemoryReceipts();
+      when(() => productService.addProduct(any())).thenAnswer((
+        invocation,
+      ) async {
+        final p = invocation.positionalArguments.first as Product;
+        return p.copyWith(id: 'saved-${p.name}');
+      });
+      when(
+        () => collectionService.addProductsToCollection(any(), any()),
+      ).thenAnswer((_) async {});
+      when(
+        () =>
+            preferences.resolveDefaultInventoryId(userId: any(named: 'userId')),
+      ).thenAnswer((_) async => 'inv-1');
+
+      receiptService = ReceiptIngestionService(
+        productService,
+        collectionService,
+        preferences,
+        receipts,
+        Logger(level: Level.off),
+        pipeline: pipeline,
+      );
+      barcodeService = BarcodeScannerService(pipeline: pipeline);
+    });
+
+    Future<ImportService> createImportService(List<RawTransaction> txs) async {
+      final auth = _MockAuthService();
+      when(() => auth.getUserId()).thenReturn('u1');
+      final storage = SecureStorage(const FlutterSecureStorage());
+      return ImportService(
+        auth,
+        Logger(level: Level.off),
+        storage,
+        http.Client(),
+        sources: SourceAdapterRegistry([_StaticPurchaseAdapter(txs)]),
+        pipeline: pipeline,
+      );
+    }
+
+    for (final testCase in [
+      (
+        label: 'high-confidence accepted item',
+        rawName: '2 STK TINE HELMELK',
+        expectedOutcome: IngestionOutcome.accepted,
+        expectedDecision: ConfidenceDecision.autoAdd,
+        expectedMatchId: 'cat-milk',
+      ),
+      (
+        label: 'mid-confidence pending item',
+        rawName: 'Helmelk',
+        expectedOutcome: IngestionOutcome.pending,
+        expectedDecision: ConfidenceDecision.confirm,
+        expectedMatchId: 'cat-milk',
+      ),
+      (
+        label: 'low-confidence rejected item',
+        rawName: 'XXXX 0000 1234',
+        expectedOutcome: IngestionOutcome.rejected,
+        expectedDecision: ConfidenceDecision.hold,
+        expectedMatchId: null,
+      ),
+    ]) {
+      test('produces equivalent matching and confidence across all three '
+          'sources for ${testCase.label}', () async {
+        // 1. Receipt entry point
+        final receiptResult = await receiptService.ingestReceiptDetailed(
+          RecognizedReceipt(
+            positions: [_position(testCase.rawName)],
+            timestamp: DateTime(2026, 12, 1),
+            store: const RecognizedStore(
+              value: 'Rema 1000',
+              line: ReceiptTextLine(),
+            ),
+          ),
+          'u1',
+          collectionId: 'inv-1',
+          catalog: catalog,
+        );
+        final fromReceipt = receiptResult.evaluations.single;
+
+        // 2. Rema / loyalty API entry point
+        final importSvc = await createImportService([
+          RawTransaction(
+            externalId: 'tx-1',
+            chain: 'Rema 1000',
+            lines: [
+              RawTransactionLine(externalId: 'line-1', name: testCase.rawName),
+            ],
+          ),
+        ]);
+        final importResult = await importSvc.importTransactions(
+          catalog: catalog,
+        );
+        final fromRema = importResult.evaluations.single;
+
+        // 3. Barcode entry point (unmatched barcode falls through to name matching)
+        final barcodeResult = await barcodeService.ingestBarcode(
+          '9999999999999',
+          userId: 'u1',
+          catalog: catalog,
+          fallbackName: testCase.rawName,
+        );
+        final fromBarcode = barcodeResult.evaluated;
+
+        for (final eval in [fromReceipt, fromRema, fromBarcode]) {
+          expect(eval.outcome, testCase.expectedOutcome);
+          expect(eval.decision, testCase.expectedDecision);
+          expect(eval.item?.matchedProductId, testCase.expectedMatchId);
+        }
+
+        // Exact numerical parity across all three sources.
+        expect(fromReceipt.item?.normalizedName, fromRema.item?.normalizedName);
+        expect(fromRema.item?.normalizedName, fromBarcode.item?.normalizedName);
+        expect(fromReceipt.match.confidence, fromRema.match.confidence);
+        expect(fromRema.match.confidence, fromBarcode.match.confidence);
+        expect(fromReceipt.shelfLifeDays, fromRema.shelfLifeDays);
+        expect(fromRema.shelfLifeDays, fromBarcode.shelfLifeDays);
+      });
+    }
+
+    test('integration: receipt text normalizes to LineItems, auto-adds '
+        'high-confidence items, and surfaces pending confirmation without '
+        'writing low-confidence items', () async {
+      final saved = <Product>[];
+      when(() => productService.addProduct(any())).thenAnswer((
+        invocation,
+      ) async {
+        final p = (invocation.positionalArguments.first as Product).copyWith(
+          id: 'prod-${saved.length}',
+        );
+        saved.add(p);
+        return p;
+      });
+
+      final receipt = RecognizedReceipt(
+        positions: [
+          _position('2 STK TINE HELMELK', price: 42.0),
+          _position('Helmelk', price: 21.0),
+          _position('XXXX 0000 1234', price: 9.0),
+        ],
+        timestamp: DateTime(2026, 12, 1),
+        store: const RecognizedStore(
+          value: 'Rema 1000',
+          line: ReceiptTextLine(),
+        ),
+      );
+
+      final result = await receiptService.ingestReceiptDetailed(
+        receipt,
+        'u1',
+        collectionId: 'inv-1',
+        catalog: catalog,
+      );
+
+      // Only the high-confidence accepted item lands in inventory.
+      expect(result.savedProducts, hasLength(1));
+      expect(result.savedProducts.single.name, 'Tine Helmelk');
+      expect(result.savedProducts.single.mappedFromProductId, 'cat-milk');
+      expect(result.savedProducts.single.expiries.single.quantity, 2);
+      expect(result.savedProducts.single.receiptChain, 'Rema 1000');
+      expect(result.savedProducts.single.receiptLineName, '2 STK TINE HELMELK');
+      verify(
+        () => collectionService.addProductsToCollection('inv-1', ['prod-0']),
+      ).called(1);
+
+      // The mid-confidence item surfaces in pending confirmation for #193.
+      expect(result.hasPendingConfirmation, isTrue);
+      expect(result.pendingItems, hasLength(1));
+      expect(result.pendingItems.single.item?.normalizedName, 'helmelk');
+      expect(result.pendingItems.single.item?.matchedProductId, 'cat-milk');
+      expect(result.pendingItems.single.decision, ConfidenceDecision.confirm);
+      expect(result.pendingItems.single.input.metadata.storeChain, 'Rema 1000');
+      expect(result.pendingItems.single.input.price, 21.0);
+
+      // The garbage item is held out of inventory as rejected lowConfidence.
+      expect(result.rejectedItems, hasLength(1));
+      expect(
+        result.rejectedItems.single.rejectionReason,
+        IngestionRejectionReason.lowConfidence,
+      );
+      expect(result.rejectedItems.single.decision, ConfidenceDecision.hold);
+    });
+  });
+}
