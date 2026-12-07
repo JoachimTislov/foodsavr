@@ -66,34 +66,37 @@ class OAuthConnectionsList extends StatelessWidget {
                         ),
                       ),
                     ),
-                  for (final (i, connection) in connections.indexed) ...[
-                    if (i > 0) divider,
-                    ConnectionTile(
-                      connection: connection,
-                      // The controller runs one store operation at a time,
-                      // so every store's actions wait for it.
-                      busy: controller.activeProvider != null,
-                      onConnect: () => context.go(
-                        '/settings/web-view?provider=${connection.provider.name}',
+                  for (final (i, connection) in connections.indexed)
+                    if (controller.sources.of(connection.provider)
+                        case final source?) ...[
+                      if (i > 0) divider,
+                      ConnectionTile(
+                        source: source,
+                        connection: connection,
+                        // The controller runs one store operation at a time,
+                        // so every store's actions wait for it.
+                        busy: controller.activeProvider != null,
+                        onConnect: () => context.go(
+                          '/settings/web-view?provider=${source.provider.name}',
+                        ),
+                        onDisconnect: () async {
+                          final account = controller.signedInAccount;
+                          // A stale button while signed out must not open a
+                          // confirmation that would revoke whoever signs in
+                          // next.
+                          if (account == null) return;
+                          if (await DisconnectConfirmation.show(
+                            context,
+                            source,
+                          )) {
+                            await controller.disconnect(
+                              source.provider,
+                              account: account,
+                            );
+                          }
+                        },
                       ),
-                      onDisconnect: () async {
-                        final provider = connection.provider;
-                        final account = controller.signedInAccount;
-                        // A stale button while signed out must not open a
-                        // confirmation that would revoke whoever signs in next.
-                        if (account == null) return;
-                        if (await DisconnectConfirmation.show(
-                          context,
-                          provider,
-                        )) {
-                          await controller.disconnect(
-                            provider,
-                            account: account,
-                          );
-                        }
-                      },
-                    ),
-                  ],
+                    ],
                   if (controller.connectionFailed)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(

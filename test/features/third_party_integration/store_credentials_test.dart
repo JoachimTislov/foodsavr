@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/features/third_party_integration/clients/base_client.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
@@ -576,7 +577,13 @@ REMA_RECEIPTS=/receipts
 
     await expectLater(
       client.fetch('REMA_RECEIPTS'),
-      throwsA(isA<StoreReconnectRequired>()),
+      throwsA(
+        isA<SourceException>().having(
+          (error) => error.kind,
+          'kind',
+          SourceErrorKind.unauthorized,
+        ),
+      ),
     );
     expect(await stored.reconnectRequired(provider), isTrue);
     expect(await storage.read(provider, Key.access_token), isNull);
