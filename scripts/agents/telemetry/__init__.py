@@ -168,18 +168,31 @@ def finalize(record: Record, timestamps: Iterable[datetime], since: datetime | N
     return record
 
 
+# CLI source name -> extractor module.
+SOURCES = {"t3": "t3_code", "claude": "claude_code", "codex": "codex",
+           "antigravity": "antigravity", "agentctl": "agentctl_runs"}
+
+
 def extract(*, root: Path = ROOT, home: Path | None = None, since: datetime | None = None,
-            t3_db: Path | None = None, include_diff: bool = False) -> list[Record]:
-    """Collect all available sources, filtered by latest recorded activity.
+            t3_db: Path | None = None, include_diff: bool = False,
+            sources: Iterable[str] | None = None) -> list[Record]:
+    """Collect the selected sources (default: all), filtered by latest recorded activity.
 
     T3 and native records have separate source identities. A native session run
     through T3 may appear in both sources.
     """
-    from . import agentctl_runs, antigravity, claude_code, codex, git_diff, t3_code
+    from importlib import import_module
 
-    records = t3_code.extract(root=root, home=home, since=since, t3_db=t3_db)
-    for source in (codex, claude_code, antigravity, agentctl_runs):
-        records.extend(source.extract(root=root, home=home, since=since))
+    from . import git_diff
+
+    selected = list(SOURCES) if sources is None else list(sources)
+    if unknown := sorted(set(selected) - set(SOURCES)):
+        raise ValueError(f"unknown telemetry source: {', '.join(unknown)}")
+    records: list[Record] = []
+    for name in selected:
+        module = import_module(f".{SOURCES[name]}", __name__)
+        options = {"t3_db": t3_db} if name == "t3" else {}
+        records.extend(module.extract(root=root, home=home, since=since, **options))
     if include_diff:
         for record in records:
             commits = record.get("references", {}).get("commits", [])
