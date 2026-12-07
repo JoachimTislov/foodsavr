@@ -6,7 +6,7 @@
 - Barcode scanning: `lib/services/barcode_scanner_service.dart` (ML Kit).
 - Expiry scanning: `lib/services/expiry_scanner_service.dart` (OCR).
 - Open Food Facts enrichment: `lib/services/product_service.dart`.
-- `foodsavr_core` pipeline skeleton: normalization → matching → shelf-life inference → confidence gate (`packages/foodsavr_core/lib/src/pipeline.dart`), landed in #202 but not yet wired into app ingestion paths.
+- Unified app ingestion pipeline: `lib/services/ingestion_pipeline.dart` (`IngestionPipeline`) routes receipt ingestion (`receipt_ingestion_service.dart`), Rema/loyalty transaction import (`import_service.dart`), and barcode scanning (`barcode_scanner_service.dart`) through `packages/foodsavr_core` (normalization → fuzzy matching → shelf-life inference → confidence gate, #192).
 
 ## Spec-ahead (target pipeline)
 
@@ -17,6 +17,6 @@ All input sources route through `foodsavr_core`'s pipeline into LineItem (#191 �
 3. **Infer shelf-life** where unknown.
 4. **Confidence gate** — low-confidence items surface to a confirmation UI (#193); high-confidence items land with zero-to-one user interactions.
 
-## Known drift (finding for the loop)
+## Remaining work
 
-Receipt ingestion saves products from receipt fields, and the Rema client maps transaction rows to Product objects; barcode scanning returns scanned values for downstream handling. Unification through the pipeline is tracked in #192 and is contract work, not something a sync session "fixes".
+Receipt, Rema/loyalty import, and barcode ingestion now route through `IngestionPipeline` (#192) and return `accepted`, `pendingItems`, and `rejectedItems` when a catalog is supplied; the confirmation UI that surfaces `pendingItems` to users and supplies the catalog is tracked in #193.
