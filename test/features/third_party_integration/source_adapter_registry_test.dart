@@ -19,6 +19,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_translation_loader.dart';
+import 'support/fake_accounts.dart';
 
 class _MockOAuthService extends Mock implements IOAuthService {}
 
@@ -249,6 +250,121 @@ void main() {
         await importService(SourceAdapterRegistry([stub])).getProducts(),
         isEmpty,
       );
+    });
+
+    test(
+      'discards the import when the account switches between source requests',
+      () async {
+        FlutterSecureStorage.setMockInitialValues({});
+        final accounts = FakeAccounts();
+        final storage = SecureStorage(
+          const FlutterSecureStorage(),
+          auth: accounts.auth,
+        );
+        await accounts.use(FakeAccounts.user('a'));
+        final auth = _MockAuthService();
+        when(
+          () => auth.getUserId(),
+        ).thenAnswer((_) => accounts.auth.currentUser?.uid);
+
+        var secondSourceCalled = false;
+        final first = _FakeMarket(
+          provider: Provider.coop,
+          id: 'first',
+          listing: () async {
+            await accounts.use(FakeAccounts.user('b'));
+            return const TransactionPage([
+              RawTransaction(
+                externalId: 'r1',
+                chain: 'First',
+                lines: [RawTransactionLine(externalId: 'a1', name: 'Apple')],
+              ),
+            ]);
+          },
+        );
+        final second = _FakeMarket(
+          provider: Provider.trumf,
+          id: 'second',
+          listing: () async {
+            secondSourceCalled = true;
+            return const TransactionPage([
+              RawTransaction(
+                externalId: 'r2',
+                chain: 'Second',
+                lines: [RawTransactionLine(externalId: 'b1', name: 'Banana')],
+              ),
+            ]);
+          },
+        );
+
+        final service = ImportService(
+          auth,
+          logger,
+          storage,
+          http.Client(),
+          sources: SourceAdapterRegistry([first, second]),
+        );
+
+        expect(await service.getProducts(), isEmpty);
+        expect(secondSourceCalled, isFalse);
+      },
+    );
+
+    test('discards the import when the same account re-signs in between source '
+        'requests', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final accounts = FakeAccounts();
+      final storage = SecureStorage(
+        const FlutterSecureStorage(),
+        auth: accounts.auth,
+      );
+      await accounts.use(FakeAccounts.user('a'));
+      final auth = _MockAuthService();
+      when(
+        () => auth.getUserId(),
+      ).thenAnswer((_) => accounts.auth.currentUser?.uid);
+
+      var secondSourceCalled = false;
+      final first = _FakeMarket(
+        provider: Provider.coop,
+        id: 'first',
+        listing: () async {
+          await accounts.use(null);
+          await accounts.use(FakeAccounts.user('a'));
+          return const TransactionPage([
+            RawTransaction(
+              externalId: 'r1',
+              chain: 'First',
+              lines: [RawTransactionLine(externalId: 'a1', name: 'Apple')],
+            ),
+          ]);
+        },
+      );
+      final second = _FakeMarket(
+        provider: Provider.trumf,
+        id: 'second',
+        listing: () async {
+          secondSourceCalled = true;
+          return const TransactionPage([
+            RawTransaction(
+              externalId: 'r2',
+              chain: 'Second',
+              lines: [RawTransactionLine(externalId: 'b1', name: 'Banana')],
+            ),
+          ]);
+        },
+      );
+
+      final service = ImportService(
+        auth,
+        logger,
+        storage,
+        http.Client(),
+        sources: SourceAdapterRegistry([first, second]),
+      );
+
+      expect(await service.getProducts(), isEmpty);
+      expect(secondSourceCalled, isFalse);
     });
   });
 

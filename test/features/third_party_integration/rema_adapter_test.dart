@@ -25,9 +25,35 @@ class _MockOAuthService extends Mock implements IOAuthService {}
 
 class _MockAuthService extends Mock implements IAuthService {}
 
+/// Triggers [onAfterSend] strictly after a [StoreCredentials.send] call has
+/// succeeded, so tests can switch accounts between two successful requests.
+class _SwitchingCredentials extends StoreCredentials {
+  _SwitchingCredentials(
+    super.storage,
+    super.client,
+    super.logger, {
+    required this.onAfterSend,
+  });
+
+  final Future<void> Function(int completedSends) onAfterSend;
+  int _completedSends = 0;
+
+  @override
+  Future<http.Response?> send(
+    Provider provider,
+    Future<http.Response> Function(String accessToken) request,
+  ) async {
+    final response = await super.send(provider, request);
+    _completedSends++;
+    await onAfterSend(_completedSends);
+    return response;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final logger = Logger(level: Level.off);
+  late FakeAccounts accounts;
   late SecureStorage storage;
   late StoreCredentials credentials;
   late _MockAuthService auth;
@@ -71,7 +97,7 @@ void main() {
   setUp(() async {
     loadRemaEnv();
     FlutterSecureStorage.setMockInitialValues({});
-    final accounts = FakeAccounts();
+    accounts = FakeAccounts();
     storage = SecureStorage(const FlutterSecureStorage(), auth: accounts.auth);
     await accounts.use(FakeAccounts.user('a'));
     credentials = StoreCredentials(
@@ -83,15 +109,23 @@ void main() {
     when(() => auth.getUserId()).thenReturn('user');
   });
 
-  Future<void> connect() => credentials.save(
+  Future<void> connect({
+    StoreCredentials? target,
+    String accessToken = 'access',
+  }) => (target ?? credentials).save(
     Provider.rema,
-    accessToken: 'access',
+    accessToken: accessToken,
     refreshToken: 'refresh',
     accessTokenExpiration: DateTime.now().toUtc().add(const Duration(hours: 1)),
   );
 
-  RemaAdapter adapter() =>
-      RemaAdapter(_MockOAuthService(), logger, credentials, api);
+  RemaAdapter adapter({StoreCredentials? creds, http.Client? client}) =>
+      RemaAdapter(
+        _MockOAuthService(),
+        logger,
+        creds ?? credentials,
+        client ?? api,
+      );
 
   test('lists receipts with their purchased rows', () async {
     await connect();
@@ -141,6 +175,145 @@ void main() {
     );
 
     expect(await service.getProducts(), isEmpty);
+  });
+
+  test('discards the import when the account switches between two successful '
+      'receipt requests', () async {
+    final requestedPaths = <String>[];
+    final twoReceiptApi = MockClient((request) async {
+      final path = request.url.path;
+      requestedPaths.add(path);
+      if (path.endsWith('/heads')) {
+        return http.Response(
+          jsonEncode([
+            {
+              'transactions': [
+                {'id': 7},
+                {'id': 8},
+              ],
+            },
+          ]),
+          200,
+        );
+      }
+      if (path.endsWith('/rows/7')) {
+        return http.Response(
+          jsonEncode({
+            'rows': [
+              {'productCode': 'p1', 'prodtxt1': 'Lettmelk', 'pieces': 1},
+            ],
+          }),
+          200,
+        );
+      }
+      if (path.endsWith('/rows/8')) {
+        return http.Response(
+          jsonEncode({
+            'rows': [
+              {'productCode': 'p2', 'prodtxt1': 'OtherAccount', 'pieces': 1},
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response('', 404);
+    });
+
+    final switching = _SwitchingCredentials(
+      storage,
+      MockClient((_) async => fail('no token request')),
+      logger,
+      onAfterSend: (completedSends) async {
+        // 1: /heads, 2: /rows/7 -> switch to account b before /rows/8.
+        if (completedSends == 2) {
+          await accounts.use(FakeAccounts.user('b'));
+        }
+      },
+    );
+    await connect(target: switching, accessToken: 'access-a');
+    await accounts.use(FakeAccounts.user('b'));
+    await connect(target: switching, accessToken: 'access-b');
+    await accounts.use(FakeAccounts.user('a'));
+    when(
+      () => auth.getUserId(),
+    ).thenAnswer((_) => accounts.auth.currentUser?.uid);
+
+    final service = ImportService(
+      auth,
+      logger,
+      storage,
+      twoReceiptApi,
+      credentials: switching,
+      sources: SourceAdapterRegistry([
+        adapter(creds: switching, client: twoReceiptApi),
+      ]),
+    );
+
+    expect(await service.getProducts(), isEmpty);
+    expect(requestedPaths, isNot(contains(endsWith('/rows/8'))));
+  });
+
+  test('discards the import when the same account re-signs in between receipt '
+      'requests', () async {
+    final requestedPaths = <String>[];
+    final twoReceiptApi = MockClient((request) async {
+      final path = request.url.path;
+      requestedPaths.add(path);
+      if (path.endsWith('/heads')) {
+        return http.Response(
+          jsonEncode([
+            {
+              'transactions': [
+                {'id': 7},
+                {'id': 8},
+              ],
+            },
+          ]),
+          200,
+        );
+      }
+      if (path.endsWith('/rows/7') || path.endsWith('/rows/8')) {
+        return http.Response(
+          jsonEncode({
+            'rows': [
+              {'productCode': 'p1', 'prodtxt1': 'Lettmelk', 'pieces': 1},
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response('', 404);
+    });
+
+    final switching = _SwitchingCredentials(
+      storage,
+      MockClient((_) async => fail('no token request')),
+      logger,
+      onAfterSend: (completedSends) async {
+        if (completedSends == 2) {
+          await accounts.use(null);
+          await accounts.use(FakeAccounts.user('a'));
+        }
+      },
+    );
+    await connect(target: switching, accessToken: 'access-a');
+    when(
+      () => auth.getUserId(),
+    ).thenAnswer((_) => accounts.auth.currentUser?.uid);
+
+    final service = ImportService(
+      auth,
+      logger,
+      storage,
+      twoReceiptApi,
+      credentials: switching,
+      sources: SourceAdapterRegistry([
+        adapter(creds: switching, client: twoReceiptApi),
+      ]),
+    );
+
+    expect(await service.getProducts(), isEmpty);
+    expect(requestedPaths, isNot(contains(endsWith('/rows/8'))));
   });
 
   test('the shipped registry lists Coop, Rema and Trumf', () {
