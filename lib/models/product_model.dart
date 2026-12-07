@@ -1,8 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
-import 'package:foodsavr_core/foodsavr_core.dart' show ObservedShelfLife;
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clock/clock.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:foodsavr_core/foodsavr_core.dart';
 
@@ -13,48 +11,9 @@ import 'inventory_command.dart';
 part 'product_model.freezed.dart';
 part 'product_model.g.dart';
 
-/// Product status based on expiration date
-enum ProductStatus {
-  fresh,
-  expiringSoon,
-  expired;
-
-  /// Get status color for the given color scheme
-  Color getColor(ColorScheme colorScheme) {
-    switch (this) {
-      case ProductStatus.fresh:
-        return colorScheme.primary;
-      case ProductStatus.expiringSoon:
-        return colorScheme.tertiary;
-      case ProductStatus.expired:
-        return colorScheme.error;
-    }
-  }
-
-  /// Get status message
-  String getMessage() {
-    switch (this) {
-      case ProductStatus.fresh:
-        return 'product.status_fresh'.tr();
-      case ProductStatus.expiringSoon:
-        return 'product.status_expires_soon'.tr();
-      case ProductStatus.expired:
-        return 'product.status_expired'.tr();
-    }
-  }
-
-  /// Get status icon
-  IconData getIcon() {
-    switch (this) {
-      case ProductStatus.fresh:
-        return Icons.check_circle_outline;
-      case ProductStatus.expiringSoon:
-        return Icons.warning_amber_rounded;
-      case ProductStatus.expired:
-        return Icons.error_outline;
-    }
-  }
-}
+/// Product status based on expiration date. Its color, icon and message live
+/// in `widgets/product/product_status_style.dart`.
+enum ProductStatus { fresh, expiringSoon, expired }
 
 /// Entry for a specific quantity expiring on a specific date.
 ///
@@ -75,10 +34,6 @@ abstract class ExpiryEntry with _$ExpiryEntry {
     DateTime? registeredAt,
   }) = _ExpiryEntry;
 
-  String label(String dateText) => estimated
-      ? 'batchExpiry.estimatedDate'.tr(namedArgs: {'date': dateText})
-      : dateText;
-
   factory ExpiryEntry.fromJson(Map<String, Object?> json) =>
       _$ExpiryEntryFromJson(json);
 
@@ -98,33 +53,19 @@ abstract class ExpiryEntry with _$ExpiryEntry {
     };
   }
 
-  bool get isExpired {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expiry = DateTime(
-      expirationDate.year,
-      expirationDate.month,
-      expirationDate.day,
-    );
-    return expiry.isBefore(today);
-  }
+  /// Whether this entry expired before the calendar day of [now], which
+  /// defaults to the current [clock] time.
+  bool isExpiredAt([DateTime? now]) => daysUntilExpirationAt(now) < 0;
 
-  bool get isExpiringToday {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expiry = DateTime(
-      expirationDate.year,
-      expirationDate.month,
-      expirationDate.day,
-    );
-    return expiry.isAtSameMomentAs(today);
-  }
+  /// Whether this entry expires on the calendar day of [now].
+  bool isExpiringTodayAt([DateTime? now]) => daysUntilExpirationAt(now) == 0;
 
-  int get daysUntilExpiration {
+  /// Calendar days from [now] to the expiry date, negative once expired.
+  int daysUntilExpirationAt([DateTime? now]) {
     // Compare calendar days in UTC so a daylight-saving change between today
     // and the expiry date cannot shorten the difference by an hour.
-    final now = DateTime.now();
-    final today = DateTime.utc(now.year, now.month, now.day);
+    final current = now ?? clock.now();
+    final today = DateTime.utc(current.year, current.month, current.day);
     final expiry = DateTime.utc(
       expirationDate.year,
       expirationDate.month,
@@ -132,6 +73,12 @@ abstract class ExpiryEntry with _$ExpiryEntry {
     );
     return expiry.difference(today).inDays;
   }
+
+  bool get isExpired => isExpiredAt();
+
+  bool get isExpiringToday => isExpiringTodayAt();
+
+  int get daysUntilExpiration => daysUntilExpirationAt();
 }
 
 @freezed
@@ -385,33 +332,35 @@ abstract class Product with _$Product {
         .reduce((a, b) => a.isBefore(b) ? a : b);
   }
 
-  // Helper method to check if any quantity is expired
-  bool get isExpired {
-    return expiries.any((e) => e.isExpired);
-  }
+  /// Whether any quantity expired before the calendar day of [now], which
+  /// defaults to the current [clock] time.
+  bool isExpiredAt([DateTime? now]) => expiries.any((e) => e.isExpiredAt(now));
 
-  // Helper method to check if any quantity is expiring today
-  bool get isExpiringToday {
-    return expiries.any((e) => e.isExpiringToday);
-  }
+  /// Whether any quantity expires on the calendar day of [now].
+  bool isExpiringTodayAt([DateTime? now]) =>
+      expiries.any((e) => e.isExpiringTodayAt(now));
+
+  bool get isExpired => isExpiredAt();
+
+  bool get isExpiringToday => isExpiringTodayAt();
 
   // Helper method to check if any quantity is expiring soon (within 1–6 days)
   bool get isExpiringSoon =>
       isExpiringSoonWithin(PreferencesConfig.defaultExpiringSoonDays);
 
   /// Whether any quantity expires within 1 to [days] days (today excluded).
-  bool isExpiringSoonWithin(int days) {
+  bool isExpiringSoonWithin(int days, {DateTime? now}) {
     return expiries.any((e) {
-      final remaining = e.daysUntilExpiration;
+      final remaining = e.daysUntilExpirationAt(now);
       return remaining > 0 && remaining <= days;
     });
   }
 
   /// Days to the oldest expired entry or the nearest non-expired entry.
-  int? daysUntilFirstExpiry({required bool expired}) {
+  int? daysUntilFirstExpiry({required bool expired, DateTime? now}) {
     int? first;
     for (final entry in expiries) {
-      final days = entry.daysUntilExpiration;
+      final days = entry.daysUntilExpirationAt(now);
       if ((days < 0) == expired && (first == null || days < first)) {
         first = days;
       }
@@ -419,42 +368,30 @@ abstract class Product with _$Product {
     return first;
   }
 
-  // Soonest days until expiration (negative if expired)
-  int? get daysUntilExpiration {
+  /// Soonest days until expiration from [now], negative if expired.
+  int? daysUntilExpirationAt([DateTime? now]) {
     if (expiries.isEmpty) return null;
     return expiries
-        .map((e) => e.daysUntilExpiration)
+        .map((e) => e.daysUntilExpirationAt(now))
         .reduce((a, b) => a < b ? a : b);
   }
+
+  int? get daysUntilExpiration => daysUntilExpirationAt();
 
   // Get product status based on expiration
   ProductStatus get status =>
       statusWithin(PreferencesConfig.defaultExpiringSoonDays);
 
   /// Status using an expiring-soon window of [expiringSoonDays] days.
-  ProductStatus statusWithin(int expiringSoonDays) {
-    if (isExpired) return ProductStatus.expired;
-    if (isExpiringToday || isExpiringSoonWithin(expiringSoonDays)) {
+  ProductStatus statusWithin(int expiringSoonDays, {DateTime? now}) {
+    // Read the time once so every check sees the same calendar day.
+    final current = now ?? clock.now();
+    if (isExpiredAt(current)) return ProductStatus.expired;
+    if (isExpiringTodayAt(current) ||
+        isExpiringSoonWithin(expiringSoonDays, now: current)) {
       return ProductStatus.expiringSoon;
     }
     return ProductStatus.fresh;
-  }
-
-  /// Get a friendly status message for display
-  String getFriendlyStatus({bool compact = false}) {
-    final days = daysUntilExpiration;
-    if (isExpired) {
-      return compact
-          ? 'product.status_compact_exp'.tr()
-          : 'product.status_expired'.tr();
-    }
-    if (isExpiringToday) return 'product.status_today'.tr();
-    if (days != null && days > 0) {
-      return 'product.status_days_remaining'.tr(
-        namedArgs: {'days': days.toString()},
-      );
-    }
-    return status.getMessage();
   }
 
   Map<String, dynamic> toFirestoreRest() {

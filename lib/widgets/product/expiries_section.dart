@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/product_model.dart';
+import 'product_status_style.dart';
 
 class ExpiriesSection extends StatelessWidget {
   final List<ExpiryEntry> expiries;

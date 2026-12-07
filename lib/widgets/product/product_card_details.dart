@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../controllers/preferences_controller.dart';
 import '../../models/product_model.dart';
 import 'product_icon.dart';
+import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
 
 class ProductCardDetails extends WatchingWidget {

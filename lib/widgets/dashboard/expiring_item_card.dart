@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../constants/material3_config.dart';
 import '../../models/product_model.dart';
 import '../product/product_icon.dart';
+import '../product/product_status_style.dart';
 
 /// Dashboard row for a product that is expiring soon or already expired.
 ///

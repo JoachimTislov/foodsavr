@@ -138,4 +138,18 @@ void main() {
     expect(ExpiryDateParser.findExpiryDate('No dates here'), isNull);
     expect(ExpiryDateParser.findExpiryDate(''), isNull);
   });
+
+  test('judges plausibility against the given day', () {
+    final now = DateTime(2026, 3, 10, 18);
+    expect(
+      ExpiryDateParser.findExpiryDate('10.03.2026', now: now),
+      DateTime(2026, 3, 10),
+    );
+    expect(ExpiryDateParser.findExpiryDate('09.03.2026', now: now), isNull);
+    expect(
+      ExpiryDateParser.findExpiryDate('31.12.2035', now: now),
+      DateTime(2035, 12, 31),
+    );
+    expect(ExpiryDateParser.findExpiryDate('01.01.2036', now: now), isNull);
+  });
 }

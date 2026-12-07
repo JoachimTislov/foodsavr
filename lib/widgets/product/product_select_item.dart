@@ -5,6 +5,7 @@ import 'package:watch_it/watch_it.dart';
 import '../../controllers/preferences_controller.dart';
 import '../../models/product_model.dart';
 import 'product_icon.dart';
+import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
 
 class ProductSelectItem extends WatchingWidget {
