@@ -36,7 +36,18 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tuning  # noqa: E402
-from checks import FAILED, QUEUE_CHECK, queue_check_state, review_check_state, rollup_state  # noqa: E402
+import gitguardian_followup  # noqa: E402
+from checks import (  # noqa: E402
+    FAILED,
+    QUEUE_CHECK,
+    Readiness,
+    fetch_pr_contexts,
+    queue_check_state,
+    readiness,
+    review_check_state,
+    rollup_state,
+)
+from release_topology import TOPOLOGY_CHANNELS  # noqa: E402
 try:
     from scripts.github import pr_review
 except ImportError:
@@ -83,6 +94,10 @@ HUMAN_HOLD_SIGNATURES = frozenset({"one-way-door", "files-truncated", "human-lab
 # ADR 0012 pre-production risk bypass (#645). The switch lifts the human-merge holds
 # above; these holds stay, so a PR that hits one keeps needing a human merge.
 RISK_BYPASS_VAR = "RISK_BYPASS_UNTIL"
+# Outcome prefix of a merge the readiness rule (#635) stopped on the live head.
+NOT_READY = "not ready"
+# Long-lived branches whose GitGuardian checks get a follow-up issue.
+FOLLOW_UP_BRANCHES = (BASE, *TOPOLOGY_CHANNELS["full-channels"])
 ONE_WAY_LABEL = "door/one-way"
 KEPT_HOLD_PATHS = {
     "secrets": ("scripts/secrets/", "scripts/human/"),
@@ -163,7 +178,7 @@ query($owner: String!, $name: String!, $cursor: String) {
         }
         commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes {
           __typename
-          ... on CheckRun { name status conclusion startedAt checkSuite { app { slug } workflowRun { databaseId workflow { name } } } }
+          ... on CheckRun { name status conclusion startedAt databaseId checkSuite { app { slug } workflowRun { databaseId workflow { name } } } }
           ... on StatusContext { context state }
         } } } } } }
         timelineItems(itemTypes: [LABELED_EVENT, UNLABELED_EVENT], last: 50) {
@@ -230,6 +245,7 @@ class PR:
     reviews: list[Review | dict[str, Any]] = field(default_factory=list)
     comments: list[dict[str, Any]] = field(default_factory=list)
     patch_id: str | None = None
+    gitguardian_runs: tuple[int, ...] = ()
 
     @property
     def moves_scope(self) -> bool:
@@ -413,6 +429,7 @@ def from_node(node: dict[str, Any]) -> PR:
         added_files=added_files,
         reviews=reviews,
         comments=list(comments),
+        gitguardian_runs=tuple(gitguardian_followup.failed_check_runs(contexts)),
     )
 
 
@@ -1193,6 +1210,38 @@ class GitHub:
         )
         self.run("pr", "comment", str(pr.number), "--repo", self.repo, "--body", body)
 
+    def head_readiness(self, pr: PR) -> Readiness:
+        """The readiness rule on the PR's live head; a moved head is never ready."""
+        try:
+            head, contexts = fetch_pr_contexts(self.repo, pr.number, gh=self.run)
+        except (KeyError, TypeError, ValueError) as error:
+            raise RuntimeError(f"could not read checks on #{pr.number}: {error!r}") from error
+        if head != pr.head:
+            return Readiness(False, [f"head moved to {head[:7]}"])
+        return readiness(contexts)
+
+    def branch_check_runs(self, branch: str) -> dict[str, Any]:
+        """REST check runs on a branch head; only a missing branch (HTTP 404/422) reads as none."""
+        try:
+            return json.loads(self.run("api", f"repos/{self.repo}/commits/{branch}/check-runs?per_page=100"))
+        except RuntimeError as error:
+            if re.search(r"HTTP (404|422)|Not Found|No commit found", str(error)):
+                return {"check_runs": []}
+            raise
+
+    def gitguardian_subjects(self, prs: list[PR]) -> list[gitguardian_followup.Subject]:
+        """Open PR heads and long-lived branch heads with a failed GitGuardian check."""
+        subjects = [
+            gitguardian_followup.Subject("pr", f"#{p.number}", p.head, p.gitguardian_runs)
+            for p in prs
+            if p.gitguardian_runs
+        ]
+        for branch in FOLLOW_UP_BRANCHES:
+            subject = gitguardian_followup.branch_subject(branch, self.branch_check_runs(branch))
+            if subject:
+                subjects.append(subject)
+        return subjects
+
     def execute(self, action: str, pr: PR, bypass: tuple[list[str], date] | None = None) -> str:
         """Run one planned action; ``bypass`` carries the lifted holds and expiry of a bypassed merge."""
         if not self.apply:
@@ -1203,6 +1252,10 @@ class GitHub:
             self.run("api", f"repos/{self.repo}/issues/{pr.number}/labels", "-X", "POST", "-f", f"labels[]={LABEL}")
             return "labeled"
         if action == "merge":
+            # The plan read a snapshot; re-apply the green-CI rule to the live head (#635).
+            live = self.head_readiness(pr)
+            if not live.ready:
+                return f"{NOT_READY} at {pr.head[:7]}: {'; '.join(live.blocking)}"
             self.run("pr", "merge", str(pr.number), "--repo", self.repo, "--rebase", "--match-head-commit", pr.head)
             state = json.loads(self.run("pr", "view", str(pr.number), "--repo", self.repo, "--json", "state,mergeCommit"))
             if state["state"] != "MERGED":
@@ -1339,6 +1392,7 @@ def main(argv: list[str] | None = None) -> int:
     merges = 0
     status = 0
     mutated_last = False
+    seen: dict[int, PR] = {}  # every PR read this run, so a PR merged here still gets its follow-up
     for _ in range(args.max_merges * 2 + 2):
         prs = gh.prs()
         for _retry in range(3):
@@ -1346,6 +1400,7 @@ def main(argv: list[str] | None = None) -> int:
                 break
             time.sleep(10)
             prs = gh.prs()
+        seen.update((p.number, p) for p in prs)
         freeze_issues, freeze_lookup_error = gh.safe_freeze_issues()
         freeze_mode, freeze_reason = resolve_freeze_mode(
             args.freeze,
@@ -1400,9 +1455,10 @@ def main(argv: list[str] | None = None) -> int:
                 outcome, status = f"failed: {error}", 1
             done.append(f"#{pr.number}: {action} — {outcome}")
             print(done[-1], flush=True)
-            if args.apply and not outcome.startswith("failed"):
+            skipped = outcome.startswith(("failed", NOT_READY))
+            if args.apply and not skipped:
                 mutated_last = True
-            merged = merged or (action == "merge" and not outcome.startswith("failed"))
+            merged = merged or (action == "merge" and not skipped)
         merges += merged
         if status or not (merged and args.apply) or merges >= args.max_merges:
             break
@@ -1444,6 +1500,21 @@ def main(argv: list[str] | None = None) -> int:
                 train_notes = [f"train sync warning: {error}"]
         for note in train_notes:
             print(note, flush=True)
+
+    if args.apply:
+        # A flagged secret never blocks a merge; it opens or updates a risk/security issue (#635).
+        try:
+            subjects = gh.gitguardian_subjects(list({**seen, **{p.number: p for p in prs}}.values()))
+            notes, errors = gitguardian_followup.follow_up(args.repo, subjects, gh.run)
+        except (RuntimeError, KeyError, TypeError, ValueError, OSError) as error:
+            notes, errors = [], [str(error)]
+        for note in notes:
+            done.append(note)
+            print(note, flush=True)
+        for error in errors:
+            done.append(f"GitGuardian follow-up failed: {error}")
+            print(f"::error::{done[-1]}", flush=True)
+            status = 1
 
     text = summarize(
         rows,

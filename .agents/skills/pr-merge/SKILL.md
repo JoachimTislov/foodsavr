@@ -19,12 +19,14 @@ For more than one PR, start from the `pr-integrate` map: it names each PR's owne
 2. **Finalize scope.** Run `align` against the originating issue: the diff delivers its acceptance criteria or an agreed phase of them. Unfinished promised work is a blocker, not a follow-up.
 3. **Resolve comments.** `pr-comments` lists what is open; `pr-resolve` works through it. Threads waiting on an owner decision stay open with a reply.
 4. **Quality.** Run `pr-quality` on the head; fix its failing criteria.
-5. **CI green.** Watch the checks for the current head. Fix failures with focused commits, using `pipeline-efficiency` for CI causes; repeated failures on the same cause follow the two-failure rule (`AGENTS.md`, Workflow). Missing or skipped required checks are not passing.
-6. **Hand over.** Keep the body current per `pr`, mark it ready (not draft), add `merge/auto`, and watch the gate until the PR reports `MERGED`. A human-merge PR (`risk/security`, security paths, one-way doors) keeps the label and waits for the owner.
+5. **CI green.** Watch the checks for the current head. Fix failures with focused commits, using `pipeline-efficiency` for CI causes; repeated failures on the same cause follow the two-failure rule (`AGENTS.md`, Workflow). Missing or skipped required checks are not passing. Green is one rule ([Green CI](../../../specs/ci-workflows.md#green-ci)): `python3 scripts/github/checks.py ready <PR>` exits 0 and names the head SHA. Pending or failed third-party and advisory checks (classes in `.github/check-classes.json`) do not block; the gate follows up a GitGuardian finding.
+6. **Hand over.** Keep the body current per `pr`, mark it ready (not draft), add `merge/auto`, and watch the gate until the PR reports `MERGED`. A human-merge PR (`risk/security`, security paths, one-way doors) keeps the label; the gate merges it while the ADR 0012 switch (`RISK_BYPASS_UNTIL`) is active and no kept hold applies, otherwise it waits for the owner.
+
+Any merge outside the gate (owner-approved manual merge, native auto-merge) runs `python3 scripts/github/checks.py ready <PR>` first and merges only on exit 0, with `--match-head-commit` set to the SHA it printed. Merging with a blocking check pending or red is a defect.
 
 Re-read head, base, checks, and threads after every push or wake: new commits invalidate readiness. After each merge, re-evaluate PRs stacked on it.
 
-A PR is mergeable when: scope matches its issue, no unresolved thread lacks a reply, `pr-quality` is `ready`, required checks are green on the current head, and it is not draft.
+A PR is mergeable when: scope matches its issue, no unresolved thread lacks a reply, `pr-quality` is `ready`, `checks.py ready` exits 0 on the current head, and it is not draft.
 
 ## Dependabot PR updates
 

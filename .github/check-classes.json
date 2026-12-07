@@ -1,0 +1,35 @@
+{
+  "$comment": "Check classes for the green-CI rule (#635), read only by scripts/github/checks.py. A check matching no rule gets the default class. Rules match on every field they name; job '*' matches any job of the workflow. First match wins. Status contexts match only by 'status' (context name); no third-party app reports through a status today. Classes decide merge readiness only; branch health judges each workflow run by its own conclusion.",
+  "default": "first-party",
+  "classes": {
+    "first-party": {
+      "blocking": true,
+      "description": "GitHub Actions workflows of this repository. Must finish success, skipped or neutral."
+    },
+    "third-party": {
+      "blocking": false,
+      "description": "Check runs from other apps. Never block and never count as green."
+    },
+    "advisory": {
+      "blocking": false,
+      "description": "Named first-party jobs whose result does not block a merge: feedback, and the gate, review, label sync and promotion jobs, which are no verdict on the head they run for."
+    }
+  },
+  "rules": [
+    {"class": "third-party", "app": "coderabbitai"},
+    {"class": "third-party", "app": "repowise-bot"},
+    {"class": "third-party", "app": "gitguardian"},
+    {"class": "advisory", "workflow": "Pull Request", "job": "Daily CI triage alert"},
+    {"class": "advisory", "workflow": "Agent Ops", "job": "Adaptive PR review", "review": true},
+    {"class": "advisory", "workflow": "Agent Ops", "job": "Record review and attest", "review": true},
+    {"class": "advisory", "workflow": "Agent review", "job": "*", "review": true},
+    {"class": "advisory", "workflow": "Merge gate", "job": "*"},
+    {"class": "advisory", "workflow": "Agent Ops", "job": "Wake the merge gate"},
+    {"class": "advisory", "workflow": "Ops & Maintenance", "job": "Synchronize GitHub labels"},
+    {"class": "advisory", "workflow": "Release", "job": "Fast-forward release channel"},
+    {"class": "advisory", "workflow": "Synchronize GitHub labels", "job": "*"},
+    {"class": "advisory", "workflow": "Promote develop to main", "job": "*"},
+    {"class": "advisory", "workflow": "Promote release channels", "job": "*"},
+    {"class": "advisory", "status": "Review verdict"}
+  ]
+}
