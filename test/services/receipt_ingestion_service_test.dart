@@ -427,6 +427,13 @@ void main() {
         'Helmelk',
       ]);
       expect(created, hasLength(2));
+      final completed =
+          receipts.records['user-1/${ReceiptRecord.idFor(receipt)}'];
+      expect(completed, isNotNull);
+      expect(completed!.isPart, isFalse);
+      expect(completed.productIds, created.map((p) => p.id).toList());
+      expect(completed.itemCount, 2);
+      expect(completed.lines, [0, 1]);
       expect(
         (await service.ingestReceiptDetailed(receipt, 'user-1')).alreadyAdded,
         isTrue,
@@ -457,6 +464,12 @@ void main() {
 
       expect(retried.savedProducts.map((p) => p.name), ['Bread']);
       expect(created.map((p) => p.name), ['Milk', 'Bread']);
+      final completed =
+          receipts.records['user-1/${ReceiptRecord.idFor(receipt)}'];
+      expect(completed, isNotNull);
+      expect(completed!.productIds, created.map((p) => p.id).toList());
+      expect(completed.itemCount, 2);
+      expect(completed.lines, [0, 1]);
     });
 
     test('a failed ingest records nothing so the user can retry', () async {
