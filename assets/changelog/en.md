@@ -1,5 +1,6 @@
 ## 2026-12-07
 
+- Switching tabs in the navigation bar now opens each section at its home screen instead of restoring an old sub-page.
 - Fixed a web error that could occur when closing the terms or privacy notice while the dashboard was opening.
 
 ## 2026-12-05
