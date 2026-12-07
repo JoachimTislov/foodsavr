@@ -174,10 +174,11 @@ run_audit() {
   fi
 
   if [ "$val_poll" = "true" ]; then
-    if [ -n "$(get_var GCP_WORKLOAD_IDENTITY_PROVIDER)" ] && [ -n "$(get_var GCP_DEPLOY_SERVICE_ACCOUNT)" ]; then
-      ok "GCP WIF configured for scheduled telemetry polling"
+    # Scheduled fault intake polls the test environment (#489).
+    if [ -n "$(get_var GCP_WORKLOAD_IDENTITY_PROVIDER_TEST)" ] && [ -n "$(get_var GCP_TELEMETRY_SERVICE_ACCOUNT_TEST)" ]; then
+      ok "GCP WIF configured for scheduled telemetry polling (test)"
     else
-      miss "TELEMETRY_POLL_ENABLED=true requires GCP_WORKLOAD_IDENTITY_PROVIDER and GCP_DEPLOY_SERVICE_ACCOUNT"
+      miss "TELEMETRY_POLL_ENABLED=true requires GCP_WORKLOAD_IDENTITY_PROVIDER_TEST and GCP_TELEMETRY_SERVICE_ACCOUNT_TEST (make infra-gcp-apply ENV=test)"
     fi
   fi
 
