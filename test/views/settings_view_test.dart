@@ -202,34 +202,24 @@ void main() async {
       getIt.registerSingleton<UserController>(mockAuthController);
 
       final groceryStoreAuthService = _MockGroceryStoreAuthService();
-      when(() => groceryStoreAuthService.getConnections()).thenAnswer(
-        (_) async => [
-          const Connection(
-            provider: Provider.coop,
-            accessToken: null,
-            refreshToken: null,
-            idToken: null,
-            accessTokenExpiration: null,
-          ),
-          const Connection(
-            provider: Provider.rema,
-            accessToken: null,
-            refreshToken: null,
-            idToken: null,
-            accessTokenExpiration: null,
-          ),
-          Connection(
-            provider: Provider.trumf,
-            accessToken: 'token',
-            refreshToken: 'token',
-            idToken: 'token',
-            accessTokenExpiration: DateTime.now().add(const Duration(hours: 1)),
-          ),
-        ],
+      final connections = {
+        Provider.coop: const Connection(sourceId: 'coop'),
+        Provider.rema: const Connection(sourceId: 'rema'),
+        Provider.trumf: Connection(
+          sourceId: 'trumf',
+          accessToken: 'token',
+          refreshToken: 'token',
+          idToken: 'token',
+          accessTokenExpiration: DateTime.now().add(const Duration(hours: 1)),
+        ),
+      };
+      when(() => groceryStoreAuthService.getConnection(any())).thenAnswer(
+        (invocation) async =>
+            connections[invocation.positionalArguments.single as Provider],
       );
-      final connections = await groceryStoreAuthService.getConnections();
-      for (var connection in connections) {
-        switch (connection.provider) {
+      for (final MapEntry(key: provider, value: connection)
+          in connections.entries) {
+        switch (provider) {
           case Provider.coop:
             expect(connection.isAvailable, true);
             expect(connection.isConnected, false);

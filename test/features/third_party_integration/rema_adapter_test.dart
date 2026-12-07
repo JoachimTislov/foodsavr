@@ -318,15 +318,15 @@ void main() {
 
   test('the shipped registry lists Coop, Rema and Trumf', () {
     final oauth = _MockOAuthService();
-    final registry = SourceAdapterRegistry.registered(
-      CoopAdapter(oauth),
-      adapter(),
+    final registry = SourceAdapterRegistry.alphabetical([
       TrumfAdapter(oauth),
-    );
+      adapter(),
+      CoopAdapter(oauth),
+    ]);
 
     expect(
-      [for (final a in registry.adapters) a.provider],
-      [Provider.coop, Provider.rema, Provider.trumf],
+      [for (final a in registry.adapters) a.id],
+      ['coop', 'rema', 'trumf'],
     );
     expect(
       [

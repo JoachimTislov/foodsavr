@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
-import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -10,6 +9,7 @@ import 'interfaces/source_adapter.dart';
 import 'oauth_util.dart';
 import 'services/source_adapter_registry.dart';
 
+/// The connection list's state. Sources are known by their adapter id.
 @injectable
 class OAuthController extends ChangeNotifier {
   OAuthController(
@@ -21,47 +21,56 @@ class OAuthController extends ChangeNotifier {
   final IOAuthService _oauthService;
   final Logger _logger;
 
-  /// The registered sources; the list shows the connected ones in this
-  /// order.
+  /// The registered sources; the list shows the offered ones in this order.
   final SourceAdapterRegistry sources;
 
   List<Connection> connections = [];
-  Provider? activeProvider;
+
+  /// The id of the source being connected or disconnected.
+  String? activeSource;
   bool connectionFailed = false;
 
   WebViewController get webview => _oauthService.webViewController;
 
+  /// Reads every source's connection for one account. Read again when the
+  /// account changes during the read, so the list never mixes two accounts.
   Future<void> loadConnections() async {
     connectionFailed = false;
-    final byProvider = {
-      for (final connection in await _oauthService.getConnections())
-        connection.provider: connection,
-    };
-    connections = [
-      for (final adapter in sources.adapters) ?byProvider[adapter.provider],
-    ];
+    while (true) {
+      final account = _oauthService.signedInAccount;
+      final loaded = <Connection>[];
+      for (final adapter in sources.adapters) {
+        if (await adapter.connection() case final connection?) {
+          loaded.add(connection);
+        }
+      }
+      if (_oauthService.signedInAccount == account) {
+        connections = loaded;
+        break;
+      }
+    }
     notifyListeners();
   }
 
   void cancelConnection() {
-    final provider = activeProvider;
-    if (provider != null) _oauthService.cancelAuthorization(provider);
+    final id = activeSource;
+    if (id != null) sources.byId(id)?.cancelConnect();
   }
 
   /// The account a disconnect confirmation must capture before it opens.
   String? get signedInAccount => _oauthService.signedInAccount;
 
-  /// Revokes and clears [provider]'s tokens, then reloads the list.
+  /// Revokes and clears the grant of the source [id], then reloads the list.
   ///
   /// [account] is who confirmed. Passing it keeps a switch during the
   /// dialog from disconnecting the account that is signed in afterwards.
-  Future<void> disconnect(Provider provider, {String? account}) async {
-    if (activeProvider != null) return;
+  Future<void> disconnect(String id, {String? account}) async {
+    if (activeSource != null) return;
 
-    activeProvider = provider;
+    activeSource = id;
     notifyListeners();
     try {
-      await _adapter(provider).disconnect(account: account);
+      await _adapter(id).disconnect(account: account);
     } catch (error, stack) {
       _logger.e(
         'Failed to disconnect grocery provider',
@@ -69,20 +78,21 @@ class OAuthController extends ChangeNotifier {
         stackTrace: stack,
       );
     } finally {
-      activeProvider = null;
+      activeSource = null;
       await loadConnections();
     }
   }
 
-  Future<void> connect(Provider provider) async {
-    if (activeProvider != null) return;
+  /// Connects the source [id]; an unknown id fails the connection.
+  Future<void> connect(String id) async {
+    if (activeSource != null) return;
 
-    activeProvider = provider;
+    activeSource = id;
     connectionFailed = false;
     notifyListeners();
 
     try {
-      await _adapter(provider).connect();
+      await _adapter(id).connect();
       await loadConnections();
     } on OAuthAuthorizationCancelled {
       return;
@@ -90,12 +100,11 @@ class OAuthController extends ChangeNotifier {
       connectionFailed = true;
       _logger.e('Failed to connect grocery provider');
     } finally {
-      activeProvider = null;
+      activeSource = null;
       notifyListeners();
     }
   }
 
-  SourceAdapter _adapter(Provider provider) =>
-      sources.of(provider) ??
-      (throw StateError('No source adapter for ${provider.name}'));
+  SourceAdapter _adapter(String id) =>
+      sources.byId(id) ?? (throw StateError('No source adapter for $id'));
 }

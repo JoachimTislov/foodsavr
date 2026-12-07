@@ -7,6 +7,8 @@ import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:foodsavr/constants/preferences_config.dart';
 import 'package:foodsavr/controllers/pwa_install_controller.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
@@ -86,6 +88,13 @@ abstract class RegisterModule {
   @singleton
   PwaInstallController get pwaInstallController =>
       PwaInstallController(prefs: getIt<SharedPreferencesWithCache>());
+
+  /// Every adapter registered as a [SourceAdapter], each under its own name
+  /// (`@named @LazySingleton(as: SourceAdapter)`), so a source plugs in by
+  /// its registration alone.
+  @lazySingleton
+  SourceAdapterRegistry get sourceAdapters =>
+      SourceAdapterRegistry.alphabetical(getIt.getAll<SourceAdapter>());
 }
 
 /// Firestore settings with offline persistence enabled.

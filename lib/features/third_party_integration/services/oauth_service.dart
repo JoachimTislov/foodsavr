@@ -184,41 +184,36 @@ class OAuthService implements IOAuthService {
     }
   }
 
-  /// The connections of one account. Read again when the account changes
-  /// during the scan, so the list never mixes two accounts.
+  /// [provider]'s connection for one account. Read again when the account
+  /// changes during the read, so it never mixes two accounts.
   @override
-  Future<List<Connection>> getConnections() async {
-    if (WebViewPlatform.instance == null) return [];
+  Future<Connection?> getConnection(Provider provider) async {
+    if (WebViewPlatform.instance == null || !provider.isSupported()) {
+      return null;
+    }
     while (true) {
       final generation = _credentials.accountGeneration;
       final account = _credentials.account;
-      final connections = await _connections();
+      final connection = await _connection(provider);
       // Generation moves when the auth event arrives, including a switch
       // away and back. currentUser can move before that event.
       if (_credentials.accountGeneration == generation &&
           _credentials.account == account) {
-        return connections;
+        return connection;
       }
     }
   }
 
-  Future<List<Connection>> _connections() async {
-    final connections = <Connection>[];
-    for (final provider in Provider.values) {
-      if (!provider.isSupported()) continue;
-      final issue = await _issue(provider);
-      connections.add(
-        Connection(
-          provider: provider,
-          accessToken: await _secureStorage.read(provider, Key.access_token),
-          refreshToken: await _secureStorage.read(provider, Key.refresh_token),
-          idToken: await _secureStorage.read(provider, Key.id_token),
-          accessTokenExpiration: await expiresAt(provider),
-          issue: issue,
-        ),
-      );
-    }
-    return connections;
+  Future<Connection> _connection(Provider provider) async {
+    final issue = await _issue(provider);
+    return Connection(
+      sourceId: provider.name,
+      accessToken: await _secureStorage.read(provider, Key.access_token),
+      refreshToken: await _secureStorage.read(provider, Key.refresh_token),
+      idToken: await _secureStorage.read(provider, Key.id_token),
+      accessTokenExpiration: await expiresAt(provider),
+      issue: issue,
+    );
   }
 
   /// Renews an expiring token so the list reflects whether the connection
@@ -227,7 +222,7 @@ class OAuthService implements IOAuthService {
     try {
       await _credentials.accessToken(provider);
     } on StoreAccountChanged {
-      // getConnections reads the list again for the new account.
+      // getConnection reads it again for the new account.
       return null;
     } on StoreReconnectRequired {
       return ConnectionIssue.reconnectRequired;

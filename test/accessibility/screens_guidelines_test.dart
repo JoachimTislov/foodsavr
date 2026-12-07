@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
@@ -64,6 +65,7 @@ void main() {
   late TestTranslationLoader translations;
 
   setUpAll(() async {
+    registerFallbackValue(Provider.coop);
     TestWidgetsFlutterBinding.ensureInitialized();
     translations = TestTranslationLoader();
     EasyLocalization.logger.enableLevels = [];
@@ -120,7 +122,7 @@ void main() {
     ).thenAnswer((_) async => []);
 
     final oauth = _OAuth();
-    when(oauth.getConnections).thenAnswer((_) async => []);
+    when(() => oauth.getConnection(any())).thenAnswer((_) async => null);
 
     final preferences = PreferencesController(
       auth,

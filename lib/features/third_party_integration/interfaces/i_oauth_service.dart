@@ -5,7 +5,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 abstract class IOAuthService {
   Future<void> authorize(Provider provider);
   void cancelAuthorization(Provider provider);
-  Future<List<Connection>> getConnections();
+
+  /// [provider]'s connection for the signed-in account, or null when it is
+  /// not offered on this platform or in this environment.
+  Future<Connection?> getConnection(Provider provider);
 
   /// The account a disconnect confirmation must bind to, or null.
   String? get signedInAccount;
