@@ -52,7 +52,12 @@ class T3Tests(unittest.TestCase):
                     ("2", "parent", "native-parent", "second", STAMP, STAMP, json.dumps({
                         "turnTokenUsage": {"inputTokens": 11, "hasSubagents": True, "usageScope": "main_agent"},
                     })),
-                    ("3", "child", "native-child", None, STAMP, STAMP, json.dumps({"turnTokenUsage": {"inputTokens": 19}})),
+                    ("2b", "parent", "native-parent", "attempt", STAMP, STAMP, json.dumps({
+                        "tokenUsage": {"inputTokens": 25, "usedTokens": 60, "maxTokens": 100},
+                    })),
+                    ("3", "child", "native-child", None, STAMP, STAMP, json.dumps({
+                        "tokenUsage": {"inputTokens": 19, "outputTokens": 4, "usedTokens": 23, "maxTokens": 100},
+                    })),
                 ])
                 connection.execute("INSERT INTO orchestration_v2_projection_turn_items VALUES (?,?,?,?,?,?)",
                                    ("item", "parent", "command_execution", "failed", "2026-12-03T12:00:04Z",
@@ -64,8 +69,8 @@ class T3Tests(unittest.TestCase):
             self.assertTrue(connect.call_args.kwargs["uri"])
             self.assertEqual(connect.call_args.args[0], f"{db.as_uri()}?mode=ro")
             self.assertEqual(child["parent_thread_id"], "parent")
-            self.assertEqual(child["usage"]["input_tokens"], 19)
-            self.assertEqual(parent["usage"], {"attempt_count": 2, "input_tokens": 11, "context_peak_ratio": .5})
+            self.assertEqual(child["usage"], {"input_tokens": 19, "output_tokens": 4, "context_peak_ratio": .23})
+            self.assertEqual(parent["usage"], {"attempt_count": 2, "input_tokens": 11, "context_peak_ratio": .6})
             self.assertEqual({op["operation"]: (op["duration_ms"], op["failure_count"])
                               for op in parent["operations"]},
                              {"queue_wait": (1000, 0), "workspace_prep": (1000, 0), "local_verify": (2000, 1)})

@@ -132,13 +132,16 @@ def read_turns(db: sqlite3.Connection, thread_id: str, record: Record,
             peak = max(peak or 0, min(used, maximum) / maximum)
         observed_metadata(record, labels, model=payload.get("model"))
         # Ambiguous aggregates can contain the linked child's counters. Keep explicitly
-        # main-agent counters, and never use context snapshots to fill a scoped turn.
-        if turn.get("usageScope") != "main_agent" and (
-            attempts.get(attempt) in delegated_runs or turn.get("hasSubagents") is True
+        # main-agent counters, and fall back to tokenUsage only when turnTokenUsage is absent.
+        usage_source = turn if turn else context
+        if usage_source.get("usageScope") != "main_agent" and (
+            attempts.get(attempt) in delegated_runs
+            or turn.get("hasSubagents") is True
+            or context.get("hasSubagents") is True
             or (attempt not in attempts and delegated_runs)
         ):
             continue
-        add_usage(record, usage_fields(turn, TOKENS))
+        add_usage(record, usage_fields(usage_source, TOKENS))
     if peak is not None:
         record.setdefault("usage", {})["context_peak_ratio"] = peak
     return timestamps

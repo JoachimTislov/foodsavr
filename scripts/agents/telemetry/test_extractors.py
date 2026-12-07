@@ -112,6 +112,15 @@ class ExtractorTests(unittest.TestCase):
                      "failure_count": 0, "stderr": SECRET}
         quota = {"event_type": "exhausted", "timestamp": "2026-12-03T12:00:00+00:00", "provider": "codex",
                  "window_id": "5h", "used_percent": 100, "prompt": SECRET}
+        malformed = self.root / ".agents/state/runs/run-0/result.json"
+        malformed.parent.mkdir(parents=True)
+        malformed.write_text(json.dumps({
+            "run_id": "run-0", "started_at": STAMP, "provider": "codex",
+            "operations": [{"operation": ["bad"], "duration_ms": 1, "count": 1, "failure_count": 0}],
+            "quota_events": [{"event_type": {"bad": True}, "timestamp": STAMP, "provider": "codex"}],
+        }), encoding="utf-8")
+        self.write_lines("repo/.agents/state/runs/run-0/events.jsonl",
+                         {"type": "operation", "timestamp": STAMP, "operation": ["bad"]})
         result = self.root / ".agents/state/runs/run-1/result.json"
         result.parent.mkdir(parents=True)
         result.write_text(json.dumps({
@@ -123,7 +132,10 @@ class ExtractorTests(unittest.TestCase):
         self.write_lines("repo/.agents/state/runs/run-1/events.jsonl",
                          {"type": "operation", "timestamp": STAMP, **operation},
                          {"type": "quota", **quota})
-        record, = agentctl_runs.extract(root=self.root)
+        bad_record, record = agentctl_runs.extract(root=self.root)
+        self.assertEqual(bad_record["run_id"], "run-0")
+        self.assertNotIn("operations", bad_record)
+        self.assertNotIn("quota_events", bad_record)
         self.assertEqual(record["operations"], [{k: v for k, v in operation.items() if k != "stderr"}])
         self.assertEqual(record["quota_events"], [{k: v for k, v in quota.items() if k != "prompt"}])
         self.assertEqual(record["references"]["issues"], ["#449"])
