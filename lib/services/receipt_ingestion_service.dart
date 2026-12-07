@@ -106,7 +106,8 @@ class ReceiptIngestionService {
         alreadyAdded: true,
       );
     }
-    final savedLines = await _savedLines(userId, receiptId);
+    final parts = await _savedParts(userId, receiptId);
+    final savedLines = {for (final part in parts) ...part.lines};
 
     final target =
         collectionId ??
@@ -210,15 +211,26 @@ class ReceiptIngestionService {
       } else {
         _logger.w('No inventory to place ${ids.length} receipt items in');
       }
+      final isPart = outstanding > 0;
+      final recordProductIds = isPart
+          ? ids
+          : [
+              ...{for (final part in parts) ...part.productIds, ...ids},
+            ];
+      final recordLines = isPart
+          ? newLines
+          : [
+              ...{for (final part in parts) ...part.lines, ...newLines},
+            ];
       await _record(
         userId,
         ReceiptRecord.from(
           receipt,
-          productIds: ids,
+          productIds: recordProductIds,
           collectionId: target,
           now: now,
-          lines: newLines,
-          part: outstanding > 0,
+          lines: recordLines,
+          part: isPart,
         ),
       );
     }
@@ -236,18 +248,18 @@ class ReceiptIngestionService {
     );
   }
 
-  /// Receipt lines saved by earlier partial ingests of [receiptId]. Best
+  /// Partial receipt records saved by earlier attempts for [receiptId]. Best
   /// effort, like [_alreadyAdded]: when the parts cannot be read, every
   /// line is evaluated again.
-  Future<Set<int>> _savedLines(String userId, String receiptId) async {
+  Future<List<ReceiptRecord>> _savedParts(
+    String userId,
+    String receiptId,
+  ) async {
     try {
-      return {
-        for (final part in await _receipts.partsOf(userId, receiptId))
-          ...part.lines,
-      };
+      return await _receipts.partsOf(userId, receiptId);
     } catch (e) {
       _logger.w('Could not read parts of receipt $receiptId: $e');
-      return const {};
+      return const [];
     }
   }
 
