@@ -56,6 +56,45 @@ FirebaseOptions firebaseOptionsFor(String environment) =>
     ? ProdFirebaseOptions.currentPlatform
     : DefaultFirebaseOptions.currentPlatform;
 
+/// Waits until the Auth emulator at [uri] answers, retrying each failed or
+/// timed-out request until [window] has elapsed (#515). Any HTTP response
+/// counts as reachable. Throws with the last caught error when the window
+/// runs out, so a slow emulator start is told apart from an offline one.
+Future<void> ensureEmulatorReachable(
+  Uri uri, {
+  Future<http.Response> Function(Uri uri)? get,
+  Duration attemptTimeout = const Duration(seconds: 2),
+  Duration retryDelay = const Duration(milliseconds: 500),
+  Duration window = const Duration(seconds: 20),
+}) async {
+  final request = get ?? http.get;
+  final elapsed = Stopwatch()..start();
+  var attempts = 0;
+  Object? lastError;
+  while (true) {
+    attempts++;
+    final remaining = window - elapsed.elapsed;
+    try {
+      await request(uri).timeout(
+        remaining < attemptTimeout && remaining > Duration.zero
+            ? remaining
+            : attemptTimeout,
+      );
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+    if (elapsed.elapsed + retryDelay >= window) break;
+    await Future<void>.delayed(retryDelay);
+  }
+  throw Exception(
+    'Firebase Emulators are not running! No response from $uri after '
+    '$attempts attempt(s) in ${elapsed.elapsed.inMilliseconds} ms; last error: '
+    '$lastError. Please run "make start-firebase-emulators" (see '
+    'kill-firebase-emulators in Makefile for port details).',
+  );
+}
+
 /// List of supported flavor names.
 /// - `development`: default; typically uses local emulators and verbose logging.
 /// - `production`: connects to the production backend.
@@ -94,17 +133,9 @@ void main() async {
   );
 
   if (Config.useEmulators) {
-    try {
-      // Check if Auth Emulator is reachable before continuing
-      await http
-          .get(Uri.parse('http://${Config.emulatorHost}:9099/'))
-          .timeout(const Duration(seconds: 2));
-    } catch (_) {
-      // If the GET request fails or times out, the emulators are likely offline.
-      throw Exception(
-        'Firebase Emulators are not running! Please run "make start-firebase-emulators" (see kill-firebase-emulators in Makefile for port details).',
-      );
-    }
+    await ensureEmulatorReachable(
+      Uri.parse('http://${Config.emulatorHost}:9099/'),
+    );
   }
 
   // init Firebase app if not already initialized
