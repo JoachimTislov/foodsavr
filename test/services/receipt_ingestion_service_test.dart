@@ -7,6 +7,7 @@ import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/receipt_record.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/ingestion_pipeline.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:logger/logger.dart';
@@ -411,6 +412,102 @@ void main() {
       expect(
         ReceiptRecord.idFor(_receipt([_position('Milk')])),
         isNot(ReceiptRecord.idFor(_receipt([_position('Bread')]))),
+      );
+    });
+  });
+
+  group('unified ingestion pipeline gating', () {
+    const catalog = [
+      CatalogProduct(
+        id: 'cat-milk',
+        name: 'Tine Helmelk',
+        barcode: '7038010000737',
+      ),
+      CatalogProduct(id: 'cat-bread', name: 'Grovbrød'),
+    ];
+
+    test(
+      'writes only accepted items and surfaces pending and rejected items',
+      () async {
+        final receipt = _receipt([
+          _position('2 STK TINE HELMELK', price: 42.0),
+          _position('Helmelk', price: 21.0),
+          _position('XXXX 0000 1234', price: 9.0),
+          _position('   ', price: 0.0),
+        ]);
+
+        final result = await service.ingestReceiptDetailed(
+          receipt,
+          'user-1',
+          collectionId: 'inv-1',
+          catalog: catalog,
+        );
+
+        expect(result.savedProducts, hasLength(1));
+        expect(result.savedProducts.single.name, 'Tine Helmelk');
+        expect(result.savedProducts.single.mappedFromProductId, 'cat-milk');
+        expect(result.savedProducts.single.expiries.single.quantity, 2);
+
+        expect(result.hasPendingConfirmation, isTrue);
+        expect(result.pendingItems, hasLength(1));
+        expect(result.pendingItems.single.item?.matchedProductId, 'cat-milk');
+        expect(result.pendingItems.single.decision, ConfidenceDecision.confirm);
+
+        expect(result.rejectedItems, hasLength(2));
+        expect(result.rejectedItems.map((e) => e.rejectionReason).toList(), [
+          IngestionRejectionReason.lowConfidence,
+          IngestionRejectionReason.invalidInput,
+        ]);
+        expect(result.evaluations, hasLength(4));
+        verify(
+          () => collectionService.addProductsToCollection('inv-1', [
+            'generated-0',
+          ]),
+        ).called(1);
+      },
+    );
+
+    test(
+      'remembered barcode short-circuits receipt match to accepted (1.0)',
+      () async {
+        await ReceiptBarcodeMapping().remember(
+          'user-1',
+          'Rema 1000',
+          'TINE H-MLK',
+          '7038010000737',
+        );
+
+        final result = await service.ingestReceiptDetailed(
+          _receipt([_position('TINE H-MLK')]),
+          'user-1',
+          collectionId: 'inv-1',
+          catalog: catalog,
+        );
+
+        expect(result.savedProducts, hasLength(1));
+        expect(result.savedProducts.single.name, 'Tine Helmelk');
+        expect(result.savedProducts.single.barcode, '7038010000737');
+        expect(result.evaluations.single.match.confidence, 1.0);
+        expect(result.evaluations.single.isAccepted, isTrue);
+      },
+    );
+
+    test('all-pending receipt writes nothing, does not throw, and leaves '
+        'receipt unrecorded', () async {
+      final receipt = _receipt([_position('Helmelk')]);
+
+      final saved = await service.ingestReceipt(
+        receipt,
+        'user-1',
+        collectionId: 'inv-1',
+        catalog: catalog,
+      );
+
+      expect(saved, isEmpty);
+      expect(receipts.records, isEmpty);
+      verifyNever(() => productService.addProduct(any()));
+      verifyNever(
+        () => collectionService.addProductsToCollection(any(), any()),
       );
     });
   });
