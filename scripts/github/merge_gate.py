@@ -86,7 +86,7 @@ RISK_BYPASS_VAR = "RISK_BYPASS_UNTIL"
 ONE_WAY_LABEL = "door/one-way"
 KEPT_HOLD_PATHS = {
     "secrets": ("scripts/secrets/", "scripts/human/"),
-    "production": (".github/workflows/release.yml", "infra/terraform/gcp/"),
+    "production": (".github/workflows/release.yml", "scripts/github/promote_release.py", "infra/terraform/gcp/"),
     "protected-branches": ("infra/terraform/github/", ".agents/github/default-branch-ruleset.json"),
 }
 # A file added under these roots is a new spec concept or shape (ADR 0002, ADR 0004).
