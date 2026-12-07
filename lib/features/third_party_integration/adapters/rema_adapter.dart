@@ -10,7 +10,8 @@ import 'package:logger/logger.dart';
 import 'oauth_source_adapter.dart';
 
 /// Rema 1000 purchase history.
-@lazySingleton
+@named
+@LazySingleton(as: SourceAdapter)
 class RemaAdapter extends OAuthSourceAdapter {
   RemaAdapter(
     IOAuthService oauth,

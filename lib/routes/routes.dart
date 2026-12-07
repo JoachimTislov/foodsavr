@@ -325,12 +325,18 @@ class ProfileRoute extends GoRouteData with $ProfileRoute {
       const ProfileView();
 }
 
+/// Connects the source adapter [source]. [provider] is the older name of
+/// the same parameter, kept so earlier links still open.
 class WebViewRoute extends GoRouteData with $WebViewRoute {
-  const WebViewRoute({this.provider});
+  const WebViewRoute({this.source, this.provider});
+  final String? source;
   final String? provider;
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return WebView(provider: provider, controller: getIt<OAuthController>());
+    return WebView(
+      sourceId: source ?? provider ?? '',
+      controller: getIt<OAuthController>(),
+    );
   }
 }

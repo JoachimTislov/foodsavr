@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/features/third_party_integration/adapters/coop_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/adapters/oauth_source_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/adapters/rema_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/adapters/trumf_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
@@ -10,35 +15,32 @@ import 'package:foodsavr/features/third_party_integration/models/provider_model.
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
+import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
 import 'package:foodsavr/features/third_party_integration/widgets/connections_list.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_translation_loader.dart';
 import 'support/fake_accounts.dart';
+import 'support/rema_env.dart';
 
 class _MockOAuthService extends Mock implements IOAuthService {}
 
 class _MockAuthService extends Mock implements IAuthService {}
 
-/// A source no production file knows about.
+/// A source no production file knows about, and no `Provider` value.
 class _FakeMarket implements SourceAdapter {
-  _FakeMarket({
-    this.listing,
-    this.provider = Provider.trumf,
-    this.id = 'fake-market',
-  });
+  _FakeMarket({this.listing, this.id = 'fake-market'});
 
   final Future<TransactionPage> Function()? listing;
   var connects = 0;
+  var cancels = 0;
   final disconnects = <String?>[];
-
-  @override
-  final Provider provider;
 
   @override
   final String id;
@@ -55,7 +57,14 @@ class _FakeMarket implements SourceAdapter {
   };
 
   @override
+  Future<Connection?> connection() async =>
+      Connection(sourceId: id, connected: connects > disconnects.length);
+
+  @override
   Future<void> connect() async => connects++;
+
+  @override
+  void cancelConnect() => cancels++;
 
   @override
   Future<void> disconnect({String? account}) async => disconnects.add(account);
@@ -81,13 +90,33 @@ class _FakeMarket implements SourceAdapter {
       );
 }
 
-Connection _connection(Provider provider) => Connection(
-  provider: provider,
-  accessToken: null,
-  refreshToken: null,
-  idToken: null,
-  accessTokenExpiration: null,
-);
+/// One Rema receipt with one purchased row.
+final _remaApi = MockClient((request) async {
+  final path = request.url.path;
+  if (path.endsWith('/heads')) {
+    return http.Response(
+      jsonEncode([
+        {
+          'transactions': [
+            {'id': 7},
+          ],
+        },
+      ]),
+      200,
+    );
+  }
+  if (path.endsWith('/rows/7')) {
+    return http.Response(
+      jsonEncode({
+        'rows': [
+          {'productCode': 'p1', 'prodtxt1': 'Lettmelk', 'pieces': 1},
+        ],
+      }),
+      200,
+    );
+  }
+  return http.Response('', 404);
+});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -98,14 +127,28 @@ void main() {
 
   setUpAll(() => registerFallbackValue(Provider.coop));
 
+  late FakeAccounts accounts;
+  late SecureStorage storage;
+  late StoreCredentials credentials;
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
+    loadRemaEnv();
+    FlutterSecureStorage.setMockInitialValues({});
+    accounts = FakeAccounts();
+    storage = SecureStorage(const FlutterSecureStorage(), auth: accounts.auth);
+    await accounts.use(FakeAccounts.user('a'));
+    credentials = StoreCredentials(
+      storage,
+      MockClient((_) async => fail('no token request')),
+      logger,
+    );
     oauth = _MockOAuthService();
-    when(() => oauth.getConnections()).thenAnswer(
-      (_) async => [
-        for (final provider in Provider.values) _connection(provider),
-      ],
+    when(() => oauth.getConnection(any())).thenAnswer(
+      (invocation) async => Connection(
+        sourceId: (invocation.positionalArguments.single as Provider).name,
+      ),
     );
   });
 
@@ -115,19 +158,30 @@ void main() {
     return ImportService(
       auth,
       logger,
-      SecureStorage(const FlutterSecureStorage()),
+      storage,
       http.Client(),
+      credentials: credentials,
       sources: sources,
     );
   }
 
+  /// The shipped adapters plus [fake], in registration order.
+  SourceAdapterRegistry withShipped(SourceAdapter fake) =>
+      SourceAdapterRegistry.alphabetical([
+        TrumfAdapter(oauth),
+        fake,
+        RemaAdapter(oauth, logger, credentials, _remaApi),
+        CoopAdapter(oauth),
+      ]);
+
   group('a registered fake adapter', () {
-    testWidgets('appears in the connection list, alone', (tester) async {
-      final fake = _FakeMarket();
+    testWidgets('appears in the connection list alongside the shipped stores', (
+      tester,
+    ) async {
       final controller = OAuthController(
         oauth,
         logger,
-        sources: SourceAdapterRegistry([fake]),
+        sources: withShipped(_FakeMarket()),
       );
 
       await tester.pumpWidget(
@@ -152,50 +206,90 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Fake Market'), findsOneWidget);
-      expect(find.text('Rema'), findsNothing);
-      expect(find.text('Coop Medlem'), findsNothing);
-      expect(controller.connections.map((c) => c.provider), [Provider.trumf]);
+      for (final name in ['Coop Medlem', 'Fake Market', 'Rema', 'Trumf']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.widgetWithText(FilledButton, 'Connect'), findsNWidgets(4));
+      expect(controller.connections.map((c) => c.sourceId), [
+        'coop',
+        'fake-market',
+        'rema',
+        'trumf',
+      ]);
     });
 
-    test('connects and disconnects through the controller', () async {
+    test('connects and disconnects by its id', () async {
       final fake = _FakeMarket();
       final controller = OAuthController(
         oauth,
         logger,
-        sources: SourceAdapterRegistry([fake]),
+        sources: withShipped(fake),
       );
 
-      await controller.connect(Provider.trumf);
-      await controller.disconnect(Provider.trumf, account: 'a');
+      await controller.connect('fake-market');
+      expect(
+        controller.connections
+            .singleWhere((c) => c.sourceId == 'fake-market')
+            .isConnected,
+        isTrue,
+      );
+      await controller.disconnect('fake-market', account: 'a');
 
       expect(fake.connects, 1);
       expect(fake.disconnects, ['a']);
       expect(controller.connectionFailed, isFalse);
       verifyNever(() => oauth.authorize(any()));
+      verifyNever(
+        () => oauth.disconnect(any(), account: any(named: 'account')),
+      );
     });
 
-    test('is imported', () async {
+    test('cancels its own sign-in only', () async {
+      final fake = _FakeMarket();
+      final controller = OAuthController(
+        oauth,
+        logger,
+        sources: withShipped(fake),
+      );
+
+      controller.activeSource = 'fake-market';
+      controller.cancelConnection();
+
+      expect(fake.cancels, 1);
+      verifyNever(() => oauth.cancelAuthorization(any()));
+    });
+
+    test('is imported alongside Rema', () async {
+      await credentials.save(
+        Provider.rema,
+        accessToken: 'access',
+        refreshToken: 'refresh',
+        accessTokenExpiration: DateTime.now().toUtc().add(
+          const Duration(hours: 1),
+        ),
+      );
+
       final products = await importService(
-        SourceAdapterRegistry([_FakeMarket()]),
+        withShipped(_FakeMarket()),
       ).getProducts();
 
-      final product = products.single;
-      expect(product.id, 'apple');
-      expect(product.name, 'Apple');
-      expect(product.receiptChain, 'Fake Market');
-      expect(product.receiptLineName, 'Apple');
-      expect(product.barcode, '123');
-      expect(product.userId, 'user');
-      expect(product.expiries.single.quantity, 3);
-      expect(product.expiries.single.estimated, isTrue);
+      expect(
+        {for (final p in products) p.id: p.receiptChain},
+        {'apple': 'Fake Market', 'p1': 'Rema 1000'},
+      );
+      final apple = products.singleWhere((p) => p.id == 'apple');
+      expect(apple.name, 'Apple');
+      expect(apple.receiptLineName, 'Apple');
+      expect(apple.barcode, '123');
+      expect(apple.userId, 'user');
+      expect(apple.expiries.single.quantity, 3);
+      expect(apple.expiries.single.estimated, isTrue);
     });
   });
 
   group('the import', () {
     test('skips a source the user has not connected', () async {
       final notConnected = _FakeMarket(
-        provider: Provider.coop,
         id: 'offline',
         listing: () async =>
             throw const SourceException(SourceErrorKind.notConnected),
@@ -269,7 +363,6 @@ void main() {
 
         var secondSourceCalled = false;
         final first = _FakeMarket(
-          provider: Provider.coop,
           id: 'first',
           listing: () async {
             await accounts.use(FakeAccounts.user('b'));
@@ -283,7 +376,6 @@ void main() {
           },
         );
         final second = _FakeMarket(
-          provider: Provider.trumf,
           id: 'second',
           listing: () async {
             secondSourceCalled = true;
@@ -326,7 +418,6 @@ void main() {
 
       var secondSourceCalled = false;
       final first = _FakeMarket(
-        provider: Provider.coop,
         id: 'first',
         listing: () async {
           await accounts.use(null);
@@ -341,7 +432,6 @@ void main() {
         },
       );
       final second = _FakeMarket(
-        provider: Provider.trumf,
         id: 'second',
         listing: () async {
           secondSourceCalled = true;
@@ -369,7 +459,7 @@ void main() {
   });
 
   group('the registry', () {
-    test('rejects two adapters for one provider', () {
+    test('rejects two OAuth adapters for one store', () {
       expect(
         () => SourceAdapterRegistry([
           OAuthSourceAdapter(Provider.rema, oauth),
@@ -381,39 +471,61 @@ void main() {
 
     test('rejects two adapters with one id', () {
       expect(
-        () => SourceAdapterRegistry([
-          _FakeMarket(provider: Provider.coop),
-          _FakeMarket(provider: Provider.rema),
-        ]),
+        () => SourceAdapterRegistry([_FakeMarket(), _FakeMarket()]),
         throwsArgumentError,
       );
     });
 
     test('orders the connection list', () async {
-      when(() => oauth.getConnections()).thenAnswer(
-        (_) async => [
-          _connection(Provider.trumf),
-          _connection(Provider.rema),
-          _connection(Provider.coop),
-        ],
-      );
       final controller = OAuthController(
         oauth,
         logger,
         sources: SourceAdapterRegistry([
-          OAuthSourceAdapter(Provider.coop, oauth),
-          OAuthSourceAdapter(Provider.rema, oauth),
           OAuthSourceAdapter(Provider.trumf, oauth),
+          _FakeMarket(),
+          OAuthSourceAdapter(Provider.coop, oauth),
         ]),
       );
 
       await controller.loadConnections();
 
-      expect(controller.connections.map((c) => c.provider), [
-        Provider.coop,
-        Provider.rema,
-        Provider.trumf,
+      expect(controller.connections.map((c) => c.sourceId), [
+        'trumf',
+        'fake-market',
+        'coop',
       ]);
+    });
+
+    test('leaves out a source that is not offered', () async {
+      when(
+        () => oauth.getConnection(Provider.rema),
+      ).thenAnswer((_) async => null);
+      final controller = OAuthController(
+        oauth,
+        logger,
+        sources: withShipped(_FakeMarket()),
+      );
+
+      await controller.loadConnections();
+
+      expect(controller.connections.map((c) => c.sourceId), [
+        'coop',
+        'fake-market',
+        'trumf',
+      ]);
+    });
+
+    test('an unknown id fails the connection', () async {
+      final controller = OAuthController(
+        oauth,
+        logger,
+        sources: withShipped(_FakeMarket()),
+      );
+
+      await controller.connect('unknown');
+
+      expect(controller.connectionFailed, isTrue);
+      expect(controller.activeSource, isNull);
     });
 
     test('without one, the controller lists every connectable store', () async {
@@ -421,10 +533,10 @@ void main() {
 
       await controller.loadConnections();
 
-      expect(controller.connections.map((c) => c.provider), [
-        Provider.coop,
-        Provider.rema,
-        Provider.trumf,
+      expect(controller.connections.map((c) => c.sourceId), [
+        'coop',
+        'rema',
+        'trumf',
       ]);
     });
   });

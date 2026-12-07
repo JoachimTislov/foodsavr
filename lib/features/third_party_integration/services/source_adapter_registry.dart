@@ -1,34 +1,39 @@
-import 'package:foodsavr/features/third_party_integration/adapters/coop_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/adapters/oauth_source_adapter.dart';
-import 'package:foodsavr/features/third_party_integration/adapters/rema_adapter.dart';
-import 'package:foodsavr/features/third_party_integration/adapters/trumf_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
-import 'package:injectable/injectable.dart';
 
 /// The registered purchase sources, in display order. The connection list
 /// and the import iterate it.
-@lazySingleton
+///
+/// DI builds it from every `SourceAdapter` registration
+/// (`RegisterModule.sourceAdapters`), so a source plugs in by registering
+/// its adapter; nothing here changes.
 class SourceAdapterRegistry {
   SourceAdapterRegistry(Iterable<SourceAdapter> adapters)
     : adapters = List.unmodifiable(adapters) {
     final ids = <String>{};
-    final providers = <Provider>{};
     for (final adapter in this.adapters) {
-      if (!ids.add(adapter.id) || !providers.add(adapter.provider)) {
+      if (!ids.add(adapter.id)) {
         throw ArgumentError('Two adapters for ${adapter.id}');
       }
     }
   }
 
-  /// The adapters the app ships; add a source here.
-  @factoryMethod
-  factory SourceAdapterRegistry.registered(
-    CoopAdapter coop,
-    RemaAdapter rema,
-    TrumfAdapter trumf,
-  ) => SourceAdapterRegistry([coop, rema, trumf]);
+  /// [adapters] ordered by display name, since registration order is not
+  /// stable.
+  factory SourceAdapterRegistry.alphabetical(
+    Iterable<SourceAdapter> adapters,
+  ) => SourceAdapterRegistry(
+    adapters.toList()..sort(
+      (a, b) => switch (a.displayName.toLowerCase().compareTo(
+        b.displayName.toLowerCase(),
+      )) {
+        0 => a.id.compareTo(b.id),
+        final order => order,
+      },
+    ),
+  );
 
   /// Every store connectable through [oauth], none of them importing.
   ///
@@ -41,10 +46,10 @@ class SourceAdapterRegistry {
 
   final List<SourceAdapter> adapters;
 
-  /// The adapter for [provider], or null when none is registered.
-  SourceAdapter? of(Provider provider) {
+  /// The adapter with [id], or null when none is registered.
+  SourceAdapter? byId(String id) {
     for (final adapter in adapters) {
-      if (adapter.provider == provider) return adapter;
+      if (adapter.id == id) return adapter;
     }
     return null;
   }
