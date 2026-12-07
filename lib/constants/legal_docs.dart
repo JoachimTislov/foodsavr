@@ -91,10 +91,10 @@ class LegalDocumentManifest {
   LegalDocument documentFor(LegalDoc document) {
     final kinds = switch (document) {
       LegalDoc.privacy => const [LegalDocumentKind.privacy],
-      LegalDoc.terms => const [
-        LegalDocumentKind.terms,
-        LegalDocumentKind.tester,
-      ],
+      LegalDoc.terms =>
+        environment == 'production'
+            ? const [LegalDocumentKind.terms]
+            : const [LegalDocumentKind.tester],
     };
     for (final kind in kinds) {
       for (final candidate in documents) {
