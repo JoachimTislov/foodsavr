@@ -3,20 +3,26 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/controllers/pending_items_controller.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/ingestion_pipeline.dart';
+import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:foodsavr/services/receipt_ocr/ocr_page_layout.dart';
 import 'package:foodsavr/services/receipt_ocr/receipt_photo_reader.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
+import 'package:foodsavr/views/pending_items_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
 
+import '../helpers/fake_receipt_repository.dart';
 import '../support/add_product_harness.dart';
 import '../support/localized_app.dart';
 
@@ -59,7 +65,16 @@ void main() {
     harness = AddProductHarness();
     await harness.register();
     ingestion = _Ingestion();
-    getIt.registerSingleton<ReceiptIngestionService>(ingestion);
+    getIt
+      ..registerSingleton<ReceiptIngestionService>(ingestion)
+      ..registerSingleton<PendingItemsController>(
+        PendingItemsController(
+          ingestion,
+          getIt<ProductService>(),
+          FakeReceiptRepository(),
+          Logger(level: Level.off),
+        ),
+      );
     reader = _Reader();
   });
   tearDown(() => getIt.reset());
@@ -100,6 +115,7 @@ void main() {
         'user',
         collectionId: any(named: 'collectionId'),
         excluded: any(named: 'excluded'),
+        catalog: any(named: 'catalog'),
       ),
     ).thenAnswer(
       (_) async => const ReceiptIngestionResult(
@@ -133,6 +149,7 @@ void main() {
         'user',
         collectionId: any(named: 'collectionId'),
         excluded: captureAny(named: 'excluded'),
+        catalog: any(named: 'catalog'),
       ),
     ).captured;
     // The whole receipt identifies it; the left-out item is only skipped.
@@ -147,6 +164,48 @@ void main() {
       tester.widget<BatchExpiryView>(find.byType(BatchExpiryView)).collectionId,
       'inv',
     );
+  });
+
+  testWidgets('lines held back for review open the review after adding', (
+    tester,
+  ) async {
+    final held = IngestionPipeline().ingest(
+      const IngestionInput(
+        id: 'receipt:rema:hash:1',
+        rawName: 'LETTMELK 1L',
+        source: IngestionSource.receipt,
+      ),
+      catalog: const [],
+    );
+    when(
+      () => ingestion.ingestReceiptDetailed(
+        any(),
+        'user',
+        collectionId: any(named: 'collectionId'),
+        excluded: any(named: 'excluded'),
+        catalog: any(named: 'catalog'),
+      ),
+    ).thenAnswer(
+      (_) async => ReceiptIngestionResult(
+        savedProducts: const [
+          Product(id: 'p1', name: 'Bananas', description: '', userId: 'user'),
+        ],
+        failedItems: 0,
+        collectionId: 'inv',
+        rejectedItems: [held],
+      ),
+    );
+    await pump(tester);
+
+    await tester.tap(find.text('Take photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add items to inventory'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReceiptScanView), findsNothing);
+    expect(find.byType(PendingItemsView), findsOneWidget);
+    expect(find.text('LETTMELK 1L'), findsOneWidget);
+    expect(find.text('Added 1 items. 1 item needs a check.'), findsOneWidget);
   });
 
   testWidgets('a failed read explains itself and can be retried', (
@@ -188,6 +247,7 @@ void main() {
             'user',
             collectionId: any(named: 'collectionId'),
             excluded: any(named: 'excluded'),
+            catalog: any(named: 'catalog'),
           ),
         ).thenAnswer(
           (_) async => const ReceiptIngestionResult(

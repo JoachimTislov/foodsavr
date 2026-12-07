@@ -8,6 +8,7 @@ import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/views/dynamic_collection_view.dart';
 import 'package:foodsavr/views/landing_page_view.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
+import 'package:foodsavr/views/pending_items_view.dart';
 import 'package:foodsavr/views/product_list_view.dart';
 import 'package:foodsavr/views/receipt_list_view.dart';
 import 'package:foodsavr/views/profile_view.dart';
@@ -129,6 +130,16 @@ class BarcodeScanRoute extends GoRouteData with $BarcodeScanRoute {
     collectionId: state.uri.queryParameters['collection'],
     allowSeveral: state.uri.queryParameters['single'] != '1',
   );
+}
+
+/// Receipt lines awaiting the user's decision (#193).
+@TypedGoRoute<PendingItemsRoute>(path: PendingItemsView.path)
+class PendingItemsRoute extends GoRouteData with $PendingItemsRoute {
+  const PendingItemsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const PendingItemsView();
 }
 
 @TypedGoRoute<SelectProductsRoute>(path: '/select-products')
