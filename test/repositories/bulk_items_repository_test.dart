@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/repositories/bulk_items_repository.dart';
 import 'package:foodsavr/services/sync_status.dart';
 import 'package:logger/logger.dart';
@@ -27,20 +28,29 @@ class _FakeDocument extends Fake
   final String id;
 }
 
-/// Records the ids it deletes and updates.
+/// Records the ids it deletes and sets, and every update in order.
 class _Batch extends Fake implements WriteBatch {
   _Batch(this.onCommit);
 
   final Future<void> Function(_Batch) onCommit;
   final deleted = <String>{};
-  final updated = <String, Object>{};
+  final written = <String>{};
+  final updates = <(String, Map<String, Object?>)>[];
+
+  Map<String, Map<String, Object?>> get updated => {
+    for (final (id, data) in updates) id: data,
+  };
 
   @override
   void delete(DocumentReference document) => deleted.add(document.id);
 
   @override
+  void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) =>
+      written.add(document.id);
+
+  @override
   void update<T>(DocumentReference<T> document, T data) =>
-      updated[document.id] = data as Object;
+      updates.add((document.id, Map<String, Object?>.from(data as Map)));
 
   @override
   Future<void> commit() => onCommit(this);
@@ -181,5 +191,139 @@ void main() {
     final deletion = await repository.delete('user', {'p0', 'shared', 'gone'});
 
     expect(deletion.count, 1);
+  });
+
+  group('membershipRevision', () {
+    final increment = FieldValue.increment(1);
+
+    /// Every collection update in [batches], checking that no collection is
+    /// updated twice in one batch.
+    List<Map<String, Map<String, Object?>>> updatesPerBatch() => [
+      for (final batch in batches)
+        () {
+          final ids = [for (final (id, _) in batch.updates) id];
+          expect(ids.toSet(), hasLength(ids.length), reason: '$ids');
+          return batch.updated;
+        }(),
+    ];
+
+    test('a move and its undo increment each collection once', () async {
+      seed(2, ['fridge', 'freezer']);
+      collections['pantry'] = {'productIds': <String>[]};
+
+      final undo = await repository.move('user', {'p0', 'p1'}, toId: 'pantry');
+      await undo();
+
+      final [moved, undone] = updatesPerBatch();
+      final added = FieldValue.arrayUnion(['p0', 'p1']);
+      final removed = FieldValue.arrayRemove(['p0', 'p1']);
+      expect(moved, {
+        'pantry': {'productIds': added, Collection.revisionField: increment},
+        'fridge': {'productIds': removed, Collection.revisionField: increment},
+        'freezer': {'productIds': removed, Collection.revisionField: increment},
+      });
+      expect(undone, {
+        'pantry': {'productIds': removed, Collection.revisionField: increment},
+        'fridge': {'productIds': added, Collection.revisionField: increment},
+        'freezer': {'productIds': added, Collection.revisionField: increment},
+      });
+    });
+
+    test('a move into a collection already holding the products still '
+        'increments it, and its undo leaves it alone', () async {
+      seed(1, ['fridge', 'pantry']);
+
+      final undo = await repository.move(
+        'user',
+        {'p0'},
+        toId: 'pantry',
+        fromId: 'fridge',
+      );
+      await undo();
+
+      final [moved, undone] = updatesPerBatch();
+      expect(moved['pantry'], {
+        'productIds': FieldValue.arrayUnion(['p0']),
+        Collection.revisionField: increment,
+      });
+      expect(undone.keys, ['fridge']);
+    });
+
+    test(
+      'a delete merges a list\'s membership and text item updates',
+      () async {
+        seed(1, ['shop']);
+        collections['shop']!['textItems'] = {
+          't1': {'name': 'Milk'},
+        };
+
+        final deletion = await repository.delete(
+          'user',
+          {'p0'},
+          listId: 'shop',
+          textItemIds: {'t1'},
+        );
+        await deletion.undo();
+
+        final [deleted, undone] = updatesPerBatch();
+        expect(deleted, {
+          'shop': {
+            'productIds': FieldValue.arrayRemove(['p0']),
+            Collection.revisionField: increment,
+            'textItems.t1': FieldValue.delete(),
+          },
+        });
+        expect(undone, {
+          'shop': {
+            'productIds': FieldValue.arrayUnion(['p0']),
+            Collection.revisionField: increment,
+            'textItems.t1': {'name': 'Milk'},
+          },
+        });
+        expect(batches.last.written, {'p0'});
+      },
+    );
+
+    test('a text item change alone leaves the revision unchanged', () async {
+      collections = {
+        'shop': {
+          'productIds': <String>[],
+          'textItems': {
+            't1': {'name': 'Milk'},
+          },
+        },
+      };
+
+      final deletion = await repository.delete(
+        'user',
+        {},
+        listId: 'shop',
+        textItemIds: {'t1'},
+      );
+      await deletion.undo();
+
+      for (final batch in updatesPerBatch()) {
+        expect(batch['shop']!.keys, ['textItems.t1']);
+      }
+    });
+
+    test(
+      'a chunked delete increments each collection once per batch',
+      () async {
+        seed(600, ['fridge', 'freezer']);
+
+        final deletion = await repository.delete('user', products.keys.toSet());
+        await deletion.undo();
+
+        final perBatch = updatesPerBatch();
+        expect(perBatch, hasLength(4));
+        for (final batch in perBatch) {
+          expect(batch.keys, unorderedEquals(['fridge', 'freezer']));
+          for (final update in batch.values) {
+            expect(update[Collection.revisionField], increment);
+          }
+        }
+      },
+    );
   });
 }

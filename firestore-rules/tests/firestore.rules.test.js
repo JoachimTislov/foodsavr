@@ -73,6 +73,14 @@ async function seedDoc(docPath, data) {
   });
 }
 
+async function readDoc(docPath) {
+  let data;
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    data = (await ctx.firestore().doc(docPath).get()).data();
+  });
+  return data;
+}
+
 function seedProduct(id, data) {
   return seedDoc(`products/${id}`, data);
 }
@@ -364,6 +372,97 @@ describe('collections: membershipRevision', () => {
     await assertFails(ref.update({ membershipRevision: FieldValue.delete() }));
     // A full overwrite that drops the field resets it to 0.
     await assertFails(ref.set(ownedCollection(ALICE, 'ca')));
+  });
+});
+
+// The batch shapes BulkItemsRepository commits (#691): one update per
+// collection per batch, with a single increment when its members change.
+describe('collections: bulk membership batches', () => {
+  async function seedBulk() {
+    await seedDoc('collections/fridge', ownedCollection(ALICE, 'fridge', {
+      productIds: ['p1', 'p2'],
+      membershipRevision: 3,
+    }));
+    await seedDoc('collections/shop', ownedCollection(ALICE, 'shop', {
+      type: 'shoppingList',
+      productIds: ['p1'],
+      textItems: { t1: { name: 'Milk' } },
+    }));
+    for (const id of ['p1', 'p2']) {
+      await seedProduct(id, ownedProduct(ALICE, { name: id }));
+    }
+  }
+
+  test('a delete removing members from several collections commits', async () => {
+    await seedBulk();
+    const db = aliceDb();
+    const batch = db.batch();
+    batch.update(db.doc('collections/fridge'), {
+      productIds: FieldValue.arrayRemove('p1', 'p2'),
+      membershipRevision: FieldValue.increment(1),
+    });
+    batch.update(db.doc('collections/shop'), {
+      productIds: FieldValue.arrayRemove('p1'),
+      membershipRevision: FieldValue.increment(1),
+      'textItems.t1': FieldValue.delete(),
+    });
+    batch.delete(db.doc('products/p1'));
+    batch.delete(db.doc('products/p2'));
+    await assertSucceeds(batch.commit());
+
+    const fridge = await readDoc('collections/fridge');
+    expect(fridge.membershipRevision).toBe(4);
+    expect(fridge.productIds).toEqual([]);
+  });
+
+  test('a move adding and removing members commits', async () => {
+    await seedBulk();
+    await seedDoc('collections/pantry', ownedCollection(ALICE, 'pantry'));
+    const db = aliceDb();
+    const batch = db.batch();
+    batch.update(db.doc('collections/pantry'), {
+      productIds: FieldValue.arrayUnion('p1', 'p2'),
+      membershipRevision: FieldValue.increment(1),
+    });
+    batch.update(db.doc('collections/fridge'), {
+      productIds: FieldValue.arrayRemove('p1', 'p2'),
+      membershipRevision: FieldValue.increment(1),
+    });
+    await assertSucceeds(batch.commit());
+
+    const pantry = await readDoc('collections/pantry');
+    const fridge = await readDoc('collections/fridge');
+    expect(pantry.productIds).toEqual(['p1', 'p2']);
+    expect(pantry.membershipRevision).toBe(1);
+    expect(fridge.productIds).toEqual([]);
+    expect(fridge.membershipRevision).toBe(4);
+  });
+
+  test('two increments of one collection in a batch are denied', async () => {
+    await seedBulk();
+    const db = aliceDb();
+    const batch = db.batch();
+    batch.update(db.doc('collections/fridge'), {
+      productIds: FieldValue.arrayRemove('p1'),
+      membershipRevision: FieldValue.increment(1),
+    });
+    batch.update(db.doc('collections/fridge'), {
+      productIds: FieldValue.arrayRemove('p2'),
+      membershipRevision: FieldValue.increment(1),
+    });
+    await assertFails(batch.commit());
+
+    // Control: the same two updates with a single increment commit, so the
+    // second increment is what the rules deny.
+    const control = db.batch();
+    control.update(db.doc('collections/fridge'), {
+      productIds: FieldValue.arrayRemove('p1'),
+      membershipRevision: FieldValue.increment(1),
+    });
+    control.update(db.doc('collections/fridge'), {
+      productIds: FieldValue.arrayRemove('p2'),
+    });
+    await assertSucceeds(control.commit());
   });
 });
 

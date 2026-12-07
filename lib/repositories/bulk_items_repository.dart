@@ -2,11 +2,69 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:injectable/injectable.dart';
 
 import '../interfaces/i_bulk_items_repository.dart';
+import '../models/collection_model.dart';
 import '../services/sync_status.dart';
 import '../utils/collection_types.dart';
 
-/// One operation; [collectionId] names the collection it updates, if any.
-typedef _Write = ({String? collectionId, void Function(WriteBatch) apply});
+/// One operation of a batch.
+sealed class _Write {
+  const _Write();
+
+  /// The collection this operation updates, if any.
+  String? get collectionId;
+}
+
+/// A product write.
+final class _ProductWrite extends _Write {
+  const _ProductWrite(this.apply);
+
+  final void Function(WriteBatch) apply;
+
+  @override
+  String? get collectionId => null;
+}
+
+/// An update of a collection that adds [added] to and removes [removed] from
+/// its products and sets [fields]. Updates of one collection in one batch
+/// merge into one write, so a membership change increments its revision
+/// exactly once; the rules deny a second increment.
+final class _CollectionUpdate extends _Write {
+  const _CollectionUpdate(
+    this.collectionId, {
+    this.added = const {},
+    this.removed = const {},
+    this.fields = const {},
+  });
+
+  @override
+  final String collectionId;
+  final Set<String> added;
+  final Set<String> removed;
+  final Map<String, Object?> fields;
+
+  _CollectionUpdate merge(_CollectionUpdate other) {
+    final merged = _CollectionUpdate(
+      collectionId,
+      added: {...added, ...other.added},
+      removed: {...removed, ...other.removed},
+      fields: {...fields, ...other.fields},
+    );
+    // One write cannot both add and remove products; no caller does both.
+    if (merged.added.isNotEmpty && merged.removed.isNotEmpty) {
+      throw StateError('Both adds and removes products of $collectionId');
+    }
+    return merged;
+  }
+
+  Map<String, Object?> get changes => {
+    ...fields,
+    if (added.isNotEmpty) 'productIds': FieldValue.arrayUnion(added.toList()),
+    if (removed.isNotEmpty)
+      'productIds': FieldValue.arrayRemove(removed.toList()),
+    if (added.isNotEmpty || removed.isNotEmpty)
+      Collection.revisionField: FieldValue.increment(1),
+  };
+}
 
 @LazySingleton(as: IBulkItemsRepository)
 class BulkItemsRepository implements IBulkItemsRepository {
@@ -66,8 +124,21 @@ class BulkItemsRepository implements IBulkItemsRepository {
   }) async {
     Future<void> commit(List<_Write> writes) {
       final batch = _firestore.batch();
+      final updates = <String, _CollectionUpdate>{};
       for (final write in writes) {
-        write.apply(batch);
+        switch (write) {
+          case _ProductWrite(:final apply):
+            apply(batch);
+          case _CollectionUpdate(:final collectionId):
+            updates.update(
+              collectionId,
+              (update) => update.merge(write),
+              ifAbsent: () => write,
+            );
+        }
+      }
+      for (final update in updates.values) {
+        batch.update(_collections.doc(update.collectionId), update.changes);
       }
       return batch.commit();
     }
@@ -93,20 +164,11 @@ class BulkItemsRepository implements IBulkItemsRepository {
     }
   }
 
-  _Write _update(String collectionId, Map<String, Object?> changes) => (
-    collectionId: collectionId,
-    apply: (batch) => batch.update(_collections.doc(collectionId), changes),
-  );
+  static _Write _union(String collectionId, Iterable<String> ids) =>
+      _CollectionUpdate(collectionId, added: ids.toSet());
 
-  _Write _union(String collectionId, Iterable<String> ids) => _update(
-    collectionId,
-    {'productIds': FieldValue.arrayUnion(ids.toList())},
-  );
-
-  _Write _remove(String collectionId, Iterable<String> ids) => _update(
-    collectionId,
-    {'productIds': FieldValue.arrayRemove(ids.toList())},
-  );
+  static _Write _remove(String collectionId, Iterable<String> ids) =>
+      _CollectionUpdate(collectionId, removed: ids.toSet());
 
   /// The collections that still exist; an update of a deleted one would fail
   /// its whole batch.
@@ -225,17 +287,17 @@ class BulkItemsRepository implements IBulkItemsRepository {
               if (value.any(part.contains))
                 _remove(key, value.intersection(part)),
             for (final id in part)
-              (
-                collectionId: null,
-                apply: (batch) => batch.delete(products.doc(id)),
-              ),
+              _ProductWrite((batch) => batch.delete(products.doc(id))),
           ],
         if (textItems.isNotEmpty)
           [
-            _update(listId!, {
-              for (final id in textItems.keys)
-                'textItems.$id': FieldValue.delete(),
-            }),
+            _CollectionUpdate(
+              listId!,
+              fields: {
+                for (final id in textItems.keys)
+                  'textItems.$id': FieldValue.delete(),
+              },
+            ),
           ],
       ],
       onRejected,
@@ -250,9 +312,8 @@ class BulkItemsRepository implements IBulkItemsRepository {
           for (final part in parts)
             [
               for (final id in part)
-                (
-                  collectionId: null,
-                  apply: (batch) => batch.set(products.doc(id), stored[id]!),
+                _ProductWrite(
+                  (batch) => batch.set(products.doc(id), stored[id]!),
                 ),
               for (final MapEntry(:key, :value) in memberships.entries)
                 if (existing.contains(key) && value.any(part.contains))
@@ -260,10 +321,13 @@ class BulkItemsRepository implements IBulkItemsRepository {
             ],
           if (textItems.isNotEmpty && existing.contains(listId))
             [
-              _update(listId!, {
-                for (final MapEntry(:key, :value) in textItems.entries)
-                  'textItems.$key': value,
-              }),
+              _CollectionUpdate(
+                listId!,
+                fields: {
+                  for (final MapEntry(:key, :value) in textItems.entries)
+                    'textItems.$key': value,
+                },
+              ),
             ],
         ],
         onRejected,
