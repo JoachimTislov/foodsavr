@@ -38,8 +38,28 @@ class CreateCollectionButton extends StatelessWidget {
           ? 'collection.create_shopping_list'.tr()
           : 'collection.create_inventory'.tr(),
     );
-    return tonal
-        ? FilledButton.tonalIcon(onPressed: create, icon: icon, label: label)
-        : FilledButton.icon(onPressed: create, icon: icon, label: label);
+    return ValueListenableBuilder<bool>(
+      valueListenable: createFlow.guard.busy,
+      builder: (context, busy, _) {
+        final onPressed = busy ? null : create;
+        final shownIcon = busy
+            ? const SizedBox.square(
+                dimension: 18, // Material button icon size.
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : icon;
+        return tonal
+            ? FilledButton.tonalIcon(
+                onPressed: onPressed,
+                icon: shownIcon,
+                label: label,
+              )
+            : FilledButton.icon(
+                onPressed: onPressed,
+                icon: shownIcon,
+                label: label,
+              );
+      },
+    );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -177,6 +178,34 @@ void main() {
       () => collectionService.addProductToCollection('inv', current.id),
     ).called(1);
     expect(addButton, findsNothing);
+  });
+
+  testWidgets('repeated taps before a slow save completes add one product', (
+    tester,
+  ) async {
+    final assignment = Completer<void>();
+    when(
+      () => collectionService.addProductToCollection(any(), any()),
+    ).thenAnswer((_) => assignment.future);
+    await openForm(tester, prefill: scanned, collectionId: 'inv');
+    await tester.enterText(find.byType(TextFormField).first, 'Oat drink');
+
+    // Taps that land before the busy state rebuilds the button.
+    final save = tester.widget<FilledButton>(addButton).onPressed!;
+    save();
+    save();
+    save();
+    await tester.pump();
+    assignment.complete();
+    await settle(tester);
+
+    expect(
+      repository.added.where((p) => p.registryType == 'current'),
+      hasLength(1),
+    );
+    verify(
+      () => collectionService.addProductToCollection('inv', any()),
+    ).called(1);
   });
 
   testWidgets('a retry after a failed assignment creates no second product', (

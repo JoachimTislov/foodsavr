@@ -7,13 +7,14 @@ import '../models/collection_model.dart';
 import '../routes/collection_navigation.dart';
 import '../services/collection_service.dart';
 import 'collection_types.dart';
+import 'in_flight_guard.dart';
 import 'user_error.dart';
 
 /// Creates a collection under a unique default name and opens it with its
 /// title ready to be renamed.
 @lazySingleton
 class CollectionCreateFlow {
-  const CollectionCreateFlow(
+  CollectionCreateFlow(
     this._authService,
     this._collectionService,
     this._errors,
@@ -23,7 +24,11 @@ class CollectionCreateFlow {
   final CollectionService _collectionService;
   final UserErrors _errors;
 
-  /// Returns the created collection, or null when it could not be created. See
+  /// Shared by every create entry point, so one create runs at a time.
+  final InFlightGuard guard = InFlightGuard();
+
+  /// Returns the created collection, or null when it could not be created or
+  /// another create is still running. See
   /// [CollectionNavigation.open] for when it completes.
   Future<Collection?> run(BuildContext context, CollectionType type) async {
     final userId = _authService.getUserId();
@@ -31,12 +36,14 @@ class CollectionCreateFlow {
     final baseName = type == CollectionType.shoppingList
         ? 'collection.defaultShoppingListName'.tr()
         : 'collection.defaultInventoryName'.tr();
-    final Collection created;
+    final Collection? created;
     try {
-      created = await _collectionService.createWithDefaultName(
-        userId,
-        type,
-        baseName: baseName,
+      created = await guard.run(
+        () => _collectionService.createWithDefaultName(
+          userId,
+          type,
+          baseName: baseName,
+        ),
       );
     } catch (e, stack) {
       if (context.mounted) {
@@ -50,7 +57,7 @@ class CollectionCreateFlow {
       }
       return null;
     }
-    if (!context.mounted) return created;
+    if (created == null || !context.mounted) return created;
     await CollectionNavigation.open(context, created, startEditingTitle: true);
     return created;
   }

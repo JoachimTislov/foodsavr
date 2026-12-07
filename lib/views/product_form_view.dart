@@ -19,6 +19,7 @@ import '../constants/product_categories.dart';
 import '../widgets/common/adaptive_sheet.dart';
 import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../utils/expiry_date_picker.dart';
+import '../utils/in_flight_guard.dart';
 import '../utils/user_error.dart';
 
 class ProductFormView extends StatelessWidget {
@@ -123,6 +124,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   List<ExpiryEntry> _expiries = [];
 
   bool _isSaving = false;
+  final _saveGuard = InFlightGuard();
   bool _browsingEssentials = false;
   Product? _selectedEssential;
   String? _barcode;
@@ -171,6 +173,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   void dispose() {
     _nameController.dispose();
     _descriptionController.dispose();
+    _saveGuard.dispose();
     super.dispose();
   }
 
@@ -300,7 +303,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save() => _saveGuard.run(() async {
     final userId = _userId;
     if (!_formKey.currentState!.validate() || userId == null) return;
 
@@ -366,7 +369,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         setState(() => _isSaving = false);
       }
     }
-  }
+  });
 
   @override
   Widget build(BuildContext context) {

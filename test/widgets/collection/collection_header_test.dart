@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../helpers/test_translation_loader.dart';
 
 import 'package:foodsavr/utils/collection_create_flow.dart';
+import 'package:foodsavr/utils/in_flight_guard.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -217,4 +218,7 @@ void main() {
 
 class _ProductAdd extends Mock implements ProductAddHelper {}
 
-class _CreateFlow extends Mock implements CollectionCreateFlow {}
+class _CreateFlow extends Mock implements CollectionCreateFlow {
+  @override
+  final InFlightGuard guard = InFlightGuard();
+}
