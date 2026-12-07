@@ -1,3 +1,7 @@
+## 2026-12-07
+
+- Fixed a web error that could occur when closing the terms or privacy notice while the dashboard was opening.
+
 ## 2026-12-05
 
 - Start registering food from the welcome card. Scan identical packages in quick succession and keep their different expiry dates.

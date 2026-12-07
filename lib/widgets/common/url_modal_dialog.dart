@@ -105,16 +105,19 @@ class UrlModalDialog extends StatelessWidget {
   /// Pops the current modal when opened from within the app, or falls back to
   /// [fallbackRoute] when opened directly by URL.
   static void dismiss(BuildContext context, {String fallbackRoute = '/'}) {
+    final navigator = Navigator.of(context);
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      if (router.canPop()) {
-        router.pop();
+      if (navigator.canPop()) {
+        // Pop from the navigator that owns this dialog. During a route
+        // transition, GoRouter's new shell branch might not be mounted yet.
+        navigator.pop();
       } else {
         router.go(fallbackRoute);
       }
       return;
     }
-    Navigator.of(context).maybePop();
+    navigator.maybePop();
   }
 
   /// Switches between URL-backed modals without stacking duplicates over the
