@@ -295,8 +295,12 @@ void checkLegalManifests() {
   final code = File('$repo/$legalDocumentsAnchor').readAsStringSync();
   for (final MapEntry(key: className, value: props) in shapes.entries) {
     final start = code.indexOf('class $className {');
+    if (start < 0) {
+      fail('class $className not found in $legalDocumentsAnchor');
+      continue;
+    }
     final end = code.indexOf('\n}', start);
-    if (start < 0 || end < 0) {
+    if (end < 0) {
       fail('class $className not found in $legalDocumentsAnchor');
       continue;
     }

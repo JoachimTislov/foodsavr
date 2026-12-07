@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (explicit owner intent, 2026-11-22: plans and entitlements interview; the owner confirmed the decision summary). Tracked by Epic #381. Amended November 22, 2026 with the owner's answers to the open questions (follow-up on PR #380); amended November 28, 2026 (#532, commit `7545f8cb`) adopting `dev.joachim.tislov@gmail.com` as the published developer contact mailbox. Built: manifest-driven per-environment document loading (`assets/legal/legal_<environment>.json`, `lib/constants/legal_docs.dart`, #390). Spec-ahead: subscription terms (#393), per-user acceptance records, age declarations, guardian consent, and the environment landing page (#371).
+Accepted (explicit owner intent, 2026-11-22: plans and entitlements interview; the owner confirmed the decision summary). Tracked by Epic #381. Amended November 22, 2026 with the owner's answers to the open questions (follow-up on PR #380). Spec-ahead: today the app bundles one English privacy notice and one terms of service for every environment (`assets/legal/`, `lib/constants/legal_docs.dart`).
 
 ## Context
 
@@ -32,7 +32,7 @@ The manifest and acceptance shapes are [schemas/legal-documents.schema.json](../
 
 - The operator is the owner as a private person, under Norwegian law and the GDPR.
 - Documents exist in Norwegian Bokmål (`nb`) and English (`en`).
-- The published contact address (operator and data requests) is a dedicated FoodSavr developer mailbox, not the owner's personal inbox. Amended 2026-11-28 (#532, commit `7545f8cb`): the owner finalized `dev.joachim.tislov@gmail.com` for all environments, replacing the earlier `legal-contact@placeholder.invalid` placeholder (manifests may still migrate to a custom domain mailbox before paid launch).
+- The published contact address (operator and data requests) is a new dedicated FoodSavr mailbox, not the owner's personal email. Until the owner provides it, manifests carry the placeholder `legal-contact@placeholder.invalid`.
 
 ### Age
 
@@ -58,7 +58,7 @@ Production Remote Config keeps paid modules off until the sign-off is recorded (
 Not decided by the owner; implementation tickets must not assume an answer.
 
 1. Whether anyone besides the owner reviews the gate checklist (the owner accepted the checklist items but named no other reviewer).
-2. Proposed, not yet accepted, as additional gate items: whether to migrate `operator.contactEmail` from `dev.joachim.tislov@gmail.com` to a custom domain mailbox before paid launch; the unverified research items on web sales (VAT before and after MVA registration, Play's rule against steering Android users to web prices) are re-checked.
+2. Proposed, not yet accepted, as additional gate items: the production contact placeholder is replaced by the dedicated mailbox; the unverified research items on web sales (VAT before and after MVA registration, Play's rule against steering Android users to web prices) are re-checked.
 
 ## Consequences
 
