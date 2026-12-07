@@ -39,7 +39,8 @@ class ReceiptScanView extends StatefulWidget {
   });
 
   /// Opens the receipt scanner above the whole app, keeping the caller's
-  /// feature modules; returns true when products were added.
+  /// feature modules; returns true when products were added. Returns false
+  /// without opening it while receipt scanning is off or hidden.
   static Future<bool?> show(
     BuildContext context, {
     required String userId,
@@ -48,6 +49,9 @@ class ReceiptScanView extends StatefulWidget {
     ReceiptPhotoReader? photoReader,
   }) {
     final scope = context.getInheritedWidgetOfExactType<FeatureModuleScope>();
+    if (scope?.modules.isEnabled(FeatureModuleIds.receiptScan) == false) {
+      return Future.value(false);
+    }
     return Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,

@@ -24,6 +24,7 @@ import '../services/barcode_lookup_queue.dart';
 import '../services/feature_module_registry.dart';
 import '../services/feature_module_resolver.dart';
 import '../services/sync_status.dart';
+import '../widgets/common/feature_module_resolver_scope.dart';
 import '../widgets/common/pending_sync_banner.dart';
 import '../constants/public_routes.dart';
 import '../controllers/list_query.dart';
@@ -31,7 +32,6 @@ import '../views/changelog_view.dart';
 import '../views/legal_document_view.dart';
 import '../models/product_model.dart';
 import '../widgets/common/url_modal_dialog.dart';
-import '../widgets/dashboard/dashboard_entry_points.dart';
 import 'page_trail.dart';
 import '../features/third_party_integration/oauth_controller.dart';
 
@@ -205,15 +205,12 @@ class MainNavigationRoute extends StatefulShellRouteData {
         lookupQueue: getIt<BarcodeLookupQueue>(),
       ),
     );
-    if (!getIt.isRegistered<FeatureModuleResolver>()) return shell;
-    final resolver = getIt<FeatureModuleResolver>();
-    // A remote kill switch or a hidden module rebuilds the entry points.
-    return ListenableBuilder(
-      listenable: resolver,
-      builder: (context, child) =>
-          FeatureModuleScope(modules: resolver.modules, child: child!),
-      child: shell,
-    );
+    return getIt.isRegistered<FeatureModuleResolver>()
+        ? FeatureModuleResolverScope(
+            resolver: getIt<FeatureModuleResolver>(),
+            child: shell,
+          )
+        : shell;
   }
 }
 

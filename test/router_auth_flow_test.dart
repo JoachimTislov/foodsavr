@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,10 @@ import 'package:foodsavr/models/product_model.dart'; // Added Product model impo
 import 'package:foodsavr/routes/go_router.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/web_access.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:foodsavr/views/auth_view.dart';
 import 'package:foodsavr/views/delete_account_view.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
@@ -46,11 +51,14 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'helpers/fake_receipt_repository.dart';
+import 'helpers/feature_modules.dart';
 import 'helpers/fake_waste_insight_generator.dart';
 import 'helpers/in_memory_preferences_repository.dart';
 import 'support/app_flows.dart';
 
 class _MockSecureStorage extends Mock implements SecureStorage {}
+
+class _MockRemoteConfig extends Mock implements FirebaseRemoteConfig {}
 
 class _MockShelfLifeService extends Mock implements ShelfLifeService {}
 
@@ -484,6 +492,79 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }
+
+    testWidgets('a remote kill switch redirects away from the open scanner', (
+      tester,
+    ) async {
+      registerFallbackValue(
+        RemoteConfigSettings(
+          fetchTimeout: Duration.zero,
+          minimumFetchInterval: Duration.zero,
+        ),
+      );
+      final catalog = bundledCatalog();
+      final defaults = catalog.remoteConfigDefaults(production: false);
+      final server = {...defaults};
+      final updates = StreamController<RemoteConfigUpdate>.broadcast();
+      addTearDown(updates.close);
+      final remoteConfig = _MockRemoteConfig();
+      when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(
+        () => remoteConfig.setConfigSettings(any()),
+      ).thenAnswer((_) async {});
+      when(remoteConfig.fetchAndActivate).thenAnswer((_) async => true);
+      when(remoteConfig.activate).thenAnswer((_) async => true);
+      when(() => remoteConfig.getBool(any())).thenAnswer(
+        (invocation) =>
+            server[invocation.positionalArguments.single as String]!,
+      );
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenAnswer((_) => updates.stream);
+      final remote = FeatureModuleRemoteConfig(
+        remoteConfig,
+        defaults,
+        Logger(level: Level.off),
+      );
+      final resolver = FeatureModuleResolver(
+        catalog,
+        remote,
+        getIt<PreferencesController>(),
+      );
+      // Disposed after the router in tearDown, which still listens to it.
+      getIt.registerSingleton<FeatureModuleResolver>(
+        resolver,
+        dispose: (resolver) {
+          resolver.dispose();
+          remote.dispose();
+        },
+      );
+      await remote.start();
+      router.dispose();
+      router = createAppRouter(
+        authService,
+        userController,
+        featureModules: resolver,
+      );
+      authService.signInForTest('uid-123');
+      await pumpRouterApp(tester);
+      unawaited(router.push<Object>('/barcode-scan'));
+      // The scanner's camera spinner never settles, so frames are pumped.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(BarcodeScanView), findsOneWidget);
+
+      server['module_barcode_scan'] = false;
+      updates.add(RemoteConfigUpdate({'module_barcode_scan'}));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
+      expect(resolver.isEnabled(FeatureModuleIds.barcodeScan), isFalse);
+      expect(find.byType(BarcodeScanView), findsNothing);
+      expect(location(), '/dashboard');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     testWidgets('signing out of a protected page shows the landing page', (
       tester,

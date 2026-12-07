@@ -13,6 +13,8 @@ import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/purchase_history_service.dart';
@@ -28,6 +30,7 @@ import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/feature_modules.dart';
 import '../helpers/test_translation_loader.dart';
 import '../support/fake_product_repository.dart';
 import '../support/app_flows.dart';
@@ -171,6 +174,7 @@ void main() {
   Future<void> pumpList(
     WidgetTester tester, {
     FeatureModuleRegistry? modules,
+    FeatureModuleResolver? resolver,
   }) async {
     const list = CollectionDetailView(collection: shoppingList);
     tester.view.physicalSize = const Size(800, 1000);
@@ -188,9 +192,17 @@ void main() {
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
             locale: context.locale,
-            home: modules == null
-                ? list
-                : FeatureModuleScope(modules: modules, child: list),
+            home: switch ((modules, resolver)) {
+              (final modules?, _) => FeatureModuleScope(
+                modules: modules,
+                child: list,
+              ),
+              (_, final resolver?) => FeatureModuleResolverScope(
+                resolver: resolver,
+                child: list,
+              ),
+              _ => list,
+            },
           ),
         ),
       ),
@@ -233,6 +245,21 @@ void main() {
       expect(find.text('Quick import'), findsOneWidget);
     });
   }
+
+  testWidgets('hiding receipt scanning removes the receipt scan button', (
+    tester,
+  ) async {
+    final resolver = liveResolver();
+    await pumpList(tester, resolver: resolver);
+    final scan = find.widgetWithText(FilledButton, 'Scan receipt');
+    expect(scan, findsOneWidget);
+
+    await resolver.setHidden(FeatureModuleIds.receiptScan, true);
+    await tester.pumpAndSettle();
+
+    expect(scan, findsNothing);
+    expect(find.text('Quick import'), findsOneWidget);
+  });
 
   testWidgets('an empty list without history renders the compact form', (
     tester,
