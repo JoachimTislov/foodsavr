@@ -87,7 +87,8 @@ class PendingItemsView extends WatchingWidget {
         content: Text(
           result.saved.isEmpty
               ? 'pendingItems.discarded'.tr()
-              : 'receipt.added'.tr(
+              : 'pendingItems.added'.plural(
+                  result.saved.length,
                   namedArgs: {'count': '${result.saved.length}'},
                 ),
         ),
