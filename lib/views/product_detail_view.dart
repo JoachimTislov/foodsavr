@@ -11,6 +11,7 @@ import '../models/product_model.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/expiry/add_expiry_sheet.dart';
 import '../widgets/product/product_details_card.dart';
+import '../widgets/product/product_status_style.dart';
 import '../widgets/product/stock_actions.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
