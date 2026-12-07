@@ -245,6 +245,10 @@ class OAuthService implements IOAuthService {
   String? get signedInAccount => _credentials.account;
 
   @override
+  Object? get signedInSession =>
+      (_credentials.account, _credentials.accountGeneration);
+
+  @override
   Future<void> disconnect(Provider provider, {String? account}) =>
       _credentials.revoke(provider, account: account);
 

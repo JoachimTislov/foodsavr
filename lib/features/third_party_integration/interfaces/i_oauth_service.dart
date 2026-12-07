@@ -13,6 +13,11 @@ abstract class IOAuthService {
   /// The account a disconnect confirmation must bind to, or null.
   String? get signedInAccount;
 
+  /// Equal for two reads only while the same account stays signed in
+  /// without a session change in between, a switch away and back included.
+  /// Null when the implementation does not track sessions.
+  Object? get signedInSession;
+
   /// Revokes the grant at the store when possible and clears its tokens.
   ///
   /// [account] is the one that opened the confirmation. When it is no longer

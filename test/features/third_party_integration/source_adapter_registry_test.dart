@@ -14,6 +14,7 @@ import 'package:foodsavr/features/third_party_integration/models/connection_mode
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
+import 'package:foodsavr/features/third_party_integration/services/oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
 import 'package:foodsavr/features/third_party_integration/widgets/connections_list.dart';
@@ -35,9 +36,14 @@ class _MockAuthService extends Mock implements IAuthService {}
 
 /// A source no production file knows about, and no `Provider` value.
 class _FakeMarket implements SourceAdapter {
-  _FakeMarket({this.listing, this.id = 'fake-market'});
+  _FakeMarket({this.listing, this.reading, this.id = 'fake-market'});
 
-  final Future<TransactionPage> Function()? listing;
+  /// Answers each listing; receives its `since`.
+  final Future<TransactionPage> Function(String? since)? listing;
+
+  /// Answers [connection] instead of the connect count.
+  final Future<Connection?> Function()? reading;
+  final sinces = <String?>[];
   var connects = 0;
   var cancels = 0;
   final disconnects = <String?>[];
@@ -58,6 +64,7 @@ class _FakeMarket implements SourceAdapter {
 
   @override
   Future<Connection?> connection() async =>
+      await reading?.call() ??
       Connection(sourceId: id, connected: connects > disconnects.length);
 
   @override
@@ -70,24 +77,26 @@ class _FakeMarket implements SourceAdapter {
   Future<void> disconnect({String? account}) async => disconnects.add(account);
 
   @override
-  Future<TransactionPage> listTransactions({String? since}) =>
-      listing?.call() ??
-      Future.value(
-        const TransactionPage([
-          RawTransaction(
-            externalId: 'receipt-1',
-            chain: 'Fake Market',
-            lines: [
-              RawTransactionLine(
-                externalId: 'apple',
-                name: 'Apple',
-                quantity: 3,
-                barcode: '123',
-              ),
-            ],
-          ),
-        ]),
-      );
+  Future<TransactionPage> listTransactions({String? since}) {
+    sinces.add(since);
+    return listing?.call(since) ??
+        Future.value(
+          const TransactionPage([
+            RawTransaction(
+              externalId: 'receipt-1',
+              chain: 'Fake Market',
+              lines: [
+                RawTransactionLine(
+                  externalId: 'apple',
+                  name: 'Apple',
+                  quantity: 3,
+                  barcode: '123',
+                ),
+              ],
+            ),
+          ]),
+        );
+  }
 }
 
 /// One Rema receipt with one purchased row.
@@ -288,10 +297,87 @@ void main() {
   });
 
   group('the import', () {
+    TransactionPage page(List<String> receipts, {String? cursor}) =>
+        TransactionPage([
+          for (final receipt in receipts)
+            RawTransaction(
+              externalId: receipt,
+              chain: 'Fake Market',
+              lines: [RawTransactionLine(externalId: receipt, name: receipt)],
+            ),
+        ], cursor: cursor);
+
+    test('follows the cursors and imports each transaction once', () async {
+      final paged = _FakeMarket(
+        listing: (since) async => switch (since) {
+          null => page(['r1', 'r2'], cursor: 'c1'),
+          'c1' => page(['r2', 'r3'], cursor: 'c2'),
+          _ => page([], cursor: 'c2'),
+        },
+      );
+
+      final products = await importService(
+        SourceAdapterRegistry([paged]),
+      ).getProducts();
+
+      expect([for (final p in products) p.id], ['r1', 'r2', 'r3']);
+      expect(paged.sinces, [null, 'c1', 'c2']);
+    });
+
+    test('stops at a cursor it has followed already', () async {
+      final repeating = _FakeMarket(
+        listing: (_) async => page(['r1'], cursor: 'same'),
+      );
+
+      final products = await importService(
+        SourceAdapterRegistry([repeating]),
+      ).getProducts();
+
+      expect([for (final p in products) p.id], ['r1']);
+      expect(repeating.sinces, [null, 'same']);
+    });
+
+    test(
+      'discards the import when the account switches between pages',
+      () async {
+        final paged = _FakeMarket(
+          listing: (since) async {
+            if (since == null) return page(['r1'], cursor: 'c1');
+            await accounts.use(FakeAccounts.user('b'));
+            return page(['r2'], cursor: 'c2');
+          },
+        );
+
+        final products = await importService(
+          SourceAdapterRegistry([paged]),
+        ).getProducts();
+
+        expect(products, isEmpty);
+        expect(paged.sinces, [null, 'c1']);
+      },
+    );
+
+    test('discards the import when the same account re-signs in between '
+        'pages', () async {
+      final paged = _FakeMarket(
+        listing: (since) async {
+          if (since == null) return page(['r1'], cursor: 'c1');
+          await accounts.use(null);
+          await accounts.use(FakeAccounts.user('a'));
+          return page(['r2']);
+        },
+      );
+
+      expect(
+        await importService(SourceAdapterRegistry([paged])).getProducts(),
+        isEmpty,
+      );
+    });
+
     test('skips a source the user has not connected', () async {
       final notConnected = _FakeMarket(
         id: 'offline',
-        listing: () async =>
+        listing: (_) async =>
             throw const SourceException(SourceErrorKind.notConnected),
       );
 
@@ -309,7 +395,7 @@ void main() {
         lines: [RawTransactionLine(externalId: 'apple', name: 'Apple')],
       );
       final twice = _FakeMarket(
-        listing: () async => const TransactionPage([receipt, receipt]),
+        listing: (_) async => const TransactionPage([receipt, receipt]),
       );
 
       final products = await importService(
@@ -321,7 +407,7 @@ void main() {
 
     test('reports any other source error', () async {
       final rejected = _FakeMarket(
-        listing: () async =>
+        listing: (_) async =>
             throw const SourceException(SourceErrorKind.unauthorized),
       );
 
@@ -364,7 +450,7 @@ void main() {
         var secondSourceCalled = false;
         final first = _FakeMarket(
           id: 'first',
-          listing: () async {
+          listing: (_) async {
             await accounts.use(FakeAccounts.user('b'));
             return const TransactionPage([
               RawTransaction(
@@ -377,7 +463,7 @@ void main() {
         );
         final second = _FakeMarket(
           id: 'second',
-          listing: () async {
+          listing: (_) async {
             secondSourceCalled = true;
             return const TransactionPage([
               RawTransaction(
@@ -419,7 +505,7 @@ void main() {
       var secondSourceCalled = false;
       final first = _FakeMarket(
         id: 'first',
-        listing: () async {
+        listing: (_) async {
           await accounts.use(null);
           await accounts.use(FakeAccounts.user('a'));
           return const TransactionPage([
@@ -433,7 +519,7 @@ void main() {
       );
       final second = _FakeMarket(
         id: 'second',
-        listing: () async {
+        listing: (_) async {
           secondSourceCalled = true;
           return const TransactionPage([
             RawTransaction(
@@ -459,6 +545,45 @@ void main() {
   });
 
   group('the registry', () {
+    test('reads the list again after a switch away and back', () async {
+      String? uid() => accounts.auth.currentUser?.uid;
+      var reads = 0;
+      final controller = OAuthController(
+        OAuthService(logger, storage, credentials: credentials),
+        logger,
+        sources: SourceAdapterRegistry([
+          _FakeMarket(
+            id: 'first',
+            reading: () async => Connection(sourceId: 'first', idToken: uid()),
+          ),
+          _FakeMarket(
+            id: 'second',
+            reading: () async {
+              if (reads++ == 0) {
+                // A -> B -> A between the two adapter reads.
+                await accounts.use(FakeAccounts.user('b'));
+                final connection = Connection(
+                  sourceId: 'second',
+                  idToken: uid(),
+                );
+                await accounts.use(FakeAccounts.user('a'));
+                return connection;
+              }
+              return Connection(sourceId: 'second', idToken: uid());
+            },
+          ),
+        ]),
+      );
+
+      await controller.loadConnections();
+
+      expect(reads, 2);
+      expect(controller.connections.map((c) => (c.sourceId, c.idToken)), [
+        ('first', 'a'),
+        ('second', 'a'),
+      ]);
+    });
+
     test('rejects two OAuth adapters for one store', () {
       expect(
         () => SourceAdapterRegistry([
