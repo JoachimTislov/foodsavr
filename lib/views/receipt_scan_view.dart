@@ -135,7 +135,15 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _tearDownCamera();
-        Navigator.of(context).pop(false);
+        final route = ModalRoute.of(context);
+        final navigator = Navigator.of(context);
+        if (route == null) {
+          navigator.pop(false);
+          return;
+        }
+        if (!route.isActive) return;
+        navigator.popUntil((candidate) => candidate == route);
+        if (route.isCurrent) navigator.pop(false);
       });
     }
   }

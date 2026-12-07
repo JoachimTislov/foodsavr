@@ -161,8 +161,10 @@ void main() async {
 
   // Start syncing the signed-in user's preferences from app start.
   getIt<PreferencesController>();
-  // Fetch the module kill switches and follow their real-time updates.
-  unawaited(getIt<FeatureModuleRemoteConfig>().start());
+  // Apply cached module kill switches before first render, then refresh live.
+  final moduleRemoteConfig = getIt<FeatureModuleRemoteConfig>();
+  await moduleRemoteConfig.loadCached();
+  unawaited(moduleRemoteConfig.start());
   // Look up barcodes that were scanned while offline once a connection returns.
   getIt<OfflineSync>().start();
 
