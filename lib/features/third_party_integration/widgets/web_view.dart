@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 /// Runs the sign-in flow of the source adapter [sourceId]. An unknown id
-/// fails the connection and closes the page.
+/// fails the connection and closes the page. A source that does not use the
+/// shared WebView connects without it, behind a progress indicator.
 class WebView extends StatefulWidget {
   final String sourceId;
   final OAuthController controller;
@@ -22,6 +23,14 @@ class _WebViewState extends State<WebView> {
   @override
   void initState() {
     super.initState();
+    // Connecting notifies the connection list below this page, so it waits
+    // until this frame is built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _connect();
+    });
+  }
+
+  void _connect() {
     _controller.connect(widget.sourceId).whenComplete(() {
       if (!mounted) return;
       if (_controller.connectionFailed) {
@@ -45,14 +54,17 @@ class _WebViewState extends State<WebView> {
 
   @override
   Widget build(BuildContext context) {
-    final name = _controller.sources.byId(widget.sourceId)?.displayName;
+    final source = _controller.sources.byId(widget.sourceId);
+    final name = source?.displayName;
     return Scaffold(
       appBar: AppBar(
         title: Text(
           ['settings.integrations.actions.connecting'.tr(), ?name].join(' '),
         ),
       ),
-      body: WebViewWidget(controller: _controller.webview),
+      body: source?.usesWebView ?? false
+          ? WebViewWidget(controller: _controller.webview)
+          : const Center(child: CircularProgressIndicator()),
     );
   }
 }

@@ -44,6 +44,9 @@ class _FakeMarket implements SourceAdapter {
       Connection(sourceId: id, connected: true);
 
   @override
+  bool get usesWebView => false;
+
+  @override
   Future<void> connect() async {}
 
   @override
