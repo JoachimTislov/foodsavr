@@ -9,13 +9,16 @@ import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/receipt_record.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/views/receipt_list_view.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/widgets/receipt/receipt_list_tile.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/feature_modules.dart';
 import '../helpers/test_translation_loader.dart';
 
 class _Auth extends Mock implements IAuthService {}
@@ -67,6 +70,7 @@ void main() {
     WidgetTester tester,
     List<ReceiptRecord> records, {
     FeatureModuleRegistry? modules,
+    FeatureModuleResolver? resolver,
   }) async {
     getIt.registerSingleton<IReceiptRepository>(_Receipts(records));
     await tester.pumpWidget(
@@ -80,12 +84,17 @@ void main() {
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
-            home: modules == null
-                ? const ReceiptListView()
-                : FeatureModuleScope(
-                    modules: modules,
-                    child: const ReceiptListView(),
-                  ),
+            home: switch ((modules, resolver)) {
+              (final modules?, _) => FeatureModuleScope(
+                modules: modules,
+                child: const ReceiptListView(),
+              ),
+              (_, final resolver?) => FeatureModuleResolverScope(
+                resolver: resolver,
+                child: const ReceiptListView(),
+              ),
+              _ => const ReceiptListView(),
+            },
           ),
         ),
       ),
@@ -123,6 +132,20 @@ void main() {
         remoteEnabled: (key) => key != 'module_receipt_scan',
       ),
     );
+
+    expect(find.text('No receipts yet'), findsOneWidget);
+    expect(find.text('Scan Receipt'), findsNothing);
+  });
+
+  testWidgets('hiding receipt scanning removes the scan action at once', (
+    tester,
+  ) async {
+    final resolver = liveResolver();
+    await pump(tester, const [], resolver: resolver);
+    expect(find.text('Scan Receipt'), findsOneWidget);
+
+    await resolver.setHidden(FeatureModuleIds.receiptScan, true);
+    await tester.pumpAndSettle();
 
     expect(find.text('No receipts yet'), findsOneWidget);
     expect(find.text('Scan Receipt'), findsNothing);

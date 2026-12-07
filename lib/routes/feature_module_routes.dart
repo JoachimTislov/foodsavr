@@ -1,0 +1,29 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+
+import '../services/feature_module_registry.dart';
+import '../services/feature_module_resolver.dart';
+
+/// The feature module each module-gated route belongs to.
+const featureModuleRoutes = {'/barcode-scan': FeatureModuleIds.barcodeScan};
+
+/// Closes an open page whose feature module went off, as by a Remote Config
+/// kill switch. The router refreshes when [modules] changes, but a refresh
+/// keeps a page pushed over an unchanged location, so the router goes back to
+/// that location instead; a route that is itself the location redirects away.
+void bindFeatureModuleRoutes(GoRouter router, FeatureModuleResolver modules) {
+  void apply() {
+    // A router that is no longer mounted has no navigator to close pages in.
+    if (router.routerDelegate.navigatorKey.currentContext == null) return;
+    final module = featureModuleRoutes[router.state.uri.path];
+    if (module == null || modules.isEnabled(module)) return;
+    // Going, unlike popping, supersedes a refresh that is still resolving.
+    router.go(router.routerDelegate.currentConfiguration.uri.toString());
+  }
+
+  // Module changes reach the route information provider through the router's
+  // refreshListenable; listening there lets GoRouter.dispose() remove it.
+  // Deferred, so a route is never changed while the router applies one.
+  router.routeInformationProvider.addListener(() => scheduleMicrotask(apply));
+}

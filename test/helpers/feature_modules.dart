@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
@@ -33,6 +34,19 @@ PreferencesController signedInPreferences(
     _CollectionService(),
     Logger(level: Level.off),
   );
+}
+
+/// A resolver of the bundled catalog for a signed-in user, both disposed
+/// when the test ends. Hiding a module through it updates the entry points
+/// below a `FeatureModuleResolverScope` at once.
+FeatureModuleResolver liveResolver() {
+  final preferences = signedInPreferences(InMemoryPreferencesRepository());
+  final resolver = bundledResolver(preferences);
+  addTearDown(() {
+    resolver.dispose();
+    preferences.dispose();
+  });
+  return resolver;
 }
 
 /// A resolver of the bundled catalog with the non-production defaults,

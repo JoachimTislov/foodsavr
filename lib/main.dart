@@ -21,6 +21,7 @@ import 'register_module.dart';
 import 'routes/go_router.dart';
 import 'service_locator.dart';
 import 'services/feature_module_remote_config.dart';
+import 'services/feature_module_resolver.dart';
 import 'services/offline_sync.dart';
 import 'services/web_access.dart';
 
@@ -188,6 +189,7 @@ void main() async {
           getIt<IAuthService>(),
           getIt<UserController>(),
           webAccess: webAccess,
+          featureModules: getIt<FeatureModuleResolver>(),
         ),
       ),
     ),

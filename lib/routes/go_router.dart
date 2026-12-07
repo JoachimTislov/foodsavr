@@ -6,20 +6,26 @@ import 'package:go_router/go_router.dart';
 
 import '../constants/public_routes.dart';
 import '../interfaces/i_auth_service.dart';
+import '../services/feature_module_resolver.dart';
 import '../services/web_access.dart';
 import '../views/delete_account_view.dart';
 import '../views/not_found_view.dart';
 import '../views/web_access_view.dart';
 import '../widgets/common/url_modal_dialog.dart';
+import 'feature_module_routes.dart';
 import 'hash_route_bridge.dart';
 import 'modal_underlay.dart';
 import 'redirect.dart';
 import 'routes.dart';
 
+/// Builds the app router. Routing is re-evaluated when the auth state,
+/// [webAccess] or [featureModules] change, so a module switched off while
+/// its route is open redirects away.
 GoRouter createAppRouter(
   IAuthService authService,
   UserController authController, {
   WebAccess? webAccess,
+  FeatureModuleResolver? featureModules,
   Uri? initialUri,
 }) {
   GoRouter.optionURLReflectsImperativeAPIs = true;
@@ -32,7 +38,11 @@ GoRouter createAppRouter(
     navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'root'),
     initialLocation: initialHashRoute ?? '/',
     overridePlatformDefaultLocation: initialHashRoute != null,
-    refreshListenable: Listenable.merge([authController, webAccess]),
+    refreshListenable: Listenable.merge([
+      authController,
+      webAccess,
+      featureModules,
+    ]),
     redirect: (context, state) {
       final isSignedIn = authService.getUserId() != null;
       final justSignedOut = wasSignedIn && !isSignedIn;
@@ -79,6 +89,7 @@ GoRouter createAppRouter(
   );
 
   bindModalUnderlay(router, authController, authService);
+  if (featureModules != null) bindFeatureModuleRoutes(router, featureModules);
 
   if (kIsWeb) {
     bindHashRouteListener(router.go);
