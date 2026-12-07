@@ -76,12 +76,14 @@ class OAuthConnectionsList extends StatelessWidget {
                         // The controller runs one store operation at a time,
                         // so every store's actions wait for it.
                         busy: controller.activeSource != null,
-                        onConnect: () => context.go(
-                          Uri(
-                            path: '/settings/web-view',
-                            queryParameters: {'source': source.id},
-                          ).toString(),
-                        ),
+                        onConnect: () => source.usesWebView
+                            ? context.go(
+                                Uri(
+                                  path: '/settings/web-view',
+                                  queryParameters: {'source': source.id},
+                                ).toString(),
+                              )
+                            : controller.connect(source.id),
                         onDisconnect: () async {
                           final account = controller.signedInAccount;
                           // A stale button while signed out must not open a

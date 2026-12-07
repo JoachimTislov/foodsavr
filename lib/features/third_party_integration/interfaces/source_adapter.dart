@@ -104,6 +104,11 @@ abstract interface class SourceAdapter {
   /// offered in this build or environment.
   Future<Connection?> connection();
 
+  /// Whether [connect] runs in the shared sign-in WebView, which the
+  /// connection list opens for it. Otherwise the list calls [connect]
+  /// directly and the source shows whatever sign-in UI it needs.
+  bool get usesWebView;
+
   /// Runs the source's sign-in flow and stores its grant.
   Future<void> connect();
 
