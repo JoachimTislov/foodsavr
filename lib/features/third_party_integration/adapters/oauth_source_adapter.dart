@@ -1,13 +1,16 @@
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 
 /// A store connected through OAuth that delivers nothing yet. Subclasses
 /// add capabilities and override [listTransactions].
+///
+/// Its stored grant and OAuth configuration are keyed by [provider]; the
+/// rest of the app knows it by [id].
 class OAuthSourceAdapter implements SourceAdapter {
   OAuthSourceAdapter(this.provider, this.oauth);
 
-  @override
   final Provider provider;
   final IOAuthService oauth;
 
@@ -24,10 +27,16 @@ class OAuthSourceAdapter implements SourceAdapter {
   Set<SourceCapability> get capabilities => const {};
 
   @override
+  Future<Connection?> connection() => oauth.getConnection(provider);
+
+  @override
   Future<void> connect() async {
     await oauth.authorize(provider);
     await oauth.fetchUserProfile(provider);
   }
+
+  @override
+  void cancelConnect() => oauth.cancelAuthorization(provider);
 
   @override
   Future<void> disconnect({String? account}) =>

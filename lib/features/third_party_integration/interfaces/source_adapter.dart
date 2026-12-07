@@ -1,4 +1,4 @@
-import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
+import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 
 /// What a purchase source can deliver.
 enum SourceCapability { purchaseHistory, productCatalogue, offers }
@@ -81,13 +81,16 @@ class TransactionPage {
 /// A purchase source (store loyalty API, receipt e-mail, ...) behind one
 /// interface. The connection list and the import iterate the registered
 /// adapters (`SourceAdapterRegistry`), so a new source plugs in by
-/// registering an adapter.
+/// registering an adapter in DI:
+///
+/// ```dart
+/// @named // registers it under its class name
+/// @LazySingleton(as: SourceAdapter)
+/// class MyAdapter implements SourceAdapter { ... }
+/// ```
 abstract interface class SourceAdapter {
-  /// The credential key. Stored grants and the sign-in route are keyed by
-  /// it, so each adapter owns one value. Moving them to [id] lets a source
-  /// plug in without a new value.
-  Provider get provider;
-
+  /// Unique among the registered adapters. The connection list, the
+  /// sign-in route and the import key the source by it.
   String get id;
   String get displayName;
 
@@ -95,8 +98,15 @@ abstract interface class SourceAdapter {
   String get logoPath;
   Set<SourceCapability> get capabilities;
 
+  /// The state the connection list shows, or null when the source is not
+  /// offered in this build or environment.
+  Future<Connection?> connection();
+
   /// Runs the source's sign-in flow and stores its grant.
   Future<void> connect();
+
+  /// Stops a running [connect], which then ends without connecting.
+  void cancelConnect();
 
   /// Revokes and clears the grant. [account] is the FoodSavr account that
   /// confirmed; when it is no longer signed in nothing happens.

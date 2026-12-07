@@ -34,6 +34,8 @@ void main() {
   final revocations = <http.Request>[];
   Completer<http.Response>? revocation;
 
+  setUpAll(() => registerFallbackValue(Provider.coop));
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
@@ -222,7 +224,7 @@ REMA_REVOCATION_URL=https://store.example/revoke
   testWidgets('no available stores shows a localized fallback', (tester) async {
     await arrange();
     final service = _MockOAuthService();
-    when(service.getConnections).thenAnswer((_) async => []);
+    when(() => service.getConnection(any())).thenAnswer((_) async => null);
     controller = OAuthController(service, logger);
     await pumpList(tester);
 

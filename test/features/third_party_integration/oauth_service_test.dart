@@ -85,11 +85,11 @@ REMA_TOKEN_URL=https://store.example/token
     await runWithClient(
       () async {
         final controller = OAuthController(service, Logger());
-        final connection = controller.connect(provider);
+        final connection = controller.connect(provider.name);
         await platform.redirect();
         await connection;
         expect(controller.connectionFailed, isTrue);
-        expect(controller.activeProvider, isNull);
+        expect(controller.activeSource, isNull);
         expect(await service.expiresAt(provider), isNull);
       },
       () => MockClient((_) async => Response('{"error":"invalid_grant"}', 400)),
@@ -173,14 +173,14 @@ REMA_TOKEN_URL=https://store.example/token
 
   test('allows another authorization after cancellation', () async {
     final controller = OAuthController(service, Logger());
-    final first = controller.connect(provider);
+    final first = controller.connect(provider.name);
     final firstState =
         platform.controller.authorizationUri.queryParameters['state'];
     controller.cancelConnection();
     await first;
     expect(controller.connectionFailed, isFalse);
 
-    final second = controller.connect(provider);
+    final second = controller.connect(provider.name);
     expect(
       platform.controller.authorizationUri.queryParameters['state'],
       isNot(firstState),
@@ -189,10 +189,12 @@ REMA_TOKEN_URL=https://store.example/token
     await second;
   });
 
-  test(
-    'getConnections drops a scan that straddles a currentUser change',
-    () async {
-      final switched = FakeAccounts();
+  group('a connection read that straddles a currentUser change', () {
+    late FakeAccounts switched;
+    late OAuthService switchedService;
+
+    setUp(() async {
+      switched = FakeAccounts();
       final box = _MemoryStorage();
       const expiresAt = '2099-01-01T00:00:00.000Z';
       final values = <String, String>{
@@ -212,27 +214,40 @@ REMA_TOKEN_URL=https://store.example/token
         }
         return values[key];
       });
-      final switchedStorage = SecureStorage(box, auth: switched.auth);
-      final switchedService = OAuthService(
+      switchedService = OAuthService(
         Logger(level: Level.off),
-        switchedStorage,
+        SecureStorage(box, auth: switched.auth),
       );
       await switched.use(FakeAccounts.user('a'));
+    });
 
-      final connections = await switchedService.getConnections();
+    test('is read again for the new account', () async {
+      final connection = await switchedService.getConnection(Provider.rema);
+
+      expect(connection?.sourceId, 'rema');
+      expect(connection?.accessToken, 'b-rema');
+    });
+
+    test('does not mix two accounts in the connection list', () async {
+      final controller = OAuthController(
+        switchedService,
+        Logger(level: Level.off),
+      );
+
+      await controller.loadConnections();
 
       expect(
-        connections.map((connection) => connection.accessToken),
+        controller.connections.map((connection) => connection.accessToken),
         isNot(contains('a-coop')),
       );
       expect(
-        connections
-            .singleWhere((connection) => connection.provider == Provider.rema)
+        controller.connections
+            .singleWhere((connection) => connection.sourceId == 'rema')
             .accessToken,
         'b-rema',
       );
-    },
-  );
+    });
+  });
 }
 
 class _MemoryStorage extends Mock implements FlutterSecureStorage {}

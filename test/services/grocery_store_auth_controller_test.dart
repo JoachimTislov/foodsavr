@@ -18,6 +18,8 @@ void main() {
   late OAuthController controller;
   late _MockWebViewController webViewController;
 
+  setUpAll(() => registerFallbackValue(Provider.coop));
+
   setUp(() {
     authService = _MockGroceryStoreAuthService();
     webViewController = _MockWebViewController();
@@ -29,19 +31,19 @@ void main() {
     final exception = Exception('Provider configuration is missing.');
     when(() => authService.authorize(Provider.coop)).thenThrow(exception);
 
-    await controller.connect(Provider.coop);
+    await controller.connect('coop');
 
-    expect(controller.activeProvider, isNull);
+    expect(controller.activeSource, isNull);
     expect(controller.connectionFailed, isTrue);
     verify(() => authService.authorize(Provider.coop)).called(1);
-    verifyNever(() => authService.getConnections());
+    verifyNever(() => authService.getConnection(any()));
   });
 
   test('connect success flow updates connections', () async {
     const provider = Provider.coop;
     final connections = [
       Connection(
-        provider: provider,
+        sourceId: provider.name,
         accessToken: 'token',
         refreshToken: 'refresh',
         idToken: 'id',
@@ -53,37 +55,39 @@ void main() {
     when(
       () => authService.fetchUserProfile(provider),
     ).thenAnswer((_) async => {});
+    when(() => authService.getConnection(any())).thenAnswer((_) async => null);
     when(
-      () => authService.getConnections(),
-    ).thenAnswer((_) async => connections);
+      () => authService.getConnection(provider),
+    ).thenAnswer((_) async => connections.single);
 
-    await controller.connect(provider);
+    await controller.connect(provider.name);
 
     expect(controller.connections, connections);
     expect(controller.connectionFailed, isFalse);
-    expect(controller.activeProvider, isNull);
+    expect(controller.activeSource, isNull);
     verify(() => authService.authorize(provider)).called(1);
     verify(() => authService.fetchUserProfile(provider)).called(1);
-    verify(() => authService.getConnections()).called(1);
+    verify(() => authService.getConnection(provider)).called(1);
   });
 
   test('loadConnections updates connections list', () async {
     final connections = [
       const Connection(
-        provider: Provider.coop,
+        sourceId: 'coop',
         accessToken: 'token',
         refreshToken: 'refresh',
         idToken: 'id',
         accessTokenExpiration: null,
       ),
     ];
+    when(() => authService.getConnection(any())).thenAnswer((_) async => null);
     when(
-      () => authService.getConnections(),
-    ).thenAnswer((_) async => connections);
+      () => authService.getConnection(Provider.coop),
+    ).thenAnswer((_) async => connections.single);
 
     await controller.loadConnections();
 
     expect(controller.connections, connections);
-    verify(() => authService.getConnections()).called(1);
+    verify(() => authService.getConnection(Provider.coop)).called(1);
   });
 }

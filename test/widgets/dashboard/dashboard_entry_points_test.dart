@@ -49,6 +49,7 @@ class _OAuth extends Mock implements IOAuthService {}
 void main() {
   setUpAll(() async {
     registerFallbackValue(CollectionType.inventory);
+    registerFallbackValue(Provider.coop);
     await setUpLocalizedApp();
   });
 
@@ -67,7 +68,7 @@ void main() {
       () => collections.getCollectionsForUser('user', type: any(named: 'type')),
     ).thenAnswer((_) async => <Collection>[]);
     oauth = _OAuth();
-    when(oauth.getConnections).thenAnswer((_) async => []);
+    when(() => oauth.getConnection(any())).thenAnswer((_) async => null);
     getIt
       ..registerSingleton<Logger>(Logger(level: Level.off))
       ..registerSingleton<IAuthService>(auth)
@@ -375,7 +376,7 @@ void main() {
   testWidgets('integrations are hidden when they cannot be loaded', (
     tester,
   ) async {
-    when(oauth.getConnections).thenThrow(StateError('storage'));
+    when(() => oauth.getConnection(any())).thenThrow(StateError('storage'));
     getIt.registerSingleton(OAuthController(oauth, Logger(level: Level.off)));
     await pump(tester);
 
@@ -384,16 +385,11 @@ void main() {
   });
 
   testWidgets('a configured integration opens Settings', (tester) async {
-    when(oauth.getConnections).thenAnswer(
-      (_) async => const [
-        Connection(
-          provider: Provider.coop,
-          accessToken: null,
-          refreshToken: null,
-          idToken: null,
-          accessTokenExpiration: null,
-        ),
-      ],
+    when(() => oauth.getConnection(any())).thenAnswer(
+      (invocation) async =>
+          invocation.positionalArguments.single == Provider.coop
+          ? const Connection(sourceId: 'coop')
+          : null,
     );
     getIt.registerSingleton(OAuthController(oauth, Logger(level: Level.off)));
     final router = await pump(tester);

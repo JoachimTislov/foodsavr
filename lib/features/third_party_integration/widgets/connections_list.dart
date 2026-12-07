@@ -67,7 +67,7 @@ class OAuthConnectionsList extends StatelessWidget {
                       ),
                     ),
                   for (final (i, connection) in connections.indexed)
-                    if (controller.sources.of(connection.provider)
+                    if (controller.sources.byId(connection.sourceId)
                         case final source?) ...[
                       if (i > 0) divider,
                       ConnectionTile(
@@ -75,9 +75,12 @@ class OAuthConnectionsList extends StatelessWidget {
                         connection: connection,
                         // The controller runs one store operation at a time,
                         // so every store's actions wait for it.
-                        busy: controller.activeProvider != null,
+                        busy: controller.activeSource != null,
                         onConnect: () => context.go(
-                          '/settings/web-view?provider=${source.provider.name}',
+                          Uri(
+                            path: '/settings/web-view',
+                            queryParameters: {'source': source.id},
+                          ).toString(),
                         ),
                         onDisconnect: () async {
                           final account = controller.signedInAccount;
@@ -90,7 +93,7 @@ class OAuthConnectionsList extends StatelessWidget {
                             source,
                           )) {
                             await controller.disconnect(
-                              source.provider,
+                              source.id,
                               account: account,
                             );
                           }

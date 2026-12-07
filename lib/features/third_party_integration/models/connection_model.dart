@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 
 enum Status {
   mobile_only,
@@ -17,22 +16,28 @@ enum Status {
 /// Why a connection cannot be used right now.
 enum ConnectionIssue { reconnectRequired, temporarilyUnavailable }
 
+/// One source's state in the connection list.
 class Connection {
-  final Provider provider;
+  /// The id of the source adapter it belongs to.
+  final String sourceId;
   final String? accessToken;
   final String? refreshToken;
   final String? idToken;
   final DateTime? accessTokenExpiration;
   final ConnectionIssue? issue;
+  final bool? _connected;
 
+  /// An OAuth source is connected when it holds both tokens; any other
+  /// source states [connected].
   const Connection({
-    required this.provider,
-    required this.accessToken,
-    required this.refreshToken,
-    required this.idToken,
-    required this.accessTokenExpiration,
+    required this.sourceId,
+    this.accessToken,
+    this.refreshToken,
+    this.idToken,
+    this.accessTokenExpiration,
     this.issue,
-  });
+    bool? connected,
+  }) : _connected = connected;
 
   bool get isAvailable => !kIsWeb;
 
@@ -49,5 +54,6 @@ class Connection {
     return Status.not_configured;
   }
 
-  bool get isConnected => accessToken != null && refreshToken != null;
+  bool get isConnected =>
+      _connected ?? (accessToken != null && refreshToken != null);
 }
