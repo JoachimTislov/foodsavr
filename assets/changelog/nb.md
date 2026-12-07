@@ -1,3 +1,7 @@
+## 2026-12-07
+
+- Rettet en feil på nett som kunne oppstå når du lukket vilkårene eller personvernerklæringen mens oversikten åpnet seg.
+
 ## 2026-12-05
 
 - Start registreringen fra velkomstkortet. Skann like pakker rett etter hverandre og behold de ulike utløpsdatoene.
