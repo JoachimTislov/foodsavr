@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -1236,6 +1237,7 @@ class RiskBypassTest(unittest.TestCase):
         "secrets-human": {"files": ["scripts/human/github/setup.sh"]},
         "secrets-env": {"files": ["assets/.env"]},
         "production": {"files": [".github/workflows/release.yml"]},
+        "production-promote": {"files": ["scripts/github/promote_release.py"]},
         "production-infra": {"files": ["infra/terraform/gcp/main.tf"]},
         "protected-branches": {"files": ["infra/terraform/github/rulesets.tf"]},
         "protected-branches-ruleset": {"files": [".agents/github/default-branch-ruleset.json"]},
@@ -1399,7 +1401,6 @@ class RiskBypassAuditTest(unittest.TestCase):
 
     def test_failed_variable_lookup_is_inactive(self):
         with mock.patch.dict("os.environ", {}, clear=False):
-            import os
             os.environ.pop(gate.RISK_BYPASS_VAR, None)
             value, error = RecordingGitHub().risk_bypass_value()
         self.assertIsNone(value)
