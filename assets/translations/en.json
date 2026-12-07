@@ -624,6 +624,45 @@
 		"emptyTitle": "No receipts yet",
 		"emptySubtitle": "Scanned receipts show up here."
 	},
+	"pendingItems": {
+		"title": "Review items",
+		"intro": "These receipt lines did not match your products closely enough to add on their own. Keep the ones you bought and clear the rest.",
+		"count": {
+			"zero": "{count} items to review",
+			"one": "{count} item to review",
+			"other": "{count} items to review"
+		},
+		"suggestion": "Looks like {name} ({percent}% match)",
+		"noSuggestion": "No close match among your products",
+		"quantity": "Quantity {count}",
+		"shelfLife": {
+			"zero": "keeps {days} days",
+			"one": "keeps about {days} day",
+			"other": "keeps about {days} days"
+		},
+		"selectAll": "Keep all",
+		"deselectAll": "Clear all",
+		"add": {
+			"zero": "Add",
+			"one": "Add {count} item",
+			"other": "Add {count} items"
+		},
+		"discardAll": "Discard these items",
+		"discarded": "Items discarded",
+		"partlyFailed": {
+			"zero": "Some items could not be added. Try again.",
+			"one": "{count} item could not be added. Try again.",
+			"other": "{count} items could not be added. Try again."
+		},
+		"saveFailed": "The items could not be saved. Check your connection and try again.",
+		"addedWithReview": {
+			"zero": "Added {count} items. {review} items need a check.",
+			"one": "Added {count} items. {review} item needs a check.",
+			"other": "Added {count} items. {review} items need a check."
+		},
+		"emptyTitle": "Nothing to review",
+		"emptySubtitle": "Receipt lines that need a check show up here."
+	},
 	"brand": {
 		"name": "LettMat",
 		"tagline": "Less waste, easier meals.",

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -8,6 +10,7 @@ import 'package:logger/logger.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
 
 import '../constants/material3_config.dart';
+import '../controllers/pending_items_controller.dart';
 import '../controllers/preferences_controller.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
@@ -16,7 +19,6 @@ import '../services/barcode_scanner_service.dart';
 import '../services/camera_permission_service.dart';
 import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
-import '../services/receipt_ingestion_service.dart';
 import '../services/receipt_ocr/receipt_photo_reader.dart';
 import '../utils/collection_types.dart';
 import '../widgets/common/feature_module_resolver_scope.dart';
@@ -24,6 +26,7 @@ import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../widgets/product/camera_blocked_view.dart';
 import '../widgets/receipt/receipt_photo_scan.dart';
 import '../widgets/receipt/grocery_import_notice.dart';
+import 'pending_items_view.dart';
 import 'product_form_view.dart';
 import 'batch_expiry_view.dart';
 import '../controllers/pwa_install_controller.dart';
@@ -359,7 +362,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
       return;
     }
     setState(() => _isIngesting = true);
-    final ingestion = getIt<ReceiptIngestionService>();
+    final pending = getIt<PendingItemsController>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context, rootNavigator: true);
     final modules = context
@@ -369,14 +372,17 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
         modules?.isEnabled(FeatureModuleIds.expiryTracking) ?? true;
     final onIngested = widget.onIngested;
     try {
-      final result = await ingestion.ingestReceiptDetailed(
+      final (:result, :review) = await pending.ingestReceipt(
         receipt,
         widget.userId,
         collectionId: _targetId,
         excluded: excluded,
+        onSaved: onIngested,
       );
+      final toReview = review?.items.length ?? 0;
       if (!result.alreadyAdded &&
           result.savedProducts.isEmpty &&
+          toReview == 0 &&
           receipt.positions.isNotEmpty) {
         throw StateError(
           'Failed to save all ${receipt.positions.length} receipt items',
@@ -384,19 +390,26 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
       }
       // Reported before the mounted check: the products are saved even when the
       // view was closed meanwhile.
-      if (!result.alreadyAdded) onIngested?.call(result.savedProducts);
+      final added = result.savedProducts.isNotEmpty;
+      if (added) onIngested?.call(result.savedProducts);
       if (!mounted) return;
       HapticFeedback.vibrate();
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            result.alreadyAdded
-                ? 'receipt.alreadyAdded'.tr()
-                : 'receipt.added'.tr(
-                    namedArgs: {'count': '${result.savedProducts.length}'},
-                  ),
-          ),
-          action: result.alreadyAdded || !canTrackExpiry
+          content: Text(switch ((result.alreadyAdded, toReview)) {
+            (true, _) => 'receipt.alreadyAdded'.tr(),
+            (_, 0) => 'receipt.added'.tr(
+              namedArgs: {'count': '${result.savedProducts.length}'},
+            ),
+            _ => 'pendingItems.addedWithReview'.plural(
+              toReview,
+              namedArgs: {
+                'count': '${result.savedProducts.length}',
+                'review': '$toReview',
+              },
+            ),
+          }),
+          action: !added || !canTrackExpiry
               ? null
               : SnackBarAction(
                   label: 'batchExpiry.registerOwned'.tr(),
@@ -412,7 +425,11 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
                 ),
         ),
       );
-      if (!_closingForModule) Navigator.of(context).pop(!result.alreadyAdded);
+      if (_closingForModule) return;
+      Navigator.of(context).pop(added);
+      if (toReview > 0 && navigator.mounted) {
+        unawaited(PendingItemsView.open(navigator.context));
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
