@@ -17,11 +17,16 @@ app:
       domain: ingestion-pipeline
       status: built
       description: OCR expiry-date scanning
+    - id: ingestion_pipeline
+      anchor: lib/services/ingestion_pipeline.dart
+      domain: ingestion-pipeline
+      status: built
+      description: Unified app ingestion pipeline wrapping foodsavr_core (normalization, fuzzy matching, shelf-life inference, confidence gating) (#192)
     - id: receipt_ingestion_service
       anchor: lib/services/receipt_ingestion_service.dart
       domain: ingestion-pipeline
       status: built
-      description: Receipt ingestion via receipt_recognition; not yet routed through foodsavr_core
+      description: Receipt ingestion via receipt_recognition, routed through IngestionPipeline / foodsavr_core (#192)
     - id: product_service
       anchor: lib/services/product_service.dart
       domain: data-model
@@ -114,8 +119,8 @@ core_package:
   id: foodsavr_core
   anchor: packages/foodsavr_core
   domain: mcp-server
-  status: built-skeleton
-  description: Pure Dart pipeline (LineItem, Normalizer, Matcher, ShelfLife, ConfidenceGate, Pipeline); not yet wired into app ingestion (#192)
+  status: built
+  description: Pure Dart pipeline (LineItem, Normalizer, Matcher, ShelfLife, ConfidenceGate, Pipeline); wired into receipt, Rema/loyalty import, and barcode ingestion via lib/services/ingestion_pipeline.dart (#192)
   exports:
     - line_item
     - normalizer
