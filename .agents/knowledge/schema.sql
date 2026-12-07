@@ -97,6 +97,88 @@ CREATE TABLE IF NOT EXISTS trace_meta (
   value TEXT NOT NULL
 );
 
+-- Telemetry projection (#450): rebuilt from the local spool `.agents/state/telemetry/`.
+CREATE TABLE IF NOT EXISTS telemetry_runs (
+  record_id TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  started_at TEXT,
+  completed_at TEXT,
+  session_id TEXT NOT NULL,
+  thread_id TEXT,
+  parent_thread_id TEXT,
+  run_id TEXT,
+  harness TEXT,
+  provider TEXT,
+  model TEXT,
+  effort TEXT,
+  work_type TEXT,
+  review_tier TEXT,
+  status TEXT,
+  input_tokens REAL,
+  cached_input_tokens REAL,
+  cache_write_tokens REAL,
+  output_tokens REAL,
+  reasoning_tokens REAL,
+  total_tokens REAL,
+  cost_usd REAL,
+  context_peak_ratio REAL,
+  wall_clock_ms REAL,
+  active_compute_ms REAL,
+  attempt_count INTEGER,
+  compaction_count INTEGER,
+  error_count INTEGER,
+  files_changed INTEGER,
+  insertions INTEGER,
+  deletions INTEGER,
+  raw_json TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS telemetry_runs_started ON telemetry_runs(started_at);
+CREATE INDEX IF NOT EXISTS telemetry_runs_provider ON telemetry_runs(provider);
+CREATE INDEX IF NOT EXISTS telemetry_runs_session ON telemetry_runs(session_id);
+
+CREATE TABLE IF NOT EXISTS telemetry_run_refs (
+  record_id TEXT NOT NULL REFERENCES telemetry_runs(record_id) ON DELETE CASCADE,
+  ref_type TEXT NOT NULL,
+  ref_value TEXT NOT NULL,
+  PRIMARY KEY(record_id, ref_type, ref_value)
+);
+
+CREATE INDEX IF NOT EXISTS telemetry_run_refs_lookup ON telemetry_run_refs(ref_type, ref_value);
+
+CREATE TABLE IF NOT EXISTS telemetry_operations (
+  record_id TEXT NOT NULL REFERENCES telemetry_runs(record_id) ON DELETE CASCADE,
+  operation TEXT NOT NULL,
+  duration_ms REAL NOT NULL,
+  count INTEGER NOT NULL,
+  failure_count INTEGER NOT NULL,
+  PRIMARY KEY(record_id, operation)
+);
+
+CREATE INDEX IF NOT EXISTS telemetry_operations_operation ON telemetry_operations(operation);
+
+CREATE TABLE IF NOT EXISTS telemetry_quota_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  record_id TEXT NOT NULL REFERENCES telemetry_runs(record_id) ON DELETE CASCADE,
+  timestamp TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  window_id TEXT,
+  window_duration_mins INTEGER,
+  used_percent REAL,
+  resets_at TEXT,
+  delta_percent REAL,
+  wait_ms REAL,
+  fallback_provider TEXT,
+  fallback_model TEXT,
+  reason TEXT
+);
+
+CREATE INDEX IF NOT EXISTS telemetry_quota_events_type ON telemetry_quota_events(event_type);
+CREATE INDEX IF NOT EXISTS telemetry_quota_events_record ON telemetry_quota_events(record_id);
+CREATE INDEX IF NOT EXISTS telemetry_quota_events_time ON telemetry_quota_events(timestamp);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS document_search USING fts5(
   title,
   content,
