@@ -7,7 +7,7 @@
 - Switching tabs in the navigation bar now opens each section at its home screen instead of restoring an old sub-page.
 - Fixed a web error that could occur when closing the terms or privacy notice while the dashboard was opening.
 - Tapping a create button several times while it is still working now creates one shopping list, inventory or product instead of several; the button shows that it is busy.
-- Scanned receipt lines that do not clearly match your products wait for you to add or discard them instead of going straight into your inventory.
+- You now choose whether scanned receipt lines that do not clearly match your products are added, instead of them going straight into your inventory.
 
 ## 2026-12-05
 
