@@ -7,9 +7,16 @@ import '../widgets/common/document_body.dart';
 import '../widgets/common/url_modal_dialog.dart';
 
 class LegalDocumentView extends StatefulWidget {
-  const LegalDocumentView({super.key, required this.document});
+  const LegalDocumentView({
+    super.key,
+    required this.document,
+    this.environment,
+  });
 
   final LegalDoc document;
+
+  /// Legal environment whose manifest is shown; the running one when null.
+  final String? environment;
 
   @override
   State<LegalDocumentView> createState() => _LegalDocumentViewState();
@@ -28,7 +35,8 @@ class _LegalDocumentViewState extends State<LegalDocumentView> {
   @override
   void didUpdateWidget(covariant LegalDocumentView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.document != widget.document) {
+    if (oldWidget.document != widget.document ||
+        oldWidget.environment != widget.environment) {
       _documentFuture = null;
       _ensureLoaded();
     }
@@ -38,7 +46,11 @@ class _LegalDocumentViewState extends State<LegalDocumentView> {
     final languageCode = context.locale.languageCode;
     if (_documentFuture == null || _loadedLanguageCode != languageCode) {
       _loadedLanguageCode = languageCode;
-      _documentFuture = LegalDocs.load(widget.document, languageCode);
+      _documentFuture = LegalDocs.load(
+        widget.document,
+        languageCode,
+        environment: widget.environment,
+      );
     }
   }
 
