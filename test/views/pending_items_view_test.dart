@@ -158,7 +158,7 @@ void main() {
             ).captured.single
             as Set<RecognizedPosition>;
     expect(excluded.single.product.formattedValue, 'BANANER');
-    expect(find.text('Added 1 items'), findsOneWidget);
+    expect(find.text('Added 1 item.'), findsOneWidget);
     expect(find.text('Nothing to review'), findsOneWidget);
     expect(controller.countFor('user'), 0);
   });
