@@ -33,12 +33,12 @@ class _MainNavigationViewState extends State<MainNavigationView> {
   // Keeps the branch navigators alive when the window crosses a breakpoint.
   final _bodyKey = GlobalKey();
 
-  /// Maps a destination position among the shown [items] to its branch.
+  /// Maps a destination position among the shown [items] to its branch and
+  /// opens that branch at its root, so no hidden sub-view is restored (#602).
   void _onDestinationSelected(List<_NavItem> items, int position) {
     final index = items[position].branch;
-    final shell = widget.navigationShell;
-    if (index == shell.currentIndex) PageTrail.branches[index].popTo(null);
-    shell.goBranch(index, initialLocation: index == shell.currentIndex);
+    PageTrail.branches[index].popTo(null);
+    widget.navigationShell.goBranch(index, initialLocation: true);
   }
 
   @override

@@ -43,6 +43,12 @@ void main() {
                 GoRoute(
                   path: '/$name',
                   builder: (context, state) => Text('page $name'),
+                  routes: [
+                    GoRoute(
+                      path: 'sub',
+                      builder: (context, state) => Text('sub $name'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -206,6 +212,47 @@ void main() {
 
     expect(find.text('detail page'), findsNothing);
     expect(find.text('page a'), findsOneWidget);
+  });
+
+  testWidgets('returning to a destination shows its root, not a sub-view', (
+    tester,
+  ) async {
+    final router = buildRouter();
+    await pump(tester, 400, router);
+
+    router.go('/a/sub');
+    await tester.pumpAndSettle();
+    unawaited(
+      PageTrail.push<void>(
+        tester.element(find.text('sub a')),
+        label: 'Detail',
+        builder: (_) => const Text('detail page'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('detail page'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/e');
+
+    await tester.tap(find.byIcon(Icons.home_outlined));
+    await tester.pumpAndSettle();
+
+    expect(router.routeInformationProvider.value.uri.path, '/a');
+    expect(find.text('page a'), findsOneWidget);
+    expect(find.text('sub a'), findsNothing);
+    expect(find.text('detail page'), findsNothing);
+  });
+
+  testWidgets('a deep link into a sub-view opens that sub-view', (
+    tester,
+  ) async {
+    final router = buildRouter(initialLocation: '/c/sub');
+    await pump(tester, 400, router);
+
+    expect(router.routeInformationProvider.value.uri.path, '/c/sub');
+    expect(find.text('sub c'), findsOneWidget);
   });
 
   /// A catalog whose inventory module is switched off remotely.
