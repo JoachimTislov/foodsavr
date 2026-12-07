@@ -9,7 +9,7 @@ Flutter/Firebase app with layered architecture (see root `INDEX.md` and `doc/imp
 - **Service** (`lib/services/`, `lib/features/third_party_integration/services/`) — business logic; depends on repository interfaces.
 - **Data** (`lib/interfaces/`, `lib/repositories/`) — `i_repository` base contract and feature contracts.
 - **Domain** (`lib/models/`) — plain data classes with `toJson`/`fromJson`.
-- **Shared core** (`packages/foodsavr_core/`) — pure Dart package: `line_item.dart`, `normalizer.dart`, `matcher.dart`, `shelf_life.dart`, `confidence_gate.dart`, `pipeline.dart`. The skeleton landed in #202; app-side ingestion does not yet route through it.
+- **Shared core** (`packages/foodsavr_core/`) — pure Dart package: `line_item.dart`, `normalizer.dart`, `matcher.dart`, `shelf_life.dart`, `confidence_gate.dart`, `pipeline.dart`. Wired into receipt OCR, Rema/loyalty import, and barcode ingestion through `lib/services/ingestion_pipeline.dart` (#192).
 
 Working features: inventory core (products, collections, transfers), Open Food Facts enrichment, ML Kit barcode scanning, OCR expiry scanning, receipt ingestion via `receipt_recognition`, Rema third-party integration.
 
