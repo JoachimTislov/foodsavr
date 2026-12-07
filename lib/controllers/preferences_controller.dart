@@ -52,6 +52,15 @@ class PreferencesController extends ChangeNotifier {
   Future<void> setMoveBoughtImmediately(bool value) =>
       _update(_preferences.copyWith(moveBoughtImmediately: value));
 
+  /// Ids of the feature modules the user hid.
+  Set<String> get hiddenModules => _preferences.hiddenModules;
+
+  Future<void> setModuleHidden(String moduleId, bool hidden) {
+    final next = {...hiddenModules};
+    hidden ? next.add(moduleId) : next.remove(moduleId);
+    return _update(_preferences.copyWith(hiddenModules: next));
+  }
+
   /// The inventory that should receive new products when no collection is
   /// given: the chosen default when it still exists, otherwise the user's
   /// first inventory, or null when there is none. [userId] defaults to the

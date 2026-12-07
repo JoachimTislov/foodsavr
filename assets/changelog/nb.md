@@ -1,5 +1,6 @@
 ## 2026-12-07
 
+- Du kan nå skjule funksjoner du ikke bruker, som strekkode- eller kvitteringsskanning, i Innstillinger.
 - Å bytte fane i navigasjonslinjen åpner nå hver seksjon på startsiden i stedet for å gjenopprette en gammel underside.
 - Rettet en feil på nett som kunne oppstå når du lukket vilkårene eller personvernerklæringen mens oversikten åpnet seg.
 

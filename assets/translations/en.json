@@ -580,6 +580,11 @@
 			"firstInventory": "First inventory",
 			"noInventories": "No inventories yet",
 			"syncError": "Saved on this device only; syncing failed."
+		},
+		"modules": {
+			"title": "Features",
+			"barcodeScan": "Barcode scanning",
+			"receiptScan": "Receipt scanning"
 		}
 	},
 	"transfer": {

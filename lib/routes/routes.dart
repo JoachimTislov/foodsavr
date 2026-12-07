@@ -22,6 +22,7 @@ import '../constants/legal_docs.dart';
 import '../injection.dart';
 import '../services/barcode_lookup_queue.dart';
 import '../services/feature_module_registry.dart';
+import '../services/feature_module_resolver.dart';
 import '../services/sync_status.dart';
 import '../widgets/common/pending_sync_banner.dart';
 import '../constants/public_routes.dart';
@@ -116,8 +117,8 @@ class BarcodeScanRoute extends GoRouteData with $BarcodeScanRoute {
 
   @override
   String? redirect(BuildContext context, GoRouterState state) =>
-      getIt.isRegistered<FeatureModuleRegistry>() &&
-          !getIt<FeatureModuleRegistry>().isEnabled(
+      getIt.isRegistered<FeatureModuleResolver>() &&
+          !getIt<FeatureModuleResolver>().isEnabled(
             FeatureModuleIds.barcodeScan,
           )
       ? const DashboardRoute().location
@@ -204,12 +205,15 @@ class MainNavigationRoute extends StatefulShellRouteData {
         lookupQueue: getIt<BarcodeLookupQueue>(),
       ),
     );
-    return getIt.isRegistered<FeatureModuleRegistry>()
-        ? FeatureModuleScope(
-            modules: getIt<FeatureModuleRegistry>(),
-            child: shell,
-          )
-        : shell;
+    if (!getIt.isRegistered<FeatureModuleResolver>()) return shell;
+    final resolver = getIt<FeatureModuleResolver>();
+    // A remote kill switch or a hidden module rebuilds the entry points.
+    return ListenableBuilder(
+      listenable: resolver,
+      builder: (context, child) =>
+          FeatureModuleScope(modules: resolver.modules, child: child!),
+      child: shell,
+    );
   }
 }
 

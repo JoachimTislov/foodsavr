@@ -17,8 +17,16 @@ void main() {
       const prefs = UserPreferences(
         expiringSoonDays: 3,
         defaultInventoryId: 'inv-2',
+        moveBoughtImmediately: true,
+        hiddenModules: {'barcodeScan'},
       );
       expect(UserPreferences.fromJson(prefs.toJson()), prefs);
+    });
+
+    test('hidden modules are stored as a Firestore-compatible list', () {
+      const prefs = UserPreferences(hiddenModules: {'barcodeScan'});
+      expect(prefs.toJson()['hiddenModules'], ['barcodeScan']);
+      expect(const UserPreferences().hiddenModules, isEmpty);
     });
 
     test('empty and unknown-field JSON parse to defaults', () {
