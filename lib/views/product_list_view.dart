@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -165,11 +167,16 @@ class _ProductListViewState extends State<ProductListView> {
               onPressed: () async {
                 final userId = _controller.userId;
                 if (userId == null) return;
+                var reloaded = false;
                 final ingested = await ReceiptScanView.show(
                   context,
                   userId: userId,
+                  onIngested: (_) {
+                    reloaded = true;
+                    if (mounted) unawaited(_reloadProductsAfterMutation());
+                  },
                 );
-                if (ingested == true && mounted) {
+                if (ingested == true && !reloaded && mounted) {
                   await _reloadProductsAfterMutation();
                 }
               },

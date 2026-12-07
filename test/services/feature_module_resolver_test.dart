@@ -66,6 +66,7 @@ void main() {
     addTearDown(updates.close);
     final remoteConfig = _RemoteConfig();
     when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
     when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
     when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
     when(() => remoteConfig.activate()).thenAnswer((_) async => true);
