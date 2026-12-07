@@ -43,7 +43,23 @@ void main() {
 
   test('a module switched off in Remote Config goes off in the running app, '
       'with its dependents', () async {
-    final catalog = bundledCatalog();
+    final bundled = bundledCatalog();
+    final catalog = FeatureModuleRegistry([
+      bundled.module(FeatureModuleIds.inventory)!,
+      bundled.module(FeatureModuleIds.expiryTracking)!,
+      bundled.module(FeatureModuleIds.barcodeScan)!,
+      const FeatureModule(
+        id: 'reminders',
+        dependencies: [FeatureModuleIds.expiryTracking],
+        costClass: 'free',
+        entitlement: 'standard',
+        userHideable: true,
+        trialable: false,
+        killSwitchable: true,
+        remoteConfigKey: 'module_reminders',
+        status: 'built',
+      ),
+    ]);
     final defaults = catalog.remoteConfigDefaults(production: false);
     final server = {...defaults};
     final updates = StreamController<RemoteConfigUpdate>.broadcast();
@@ -68,6 +84,8 @@ void main() {
     final resolver = FeatureModuleResolver(catalog, remote, preferences);
     addTearDown(resolver.dispose);
     await remote.start();
+    expect(resolver.isEnabled(FeatureModuleIds.expiryTracking), isTrue);
+    expect(resolver.isEnabled('reminders'), isTrue);
     final before = resolver.modules;
     var notified = 0;
     resolver.addListener(() => notified++);
@@ -80,7 +98,7 @@ void main() {
     expect(resolver.modules, isNot(same(before)));
     expect(resolver.isEnabled(FeatureModuleIds.expiryTracking), isFalse);
     // reminders depends on expiryTracking; built modules elsewhere stay on.
-    expect(resolver.modules.isEnabled('reminders'), isFalse);
+    expect(resolver.isEnabled('reminders'), isFalse);
     expect(resolver.isEnabled(FeatureModuleIds.barcodeScan), isTrue);
   });
 
