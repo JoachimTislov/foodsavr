@@ -4,11 +4,13 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/camera_capability.dart';
+import '../../services/feature_module_registry.dart';
 import '../../utils/product_add_helper.dart';
 import '../../views/add_product_to_collection_view.dart';
 import '../collection/quick_import_shopping_dialog.dart';
 import '../common/quick_actions.dart';
 import '../common/refresh_on_return.dart';
+import '../dashboard/dashboard_entry_points.dart';
 
 /// Gives an add button every way to register products on long-press, while
 /// [child] keeps its default tap. Camera options show only where they work.
@@ -88,6 +90,7 @@ class _AddProductQuickActionsState extends State<AddProductQuickActions> {
     final inventoryId = widget.isShoppingList ? null : id;
     final listId = widget.isShoppingList ? id : null;
     final scanReceipt = widget.onScanReceipt;
+    bool enabled(String id) => FeatureModuleScope.isEnabled(context, id);
     // The camera setting can change on another tab.
     return RefreshOnReturn(
       onReturn: _detectCamera,
@@ -101,18 +104,22 @@ class _AddProductQuickActionsState extends State<AddProductQuickActions> {
                 : () => AddProductToCollectionView.show(context, listId),
           ),
           // Scanning registers stock, which a shopping list does not hold.
-          if (_canScanBarcodes && !widget.isShoppingList)
+          if (_canScanBarcodes &&
+              !widget.isShoppingList &&
+              enabled(FeatureModuleIds.barcodeScan))
             _action(
               'quickActions.barcode'.tr(),
               Icons.qr_code_scanner,
               () => add.startAddProductFlow(context, collectionId: id),
             ),
-          _action(
-            'quickActions.expiry'.tr(),
-            Icons.event_outlined,
-            () => add.startExpiryFirstFlow(context, collectionId: inventoryId),
-          ),
-          if (_canScanReceipts)
+          if (enabled(FeatureModuleIds.expiryTracking))
+            _action(
+              'quickActions.expiry'.tr(),
+              Icons.event_outlined,
+              () =>
+                  add.startExpiryFirstFlow(context, collectionId: inventoryId),
+            ),
+          if (_canScanReceipts && enabled(FeatureModuleIds.receiptScan))
             _action(
               'quickActions.receipt'.tr(),
               Icons.receipt_long,

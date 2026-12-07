@@ -5,6 +5,7 @@ import 'package:foodsavr_core/foodsavr_core.dart' show ShelfLifeInferer;
 import '../controllers/preferences_controller.dart';
 import '../models/product_model.dart';
 import '../service_locator.dart';
+import '../services/feature_module_registry.dart';
 import '../services/product_service.dart';
 import '../services/collection_service.dart';
 import '../services/open_food_facts_client.dart';
@@ -16,6 +17,7 @@ import '../widgets/product/global_essentials_picker.dart';
 import '../widgets/product/product_lookup_panel.dart';
 import '../constants/product_categories.dart';
 import '../widgets/common/adaptive_sheet.dart';
+import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../utils/expiry_date_picker.dart';
 import '../utils/user_error.dart';
 
@@ -58,14 +60,21 @@ class ProductFormView extends StatelessWidget {
           .resolveDefaultInventoryId();
       if (!context.mounted) return null;
     }
+    // The sheet can open above the shell, so it keeps the caller's modules.
+    final scope = context.getInheritedWidgetOfExactType<FeatureModuleScope>();
     return AdaptiveSheet.show<bool>(
       context,
-      builder: (_) => _ProductFormContent(
-        product: product,
-        prefill: prefill,
-        candidate: candidate,
-        initialCollectionId: collectionId,
-      ),
+      builder: (_) {
+        final content = _ProductFormContent(
+          product: product,
+          prefill: prefill,
+          candidate: candidate,
+          initialCollectionId: collectionId,
+        );
+        return scope == null
+            ? content
+            : FeatureModuleScope(modules: scope.modules, child: content);
+      },
     );
   }
 
@@ -528,7 +537,13 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                 ExpiriesSection(
                   expiries: _expiries,
                   onAdd: _addExpiry,
-                  onScan: _scanExpiry,
+                  onScan:
+                      FeatureModuleScope.isEnabled(
+                        context,
+                        FeatureModuleIds.expiryTracking,
+                      )
+                      ? _scanExpiry
+                      : null,
                   onRemove: (idx) => setState(() {
                     _expiriesEdited = true;
                     if (identical(_expiries[idx], _suggested)) {

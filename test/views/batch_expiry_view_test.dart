@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../support/add_product_harness.dart';
@@ -121,4 +125,39 @@ void main() {
     expect(created.expiries.single.quantity, 1);
     expect(find.text('Registered this session'), findsOneWidget);
   }, variant: desktop);
+
+  for (final scanning in [true, false]) {
+    testWidgets('barcode scanning is offered = $scanning', (tester) async {
+      harness.mockDeviceCamera(tester);
+      harness.useTallWindow(tester);
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      final modules = FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => scanning || key != 'module_barcode_scan',
+      );
+      // Opened above the app, the session keeps the caller's modules.
+      await pumpLocalized(
+        tester,
+        FeatureModuleScope(
+          modules: modules,
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => BatchExpiryView.show(context),
+                child: const Text('start'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('start'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BatchExpiryView), findsOneWidget);
+      expect(
+        find.text('Scan product'),
+        scanning ? findsOneWidget : findsNothing,
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
 }
