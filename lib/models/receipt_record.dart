@@ -112,6 +112,84 @@ class ReceiptRecord {
   static String idFor(RecognizedReceipt receipt) =>
       ReceiptRecord.from(receipt, productIds: const []).id;
 
+  /// Collapses raw receipt documents into one entry per receipt, newest first.
+  ///
+  /// Partial records whose completed receipt exists are folded into the
+  /// completed record, and multiple partial attempts for an incomplete receipt
+  /// are merged into one entry containing all saved products and lines.
+  static List<ReceiptRecord> consolidate(Iterable<ReceiptRecord> records) {
+    final completed = <String, ReceiptRecord>{};
+    final partsByReceipt = <String, List<ReceiptRecord>>{};
+    for (final record in records) {
+      final parentId = record.receiptId;
+      if (parentId == null) {
+        completed[record.id] = record;
+      } else {
+        partsByReceipt.putIfAbsent(parentId, () => []).add(record);
+      }
+    }
+    final merged = <ReceiptRecord>[];
+    for (final entry in completed.entries) {
+      final record = entry.value;
+      final parts = partsByReceipt.remove(entry.key);
+      if (parts == null) {
+        merged.add(record);
+        continue;
+      }
+      final productIds = [
+        ...{for (final part in parts) ...part.productIds, ...record.productIds},
+      ];
+      final lines = [
+        ...{for (final part in parts) ...part.lines, ...record.lines},
+      ]..sort();
+      merged.add(
+        ReceiptRecord(
+          id: record.id,
+          provider: record.provider,
+          externalId: record.externalId,
+          occurredAt: record.occurredAt,
+          store: record.store,
+          purchaseDate: record.purchaseDate,
+          collectionId: record.collectionId,
+          itemCount: productIds.length,
+          productIds: productIds,
+          lines: lines,
+        ),
+      );
+    }
+    for (final entry in partsByReceipt.entries) {
+      final parts = entry.value
+        ..sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
+      final latest = parts.last;
+      final productIds = [
+        ...{for (final part in parts) ...part.productIds},
+      ];
+      final lines = [
+        ...{for (final part in parts) ...part.lines},
+      ]..sort();
+      final hashSeparator = entry.key.lastIndexOf(':');
+      final externalId = hashSeparator >= 0
+          ? entry.key.substring(hashSeparator + 1)
+          : latest.externalId;
+      merged.add(
+        ReceiptRecord(
+          id: entry.key,
+          provider: latest.provider,
+          externalId: externalId,
+          occurredAt: latest.occurredAt,
+          store: latest.store,
+          purchaseDate: latest.purchaseDate,
+          collectionId: latest.collectionId,
+          itemCount: productIds.length,
+          productIds: productIds,
+          receiptId: entry.key,
+          lines: lines,
+        ),
+      );
+    }
+    return merged..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+  }
+
   /// Source-specific payload of the raw event.
   Map<String, Object?> get payload => {
     'store': store,

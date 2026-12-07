@@ -26,6 +26,7 @@ class _FakeProduct extends Fake implements Product {}
 
 class _InMemoryReceiptRepository implements IReceiptRepository {
   final Map<String, ReceiptRecord> records = {};
+  bool failPartsOf = false;
 
   @override
   Future<bool> exists(String userId, String receiptId) async =>
@@ -40,17 +41,22 @@ class _InMemoryReceiptRepository implements IReceiptRepository {
   }
 
   @override
-  Future<List<ReceiptRecord>> partsOf(String userId, String receiptId) async =>
-      [
-        for (final entry in records.entries)
-          if (entry.key.startsWith('$userId/') &&
-              entry.value.receiptId == receiptId)
-            entry.value,
-      ];
+  Future<List<ReceiptRecord>> partsOf(String userId, String receiptId) async {
+    if (failPartsOf) throw Exception('parts query failed');
+    return [
+      for (final entry in records.entries)
+        if (entry.key.startsWith('$userId/') &&
+            entry.value.receiptId == receiptId)
+          entry.value,
+    ];
+  }
 
   @override
   Future<List<ReceiptRecord>> list(String userId) async =>
-      records.values.toList();
+      ReceiptRecord.consolidate([
+        for (final entry in records.entries)
+          if (entry.key.startsWith('$userId/')) entry.value,
+      ]);
 }
 
 class _FailingReceiptRepository implements IReceiptRepository {
@@ -470,7 +476,52 @@ void main() {
       expect(completed!.productIds, created.map((p) => p.id).toList());
       expect(completed.itemCount, 2);
       expect(completed.lines, [0, 1]);
+
+      final history = await receipts.list('user-1');
+      expect(history, hasLength(1));
+      expect(history.single.id, ReceiptRecord.idFor(receipt));
+      expect(history.single.productIds, created.map((p) => p.id).toList());
+      expect(history.single.itemCount, 2);
     });
+
+    test(
+      'stops retry without writing products when partial progress lookup fails',
+      () async {
+        var nextId = 0;
+        final created = <Product>[];
+        when(() => productService.addProduct(any())).thenAnswer((
+          invocation,
+        ) async {
+          final product = invocation.positionalArguments.first as Product;
+          if (product.name == 'Bread') {
+            throw Exception('storage write failed');
+          }
+          final saved = product.copyWith(id: 'generated-${nextId++}');
+          created.add(saved);
+          return saved;
+        });
+        final receipt = _receipt([_position('Milk'), _position('Bread')]);
+
+        final first = await service.ingestReceiptDetailed(receipt, 'user-1');
+        expect(first.savedProducts.map((p) => p.name), ['Milk']);
+        expect(first.failedItems, 1);
+
+        clearInteractions(productService);
+        clearInteractions(collectionService);
+        receipts.failPartsOf = true;
+
+        await expectLater(
+          service.ingestReceiptDetailed(receipt, 'user-1'),
+          throwsA(isA<Exception>()),
+        );
+
+        verifyNever(() => productService.addProduct(any()));
+        verifyNever(
+          () => collectionService.addProductsToCollection(any(), any()),
+        );
+        expect(created.map((p) => p.name), ['Milk']);
+      },
+    );
 
     test('a failed ingest records nothing so the user can retry', () async {
       when(

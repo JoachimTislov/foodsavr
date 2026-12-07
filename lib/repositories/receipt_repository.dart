@@ -67,10 +67,10 @@ class ReceiptRepository implements IReceiptRepository {
         .collection('rawEvents')
         .where('source', isEqualTo: 'receipt')
         .get();
-    // Sorted here to avoid a composite index on source and occurredAt.
-    return snapshot.docs
-        .map((d) => ReceiptRecord.fromFirestore(d.data()))
-        .toList()
-      ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    // Sorted and consolidated here to avoid a composite index and hide
+    // intermediate partial records behind one entry per receipt.
+    return ReceiptRecord.consolidate(
+      snapshot.docs.map((d) => ReceiptRecord.fromFirestore(d.data())),
+    );
   }
 }
