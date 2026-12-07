@@ -103,6 +103,27 @@ void main() {
       }
     });
 
+    test(
+      'non-production selects tester terms even when terms is also present',
+      () {
+        final productionTerms =
+            (_manifest('production')['documents'] as List).firstWhere(
+                  (document) => (document as Map)['kind'] == 'terms',
+                )
+                as Map<String, dynamic>;
+        for (final environment in const ['development', 'test', 'staging']) {
+          final json = _manifest(environment);
+          (json['documents'] as List).insert(0, productionTerms);
+          final manifest = LegalDocumentManifest.fromJson(json);
+          expect(
+            manifest.documentFor(LegalDoc.terms).kind,
+            LegalDocumentKind.tester,
+            reason: environment,
+          );
+        }
+      },
+    );
+
     test('production shows the privacy policy and terms of service', () async {
       final manifest = await LegalDocs.loadManifest(environment: 'production');
       expect(
