@@ -223,6 +223,67 @@ void main() {
     expect(scanned, isFalse);
   });
 
+  testWidgets(
+    'a live disable closes the receipt scanner even when the product form '
+    'is open above it',
+    (tester) async {
+      final catalog = bundledCatalog();
+      final defaults = catalog.remoteConfigDefaults(production: false);
+      final server = {...defaults};
+      final updates = StreamController<RemoteConfigUpdate>.broadcast();
+      addTearDown(updates.close);
+      final remoteConfig = _RemoteConfig();
+      when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(
+        () => remoteConfig.setConfigSettings(any()),
+      ).thenAnswer((_) async {});
+      when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.getBool(any())).thenAnswer(
+        (invocation) =>
+            server[invocation.positionalArguments.single as String]!,
+      );
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenAnswer((_) => updates.stream);
+      final remote = FeatureModuleRemoteConfig(
+        remoteConfig,
+        defaults,
+        Logger(level: Level.off),
+      );
+      addTearDown(remote.dispose);
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = FeatureModuleResolver(catalog, remote, preferences);
+      addTearDown(resolver.dispose);
+      await remote.start();
+
+      harness.mockDeviceCamera(tester, present: false);
+      bool? scanned;
+      await start(
+        tester,
+        (context) async =>
+            scanned = await ReceiptScanView.show(context, userId: 'user'),
+        resolver: resolver,
+      );
+
+      expect(find.byType(ReceiptScanView), findsOneWidget);
+      await tester.tap(find.text('Add product manually'));
+      await tester.pumpAndSettle();
+
+      expect(addButton, findsOneWidget);
+      expect(find.byType(ReceiptScanView, skipOffstage: false), findsOneWidget);
+
+      server['module_receipt_scan'] = false;
+      updates.add(RemoteConfigUpdate({'module_receipt_scan'}));
+      await tester.pumpAndSettle();
+
+      expect(addButton, findsNothing);
+      expect(find.byType(ReceiptScanView, skipOffstage: false), findsNothing);
+      expect(scanned, isFalse);
+    },
+  );
+
   testWidgets('a chosen candidate prefills the form', (tester) async {
     await start(
       tester,

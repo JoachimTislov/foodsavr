@@ -84,6 +84,56 @@ void main() {
     expect(config.isOn('module_b'), isFalse);
   });
 
+  test(
+    'an offline relaunch applies previously activated values before fetching',
+    () async {
+      server = {'module_a': false, 'module_b': false};
+      final gate = Completer<bool>();
+      when(
+        () => remoteConfig.fetchAndActivate(),
+      ).thenAnswer((_) => gate.future);
+      final config = create(remoteConfig);
+      addTearDown(config.dispose);
+
+      await config.loadCached();
+
+      expect(config.isOn('module_a'), isFalse);
+      verifyNever(() => remoteConfig.fetchAndActivate());
+
+      final starting = config.start();
+      await pumpEventQueue();
+      expect(config.isOn('module_a'), isFalse);
+
+      gate.completeError(Exception('offline'));
+      await starting;
+
+      verify(() => remoteConfig.setDefaults(defaults)).called(1);
+      expect(config.isOn('module_a'), isFalse);
+    },
+  );
+
+  test(
+    'start applies cached kill switches while fetchAndActivate is still pending',
+    () async {
+      server = {'module_a': false, 'module_b': false};
+      final gate = Completer<bool>();
+      when(
+        () => remoteConfig.fetchAndActivate(),
+      ).thenAnswer((_) => gate.future);
+      final config = create(remoteConfig);
+      addTearDown(config.dispose);
+
+      final starting = config.start();
+      await pumpEventQueue();
+
+      expect(config.isOn('module_a'), isFalse);
+      gate.completeError(Exception('timeout'));
+      await starting;
+
+      expect(config.isOn('module_a'), isFalse);
+    },
+  );
+
   test('a failure to register defaults never reads unset values', () async {
     when(() => remoteConfig.setDefaults(any())).thenThrow(Exception('no app'));
     final config = create(remoteConfig);
