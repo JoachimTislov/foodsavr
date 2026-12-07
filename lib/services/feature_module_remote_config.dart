@@ -18,6 +18,8 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
   final Logger _logger;
   late Map<String, bool> _values = Map.of(_defaults);
   StreamSubscription<RemoteConfigUpdate>? _updates;
+  Future<bool>? _cachedLoad;
+  bool _defaultsLoaded = false;
   bool _started = false;
   bool _disposed = false;
 
@@ -30,18 +32,38 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
   /// Whether the parameter [key] leaves its module on. Unknown keys stay on.
   bool isOn(String key) => _values[key] ?? true;
 
-  Future<void> start() async {
+  /// Registers bundled defaults and applies any values activated on an earlier
+  /// launch without waiting on the network.
+  Future<void> loadCached() async {
+    await _ensureDefaultsLoaded();
+  }
+
+  Future<bool> _ensureDefaultsLoaded() {
+    if (_defaultsLoaded) return Future.value(true);
+    return _cachedLoad ??= _loadDefaults();
+  }
+
+  Future<bool> _loadDefaults() async {
     final remoteConfig = _remoteConfig;
-    if (remoteConfig == null || _started || _disposed) return;
-    _started = true;
+    if (remoteConfig == null || _disposed) return false;
     try {
       await remoteConfig.setDefaults(_defaults);
     } catch (e) {
       // Without defaults an unfetched parameter reads as false; stay bundled.
       _logger.w('Remote Config unavailable; using bundled defaults: $e');
-      return;
+      return false;
     }
-    if (_disposed) return;
+    if (_disposed) return false;
+    _defaultsLoaded = true;
+    _refresh();
+    return true;
+  }
+
+  Future<void> start() async {
+    final remoteConfig = _remoteConfig;
+    if (remoteConfig == null || _started || _disposed) return;
+    _started = true;
+    if (!await _ensureDefaultsLoaded() || _disposed) return;
     try {
       await remoteConfig.setConfigSettings(
         RemoteConfigSettings(
