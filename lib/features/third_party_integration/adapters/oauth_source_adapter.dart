@@ -29,6 +29,10 @@ class OAuthSourceAdapter implements SourceAdapter {
   @override
   Future<Connection?> connection() => oauth.getConnection(provider);
 
+  /// The OAuth authorization page loads in the shared WebView.
+  @override
+  bool get usesWebView => true;
+
   @override
   Future<void> connect() async {
     await oauth.authorize(provider);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -17,7 +18,10 @@ import 'package:foodsavr/features/third_party_integration/services/import_servic
 import 'package:foodsavr/features/third_party_integration/services/oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
+import 'package:foodsavr/features/third_party_integration/widgets/connection_tile.dart';
 import 'package:foodsavr/features/third_party_integration/widgets/connections_list.dart';
+import 'package:foodsavr/features/third_party_integration/widgets/web_view.dart';
+import 'package:go_router/go_router.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:http/http.dart' as http;
@@ -66,6 +70,9 @@ class _FakeMarket implements SourceAdapter {
   Future<Connection?> connection() async =>
       await reading?.call() ??
       Connection(sourceId: id, connected: connects > disconnects.length);
+
+  @override
+  bool get usesWebView => false;
 
   @override
   Future<void> connect() async => connects++;
@@ -184,6 +191,108 @@ void main() {
       ]);
 
   group('a registered fake adapter', () {
+    /// The list on `/settings`, with the real sign-in page on
+    /// `/settings/web-view`.
+    Future<GoRouter> pumpRouted(
+      WidgetTester tester,
+      OAuthController controller,
+    ) async {
+      final router = GoRouter(
+        initialLocation: '/settings',
+        routes: [
+          GoRoute(
+            path: '/settings',
+            builder: (_, _) => Scaffold(
+              body: SingleChildScrollView(
+                child: OAuthConnectionsList(controller: controller),
+              ),
+            ),
+            routes: [
+              GoRoute(
+                path: 'web-view',
+                builder: (_, state) => WebView(
+                  sourceId: state.uri.queryParameters['source'] ?? '',
+                  controller: controller,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          path: 'assets/translations',
+          assetLoader: TestTranslationLoader(),
+          fallbackLocale: const Locale('en'),
+          child: Builder(
+            builder: (context) => MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets('connects from the list without the OAuth WebView', (
+      tester,
+    ) async {
+      final fake = _FakeMarket();
+      final controller = OAuthController(
+        oauth,
+        logger,
+        sources: withShipped(fake),
+      );
+      final router = await pumpRouted(tester, controller);
+
+      final tile = find.ancestor(
+        of: find.text('Fake Market'),
+        matching: find.byType(ConnectionTile),
+      );
+      await tester.tap(
+        find.descendant(
+          of: tile,
+          matching: find.widgetWithText(FilledButton, 'Connect'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(fake.connects, 1);
+      expect(router.state.uri.path, '/settings');
+      expect(find.byType(WebView), findsNothing);
+      expect(
+        find.descendant(of: tile, matching: find.text('Connected')),
+        findsOneWidget,
+      );
+      verifyNever(() => oauth.webViewController);
+      verifyNever(() => oauth.authorize(any()));
+    });
+
+    testWidgets('opened on the sign-in page, connects without the OAuth '
+        'WebView', (tester) async {
+      final fake = _FakeMarket();
+      final controller = OAuthController(
+        oauth,
+        logger,
+        sources: withShipped(fake),
+      );
+      final router = await pumpRouted(tester, controller);
+
+      unawaited(router.push<void>('/settings/web-view?source=fake-market'));
+      await tester.pumpAndSettle();
+
+      expect(fake.connects, 1);
+      expect(find.byType(WebView), findsNothing);
+      expect(router.state.uri.path, '/settings');
+      verifyNever(() => oauth.webViewController);
+    });
+
     testWidgets('appears in the connection list alongside the shipped stores', (
       tester,
     ) async {
