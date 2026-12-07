@@ -1,24 +1,43 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/open_food_facts_client.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:go_router/go_router.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/add_product_harness.dart';
 import '../support/localized_app.dart';
+
+class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
 
 void main() {
   late AddProductHarness harness;
   late ProductAddHelper helper;
 
-  setUpAll(setUpLocalizedApp);
+  setUpAll(() async {
+    registerFallbackValue(
+      RemoteConfigSettings(
+        fetchTimeout: Duration.zero,
+        minimumFetchInterval: Duration.zero,
+      ),
+    );
+    await setUpLocalizedApp();
+  });
   setUp(() async {
     harness = AddProductHarness();
     await harness.register();
@@ -40,6 +59,7 @@ void main() {
     WidgetTester tester,
     Future<Object?> Function(BuildContext context) flow, {
     FeatureModuleRegistry? modules,
+    FeatureModuleResolver? resolver,
   }) async {
     harness.useTallWindow(tester);
     final router = GoRouter(
@@ -55,6 +75,12 @@ void main() {
                 ),
               ),
             );
+            if (resolver != null) {
+              return FeatureModuleResolverScope(
+                resolver: resolver,
+                child: page,
+              );
+            }
             return modules == null
                 ? page
                 : FeatureModuleScope(modules: modules, child: page);
@@ -147,6 +173,54 @@ void main() {
 
     expect(scanned, isFalse);
     expect(find.byType(ReceiptScanView), findsNothing);
+  });
+
+  testWidgets('an open receipt scanner closes when Remote Config disables '
+      'receipt scanning live', (tester) async {
+    final catalog = bundledCatalog();
+    final defaults = catalog.remoteConfigDefaults(production: false);
+    final server = {...defaults};
+    final updates = StreamController<RemoteConfigUpdate>.broadcast();
+    addTearDown(updates.close);
+    final remoteConfig = _RemoteConfig();
+    when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.getBool(any())).thenAnswer(
+      (invocation) => server[invocation.positionalArguments.single as String]!,
+    );
+    when(() => remoteConfig.onConfigUpdated).thenAnswer((_) => updates.stream);
+    final remote = FeatureModuleRemoteConfig(
+      remoteConfig,
+      defaults,
+      Logger(level: Level.off),
+    );
+    addTearDown(remote.dispose);
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final resolver = FeatureModuleResolver(catalog, remote, preferences);
+    addTearDown(resolver.dispose);
+    await remote.start();
+
+    harness.mockDeviceCamera(tester, present: false);
+    bool? scanned;
+    await start(
+      tester,
+      (context) async =>
+          scanned = await ReceiptScanView.show(context, userId: 'user'),
+      resolver: resolver,
+    );
+
+    expect(find.byType(ReceiptScanView), findsOneWidget);
+    expect(scanned, isNull);
+
+    server['module_receipt_scan'] = false;
+    updates.add(RemoteConfigUpdate({'module_receipt_scan'}));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReceiptScanView), findsNothing);
+    expect(scanned, isFalse);
   });
 
   testWidgets('a chosen candidate prefills the form', (tester) async {
