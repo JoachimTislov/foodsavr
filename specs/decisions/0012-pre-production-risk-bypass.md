@@ -18,7 +18,7 @@ The bypass is **active** while the repository variable `RISK_BYPASS_UNTIL` holds
 
 While active, agents act without owner approval on:
 
-- merging human-merge PRs (`risk/security`, security paths, one-way doors) once every other merge-gate requirement holds on the current head; the integrating agent merges them with `gh pr merge --rebase --match-head-commit <sha>`. `scripts/github/merge_gate.py` does not read the switch and still refuses these PRs, so the bypass takes effect only through agents running `pr-integrate` and `integration-flow`; teaching the gate the switch is a separate change;
+- merging human-merge PRs (`risk/security`, security paths, one-way doors) once every other merge-gate requirement holds on the current head; the merge gate merges them like any `merge/auto` PR (see Gate below);
 - triage states the owner would otherwise set (`triage/ready-for-agent`) when the issue passes validation;
 - non-production deployments, migrations, and rules deployments to test environments.
 
@@ -33,8 +33,14 @@ The bypass never covers:
 
 Record the bypassed requirement in the affected PR or issue for audit.
 
+### Gate
+
+`scripts/github/merge_gate.py` reads the switch (#645) from its `RISK_BYPASS_UNTIL` environment variable, else the repository variable; a failed read counts as inactive. While active, the holds above no longer block a `merge/auto` PR, through the merge train, rebase, and validation ordering like any other PR. In manual review mode this includes the one-way-door human approval; in auto review mode the required review tier still applies. The gate keeps a lifted hold when the PR also touches what stays manual: secrets (`scripts/secrets/`, `scripts/human/`, `.env` files), production and release promotion (`.github/workflows/release.yml`, `infra/terraform/gcp/`), branch protection (`infra/terraform/github/`, `.agents/github/default-branch-ruleset.json`), a file added under `specs/`, `schemas/`, `registries/`, or `contracts/` (new spec concept), or a file list too long to inspect. A PR with no lifted hold is unaffected.
+
+Every bypassed merge prints a `merge-gate-risk-bypass` event line (PR, head, merge commit, skipped holds, expiry) in the gate run and posts it on the PR as a comment naming the skipped holds, with the same event as a JSON marker. The repository ledger is frozen (#665), so that comment is the durable audit record. A failed audit comment fails the gate run.
+
 ## Consequences
 
-- The integration flow (`integration-flow`, `pr-integrate`) runs without owner input while the switch is set.
+- The integration flow (`integration-flow`, `pr-integrate`) runs without owner input while the switch is set; human-merge PRs reach `develop` through the merge gate, not agent-run merges.
 - After the window, the target state is near-full automation where only planned high-blast-radius risks stay manual; that boundary is a later ADR.
 - Setting or clearing `RISK_BYPASS_UNTIL` is the only toggle, so ending the window is one command.
