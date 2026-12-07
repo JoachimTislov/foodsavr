@@ -8,7 +8,12 @@ name: Ops & Maintenance
 # - fault-intake (repository_dispatch monitoring_fault, every 6 h at :43, or
 #   dispatch): normalizes push webhooks and pull telemetry pollers (Firebase Spark
 #   Firestore / Blaze Cloud Logging via WIF) into deduplicated GitHub issues and
-#   bounded healing dispatches.
+#   bounded healing dispatches. Pull polling reads one environment's telemetry
+#   (scheduled runs: test; dispatch input `environment`): its Firebase project comes
+#   from DEPLOY_INSTANCE via the levels CLI and its credentials from the variables
+#   scripts/infra/apply.sh publishes with the same suffix
+#   (GCP_WORKLOAD_IDENTITY_PROVIDER_TEST, GCP_TELEMETRY_SERVICE_ACCOUNT_TEST; #489).
+#   Missing or mismatched credentials fail the run when polling is enabled.
 # - web-monitor (every 6 h at :13, or dispatch): synthetic probe for live web health
 #   (.github/actions/web-probe). Fork-safe (ADR 0008): skips cleanly when
 #   MONITOR_TARGET_URL is unset instead of probing upstream Hosting. The post-deploy
@@ -59,6 +64,11 @@ on:
         type: string
         required: false
         default: ""
+      environment:
+        description: "fault-intake: environment whose telemetry is polled (scheduled runs use test)"
+        type: choice
+        options: [test, production]
+        default: test
       dispatch_healing:
         description: "fault-intake: dispatch the agent-ops.yml implement operation for eligible code_fault events"
         type: boolean
@@ -139,8 +149,10 @@ jobs:
       actions: write
       id-token: write
     env:
-      TELEMETRY_SA: ${{ vars.GCP_TELEMETRY_SERVICE_ACCOUNT || vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
-      HAS_WIF_CONFIG: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && (vars.GCP_TELEMETRY_SERVICE_ACCOUNT != '' || vars.GCP_DEPLOY_SERVICE_ACCOUNT != '') }}
+      # Scheduled and push-triggered runs stay on the test project (#489).
+      TELEMETRY_ENV: ${{ inputs.environment || 'test' }}
+      POLL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.source != 'payload') }}
+      DEPLOY_INSTANCE: ${{ vars.DEPLOY_INSTANCE }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -183,40 +195,73 @@ jobs:
           fi
           printf '%s\n' "$PAYLOAD_JSON" > "$RUNNER_TEMP/intake-payload.json"
 
+      - uses: dart-lang/setup-dart@v1
+        if: env.POLL == 'true'
+
+      # Same levels CLI and suffix rule as scripts/infra/apply.sh, so the project and
+      # the credential variable names match what provisioning published.
+      - name: Resolve telemetry environment
+        id: target
+        if: env.POLL == 'true'
+        working-directory: packages/foodsavr_deploy
+        run: |
+          dart pub get
+          out="$RUNNER_TEMP/telemetry.env"
+          if ! dart run bin/levels.dart env --env "$TELEMETRY_ENV" --format github > "$out"; then
+            echo "::error::Could not resolve environment $TELEMETRY_ENV from deploy/instance.yaml and DEPLOY_INSTANCE. Fix: make setup."
+            exit 1
+          fi
+          project="$(sed -n 's/^PROJECT_ID=//p' "$out")"
+          if [ -z "$project" ]; then
+            echo "::error::Environment $TELEMETRY_ENV has no Firebase project in DEPLOY_INSTANCE. Fix: make setup."
+            exit 1
+          fi
+          echo "project=$project" >> "$GITHUB_OUTPUT"
+          echo "suffix=$(sed -n 's/^VAR_SUFFIX=//p' "$out")" >> "$GITHUB_OUTPUT"
+
+      - name: Check telemetry credentials
+        if: env.POLL == 'true'
+        env:
+          PROJECT_ID: ${{ steps.target.outputs.project }}
+          SUFFIX: ${{ steps.target.outputs.suffix }}
+          WIF_PROVIDER: ${{ vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] }}
+          TELEMETRY_SA: ${{ vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] }}
+        run: |
+          fix="Fix: make infra-gcp-apply ENV=$TELEMETRY_ENV, or set TELEMETRY_POLL_ENABLED=false."
+          if [ -z "$WIF_PROVIDER" ] || [ -z "$TELEMETRY_SA" ]; then
+            echo "::error::GCP_WORKLOAD_IDENTITY_PROVIDER$SUFFIX and GCP_TELEMETRY_SERVICE_ACCOUNT$SUFFIX are required to poll $TELEMETRY_ENV telemetry. $fix"
+            exit 1
+          fi
+          if [ "${TELEMETRY_SA##*@}" != "$PROJECT_ID.iam.gserviceaccount.com" ]; then
+            echo "::error::GCP_TELEMETRY_SERVICE_ACCOUNT$SUFFIX ($TELEMETRY_SA) belongs to another project than $PROJECT_ID ($TELEMETRY_ENV). $fix"
+            exit 1
+          fi
+          echo "Telemetry routing: $TELEMETRY_ENV -> project $PROJECT_ID via GCP_WORKLOAD_IDENTITY_PROVIDER$SUFFIX and $TELEMETRY_SA" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Authenticate to Google Cloud for telemetry polling (WIF)
         id: gcp-auth
-        if: >-
-          env.HAS_WIF_CONFIG == 'true' &&
-          (github.event_name == 'schedule' ||
-           (github.event_name == 'workflow_dispatch' && inputs.source != 'payload'))
+        if: env.POLL == 'true'
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ env.TELEMETRY_SA }}
+          workload_identity_provider: ${{ vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] }}
+          service_account: ${{ vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] }}
           token_format: access_token
 
       - name: Poll Firebase telemetry (Spark Firestore / Blaze Cloud Logging)
-        if: >-
-          github.event_name == 'schedule' ||
-          (github.event_name == 'workflow_dispatch' && inputs.source != 'payload')
+        if: env.POLL == 'true'
         env:
           ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
           FIREBASE_PLAN: ${{ vars.FIREBASE_PLAN }}
-          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
           INPUT_SOURCE: ${{ inputs.source }}
+          project: ${{ steps.target.outputs.project }}
         run: |
-          project="${FIREBASE_PROJECT_ID}"
-          if [ "$HAS_WIF_CONFIG" != "true" ] || [ -z "$ACCESS_TOKEN" ] || [ -z "$project" ]; then
-            echo "::warning::GCP WIF telemetry polling or FIREBASE_PROJECT_ID is not configured; skipping pull poll."
-            printf '{"events": []}\n' > "$RUNNER_TEMP/intake-payload.json"
-            exit 0
-          fi
           plan="auto"
           if [ "$INPUT_SOURCE" = "spark-firestore" ]; then plan="spark"; fi
           if [ "$INPUT_SOURCE" = "blaze-cloud-logging" ]; then plan="blaze"; fi
           python3 scripts/monitoring/poll_firebase_telemetry.py \
             --plan "$plan" \
             --project "$project" \
+            --environment "$TELEMETRY_ENV" \
             --out "$RUNNER_TEMP/intake-payload.json"
 
       - name: Run Fault Intake pipeline

@@ -41,8 +41,8 @@
       "autoHealVar": "AUTO_HEAL_ENABLED",
       "telemetryPollVar": "TELEMETRY_POLL_ENABLED",
       "wifVarsAllOf": [
-        "GCP_WORKLOAD_IDENTITY_PROVIDER",
-        "GCP_DEPLOY_SERVICE_ACCOUNT"
+        "GCP_WORKLOAD_IDENTITY_PROVIDER_TEST",
+        "GCP_TELEMETRY_SERVICE_ACCOUNT_TEST"
       ],
       "webMonitorWorkflow": "ops-maintenance.yml",
       "webMonitorRunName": "Ops & Maintenance: web-monitor",
