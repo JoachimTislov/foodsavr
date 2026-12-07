@@ -52,11 +52,11 @@ a ratio above 1 means paying. Budgets alert; they do not cap spend.
   environment. Production is applied only once its identity is merged on the
   integration branch (`origin/develop`), never in the run that created it.
 
-## Legal documents per environment (spec-ahead)
+## Legal documents per environment
 
-Each environment ships its own legal document set (tester terms outside production, full documents in production), decided in [ADR 0009](decisions/0009-legal-documents-per-environment.md); the manifest shape is [schemas/legal-documents.schema.json](schemas/legal-documents.schema.json). The environment's Firebase Hosting landing page serves the same version the app bundles (#371).
+Each environment ships its own legal document set (tester terms outside production, full documents in production), decided in [ADR 0009](decisions/0009-legal-documents-per-environment.md); the manifest shape is [schemas/legal-documents.schema.json](schemas/legal-documents.schema.json). The environment's Firebase Hosting landing page will serve the same version the app bundles (#371).
 
-Today the app bundles one English document pair for every environment (`assets/legal/`, `lib/constants/legal_docs.dart`), and only `development` and `production` flavors exist. Hosted builds pass the environment as `LEGAL_ENVIRONMENT`.
+The app loads the active environment's manifest from `assets/legal/legal_<environment>.json` via `lib/constants/legal_docs.dart`, picks the user's locale (`nb` or `en`, falling back to `en`), and substitutes `{contactEmail}` from `operator.contactEmail`. Only `development` and `production` app flavors exist today; hosted builds pass the environment as `LEGAL_ENVIRONMENT`. Subscription terms (#393), per-user acceptance records, and the landing page (#371) remain spec-ahead.
 
 ## Provider research (2026-11)
 
