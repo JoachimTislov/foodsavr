@@ -7,4 +7,4 @@ This environment is provided for testing LettMat (formerly FoodSavr). You may us
 You must be at least 18 years old to create an account independently, or aged 13–17 with parent or legal guardian consent. You can delete your account and associated data at any time at /account/delete (also reachable at /delete-account).
 
 LettMat is operated by its owner as a private person in Norway. Norwegian law applies.
-Contact: dev.joachim.tislov@gmail.com
+Contact: {contactEmail}

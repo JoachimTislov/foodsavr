@@ -9,4 +9,4 @@ Firebase handles sign-in and stores information such as your email address, inve
 Test data may be reset at any time. You can permanently delete your account and associated data at /account/delete (also reachable at /delete-account).
 
 Operator: the owner of LettMat, acting as a private person in Norway.
-Contact: dev.joachim.tislov@gmail.com
+Contact: {contactEmail}

@@ -44,4 +44,4 @@ Disse Vilkårene er underlagt og tolkes i samsvar med norsk lov.
 
 ### 9. Kontakt
 
-Spørsmål om disse Vilkårene kan sendes til dev.joachim.tislov@gmail.com.
+Spørsmål om disse Vilkårene kan sendes til {contactEmail}.

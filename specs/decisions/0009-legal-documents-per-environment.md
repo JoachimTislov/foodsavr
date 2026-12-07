@@ -26,7 +26,7 @@ Each environment has a single source for its document set. The app shows it (wit
 - A new version with a material change prompts the user to accept again; a non-material change does not.
 - Existing accounts must accept the first versioned documents on their next launch. Export and delete stay available without accepting.
 
-The manifest and acceptance shapes are [contracts/legal-documents.schema.json](../contracts/legal-documents.schema.json).
+The manifest and acceptance shapes are [schemas/legal-documents.schema.json](../schemas/legal-documents.schema.json).
 
 ### Operator, law and languages
 

@@ -22,6 +22,8 @@ final repo = Directory.current.path;
 int failures = 0;
 
 const featureRegistrySchema = 'specs/schemas/feature-registry.schema.json';
+const legalDocumentsSchema = 'specs/schemas/legal-documents.schema.json';
+const legalDocumentsAnchor = 'lib/constants/legal_docs.dart';
 
 void fail(String message) {
   stderr.writeln('SHAPE-SYNC FAIL: $message');
@@ -80,6 +82,8 @@ void checkSchemas() {
     if (entity is! File || !entity.path.endsWith('.schema.json')) continue;
     // Anchored per module, not at the top level: see checkFeatureCatalog.
     if (entity.path.endsWith(featureRegistrySchema.split('/').last)) continue;
+    // Anchored per class, with its manifests: see checkLegalManifests.
+    if (entity.path.endsWith(legalDocumentsSchema.split('/').last)) continue;
     final schema =
         jsonDecode(entity.readAsStringSync()) as Map<String, dynamic>;
     final desc = schema['description'] as String? ?? '';
@@ -239,10 +243,82 @@ void checkFeatureCatalog() {
   );
 }
 
+/// Problems of the legal document [manifest] at [path] against [schema]: the
+/// schema, the environment named by the file, and the referenced texts.
+List<String> legalManifestErrors(String path, String manifest, String schema) {
+  final instance = jsonDecode(manifest);
+  final result = JsonSchema.create(
+    jsonDecode(schema) as Map<String, dynamic>,
+  ).validate(instance, validateFormats: true);
+  if (!result.isValid) {
+    return [for (final error in result.errors) error.toString()];
+  }
+  final json = instance as Map<String, dynamic>;
+  final environment = json['environment'] as String;
+  return [
+    if (!path.endsWith('legal_$environment.json'))
+      'environment $environment does not match the file name',
+    for (final document in json['documents'] as List)
+      for (final text in ((document as Map)['locales'] as Map).values)
+        if (!File('$repo/$text').existsSync()) 'text missing in repo: $text',
+  ];
+}
+
+void checkLegalManifests() {
+  final schema = File('$repo/$legalDocumentsSchema').readAsStringSync();
+  final manifests =
+      Directory('$repo/assets/legal')
+          .listSync()
+          .whereType<File>()
+          .where((f) => RegExp(r'legal_\w+\.json$').hasMatch(f.path))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+  if (manifests.isEmpty) fail('no legal document manifests in assets/legal');
+  for (final file in manifests) {
+    legalManifestErrors(
+      file.path,
+      file.readAsStringSync(),
+      schema,
+    ).forEach((error) => fail('${file.path}: $error'));
+  }
+
+  final json = jsonDecode(schema) as Map<String, dynamic>;
+  final defs = json[r'$defs'] as Map;
+  final shapes = {
+    'LegalDocumentManifest': (json['properties'] as Map).keys.toSet(),
+    'LegalOperator':
+        ((json['properties'] as Map)['operator']['properties'] as Map).keys
+            .toSet(),
+    'LegalDocument': ((defs['document'] as Map)['properties'] as Map).keys
+        .toSet(),
+  };
+  final code = File('$repo/$legalDocumentsAnchor').readAsStringSync();
+  for (final MapEntry(key: className, value: props) in shapes.entries) {
+    final start = code.indexOf('class $className {');
+    final end = code.indexOf('\n}', start);
+    if (start < 0 || end < 0) {
+      fail('class $className not found in $legalDocumentsAnchor');
+      continue;
+    }
+    final fields = _declaredFields(code.substring(start, end), className);
+    for (final p in props.where((p) => !fields.contains(p))) {
+      fail('$className property "$p" not found in $legalDocumentsAnchor');
+    }
+    for (final f in fields.where((f) => !props.contains(f))) {
+      fail('model field "$f" of $className missing from schema properties');
+    }
+  }
+  stdout.writeln(
+    'legal documents: ${manifests.length} manifests validated, '
+    '${shapes.length} classes checked against $legalDocumentsAnchor',
+  );
+}
+
 void main() {
   checkAnchors();
   checkSchemas();
   checkFeatureCatalog();
+  checkLegalManifests();
   if (failures > 0) {
     stderr.writeln('$failures shape-sync failure(s)');
     exit(1);

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "foodsavr://legal-documents",
   "title": "LegalDocumentManifest",
-  "description": "Spec-ahead (ADR 0009). One manifest per environment: the single source of that environment's legal documents, read by the app (bundled offline copy of the same version) and by the environment's landing page (#371). $defs.acceptance is the per-user acceptance record. No code anchor yet; moves to schemas/ once implemented.",
+  "description": "One manifest per environment (ADR 0009): the single source of that environment's legal documents, read by the app (bundled offline copy of the same version) and by the environment's landing page (#371). Instances: assets/legal/legal_<environment>.json. Document texts write the operator's contact as the token {contactEmail}, which readers replace with operator.contactEmail. Code anchor: lib/constants/legal_docs.dart (LegalDocumentManifest, LegalOperator and LegalDocument; $defs.acceptance, $defs.ageDeclaration and $defs.guardianConsent are spec-ahead).",
   "type": "object",
   "required": ["environment", "operator", "documents"],
   "properties": {
@@ -31,8 +31,7 @@
           "documents": {
             "allOf": [
               { "contains": { "properties": { "kind": { "const": "privacy" } } } },
-              { "contains": { "properties": { "kind": { "const": "terms" } } } },
-              { "contains": { "properties": { "kind": { "const": "subscription" } } } }
+              { "contains": { "properties": { "kind": { "const": "terms" } } } }
             ],
             "items": { "properties": { "kind": { "not": { "const": "tester" } } } }
           }
@@ -50,7 +49,7 @@
     "documentKind": {
       "type": "string",
       "enum": ["tester", "privacy", "terms", "subscription"],
-      "description": "tester for development, test and staging; privacy, terms and subscription for production"
+      "description": "tester for development, test and staging; privacy, terms and subscription for production. Production requires privacy and terms; subscription becomes required when the subscription terms ship (#393)"
     },
     "document": {
       "type": "object",

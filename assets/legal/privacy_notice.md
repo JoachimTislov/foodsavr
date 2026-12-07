@@ -59,4 +59,4 @@ We may update this Privacy Policy as LettMat evolves. The latest version is alwa
 
 ### 9. Contact
 
-For privacy questions or GDPR data requests, contact us at dev.joachim.tislov@gmail.com.
+For privacy questions or GDPR data requests, contact us at {contactEmail}.
