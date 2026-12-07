@@ -580,6 +580,11 @@
 			"firstInventory": "Første lager",
 			"noInventories": "Ingen lagre ennå",
 			"syncError": "Lagret bare på denne enheten; synkronisering mislyktes."
+		},
+		"modules": {
+			"title": "Funksjoner",
+			"barcodeScan": "Strekkodeskanning",
+			"receiptScan": "Kvitteringsskanning"
 		}
 	},
 	"transfer": {

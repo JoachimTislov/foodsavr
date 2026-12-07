@@ -1,5 +1,6 @@
 ## 2026-12-07
 
+- You can now hide features you do not use, such as barcode or receipt scanning, in Settings.
 - Switching tabs in the navigation bar now opens each section at its home screen instead of restoring an old sub-page.
 - Fixed a web error that could occur when closing the terms or privacy notice while the dashboard was opening.
 

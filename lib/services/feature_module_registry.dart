@@ -65,17 +65,27 @@ class FeatureModule {
 
 /// The seam every feature entry point asks before offering a module.
 class FeatureModuleRegistry {
-  final Map<String, FeatureModule> _modules = {};
+  final Map<String, FeatureModule> _modules;
 
   /// The remote step: whether the Remote Config parameter leaves its module on.
   final bool Function(String key) _remoteEnabled;
+
+  /// The plan step: whether the user's plan includes the module.
+  final bool Function(FeatureModule module) _planIncludes;
+
+  /// The user step: ids of the modules the user hid.
+  final Set<String> hidden;
 
   /// Throws a [FormatException] for a catalog whose ids, Remote Config keys or
   /// dependencies are inconsistent.
   FeatureModuleRegistry(
     Iterable<FeatureModule> modules, {
     bool Function(String key) remoteEnabled = _allOn,
-  }) : _remoteEnabled = remoteEnabled {
+    bool Function(FeatureModule module) planIncludes = freePlanIncludes,
+    this.hidden = const {},
+  }) : _modules = {},
+       _remoteEnabled = remoteEnabled,
+       _planIncludes = planIncludes {
     final keys = <String>{};
     for (final module in modules) {
       if (_modules.containsKey(module.id)) {
@@ -96,28 +106,82 @@ class FeatureModuleRegistry {
     _checkDependencies();
   }
 
+  FeatureModuleRegistry._resolved(
+    this._modules,
+    this._remoteEnabled,
+    this._planIncludes,
+    this.hidden,
+  );
+
   factory FeatureModuleRegistry.parse(
     String catalog, {
     bool Function(String key) remoteEnabled = _allOn,
-  }) => FeatureModuleRegistry([
-    for (final entry in (loadYaml(catalog) as YamlMap)['modules'] as YamlList)
-      FeatureModule.fromYaml(entry as YamlMap),
-  ], remoteEnabled: remoteEnabled);
+    bool Function(FeatureModule module) planIncludes = freePlanIncludes,
+    Set<String> hidden = const {},
+  }) => FeatureModuleRegistry(
+    [
+      for (final entry in (loadYaml(catalog) as YamlMap)['modules'] as YamlList)
+        FeatureModule.fromYaml(entry as YamlMap),
+    ],
+    remoteEnabled: remoteEnabled,
+    planIncludes: planIncludes,
+    hidden: hidden,
+  );
 
   static bool _allOn(String key) => true;
+
+  /// Everyone is on the free plan until billing lands: only standard
+  /// modules. Trials and Plus picks plug in here later.
+  static bool freePlanIncludes(FeatureModule module) =>
+      module.entitlement == 'standard';
+
+  /// The same catalog resolved with other remote switches or hidden modules.
+  FeatureModuleRegistry resolve({
+    bool Function(String key)? remoteEnabled,
+    bool Function(FeatureModule module)? planIncludes,
+    Set<String>? hidden,
+  }) => FeatureModuleRegistry._resolved(
+    _modules,
+    remoteEnabled ?? _remoteEnabled,
+    planIncludes ?? _planIncludes,
+    hidden ?? this.hidden,
+  );
+
+  Iterable<FeatureModule> get modules => _modules.values;
 
   FeatureModule module(String id) =>
       _modules[id] ??
       (throw ArgumentError.value(id, 'id', 'unknown feature module'));
 
-  /// True when the module and everything it depends on is built and not
-  /// switched off. A module that is not kill-switchable skips only the
-  /// remote step (ADR 0008); it still has to be built.
-  bool isEnabled(String moduleId) {
+  /// Bundled Remote Config defaults, so an unreachable Remote Config keeps
+  /// standard modules on and, in [production], paid modules off until the
+  /// pre-paid-launch sign-off (ADR 0008, ADR 0009).
+  Map<String, bool> remoteConfigDefaults({required bool production}) => {
+    for (final module in modules)
+      ?module.remoteConfigKey: module.entitlement == 'standard' || !production,
+  };
+
+  /// True when the module passes the ADR 0008 resolution order (built, not
+  /// switched off remotely, in the plan, not hidden by the user) and so does
+  /// everything it depends on. A module that is not kill-switchable skips
+  /// only the remote step; it still has to be built.
+  bool isEnabled(String moduleId) => _resolves(moduleId, honorHidden: true);
+
+  /// Whether the user can hide or show the module: it is hideable and would
+  /// be enabled if the user hid nothing.
+  bool isHideable(String moduleId) =>
+      module(moduleId).userHideable && _resolves(moduleId, honorHidden: false);
+
+  bool _resolves(String moduleId, {required bool honorHidden}) {
     final entry = module(moduleId);
-    final built = entry.isBuilt && entry.dependencies.every(isEnabled);
-    if (!entry.killSwitchable) return built;
-    return built && _remoteEnabled(entry.remoteConfigKey!);
+    final key = entry.remoteConfigKey;
+    return entry.isBuilt &&
+        (!entry.killSwitchable || _remoteEnabled(key!)) &&
+        _planIncludes(entry) &&
+        !(honorHidden && entry.userHideable && hidden.contains(moduleId)) &&
+        entry.dependencies.every(
+          (id) => _resolves(id, honorHidden: honorHidden),
+        );
   }
 
   void _checkDependencies() {
