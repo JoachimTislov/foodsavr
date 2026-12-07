@@ -194,7 +194,10 @@ class ProductService {
 
       final observed = existingProduct.observedShelfLifeDays;
       final estimatedExpiry = observed == null
-          ? _shelfLifeService.estimateExpiration(existingProduct)
+          ? _shelfLifeService.estimateExpiration(
+              existingProduct,
+              addedDate: registeredAt,
+            )
           : ObservedShelfLife.expiryDate(registeredAt, observed);
       final updatedProduct = estimatedExpiry == null
           ? existingProduct.copyWith(
@@ -213,7 +216,7 @@ class ProductService {
         product: updatedProduct,
         matchedExisting: true,
         estimatedExpiryDays:
-            observed ?? estimatedExpiry?.difference(_clock.now()).inDays,
+            observed ?? estimatedExpiry?.difference(registeredAt).inDays,
       );
     }
 
@@ -229,7 +232,8 @@ class ProductService {
           );
     switch (lookup) {
       case OffFound(product: final data):
-        final estimatedExpiry = confirmedExpiry ?? _estimateFromTags(data.tags);
+        final estimatedExpiry =
+            confirmedExpiry ?? _estimateFromTags(data.tags, registeredAt);
         final newProduct = Product(
           id: '',
           name: data.name ?? normalizedBarcode,
@@ -261,7 +265,7 @@ class ProductService {
           // A date from the code is not an assumption about shelf life.
           estimatedExpiryDays: confirmedExpiry != null
               ? null
-              : estimatedExpiry?.difference(_clock.now()).inDays,
+              : estimatedExpiry?.difference(registeredAt).inDays,
         );
       case OffOffline():
         // Save the barcode now and look it up once the connection returns.
@@ -324,10 +328,11 @@ class ProductService {
     }
   }
 
-  DateTime? _estimateFromTags(List<String> tags) =>
+  DateTime? _estimateFromTags(List<String> tags, DateTime addedDate) =>
       _shelfLifeService.estimateExpiration(
         // A temporary, minimal product instance for estimation.
         Product(id: '0', name: '', description: '', userId: '', tags: tags),
+        addedDate: addedDate,
       );
 
   Future<int>? _replay;
@@ -464,10 +469,11 @@ class ProductService {
     int expiringSoonDays = PreferencesConfig.defaultExpiringSoonDays,
   }) async {
     final products = await getProducts(userId);
+    final now = _clock.now();
     final upcoming = [
       for (final product in products)
-        if (product.daysUntilFirstExpiry(expired: false) case final int days
-            when days == 0 || days <= expiringSoonDays)
+        if (product.daysUntilFirstExpiry(expired: false, now: now)
+            case final int days when days == 0 || days <= expiringSoonDays)
           (product: product, days: days),
     ]..sort((a, b) => a.days.compareTo(b.days));
     return [for (final entry in upcoming) entry.product];
@@ -477,9 +483,11 @@ class ProductService {
   /// expiry first.
   Future<List<Product>> getExpired(String? userId) async {
     final products = await getProducts(userId);
+    final now = _clock.now();
     final expired = [
       for (final product in products)
-        if (product.daysUntilFirstExpiry(expired: true) case final int days)
+        if (product.daysUntilFirstExpiry(expired: true, now: now)
+            case final int days)
           (product: product, days: days),
     ]..sort((a, b) => a.days.compareTo(b.days));
     return [for (final entry in expired) entry.product];
