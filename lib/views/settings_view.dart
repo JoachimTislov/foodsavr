@@ -13,6 +13,7 @@ import '../interfaces/i_auth_service.dart';
 import '../models/collection_model.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
+import '../services/feature_module_resolver.dart';
 import '../utils/collection_types.dart';
 import '../utils/theme_notifier.dart';
 import '../widgets/common/content_constraint.dart';
@@ -20,6 +21,7 @@ import '../widgets/settings/about_section.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/camera_access_tile.dart';
 import '../widgets/settings/data_export_section.dart';
+import '../widgets/settings/feature_modules_section.dart';
 import '../widgets/settings/settings_section.dart';
 import '../widgets/settings/settings_tile.dart';
 import '../features/third_party_integration/oauth_controller.dart';
@@ -87,6 +89,12 @@ class _SettingsViewState extends State<SettingsView> {
                     gap,
                     const _BehaviorSection(),
                     gap,
+                    if (getIt.isRegistered<FeatureModuleResolver>()) ...[
+                      FeatureModulesSection(
+                        resolver: getIt<FeatureModuleResolver>(),
+                      ),
+                      gap,
+                    ],
                     OAuthConnectionsList(controller: getIt<OAuthController>()),
                     gap,
                     SettingsSection(

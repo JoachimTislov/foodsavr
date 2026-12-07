@@ -159,6 +159,25 @@ void main() {
       expect(repository.remote['user-1']!.moveBoughtImmediately, isTrue);
     });
 
+    test('hidden modules are added, removed and saved', () async {
+      controller = create();
+      await settle();
+      expect(controller.hiddenModules, isEmpty);
+
+      await controller.setModuleHidden('barcodeScan', true);
+      await controller.setModuleHidden('receiptScan', true);
+
+      expect(controller.hiddenModules, {'barcodeScan', 'receiptScan'});
+      expect(repository.remote['user-1']!.hiddenModules, {
+        'barcodeScan',
+        'receiptScan',
+      });
+
+      await controller.setModuleHidden('barcodeScan', false);
+
+      expect(controller.hiddenModules, {'receiptScan'});
+    });
+
     test('setExpiringSoonDays updates, notifies, and saves', () async {
       controller = create();
       var notified = 0;

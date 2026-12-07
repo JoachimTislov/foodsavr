@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
@@ -12,13 +13,23 @@ import 'package:foodsavr/features/third_party_integration/services/source_adapte
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/web_access.dart';
+import 'package:foodsavr/utils/config.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Deployment environment (deploy/instance.yaml) whose Firebase project the
+/// build talks to; set by scripts/web/deploy_web.py. Local runs default to
+/// the test project.
+const deployEnvironment = String.fromEnvironment(
+  'DEPLOY_ENVIRONMENT',
+  defaultValue: 'test',
+);
 
 @module
 abstract class RegisterModule {
@@ -67,12 +78,25 @@ abstract class RegisterModule {
         ),
       );
 
-  /// The feature-module catalog bundled with the app (ADR 0008).
+  /// The feature-module catalog bundled with the app (ADR 0008), before the
+  /// remote and user steps; entry points ask `FeatureModuleResolver`.
   @preResolve
   @singleton
   Future<FeatureModuleRegistry> get featureModules async =>
       FeatureModuleRegistry.parse(
         await rootBundle.loadString(featureModuleCatalogAsset),
+      );
+
+  /// The Remote Config kill switches of the catalog's modules; emulator runs
+  /// have no Remote Config and keep the bundled defaults.
+  @lazySingleton
+  FeatureModuleRemoteConfig get featureModuleRemoteConfig =>
+      FeatureModuleRemoteConfig(
+        Config.useEmulators ? null : FirebaseRemoteConfig.instance,
+        getIt<FeatureModuleRegistry>().remoteConfigDefaults(
+          production: deployEnvironment == 'production',
+        ),
+        getIt<Logger>(),
       );
 
   @Named('supportsPersistence')

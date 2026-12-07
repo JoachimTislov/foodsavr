@@ -1,0 +1,78 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../services/feature_module_registry.dart';
+import '../../services/feature_module_resolver.dart';
+import 'settings_icon.dart';
+import 'settings_row_title.dart';
+import 'settings_section.dart';
+
+/// Lets the user hide the feature modules they do not use (ADR 0008). Lists
+/// the modules that are hideable and otherwise available; the choice syncs
+/// with the account preferences. Shows nothing when no module qualifies.
+class FeatureModulesSection extends StatelessWidget {
+  final FeatureModuleResolver resolver;
+
+  const FeatureModulesSection({super.key, required this.resolver});
+
+  /// The label and icon of a hideable module; null for one without a label,
+  /// which is then not offered.
+  static (String, IconData)? labelOf(String moduleId) => switch (moduleId) {
+    FeatureModuleIds.barcodeScan => (
+      'settings.modules.barcodeScan'.tr(),
+      Icons.qr_code_scanner,
+    ),
+    FeatureModuleIds.receiptScan => (
+      'settings.modules.receiptScan'.tr(),
+      Icons.receipt_long_outlined,
+    ),
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    // Rebuilds translated labels when the language changes.
+    context.locale;
+    return ListenableBuilder(
+      listenable: resolver,
+      builder: (context, _) {
+        final modules = resolver.modules;
+        final offered = [
+          for (final module in modules.modules)
+            if (modules.isHideable(module.id))
+              if (labelOf(module.id) case (final label, final icon))
+                (id: module.id, label: label, icon: icon),
+        ];
+        if (offered.isEmpty) return const SizedBox.shrink();
+        return SettingsSection(
+          title: 'settings.modules.title'.tr(),
+          children: [
+            for (final (:id, :label, :icon) in offered)
+              SwitchListTile(
+                key: ValueKey('module-$id'),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                secondary: SettingsIcon(icon),
+                title: SettingsRowTitle(label),
+                value: !modules.hidden.contains(id),
+                // Disabled while a module it depends on is hidden.
+                onChanged: modules.hidden.contains(id) || modules.isEnabled(id)
+                    ? (shown) => _setHidden(context, id, !shown)
+                    : null,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _setHidden(BuildContext context, String id, bool hidden) {
+    final messenger = ScaffoldMessenger.of(context);
+    resolver.setHidden(id, hidden).catchError((Object _) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('settings.behavior.syncError'.tr())),
+      );
+    });
+  }
+}

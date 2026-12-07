@@ -1,0 +1,173 @@
+import 'dart:async';
+
+import 'package:firebase_remote_config/firebase_remote_config.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(
+      RemoteConfigSettings(
+        fetchTimeout: Duration.zero,
+        minimumFetchInterval: Duration.zero,
+      ),
+    );
+  });
+
+  const defaults = {'module_a': true, 'module_b': false};
+  late _RemoteConfig remoteConfig;
+  late StreamController<RemoteConfigUpdate> updates;
+  late Map<String, bool> server;
+
+  setUp(() {
+    remoteConfig = _RemoteConfig();
+    updates = StreamController<RemoteConfigUpdate>.broadcast();
+    server = {...defaults};
+    when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.getBool(any())).thenAnswer(
+      (invocation) => server[invocation.positionalArguments.single as String]!,
+    );
+    when(() => remoteConfig.onConfigUpdated).thenAnswer((_) => updates.stream);
+  });
+
+  tearDown(() => updates.close());
+
+  FeatureModuleRemoteConfig create([FirebaseRemoteConfig? config]) =>
+      FeatureModuleRemoteConfig(config, defaults, Logger(level: Level.off));
+
+  test('starts from the bundled defaults; unknown keys stay on', () {
+    final config = create(remoteConfig);
+
+    expect(config.isOn('module_a'), isTrue);
+    expect(config.isOn('module_b'), isFalse);
+    expect(config.isOn('module_unknown'), isTrue);
+  });
+
+  test('without Remote Config the bundled defaults stay', () async {
+    final config = create();
+    await config.start();
+
+    expect(config.isOn('module_a'), isTrue);
+    expect(config.isOn('module_b'), isFalse);
+  });
+
+  test('registers the bundled defaults and applies fetched values', () async {
+    server = {'module_a': false, 'module_b': true};
+    final config = create(remoteConfig);
+    addTearDown(config.dispose);
+    var notified = 0;
+    config.addListener(() => notified++);
+
+    await config.start();
+
+    verify(() => remoteConfig.setDefaults(defaults)).called(1);
+    expect(config.isOn('module_a'), isFalse);
+    expect(config.isOn('module_b'), isTrue);
+    expect(notified, 1);
+  });
+
+  test('an unreachable Remote Config keeps the defaults', () async {
+    when(() => remoteConfig.fetchAndActivate()).thenThrow(Exception('offline'));
+    final config = create(remoteConfig);
+    addTearDown(config.dispose);
+
+    await config.start();
+
+    expect(config.isOn('module_a'), isTrue);
+    expect(config.isOn('module_b'), isFalse);
+  });
+
+  test('a failure to register defaults never reads unset values', () async {
+    when(() => remoteConfig.setDefaults(any())).thenThrow(Exception('no app'));
+    final config = create(remoteConfig);
+    addTearDown(config.dispose);
+
+    await config.start();
+
+    expect(config.isOn('module_a'), isTrue);
+    verifyNever(() => remoteConfig.getBool(any()));
+  });
+
+  test(
+    'a real-time update of a module key applies without a restart',
+    () async {
+      final config = create(remoteConfig);
+      addTearDown(config.dispose);
+      await config.start();
+      var notified = 0;
+      config.addListener(() => notified++);
+
+      server['module_a'] = false;
+      updates.add(RemoteConfigUpdate({'module_a'}));
+      await pumpEventQueue();
+
+      verify(() => remoteConfig.activate()).called(1);
+      expect(config.isOn('module_a'), isFalse);
+      expect(notified, 1);
+    },
+  );
+
+  test('updates of unrelated keys are ignored', () async {
+    final config = create(remoteConfig);
+    addTearDown(config.dispose);
+    await config.start();
+
+    updates.add(RemoteConfigUpdate({'other_flag'}));
+    await pumpEventQueue();
+
+    verifyNever(() => remoteConfig.activate());
+  });
+
+  test(
+    'falls back to fetch-only when real-time updates are unsupported',
+    () async {
+      server = {'module_a': false, 'module_b': true};
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenThrow(UnsupportedError('not supported on this platform'));
+      final config = create(remoteConfig);
+      addTearDown(config.dispose);
+
+      await config.start();
+
+      expect(config.isOn('module_a'), isFalse);
+      expect(config.isOn('module_b'), isTrue);
+    },
+  );
+
+  test('concurrent start calls fetch and subscribe only once', () async {
+    final gate = Completer<bool>();
+    when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) => gate.future);
+    final config = create(remoteConfig);
+    addTearDown(config.dispose);
+
+    final first = config.start();
+    final second = config.start();
+    gate.complete(true);
+    await Future.wait([first, second]);
+
+    verify(() => remoteConfig.setDefaults(defaults)).called(1);
+    verify(() => remoteConfig.fetchAndActivate()).called(1);
+    verify(() => remoteConfig.onConfigUpdated).called(1);
+  });
+
+  test('disposing while start is in flight skips refresh and listen', () async {
+    final gate = Completer<bool>();
+    when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) => gate.future);
+    final config = create(remoteConfig);
+
+    final starting = config.start();
+    config.dispose();
+    gate.complete(true);
+    await starting;
+
+    verifyNever(() => remoteConfig.onConfigUpdated);
+  });
+}

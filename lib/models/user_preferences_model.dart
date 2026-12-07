@@ -29,6 +29,10 @@ abstract class UserPreferences with _$UserPreferences {
     /// Whether checking a shopping-list item moves it into the default
     /// inventory at once, instead of on "Done shopping".
     @Default(false) bool moveBoughtImmediately,
+
+    /// Ids of the feature modules the user hid (ADR 0008). Only modules
+    /// marked `userHideable` in the catalog are affected.
+    @Default(<String>{}) Set<String> hiddenModules,
   }) = _UserPreferences;
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>

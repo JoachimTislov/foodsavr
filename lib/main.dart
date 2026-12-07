@@ -17,8 +17,10 @@ import 'firebase_options.dart';
 import 'firebase_options_prod.dart';
 import 'interfaces/i_auth_service.dart';
 import 'interfaces/i_error_reporter.dart';
+import 'register_module.dart';
 import 'routes/go_router.dart';
 import 'service_locator.dart';
+import 'services/feature_module_remote_config.dart';
 import 'services/offline_sync.dart';
 import 'services/web_access.dart';
 
@@ -34,6 +36,8 @@ import 'utils/app_locales.dart';
 import 'utils/startup_loader.dart';
 import 'widgets/common/app_zoom_wrapper.dart';
 
+export 'register_module.dart' show deployEnvironment;
+
 const dummyOptions = FirebaseOptions(
   apiKey: 'AIzaSyDummyKeyForDemoOnly',
   appId: '1:1234567890:web:dummyid123456',
@@ -42,14 +46,6 @@ const dummyOptions = FirebaseOptions(
 );
 
 var initializedAppCheck = false;
-
-/// Deployment environment (deploy/instance.yaml) whose Firebase project the
-/// build talks to; set by scripts/web/deploy_web.py. Local runs default to
-/// the test project.
-const deployEnvironment = String.fromEnvironment(
-  'DEPLOY_ENVIRONMENT',
-  defaultValue: 'test',
-);
 
 /// Firebase options of [environment]: the production project's for
 /// `production`, the tracked test project's otherwise. Production without
@@ -164,6 +160,8 @@ void main() async {
 
   // Start syncing the signed-in user's preferences from app start.
   getIt<PreferencesController>();
+  // Fetch the module kill switches and follow their real-time updates.
+  unawaited(getIt<FeatureModuleRemoteConfig>().start());
   // Look up barcodes that were scanned while offline once a connection returns.
   getIt<OfflineSync>().start();
 

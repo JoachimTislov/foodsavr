@@ -6,6 +6,7 @@ import 'package:foodsavr/features/third_party_integration/models/connection_mode
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/oauth_service.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/constants/public_routes.dart';
@@ -33,6 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../helpers/feature_modules.dart';
 import '../helpers/in_memory_preferences_repository.dart';
 import '../support/app_flows.dart';
 
@@ -193,6 +195,9 @@ void main() async {
         getIt<Logger>(),
       );
       getIt.registerSingleton<PreferencesController>(preferencesController);
+      getIt.registerSingleton<FeatureModuleResolver>(
+        bundledResolver(preferencesController),
+      );
       final mockAuthController = _MockAuthController();
       when(() => mockAuthController.isLoading).thenReturn(false);
       when(() => mockAuthController.errorMessage).thenReturn(null);
@@ -291,6 +296,8 @@ void main() async {
 
         expect(find.text('APPEARANCE'), findsOneWidget);
         expect(find.text('GROCERY INTEGRATIONS'), findsOneWidget);
+        expect(find.text('FEATURES'), findsOneWidget);
+        expect(find.text('Barcode scanning'), findsOneWidget);
         expect(find.text('PERMISSIONS'), findsOneWidget);
         expect(find.text('Camera access'), findsOneWidget);
         expect(find.text('DATA EXPORT'), findsOneWidget);
