@@ -68,8 +68,9 @@ def _healthy_gh_api(root: Path, endpoint: str) -> tuple[bool, Any, str]:
                 {"name": "RELEASE_TOPOLOGY", "value": "full-channels"},
                 {"name": "AUTO_HEAL_ENABLED", "value": "true"},
                 {"name": "TELEMETRY_POLL_ENABLED", "value": "true"},
-                {"name": "GCP_WORKLOAD_IDENTITY_PROVIDER", "value": "projects/1/locations/global/workloadIdentityPools/gh"},
-                {"name": "GCP_DEPLOY_SERVICE_ACCOUNT", "value": "deploy@proj.iam.gserviceaccount.com"},
+                # Fault intake polls the test environment with its own credentials (#489).
+                {"name": "GCP_WORKLOAD_IDENTITY_PROVIDER_TEST", "value": "projects/1/locations/global/workloadIdentityPools/gh"},
+                {"name": "GCP_TELEMETRY_SERVICE_ACCOUNT_TEST", "value": "telemetry@proj-test.iam.gserviceaccount.com"},
             ]
         }, ""
     if endpoint.startswith("repos/{owner}/{repo}/branches"):
