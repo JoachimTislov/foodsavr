@@ -98,8 +98,7 @@ class ReceiptIngestionService {
     Iterable<CatalogProduct>? catalog,
   }) async {
     final receiptId = ReceiptRecord.idFor(receipt);
-    final exists = await _alreadyAdded(userId, receiptId);
-    if (exists == true) {
+    if (await _receipts.exists(userId, receiptId)) {
       _logger.i('Receipt $receiptId was already added');
       return const ReceiptIngestionResult(
         savedProducts: [],
@@ -107,13 +106,7 @@ class ReceiptIngestionService {
         alreadyAdded: true,
       );
     }
-    // When `exists` succeeded (false), the inbox is reachable so partial
-    // progress must be read before retrying; continuing on a read failure
-    // would write earlier lines again. When `exists` returned null the inbox
-    // itself is unavailable, so keep the best-effort ingest path.
-    final parts = exists == null
-        ? const <ReceiptRecord>[]
-        : await _receipts.partsOf(userId, receiptId);
+    final parts = await _receipts.partsOf(userId, receiptId);
     final savedLines = {for (final part in parts) ...part.lines};
 
     final target =
@@ -253,18 +246,6 @@ class ReceiptIngestionService {
       pendingItems: pending,
       rejectedItems: withheld,
     );
-  }
-
-  /// Returns whether [receiptId] was already recorded, or null when the
-  /// receipt inbox itself cannot be read (for example before the inbox rule is
-  /// applied) so first-time ingestion stays best effort.
-  Future<bool?> _alreadyAdded(String userId, String receiptId) async {
-    try {
-      return await _receipts.exists(userId, receiptId);
-    } catch (e) {
-      _logger.w('Could not check receipt $receiptId, ingesting it: $e');
-      return null;
-    }
   }
 
   /// Writes the idempotency record. A failure is logged, not thrown: the

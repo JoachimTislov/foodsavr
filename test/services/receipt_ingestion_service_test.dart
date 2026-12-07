@@ -26,11 +26,14 @@ class _FakeProduct extends Fake implements Product {}
 
 class _InMemoryReceiptRepository implements IReceiptRepository {
   final Map<String, ReceiptRecord> records = {};
+  bool failExists = false;
   bool failPartsOf = false;
 
   @override
-  Future<bool> exists(String userId, String receiptId) async =>
-      records.containsKey('$userId/$receiptId');
+  Future<bool> exists(String userId, String receiptId) async {
+    if (failExists) throw Exception('exists query failed');
+    return records.containsKey('$userId/$receiptId');
+  }
 
   @override
   Future<bool> create(String userId, ReceiptRecord record) async {
@@ -74,6 +77,12 @@ class _FailingReceiptRepository implements IReceiptRepository {
 
   @override
   Future<List<ReceiptRecord>> list(String userId) async =>
+      throw Exception('permission-denied');
+}
+
+class _FailingWriteReceiptRepository extends _InMemoryReceiptRepository {
+  @override
+  Future<bool> create(String userId, ReceiptRecord record) async =>
       throw Exception('permission-denied');
 }
 
@@ -523,6 +532,55 @@ void main() {
       },
     );
 
+    test('stops retry without writing products when existence check fails and '
+        'writes only outstanding lines once reads recover', () async {
+      var nextId = 0;
+      var failBread = true;
+      final created = <Product>[];
+      when(() => productService.addProduct(any())).thenAnswer((
+        invocation,
+      ) async {
+        final product = invocation.positionalArguments.first as Product;
+        if (failBread && product.name == 'Bread') {
+          throw Exception('storage write failed');
+        }
+        final saved = product.copyWith(id: 'generated-${nextId++}');
+        created.add(saved);
+        return saved;
+      });
+      final receipt = _receipt([_position('Milk'), _position('Bread')]);
+
+      final first = await service.ingestReceiptDetailed(receipt, 'user-1');
+      expect(first.savedProducts.map((p) => p.name), ['Milk']);
+      expect(first.failedItems, 1);
+
+      clearInteractions(productService);
+      clearInteractions(collectionService);
+      receipts.failExists = true;
+
+      await expectLater(
+        service.ingestReceiptDetailed(receipt, 'user-1'),
+        throwsA(isA<Exception>()),
+      );
+
+      verifyNever(() => productService.addProduct(any()));
+      verifyNever(
+        () => collectionService.addProductsToCollection(any(), any()),
+      );
+      expect(created.map((p) => p.name), ['Milk']);
+
+      receipts.failExists = false;
+      failBread = false;
+      final retried = await service.ingestReceiptDetailed(receipt, 'user-1');
+
+      expect(retried.savedProducts.map((p) => p.name), ['Bread']);
+      expect(created.map((p) => p.name), ['Milk', 'Bread']);
+      expect(
+        receipts.records['user-1/${ReceiptRecord.idFor(receipt)}']?.lines,
+        [0, 1],
+      );
+    });
+
     test('a failed ingest records nothing so the user can retry', () async {
       when(
         () => productService.addProduct(any()),
@@ -540,17 +598,17 @@ void main() {
 
   group('record unavailable', () {
     test(
-      'still places the items when the record cannot be read or written',
+      'still places the items when recording the receipt fails after writes',
       () async {
-        final failing = ReceiptIngestionService(
+        final failingWrite = ReceiptIngestionService(
           productService,
           collectionService,
           preferences,
-          _FailingReceiptRepository(),
+          _FailingWriteReceiptRepository(),
           Logger(level: Level.off),
         );
 
-        final result = await failing.ingestReceiptDetailed(
+        final result = await failingWrite.ingestReceiptDetailed(
           _receipt([_position('Milk'), _position('Bread')]),
           'user-1',
           collectionId: 'inv-1',
@@ -564,6 +622,33 @@ void main() {
             'generated-1',
           ]),
         ).called(1);
+      },
+    );
+
+    test(
+      'stops without writing products when prior receipt progress cannot be read',
+      () async {
+        final failingRead = ReceiptIngestionService(
+          productService,
+          collectionService,
+          preferences,
+          _FailingReceiptRepository(),
+          Logger(level: Level.off),
+        );
+
+        await expectLater(
+          failingRead.ingestReceiptDetailed(
+            _receipt([_position('Milk'), _position('Bread')]),
+            'user-1',
+            collectionId: 'inv-1',
+          ),
+          throwsA(isA<Exception>()),
+        );
+
+        verifyNever(() => productService.addProduct(any()));
+        verifyNever(
+          () => collectionService.addProductsToCollection(any(), any()),
+        );
       },
     );
   });
