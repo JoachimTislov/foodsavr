@@ -55,6 +55,7 @@ void main() {
   late AddProductHarness harness;
   late _Ingestion ingestion;
   late _Reader reader;
+  ValueChanged<List<Product>>? onIngested;
 
   setUpAll(() async {
     await setUpLocalizedApp();
@@ -76,6 +77,7 @@ void main() {
         ),
       );
     reader = _Reader();
+    onIngested = null;
   });
   tearDown(() => getIt.reset());
 
@@ -91,6 +93,7 @@ void main() {
             context,
             userId: 'user',
             photoReader: reader,
+            onIngested: onIngested,
           ),
           child: const Text('open'),
         ),
@@ -169,6 +172,8 @@ void main() {
   testWidgets('lines held back for review open the review after adding', (
     tester,
   ) async {
+    final reported = <Product>[];
+    onIngested = reported.addAll;
     final held = IngestionPipeline().ingest(
       const IngestionInput(
         id: 'receipt:rema:hash:1',
@@ -205,7 +210,71 @@ void main() {
     expect(find.byType(ReceiptScanView), findsNothing);
     expect(find.byType(PendingItemsView), findsOneWidget);
     expect(find.text('LETTMELK 1L'), findsOneWidget);
-    expect(find.text('Added 1 items. 1 item needs a check.'), findsOneWidget);
+    expect(find.text('Added 1 item. 1 item needs a check.'), findsOneWidget);
+    expect(reported.map((p) => p.id), ['p1']);
+
+    when(
+      () => ingestion.ingestReceiptDetailed(
+        any(),
+        'user',
+        collectionId: any(named: 'collectionId'),
+        excluded: any(named: 'excluded'),
+      ),
+    ).thenAnswer(
+      (_) async => const ReceiptIngestionResult(
+        savedProducts: [
+          Product(id: 'p2', name: 'Milk', description: '', userId: 'user'),
+        ],
+        failedItems: 0,
+      ),
+    );
+    await tester.tap(find.text('Add 1 item'));
+    await tester.pumpAndSettle();
+
+    // The scan's caller also hears about lines added from the review.
+    expect(reported.map((p) => p.id), ['p1', 'p2']);
+    expect(find.byType(PendingItemsView), findsNothing);
+  });
+
+  testWidgets('a receipt held back entirely opens the review, not an error', (
+    tester,
+  ) async {
+    final held = IngestionPipeline().ingestBatch(
+      [
+        for (final (line, name) in ['BANANER', 'LETTMELK 1L'].indexed)
+          IngestionInput(
+            id: 'receipt:rema:hash:$line',
+            rawName: name,
+            source: IngestionSource.receipt,
+          ),
+      ],
+      catalog: const [CatalogProduct(id: 'x', name: 'Kaffe')],
+    );
+    when(
+      () => ingestion.ingestReceiptDetailed(
+        any(),
+        'user',
+        collectionId: any(named: 'collectionId'),
+        excluded: any(named: 'excluded'),
+        catalog: any(named: 'catalog'),
+      ),
+    ).thenAnswer(
+      (_) async => ReceiptIngestionResult(
+        savedProducts: const [],
+        failedItems: 0,
+        rejectedItems: held.rejected,
+      ),
+    );
+    await pump(tester);
+
+    await tester.tap(find.text('Take photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add items to inventory'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Failed to add'), findsNothing);
+    expect(find.byType(PendingItemsView), findsOneWidget);
+    expect(find.text('2 items need a check.'), findsOneWidget);
   });
 
   testWidgets('a failed read explains itself and can be retried', (

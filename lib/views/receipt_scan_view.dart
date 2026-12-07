@@ -401,13 +401,17 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
             (_, 0) => 'receipt.added'.tr(
               namedArgs: {'count': '${result.savedProducts.length}'},
             ),
-            _ => 'pendingItems.addedWithReview'.plural(
-              toReview,
-              namedArgs: {
-                'count': '${result.savedProducts.length}',
-                'review': '$toReview',
-              },
-            ),
+            _ => [
+              if (added)
+                'pendingItems.added'.plural(
+                  result.savedProducts.length,
+                  namedArgs: {'count': '${result.savedProducts.length}'},
+                ),
+              'pendingItems.needCheck'.plural(
+                toReview,
+                namedArgs: {'count': '$toReview'},
+              ),
+            ].join(' '),
           }),
           action: !added || !canTrackExpiry
               ? null

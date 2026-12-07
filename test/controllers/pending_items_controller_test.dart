@@ -222,13 +222,32 @@ void main() {
     expect(writtenLines(), ['LETTMELK']);
   });
 
-  test('without the product list every line is added as before', () async {
-    when(() => products.getProducts('user')).thenThrow(StateError('offline'));
+  for (final (label, answer) in [
+    ('an unreadable product list', () => throw StateError('offline')),
+    ('no products yet', () async => <Product>[]),
+  ]) {
+    test('with $label every line is added as before', () async {
+      when(() => products.getProducts('user')).thenAnswer((_) => answer());
 
-    final (:result, :review) = await controller.ingestReceipt(receipt, 'user');
+      final (:result, :review) = await controller.ingestReceipt(
+        receipt,
+        'user',
+      );
 
-    expect(review, isNull);
-    expect(result.savedProducts, hasLength(3));
-    expect(controller.countFor('user'), 0);
+      expect(review, isNull);
+      expect(result.savedProducts, hasLength(3));
+      expect(controller.countFor('user'), 0);
+    });
+  }
+
+  test('a second tap while saving writes nothing twice', () async {
+    final review = (await controller.ingestReceipt(receipt, 'user')).review!;
+
+    final first = controller.save(review);
+    final second = await controller.save(review);
+    await first;
+
+    expect(second.done, isFalse);
+    expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL', 'BANANER']);
   });
 }

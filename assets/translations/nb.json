@@ -626,13 +626,13 @@
 	},
 	"pendingItems": {
 		"title": "Gå gjennom varer",
-		"intro": "Disse kvitteringslinjene lignet ikke nok på produktene dine til å legges til automatisk. Behold dem du kjøpte, og fjern resten.",
+		"intro": "Disse kvitteringslinjene lignet ikke nok på produktene dine til å legges til automatisk. De legges til slik de står på kvitteringen. Behold dem du kjøpte, og fjern resten.",
 		"count": {
 			"zero": "{count} varer å gå gjennom",
 			"one": "{count} vare å gå gjennom",
 			"other": "{count} varer å gå gjennom"
 		},
-		"suggestion": "Ligner på {name} ({percent} % treff)",
+		"suggestion": "Ligner på {name} blant produktene dine ({percent} % treff)",
 		"noSuggestion": "Ingen nære treff blant produktene dine",
 		"quantity": "Antall {count}",
 		"shelfLife": {
@@ -655,10 +655,15 @@
 			"other": "{count} varer kunne ikke legges til. Prøv igjen."
 		},
 		"saveFailed": "Varene kunne ikke lagres. Sjekk tilkoblingen og prøv igjen.",
-		"addedWithReview": {
-			"zero": "La til {count} varer. {review} varer må sjekkes.",
-			"one": "La til {count} varer. {review} vare må sjekkes.",
-			"other": "La til {count} varer. {review} varer må sjekkes."
+		"added": {
+			"zero": "La til {count} varer.",
+			"one": "La til {count} vare.",
+			"other": "La til {count} varer."
+		},
+		"needCheck": {
+			"zero": "{count} varer må sjekkes.",
+			"one": "{count} vare må sjekkes.",
+			"other": "{count} varer må sjekkes."
 		},
 		"emptyTitle": "Ingenting å gå gjennom",
 		"emptySubtitle": "Kvitteringslinjer som må sjekkes, vises her."

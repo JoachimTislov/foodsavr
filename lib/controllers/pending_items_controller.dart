@@ -22,7 +22,8 @@ class PendingItem {
   final int line;
 
   /// Whether the next save adds this line; false discards it.
-  bool keep = true;
+  bool get keep => _keep;
+  bool _keep = true;
 
   /// True when the line matched one of the user's products plausibly; false
   /// when no product came close enough to suggest.
@@ -62,10 +63,12 @@ class PendingReview {
   /// Receives the products a save added.
   final ValueChanged<List<Product>>? onSaved;
 
-  PendingSaveStatus status = PendingSaveStatus.idle;
+  PendingSaveStatus get status => _status;
+  PendingSaveStatus _status = PendingSaveStatus.idle;
 
   /// Lines the last save could not write; 0 when it failed as a whole.
-  int failedItems = 0;
+  int get failedItems => _failedItems;
+  int _failedItems = 0;
 
   String? get storeChain => receipt.store?.value;
   DateTime? get purchasedAt => receipt.purchaseDate?.value;
@@ -118,8 +121,9 @@ class PendingItemsController extends ChangeNotifier {
   /// Ingests [receipt] against [userId]'s products and queues the lines the
   /// pipeline withheld; returns the service result and the new review.
   ///
-  /// Without a readable product list every valid line is written, as before
-  /// the confidence gate.
+  /// Without products to match against (none yet, or unreadable) every valid
+  /// line is written, as before the confidence gate: no line could be told
+  /// apart from another.
   Future<ReceiptReviewResult> ingestReceipt(
     RecognizedReceipt receipt,
     String userId, {
@@ -129,9 +133,10 @@ class PendingItemsController extends ChangeNotifier {
   }) async {
     List<CatalogProduct>? catalog;
     try {
-      catalog = IngestionPipeline.catalogFromProducts(
-        await _products.getProducts(userId),
-      );
+      final owned = await _products.getProducts(userId);
+      if (owned.isNotEmpty) {
+        catalog = IngestionPipeline.catalogFromProducts(owned);
+      }
     } catch (error) {
       _logger.w(
         'Products unavailable; adding every receipt line',
@@ -171,7 +176,7 @@ class PendingItemsController extends ChangeNotifier {
   /// Keeps or discards [item] on the next save.
   void setKeep(PendingReview review, PendingItem item, bool keep) {
     if (review.status == PendingSaveStatus.saving || item.keep == keep) return;
-    item.keep = keep;
+    item._keep = keep;
     notifyListeners();
   }
 
@@ -179,7 +184,7 @@ class PendingItemsController extends ChangeNotifier {
   void setAll(PendingReview review, bool keep) {
     if (review.status == PendingSaveStatus.saving) return;
     for (final item in review.items) {
-      item.keep = keep;
+      item._keep = keep;
     }
     notifyListeners();
   }
@@ -195,8 +200,8 @@ class PendingItemsController extends ChangeNotifier {
       return (saved: const <Product>[], done: false);
     }
     review
-      ..status = PendingSaveStatus.saving
-      ..failedItems = 0;
+      .._status = PendingSaveStatus.saving
+      .._failedItems = 0;
     notifyListeners();
     try {
       final result = await _ingestion.ingestReceiptDetailed(
@@ -215,8 +220,8 @@ class PendingItemsController extends ChangeNotifier {
       if (result.failedItems > 0) {
         await _dropSavedLines(review);
         review
-          ..status = PendingSaveStatus.failed
-          ..failedItems = result.failedItems;
+          .._status = PendingSaveStatus.failed
+          .._failedItems = result.failedItems;
         notifyListeners();
         return (saved: result.savedProducts, done: false);
       }
@@ -225,14 +230,15 @@ class PendingItemsController extends ChangeNotifier {
       return (saved: result.savedProducts, done: true);
     } catch (error) {
       _logger.e('Failed to save reviewed receipt items', error: error);
-      review.status = PendingSaveStatus.failed;
+      review._status = PendingSaveStatus.failed;
       notifyListeners();
       return (saved: const <Product>[], done: false);
     }
   }
 
-  /// Removes the lines a partly failed save wrote; when the saved lines
-  /// cannot be read, the review keeps them and the service skips them.
+  /// Removes the lines a partly failed save wrote. When the saved lines
+  /// cannot be read, the review keeps them; the service skips them on retry
+  /// as long as it recorded them.
   Future<void> _dropSavedLines(PendingReview review) async {
     try {
       final parts = await _receipts.partsOf(review.userId, review.id);
@@ -243,7 +249,8 @@ class PendingItemsController extends ChangeNotifier {
     }
   }
 
-  /// The receipt line of [evaluated], from its id `<receiptId>:<line>`.
+  /// The receipt line of [evaluated], from the id `<receiptId>:<line>` that
+  /// [ReceiptIngestionService] gives each receipt input.
   static int? _lineOf(IngestedItem evaluated) {
     final id = evaluated.input.id;
     return int.tryParse(id.substring(id.lastIndexOf(':') + 1));
