@@ -28,16 +28,22 @@ class BatchExpiryView extends StatefulWidget {
 
   /// Opens the session above the whole app, keeping the caller's feature
   /// modules; returns true when anything was saved.
-  static Future<bool?> show(BuildContext context, {String? collectionId}) {
-    final scope = context.getInheritedWidgetOfExactType<FeatureModuleScope>();
+  static Future<bool?> show(
+    BuildContext context, {
+    String? collectionId,
+    FeatureModuleRegistry? modules,
+  }) {
+    final resolved =
+        modules ??
+        context.getInheritedWidgetOfExactType<FeatureModuleScope>()?.modules;
     return Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) {
           final view = BatchExpiryView(collectionId: collectionId);
-          return scope == null
+          return resolved == null
               ? view
-              : FeatureModuleScope(modules: scope.modules, child: view);
+              : FeatureModuleScope(modules: resolved, child: view);
         },
       ),
     );

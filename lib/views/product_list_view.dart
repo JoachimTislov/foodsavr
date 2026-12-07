@@ -165,13 +165,10 @@ class _ProductListViewState extends State<ProductListView> {
               onPressed: () async {
                 final userId = _controller.userId;
                 if (userId == null) return;
-                final ingested =
-                    await Navigator.of(context, rootNavigator: true).push<bool>(
-                      MaterialPageRoute(
-                        fullscreenDialog: true,
-                        builder: (context) => ReceiptScanView(userId: userId),
-                      ),
-                    );
+                final ingested = await ReceiptScanView.show(
+                  context,
+                  userId: userId,
+                );
                 if (ingested == true && mounted) {
                   await _reloadProductsAfterMutation();
                 }
