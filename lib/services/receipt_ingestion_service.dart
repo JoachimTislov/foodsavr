@@ -1,5 +1,3 @@
-import 'package:foodsavr_core/foodsavr_core.dart'
-    show ShelfLifeInferer, FoodCategory;
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
@@ -9,14 +7,18 @@ import '../interfaces/i_receipt_repository.dart';
 import '../models/product_model.dart';
 import '../models/receipt_record.dart';
 import 'collection_service.dart';
-import 'receipt_barcode_mapping.dart';
+import 'ingestion_pipeline.dart';
 import 'product_service.dart';
+import 'receipt_barcode_mapping.dart';
 
-/// Converts a recognized supermarket receipt into inventory products.
+/// Converts a recognized supermarket receipt into inventory products through
+/// [IngestionPipeline].
 ///
-/// Items land in a target inventory with an estimated expiry where the
-/// shelf-life inferer knows the category, and each receipt is recorded so
-/// ingesting it again adds nothing.
+/// Items land in a target inventory with an estimated expiry inferred by the
+/// shared `foodsavr_core` pipeline, and each receipt is recorded so ingesting
+/// it again adds nothing. When a [CatalogProduct] catalog is supplied, only
+/// [IngestionOutcome.accepted] items are written automatically; pending and
+/// rejected items are returned on [ReceiptIngestionResult] for review (#193).
 @lazySingleton
 class ReceiptIngestionService {
   final ProductService _productService;
@@ -24,33 +26,35 @@ class ReceiptIngestionService {
   final PreferencesController _preferences;
   final IReceiptRepository _receipts;
   final Logger _logger;
-  // foodsavr_core is the shared inferer; the app-side ShelfLifeService is
-  // keyed by Open Food Facts tags, which receipt lines do not have (#326).
-  final ShelfLifeInferer _shelfLife = ShelfLifeInferer();
+  final IngestionPipeline _pipeline;
 
   ReceiptIngestionService(
     this._productService,
     this._collectionService,
     this._preferences,
     this._receipts,
-    this._logger,
-  );
+    this._logger, {
+    IngestionPipeline? pipeline,
+  }) : _pipeline = pipeline ?? IngestionPipeline();
 
-  /// Adds every recognized line item as a product for [userId].
+  /// Adds recognized line items as products for [userId].
   /// Returns the created products (empty when the receipt was already
-  /// added); throws only when every line item fails.
+  /// added or when no items passed the confidence gate); throws when every
+  /// write attempt fails.
   Future<List<Product>> ingestReceipt(
     RecognizedReceipt receipt,
     String userId, {
     String? collectionId,
+    Iterable<CatalogProduct>? catalog,
   }) async {
     final result = await ingestReceiptDetailed(
       receipt,
       userId,
       collectionId: collectionId,
+      catalog: catalog,
     );
     if (result.alreadyAdded) return const [];
-    if (result.savedProducts.isEmpty && receipt.positions.isNotEmpty) {
+    if (result.savedProducts.isEmpty && result.failedItems > 0) {
       throw StateError(
         'Failed to save all ${receipt.positions.length} receipt items',
       );
@@ -64,16 +68,27 @@ class ReceiptIngestionService {
     return result.savedProducts;
   }
 
-  /// Adds every recognized line item into [collectionId], or the user's
-  /// default inventory when null, and reports saved and failed items.
+  /// Evaluates every non-excluded receipt line through [IngestionPipeline],
+  /// writes accepted products into [collectionId] (or the user's default
+  /// inventory when null), and reports saved, failed, pending, and rejected
+  /// items.
+  ///
   /// A receipt already ingested by [userId] adds nothing and reports
   /// [ReceiptIngestionResult.alreadyAdded]. [excluded] items are skipped;
   /// the receipt is still identified by everything on it.
+  ///
+  /// When [catalog] is supplied, only [IngestionOutcome.accepted] items are
+  /// written automatically; [ReceiptIngestionResult.pendingItems] and
+  /// [ReceiptIngestionResult.rejectedItems] remain untouched for confirmation
+  /// (#193). When [catalog] is null, every valid line still flows through
+  /// [IngestionPipeline] for normalization and shelf-life inference and is
+  /// written for backward compatibility.
   Future<ReceiptIngestionResult> ingestReceiptDetailed(
     RecognizedReceipt receipt,
     String userId, {
     String? collectionId,
     Set<RecognizedPosition> excluded = const {},
+    Iterable<CatalogProduct>? catalog,
   }) async {
     final receiptId = ReceiptRecord.idFor(receipt);
     if (await _alreadyAdded(userId, receiptId)) {
@@ -89,34 +104,64 @@ class ReceiptIngestionService {
         collectionId ??
         await _preferences.resolveDefaultInventoryId(userId: userId);
     final now = DateTime.now();
-    final saved = <Product>[];
-    var failed = 0;
+    final purchased = receipt.purchaseDate?.value ?? now;
+    final chain = receipt.store?.value;
+
+    final inputs = <IngestionInput>[];
+    var lineIndex = 0;
     for (final position in receipt.positions) {
       if (excluded.contains(position)) continue;
-      final name = position.product.formattedValue.trim();
-      if (name.isEmpty) continue;
-      final chain = receipt.store?.value;
-      var product = _productFor(
-        position,
-        name,
-        userId,
-        now,
-        receipt.purchaseDate?.value ?? now,
-      ).copyWith(receiptChain: chain, receiptLineName: name);
-      if (chain != null) {
+      final rawName = position.product.formattedValue.trim();
+      String? rememberedBarcode;
+      if (chain != null && rawName.isNotEmpty) {
         try {
-          product = product.copyWith(
-            barcode: await ReceiptBarcodeMapping().read(userId, chain, name),
+          rememberedBarcode = await ReceiptBarcodeMapping().read(
+            userId,
+            chain,
+            rawName,
           );
         } catch (error) {
           _logger.w('Receipt barcode mapping unavailable', error: error);
         }
       }
+      final sourceQuantity = _quantityFromPosition(position);
+      inputs.add(
+        IngestionInput(
+          id: '$receiptId:${lineIndex++}',
+          rawName: rawName,
+          source: IngestionSource.receipt,
+          quantity: sourceQuantity.toDouble(),
+          price: position.price.value.toDouble(),
+          barcode: rememberedBarcode,
+          purchasedAt: purchased,
+          registeredAt: now,
+          metadata: IngestionMetadata(
+            sourceId: 'receipt',
+            storeChain: chain,
+            rawLineName: rawName.isEmpty ? null : rawName,
+            externalTransactionId: receiptId,
+            sourceQuantity: sourceQuantity > 0 ? sourceQuantity : null,
+          ),
+        ),
+      );
+    }
+
+    final gated = catalog != null;
+    final batch = _pipeline.ingestBatch(inputs, catalog: catalog ?? const []);
+
+    final saved = <Product>[];
+    var failed = 0;
+    for (final evaluated in batch.items) {
+      final shouldWrite = gated ? evaluated.isAccepted : !evaluated.isInvalid;
+      if (!shouldWrite) continue;
+      final product = _pipeline.toProduct(evaluated, userId: userId, now: now);
       try {
         saved.add(await _productService.addProduct(product));
       } catch (e) {
         failed++;
-        _logger.e('Failed to add receipt line item "$name": $e');
+        _logger.e(
+          'Failed to add receipt line item "${evaluated.input.rawName}": $e',
+        );
       }
     }
 
@@ -137,11 +182,17 @@ class ReceiptIngestionService {
         ),
       );
     }
-    _logger.i('Ingested ${saved.length} products from receipt');
+    _logger.i(
+      'Ingested ${saved.length} products from receipt '
+      '(${batch.pending.length} pending, ${batch.rejected.length} rejected)',
+    );
     return ReceiptIngestionResult(
       savedProducts: saved,
       failedItems: failed,
       collectionId: target,
+      evaluations: batch.items,
+      pendingItems: batch.pending,
+      rejectedItems: batch.rejected,
     );
   }
 
@@ -166,54 +217,22 @@ class ReceiptIngestionService {
     }
   }
 
-  /// A product with an empty id (the repository assigns one). A known
-  /// category gets an expiry entry counted from [now]; others stay
-  /// non-expiring.
-  Product _productFor(
-    RecognizedPosition position,
-    String name,
-    String userId,
-    DateTime now,
-    DateTime purchased,
-  ) {
-    final quantity = _quantityFromPosition(position);
-    final category = _shelfLife.categorize(name.toLowerCase());
-    final days = _shelfLife.defaultFor(category ?? FoodCategory.other)!;
-    return Product(
-      id: '',
-      name: name,
-      description: '',
-      userId: userId,
-      category: category?.name,
-      expiries: [
-        ExpiryEntry(
-          quantity: quantity,
-          estimated: true,
-          registeredAt: now,
-          expirationDate: purchased.add(Duration(days: days)),
-        ),
-      ],
-    );
-  }
-
-  int _quantityFromPosition(RecognizedPosition position) {
-    final quantity = position.unit?.quantity.value;
-    if (quantity != null && quantity > 0) {
-      return quantity;
-    }
-    return 1;
-  }
+  int _quantityFromPosition(RecognizedPosition position) =>
+      position.unit?.quantity.value ?? 1;
 }
 
 /// Outcome of ingesting a receipt: which products were saved, how many line
-/// items failed, where they were placed, and whether the receipt had already
-/// been added.
+/// items failed, where they were placed, whether the receipt had already been
+/// added, and the pipeline evaluations (including pending and rejected items).
 class ReceiptIngestionResult {
   const ReceiptIngestionResult({
     required this.savedProducts,
     required this.failedItems,
     this.collectionId,
     this.alreadyAdded = false,
+    this.evaluations = const [],
+    this.pendingItems = const [],
+    this.rejectedItems = const [],
   });
 
   final List<Product> savedProducts;
@@ -224,4 +243,17 @@ class ReceiptIngestionResult {
 
   /// True when this receipt was ingested before and nothing was added.
   final bool alreadyAdded;
+
+  /// Every non-excluded receipt line evaluated by [IngestionPipeline], in
+  /// receipt order.
+  final List<IngestedItem> evaluations;
+
+  /// Plausible matches awaiting user confirmation (#193).
+  final List<IngestedItem> pendingItems;
+
+  /// Items rejected as invalid or held back below the confirmation threshold.
+  final List<IngestedItem> rejectedItems;
+
+  /// Whether any line item requires user confirmation before inventory write.
+  bool get hasPendingConfirmation => pendingItems.isNotEmpty;
 }
