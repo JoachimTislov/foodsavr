@@ -13,7 +13,7 @@
       "properties": {
         "kind": { "type": "string", "const": "privatePerson", "description": "The owner as a private person" },
         "jurisdiction": { "type": "string", "const": "NO", "description": "Norwegian law and the GDPR" },
-        "contactEmail": { "type": "string", "format": "email", "description": "Published contact for the operator and data requests. Uses the owner-selected dedicated FoodSavr developer mailbox dev.joachim.tislov@gmail.com (#532, 2026-11-28, commit 7545f8cb); may migrate to a custom domain mailbox before paid launch." }
+        "contactEmail": { "type": "string", "format": "email", "description": "Published contact for the operator and data requests: a dedicated FoodSavr mailbox, never the owner's personal email. The placeholder legal-contact@placeholder.invalid stands in until the owner provides it; the pre-paid-launch gate fails while it remains" }
       },
       "additionalProperties": false
     },
