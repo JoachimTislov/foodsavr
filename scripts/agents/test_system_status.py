@@ -442,6 +442,7 @@ class TestObserveAgentSystem(unittest.TestCase):
 
     def branch_ci(self, runs_by_branch, workflows=None):
         """Observe delivery/branch-ci with per-branch run lists."""
+        self.pages: list[tuple[str, int, int]] = []
         workflows = workflows or [
             {"id": 11, "name": "Pull Request", "state": "active", "path": ".github/workflows/ci.yml"},
             {"id": 12, "name": "Release", "state": "active", "path": ".github/workflows/ci.yml"},
@@ -454,7 +455,10 @@ class TestObserveAgentSystem(unittest.TestCase):
                 workflow_id = int(endpoint.split("/actions/workflows/", 1)[1].split("/", 1)[0])
                 branch = endpoint.split("branch=", 1)[1].split("&", 1)[0]
                 runs = [r for r in runs_by_branch.get(branch, []) if r["workflow_id"] == workflow_id]
-                return True, {"workflow_runs": runs}, ""
+                page = int(endpoint.split("&page=", 1)[1].split("&", 1)[0])
+                size = ss.BRANCH_CI_RUNS_PER_PAGE
+                self.pages.append((branch, workflow_id, page))
+                return True, {"workflow_runs": runs[(page - 1) * size:page * size]}, ""
             return _healthy_gh_api(root, endpoint)
 
         report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh)
@@ -475,6 +479,8 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertEqual((component["namespace"], component["status"], component["reason"]),
                          ("delivery", "Failed", "BranchCIRed"))
         self.assertIn("daily: Pull Request run 46758508673 failure", component["message"])
+        # Only daily is red, so three of the four branches count as ready.
+        self.assertEqual(component["ready"], "3/4")
         actions = [a for a in report["status"]["reconcile"]["agent"] if a["component"] == "delivery/branch-ci"]
         self.assertEqual(len(actions), 1)
         self.assertIn("https://github.com/JoachimTislov/foodsavr/actions/runs/46758508673", actions[0]["action"])
@@ -485,6 +491,18 @@ class TestObserveAgentSystem(unittest.TestCase):
             "daily": [self.wf_run(5, 11, "success"), self.wf_run(4, 11, "failure"), self.wf_run(6, 12, "neutral")],
         })
         self.assertEqual((component["status"], component["reason"]), ("Ready", "Healthy"))
+
+    def test_branch_ci_pages_until_a_run_with_a_verdict(self) -> None:
+        # A burst of issue-triggered runs pushes the latest scheduled run past the first page.
+        size = ss.BRANCH_CI_RUNS_PER_PAGE
+        noise = [self.wf_run(1000 + i, 11, "success", event="issues") for i in range(size + 5)]
+        component, _ = self.branch_ci({"develop": [*noise, self.wf_run(9, 11, "failure", event="schedule")]})
+        self.assertEqual(component["status"], "Failed")
+        self.assertIn("develop: Pull Request run 9 failure", component["message"])
+        self.assertIn(("develop", 11, 2), self.pages)
+        self.assertNotIn(("develop", 11, 3), self.pages)
+        # A workflow whose first page holds a verdict is read once.
+        self.assertNotIn(("develop", 12, 2), self.pages)
 
     def test_branch_ci_judges_the_run_not_its_job_classes(self) -> None:
         # A red merge-gate run on develop (its jobs are advisory for merge readiness) still counts.

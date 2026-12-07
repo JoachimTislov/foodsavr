@@ -209,17 +209,47 @@ BRANCH_CI_NO_VERDICT = frozenset({"cancelled", "skipped", "stale"})
 BRANCH_CI_RED = frozenset({"failure", "timed_out", "startup_failure", "action_required"})
 
 
-# Issue- and label-triggered runs share a workflow with scheduled ones; a full page
-# keeps the latest scheduled or push run in view.
-BRANCH_CI_RUNS_PER_WORKFLOW = 100
+# Issue- and label-triggered runs share a workflow with scheduled ones, so the latest
+# run with a verdict can sit dozens of runs deep. Small pages are read until one holds
+# such a run, up to BRANCH_CI_MAX_PAGES (latest_branch_runs then picks it).
+BRANCH_CI_RUNS_PER_PAGE = 20
+BRANCH_CI_MAX_PAGES = 5
 
 
-def _branch_runs_endpoint(workflow_id: Any, branch: str) -> str:
+def _branch_runs_endpoint(workflow_id: Any, branch: str, page: int = 1) -> str:
     # Per workflow, so a busy workflow (merge gate, label sync) cannot push another out of the page.
     return (
         f"repos/{{owner}}/{{repo}}/actions/workflows/{workflow_id}/runs?branch={branch}&status=completed"
-        f"&per_page={BRANCH_CI_RUNS_PER_WORKFLOW}&exclude_pull_requests=true"
+        f"&per_page={BRANCH_CI_RUNS_PER_PAGE}&page={page}&exclude_pull_requests=true"
     )
+
+
+def _has_branch_verdict(run: Any) -> bool:
+    return (
+        isinstance(run, dict)
+        and run.get("status") == "completed"
+        and run.get("conclusion") not in BRANCH_CI_NO_VERDICT
+        and run.get("event") not in BRANCH_CI_SKIPPED_EVENTS
+    )
+
+
+def _fetch_workflow_branch_runs(
+    root: Path,
+    gh_api: Callable[[Path, str], tuple[bool, Any, str]],
+    workflow_id: Any,
+    branch: str,
+) -> tuple[bool, Any, str]:
+    """Completed runs of one workflow on one branch, newest first, up to the first with a verdict."""
+    runs: list[Any] = []
+    for page in range(1, BRANCH_CI_MAX_PAGES + 1):
+        ok, payload, err = gh_api(root, _branch_runs_endpoint(workflow_id, branch, page))
+        if not ok:
+            return False, None, err
+        batch = [r for r in (payload or {}).get("workflow_runs") or [] if isinstance(r, dict)]
+        runs += batch
+        if len(batch) < BRANCH_CI_RUNS_PER_PAGE or any(_has_branch_verdict(r) for r in batch):
+            break
+    return True, {"workflow_runs": runs}, ""
 
 
 def _fetch_branch_runs(
@@ -237,7 +267,7 @@ def _fetch_branch_runs(
     if not jobs:
         return {b: (True, {"workflow_runs": []}, "") for b in branches}
     with ThreadPoolExecutor(max_workers=min(8, len(jobs))) as pool:
-        futures = {job: pool.submit(gh_api, root, _branch_runs_endpoint(job[1], job[0])) for job in jobs}
+        futures = {job: pool.submit(_fetch_workflow_branch_runs, root, gh_api, job[1], job[0]) for job in jobs}
         fetched = {job: fut.result() for job, fut in futures.items()}
     merged: dict[str, tuple[bool, Any, str]] = {}
     for branch in branches:
@@ -264,13 +294,7 @@ def latest_branch_runs(runs_payload: Any, workflows_payload: Any) -> list[tuple[
     latest: dict[Any, dict[str, Any]] = {}
     for run in _matching_runs(runs_payload, None):
         workflow_id = run.get("workflow_id")
-        if (
-            run.get("status") != "completed"
-            or run.get("conclusion") in BRANCH_CI_NO_VERDICT
-            or run.get("event") in BRANCH_CI_SKIPPED_EVENTS
-            or workflow_id not in names
-            or workflow_id in latest
-        ):
+        if not _has_branch_verdict(run) or workflow_id not in names or workflow_id in latest:
             continue
         latest[workflow_id] = run
     return [(names[workflow_id], run) for workflow_id, run in latest.items()]
@@ -862,8 +886,9 @@ def observe_agent_system(
                     if run.get("conclusion") in BRANCH_CI_RED:
                         red.append((branch, workflow, run))
             if red:
+                green_branches = len(ci_branches) - len({b for b, _, _ in red})
                 comp = _component(
-                    "delivery", "branch-ci", f"0/{len(ci_branches)}", "Failed", "BranchCIRed",
+                    "delivery", "branch-ci", f"{green_branches}/{len(ci_branches)}", "Failed", "BranchCIRed",
                     "; ".join(f"{b}: {w} run {r.get('id')} {r.get('conclusion')}" for b, w, r in red),
                     condition_type="BranchCIGreen", owner="agent",
                 )
