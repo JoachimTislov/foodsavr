@@ -14,13 +14,14 @@ REF = re.compile(r"(?:https://github\.com/[\w.-]+/[\w.-]+/(?:issues|pull)/|"
 
 
 def operation_row(row: Record) -> Record:
-    if row.get("operation") not in OPERATION_TYPES:
+    op = row.get("operation")
+    if not isinstance(op, str) or op not in OPERATION_TYPES:
         return {}
     duration = number(row.get("duration_ms"))
     count, failures = row.get("count"), row.get("failure_count")
     if duration is None or type(count) is not int or type(failures) is not int or not 0 <= failures <= count:
         return {}
-    return {"operation": row["operation"], "duration_ms": duration,
+    return {"operation": op, "duration_ms": duration,
             "count": count, "failure_count": failures}
 
 
@@ -40,9 +41,10 @@ def timed_event(event: Record) -> Record:
 
 def quota_row(row: Record) -> Record:
     timestamp, provider = time(row.get("timestamp")), identifier(row.get("provider"))
-    if not timestamp or not provider or row.get("event_type") not in QUOTA_EVENT_TYPES:
+    event_type = row.get("event_type")
+    if not timestamp or not provider or not isinstance(event_type, str) or event_type not in QUOTA_EVENT_TYPES:
         return {}
-    result = {"timestamp": timestamp.isoformat(), "provider": provider, "event_type": row["event_type"]}
+    result = {"timestamp": timestamp.isoformat(), "provider": provider, "event_type": event_type}
     metadata(result, window_id=row.get("window_id"), fallback_provider=row.get("fallback_provider"),
              fallback_model=row.get("fallback_model"))
     # Reason codes are single words, with no paths, assignments or event prose.
