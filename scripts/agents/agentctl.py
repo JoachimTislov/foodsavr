@@ -2369,14 +2369,30 @@ def resolve_step_route(
     explicit_provider: str | None = None,
     explicit_model: str | None = None,
     quota_snapshots: dict[str, hu.HarnessUsageSnapshot] | None = None,
+    quota_events: list[dict[str, Any]] | None = None,
 ) -> tuple[RouteDecision | None, WorkProfile, str]:
-    """Resolve provider + model decision for one step using work-profile inference and policy-safe constraints."""
+    """Resolve provider + model decision for one step using work-profile inference and policy-safe constraints.
+
+    When `quota_events` is a list, exhausted and rerouted quota events are appended to it.
+    """
     profile = infer_work_profile(workflow, step, router)
+    events: list[dict[str, Any]] = [] if quota_events is None else quota_events
+    skipped: list[str] = []
+
+    def exhausted(candidates: list[str], reason: str) -> tuple[None, WorkProfile, str]:
+        events.extend(quota_exhausted_events(candidates, quota_snapshots or {}, reason))
+        return None, profile, reason
+
+    def routed(decision: RouteDecision | None, reason: str) -> tuple[RouteDecision | None, WorkProfile, str]:
+        if decision is not None:
+            events.extend(quota_rerouted_events(skipped, decision))
+        return decision, profile, reason
+
     if explicit_provider is not None:
         if quota_snapshots is not None:
             eligible, _ = hu.rank_providers_by_quota([explicit_provider], quota_snapshots)
             if not eligible:
-                return None, profile, "all-providers-quota-exhausted"
+                return exhausted([explicit_provider], "all-providers-quota-exhausted")
         provider_name, model_name, rationale, source = select_local_model_route(
             profile, safe, specs, router, step, explicit_provider=explicit_provider, explicit_model=explicit_model,
         )
@@ -2397,13 +2413,17 @@ def resolve_step_route(
         pref_ordered = _preference_ordered_providers(profile, candidate_pool, router)
         eligible, qmeta = hu.rank_providers_by_quota(pref_ordered, quota_snapshots)
         if qmeta["all_exhausted"]:
-            return None, profile, "all-providers-quota-exhausted"
+            return exhausted(pref_ordered, "all-providers-quota-exhausted")
+        skipped = [name for name in pref_ordered if name in qmeta["skipped"]]
         requested_model = explicit_model or step.get("model")
         if requested_model:
             matches = [name for name in eligible if requested_model in specs.get(name, {}).get("models", {})]
             # An exhausted matching provider must never redirect its model identifier to another harness.
             if not matches and any(requested_model in specs.get(name, {}).get("models", {}) for name in safe):
-                return None, profile, "requested-model-quota-exhausted"
+                return exhausted(
+                    [name for name in safe if requested_model in specs.get(name, {}).get("models", {})],
+                    "requested-model-quota-exhausted",
+                )
             eligible = matches or eligible
         if eligible and qmeta["headroom"].get(eligible[0]) is not None:
             chosen = eligible[0]
@@ -2424,7 +2444,7 @@ def resolve_step_route(
                 rationale=f"Selected {chosen}/{chosen_model} by highest live quota headroom ({rem_label}){skipped_note}.",
                 source="quota-headroom",
             )
-            return decision, profile, f"quota-headroom:{chosen}:{rem_label}"
+            return routed(decision, f"quota-headroom:{chosen}:{rem_label}")
         candidate_pool = eligible
 
     dp = router.get("decision_provider", {}) if isinstance(router.get("decision_provider"), dict) else {}
@@ -2441,7 +2461,7 @@ def resolve_step_route(
             workflow, step, candidate_pool, router, policy, specs=specs, explicit_model=explicit_model,
         )
         if remote_decision is not None:
-            return remote_decision, profile, remote_reason
+            return routed(remote_decision, remote_reason)
     else:
         remote_reason = "hybrid-deterministic" if enabled else "deterministic-fallback"
 
@@ -2460,7 +2480,7 @@ def resolve_step_route(
         rationale=rationale,
         source=source,
     )
-    return decision, profile, remote_reason
+    return routed(decision, remote_reason)
 
 
 def workflow_plan(args: argparse.Namespace) -> int:
@@ -3268,11 +3288,114 @@ OPERATION_TYPES = (
     "pr_review", "rebase_merge", "human_wait", "quota_wait", "compaction_handoff", "other",
 )
 QUOTA_EVENT_TYPES = ("snapshot_pre", "snapshot_post", "exhausted", "rerouted", "wait", "burn_attribution")
+POST_QUOTA_PROBE_TIMEOUT_SECONDS = 5.0
+# The contract ships with agentctl, independent of the repository a run targets.
+TELEMETRY_RECORD_SCHEMA = ROOT / ".agents/telemetry/record.schema.json"
+
+
+def _monotonic() -> float:
+    """Clock for operation durations; tests replace it."""
+    return time.monotonic()
+
+
+def elapsed_ms(started: float) -> int:
+    return max(0, round((_monotonic() - started) * 1000))
+
+
+class OperationTimings:
+    """Aggregate per-operation durations into telemetry `operations` rows."""
+
+    def __init__(self) -> None:
+        self._rows: dict[str, dict[str, Any]] = {}
+
+    def add(self, operation: str, duration_ms: int, *, failed: bool = False) -> int:
+        if operation not in OPERATION_TYPES:
+            raise ValueError(f"unknown operation type: {operation}")
+        row = self._rows.setdefault(operation, {"operation": operation, "duration_ms": 0, "count": 0, "failure_count": 0})
+        row["duration_ms"] += duration_ms
+        row["count"] += 1
+        row["failure_count"] += int(failed)
+        return duration_ms
+
+    def rows(self) -> list[dict[str, Any]]:
+        return [dict(self._rows[name]) for name in OPERATION_TYPES if name in self._rows]
+
+    def total_ms(self) -> int:
+        return sum(row["duration_ms"] for row in self._rows.values())
+
+
+def _quota_timestamp(value: str | None) -> str:
+    return value if isinstance(value, str) and _is_rfc3339_datetime(value) else now()
+
+
+def _quota_window_fields(window: hu.UsageWindow) -> dict[str, Any]:
+    fields: dict[str, Any] = {"used_percent": round(min(max(float(window.used_percent), 0.0), 100.0), 2)}
+    if window.id:
+        fields["window_id"] = window.id
+    if type(window.window_duration_mins) is int and window.window_duration_mins >= 0:
+        fields["window_duration_mins"] = window.window_duration_mins
+    if (reset := hu.parse_iso(window.resets_at)) is not None:
+        fields["resets_at"] = hu.iso_utc(reset)
+    return fields
+
+
+def quota_snapshot_events(
+    event_type: str, snapshots: Mapping[str, hu.HarnessUsageSnapshot], baseline: dict[tuple[str, str], float],
+) -> list[dict[str, Any]]:
+    """One quota event per window; `baseline` holds the last used percent per provider window for burn deltas."""
+    rows: list[dict[str, Any]] = []
+    for provider, snapshot in snapshots.items():
+        base = {"timestamp": _quota_timestamp(snapshot.fetched_at), "event_type": event_type, "provider": provider}
+        if snapshot.status != "ok" or not snapshot.windows:
+            rows.append({**base, "reason": snapshot.status if snapshot.status != "ok" else "no-windows"})
+            continue
+        for window in snapshot.windows:
+            row = {**base, **_quota_window_fields(window)}
+            key = (provider, window.id)
+            if event_type == "snapshot_post" and key in baseline:
+                row["delta_percent"] = round(min(max(row["used_percent"] - baseline[key], -100.0), 100.0), 2)
+            baseline[key] = row["used_percent"]
+            rows.append(row)
+    return rows
+
+
+def quota_exhausted_events(
+    candidates: list[str], snapshots: Mapping[str, hu.HarnessUsageSnapshot], reason: str,
+) -> list[dict[str, Any]]:
+    """One event per exhausted provider, naming its earliest-resetting blocking window."""
+    ref = hu.utc_now()
+    rows: list[dict[str, Any]] = []
+    for provider in candidates:
+        windows = snapshots[provider].exhausted_windows(ref) if provider in snapshots else []
+        if not windows:
+            continue
+        far = datetime.max.replace(tzinfo=timezone.utc)
+        window = min(windows, key=lambda item: hu.parse_iso(item.resets_at) or far)
+        rows.append({
+            "timestamp": now(), "event_type": "exhausted", "provider": provider, "reason": reason,
+            **_quota_window_fields(window),
+        })
+    return rows
+
+
+def quota_rerouted_events(skipped: list[str], decision: "RouteDecision") -> list[dict[str, Any]]:
+    return [{
+        "timestamp": now(), "event_type": "rerouted", "provider": provider, "reason": "quota-exhausted",
+        "fallback_provider": decision.provider, "fallback_model": decision.model,
+    } for provider in skipped]
+
+
+def probe_quota_after(provider: str) -> hu.HarnessUsageSnapshot | None:
+    """Probe one provider without the cache after it ran; a failed probe never fails the run."""
+    try:
+        return hu.probe_all([provider], timeout=POST_QUOTA_PROBE_TIMEOUT_SECONDS).get(provider)
+    except Exception:  # noqa: BLE001 - quota telemetry fails open
+        return None
 
 
 def validate_telemetry_record(record: Mapping[str, Any]) -> list[str]:
     """Check the telemetry record's structure using the versioned contract."""
-    schema = load_json(ROOT / ".agents/telemetry/record.schema.json")
+    schema = load_json(TELEMETRY_RECORD_SCHEMA)
     errors: list[str] = []
 
     def check(value: Any, rules: Mapping[str, Any], path: str = "") -> None:
@@ -3349,6 +3472,16 @@ def result_contract_errors(value: dict[str, Any]) -> list[str]:
                 errors.append(f"steps[{index}] has invalid status")
             if not isinstance(step.get("acceptance_results"), list):
                 errors.append(f"steps[{index}].acceptance_results must be an array")
+            timed = [(f"steps[{index}]", step)]
+            for field in ("attempts", "acceptance_results"):
+                if isinstance(step.get(field), list):
+                    timed.extend((f"steps[{index}].{field}[{n}]", item) for n, item in enumerate(step[field]))
+            for label, item in timed:
+                for field in ("duration_ms", "acceptance_duration_ms"):
+                    if isinstance(item, dict) and field in item and not (
+                        _is_finite_number(item[field]) and item[field] >= 0
+                    ):
+                        errors.append(f"{label}.{field} must be finite and non-negative")
     usage = value.get("usage")
     if not isinstance(usage, dict):
         errors.append("usage must be an object")
@@ -3375,6 +3508,16 @@ def result_contract_errors(value: dict[str, Any]) -> list[str]:
                 errors.append(f"references.{field} must be an array of strings")
     if not isinstance(value.get("events"), str):
         errors.append("events must be a path string")
+    # Timing and quota telemetry follow the canonical record contract (.agents/telemetry/record.schema.json).
+    timing = {field: value[field] for field in ("wall_clock_ms", "active_compute_ms") if field in value}
+    telemetry = {field: value[field] for field in ("operations", "quota_events") if field in value}
+    if timing or telemetry:
+        record = {
+            "record_id": "result", "schema_version": 1, "source": "agentctl",
+            "recorded_at": "1970-01-01T00:00:00Z", "session_id": "result",
+            **telemetry, **({"usage": timing} if timing else {}),
+        }
+        errors.extend(error.removeprefix("usage.") for error in validate_telemetry_record(record))
     return errors
 
 
@@ -3916,24 +4059,27 @@ def run_acceptance(
     step: dict[str, Any], cwd: Path = ROOT, permissions: dict[str, str] | None = None,
     allow_hosts: list[str] | None = None,
 ) -> list[dict[str, Any]]:
+    """Run each acceptance command; every command result carries its monotonic `duration_ms`."""
     results = []
     for acceptance_command in step.get("acceptance_commands", []):
+        started = _monotonic()
         command_errors = acceptance_command_errors(acceptance_command, permissions or {}, allow_hosts)
         if command_errors:
             results.append({"command": acceptance_command, "status": "error", "output": "; ".join(command_errors)})
-            continue
-        try:
-            verification = subprocess.run(
-                shlex.split(acceptance_command), capture_output=True, text=True,
-                cwd=cwd, timeout=30, check=False,
-            )
-            results.append({
-                "command": acceptance_command,
-                "status": "passed" if verification.returncode == 0 else "failed",
-                "output": redacted_output((verification.stdout or verification.stderr)[-2000:]),
-            })
-        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-            results.append({"command": acceptance_command, "status": "error", "output": str(error)})
+        else:
+            try:
+                verification = subprocess.run(
+                    shlex.split(acceptance_command), capture_output=True, text=True,
+                    cwd=cwd, timeout=30, check=False,
+                )
+                results.append({
+                    "command": acceptance_command,
+                    "status": "passed" if verification.returncode == 0 else "failed",
+                    "output": redacted_output((verification.stdout or verification.stderr)[-2000:]),
+                })
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                results.append({"command": acceptance_command, "status": "error", "output": str(error)})
+        results[-1]["duration_ms"] = elapsed_ms(started)
     if not step.get("acceptance_commands"):
         results = [{"criterion": criterion, "status": "pending"} for criterion in step["acceptance"]]
     return results
@@ -3969,6 +4115,7 @@ def workflow_run(args: argparse.Namespace) -> int:
         print(json.dumps({"status": "unavailable", "provider": provider}, indent=2))
         return 1
     run_id = f"{workflow['id']}-{uuid.uuid4().hex[:12]}"
+    run_started = _monotonic()
     database = Path(args.database).expanduser()
     run_dir = database.parent / "runs" / run_id
     active_path = run_dir / "active.json"
@@ -3999,7 +4146,10 @@ def workflow_run(args: argparse.Namespace) -> int:
             if name in hu.SUPPORTED_PROVIDERS and (provider is None or name == provider)
         ))
         safe = [name for name in available_providers(candidates, specs) if provider_is_safe(name, workflow, specs)]
-        return hu.probe_all(safe, cache_dir=QUOTA_CACHE)
+        try:
+            return hu.probe_all(safe, cache_dir=QUOTA_CACHE)
+        except Exception:  # noqa: BLE001 - a failed probe falls back to unmetered routing
+            return {}
 
     if not args.execute:
         probe = getattr(args, "quota_aware", False) or os.environ.get("AGENT_QUOTA_ROUTING") == "1"
@@ -4039,6 +4189,21 @@ def workflow_run(args: argparse.Namespace) -> int:
         write_result(run_dir / "result.json", result)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0
+    timings = OperationTimings()
+    quota_events: list[dict[str, Any]] = []
+    quota_baseline: dict[tuple[str, str], float] = {}
+
+    def record_quota(rows: list[dict[str, Any]], step_id: str | None = None) -> None:
+        for row in rows:
+            quota_events.append(row)
+            append_event(events_path, {"type": f"quota.{row['event_type']}", **({"step_id": step_id} if step_id else {}), **row})
+
+    def stamp_timing() -> None:
+        result.update(
+            wall_clock_ms=elapsed_ms(run_started), active_compute_ms=timings.total_ms(),
+            operations=timings.rows(), quota_events=quota_events,
+        )
+
     permission_errors = policy_errors(workflow, policy)
     capture_raw = bool(getattr(args, "capture_raw", False))
     if capture_raw and not policy.get("allow_raw_artifacts", False):
@@ -4048,6 +4213,7 @@ def workflow_run(args: argparse.Namespace) -> int:
         result["reason"] = "workflow permissions exceed policy"
         result["policy_errors"] = permission_errors
         result["completed_at"] = now()
+        stamp_timing()
         append_event(events_path, {"type": "run.completed", "status": result["status"], "reason": result["reason"]})
         write_result(run_dir / "result.json", result)
         print(json.dumps(result, indent=2, sort_keys=True))
@@ -4055,21 +4221,27 @@ def workflow_run(args: argparse.Namespace) -> int:
     result["status"] = "running"
     write_result(run_dir / "result.json", result)
     quota_snapshots = workflow_quotas()
+    record_quota(quota_snapshot_events("snapshot_pre", quota_snapshots, quota_baseline))
+    context_started = _monotonic()
     try:
         resolved_context = resolve_workflow_context(workflow, database)
     except (OSError, ValueError, sqlite3.Error) as error:
+        timings.add("context_load", elapsed_ms(context_started), failed=True)
         result["status"] = "failed"
         result["reason"] = "context-resolution-failed"
         result["error"] = str(error)
         result["completed_at"] = now()
+        stamp_timing()
         append_event(events_path, {"type": "run.completed", "status": result["status"], "reason": result["reason"]})
         write_result(run_dir / "result.json", result)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 1
+    timings.add("context_load", elapsed_ms(context_started))
     execution_root = ROOT
     base_revision: str | None = None
     if workflow.get("worktree", {}).get("mode") == "isolated":
         execution_root = run_dir / "worktree"
+        prep_started = _monotonic()
         try:
             revision = subprocess.run(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=10, check=False,
@@ -4086,11 +4258,14 @@ def workflow_run(args: argparse.Namespace) -> int:
             worktree_error = str(error)
         else:
             worktree_error = (worktree.stderr or worktree.stdout).strip()
-        if worktree is None or worktree.returncode != 0:
+        prep_failed = worktree is None or worktree.returncode != 0
+        timings.add("workspace_prep", elapsed_ms(prep_started), failed=prep_failed)
+        if prep_failed:
             result["status"] = "failed"
             result["reason"] = "worktree-creation-failed"
             result["error"] = worktree_error
             result["completed_at"] = now()
+            stamp_timing()
             append_event(events_path, {"type": "run.completed", "status": result["status"], "reason": result["reason"]})
             write_result(run_dir / "result.json", result)
             print(json.dumps(result, indent=2, sort_keys=True))
@@ -4102,11 +4277,13 @@ def workflow_run(args: argparse.Namespace) -> int:
     quota_failure: dict[str, str] = {}
     for step in workflow["steps"]:
         step_id = step["id"]
+        step_started = _monotonic()
         candidates = step.get("providers") or list(specs)
         if provider is not None and provider not in candidates:
             append_event(events_path, {"type": "step.started", "step_id": step_id, "route_reason": ""})
-            result["steps"].append({"id": step_id, "status": "failed", "acceptance_results": [], "reason": f"requested provider {provider} is not allowed for this step"})
-            append_event(events_path, {"type": "step.completed", "step_id": step_id, "status": "failed"})
+            step_ms = elapsed_ms(step_started)
+            result["steps"].append({"id": step_id, "status": "failed", "acceptance_results": [], "duration_ms": step_ms, "reason": f"requested provider {provider} is not allowed for this step"})
+            append_event(events_path, {"type": "step.completed", "step_id": step_id, "status": "failed", "duration_ms": step_ms})
             had_failure = True
             if step.get("on_failure", "stop") != "continue":
                 break
@@ -4120,9 +4297,11 @@ def workflow_run(args: argparse.Namespace) -> int:
         prompt: str | None = None
         while True:
             if reroute:
+                route_events: list[dict[str, Any]] = []
                 decision, profile, route_reason = resolve_step_route(
                     workflow, step, policy_safe, specs, router, policy,
                     explicit_provider=provider, explicit_model=explicit_model, quota_snapshots=quota_snapshots,
+                    quota_events=route_events,
                 )
                 if route_reason.startswith("external-router-http-"):
                     router = {**router, "decision_provider": {**router["decision_provider"], "enabled": False}}
@@ -4138,6 +4317,7 @@ def workflow_run(args: argparse.Namespace) -> int:
                         "type": "step.started", "step_id": step_id, "route_reason": route_reason,
                         "work_type": profile.work_type.value, "tier": profile.tier.value, "selected_model": selected_model,
                     })
+                record_quota(route_events, step_id)
                 if selected is None:
                     final_status = "unavailable"
                     if route_reason in {"all-providers-quota-exhausted", "requested-model-quota-exhausted"}:
@@ -4175,12 +4355,17 @@ def workflow_run(args: argparse.Namespace) -> int:
                 "attempt": attempt, "provider": selected, "selected_model": selected_model, "acceptance_results": [],
             }
             failure = {}
+            attempt_started = _monotonic()
+            inference_ms: int | None = None
+            inference_failed = True
             try:
                 command, stdin = provider_command(selected, spec, prompt, execution_root, model=effective_model)
                 completed = subprocess.run(
                     command, input=stdin, capture_output=True, text=True,
                     cwd=execution_root, timeout=workflow["limits"]["timeout_seconds"], check=False,
                 )
+                inference_ms = elapsed_ms(attempt_started)
+                attempt_result["duration_ms"] = inference_ms
                 artifact = (run_dir / f"{step_id}.attempt-{attempt}.json").resolve()
                 try:
                     artifact.relative_to(run_dir.resolve())
@@ -4193,6 +4378,7 @@ def workflow_run(args: argparse.Namespace) -> int:
                     stderr=completed.stderr or "",
                 )
                 failure = {key: data[key] for key in ("failure_kind", "resets_at") if key in data}
+                inference_failed = completed.returncode != 0 or bool(failure)
                 namespaced = data["session_id"]
                 usage = data["usage"]
                 artifact_ref = path_reference(artifact)
@@ -4202,19 +4388,26 @@ def workflow_run(args: argparse.Namespace) -> int:
                     append_event(events_path, {"type": "provider.event", "step_id": step_id, "attempt": attempt, **event})
                 append_event(events_path, {
                     "type": "attempt.completed", "step_id": step_id, "provider": selected,
-                    "attempt": attempt, "usage": usage, **failure,
+                    "attempt": attempt, "usage": usage, "duration_ms": inference_ms, **failure,
                 })
                 if failure:
                     attempt_result.update(status="unavailable", reason="quota-exhausted")
                 else:
+                    acceptance_started = _monotonic()
                     acceptance_results = run_acceptance(
                         step, execution_root, workflow.get("permissions", {}), policy.get("allow_hosts", []),
                     )
+                    acceptance_ms = elapsed_ms(acceptance_started)
+                    for item in acceptance_results:
+                        if "duration_ms" in item:
+                            timings.add("acceptance_check", item["duration_ms"], failed=item["status"] != "passed")
                     acceptance_passed = acceptance_satisfied(
                         acceptance_results, required=policy.get("require_acceptance", True),
                     )
+                    attempt_result["acceptance_duration_ms"] = acceptance_ms
                     append_event(events_path, {
-                        "type": "acceptance.completed", "step_id": step_id, "attempt": attempt, "passed": acceptance_passed,
+                        "type": "acceptance.completed", "step_id": step_id, "attempt": attempt,
+                        "passed": acceptance_passed, "duration_ms": acceptance_ms,
                     })
                     session_valid = namespaced is not None or not policy.get("require_session_id", True)
                     attempt_result.update(
@@ -4228,7 +4421,16 @@ def workflow_run(args: argparse.Namespace) -> int:
                         result["session_ids"].append(namespaced)
             except (OSError, ValueError, sqlite3.Error, subprocess.TimeoutExpired) as error:
                 attempt_result.update(status="unavailable" if failure else "failed", error=str(error))
+            executed = inference_ms is not None
+            if not executed:
+                inference_ms = elapsed_ms(attempt_started)
+                attempt_result["duration_ms"] = inference_ms
+            timings.add("model_inference", inference_ms, failed=inference_failed)
             attempts.append(attempt_result)
+            if executed and selected in quota_snapshots:
+                post = probe_quota_after(selected)
+                if post is not None:
+                    record_quota(quota_snapshot_events("snapshot_post", {selected: post}, quota_baseline), step_id)
             if failure:
                 hu.invalidate_quota_cache(QUOTA_CACHE, selected)
                 # Keep the provider excluded for this run even if its reset time elapses.
@@ -4265,13 +4467,16 @@ def workflow_run(args: argparse.Namespace) -> int:
             **({"attempts": attempts, "usage": step_usage} if attempts else {}),
             **({"reason": step_reason} if step_reason else {}),
             **quota_failure,
+            "duration_ms": elapsed_ms(step_started),
         }
         result["steps"].append(step_summary)
         append_event(events_path, {
             "type": "step.completed", "step_id": step_id, "status": final_status,
             "provider": selected, "selected_model": selected_model, "work_type": profile.work_type.value,
-            "tier": profile.tier.value, **({"reason": step_reason} if step_reason else {}), **quota_failure,
+            "tier": profile.tier.value, "duration_ms": step_summary["duration_ms"],
+            **({"reason": step_reason} if step_reason else {}), **quota_failure,
         })
+        stamp_timing()
         write_result(run_dir / "result.json", result)
         if decision is None or (final_status != "succeeded" and step.get("on_failure", "stop") != "continue"):
             break
@@ -4286,6 +4491,7 @@ def workflow_run(args: argparse.Namespace) -> int:
     result["providers"] = sorted({item["provider"] for item in routed if item.get("provider")})
     result["models"] = sorted({item["selected_model"] for item in routed if item.get("selected_model")})
     if base_revision and execution_root != ROOT:
+        cleanup_started = _monotonic()
         try:
             patch_reference = export_worktree_changes(execution_root, base_revision, run_dir)
             result["patch"] = patch_reference
@@ -4300,7 +4506,12 @@ def workflow_run(args: argparse.Namespace) -> int:
                 result["worktree_cleanup_error"] = cleanup_error
             else:
                 append_event(events_path, {"type": "worktree.cleaned"})
+        timings.add(
+            "workspace_prep", elapsed_ms(cleanup_started),
+            failed="patch_error" in result or "worktree_cleanup_error" in result,
+        )
     result["completed_at"] = now()
+    stamp_timing()
     append_event(events_path, {
         "type": "run.completed", "status": result["status"], "usage": result["usage"],
         **({"reason": result["reason"], **quota_failure} if result["status"] == "unavailable" else {}),
