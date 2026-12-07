@@ -178,6 +178,27 @@ void main() {
       expect(controller.hiddenModules, {'receiptScan'});
     });
 
+    test(
+      'hiding a module while the first load is pending keeps earlier hidden modules',
+      () async {
+        repository.remote['user-1'] = const UserPreferences(
+          hiddenModules: {'receiptScan'},
+        );
+        repository.loadGate = Completer<void>();
+        controller = create();
+
+        final edit = controller.setModuleHidden('barcodeScan', true);
+        repository.loadGate!.complete();
+        await edit;
+
+        expect(controller.hiddenModules, {'receiptScan', 'barcodeScan'});
+        expect(repository.remote['user-1']!.hiddenModules, {
+          'receiptScan',
+          'barcodeScan',
+        });
+      },
+    );
+
     test('setExpiringSoonDays updates, notifies, and saves', () async {
       controller = create();
       var notified = 0;

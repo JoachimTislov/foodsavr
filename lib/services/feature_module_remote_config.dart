@@ -48,6 +48,7 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
     if (remoteConfig == null || _disposed) return false;
     try {
       await remoteConfig.setDefaults(_defaults);
+      await remoteConfig.ensureInitialized();
     } catch (e) {
       // Without defaults an unfetched parameter reads as false; stay bundled.
       _logger.w('Remote Config unavailable; using bundled defaults: $e');

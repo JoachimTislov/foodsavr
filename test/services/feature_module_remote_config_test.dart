@@ -28,6 +28,7 @@ void main() {
     updates = StreamController<RemoteConfigUpdate>.broadcast();
     server = {...defaults};
     when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
     when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
     when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
     when(() => remoteConfig.activate()).thenAnswer((_) async => true);
@@ -87,7 +88,15 @@ void main() {
   test(
     'an offline relaunch applies previously activated values before fetching',
     () async {
-      server = {'module_a': false, 'module_b': false};
+      var storageLoaded = false;
+      when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {
+        storageLoaded = true;
+        server = {'module_a': false, 'module_b': false};
+      });
+      when(() => remoteConfig.getBool(any())).thenAnswer((invocation) {
+        final key = invocation.positionalArguments.single as String;
+        return storageLoaded ? server[key]! : defaults[key]!;
+      });
       final gate = Completer<bool>();
       when(
         () => remoteConfig.fetchAndActivate(),
@@ -97,6 +106,7 @@ void main() {
 
       await config.loadCached();
 
+      verify(() => remoteConfig.ensureInitialized()).called(1);
       expect(config.isOn('module_a'), isFalse);
       verifyNever(() => remoteConfig.fetchAndActivate());
 
