@@ -22,16 +22,34 @@ ITEM_OPERATIONS = {
 }
 
 
+WINDOW_ALIASES = {
+    "primary": ("primary", "5h"),
+    "secondary": ("secondary", "weekly"),
+}
+
+
+def _window_limit_reached(window: Record, limits: Record, slot: str) -> bool:
+    if "rate_limit_reached_type" in window:
+        reached = window.get("rate_limit_reached_type")
+        return isinstance(reached, str) and reached.strip().lower() not in ("", "none", "unknown")
+    reached = limits.get("rate_limit_reached_type")
+    if not isinstance(reached, str):
+        return False
+    value = reached.strip().lower()
+    if value in ("", "none", "unknown"):
+        return False
+    return value == "both" or any(alias in value for alias in WINDOW_ALIASES[slot])
+
+
 def quotas(limits: Record, timestamp: datetime) -> list[Record]:
     result = []
     for slot, window_id in (("primary", "5h"), ("secondary", "weekly")):
         window = obj(limits.get(slot))
         if not window:
             continue
-        reached = window.get("rate_limit_reached_type", limits.get("rate_limit_reached_type"))
+        limit_reached = _window_limit_reached(window, limits, slot)
         spend = window.get("spend_control_reached", limits.get("spend_control_reached")) is True
         percent = number(window.get("used_percent"), maximum=100)
-        limit_reached = isinstance(reached, str) and reached not in ("", "none", "unknown")
         exhausted = limit_reached or spend or (percent is not None and percent >= 95)
         event = {"timestamp": timestamp.isoformat(), "provider": "codex", "window_id": window_id,
                  "event_type": "exhausted" if exhausted else "snapshot_post"}
