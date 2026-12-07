@@ -25,6 +25,7 @@ class PreferencesController extends ChangeNotifier {
   String? _userId;
   UserPreferences _preferences = const UserPreferences();
   int _generation = 0;
+  Future<void>? _initialLoad;
 
   PreferencesController(
     this._authService,
@@ -55,7 +56,13 @@ class PreferencesController extends ChangeNotifier {
   /// Ids of the feature modules the user hid.
   Set<String> get hiddenModules => _preferences.hiddenModules;
 
-  Future<void> setModuleHidden(String moduleId, bool hidden) {
+  Future<void> setModuleHidden(String moduleId, bool hidden) async {
+    final pendingLoad = _initialLoad;
+    final userId = _userId;
+    if (pendingLoad != null) {
+      await pendingLoad;
+      if (_userId != userId) return;
+    }
     final next = {...hiddenModules};
     hidden ? next.add(moduleId) : next.remove(moduleId);
     return _update(_preferences.copyWith(hiddenModules: next));
@@ -146,12 +153,20 @@ class PreferencesController extends ChangeNotifier {
     if (userId == _userId) return;
     _userId = userId;
     _generation++;
+    _initialLoad = null;
     _apply(
       userId == null
           ? const UserPreferences()
           : _repository.getCached(userId) ?? const UserPreferences(),
     );
-    if (userId != null) unawaited(load());
+    if (userId != null) {
+      late final Future<void> pending;
+      pending = load().whenComplete(() {
+        if (identical(_initialLoad, pending)) _initialLoad = null;
+      });
+      _initialLoad = pending;
+      unawaited(pending);
+    }
   }
 
   void _apply(UserPreferences next) {

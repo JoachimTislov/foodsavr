@@ -509,6 +509,7 @@ void main() {
       addTearDown(updates.close);
       final remoteConfig = _MockRemoteConfig();
       when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(remoteConfig.ensureInitialized).thenAnswer((_) async {});
       when(
         () => remoteConfig.setConfigSettings(any()),
       ).thenAnswer((_) async {});

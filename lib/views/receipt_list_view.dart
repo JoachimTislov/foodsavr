@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -41,8 +43,16 @@ class _ReceiptListViewState extends State<ReceiptListView> {
   Future<void> _scan() async {
     final userId = _userId;
     if (userId == null) return;
-    final ingested = await ReceiptScanView.show(context, userId: userId);
-    if (ingested == true) await _load();
+    var reloaded = false;
+    final ingested = await ReceiptScanView.show(
+      context,
+      userId: userId,
+      onIngested: (_) {
+        reloaded = true;
+        unawaited(_load());
+      },
+    );
+    if (ingested == true && !reloaded) await _load();
   }
 
   @override

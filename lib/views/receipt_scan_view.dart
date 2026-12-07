@@ -412,7 +412,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
                 ),
         ),
       );
-      Navigator.of(context).pop(!result.alreadyAdded);
+      if (!_closingForModule) Navigator.of(context).pop(!result.alreadyAdded);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -425,7 +425,9 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
   /// Continues without the camera; a saved product closes the scanner.
   Future<void> _addManually() async {
     final added = await ProductFormView.show(context, collectionId: _targetId);
-    if (added == true && mounted) Navigator.of(context).pop(true);
+    if (added == true && mounted && !_closingForModule) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   Future<void> _retry() async {
