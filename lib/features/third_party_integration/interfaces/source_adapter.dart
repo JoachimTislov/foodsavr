@@ -73,8 +73,8 @@ class TransactionPage {
   final List<RawTransaction> transactions;
 
   /// Passed as `since` to list only newer transactions. Null when the source
-  /// cannot list incrementally; it then returns every transaction and
-  /// callers deduplicate by [RawTransaction.externalId].
+  /// cannot list incrementally; it then returns every transaction, and only
+  /// [RawTransaction.externalId] tells an earlier import apart.
   final String? cursor;
 }
 
@@ -84,7 +84,8 @@ class TransactionPage {
 /// registering an adapter.
 abstract interface class SourceAdapter {
   /// The credential key. Stored grants and the sign-in route are keyed by
-  /// it, so each adapter owns one value.
+  /// it, so each adapter owns one value. Moving them to [id] lets a source
+  /// plug in without a new value.
   Provider get provider;
 
   String get id;

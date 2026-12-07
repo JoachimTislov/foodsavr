@@ -39,9 +39,10 @@ base class Client {
   ///
   /// Refreshes the access token once on HTTP 401 and retries. Throws
   /// [SourceException]: `notConnected` without a grant, `unauthorized` when
-  /// the store still rejects it or answers 403, `rateLimited` on 429,
-  /// `unavailable` on other failures, and `schemaChanged` when the body is
-  /// not JSON.
+  /// the store still rejects it or rejected it earlier, `rateLimited` on
+  /// 429, `unavailable` on other failures, and `schemaChanged` when the body
+  /// is not JSON. Throws [StoreAccountChanged] when the FoodSavr account
+  /// changes meanwhile, so the caller discards the whole result.
   Future<dynamic> fetch(String env, [String suffix = '']) async {
     final endpoint = dotenv.get(env);
     final uri = Uri.parse('$baseUrl$endpoint$suffix');
@@ -53,8 +54,6 @@ base class Client {
       response = await credentials.send(provider, (token) => _get(uri, token));
     } on StoreReconnectRequired {
       throw const SourceException(SourceErrorKind.unauthorized);
-    } on StoreAccountChanged {
-      throw const SourceException(SourceErrorKind.notConnected);
     } on StoreTemporarilyUnavailable {
       throw const SourceException(SourceErrorKind.unavailable);
     } on http.ClientException catch (error) {
@@ -63,12 +62,20 @@ base class Client {
       throw SourceException(SourceErrorKind.unavailable, '$error');
     }
     if (response == null) {
-      throw const SourceException(SourceErrorKind.notConnected);
+      // A rejected grant is cleared, so it reads as missing; the user still
+      // has to reconnect rather than connect.
+      throw SourceException(
+        await credentials.reconnectRequired(provider)
+            ? SourceErrorKind.unauthorized
+            : SourceErrorKind.notConnected,
+      );
     }
     final status = response.statusCode;
     final kind = switch (status) {
       >= 200 && < 300 => null,
-      401 || 403 => SourceErrorKind.unauthorized,
+      // send turns a persistent 401 into StoreReconnectRequired; a 401 here
+      // is not one the grant can fix by itself either.
+      401 => SourceErrorKind.unauthorized,
       429 => SourceErrorKind.rateLimited,
       _ => SourceErrorKind.unavailable,
     };
