@@ -6,6 +6,7 @@
 - You can now hide features you do not use, such as barcode or receipt scanning, in Settings.
 - Switching tabs in the navigation bar now opens each section at its home screen instead of restoring an old sub-page.
 - Fixed a web error that could occur when closing the terms or privacy notice while the dashboard was opening.
+- Tapping a create button several times while it is still working now creates one shopping list, inventory or product instead of several; the button shows that it is busy.
 
 ## 2026-12-05
 
