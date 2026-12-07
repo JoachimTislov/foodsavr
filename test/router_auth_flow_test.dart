@@ -250,9 +250,10 @@ void main() {
       getIt.registerSingleton<Logger>(logger);
       getIt.registerSingleton<SyncStatus>(SyncStatus(logger));
       getIt.registerSingleton<BarcodeLookupQueue>(BarcodeLookupQueue.memory());
+      final storeStorage = _MockSecureStorage();
+      when(() => storeStorage.accountGeneration).thenReturn(0);
       getIt.registerLazySingleton<OAuthController>(
-        () =>
-            OAuthController(OAuthService(logger, _MockSecureStorage()), logger),
+        () => OAuthController(OAuthService(logger, storeStorage), logger),
       );
 
       userController = UserController(

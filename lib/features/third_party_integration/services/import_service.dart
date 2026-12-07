@@ -46,9 +46,10 @@ class ImportService implements IImportService {
   }
 
   /// The purchases of every connected source with purchase history, each
-  /// transaction once.
+  /// transaction once, following each source's cursors to its last page.
   ///
-  /// Sources the user has not connected are skipped; any other
+  /// Sources the user has not connected are skipped (a source that becomes
+  /// unconnected between pages keeps its earlier pages); any other
   /// [SourceException] stops the import. The import is bound to the signed-in
   /// account and session it started with; if either changes before it finishes,
   /// the result is discarded and an empty list is returned.
@@ -70,45 +71,59 @@ class ImportService implements IImportService {
     for (final source in _sources.withCapability(
       SourceCapability.purchaseHistory,
     )) {
-      if (sessionChanged()) return [];
-      final TransactionPage page;
-      try {
-        page = await source.listTransactions();
-      } on StoreAccountChanged {
-        return [];
-      } on SourceException catch (error) {
+      // Follow the cursors until the source has nothing newer. A repeated
+      // cursor or an empty page also ends it, so a source that hands back
+      // its latest cursor every time is read once.
+      String? cursor;
+      final cursors = <String>{};
+      while (true) {
         if (sessionChanged()) return [];
-        if (error.kind != SourceErrorKind.notConnected) rethrow;
-        continue;
-      }
-      if (sessionChanged()) return [];
-      for (final transaction in page.transactions) {
-        if (!seen.add((source.id, transaction.externalId))) continue;
-        for (final line in transaction.lines) {
-          if (line.quantity <= 0) continue;
-          final category =
-              inferer.categorize(line.name.toLowerCase()) ?? FoodCategory.other;
-          final days = inferer.defaultFor(category)!;
-          products.add(
-            Product(
-              id: line.externalId,
-              name: line.name,
-              description: '',
-              receiptChain: transaction.chain,
-              receiptLineName: line.name,
-              category: category.name,
-              expiries: [
-                ExpiryEntry(
-                  quantity: line.quantity,
-                  estimated: true,
-                  registeredAt: registeredAt,
-                  expirationDate: registeredAt.add(Duration(days: days)),
-                ),
-              ],
-              userId: userId,
-              barcode: line.barcode,
-            ),
-          );
+        final TransactionPage page;
+        try {
+          page = await source.listTransactions(since: cursor);
+        } on StoreAccountChanged {
+          return [];
+        } on SourceException catch (error) {
+          if (sessionChanged()) return [];
+          if (error.kind != SourceErrorKind.notConnected) rethrow;
+          break;
+        }
+        if (sessionChanged()) return [];
+        for (final transaction in page.transactions) {
+          if (!seen.add((source.id, transaction.externalId))) continue;
+          for (final line in transaction.lines) {
+            if (line.quantity <= 0) continue;
+            final category =
+                inferer.categorize(line.name.toLowerCase()) ??
+                FoodCategory.other;
+            final days = inferer.defaultFor(category)!;
+            products.add(
+              Product(
+                id: line.externalId,
+                name: line.name,
+                description: '',
+                receiptChain: transaction.chain,
+                receiptLineName: line.name,
+                category: category.name,
+                expiries: [
+                  ExpiryEntry(
+                    quantity: line.quantity,
+                    estimated: true,
+                    registeredAt: registeredAt,
+                    expirationDate: registeredAt.add(Duration(days: days)),
+                  ),
+                ],
+                userId: userId,
+                barcode: line.barcode,
+              ),
+            );
+          }
+        }
+        cursor = page.cursor;
+        if (cursor == null ||
+            page.transactions.isEmpty ||
+            !cursors.add(cursor)) {
+          break;
         }
       }
     }

@@ -252,9 +252,11 @@ void main() async {
       tester,
     ) async {
       await getIt.unregister<OAuthController>();
+      final storage = _MockSecureStorage();
+      when(() => storage.accountGeneration).thenReturn(0);
       getIt.registerLazySingleton<OAuthController>(
         () => OAuthController(
-          OAuthService(getIt<Logger>(), _MockSecureStorage()),
+          OAuthService(getIt<Logger>(), storage),
           getIt<Logger>(),
         ),
       );
