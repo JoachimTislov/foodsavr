@@ -5,6 +5,7 @@ import '../../controllers/preferences_controller.dart';
 import '../../models/product_model.dart';
 import '../../constants/product_categories.dart';
 import 'product_icon.dart';
+import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
 
 class ProductCardCompact extends WatchingWidget {

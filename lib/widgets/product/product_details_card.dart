@@ -5,6 +5,7 @@ import '../../constants/product_categories.dart';
 import '../../models/product_model.dart';
 import 'product_detail_item.dart';
 import 'product_icon.dart';
+import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
 
 /// Card widget displaying detailed product information

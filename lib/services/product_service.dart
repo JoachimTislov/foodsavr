@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:foodsavr_core/foodsavr_core.dart' show ObservedShelfLife;
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
@@ -31,6 +32,7 @@ class ProductService {
   final Logger _logger;
   final OpenFoodFactsClient _offClient;
   final BarcodeLookupQueue _lookupQueue;
+  final Clock _clock;
 
   final Map<String, (DateTime, List<Product>)> _productsCache = {};
   final Map<String, int> _fetchSequence = {};
@@ -44,8 +46,10 @@ class ProductService {
     this._logger, {
     OpenFoodFactsClient? offClient,
     BarcodeLookupQueue? lookupQueue,
+    Clock? clock,
   }) : _offClient = offClient ?? OpenFoodFactsClient(_logger),
-       _lookupQueue = lookupQueue ?? BarcodeLookupQueue.memory();
+       _lookupQueue = lookupQueue ?? BarcodeLookupQueue.memory(),
+       _clock = clock ?? const Clock();
 
   /// Call after writing products past this service.
   void invalidateCache() {
@@ -167,7 +171,7 @@ class ProductService {
     }
 
     final normalizedBarcode = normalizeBarcode(trimmedBarcode);
-    final registeredAt = DateTime.now();
+    final registeredAt = _clock.now();
 
     final existingProduct = _findByBarcode(
       await _productRepository.getProducts(userId),
@@ -209,7 +213,7 @@ class ProductService {
         product: updatedProduct,
         matchedExisting: true,
         estimatedExpiryDays:
-            observed ?? estimatedExpiry?.difference(DateTime.now()).inDays,
+            observed ?? estimatedExpiry?.difference(_clock.now()).inDays,
       );
     }
 
@@ -257,7 +261,7 @@ class ProductService {
           // A date from the code is not an assumption about shelf life.
           estimatedExpiryDays: confirmedExpiry != null
               ? null
-              : estimatedExpiry?.difference(DateTime.now()).inDays,
+              : estimatedExpiry?.difference(_clock.now()).inDays,
         );
       case OffOffline():
         // Save the barcode now and look it up once the connection returns.
@@ -385,7 +389,7 @@ class ProductService {
     final cached = _productsCache[userId];
     if (!forceRefresh && cached != null) {
       final (fetchedAt, products) = cached;
-      if (DateTime.now().difference(fetchedAt) < _cacheTtl) {
+      if (_clock.now().difference(fetchedAt) < _cacheTtl) {
         _logger.i('Returning cached products for user: $userId');
         return List.of(products);
       }
@@ -423,7 +427,7 @@ class ProductService {
         products = await _productRepository.getProducts(userId);
       }
       if (sequence == _fetchSequence[userId]) {
-        _productsCache[userId] = (DateTime.now(), List.of(products));
+        _productsCache[userId] = (_clock.now(), List.of(products));
       }
       _logger.i('Successfully fetched ${products.length} products for user.');
       return products;
@@ -721,7 +725,7 @@ class ProductService {
     if (stored == null) throw StateError('Product not found: $productId');
     final (:product, :takes) = stored.takeStock(quantity);
     if (takes.isEmpty) throw StateError('Product is out of stock: $productId');
-    final now = DateTime.now();
+    final now = _clock.now();
     // One event per source entry: each records the expiry its units had.
     final commands = [
       for (final take in takes) _command(stored, type, take, now),
@@ -740,7 +744,7 @@ class ProductService {
     if (product == null) {
       throw StateError('Product not found: ${result.product.id}');
     }
-    final now = DateTime.now();
+    final now = _clock.now();
     final commands = <InventoryCommand>[];
     for (final original in result.commands) {
       final take = (

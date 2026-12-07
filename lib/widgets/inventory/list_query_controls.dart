@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../controllers/list_query_state.dart';
 import '../../models/collection_model.dart';
 import '../../models/product_model.dart';
+import '../product/product_status_style.dart';
 import '../../constants/product_categories.dart';
 
 class ListQueryControls extends StatelessWidget {

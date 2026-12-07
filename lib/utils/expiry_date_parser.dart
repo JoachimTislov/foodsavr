@@ -1,3 +1,5 @@
+import 'package:clock/clock.dart';
+
 /// Extracts expiry dates from OCR text.
 ///
 /// Supports common printed formats on packaging:
@@ -47,13 +49,15 @@ class ExpiryDateParser {
   /// Returns the most plausible expiry date found in [text], or null.
   ///
   /// Prefers the first plausible date following an expiry hint on its line.
-  /// Dates before today or in calendar years ten or more years ahead are ignored.
-  static DateTime? findExpiryDate(String text) {
+  /// Dates before the day of [now] (default: the current clock time) or in
+  /// calendar years ten or more years ahead are ignored.
+  static DateTime? findExpiryDate(String text, {DateTime? now}) {
+    final current = now ?? clock.now();
     DateTime? fallback;
     for (final line in text.split(RegExp(r'[\n\r]+'))) {
       final dates = _parseDates(
         line,
-      ).where((candidate) => _isPlausible(candidate.date));
+      ).where((candidate) => _isPlausible(candidate.date, current));
       final hint = _expiryHintPattern.firstMatch(line);
       ({int start, DateTime date})? hinted;
       for (final candidate in dates) {
@@ -106,8 +110,7 @@ class ExpiryDateParser {
     return year < 100 ? year + 2000 : year;
   }
 
-  static bool _isPlausible(DateTime date) {
-    final now = DateTime.now();
+  static bool _isPlausible(DateTime date, DateTime now) {
     return !date.isBefore(DateTime(now.year, now.month, now.day)) &&
         date.isBefore(DateTime(now.year + 10));
   }
