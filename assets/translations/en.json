@@ -626,13 +626,13 @@
 	},
 	"pendingItems": {
 		"title": "Review items",
-		"intro": "These receipt lines did not match your products closely enough to add on their own. Keep the ones you bought and clear the rest.",
+		"intro": "These receipt lines did not match your products closely enough to add on their own. They are added as printed on the receipt. Keep the ones you bought and clear the rest.",
 		"count": {
 			"zero": "{count} items to review",
 			"one": "{count} item to review",
 			"other": "{count} items to review"
 		},
-		"suggestion": "Looks like {name} ({percent}% match)",
+		"suggestion": "Similar to {name} in your products ({percent}% match)",
 		"noSuggestion": "No close match among your products",
 		"quantity": "Quantity {count}",
 		"shelfLife": {
@@ -655,10 +655,15 @@
 			"other": "{count} items could not be added. Try again."
 		},
 		"saveFailed": "The items could not be saved. Check your connection and try again.",
-		"addedWithReview": {
-			"zero": "Added {count} items. {review} items need a check.",
-			"one": "Added {count} items. {review} item needs a check.",
-			"other": "Added {count} items. {review} items need a check."
+		"added": {
+			"zero": "Added {count} items.",
+			"one": "Added {count} item.",
+			"other": "Added {count} items."
+		},
+		"needCheck": {
+			"zero": "{count} items need a check.",
+			"one": "{count} item needs a check.",
+			"other": "{count} items need a check."
 		},
 		"emptyTitle": "Nothing to review",
 		"emptySubtitle": "Receipt lines that need a check show up here."

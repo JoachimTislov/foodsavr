@@ -7,7 +7,7 @@
 - Å bytte fane i navigasjonslinjen åpner nå hver seksjon på startsiden i stedet for å gjenopprette en gammel underside.
 - Rettet en feil på nett som kunne oppstå når du lukket vilkårene eller personvernerklæringen mens oversikten åpnet seg.
 - Flere trykk på en opprett-knapp mens den fortsatt jobber lager nå én handleliste, ett lager eller ett produkt i stedet for flere; knappen viser at den jobber.
-- Skannede kvitteringslinjer som ikke tydelig samsvarer med produktene dine, venter på at du legger dem til eller forkaster dem, i stedet for å gå rett inn i beholdningen.
+- Du velger nå selv om skannede kvitteringslinjer som ikke tydelig samsvarer med produktene dine, skal legges til, i stedet for at de går rett inn i beholdningen.
 
 ## 2026-12-05
 

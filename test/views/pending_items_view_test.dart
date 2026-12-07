@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/pending_items_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
@@ -121,7 +122,7 @@ void main() {
     expect(find.text('Rema 1000'), findsOneWidget);
     expect(find.textContaining('2 items to review'), findsOneWidget);
     expect(find.text('GROVBRØD HEL'), findsOneWidget);
-    expect(find.textContaining('Looks like Grovbrød (82% match)'), findsOne);
+    expect(find.textContaining('Similar to Grovbrød'), findsOneWidget);
     expect(find.text('BANANER'), findsOneWidget);
     expect(find.textContaining('No close match'), findsOneWidget);
     expect(find.textContaining('Quantity 1'), findsNWidgets(2));
@@ -160,6 +161,27 @@ void main() {
     expect(find.text('Added 1 items'), findsOneWidget);
     expect(find.text('Nothing to review'), findsOneWidget);
     expect(controller.countFor('user'), 0);
+  });
+
+  testWidgets('leaving the review keeps it for later', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('BANANER'));
+    await tester.pump();
+
+    await pumpLocalized(tester, const SizedBox());
+    expect(find.text('GROVBRØD HEL'), findsNothing);
+    await pump(tester);
+
+    expect(find.text('GROVBRØD HEL'), findsOneWidget);
+    expect(find.text('Add 1 item'), findsOneWidget);
+    verifyNever(
+      () => ingestion.ingestReceiptDetailed(
+        any(),
+        'user',
+        collectionId: any(named: 'collectionId'),
+        excluded: any(named: 'excluded'),
+      ),
+    );
   });
 
   testWidgets('clearing every line discards them', (tester) async {
