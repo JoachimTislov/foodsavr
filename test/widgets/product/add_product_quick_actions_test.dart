@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/services/camera_capability.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/widgets/product/add_product_quick_actions.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -38,22 +42,26 @@ void main() {
     WidgetTester tester, {
     required bool canScan,
     bool isShoppingList = false,
+    FeatureModuleRegistry? modules,
   }) async {
     when(() => camera.hasCamera()).thenAnswer((_) async => canScan);
     when(() => camera.canScanReceipts()).thenAnswer((_) async => canScan);
+    final page = Scaffold(
+      body: AddProductQuickActions(
+        productAdd: add,
+        quickImport: quickImport,
+        camera: camera,
+        collectionId: 'c-1',
+        isShoppingList: isShoppingList,
+        onChanged: () async => changes++,
+        child: const Text('plus'),
+      ),
+    );
     await pumpLocalized(
       tester,
-      Scaffold(
-        body: AddProductQuickActions(
-          productAdd: add,
-          quickImport: quickImport,
-          camera: camera,
-          collectionId: 'c-1',
-          isShoppingList: isShoppingList,
-          onChanged: () async => changes++,
-          child: const Text('plus'),
-        ),
-      ),
+      modules == null
+          ? page
+          : FeatureModuleScope(modules: modules, child: page),
     );
     await tester.longPress(find.text('plus'));
     await tester.pumpAndSettle();
@@ -72,6 +80,36 @@ void main() {
       expect(find.text(label), findsOneWidget);
     }
   });
+
+  /// The bundled catalog with the Remote Config [key] switched off.
+  FeatureModuleRegistry without(String key) => FeatureModuleRegistry.parse(
+    File(featureModuleCatalogAsset).readAsStringSync(),
+    remoteEnabled: (candidate) => candidate != key,
+  );
+
+  const labels = [
+    'Add manually',
+    'Scan barcode',
+    'Register expiry dates',
+    'Scan receipt',
+    'Import shopping list',
+  ];
+  for (final (key, hidden) in [
+    ('module_barcode_scan', 'Scan barcode'),
+    ('module_expiry_tracking', 'Register expiry dates'),
+    ('module_receipt_scan', 'Scan receipt'),
+  ]) {
+    testWidgets('switching off $key hides only $hidden', (tester) async {
+      await open(tester, canScan: true, modules: without(key));
+
+      for (final label in labels) {
+        expect(
+          find.text(label),
+          label == hidden ? findsNothing : findsOneWidget,
+        );
+      }
+    });
+  }
 
   testWidgets('hides the scanners without a camera', (tester) async {
     await open(tester, canScan: false);

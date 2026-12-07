@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -10,6 +12,8 @@ import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/purchase_history_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
@@ -164,7 +168,11 @@ void main() {
     return getIt.reset();
   });
 
-  Future<void> pumpList(WidgetTester tester) async {
+  Future<void> pumpList(
+    WidgetTester tester, {
+    FeatureModuleRegistry? modules,
+  }) async {
+    const list = CollectionDetailView(collection: shoppingList);
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -180,7 +188,9 @@ void main() {
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
             locale: context.locale,
-            home: const CollectionDetailView(collection: shoppingList),
+            home: modules == null
+                ? list
+                : FeatureModuleScope(modules: modules, child: list),
           ),
         ),
       ),
@@ -202,6 +212,27 @@ void main() {
 
     expect(find.byType(ViewModeToggle), findsNothing);
   });
+
+  for (final scanning in [true, false]) {
+    testWidgets('the receipt scan button is offered = $scanning', (
+      tester,
+    ) async {
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      await pumpList(
+        tester,
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => scanning || key != 'module_receipt_scan',
+        ),
+      );
+
+      expect(
+        find.widgetWithText(FilledButton, 'Scan receipt'),
+        scanning ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('Quick import'), findsOneWidget);
+    });
+  }
 
   testWidgets('an empty list without history renders the compact form', (
     tester,

@@ -10,12 +10,14 @@ import '../services/camera_capability.dart';
 import '../services/open_food_facts_client.dart';
 import '../services/product_service.dart';
 import '../services/collection_service.dart';
+import '../services/feature_module_registry.dart';
 import '../routes/page_trail.dart';
 import '../views/batch_expiry_view.dart';
 import '../views/expiry_scan_view.dart';
 import '../views/product_form_view.dart';
 import '../views/product_detail_view.dart';
 import '../views/receipt_scan_view.dart';
+import '../widgets/dashboard/dashboard_entry_points.dart';
 import 'expiry_date_picker.dart';
 import 'localization.dart';
 import 'user_error.dart';
@@ -40,13 +42,18 @@ class ProductAddHelper {
   final CameraCapability _camera;
   final UserErrors _errors;
 
-  /// Starts with the barcode scanner where the camera can scan, and otherwise
-  /// opens the Add Product modal with its barcode and name lookup.
+  /// Starts with the barcode scanner where the camera can scan and barcode
+  /// scanning is on, and otherwise opens the Add Product modal with its
+  /// barcode and name lookup.
   Future<bool?> startAddProductFlow(
     BuildContext context, {
     String? collectionId,
   }) async {
-    final canScan = await _camera.hasCamera();
+    final scanning = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.barcodeScan,
+    );
+    final canScan = scanning && await _camera.hasCamera();
     if (!context.mounted) return false;
     if (!canScan) {
       return addManually(context, collectionId: collectionId);
@@ -69,10 +76,13 @@ class ProductAddHelper {
       ProductFormView.show(context, collectionId: collectionId);
 
   /// Scans a receipt into [collectionId], or the default inventory; true when
-  /// it added products.
+  /// it added products. Does nothing while receipt scanning is off.
   Future<bool> scanReceipt(BuildContext context, {String? collectionId}) async {
     final userId = _authService.getUserId();
-    if (userId == null) return false;
+    if (userId == null ||
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan)) {
+      return false;
+    }
     final ingested = await Navigator.of(context, rootNavigator: true)
         .push<bool>(
           MaterialPageRoute(

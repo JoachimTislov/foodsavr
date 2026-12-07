@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../constants/adaptive_layout.dart';
 import '../routes/page_trail.dart';
+import '../services/feature_module_registry.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/app_navigation_rail.dart';
+import '../widgets/dashboard/dashboard_entry_points.dart';
 
 /// App shell: a bottom navigation bar on compact windows, and on wider ones a
 /// navigation rail (labels beside the icons from
@@ -31,7 +33,9 @@ class _MainNavigationViewState extends State<MainNavigationView> {
   // Keeps the branch navigators alive when the window crosses a breakpoint.
   final _bodyKey = GlobalKey();
 
-  void _onDestinationSelected(int index) {
+  /// Maps a destination position among the shown [items] to its branch.
+  void _onDestinationSelected(List<_NavItem> items, int position) {
+    final index = items[position].branch;
     final shell = widget.navigationShell;
     if (index == shell.currentIndex) PageTrail.branches[index].popTo(null);
     shell.goBranch(index, initialLocation: index == shell.currentIndex);
@@ -45,6 +49,17 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     final selectedIndex = widget.navigationShell.currentIndex;
     final shell = KeyedSubtree(key: _bodyKey, child: widget.navigationShell);
     final banner = widget.statusBanner;
+    // A destination whose module is off is left out; its branch keeps its
+    // index.
+    bool shown(_NavItem item) => switch (item.module) {
+      null => true,
+      final module => FeatureModuleScope.isEnabled(context, module),
+    };
+    final items = [..._items.where(shown)];
+    final footerItems = [..._footerItems.where(shown)];
+    final all = [...items, ...footerItems];
+    final position = all.indexWhere((item) => item.branch == selectedIndex);
+    void onSelected(int position) => _onDestinationSelected(all, position);
     final body = AppBreadcrumbs(
       trail: PageTrail.branches[selectedIndex],
       child: banner == null
@@ -61,10 +76,11 @@ class _MainNavigationViewState extends State<MainNavigationView> {
       return Scaffold(
         body: body,
         bottomNavigationBar: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: _onDestinationSelected,
+          // The bar must mark a destination; the dashboard has no module.
+          selectedIndex: position < 0 ? 0 : position,
+          onDestinationSelected: onSelected,
           destinations: [
-            for (final item in [..._items, ..._footerItems])
+            for (final item in all)
               NavigationDestination(
                 icon: Icon(item.icon),
                 selectedIcon: Icon(item.selectedIcon),
@@ -84,11 +100,12 @@ class _MainNavigationViewState extends State<MainNavigationView> {
       body: Row(
         children: [
           AppNavigationRail(
-            selectedIndex: selectedIndex,
-            onDestinationSelected: _onDestinationSelected,
+            // Marks none while a hidden branch is open.
+            selectedIndex: position,
+            onDestinationSelected: onSelected,
             extended: width >= AdaptiveLayout.extendedRailBreakpoint,
-            items: [for (final item in _items) railItem(item)],
-            footerItems: [for (final item in _footerItems) railItem(item)],
+            items: [for (final item in items) railItem(item)],
+            footerItems: [for (final item in footerItems) railItem(item)],
           ),
           const VerticalDivider(width: 1),
           Expanded(child: body),
@@ -99,22 +116,36 @@ class _MainNavigationViewState extends State<MainNavigationView> {
 }
 
 class _NavItem {
+  /// The [StatefulNavigationShell] branch the destination opens.
+  final int branch;
   final IconData icon;
   final IconData selectedIcon;
   final String labelKey;
 
-  const _NavItem(this.icon, this.selectedIcon, this.labelKey);
+  /// The feature module the destination belongs to; null for app chrome.
+  final String? module;
+
+  const _NavItem(
+    this.branch,
+    this.icon,
+    this.selectedIcon,
+    this.labelKey, {
+    this.module,
+  });
 }
 
 /// The main destinations, in branch order.
 const _items = [
-  _NavItem(Icons.home_outlined, Icons.home, 'dashboard.title'),
+  _NavItem(0, Icons.home_outlined, Icons.home, 'dashboard.title'),
   _NavItem(
+    1,
     Icons.inventory_2_outlined,
     Icons.inventory_2,
     'dashboard.myInventory',
+    module: FeatureModuleIds.inventory,
   ),
   _NavItem(
+    2,
     Icons.shopping_cart_outlined,
     Icons.shopping_cart,
     'dashboard.shoppingList',
@@ -123,6 +154,6 @@ const _items = [
 
 /// Profile and settings, the branches after [_items].
 const _footerItems = [
-  _NavItem(Icons.person_outline, Icons.person, 'profile.title'),
-  _NavItem(Icons.settings_outlined, Icons.settings, 'settings.title'),
+  _NavItem(3, Icons.person_outline, Icons.person, 'profile.title'),
+  _NavItem(4, Icons.settings_outlined, Icons.settings, 'settings.title'),
 ];

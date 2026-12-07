@@ -6,9 +6,11 @@ import '../../constants/material3_config.dart';
 import '../../models/dashboard_insights.dart';
 import '../../models/waste_insight.dart';
 import '../../services/camera_capability.dart';
+import '../../services/feature_module_registry.dart';
 import '../../utils/dashboard_actions.dart';
 import '../common/refresh_on_return.dart';
 import '../insights/waste_insight_card.dart';
+import 'dashboard_entry_points.dart';
 import 'insight_tile.dart';
 
 /// Compact statistics about the user's products, expiries, shopping lists and
@@ -117,7 +119,10 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                     onTap: () =>
                         context.go('/dashboard/my-products?status=expired'),
                   ),
-              ] else
+              ] else if (FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.expiryTracking,
+              ))
                 InsightTile(
                   icon: Icons.schedule,
                   label: 'dashboard.expiringSoon'.tr(),
@@ -154,7 +159,10 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                         ),
                   onTap: () => context.go('/dashboard/receipts'),
                 )
-              else
+              else if (FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.receiptScan,
+              ))
                 InsightTile(
                   icon: Icons.receipt_long,
                   label: 'dashboard.insightReceipts'.tr(),

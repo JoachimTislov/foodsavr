@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,7 +8,9 @@ import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 import 'package:foodsavr/widgets/dashboard/insight_tile.dart';
 import 'package:go_router/go_router.dart';
@@ -48,6 +52,7 @@ void main() {
     DashboardInsights insights, {
     double width = 400,
     String language = 'en',
+    FeatureModuleRegistry? modules,
   }) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
@@ -58,19 +63,24 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => Scaffold(
-            body: SingleChildScrollView(
-              child: DashboardInsightsSection(
-                actions: _Actions(),
-                camera: CameraCapability(
-                  CameraPreferenceService(),
-                  CameraPermissionService(CameraPreferenceService()),
+          builder: (_, _) {
+            final page = Scaffold(
+              body: SingleChildScrollView(
+                child: DashboardInsightsSection(
+                  actions: _Actions(),
+                  camera: CameraCapability(
+                    CameraPreferenceService(),
+                    CameraPermissionService(CameraPreferenceService()),
+                  ),
+                  insights: insights,
+                  onChanged: () async {},
                 ),
-                insights: insights,
-                onChanged: () async {},
               ),
-            ),
-          ),
+            );
+            return modules == null
+                ? page
+                : FeatureModuleScope(modules: modules, child: page);
+          },
         ),
         GoRoute(
           path: '/dashboard/my-products',
@@ -168,6 +178,36 @@ void main() {
       expect(find.text(text), findsOneWidget);
     }
   });
+
+  for (final (key, hidden) in [
+    ('module_expiry_tracking', 'Add Expiry'),
+    ('module_receipt_scan', 'Scan Receipt'),
+  ]) {
+    testWidgets('switching off $key hides only $hidden', (tester) async {
+      mockCameras(tester, const [
+        {'name': 'back', 'lensFacing': 'back', 'sensorOrientation': 90},
+      ]);
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      await pump(
+        tester,
+        const DashboardInsights(),
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (candidate) => candidate != key,
+        ),
+      );
+
+      expect(find.byType(InsightTile), findsNWidgets(3));
+      for (final text in [
+        'Add Product',
+        'Add Expiry',
+        'New Shopping List',
+        'Scan Receipt',
+      ]) {
+        expect(find.text(text), text == hidden ? findsNothing : findsOneWidget);
+      }
+    });
+  }
 
   testWidgets('the empty receipt tile explains a missing camera', (
     tester,

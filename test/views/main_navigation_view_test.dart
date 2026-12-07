@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/routes/page_trail.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/widgets/common/app_navigation_rail.dart';
 import 'package:foodsavr/widgets/common/lettmat_logo.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/widgets/settings/shorthand_toggles.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,12 +22,19 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
-  GoRouter buildRouter() => GoRouter(
-    initialLocation: '/a',
+  GoRouter buildRouter({
+    FeatureModuleRegistry? modules,
+    String initialLocation = '/a',
+  }) => GoRouter(
+    initialLocation: initialLocation,
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            MainNavigationView(navigationShell: shell),
+        builder: (context, state, shell) {
+          final view = MainNavigationView(navigationShell: shell);
+          return modules == null
+              ? view
+              : FeatureModuleScope(modules: modules, child: view);
+        },
         branches: [
           for (final (i, name) in ['a', 'b', 'c', 'd', 'e'].indexed)
             StatefulShellBranch(
@@ -197,5 +206,64 @@ void main() {
 
     expect(find.text('detail page'), findsNothing);
     expect(find.text('page a'), findsOneWidget);
+  });
+
+  /// A catalog whose inventory module is switched off remotely.
+  final withoutInventory = FeatureModuleRegistry(const [
+    FeatureModule(
+      id: FeatureModuleIds.inventory,
+      dependencies: [],
+      costClass: 'onDevice',
+      entitlement: 'standard',
+      userHideable: false,
+      trialable: false,
+      killSwitchable: true,
+      remoteConfigKey: 'module_inventory',
+      status: 'built',
+    ),
+  ], remoteEnabled: (key) => key != 'module_inventory');
+
+  for (final width in [400.0, 1400.0]) {
+    testWidgets('a disabled module hides only its destination at $width px', (
+      tester,
+    ) async {
+      final router = buildRouter(modules: withoutInventory);
+      await pump(tester, width, router);
+
+      expect(find.byIcon(Icons.inventory_2_outlined), findsNothing);
+      expect(find.byIcon(Icons.home), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.shopping_cart_outlined));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/c');
+      expect(find.byIcon(Icons.shopping_cart), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.settings_outlined).hitTestable());
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/e');
+    });
+  }
+
+  testWidgets('the compact bar drops a disabled destination', (tester) async {
+    await pump(tester, 400, buildRouter(modules: withoutInventory));
+
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+  });
+
+  testWidgets('a hidden branch that is open marks no rail destination', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      1400,
+      buildRouter(modules: withoutInventory, initialLocation: '/b'),
+    );
+
+    expect(find.text('page b'), findsOneWidget);
+    expect(
+      tester
+          .widget<AppNavigationRail>(find.byType(AppNavigationRail))
+          .selectedIndex,
+      -1,
+    );
   });
 }

@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/open_food_facts_client.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
+import 'package:foodsavr/views/receipt_scan_view.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:go_router/go_router.dart';
 
 import '../support/add_product_harness.dart';
@@ -21,27 +26,39 @@ void main() {
   });
   tearDown(() => getIt.reset());
 
+  /// The bundled catalog with the Remote Config [key] switched off.
+  FeatureModuleRegistry without(String key) => FeatureModuleRegistry.parse(
+    File(featureModuleCatalogAsset).readAsStringSync(),
+    remoteEnabled: (candidate) => candidate != key,
+  );
+
   final lookupField = find.widgetWithText(TextField, 'Barcode or product name');
   final addButton = find.widgetWithText(FilledButton, 'Add Product');
   final android = TargetPlatformVariant.only(TargetPlatform.android);
 
   Future<void> start(
     WidgetTester tester,
-    Future<Object?> Function(BuildContext context) flow,
-  ) async {
+    Future<Object?> Function(BuildContext context) flow, {
+    FeatureModuleRegistry? modules,
+  }) async {
     harness.useTallWindow(tester);
     final router = GoRouter(
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => flow(context),
-                child: const Text('start'),
+          builder: (_, _) {
+            final page = Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => flow(context),
+                  child: const Text('start'),
+                ),
               ),
-            ),
-          ),
+            );
+            return modules == null
+                ? page
+                : FeatureModuleScope(modules: modules, child: page);
+          },
         ),
         GoRoute(
           path: '/barcode-scan',
@@ -67,6 +84,21 @@ void main() {
       expect(lookupField, findsNothing);
     }, variant: android);
 
+    testWidgets('opens the lookup while barcode scanning is off', (
+      tester,
+    ) async {
+      harness.mockDeviceCamera(tester);
+
+      await start(
+        tester,
+        (context) => helper.startAddProductFlow(context),
+        modules: without('module_barcode_scan'),
+      );
+
+      expect(find.text('scanner'), findsNothing);
+      expect(lookupField, findsOneWidget);
+    }, variant: android);
+
     for (final reason in ['no camera', 'camera turned off', 'desktop']) {
       testWidgets(
         'opens the Add Product modal with a lookup: $reason',
@@ -87,6 +119,20 @@ void main() {
         ),
       );
     }
+  });
+
+  testWidgets('scanReceipt does nothing while receipt scanning is off', (
+    tester,
+  ) async {
+    bool? scanned;
+    await start(
+      tester,
+      (context) async => scanned = await helper.scanReceipt(context),
+      modules: without('module_receipt_scan'),
+    );
+
+    expect(scanned, isFalse);
+    expect(find.byType(ReceiptScanView), findsNothing);
   });
 
   testWidgets('a chosen candidate prefills the form', (tester) async {

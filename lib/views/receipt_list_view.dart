@@ -6,10 +6,12 @@ import '../interfaces/i_auth_service.dart';
 import '../interfaces/i_receipt_repository.dart';
 import '../models/receipt_record.dart';
 import '../service_locator.dart';
+import '../services/feature_module_registry.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/empty_state_widget.dart';
 import '../widgets/common/retry_scaffold.dart';
+import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../widgets/receipt/receipt_details_sheet.dart';
 import '../widgets/receipt/receipt_list_tile.dart';
 import 'receipt_scan_view.dart';
@@ -64,11 +66,15 @@ class _ReceiptListViewState extends State<ReceiptListView> {
               title: 'receipt.emptyTitle'.tr(),
               subtitle: 'receipt.emptySubtitle'.tr(),
               actions: [
-                FilledButton.icon(
-                  onPressed: _scan,
-                  icon: const Icon(Icons.document_scanner_outlined),
-                  label: Text('receipt.scanShort'.tr()),
-                ),
+                if (FeatureModuleScope.isEnabled(
+                  context,
+                  FeatureModuleIds.receiptScan,
+                ))
+                  FilledButton.icon(
+                    onPressed: _scan,
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    label: Text('receipt.scanShort'.tr()),
+                  ),
               ],
             )
           : ListView(
