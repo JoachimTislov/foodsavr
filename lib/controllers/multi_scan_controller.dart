@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
-import 'package:foodsavr_core/foodsavr_core.dart';
+import 'package:foodsavr_core/foodsavr_core.dart' show ObservedShelfLife;
 
 import '../models/product_model.dart';
+import '../services/barcode_scanner_service.dart';
 import '../services/collection_service.dart';
+import '../services/ingestion_pipeline.dart';
+import '../services/open_food_facts_client.dart';
 import '../services/product_service.dart';
 
 class ScannedBatch {
@@ -21,11 +24,23 @@ class ScannedBatch {
 
 /// Holds the camera session in memory until Done. Successful writes are kept
 /// on retry if a later product or the collection update fails.
+///
+/// Every scanned barcode runs through [BarcodeScannerService.ingestBarcode]
+/// (the shared ingestion pipeline): it is normalized, matched against the
+/// user's product and Open Food Facts, and given an inferred shelf life. Only
+/// an accepted match is named and saved at Done without the form; a pending
+/// or rejected one is reviewed in the product form.
 class MultiScanController extends ChangeNotifier {
-  MultiScanController(this.products, this.collections, this.userId);
+  MultiScanController(
+    this.products,
+    this.collections,
+    this.userId,
+    this.scanner,
+  );
   final ProductService products;
   final CollectionService collections;
   final String userId;
+  final BarcodeScannerService scanner;
   final batches = <ScannedBatch>[];
   (String barcode, DateTime? printed)? _visibleCode;
   final _pending = <Future<void>>{};
@@ -77,29 +92,37 @@ class MultiScanController extends ChangeNotifier {
   Future<void> _lookup(ScannedBatch batch, String language) async {
     try {
       final owned = await products.findOwnedByBarcode(userId, batch.barcode);
-      final lookup = owned == null
-          ? await products.lookupByBarcode(
-              userId: userId,
-              barcode: batch.barcode,
-              languageCode: language,
-            )
-          : null;
-      final item = lookup?.exact == true ? lookup!.candidates.first : null;
-      batch.name = owned?.name ?? item?.name;
-      batch.imageUrl = item?.imageUrl;
-      batch.tags = item?.tags ?? const [];
+      OffProductData? found;
+      final result = await scanner.ingestBarcode(
+        batch.barcode,
+        userId: userId,
+        now: batch.scannedAt,
+        catalog: owned == null
+            ? const []
+            : IngestionPipeline.catalogFromProducts([owned]),
+        tags: owned?.tags ?? const [],
+        category: owned?.category,
+        lookupByBarcode: (barcode) async {
+          final lookup = await products.lookupByBarcode(
+            userId: userId,
+            barcode: barcode,
+            languageCode: language,
+          );
+          return found = lookup.exact ? lookup.candidates.first : null;
+        },
+      );
+      final evaluated = result.evaluated;
+      if (evaluated.isAccepted) {
+        batch.name = owned?.name ?? found?.name;
+        batch.imageUrl = found?.imageUrl;
+        batch.tags = found?.tags ?? const [];
+      }
       if (batch.date == null && batch.name != null) {
         final observed = owned?.observedShelfLifeDays;
         batch.fromHistory = observed != null;
         final days =
             observed ??
-            ShelfLifeInferer()
-                .estimate(
-                  tags: owned?.tags ?? item?.tags ?? [],
-                  category: owned?.category,
-                  normalizedName: batch.name!.toLowerCase(),
-                )
-                ?.days ??
+            evaluated.shelfLifeDays ??
             ShelfLifeInferer.defaultDays[FoodCategory.other]!;
         batch.date = ObservedShelfLife.expiryDate(batch.scannedAt, days);
         batch.estimated = true;

@@ -30,9 +30,16 @@ class Normalizer {
     caseSensitive: false,
   );
 
-  /// Quantity-only prefix, e.g. "2 STK TINE MELK".
-  static final RegExp _bareQuantityPrefix = RegExp(
-    r'^(\d+(?:[.,]\d+)?)\s+(?=\S)',
+  /// Multiplier prefix, e.g. "2x TINE MELK" or "2 X TINE MELK". A bare
+  /// leading number ("7 UP") is part of the name, not a count.
+  static final RegExp _multiplierPrefix = RegExp(
+    r'^(\d+)\s*[x\u00d7]\s+(?=\S)',
+    caseSensitive: false,
+  );
+
+  /// Multiplier suffix, e.g. "TINE MELK x2".
+  static final RegExp _multiplierSuffix = RegExp(
+    r'\s+[x\u00d7]\s*(\d+)\s*$',
     caseSensitive: false,
   );
 
@@ -53,6 +60,8 @@ class Normalizer {
   /// - `'1l milk'` -> `('milk', 1, liter)`
   /// - `'MELK 1 L'` -> `('melk', 1, liter)`
   /// - `'2 STK TINE MELK'` -> `('tine melk', 2, piece)`
+  /// - `'2x TINE MELK'` -> `('tine melk', 2, piece)`
+  /// - `'7 UP'` -> `('7 up', 1, piece)`
   /// - `'Ice Cream!!  '` -> `('ice cream', 1, piece)`
   NormalizedName normalize(
     String raw, {
@@ -74,10 +83,18 @@ class Normalizer {
         text = text.substring(m.group(0)!.length);
       }
     } else {
-      m = _bareQuantityPrefix.firstMatch(text);
+      m = _multiplierPrefix.firstMatch(text);
       if (m != null) {
-        quantity = double.parse(m.group(1)!.replaceAll(',', '.'));
+        quantity = double.parse(m.group(1)!);
+        unit = LineItemUnit.piece;
         text = text.substring(m.group(0)!.length);
+      } else {
+        m = _multiplierSuffix.firstMatch(text);
+        if (m != null && m.start > 0) {
+          quantity = double.parse(m.group(1)!);
+          unit = LineItemUnit.piece;
+          text = text.substring(0, m.start);
+        }
       }
     }
 

@@ -3,6 +3,7 @@ import 'package:foodsavr/interfaces/i_product_repository.dart';
 import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/services/ingestion_pipeline.dart';
 import 'package:foodsavr/services/open_food_facts_client.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/shelf_life.dart';
@@ -23,6 +24,28 @@ class _NotFoundOffClient extends Fake implements OpenFoodFactsClient {
     String barcode, {
     String languageCode = 'nb',
   }) async => const OffNotFound();
+}
+
+class _FoundOffClient extends Fake implements OpenFoodFactsClient {
+  @override
+  Future<OffLookup> lookup(
+    String barcode, {
+    String languageCode = 'nb',
+  }) async => OffFound(OffProductData(name: 'Tine Helmelk', barcode: barcode));
+}
+
+/// Records every barcode the shared pipeline evaluates.
+class _SpyPipeline extends IngestionPipeline {
+  final barcodes = <String?>[];
+
+  @override
+  IngestedItem ingest(
+    IngestionInput input, {
+    Iterable<CatalogProduct> catalog = const [],
+  }) {
+    barcodes.add(input.barcode);
+    return super.ingest(input, catalog: catalog);
+  }
 }
 
 class _FakeProductRepository implements IProductRepository {
@@ -112,6 +135,47 @@ void main() {
   });
 
   group('ProductService barcode scan handling', () {
+    test('a scan is matched and its shelf life inferred by the shared '
+        'pipeline', () async {
+      final repository = _FakeProductRepository([
+        const Product(
+          id: 'bread',
+          name: 'Bread',
+          description: '',
+          userId: 'user-1',
+          barcode: '0000000999001',
+        ),
+      ]);
+      final pipeline = _SpyPipeline();
+      final service = ProductService(
+        repository,
+        mockProductValidator,
+        ShelfLifeService(),
+        Logger(level: Level.off),
+        offClient: _FoundOffClient(),
+        pipeline: pipeline,
+      );
+
+      final matched = await service.addOrIncrementByBarcode(
+        userId: 'user-1',
+        barcode: '999001',
+      );
+      expect(matched.matchedExisting, isTrue);
+      expect(matched.product.id, 'bread');
+
+      // No tags: the name alone gives the new product a shelf life.
+      final created = await service.addOrIncrementByBarcode(
+        userId: 'user-1',
+        barcode: '7038010000737',
+      );
+      expect(created.matchedExisting, isFalse);
+      expect(created.product.name, 'Tine Helmelk');
+      expect(created.estimatedExpiryDays, isNotNull);
+      expect(created.product.expiries.single.estimated, isTrue);
+      expect(pipeline.barcodes, contains('999001'));
+      expect(pipeline.barcodes, contains('7038010000737'));
+    });
+
     test('a repeated scan estimates from confirmed product history', () async {
       final repository = _FakeProductRepository([
         Product(

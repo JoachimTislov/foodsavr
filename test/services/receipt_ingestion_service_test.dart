@@ -40,6 +40,15 @@ class _InMemoryReceiptRepository implements IReceiptRepository {
   }
 
   @override
+  Future<List<ReceiptRecord>> partsOf(String userId, String receiptId) async =>
+      [
+        for (final entry in records.entries)
+          if (entry.key.startsWith('$userId/') &&
+              entry.value.receiptId == receiptId)
+            entry.value,
+      ];
+
+  @override
   Future<List<ReceiptRecord>> list(String userId) async =>
       records.values.toList();
 }
@@ -51,6 +60,10 @@ class _FailingReceiptRepository implements IReceiptRepository {
 
   @override
   Future<bool> create(String userId, ReceiptRecord record) async =>
+      throw Exception('permission-denied');
+
+  @override
+  Future<List<ReceiptRecord>> partsOf(String userId, String receiptId) async =>
       throw Exception('permission-denied');
 
   @override
@@ -344,6 +357,106 @@ void main() {
       final other = await service.ingestReceiptDetailed(receipt, 'user-2');
 
       expect(other.alreadyAdded, isFalse);
+    });
+
+    test('withheld lines stay open and a retry writes only them', () async {
+      final receipt = _receipt([_position('Milk'), _position('Bread')]);
+      const milkOnly = [CatalogProduct(id: 'cat-milk', name: 'Milk')];
+
+      final first = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        collectionId: 'inv-1',
+        catalog: milkOnly,
+      );
+
+      expect(first.savedProducts.map((p) => p.name), ['Milk']);
+      expect(first.rejectedItems.single.input.rawName, 'Bread');
+      expect(receipts.records.values.single.isPart, isTrue);
+      expect(receipts.records.values.single.lines, [0]);
+
+      // The catalog now knows Bread: only the withheld line is written.
+      final retried = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        collectionId: 'inv-1',
+        catalog: [
+          ...milkOnly,
+          const CatalogProduct(id: 'cat-bread', name: 'Bread'),
+        ],
+      );
+
+      expect(retried.alreadyAdded, isFalse);
+      expect(retried.savedProducts.map((p) => p.name), ['Bread']);
+      expect(retried.evaluations.map((e) => e.input.rawName), ['Bread']);
+      expect(created.map((p) => p.name), ['Milk', 'Bread']);
+      expect(
+        receipts.records.values.where((r) => !r.isPart).single.id,
+        ReceiptRecord.idFor(receipt),
+      );
+
+      final third = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        catalog: milkOnly,
+      );
+      expect(third.alreadyAdded, isTrue);
+      expect(created, hasLength(2));
+    });
+
+    test('a pending line can be confirmed later without rewriting saved '
+        'lines', () async {
+      final receipt = _receipt([_position('Milk'), _position('Helmelk')]);
+      const catalog = [
+        CatalogProduct(id: 'cat-milk', name: 'Milk'),
+        CatalogProduct(id: 'cat-tine', name: 'Tine Helmelk'),
+      ];
+
+      final first = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        catalog: catalog,
+      );
+      expect(first.savedProducts.map((p) => p.name), ['Milk']);
+      expect(first.pendingItems.single.input.rawName, 'Helmelk');
+
+      // Confirming writes every valid line not yet saved.
+      final confirmed = await service.ingestReceiptDetailed(receipt, 'user-1');
+
+      expect(confirmed.savedProducts.map((p) => p.receiptLineName), [
+        'Helmelk',
+      ]);
+      expect(created, hasLength(2));
+      expect(
+        (await service.ingestReceiptDetailed(receipt, 'user-1')).alreadyAdded,
+        isTrue,
+      );
+    });
+
+    test('a failed line write is retried without duplicating saved '
+        'lines', () async {
+      var failBread = true;
+      when(() => productService.addProduct(any())).thenAnswer((
+        invocation,
+      ) async {
+        final product = invocation.positionalArguments[0] as Product;
+        if (failBread && product.name == 'Bread') {
+          throw Exception('storage write failed');
+        }
+        final saved = product.copyWith(id: 'generated-${nextId++}');
+        created.add(saved);
+        return saved;
+      });
+      final receipt = _receipt([_position('Milk'), _position('Bread')]);
+
+      final first = await service.ingestReceiptDetailed(receipt, 'user-1');
+      expect(first.failedItems, 1);
+
+      failBread = false;
+      final retried = await service.ingestReceiptDetailed(receipt, 'user-1');
+
+      expect(retried.savedProducts.map((p) => p.name), ['Bread']);
+      expect(created.map((p) => p.name), ['Milk', 'Bread']);
     });
 
     test('a failed ingest records nothing so the user can retry', () async {

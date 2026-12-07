@@ -11,7 +11,7 @@ app:
       anchor: lib/services/barcode_scanner_service.dart
       domain: ingestion-pipeline
       status: built
-      description: ML Kit barcode scanning; evaluateBarcode/ingestBarcode route scans through IngestionPipeline (#192), not yet called by the barcode scan route
+      description: ML Kit barcode scanning; evaluateBarcode/ingestBarcode route scans through IngestionPipeline (#192), used by the multi-scan rows of the barcode scan route
     - id: expiry_scanner_service
       anchor: lib/services/expiry_scanner_service.dart
       domain: ingestion-pipeline
@@ -120,7 +120,7 @@ core_package:
   anchor: packages/foodsavr_core
   domain: mcp-server
   status: built
-  description: Pure Dart pipeline (LineItem, Normalizer, Matcher, ShelfLife, ConfidenceGate, Pipeline); wired into receipt and Rema/loyalty ingestion via lib/services/ingestion_pipeline.dart (#192); barcode service exposes ingestBarcode, scan route not wired yet
+  description: Pure Dart pipeline (LineItem, Normalizer, Matcher, ShelfLife, ConfidenceGate, Pipeline); wired into receipt, Rema/loyalty and barcode scan ingestion via lib/services/ingestion_pipeline.dart (#192)
   exports:
     - line_item
     - normalizer

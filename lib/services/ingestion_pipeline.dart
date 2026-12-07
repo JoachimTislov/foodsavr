@@ -173,9 +173,10 @@ class IngestedItem {
   /// Precedence, highest first:
   /// 1. [IngestionMetadata.sourceQuantity]: a count the source reported
   ///    explicitly (loyalty API pieces, OCR unit quantity, scan count).
-  /// 2. A count prefix on the label (`2 STK TINE HELMELK 1L` -> 2).
+  /// 2. A count prefix on the label (`2 STK TINE HELMELK 1L` -> 2,
+  ///    `2x MELK` -> 2); a bare leading number (`7 UP`) is not a count.
   /// 3. For measured inputs (grams, liters), the normalized amount.
-  /// 4. A trailing piece count (`TINE MELK 2 STK` -> 2).
+  /// 4. A trailing piece count (`TINE MELK 2 STK`, `TINE MELK x2` -> 2).
   /// 5. The input count, so a trailing size such as `500g` or `12 PK`
   ///    describes the item rather than the number bought.
   int get inventoryQuantity {
@@ -208,15 +209,19 @@ class IngestedItem {
     r'^(\d+)\s*(?:stykk|stk|pcs|pc|ea|pakke|pack|pkk|pk)\b',
     caseSensitive: false,
   );
-  static final RegExp _bareCountPrefix = RegExp(r'^(\d+)\s+(?=\S)');
+  static final RegExp _multiplierPrefix = RegExp(
+    r'^(\d+)\s*[x\u00d7]\s+(?=\S)',
+    caseSensitive: false,
+  );
 
-  /// The item count printed before the name (`2 STK MELK`, `3 EPLER`), or
-  /// null when the label starts with a weight/volume or carries no count.
+  /// The item count printed before the name (`2 STK MELK`, `2x MELK`), or
+  /// null when the label starts with a weight/volume or carries no explicit
+  /// count token. A bare leading number (`7 UP`) is part of the name.
   static int? labelCountPrefix(String rawName) {
     final text = rawName.trim();
     if (_measuredPrefix.hasMatch(text)) return null;
     final match =
-        _countPrefix.firstMatch(text) ?? _bareCountPrefix.firstMatch(text);
+        _countPrefix.firstMatch(text) ?? _multiplierPrefix.firstMatch(text);
     return match == null ? null : int.tryParse(match.group(1)!);
   }
 }

@@ -6,6 +6,12 @@ import 'package:receipt_recognition/receipt_recognition.dart';
 
 /// Idempotency record of one ingested receipt: a raw event of source
 /// `receipt` in the ADR 0005 inbox, keyed `receipt:<store>:<hash>`.
+///
+/// A receipt whose valid lines were not all saved (pending, low confidence,
+/// or a failed write) is recorded as a part keyed
+/// `receipt:<store>:<hash>-<lines>`, naming its parent in [receiptId] and the
+/// saved receipt lines in [lines]. Only the attempt that leaves nothing
+/// outstanding writes the parent key, which then blocks a repeat ingest.
 class ReceiptRecord {
   const ReceiptRecord({
     required this.id,
@@ -17,6 +23,8 @@ class ReceiptRecord {
     this.store,
     this.purchaseDate,
     this.collectionId,
+    this.receiptId,
+    this.lines = const [],
   });
 
   /// Raw-event idempotency key: `receipt:<provider>:<externalId>`.
@@ -37,15 +45,31 @@ class ReceiptRecord {
   final int itemCount;
   final List<String> productIds;
 
-  /// Builds the record for [receipt] after its items were saved.
+  /// Id of the whole receipt when this record is one part of it; null for
+  /// the record of a fully ingested receipt.
+  final String? receiptId;
+
+  /// Indexes into the receipt's positions of the lines saved by this record.
+  final List<int> lines;
+
+  /// Whether this record holds only part of a receipt.
+  bool get isPart => receiptId != null;
+
+  /// Builds the record for [receipt] after its items were saved. With
+  /// [part], the record holds only the saved [lines] and leaves the receipt
+  /// open for the rest.
   factory ReceiptRecord.from(
     RecognizedReceipt receipt, {
     required List<String> productIds,
     String? collectionId,
     DateTime? now,
+    List<int> lines = const [],
+    bool part = false,
   }) {
     final provider = _slug(receipt.store?.value);
-    final externalId = _hash(receipt.fingerprint);
+    final receiptHash = _hash(receipt.fingerprint);
+    final receiptId = 'receipt:${provider ?? 'app'}:$receiptHash';
+    final externalId = part ? '$receiptHash-${_linesKey(lines)}' : receiptHash;
     final purchaseDate = receipt.purchaseDate?.value;
     return ReceiptRecord(
       id: 'receipt:${provider ?? 'app'}:$externalId',
@@ -57,6 +81,8 @@ class ReceiptRecord {
       collectionId: collectionId,
       itemCount: productIds.length,
       productIds: productIds,
+      receiptId: part ? receiptId : null,
+      lines: lines,
     );
   }
 
@@ -74,6 +100,11 @@ class ReceiptRecord {
       collectionId: payload['collectionId'] as String?,
       itemCount: (payload['itemCount'] as num?)?.toInt() ?? productIds.length,
       productIds: productIds,
+      receiptId: payload['receiptId'] as String?,
+      lines: [
+        for (final line in payload['lines'] as List? ?? const [])
+          if (line is num) line.toInt(),
+      ],
     );
   }
 
@@ -88,7 +119,12 @@ class ReceiptRecord {
     'itemCount': itemCount,
     'collectionId': collectionId,
     'productIds': productIds,
+    'lines': lines,
+    if (receiptId != null) 'receiptId': receiptId,
   };
+
+  static String _linesKey(List<int> lines) =>
+      sha256.convert(utf8.encode(lines.join(','))).toString().substring(0, 8);
 
   static String _hash(String fingerprint) =>
       sha256.convert(utf8.encode(fingerprint)).toString().substring(0, 32);

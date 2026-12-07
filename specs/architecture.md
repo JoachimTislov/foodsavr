@@ -9,7 +9,7 @@ Flutter/Firebase app with layered architecture (see root `INDEX.md` and `doc/imp
 - **Service** (`lib/services/`, `lib/features/third_party_integration/services/`) — business logic; depends on repository interfaces.
 - **Data** (`lib/interfaces/`, `lib/repositories/`) — `i_repository` base contract and feature contracts.
 - **Domain** (`lib/models/`) — plain data classes with `toJson`/`fromJson`.
-- **Shared core** (`packages/foodsavr_core/`) — pure Dart package: `line_item.dart`, `normalizer.dart`, `matcher.dart`, `shelf_life.dart`, `confidence_gate.dart`, `pipeline.dart`. Wired into receipt OCR and Rema/loyalty import through `lib/services/ingestion_pipeline.dart` (#192); `BarcodeScannerService` exposes `ingestBarcode` through it, but the barcode scan route does not call it yet.
+- **Shared core** (`packages/foodsavr_core/`) — pure Dart package: `line_item.dart`, `normalizer.dart`, `matcher.dart`, `shelf_life.dart`, `confidence_gate.dart`, `pipeline.dart`. Wired into receipt OCR, Rema/loyalty import and the barcode scan route through `lib/services/ingestion_pipeline.dart` (#192): live multi-scan rows go through `BarcodeScannerService.ingestBarcode`, and a single scan's auto-add (`ProductService.addOrIncrementByBarcode`) is matched and given its shelf life by the pipeline.
 
 Working features: inventory core (products, collections, transfers), Open Food Facts enrichment, ML Kit barcode scanning, OCR expiry scanning, receipt ingestion via `receipt_recognition`, Rema third-party integration.
 

@@ -16,7 +16,7 @@ import 'receipt_barcode_mapping.dart';
 ///
 /// Items land in a target inventory with an estimated expiry inferred by the
 /// shared `foodsavr_core` pipeline, and each receipt is recorded so ingesting
-/// it again adds nothing. When a [CatalogProduct] catalog is supplied, only
+/// it again adds nothing; lines withheld from an earlier ingest stay open. When a [CatalogProduct] catalog is supplied, only
 /// [IngestionOutcome.accepted] items are written automatically; pending and
 /// rejected items are returned on [ReceiptIngestionResult] for review (#193).
 @lazySingleton
@@ -83,6 +83,13 @@ class ReceiptIngestionService {
   /// (#193). When [catalog] is null, every valid line still flows through
   /// [IngestionPipeline] for normalization and shelf-life inference and is
   /// written for backward compatibility.
+  ///
+  /// Progress is kept per line: while a valid line is withheld (pending, low
+  /// confidence, or a failed write), the saved lines are recorded as a part
+  /// of the receipt instead of the whole receipt, so a later call (with a
+  /// catalog that accepts them, or without one to confirm them) writes only
+  /// the withheld lines. The call that leaves nothing outstanding records
+  /// the receipt, and later calls report [ReceiptIngestionResult.alreadyAdded].
   Future<ReceiptIngestionResult> ingestReceiptDetailed(
     RecognizedReceipt receipt,
     String userId, {
@@ -99,6 +106,7 @@ class ReceiptIngestionService {
         alreadyAdded: true,
       );
     }
+    final savedLines = await _savedLines(userId, receiptId);
 
     final target =
         collectionId ??
@@ -108,9 +116,11 @@ class ReceiptIngestionService {
     final chain = receipt.store?.value;
 
     final inputs = <IngestionInput>[];
-    var lineIndex = 0;
-    for (final position in receipt.positions) {
-      if (excluded.contains(position)) continue;
+    final inputLines = <int>[];
+    for (final (lineIndex, position) in receipt.positions.indexed) {
+      if (excluded.contains(position) || savedLines.contains(lineIndex)) {
+        continue;
+      }
       final rawName = position.product.formattedValue.trim();
       String? rememberedBarcode;
       if (chain != null && rawName.isNotEmpty) {
@@ -130,9 +140,10 @@ class ReceiptIngestionService {
       final sourceQuantity = ocrQuantity != null && ocrQuantity > 0
           ? ocrQuantity
           : null;
+      inputLines.add(lineIndex);
       inputs.add(
         IngestionInput(
-          id: '$receiptId:${lineIndex++}',
+          id: '$receiptId:$lineIndex',
           rawName: rawName,
           source: IngestionSource.receipt,
           quantity: _quantityFromPosition(position).toDouble(),
@@ -151,27 +162,41 @@ class ReceiptIngestionService {
       );
     }
 
+    if (inputs.isEmpty && savedLines.isNotEmpty) {
+      _logger.i('Every line of receipt $receiptId was already added');
+      return const ReceiptIngestionResult(
+        savedProducts: [],
+        failedItems: 0,
+        alreadyAdded: true,
+      );
+    }
+
     final gated = catalog != null;
     final batch = _pipeline.ingestBatch(inputs, catalog: catalog ?? const []);
 
     final saved = <Product>[];
+    final newLines = <int>[];
     final pending = <IngestedItem>[];
     final withheld = <IngestedItem>[];
     var failed = 0;
-    for (final evaluated in batch.items) {
+    var outstanding = 0;
+    for (final (index, evaluated) in batch.items.indexed) {
       final shouldWrite = gated ? evaluated.isAccepted : !evaluated.isInvalid;
       if (!shouldWrite) {
         // Only items kept out of inventory are reported for review; a legacy
         // write keeps its decision in `evaluations` only.
         if (evaluated.isPending) pending.add(evaluated);
         if (evaluated.isRejected) withheld.add(evaluated);
+        if (!evaluated.isInvalid) outstanding++;
         continue;
       }
       final product = _pipeline.toProduct(evaluated, userId: userId, now: now);
       try {
         saved.add(await _productService.addProduct(product));
+        newLines.add(inputLines[index]);
       } catch (e) {
         failed++;
+        outstanding++;
         _logger.e(
           'Failed to add receipt line item "${evaluated.input.rawName}": $e',
         );
@@ -192,6 +217,8 @@ class ReceiptIngestionService {
           productIds: ids,
           collectionId: target,
           now: now,
+          lines: newLines,
+          part: outstanding > 0,
         ),
       );
     }
@@ -207,6 +234,21 @@ class ReceiptIngestionService {
       pendingItems: pending,
       rejectedItems: withheld,
     );
+  }
+
+  /// Receipt lines saved by earlier partial ingests of [receiptId]. Best
+  /// effort, like [_alreadyAdded]: when the parts cannot be read, every
+  /// line is evaluated again.
+  Future<Set<int>> _savedLines(String userId, String receiptId) async {
+    try {
+      return {
+        for (final part in await _receipts.partsOf(userId, receiptId))
+          ...part.lines,
+      };
+    } catch (e) {
+      _logger.w('Could not read parts of receipt $receiptId: $e');
+      return const {};
+    }
   }
 
   /// Duplicate detection is best effort: when the record cannot be read (for

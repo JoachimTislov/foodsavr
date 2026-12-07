@@ -98,6 +98,7 @@ class BarcodeScannerService {
     DateTime? registeredAt,
     List<String> tags = const [],
     String? imageUrl,
+    String? category,
   }) {
     final parsed = _parseBarcode(rawBarcode);
     final trimmedFallback = fallbackName?.trim() ?? '';
@@ -111,6 +112,7 @@ class BarcodeScannerService {
           : null,
       tags: tags,
       imageUrl: imageUrl,
+      category: category,
     );
 
     if (!parsed.isValid) {
@@ -165,6 +167,9 @@ class BarcodeScannerService {
   ///   claimed just before an accepted write (so overlapping calls sharing
   ///   the set save it once) and released if the write fails, so failed
   ///   writes can be retried. Previews without [saveProduct] record nothing.
+  /// - [tags] and [category] describe a product already known for the
+  ///   barcode (for example the user's own); tags from [lookupByBarcode]
+  ///   replace [tags] for shelf-life inference.
   Future<BarcodeIngestionResult> ingestBarcode(
     String rawBarcode, {
     required String userId,
@@ -175,6 +180,8 @@ class BarcodeScannerService {
     double quantity = 1,
     DateTime? now,
     Set<String>? seenBarcodes,
+    List<String> tags = const [],
+    String? category,
   }) async {
     final timestamp = now ?? DateTime.now();
     final parsed = _parseBarcode(rawBarcode);
@@ -214,7 +221,7 @@ class BarcodeScannerService {
     // the barcode itself is absent from the catalog do we consult external
     // lookup (e.g. Open Food Facts) before falling through to name matching.
     CatalogProduct? externalExactMatch;
-    List<String> externalTags = const [];
+    var knownTags = tags;
     String? externalImageUrl;
 
     if (parsed.isValid &&
@@ -238,7 +245,7 @@ class BarcodeScannerService {
           name: resolvedName,
           barcode: parsed.normalized,
         );
-        externalTags = external.tags;
+        if (external.tags.isNotEmpty) knownTags = external.tags;
         externalImageUrl = external.imageUrl;
       }
     }
@@ -250,8 +257,9 @@ class BarcodeScannerService {
       fallbackName: trimmedFallback.isEmpty ? null : trimmedFallback,
       quantity: quantity,
       registeredAt: timestamp,
-      tags: externalTags,
+      tags: knownTags,
       imageUrl: externalImageUrl,
+      category: category,
     );
 
     if (!evaluated.isAccepted) {

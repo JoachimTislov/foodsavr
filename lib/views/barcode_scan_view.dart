@@ -367,6 +367,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                       getIt<ProductService>(),
                       getIt<CollectionService>(),
                       userId,
+                      _barcodeScannerService ??= getIt<BarcodeScannerService>(),
                     ),
                   );
                 }
