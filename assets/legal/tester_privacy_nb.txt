@@ -9,4 +9,4 @@ Firebase håndterer innlogging og lagrer opplysninger som e-postadresse, varer, 
 Testdata kan bli slettet når som helst. Du kan slette kontoen din og tilhørende data permanent på /account/delete (også tilgjengelig på /delete-account).
 
 Behandlingsansvarlig: eieren av LettMat, som privatperson i Norge.
-Kontakt: dev.joachim.tislov@gmail.com
+Kontakt: {contactEmail}

@@ -44,4 +44,4 @@ These Terms are governed by and construed in accordance with the laws of Norway.
 
 ### 9. Contact
 
-Questions about these Terms can be sent to dev.joachim.tislov@gmail.com.
+Questions about these Terms can be sent to {contactEmail}.

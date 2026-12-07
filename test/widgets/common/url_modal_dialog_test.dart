@@ -164,6 +164,7 @@ void main() {
         addTearDown(router.dispose);
 
         await tester.runAsync(() async {
+          final manifest = await LegalDocs.loadManifest();
           await tester.pumpWidget(_localizedApp(router));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
@@ -174,7 +175,10 @@ void main() {
             findsOneWidget,
           );
           expect(
-            find.textContaining(LegalDocs.contactEmail, findRichText: true),
+            find.textContaining(
+              manifest.operator.contactEmail,
+              findRichText: true,
+            ),
             findsOneWidget,
           );
 

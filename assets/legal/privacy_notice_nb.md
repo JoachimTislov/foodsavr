@@ -59,4 +59,4 @@ Vi kan oppdatere denne personvernerklæringen etter hvert som LettMat utvikles. 
 
 ### 9. Kontakt
 
-Har du spørsmål om personvern eller ønsker å utøve rettighetene dine etter GDPR, kan du kontakte oss på dev.joachim.tislov@gmail.com.
+Har du spørsmål om personvern eller ønsker å utøve rettighetene dine etter GDPR, kan du kontakte oss på {contactEmail}.

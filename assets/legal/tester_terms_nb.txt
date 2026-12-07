@@ -7,4 +7,4 @@ Dette miljøet er til testing av LettMat (tidligere FoodSavr). Du kan bruke ekte
 Du må være minst 18 år for å opprette en konto selvstendig, eller 13–17 år med samtykke fra forelder eller foresatt. Du kan slette kontoen din og tilhørende data når som helst på /account/delete (også tilgjengelig på /delete-account).
 
 LettMat drives av eieren som privatperson i Norge. Norsk lov gjelder.
-Kontakt: dev.joachim.tislov@gmail.com
+Kontakt: {contactEmail}

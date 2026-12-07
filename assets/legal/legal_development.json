@@ -1,0 +1,32 @@
+{
+  "environment": "development",
+  "operator": {
+    "kind": "privatePerson",
+    "jurisdiction": "NO",
+    "contactEmail": "dev.joachim.tislov@gmail.com"
+  },
+  "documents": [
+    {
+      "kind": "tester",
+      "version": 1,
+      "effectiveFrom": "2026-11-27",
+      "materialChange": true,
+      "locales": {
+        "nb": "assets/legal/tester_terms_nb.txt",
+        "en": "assets/legal/tester_terms_en.txt"
+      },
+      "publicPath": "/legal/terms"
+    },
+    {
+      "kind": "privacy",
+      "version": 1,
+      "effectiveFrom": "2026-11-27",
+      "materialChange": true,
+      "locales": {
+        "nb": "assets/legal/tester_privacy_nb.txt",
+        "en": "assets/legal/tester_privacy_en.txt"
+      },
+      "publicPath": "/legal/privacy"
+    }
+  ]
+}
