@@ -756,6 +756,14 @@ class AgentctlTest(unittest.TestCase):
             self.assertEqual(result["steps"][0]["route_reason"], "all-providers-quota-exhausted")
             probe.assert_called_once()
             command.assert_not_called()
+            exhausted = [event for event in result["quota_events"] if event["event_type"] == "exhausted"]
+            self.assertEqual(
+                {event["provider"]: (event["window_id"], event["resets_at"], event["reason"]) for event in exhausted},
+                {name: ("5h", reset, "all-providers-quota-exhausted") for name, reset in zip(("codex", "claude"), resets)},
+            )
+            events = [json.loads(line) for line in (root / "runs" / result["run_id"] / "events.jsonl").read_text().splitlines()]
+            self.assertEqual(sum(event["type"] == "quota.exhausted" for event in events), 2)
+            self.assertEqual(module.result_contract_errors(result), [])
             result_path = root / "runs" / result["run_id"] / "result.json"
             review = subprocess.run(
                 [sys.executable, str(ROOT / "scripts/github/pr_review.py"), "record-review",
@@ -764,6 +772,246 @@ class AgentctlTest(unittest.TestCase):
                 capture_output=True, text=True, check=True,
             )
             self.assertEqual(json.loads(review.stdout)["attestation_marker"]["status"], "skipped")
+
+    def run_quota_workflow(self, module, probe) -> tuple[dict, list[dict]]:
+        """Execute a one-step codex/claude workflow with a scripted quota probe."""
+        workflow = {
+            "schema_version": 1, "id": "quota-events", "objective": "record quota impact", "context": {},
+            "steps": [{
+                "id": "run", "role": "test", "prompt": "run", "providers": ["codex", "claude"],
+                "acceptance": ["command passes"], "acceptance_commands": ["true"],
+            }],
+            "limits": {"max_attempts": 1, "timeout_seconds": 5},
+            "permissions": {"filesystem": "read-only", "network": "none", "git": "read-only", "github": "none"},
+        }
+
+        def run(command, **kwargs):
+            if command[0] == "claude":
+                stdout = json.dumps({"type": "result", "session_id": "quota-claude", "result": "done"})
+                return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+            if command[0] == "codex":
+                stdout = json.dumps({"type": "thread.started", "thread_id": "quota-codex"})
+                return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "workflow.json"
+            path.write_text(json.dumps(workflow))
+            output = io.StringIO()
+            with patch.object(module, "available_providers", side_effect=lambda names, specs: names), \
+                 patch.object(module, "provider_is_safe", return_value=True), \
+                 patch.object(module.hu, "probe_all", side_effect=probe), \
+                 patch.object(module, "resolve_workflow_context", return_value=""), \
+                 patch.object(module, "provider_command", side_effect=lambda name, *_, **__: ([name], None)), \
+                 patch.object(module, "INDEX", root / "sessions.jsonl"), \
+                 patch.object(module.subprocess, "run", side_effect=run), \
+                 contextlib.redirect_stdout(output):
+                status = module.workflow_run(argparse.Namespace(
+                    path=str(path), provider="auto", execute=True, database=str(root / "knowledge.sqlite3"),
+                ))
+            self.assertEqual(status, 0)
+            result = json.loads(output.getvalue())
+            events = [json.loads(line) for line in Path(result["events"]).read_text().splitlines()]
+            self.assertFalse((root / "sessions.jsonl").exists())
+        return result, events
+
+    def test_workflow_run_records_quota_snapshots_reroutes_and_burn(self) -> None:
+        module = load_agentctl_module()
+        hu = module.hu
+        reset = hu.iso_utc(hu.utc_now() + timedelta(hours=1))
+        week_reset = hu.iso_utc(hu.utc_now() + timedelta(days=3))
+        fetched = "2026-12-07T10:00:00Z"
+
+        def claude(five_hour, weekly):
+            return hu.HarnessUsageSnapshot("claude", "ok", (
+                hu.UsageWindow("5h", "5h", five_hour, window_duration_mins=300, resets_at=reset),
+                hu.UsageWindow("7d", "weekly", weekly, window_duration_mins=10080, resets_at=week_reset),
+            ), fetched_at=fetched)
+
+        pre = {
+            "codex": hu.HarnessUsageSnapshot("codex", "ok", (
+                hu.UsageWindow("5h", "5h", 99, window_duration_mins=300, resets_at=reset),
+            ), fetched_at=fetched),
+            "claude": claude(40, 10),
+        }
+        calls = []
+
+        def probe(providers, **kwargs):
+            calls.append((list(providers), "cache_dir" in kwargs))
+            return pre if "cache_dir" in kwargs else {"claude": claude(45, 12.5)}
+
+        result, events = self.run_quota_workflow(module, probe)
+
+        self.assertEqual(result["status"], "succeeded")
+        # The post-execution probe bypasses the quota cache.
+        self.assertEqual(calls[1:], [(["claude"], False)])
+        quota = result["quota_events"]
+        self.assertEqual(
+            [(e["event_type"], e["provider"], e.get("window_id"), e.get("used_percent"), e.get("delta_percent"))
+             for e in quota],
+            [("snapshot_pre", "codex", "5h", 99, None), ("snapshot_pre", "claude", "5h", 40, None),
+             ("snapshot_pre", "claude", "7d", 10, None), ("rerouted", "codex", None, None, None),
+             ("snapshot_post", "claude", "5h", 45, 5), ("snapshot_post", "claude", "7d", 12.5, 2.5)],
+        )
+        self.assertEqual(quota[1]["window_duration_mins"], 300)
+        self.assertEqual(quota[2]["resets_at"], week_reset)
+        rerouted = quota[3]
+        self.assertEqual(rerouted["fallback_provider"], "claude")
+        self.assertTrue(rerouted["fallback_model"])
+        self.assertEqual(rerouted["reason"], "quota-exhausted")
+        self.assertEqual(
+            [event["type"] for event in events if event["type"].startswith("quota.")],
+            [f"quota.{row['event_type']}" for row in quota],
+        )
+        record = {
+            "record_id": "r1", "schema_version": 1, "source": "agentctl",
+            "recorded_at": "2026-12-07T12:00:00Z", "session_id": "claude:quota-claude", "quota_events": quota,
+        }
+        self.assertEqual(module.validate_telemetry_record(record), [])
+        self.assertEqual(module.result_contract_errors(result), [])
+
+    def test_workflow_run_quota_probes_fail_open(self) -> None:
+        module = load_agentctl_module()
+        hu = module.hu
+
+        def broken(providers, **kwargs):
+            raise RuntimeError("probe crashed")
+
+        def degraded(providers, **kwargs):
+            if "cache_dir" in kwargs:
+                return {"codex": hu.HarnessUsageSnapshot("codex", "unavailable", error="no credentials"),
+                        "claude": hu.HarnessUsageSnapshot("claude", "error", error="timeout")}
+            return {name: hu.HarnessUsageSnapshot(name, "unmetered", auth_mode="api_key") for name in providers}
+
+        for name, probe, expected in (
+            ("probe raises", broken, []),
+            ("unavailable then unmetered", degraded,
+             [("snapshot_pre", "codex", "unavailable"), ("snapshot_pre", "claude", "error"),
+              ("snapshot_post", "selected", "unmetered")]),
+        ):
+            with self.subTest(name):
+                result, _ = self.run_quota_workflow(module, probe)
+                self.assertEqual(result["status"], "succeeded")
+                selected = result["steps"][0]["provider"]
+                self.assertEqual(
+                    [(e["event_type"], e["provider"], e.get("reason")) for e in result["quota_events"]],
+                    [(kind, selected if provider == "selected" else provider, reason) for kind, provider, reason in expected],
+                )
+                self.assertFalse(any("delta_percent" in e or "window_id" in e for e in result["quota_events"]))
+                self.assertEqual(module.result_contract_errors(result), [])
+
+    def test_execute_records_operation_timings(self) -> None:
+        module = load_agentctl_module()
+        workflow = {
+            "schema_version": 1, "id": "timing-test", "objective": "measure operations", "context": {},
+            "steps": [{
+                "id": "run", "role": "test", "prompt": "run the test", "providers": ["fake"],
+                "acceptance": ["acceptance command passes"], "acceptance_commands": ["true"], "on_failure": "retry",
+            }],
+            "limits": {"max_attempts": 2, "timeout_seconds": 5},
+            "permissions": {"filesystem": "read-only", "network": "none", "git": "read-only", "github": "none"},
+        }
+        fake_specs = {"fake": {
+            "command": "fake", "headless": [], "prompt_mode": "argument",
+            "enforced_permissions": {"filesystem": ["read-only"], "network": ["none"], "git": ["read-only"], "github": ["none"]},
+            "capability_verification": {"mode": "version-and-flags", "verified_version_prefix": "fake 1.", "required_flags": []},
+        }}
+        clock = [1000.0]
+        provider_attempt = 0
+
+        def fake_run(command, **kwargs):
+            nonlocal provider_attempt
+            if command[0] == "fake":
+                provider_attempt += 1
+                clock[0] += 2.0
+                return subprocess.CompletedProcess(
+                    command, 1 if provider_attempt == 1 else 0,
+                    stdout=json.dumps({"session_id": f"session-{provider_attempt}"}), stderr="",
+                )
+            if command == ["true"]:
+                clock[0] += 0.5
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        def load_context(*_):
+            clock[0] += 0.25
+            return ""
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workflow_path = root / "workflow.json"
+            workflow_path.write_text(json.dumps(workflow))
+            output = io.StringIO()
+            with patch.object(module, "provider_specs", return_value=fake_specs), \
+                 patch.object(module.shutil, "which", return_value="/usr/bin/fake"), \
+                 patch.object(module, "version_for", return_value="fake 1.0"), \
+                 patch.object(module.subprocess, "run", side_effect=fake_run), \
+                 patch.object(module, "resolve_workflow_context", side_effect=load_context), \
+                 patch.object(module, "_monotonic", side_effect=lambda: clock[0]), \
+                 patch.object(module, "INDEX", root / "sessions.jsonl"), \
+                 contextlib.redirect_stdout(output):
+                exit_code = module.workflow_run(argparse.Namespace(
+                    path=str(workflow_path), provider="auto", execute=True, database=str(root / "knowledge.sqlite3"),
+                ))
+            self.assertEqual(exit_code, 0)
+            result = json.loads(output.getvalue())
+            events = [json.loads(line) for line in Path(result["events"]).read_text().splitlines()]
+
+        step = result["steps"][0]
+        self.assertEqual([a["duration_ms"] for a in step["attempts"]], [2000, 2000])
+        self.assertEqual([a["acceptance_duration_ms"] for a in step["attempts"]], [500, 500])
+        self.assertEqual(step["acceptance_results"][0]["duration_ms"], 500)
+        self.assertEqual(step["duration_ms"], 5000)
+        self.assertEqual(result["operations"], [
+            {"operation": "context_load", "duration_ms": 250, "count": 1, "failure_count": 0},
+            {"operation": "model_inference", "duration_ms": 4000, "count": 2, "failure_count": 1},
+            {"operation": "acceptance_check", "duration_ms": 1000, "count": 2, "failure_count": 0},
+        ])
+        self.assertEqual(result["wall_clock_ms"], 5250)
+        self.assertEqual(result["active_compute_ms"], 5250)
+        self.assertEqual(result["quota_events"], [])
+        durations = {kind: [e["duration_ms"] for e in events if e["type"] == kind]
+                     for kind in ("attempt.completed", "acceptance.completed", "step.completed")}
+        self.assertEqual(durations, {
+            "attempt.completed": [2000, 2000], "acceptance.completed": [500, 500], "step.completed": [5000],
+        })
+        self.assertEqual(module.result_contract_errors(result), [])
+        record = {
+            "record_id": "r1", "schema_version": 1, "source": "agentctl", "recorded_at": "2026-12-07T12:00:00Z",
+            "session_id": "fake:session-2", "operations": result["operations"],
+            "usage": {"wall_clock_ms": result["wall_clock_ms"], "active_compute_ms": result["active_compute_ms"]},
+        }
+        self.assertEqual(module.validate_telemetry_record(record), [])
+
+    def test_result_contract_rejects_invalid_timings_and_quota_events(self) -> None:
+        module = load_agentctl_module()
+        base = {
+            "workflow_id": "audit", "run_id": "run-1", "status": "running",
+            "started_at": "2026-01-01T00:00:00Z", "steps": [], "session_ids": [],
+            "artifacts": [], "events": "events.jsonl", "usage": {},
+        }
+        step = {"id": "s", "status": "running", "acceptance_results": []}
+        invalid = {
+            "wall_clock_ms": {"wall_clock_ms": -1},
+            "active_compute_ms": {"active_compute_ms": float("nan")},
+            "operations[0].operation": {"operations": [{"operation": "nap", "duration_ms": 1, "count": 1, "failure_count": 0}]},
+            "operations[0].duration_ms": {"operations": [{"operation": "other", "duration_ms": -5, "count": 1, "failure_count": 0}]},
+            "quota_events[0].event_type": {"quota_events": [{"timestamp": "2026-01-01T00:00:00Z", "event_type": "x", "provider": "codex"}]},
+            "quota_events[0].delta_percent": {"quota_events": [{"timestamp": "2026-01-01T00:00:00Z", "event_type": "snapshot_post", "provider": "codex", "delta_percent": 101}]},
+            "steps[0].duration_ms": {"steps": [{**step, "duration_ms": -1}]},
+            "steps[0].attempts[0].duration_ms": {"steps": [{**step, "attempts": [{"duration_ms": True}]}]},
+            "steps[0].acceptance_results[0].duration_ms": {"steps": [{**step, "acceptance_results": [{"duration_ms": "1"}]}]},
+        }
+        for label, fields in invalid.items():
+            with self.subTest(label):
+                errors = module.result_contract_errors({**base, **fields})
+                self.assertTrue(any(error.startswith(label) for error in errors), errors)
+        valid = {
+            "wall_clock_ms": 10, "active_compute_ms": 8,
+            "operations": [{"operation": "other", "duration_ms": 8, "count": 1, "failure_count": 0}],
+            "quota_events": [], "steps": [{**step, "duration_ms": 3, "attempts": [{"duration_ms": 2}]}],
+        }
+        self.assertEqual(module.result_contract_errors({**base, **valid}), [])
 
     def test_mid_run_quota_fails_over_or_preserves_partial_work(self) -> None:
         module = load_agentctl_module()
