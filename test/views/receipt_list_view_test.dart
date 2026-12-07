@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -6,7 +8,9 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/receipt_record.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/views/receipt_list_view.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/widgets/receipt/receipt_list_tile.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
@@ -59,7 +63,11 @@ void main() {
 
   tearDown(() => getIt.reset());
 
-  Future<void> pump(WidgetTester tester, List<ReceiptRecord> records) async {
+  Future<void> pump(
+    WidgetTester tester,
+    List<ReceiptRecord> records, {
+    FeatureModuleRegistry? modules,
+  }) async {
     getIt.registerSingleton<IReceiptRepository>(_Receipts(records));
     await tester.pumpWidget(
       EasyLocalization(
@@ -72,7 +80,12 @@ void main() {
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
-            home: const ReceiptListView(),
+            home: modules == null
+                ? const ReceiptListView()
+                : FeatureModuleScope(
+                    modules: modules,
+                    child: const ReceiptListView(),
+                  ),
           ),
         ),
       ),
@@ -96,6 +109,23 @@ void main() {
 
     expect(find.text('No receipts yet'), findsOneWidget);
     expect(find.text('Scan Receipt'), findsOneWidget);
+  });
+
+  testWidgets('hides the scan action while receipt scanning is off', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pump(
+      tester,
+      const [],
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_receipt_scan',
+      ),
+    );
+
+    expect(find.text('No receipts yet'), findsOneWidget);
+    expect(find.text('Scan Receipt'), findsNothing);
   });
 
   test('parses a stored raw event', () {

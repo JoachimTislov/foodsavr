@@ -16,6 +16,7 @@ import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
+import '../services/feature_module_registry.dart';
 import '../services/product_service.dart';
 import '../widgets/product/product_card_compact.dart';
 import '../widgets/common/empty_state_widget.dart';
@@ -32,6 +33,7 @@ import 'product_detail_view.dart';
 import 'receipt_scan_view.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/app_breadcrumbs.dart';
+import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../widgets/collection/quick_import_shopping_dialog.dart';
 import '../widgets/product/add_product_quick_actions.dart';
 
@@ -139,6 +141,15 @@ class _ProductListViewState extends State<ProductListView> {
     final title = widget.showGlobalProducts
         ? 'dashboard.globalProducts'.tr()
         : 'product.all_products'.tr();
+    final scansReceipts =
+        !widget.showGlobalProducts &&
+        _controller.userId != null &&
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan);
+    // Without a camera or barcode scanning the flow opens manual entry, so
+    // the button must not promise a scanner.
+    final scansBarcodes =
+        _canScan &&
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.barcodeScan);
 
     final master = RetryScaffold(
       errorMessage: 'product.errorLoading'.tr(),
@@ -148,7 +159,7 @@ class _ProductListViewState extends State<ProductListView> {
       floatingActionButton: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!widget.showGlobalProducts && _controller.userId != null)
+          if (scansReceipts)
             FloatingActionButton.extended(
               heroTag: 'receipt_scan_fab',
               onPressed: () async {
@@ -168,8 +179,7 @@ class _ProductListViewState extends State<ProductListView> {
               icon: const Icon(Icons.receipt_long),
               label: Text('receipt.scanShort'.tr()),
             ),
-          if (!widget.showGlobalProducts && _controller.userId != null)
-            const SizedBox(height: 12),
+          if (scansReceipts) const SizedBox(height: 12),
           AddProductQuickActions(
             productAdd: getIt<ProductAddHelper>(),
             quickImport: getIt<QuickImportShopping>(),
@@ -186,11 +196,9 @@ class _ProductListViewState extends State<ProductListView> {
                   await _reloadProductsAfterMutation();
                 }
               },
-              // Without a camera the flow opens manual entry, so the button
-              // must not promise a scanner.
-              icon: Icon(_canScan ? Icons.qr_code_scanner : Icons.add),
+              icon: Icon(scansBarcodes ? Icons.qr_code_scanner : Icons.add),
               label: Text(
-                _canScan ? 'product.scanBarcode'.tr() : 'product.add'.tr(),
+                scansBarcodes ? 'product.scanBarcode'.tr() : 'product.add'.tr(),
               ),
             ),
           ),

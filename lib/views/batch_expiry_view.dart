@@ -9,10 +9,12 @@ import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
 import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
+import '../services/feature_module_registry.dart';
 import '../services/product_service.dart';
 import '../utils/product_add_helper.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/content_constraint.dart';
+import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../widgets/expiry/batch_expiry_step.dart';
 import '../widgets/expiry/batch_product_step.dart';
 import '../widgets/expiry/registered_expiry_list.dart';
@@ -24,15 +26,22 @@ class BatchExpiryView extends StatefulWidget {
 
   const BatchExpiryView({super.key, this.collectionId});
 
-  /// Opens the session above the whole app; returns true when anything was
-  /// saved.
-  static Future<bool?> show(BuildContext context, {String? collectionId}) =>
-      Navigator.of(context, rootNavigator: true).push<bool>(
-        MaterialPageRoute(
-          fullscreenDialog: true,
-          builder: (_) => BatchExpiryView(collectionId: collectionId),
-        ),
-      );
+  /// Opens the session above the whole app, keeping the caller's feature
+  /// modules; returns true when anything was saved.
+  static Future<bool?> show(BuildContext context, {String? collectionId}) {
+    final scope = context.getInheritedWidgetOfExactType<FeatureModuleScope>();
+    return Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) {
+          final view = BatchExpiryView(collectionId: collectionId);
+          return scope == null
+              ? view
+              : FeatureModuleScope(modules: scope.modules, child: view);
+        },
+      ),
+    );
+  }
 
   @override
   State<BatchExpiryView> createState() => _BatchExpiryViewState();
@@ -159,7 +168,14 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
                 else
                   BatchProductStep(
                     controller: _controller,
-                    onScan: _canScan ? _scan : null,
+                    onScan:
+                        _canScan &&
+                            FeatureModuleScope.isEnabled(
+                              context,
+                              FeatureModuleIds.barcodeScan,
+                            )
+                        ? _scan
+                        : null,
                   ),
                 const SizedBox(height: 24),
                 RegisteredExpiryList(items: _controller.registered),

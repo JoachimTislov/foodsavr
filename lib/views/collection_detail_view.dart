@@ -23,6 +23,7 @@ import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/product_service.dart';
 import '../services/collection_service.dart';
+import '../services/feature_module_registry.dart';
 import '../services/purchase_history_service.dart';
 import '../widgets/collection/add_text_item_field.dart';
 import '../widgets/collection/collection_header.dart';
@@ -33,6 +34,7 @@ import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/retry_scaffold.dart';
 import '../widgets/common/empty_state_widget.dart';
+import '../widgets/dashboard/dashboard_entry_points.dart';
 import 'add_product_to_collection_view.dart';
 import '../widgets/product/add_product_quick_actions.dart';
 import '../widgets/inventory/list_sort_menu.dart';
@@ -895,15 +897,19 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
                               icon: const Icon(Icons.done_all),
                               label: Text('shopping.done'.tr()),
                             ),
-                          FilledButton.icon(
-                            onPressed: _scanReceipt,
-                            icon: Icon(
-                              _canScan
-                                  ? Icons.receipt_long
-                                  : Icons.receipt_long_outlined,
+                          if (FeatureModuleScope.isEnabled(
+                            context,
+                            FeatureModuleIds.receiptScan,
+                          ))
+                            FilledButton.icon(
+                              onPressed: _scanReceipt,
+                              icon: Icon(
+                                _canScan
+                                    ? Icons.receipt_long
+                                    : Icons.receipt_long_outlined,
+                              ),
+                              label: Text('collection.scanReceipt'.tr()),
                             ),
-                            label: Text('collection.scanReceipt'.tr()),
-                          ),
                         ],
                       ),
                     )
@@ -1074,7 +1080,12 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
               ),
             ),
           ),
-        if (!_isShoppingList && _currentCollection.productIds.length <= 3)
+        if (!_isShoppingList &&
+            _currentCollection.productIds.length <= 3 &&
+            FeatureModuleScope.isEnabled(
+              context,
+              FeatureModuleIds.expiryTracking,
+            ))
           SliverToBoxAdapter(
             child: TextButton(
               onPressed: () async {

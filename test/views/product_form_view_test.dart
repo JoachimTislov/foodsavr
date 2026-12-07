@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,10 +9,12 @@ import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/product_form_view.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -99,7 +103,21 @@ void main() {
     Product? product,
     Product? prefill,
     String? collectionId,
+    FeatureModuleRegistry? modules,
   }) async {
+    final home = Scaffold(
+      body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => ProductFormView.show(
+            context,
+            product: product,
+            prefill: prefill,
+            collectionId: collectionId,
+          ),
+          child: const Text('open'),
+        ),
+      ),
+    );
     // Tall enough for the lazy form list to build the expiry section.
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
@@ -116,19 +134,9 @@ void main() {
             builder: (context) => MaterialApp(
               localizationsDelegates: context.localizationDelegates,
               supportedLocales: context.supportedLocales,
-              home: Scaffold(
-                body: Builder(
-                  builder: (context) => TextButton(
-                    onPressed: () => ProductFormView.show(
-                      context,
-                      product: product,
-                      prefill: prefill,
-                      collectionId: collectionId,
-                    ),
-                    child: const Text('open'),
-                  ),
-                ),
-              ),
+              home: modules == null
+                  ? home
+                  : FeatureModuleScope(modules: modules, child: home),
             ),
           ),
         ),
@@ -234,6 +242,24 @@ void main() {
     expect(repository.added, isEmpty);
     expect(repository.products, hasLength(1));
   });
+
+  for (final tracking in [true, false]) {
+    testWidgets('expiry scanning is offered = $tracking', (tester) async {
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      await openForm(
+        tester,
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => tracking || key != 'module_expiry_tracking',
+        ),
+      );
+
+      expect(
+        find.text('Scan Expiry'),
+        tracking ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('failed validation performs no write', (tester) async {
     await openForm(tester, prefill: scanned, collectionId: 'inv');
