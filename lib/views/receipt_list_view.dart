@@ -41,13 +41,7 @@ class _ReceiptListViewState extends State<ReceiptListView> {
   Future<void> _scan() async {
     final userId = _userId;
     if (userId == null) return;
-    final ingested = await Navigator.of(context, rootNavigator: true)
-        .push<bool>(
-          MaterialPageRoute(
-            fullscreenDialog: true,
-            builder: (_) => ReceiptScanView(userId: userId),
-          ),
-        );
+    final ingested = await ReceiptScanView.show(context, userId: userId);
     if (ingested == true) await _load();
   }
 

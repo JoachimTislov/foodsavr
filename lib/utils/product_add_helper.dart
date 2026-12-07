@@ -83,14 +83,11 @@ class ProductAddHelper {
         !FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan)) {
       return false;
     }
-    final ingested = await Navigator.of(context, rootNavigator: true)
-        .push<bool>(
-          MaterialPageRoute(
-            fullscreenDialog: true,
-            builder: (_) =>
-                ReceiptScanView(userId: userId, collectionId: collectionId),
-          ),
-        );
+    final ingested = await ReceiptScanView.show(
+      context,
+      userId: userId,
+      collectionId: collectionId,
+    );
     return ingested == true;
   }
 

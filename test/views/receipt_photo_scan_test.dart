@@ -5,11 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:foodsavr/services/receipt_ocr/ocr_page_layout.dart';
 import 'package:foodsavr/services/receipt_ocr/receipt_photo_reader.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/widgets/product/expiries_section.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
@@ -61,14 +64,30 @@ void main() {
   });
   tearDown(() => getIt.reset());
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    FeatureModuleRegistry? modules,
+  }) async {
     harness.useTallWindow(tester);
-    await pumpLocalized(tester, const Scaffold());
-    Navigator.of(tester.element(find.byType(Scaffold))).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => ReceiptScanView(userId: 'user', photoReader: reader),
+    final host = Scaffold(
+      body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => ReceiptScanView.show(
+            context,
+            userId: 'user',
+            photoReader: reader,
+          ),
+          child: const Text('open'),
+        ),
       ),
     );
+    await pumpLocalized(
+      tester,
+      modules == null
+          ? host
+          : FeatureModuleScope(modules: modules, child: host),
+    );
+    await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
 
@@ -157,4 +176,79 @@ void main() {
 
     expect(find.text('Take photo'), findsOneWidget);
   });
+
+  for (final scanning in [true, false]) {
+    testWidgets(
+      'snackbar BatchExpiryView keeps barcodeScan=$scanning across root navigator',
+      (tester) async {
+        harness.mockDeviceCamera(tester);
+        when(
+          () => ingestion.ingestReceiptDetailed(
+            any(),
+            'user',
+            collectionId: any(named: 'collectionId'),
+            excluded: any(named: 'excluded'),
+          ),
+        ).thenAnswer(
+          (_) async => const ReceiptIngestionResult(
+            savedProducts: [
+              Product(
+                id: 'p1',
+                name: 'Bananas',
+                description: '',
+                userId: 'user',
+              ),
+            ],
+            failedItems: 0,
+            collectionId: 'inv',
+          ),
+        );
+        final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+        final modules = FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => scanning || key != 'module_barcode_scan',
+        );
+        await pump(tester, modules: modules);
+
+        await tester.tap(find.text('Take photo'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add items to inventory'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Register what you already have'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BatchExpiryView), findsOneWidget);
+        expect(
+          find.text('Scan product'),
+          scanning ? findsOneWidget : findsNothing,
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+  }
+
+  for (final tracking in [true, false]) {
+    testWidgets(
+      'manual product flow from receipt scanner keeps expiryTracking=$tracking',
+      (tester) async {
+        harness.mockDeviceCamera(tester);
+        final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+        final modules = FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => tracking || key != 'module_expiry_tracking',
+        );
+        await pump(tester, modules: modules);
+
+        await tester.tap(find.text('Add product manually'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ExpiriesSection), findsOneWidget);
+        expect(
+          find.text('Scan Expiry'),
+          tracking ? findsOneWidget : findsNothing,
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+  }
 }

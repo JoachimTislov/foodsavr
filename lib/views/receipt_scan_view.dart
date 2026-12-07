@@ -15,9 +15,11 @@ import '../service_locator.dart';
 import '../services/barcode_scanner_service.dart';
 import '../services/camera_permission_service.dart';
 import '../services/collection_service.dart';
+import '../services/feature_module_registry.dart';
 import '../services/receipt_ingestion_service.dart';
 import '../services/receipt_ocr/receipt_photo_reader.dart';
 import '../utils/collection_types.dart';
+import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../widgets/product/camera_blocked_view.dart';
 import '../widgets/receipt/receipt_photo_scan.dart';
 import '../widgets/receipt/grocery_import_notice.dart';
@@ -35,6 +37,34 @@ class ReceiptScanView extends StatefulWidget {
     this.onIngested,
     this.photoReader,
   });
+
+  /// Opens the receipt scanner above the whole app, keeping the caller's
+  /// feature modules; returns true when products were added.
+  static Future<bool?> show(
+    BuildContext context, {
+    required String userId,
+    String? collectionId,
+    ValueChanged<List<Product>>? onIngested,
+    ReceiptPhotoReader? photoReader,
+  }) {
+    final scope = context.getInheritedWidgetOfExactType<FeatureModuleScope>();
+    return Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) {
+          final view = ReceiptScanView(
+            userId: userId,
+            collectionId: collectionId,
+            onIngested: onIngested,
+            photoReader: photoReader,
+          );
+          return scope == null
+              ? view
+              : FeatureModuleScope(modules: scope.modules, child: view);
+        },
+      ),
+    );
+  }
 
   final String userId;
 
@@ -291,6 +321,11 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
     final ingestion = getIt<ReceiptIngestionService>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context, rootNavigator: true);
+    final modules = context
+        .getInheritedWidgetOfExactType<FeatureModuleScope>()
+        ?.modules;
+    final canTrackExpiry =
+        modules?.isEnabled(FeatureModuleIds.expiryTracking) ?? true;
     final onIngested = widget.onIngested;
     try {
       final result = await ingestion.ingestReceiptDetailed(
@@ -320,7 +355,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
                     namedArgs: {'count': '${result.savedProducts.length}'},
                   ),
           ),
-          action: result.alreadyAdded
+          action: result.alreadyAdded || !canTrackExpiry
               ? null
               : SnackBarAction(
                   label: 'batchExpiry.registerOwned'.tr(),
@@ -329,6 +364,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
                       BatchExpiryView.show(
                         navigator.context,
                         collectionId: result.collectionId,
+                        modules: modules,
                       );
                     }
                   },

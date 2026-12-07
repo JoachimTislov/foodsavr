@@ -680,19 +680,14 @@ class _CollectionDetailViewState extends State<CollectionDetailView> {
       });
 
   Future<void> _scanReceipt() async {
-    final ingested = await Navigator.of(context, rootNavigator: true)
-        .push<bool>(
-          MaterialPageRoute(
-            fullscreenDialog: true,
-            builder: (context) => ReceiptScanView(
-              userId: _currentCollection.userId,
-              // Receipt items land in an inventory, so the scanner reports
-              // them here, even when it was closed while saving them.
-              onIngested: (products) =>
-                  unawaited(_recordPurchases(products, PurchaseSource.receipt)),
-            ),
-          ),
-        );
+    final ingested = await ReceiptScanView.show(
+      context,
+      userId: _currentCollection.userId,
+      // Receipt items land in an inventory, so the scanner reports
+      // them here, even when it was closed while saving them.
+      onIngested: (products) =>
+          unawaited(_recordPurchases(products, PurchaseSource.receipt)),
+    );
     if (ingested == true && mounted) await _refreshCollectionAndProducts();
   }
 
