@@ -33,4 +33,13 @@ void main() {
     expect(guard.busy.value, isFalse);
     expect(await guard.run(() async => 1), 1);
   });
+
+  test('completes without error when disposed mid-flight', () async {
+    final guard = InFlightGuard();
+    final pending = Completer<int>();
+    final result = guard.run(() => pending.future);
+    guard.dispose();
+    pending.complete(3);
+    expect(await result, 3);
+  });
 }

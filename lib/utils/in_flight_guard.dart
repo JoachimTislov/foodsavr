@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 /// control.
 class InFlightGuard {
   final ValueNotifier<bool> _busy = ValueNotifier(false);
+  bool _disposed = false;
 
   ValueListenable<bool> get busy => _busy;
 
@@ -15,9 +16,13 @@ class InFlightGuard {
     try {
       return await action();
     } finally {
-      _busy.value = false;
+      // The owner may dispose the guard while the action is still running.
+      if (!_disposed) _busy.value = false;
     }
   }
 
-  void dispose() => _busy.dispose();
+  void dispose() {
+    _disposed = true;
+    _busy.dispose();
+  }
 }
