@@ -135,7 +135,6 @@ void main() {
             sourceId: 'receipt',
             storeChain: 'Rema 1000',
             rawLineName: '2 STK TINE HELMELK',
-            sourceQuantity: 1,
           ),
         ),
         catalog: catalog,
@@ -310,6 +309,163 @@ void main() {
         expect(product.expiries.single.quantity, 2);
       },
     );
+
+    group('inventory count', () {
+      int countFor(
+        String rawName, {
+        double quantity = 1,
+        int? sourceQuantity,
+        LineItemUnit unit = LineItemUnit.piece,
+      }) => pipeline
+          .ingest(
+            IngestionInput(
+              id: rawName,
+              rawName: rawName,
+              source: IngestionSource.receipt,
+              quantity: quantity,
+              unit: unit,
+              metadata: IngestionMetadata(sourceQuantity: sourceQuantity),
+            ),
+            catalog: catalog,
+          )
+          .inventoryQuantity;
+
+      test('a count prefix survives a trailing size', () {
+        expect(countFor('2 STK TINE HELMELK 1L'), 2);
+        expect(countFor('2 STK TINE HELMELK'), 2);
+        expect(countFor('3 GROVBRØD'), 3);
+      });
+
+      test('an explicit source count wins over a trailing pack size', () {
+        expect(countFor('Eggs 12 PK', quantity: 2, sourceQuantity: 2), 2);
+      });
+
+      test('without a source count, a trailing weight is not a count', () {
+        expect(countFor('Norvegia Gulost 500g', quantity: 2), 2);
+        expect(countFor('Eggs 12 PK'), 1);
+      });
+
+      test('a trailing piece count and measured inputs keep their amount', () {
+        expect(countFor('TINE HELMELK 2 STK'), 2);
+        expect(
+          countFor('Poteter', quantity: 3, unit: LineItemUnit.kilogram),
+          3,
+        );
+      });
+
+      test('a leading weight or volume is not a count', () {
+        expect(IngestedItem.labelCountPrefix('500g Norvegia'), isNull);
+        expect(IngestedItem.labelCountPrefix('1 L Tine Helmelk'), isNull);
+        expect(IngestedItem.labelCountPrefix('2 STK Tine Helmelk'), 2);
+      });
+    });
+
+    test('a zero count on the label is rejected after normalization', () {
+      for (final name in ['0 STK TINE HELMELK', '0 STK TINE HELMELK 1L']) {
+        final result = pipeline.ingest(
+          IngestionInput(
+            id: name,
+            rawName: name,
+            source: IngestionSource.receipt,
+          ),
+          catalog: catalog,
+        );
+        expect(result.isInvalid, isTrue, reason: name);
+        expect(result.inventoryQuantity, 0, reason: name);
+      }
+    });
+
+    test('an exact barcode match infers category and shelf life from the '
+        'matched product, not the fallback name', () {
+      final result = pipeline.ingestBarcode(
+        barcode: '7038010000737',
+        fallbackName: 'Brød',
+        catalog: catalog,
+      );
+
+      expect(result.isAccepted, isTrue);
+      expect(result.inferredCategory, FoodCategory.dairy);
+      expect(result.shelfLifeDays, 7);
+      expect(result.item?.inferredShelfLifeDays, 7);
+    });
+
+    test('a metadata shelf-life override is reflected on the item', () {
+      final result = pipeline.ingest(
+        const IngestionInput(
+          id: 'b1',
+          rawName: 'Brød',
+          source: IngestionSource.freeText,
+          metadata: IngestionMetadata(category: 'dairy'),
+        ),
+      );
+
+      expect(result.shelfLifeDays, isNotNull);
+      expect(result.item?.inferredShelfLifeDays, result.shelfLifeDays);
+    });
+
+    test('toProduct tolerates a custom inferer without an other default', () {
+      final custom = IngestionPipeline.withComponents(
+        shelfLife: ShelfLifeInferer(defaults: {FoodCategory.dairy: 7}),
+      );
+      final evaluated = custom.ingest(
+        const IngestionInput(
+          id: 'x1',
+          rawName: 'Zzyzx',
+          source: IngestionSource.freeText,
+        ),
+      );
+      final now = DateTime(2026, 12, 1);
+
+      final estimated = custom.toProduct(evaluated, userId: 'u1', now: now);
+      expect(
+        estimated.expiries.single.expirationDate,
+        now.add(
+          Duration(days: ShelfLifeInferer.defaultDays[FoodCategory.other]!),
+        ),
+      );
+
+      final confirmed = DateTime(2026, 12, 24);
+      final withDate = custom.toProduct(
+        evaluated,
+        userId: 'u1',
+        now: now,
+        confirmedExpiry: confirmed,
+      );
+      expect(withDate.expiries.single.expirationDate, confirmed);
+    });
+
+    test('receipt fields are set only for receipt-backed sources', () {
+      final now = DateTime(2026, 12, 1);
+      final barcode = pipeline.ingestBarcode(
+        barcode: '7038010000737',
+        catalog: catalog,
+        metadata: const IngestionMetadata(
+          sourceId: 'barcode',
+          rawLineName: '7038010000737',
+          storeChain: 'Rema 1000',
+        ),
+      );
+      final scanned = pipeline.toProduct(barcode, userId: 'u1', now: now);
+      expect(scanned.receiptLineName, isNull);
+      expect(scanned.receiptChain, isNull);
+      expect(scanned.openReceiptUnits, 0);
+
+      final receipt = pipeline.ingest(
+        const IngestionInput(
+          id: 'r1',
+          rawName: 'TINE HELMELK',
+          source: IngestionSource.receipt,
+          metadata: IngestionMetadata(
+            rawLineName: 'TINE HELMELK',
+            storeChain: 'Rema 1000',
+          ),
+        ),
+        catalog: catalog,
+      );
+      final line = pipeline.toProduct(receipt, userId: 'u1', now: now);
+      expect(line.receiptLineName, 'TINE HELMELK');
+      expect(line.receiptChain, 'Rema 1000');
+    });
 
     test('catalogFromProducts carries barcode and receiptLineName keyword', () {
       final products = [

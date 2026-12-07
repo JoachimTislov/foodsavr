@@ -13,6 +13,7 @@ import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
+import 'package:receipt_recognition/src/models/recognized_unit.dart';
 import 'package:receipt_recognition/src/services/ocr/receipt_text_line.dart';
 
 class _MockProductService extends Mock implements ProductService {}
@@ -413,6 +414,61 @@ void main() {
         ReceiptRecord.idFor(_receipt([_position('Milk')])),
         isNot(ReceiptRecord.idFor(_receipt([_position('Bread')]))),
       );
+    });
+  });
+
+  group('legacy path without a catalog', () {
+    RecognizedPosition withUnitQuantity(
+      String name,
+      int quantity,
+    ) => RecognizedPosition(
+      product: RecognizedProduct(line: const ReceiptTextLine(), value: name),
+      price: RecognizedPrice(line: const ReceiptTextLine(), value: 1.0),
+      timestamp: DateTime.now(),
+      operation: Operation.none,
+      unit: RecognizedUnit.fromNumbers(quantity, 1.0, const ReceiptTextLine()),
+    );
+
+    test('a non-positive OCR unit quantity still saves one item', () async {
+      final result = await service.ingestReceiptDetailed(
+        _receipt([withUnitQuantity('Grovbrød', 0)]),
+        'user-1',
+      );
+
+      expect(result.savedProducts, hasLength(1));
+      expect(result.savedProducts.single.expiries.single.quantity, 1);
+    });
+
+    test('a recognized unit quantity is the stored count', () async {
+      final result = await service.ingestReceiptDetailed(
+        _receipt([withUnitQuantity('Eggs 12 PK', 2)]),
+        'user-1',
+      );
+
+      expect(result.savedProducts.single.expiries.single.quantity, 2);
+    });
+
+    test('a label count prefix applies without a unit quantity', () async {
+      final result = await service.ingestReceiptDetailed(
+        _receipt([_position('2 STK TINE HELMELK 1L')]),
+        'user-1',
+      );
+
+      expect(result.savedProducts.single.expiries.single.quantity, 2);
+    });
+
+    test('saved low-confidence lines are not reported as rejected', () async {
+      final result = await service.ingestReceiptDetailed(
+        _receipt([_position('XXXX 0000 1234'), _position('   ')]),
+        'user-1',
+      );
+
+      expect(result.savedProducts, hasLength(1));
+      expect(result.evaluations, hasLength(2));
+      expect(result.evaluations.first.decision, ConfidenceDecision.hold);
+      expect(result.pendingItems, isEmpty);
+      expect(result.rejectedItems, hasLength(1));
+      expect(result.rejectedItems.single.isInvalid, isTrue);
     });
   });
 
