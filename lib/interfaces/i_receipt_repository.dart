@@ -10,6 +10,9 @@ abstract class IReceiptRepository {
   /// exists.
   Future<bool> create(String userId, ReceiptRecord record);
 
+  /// The part records of the receipt [receiptId] (see [ReceiptRecord.isPart]).
+  Future<List<ReceiptRecord>> partsOf(String userId, String receiptId);
+
   /// Every receipt [userId] ingested, newest first.
   Future<List<ReceiptRecord>> list(String userId);
 }

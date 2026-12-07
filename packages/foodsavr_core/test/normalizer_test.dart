@@ -46,11 +46,28 @@ void main() {
       expect(r.name, 'melk');
     });
 
-    test('does not extract unit prefixes from words', () {
-      final r = n.normalize('2 Grandiosa');
-      expect(r.name, 'grandiosa');
-      expect(r.quantity, 2);
-      expect(r.unit, LineItemUnit.piece);
+    test('a bare leading number is part of the name, not a count', () {
+      for (final raw in ['7 UP', '2 Grandiosa']) {
+        final r = n.normalize(raw);
+        expect(r.name, raw.toLowerCase(), reason: raw);
+        expect(r.quantity, 1, reason: raw);
+        expect(r.unit, LineItemUnit.piece, reason: raw);
+      }
+    });
+
+    test('extracts explicit multiplier counts', () {
+      for (final raw in ['2x TINE MELK', '2 X TINE MELK', 'TINE MELK x2']) {
+        final r = n.normalize(raw);
+        expect(r.name, 'tine melk', reason: raw);
+        expect(r.quantity, 2, reason: raw);
+        expect(r.unit, LineItemUnit.piece, reason: raw);
+      }
+    });
+
+    test('a multiplier needs a separate token', () {
+      final r = n.normalize('2XL BURGER');
+      expect(r.name, '2xl burger');
+      expect(r.quantity, 1);
     });
     test('quantity-only input keeps a usable name', () {
       final r = n.normalize('500g');

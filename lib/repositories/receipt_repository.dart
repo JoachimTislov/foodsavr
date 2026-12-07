@@ -47,6 +47,19 @@ class ReceiptRepository implements IReceiptRepository {
   }
 
   @override
+  Future<List<ReceiptRecord>> partsOf(String userId, String receiptId) async {
+    final snapshot = await _firestore
+        .collection('owners')
+        .doc(userId)
+        .collection('rawEvents')
+        .where('payload.receiptId', isEqualTo: receiptId)
+        .get();
+    return snapshot.docs
+        .map((d) => ReceiptRecord.fromFirestore(d.data()))
+        .toList();
+  }
+
+  @override
   Future<List<ReceiptRecord>> list(String userId) async {
     final snapshot = await _firestore
         .collection('owners')

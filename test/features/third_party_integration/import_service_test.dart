@@ -302,6 +302,66 @@ void main() {
       );
     });
 
+    test('a low-confidence line keeps its transaction retryable, and a later '
+        'retry writes only that line', () async {
+      const page = TransactionPage([
+        RawTransaction(
+          externalId: 'tx-held',
+          chain: 'Rema 1000',
+          lines: [
+            RawTransactionLine(externalId: 'p1', name: 'Grovbrød', quantity: 1),
+            RawTransactionLine(
+              externalId: 'p2',
+              name: 'XXXX 9999',
+              quantity: 1,
+            ),
+          ],
+        ),
+      ]);
+      final seen = <String>{};
+      final writes = <String>[];
+      Future<Product> save(Product product) async {
+        writes.add(product.receiptLineName ?? product.name);
+        return product;
+      }
+
+      final first = await createService([page]).importTransactions(
+        catalog: catalog,
+        seenTransactions: seen,
+        saveProduct: save,
+      );
+
+      expect(first.products.map((p) => p.name), ['Grovbrød']);
+      expect(
+        first.rejectedItems.single.rejectionReason,
+        IngestionRejectionReason.lowConfidence,
+      );
+      expect(seen, {'rema:tx-held:p1'});
+
+      // The catalog now knows the held line, so a retry accepts it.
+      final retried = await createService([page]).importTransactions(
+        catalog: [
+          ...catalog,
+          const CatalogProduct(id: 'cat-x', name: 'XXXX 9999'),
+        ],
+        seenTransactions: seen,
+        saveProduct: save,
+      );
+
+      expect(retried.skippedTransactions, 0);
+      expect(retried.products.map((p) => p.name), ['XXXX 9999']);
+      expect(writes, ['Grovbrød', 'XXXX 9999']);
+      expect(seen, {'rema:tx-held', 'rema:tx-held:p1', 'rema:tx-held:p2'});
+
+      final third = await createService([page]).importTransactions(
+        catalog: catalog,
+        seenTransactions: seen,
+        saveProduct: save,
+      );
+      expect(third.skippedTransactions, 1);
+      expect(writes, hasLength(2));
+    });
+
     test('a product code repeated in one transaction is written per line, '
         'and purchases in different transactions stay separate', () async {
       const page = TransactionPage([

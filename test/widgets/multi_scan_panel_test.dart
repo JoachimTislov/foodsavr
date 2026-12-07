@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/multi_scan_controller.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/widgets/product/multi_scan_panel.dart';
 import 'package:mocktail/mocktail.dart';
@@ -37,7 +38,12 @@ void main() {
     when(
       () => collections.addProductsToCollection('inventory', any()),
     ).thenAnswer((_) async {});
-    final controller = MultiScanController(getIt(), collections, 'user');
+    final controller = MultiScanController(
+      getIt(),
+      collections,
+      'user',
+      BarcodeScannerService(),
+    );
     final scanner = StreamController<(String, int)>(sync: true);
     scanner.stream.listen(
       (event) => controller.accept(

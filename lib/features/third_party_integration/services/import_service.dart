@@ -85,8 +85,8 @@ class ImportService implements IImportService {
   /// Pass [seenTransactions] to guard against replaying writes across calls.
   /// Each saved line records `"<sourceId>:<transactionExternalId>:<lineId>"`
   /// (suffixed `#<n>` for a repeated line id), so a retry after a partial
-  /// failure writes only the unsaved lines; a transaction with no failed or
-  /// pending lines also records `"<sourceId>:<transactionExternalId>"` and is
+  /// failure writes only the unsaved lines; a transaction with no failed,
+  /// pending, or low-confidence lines also records `"<sourceId>:<transactionExternalId>"` and is
   /// skipped whole. Lines are claimed while being written, so overlapping
   /// imports sharing the set write each line once.
   /// Without [saveProduct] nothing is recorded. Written products get an empty
@@ -208,18 +208,18 @@ class ImportService implements IImportService {
           evaluations.addAll(batch.items);
 
           var txFailed = 0;
-          var txPending = 0;
+          var txWithheld = 0;
           var txDeferred = 0;
           for (final evaluated in batch.items) {
             final shouldMaterialize = gated
                 ? evaluated.isAccepted
                 : !evaluated.isInvalid;
             if (!shouldMaterialize) {
-              if (evaluated.isPending) {
-                pending.add(evaluated);
-                txPending++;
-              }
+              if (evaluated.isPending) pending.add(evaluated);
               if (evaluated.isRejected) rejected.add(evaluated);
+              // A valid line held back (pending or low confidence) keeps the
+              // transaction open, so a later run can still process it.
+              if (!evaluated.isInvalid) txWithheld++;
               continue;
             }
 
@@ -278,11 +278,12 @@ class ImportService implements IImportService {
           }
 
           // The whole transaction is skipped on later runs once nothing in
-          // it is left to write or confirm. A line another import is still
-          // writing keeps the transaction open in case that write fails.
+          // it is left to write, confirm, or re-evaluate. A line another
+          // import is still writing keeps the transaction open in case that
+          // write fails.
           if (saveProduct != null &&
               txFailed == 0 &&
-              txPending == 0 &&
+              txWithheld == 0 &&
               txDeferred == 0) {
             seenTransactions?.add(txKey);
           }

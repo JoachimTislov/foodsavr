@@ -15,6 +15,10 @@ class FakeReceiptRepository implements IReceiptRepository {
   Future<bool> exists(String userId, String receiptId) async => false;
 
   @override
+  Future<List<ReceiptRecord>> partsOf(String userId, String receiptId) async =>
+      const [];
+
+  @override
   Future<List<ReceiptRecord>> list(String userId) async {
     if (failing) throw StateError('offline');
     return records;
