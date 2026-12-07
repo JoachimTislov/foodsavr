@@ -2,40 +2,39 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/adaptive_layout.dart';
 import 'package:foodsavr/constants/material3_config.dart';
-import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 
-/// Asks the user to confirm disconnecting [provider]: a bottom sheet on
+/// Asks the user to confirm disconnecting [source]: a bottom sheet on
 /// compact windows, a dialog beyond.
 class DisconnectConfirmation extends StatelessWidget {
   const DisconnectConfirmation({
     super.key,
-    required this.provider,
+    required this.source,
     required this.sheet,
   });
 
-  final Provider provider;
+  final SourceAdapter source;
   final bool sheet;
 
   /// Resolves to true when the user confirms.
-  static Future<bool> show(BuildContext context, Provider provider) async {
+  static Future<bool> show(BuildContext context, SourceAdapter source) async {
     final confirmed = WindowSize.of(context).isCompact
         ? await showModalBottomSheet<bool>(
             context: context,
             showDragHandle: true,
-            builder: (_) =>
-                DisconnectConfirmation(provider: provider, sheet: true),
+            builder: (_) => DisconnectConfirmation(source: source, sheet: true),
           )
         : await showDialog<bool>(
             context: context,
             builder: (_) =>
-                DisconnectConfirmation(provider: provider, sheet: false),
+                DisconnectConfirmation(source: source, sheet: false),
           );
     return confirmed == true;
   }
 
   @override
   Widget build(BuildContext context) {
-    final args = {'provider': provider.toString()};
+    final args = {'provider': source.displayName};
     final title = Text(
       'settings.integrations.disconnectDialog.title'.tr(namedArgs: args),
     );

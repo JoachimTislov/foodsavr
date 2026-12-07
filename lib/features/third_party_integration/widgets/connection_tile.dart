@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/material3_config.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:vector_graphics/vector_graphics.dart';
 
@@ -9,6 +10,7 @@ import 'package:vector_graphics/vector_graphics.dart';
 class ConnectionTile extends StatelessWidget {
   const ConnectionTile({
     super.key,
+    required this.source,
     required this.connection,
     required this.busy,
     required this.onConnect,
@@ -17,6 +19,7 @@ class ConnectionTile extends StatelessWidget {
 
   static const _logoSize = 40.0;
 
+  final SourceAdapter source;
   final Connection connection;
   final bool busy;
   final VoidCallback onConnect;
@@ -28,7 +31,7 @@ class ConnectionTile extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
     final status = connection.status;
-    final args = {'provider': connection.provider.toString()};
+    final args = {'provider': source.displayName};
 
     final (IconData icon, String label, Color color) = switch (status) {
       Status.connected => (
@@ -105,7 +108,7 @@ class ConnectionTile extends StatelessWidget {
                 child: ColoredBox(
                   color: Colors.white,
                   child: VectorGraphic(
-                    loader: AssetBytesLoader(connection.provider.logoPath()),
+                    loader: AssetBytesLoader(source.logoPath),
                     height: _logoSize,
                     width: _logoSize,
                     placeholderBuilder: (context) => const SizedBox.square(
@@ -121,7 +124,7 @@ class ConnectionTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      connection.provider.toString(),
+                      source.displayName,
                       style: textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
