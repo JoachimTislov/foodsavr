@@ -72,9 +72,11 @@ class TransactionPage {
 
   final List<RawTransaction> transactions;
 
-  /// Passed as `since` to list only newer transactions. Null when the source
-  /// cannot list incrementally; it then returns every transaction, and only
-  /// [RawTransaction.externalId] tells an earlier import apart.
+  /// Passed as `since` to list the next, newer transactions. Null when
+  /// there are no more, or when the source cannot list incrementally; it
+  /// then returns every transaction, and only [RawTransaction.externalId]
+  /// tells an earlier import apart. The import follows the cursors until
+  /// one is null or repeated, or a page is empty.
   final String? cursor;
 }
 

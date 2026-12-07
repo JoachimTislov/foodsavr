@@ -32,19 +32,22 @@ class OAuthController extends ChangeNotifier {
 
   WebViewController get webview => _oauthService.webViewController;
 
-  /// Reads every source's connection for one account. Read again when the
-  /// account changes during the read, so the list never mixes two accounts.
+  /// Reads every source's connection for one account session. Read again
+  /// when the account or its session changes during the read, a switch
+  /// away and back included, so the list never mixes two sessions.
   Future<void> loadConnections() async {
     connectionFailed = false;
     while (true) {
       final account = _oauthService.signedInAccount;
+      final session = _oauthService.signedInSession;
       final loaded = <Connection>[];
       for (final adapter in sources.adapters) {
         if (await adapter.connection() case final connection?) {
           loaded.add(connection);
         }
       }
-      if (_oauthService.signedInAccount == account) {
+      if (_oauthService.signedInAccount == account &&
+          _oauthService.signedInSession == session) {
         connections = loaded;
         break;
       }
