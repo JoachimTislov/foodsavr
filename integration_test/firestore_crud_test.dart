@@ -7,6 +7,7 @@ import 'package:foodsavr/services/sync_status.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/repositories/bulk_items_repository.dart';
 import 'package:foodsavr/repositories/collection_repository.dart';
 import 'package:foodsavr/repositories/product_repository.dart';
@@ -1207,29 +1208,139 @@ void _registerBulkTests() {
         }
         await batch.commit();
       }
-      Future<(int, int)> count() async {
+      Future<(int, int, int)> count() async {
         const server = GetOptions(source: Source.server);
         final products = await firestore
             .collection('products')
             .where('userId', isEqualTo: owner)
             .get(server);
-        final members = (await collection.get(server)).data()!['productIds'];
-        return (products.size, (members as List).length);
+        final data = (await collection.get(server)).data()!;
+        return (
+          products.size,
+          (data['productIds'] as List).length,
+          data[Collection.revisionField] as int,
+        );
       }
 
+      // Two batches, each incrementing the revision once.
       final deletion = await bulk.delete(owner, ids);
       expect(deletion.count, 600);
       await firestore.waitForPendingWrites();
-      expect(await count(), (0, 0));
+      expect(await count(), (0, 0, 2));
 
       await deletion.undo();
       await firestore.waitForPendingWrites();
-      expect(await count(), (600, 600));
+      expect(await count(), (600, 600, 4));
 
       final again = await bulk.delete(owner, ids);
       await firestore.waitForPendingWrites();
       await collection.delete();
       await again.undo();
+    });
+
+    testWidgets('bulk move, delete and undo increment each collection once', (
+      tester,
+    ) async {
+      await signInEmulatorOwner();
+      final owner = FirebaseAuth.instance.currentUser!.uid;
+      final firestore = FirebaseFirestore.instance;
+      final bulk = BulkItemsRepository(
+        firestore,
+        SyncStatus(Logger(level: Level.off)),
+      );
+      final runId = DateTime.now().microsecondsSinceEpoch;
+      final ids = {for (var i = 0; i < 2; i++) 'it-bulk-rev-$runId-$i'};
+      final collections = firestore.collection('collections');
+      final fridge = collections.doc();
+      final pantry = collections.doc();
+      final shop = collections.doc();
+      const textItem = '${ShoppingTextItem.idPrefix}milk';
+      addTearDown(() async {
+        for (final id in ids) {
+          await deleteEmulatorFixture('products/$id');
+        }
+        for (final doc in [fridge, pantry, shop]) {
+          await deleteEmulatorFixture('collections/${doc.id}');
+        }
+      });
+      for (final (doc, members) in [
+        (fridge, ids),
+        (pantry, const <String>{}),
+      ]) {
+        await doc.set({
+          'id': doc.id,
+          'name': 'Bulk revision',
+          'productIds': members.toList(),
+          'userId': owner,
+          'type': CollectionType.inventory.name,
+        });
+      }
+      await shop.set({
+        'id': shop.id,
+        'name': 'Bulk revision list',
+        'productIds': ids.toList(),
+        'userId': owner,
+        'type': CollectionType.shoppingList.name,
+        'textItems': {
+          textItem: {'name': 'Milk', 'quantity': 1},
+        },
+      });
+      for (final id in ids) {
+        await firestore
+            .collection('products')
+            .doc(id)
+            .set(
+              Product(
+                id: id,
+                name: id,
+                description: '',
+                userId: owner,
+                nonExpiringQuantity: 1,
+              ).toJson(),
+            );
+      }
+      Future<List<int>> revisions() async {
+        const server = GetOptions(source: Source.server);
+        return [
+          for (final doc in [fridge, pantry, shop])
+            ((await doc.get(server)).data()![Collection.revisionField]
+                    as int?) ??
+                0,
+        ];
+      }
+
+      final undoMove = await bulk.move(
+        owner,
+        ids,
+        toId: pantry.id,
+        fromId: fridge.id,
+      );
+      await firestore.waitForPendingWrites();
+      expect(await revisions(), [1, 1, 0]);
+
+      await undoMove();
+      await firestore.waitForPendingWrites();
+      expect(await revisions(), [2, 2, 0]);
+
+      // The list's membership and text item updates share one batch.
+      final deletion = await bulk.delete(
+        owner,
+        ids,
+        listId: shop.id,
+        textItemIds: {textItem},
+      );
+      await firestore.waitForPendingWrites();
+      expect(await revisions(), [3, 2, 1]);
+      final deleted = (await shop.get()).data()!;
+      expect(deleted['productIds'], isEmpty);
+      expect(deleted['textItems'], isEmpty);
+
+      await deletion.undo();
+      await firestore.waitForPendingWrites();
+      expect(await revisions(), [4, 2, 2]);
+      final restored = (await shop.get()).data()!;
+      expect(restored['productIds'], unorderedEquals(ids));
+      expect((restored['textItems'] as Map).keys, [textItem]);
     });
   });
 }
