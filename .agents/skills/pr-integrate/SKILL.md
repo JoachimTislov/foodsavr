@@ -19,8 +19,7 @@ Paginate every list:
 gh pr list --state open --limit 1000 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeStateStatus,reviewDecision,labels,author,isCrossRepository,body,updatedAt
 GITHUB_REPOSITORY=$(gh repo view --json nameWithOwner -q .nameWithOwner) \
   AUTO_REVIEW=$(gh variable get AUTO_REVIEW 2>/dev/null) \
-  python3 scripts/github/merge_gate.py   # dry run with CI's mode: the gate's verdict per PR
-gh variable get RISK_BYPASS_UNTIL   # ADR 0012 switch
+  python3 scripts/github/merge_gate.py   # dry run with CI's mode and ADR 0012 switch: the gate's verdict per PR
 ```
 
 With a scope label, keep only PRs that carry it or whose `Closes #N` issue carries it. Done when every PR in scope has its head SHA, base, labels, and the gate's verdict; the gate skips PRs not based on `develop`, so a stacked PR records `stacked on #<parent>` instead.
@@ -53,7 +52,7 @@ Check each requirement against the current head; the source of each rule is link
 | `merge/auto` present | `AGENTS.md`, Integration | labels |
 | Human merge (`risk/security`, security paths, one-way door) | ADR 0006 | gate verdict |
 
-A human-merge requirement counts as met while the ADR 0012 switch is active; mark it `bypass` so the merging agent logs it.
+A human-merge requirement counts as met while the ADR 0012 switch is active, unless the gate verdict names a kept hold; mark it `bypass`. The gate merges and audits these PRs; agents never merge them with `gh pr merge`.
 
 ## 4. Assign the next action
 
@@ -61,8 +60,8 @@ One action per PR, the first unmet requirement in table order, with its actor:
 
 - **owner session** when it is `active` or `waiting`: send it the finding (COORDINATION.md handoff format); never push to its branch.
 - **adopter** for orphans: the next integrating session.
-- **gate** when only `merge/auto` ordering remains.
-- **owner (human)** only for what ADR 0012 keeps manual, or every human-merge PR while the switch is inactive.
+- **gate** when only `merge/auto` ordering remains, including `bypass` rows.
+- **owner (human)** only for what ADR 0012 keeps manual (the gate verdict names the kept hold), or every human-merge PR while the switch is inactive.
 
 Integration order: stack parents before children, then the gate's order (oldest opted-in first). Flag open PRs from one owner that share an area, door, and review tier and have no green Validation yet as **fold** candidates for that owner (`pipeline-efficiency`, rule 7).
 

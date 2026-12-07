@@ -1139,7 +1139,10 @@ class MainFreezeSafetyTest(unittest.TestCase):
             def populate_patch_ids(self, prs):
                 pass
 
-            def execute(self, action, p):
+            def risk_bypass_value(self):
+                return None, None
+
+            def execute(self, action, p, bypass=None):
                 executed.append((action, p.number))
                 return "merged"
 
@@ -1176,7 +1179,10 @@ class MainFreezeSafetyTest(unittest.TestCase):
             def populate_patch_ids(self, prs):
                 pass
 
-            def execute(self, action, p):
+            def risk_bypass_value(self):
+                return None, None
+
+            def execute(self, action, p, bypass=None):
                 executed.append((action, p.number))
                 return "merged"
 
@@ -1197,6 +1203,256 @@ class MainFreezeSafetyTest(unittest.TestCase):
         out = stdout.getvalue()
         self.assertIn("#10: merge skipped — integration freeze (batch:", out)
         self.assertIn("#455", out)
+
+
+def bypass_pr(number=1, labels=(gate.LABEL,), **kw):
+    kw.setdefault("reviews", [])
+    return pr(number, labels=labels, **kw)
+
+
+class RiskBypassTest(unittest.TestCase):
+    """ADR 0012 pre-production risk bypass in the gate (#645)."""
+
+    TODAY = NOW.date()
+    VALUES = {
+        "active": NOW.date().isoformat(),
+        "active-future": "2027-03-02",
+        "past": (NOW.date() - timedelta(days=1)).isoformat(),
+        "unset": None,
+        "empty": "",
+        "malformed-date": "2027-13-01",
+        "malformed-text": "tomorrow",
+        "malformed-short": "2027-3-2",
+        "malformed-time": "2027-03-02T00:00",
+    }
+    LIFTED = {
+        "risk/security": {"labels": (gate.LABEL, gate.SECURITY_LABEL)},
+        "security-paths": {"files": [".github/workflows/merge-gate.yml"]},
+        "one-way-door": {"body": "**Door:** one-way"},
+        "one-way-door-label": {"labels": (gate.LABEL, gate.ONE_WAY_LABEL)},
+    }
+    KEPT = {
+        "secrets": {"files": ["scripts/secrets/rotate.py"]},
+        "secrets-human": {"files": ["scripts/human/github/setup.sh"]},
+        "secrets-env": {"files": ["assets/.env"]},
+        "production": {"files": [".github/workflows/release.yml"]},
+        "production-infra": {"files": ["infra/terraform/gcp/main.tf"]},
+        "protected-branches": {"files": ["infra/terraform/github/rulesets.tf"]},
+        "protected-branches-ruleset": {"files": [".agents/github/default-branch-ruleset.json"]},
+        "spec-concept": {"files": ["specs/decisions/0099-new.md"], "added_files": ["specs/decisions/0099-new.md"]},
+        "files-truncated": {"files_truncated": True},
+    }
+
+    def active(self, value):
+        return gate.risk_bypass_until(value, today=self.TODAY) is not None
+
+    def merges(self, candidate, value, self_managed=True):
+        result = gate.plan([candidate], NOW, history=[], self_managed=self_managed, risk_bypass=self.active(value))
+        return [(a, p.number) for a, p in result.actions] == [("merge", candidate.number)]
+
+    def test_switch_values(self):
+        for name, value in self.VALUES.items():
+            with self.subTest(name):
+                until = gate.risk_bypass_until(value, today=self.TODAY)
+                if name.startswith("active"):
+                    self.assertEqual(until.isoformat(), value)
+                else:
+                    self.assertIsNone(until)
+
+    def test_each_lifted_hold_merges_only_while_active(self):
+        for hold, kwargs in self.LIFTED.items():
+            for name, value in self.VALUES.items():
+                with self.subTest(hold=hold, value=name):
+                    candidate = bypass_pr(**kwargs)
+                    self.assertEqual(self.merges(candidate, value), name.startswith("active"))
+                    if name.startswith("active"):
+                        report = gate.plan([candidate], NOW, history=[], self_managed=True,
+                                           risk_bypass=True).report[0][2]
+                        self.assertIn(gate.RISK_BYPASS_VAR, report)
+                        self.assertEqual(gate.bypassed_holds(candidate, True),
+                                         ["one-way-door" if hold.startswith("one-way") else hold])
+
+    def test_each_kept_hold_stays_with_any_switch_value(self):
+        for hold, kwargs in self.KEPT.items():
+            for name, value in self.VALUES.items():
+                with self.subTest(hold=hold, value=name):
+                    candidate = bypass_pr(labels=(gate.LABEL, gate.SECURITY_LABEL), **kwargs)
+                    self.assertFalse(self.merges(candidate, value))
+                    self.assertEqual(gate.bypassed_holds(candidate, self.active(value)), [])
+                    report = gate.plan([candidate], NOW, history=[], self_managed=True,
+                                       risk_bypass=self.active(value)).report[0][2]
+                    self.assertIn(gate.SECURITY_LABEL, report)
+                    if self.active(value):
+                        self.assertIn("does not lift kept hold", report)
+                        self.assertIn(hold.split("-")[0] if hold.startswith(("secrets", "production")) else
+                                      hold.removesuffix("-ruleset"), report)
+
+    def test_kept_holds_also_block_a_bypassed_one_way_door(self):
+        candidate = bypass_pr(body="**Door:** one-way", files=["scripts/secrets/rotate.py"])
+        self.assertFalse(self.merges(candidate, "2027-03-02"))
+        label_only = bypass_pr(labels=(gate.LABEL, gate.ONE_WAY_LABEL), files=["scripts/secrets/rotate.py"])
+        self.assertFalse(self.merges(label_only, "2027-03-02"))
+
+    def test_bypass_adds_no_hold_to_a_pr_without_a_lifted_hold(self):
+        for hold in ("secrets", "secrets-human", "secrets-env", "spec-concept"):
+            kwargs = self.KEPT[hold]
+            for name, value in self.VALUES.items():
+                with self.subTest(hold=hold, value=name):
+                    self.assertTrue(self.merges(bypass_pr(**kwargs), value))
+
+    def test_other_requirements_still_hold_under_the_bypass(self):
+        for kwargs in (
+            {"rollup": "FAILURE"},
+            {"open_threads": 1},
+            {"state": "DIRTY"},
+            {"author": "stranger", "author_association": "NONE"},
+            {"labels": (gate.LABEL, gate.SECURITY_LABEL, "review/human")},
+        ):
+            with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
+                kwargs.setdefault("labels", (gate.LABEL, gate.SECURITY_LABEL))
+                self.assertFalse(self.merges(bypass_pr(**kwargs), "2027-03-02"))
+
+    def test_auto_review_mode_still_needs_the_one_way_door_attestation(self):
+        candidate = bypass_pr(body="**Door:** one-way")
+        self.assertFalse(self.merges(candidate, "2027-03-02", self_managed=False))
+        self.assertTrue(self.merges(bypass_pr(labels=(gate.LABEL, gate.SECURITY_LABEL)), "2027-03-02",
+                                    self_managed=True))
+
+    def test_train_includes_bypassed_prs_only_while_active(self):
+        candidate = bypass_pr(labels=(gate.LABEL, gate.SECURITY_LABEL))
+        active = gate.plan_train([candidate], [], history=[], self_managed=True, risk_bypass=True)
+        self.assertEqual([slot.pr.number for slot in active.slots], [1])
+        self.assertEqual(gate.plan_train([candidate], [], history=[], self_managed=True).slots, [])
+
+    def test_from_node_reads_added_files(self):
+        node = {
+            "id": "N", "number": 9, "title": "t", "body": None, "isDraft": False, "isCrossRepository": False,
+            "mergeStateStatus": "CLEAN", "authorAssociation": "OWNER", "reviewDecision": None, "headRefOid": "abc",
+            "author": {"__typename": "User", "login": "owner"}, "labels": {"nodes": []},
+            "files": {"pageInfo": {"hasNextPage": False}, "nodes": [
+                {"path": "specs/new.md", "changeType": "ADDED"},
+                {"path": "specs/old.md", "changeType": "MODIFIED"},
+            ]},
+            "reviewThreads": {"nodes": []}, "reviews": {"nodes": []},
+            "commits": {"nodes": [{"commit": {"committedDate": "2026-11-21T11:00:00Z"}}]},
+            "timelineItems": {"nodes": []},
+        }
+        parsed = gate.from_node(node)
+        self.assertEqual(parsed.added_files, ["specs/new.md"])
+        self.assertEqual(gate.kept_holds(parsed), ["spec-concept"])
+
+    def test_summary_names_an_active_bypass(self):
+        from datetime import date
+        text = gate.summarize([], [], bypass_until=date(2027, 3, 2))
+        self.assertIn("**Risk bypass active** until 2027-03-02", text)
+        self.assertNotIn("Risk bypass", gate.summarize([], []))
+
+
+class RecordingGitHub(gate.GitHub):
+    def __init__(self, fail_comment=False):
+        super().__init__("owner/repo", apply=True)
+        self.calls = []
+        self.fail_comment = fail_comment
+
+    def run(self, *args, stdin=None):
+        self.calls.append(args)
+        if args[:2] == ("pr", "view"):
+            return json.dumps({"state": "MERGED", "mergeCommit": {"oid": "f" * 40}})
+        if args[:2] == ("pr", "comment") and self.fail_comment:
+            raise RuntimeError("gh pr failed: 502")
+        if args[:2] == ("variable", "get"):
+            raise RuntimeError("gh variable failed: HTTP 403")
+        return ""
+
+
+class RiskBypassAuditTest(unittest.TestCase):
+    UNTIL = datetime(2027, 3, 2).date()
+
+    def test_bypassed_merge_writes_event_and_comment(self):
+        gh = RecordingGitHub()
+        candidate = bypass_pr(7, labels=(gate.LABEL, gate.SECURITY_LABEL))
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            outcome = gh.execute("merge", candidate, bypass=(["risk/security"], self.UNTIL))
+        self.assertIn("lifted risk/security", outcome)
+        comments = [c for c in gh.calls if c[:2] == ("pr", "comment")]
+        self.assertEqual(len(comments), 1)
+        body = comments[0][-1]
+        self.assertIn("`risk/security`", body)
+        self.assertIn("RISK_BYPASS_UNTIL=2027-03-02", body)
+        event_line = next(l for l in stdout.getvalue().splitlines() if l.startswith(gate.BYPASS_MARKER))
+        event = json.loads(event_line.split(": ", 1)[1])
+        self.assertEqual((event["event"], event["pr"], event["holds"], event["until"]),
+                         ("risk-bypass", 7, ["risk/security"], "2027-03-02"))
+        self.assertIn(f"<!-- {gate.BYPASS_MARKER}: ", body)
+
+    def test_unbypassed_merge_writes_no_audit(self):
+        gh = RecordingGitHub()
+        gh.execute("merge", bypass_pr(7))
+        self.assertFalse([c for c in gh.calls if c[:2] == ("pr", "comment")])
+
+    def test_failed_audit_comment_fails_the_run(self):
+        gh = RecordingGitHub(fail_comment=True)
+        with redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(RuntimeError, "audit comment failed"):
+                gh.execute("merge", bypass_pr(7), bypass=(["risk/security"], self.UNTIL))
+
+    def test_failed_variable_lookup_is_inactive(self):
+        with mock.patch.dict("os.environ", {}, clear=False):
+            import os
+            os.environ.pop(gate.RISK_BYPASS_VAR, None)
+            value, error = RecordingGitHub().risk_bypass_value()
+        self.assertIsNone(value)
+        self.assertIn("403", error)
+        self.assertIsNone(gate.risk_bypass_until(value))
+
+    def run_main(self, value):
+        security_pr = bypass_pr(10, labels=(gate.LABEL, gate.SECURITY_LABEL), files=["docs/a.md"])
+        executed = []
+
+        class FakeGitHub(gate.GitHub):
+            def prs(self):
+                return [security_pr] if not executed else []
+
+            def freeze_issues(self):
+                return []
+
+            def populate_patch_ids(self, prs):
+                pass
+
+            def execute(self, action, p, bypass=None):
+                executed.append((action, p.number, bypass))
+                return "merged"
+
+            def train_ref_states(self):
+                return {}
+
+            def sync_train(self, train_plan, **kwargs):
+                return []
+
+        stdout = io.StringIO()
+        env = {gate.RISK_BYPASS_VAR: value, "AUTO_REVIEW": ""}
+        with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
+                mock.patch.dict("os.environ", env):
+            with redirect_stdout(stdout):
+                rc = gate.main(["--repo", "owner/repo", "--apply"])
+        return rc, executed, stdout.getvalue()
+
+    def test_security_pr_merges_through_the_gate_while_active(self):
+        rc, executed, out = self.run_main("2999-12-31")
+        self.assertEqual(rc, 0)
+        self.assertEqual(executed, [("merge", 10, (["risk/security"], datetime(2999, 12, 31).date()))])
+        self.assertIn("risk-bypass=active", out)
+        self.assertIn("**Risk bypass active** until 2999-12-31", out)
+
+    def test_security_pr_is_held_once_the_switch_expires(self):
+        for value in ("2000-01-01", "", "not-a-date"):
+            with self.subTest(value=value):
+                rc, executed, out = self.run_main(value)
+                self.assertEqual(rc, 0)
+                self.assertEqual(executed, [])
+                self.assertIn("risk-bypass=inactive", out)
+                self.assertIn("risk/security PRs require human merge", out)
 
 
 if __name__ == "__main__":

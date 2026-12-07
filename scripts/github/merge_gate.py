@@ -9,6 +9,12 @@ empty or ``false`` (any case) is manual, so agents and humans manage reviews
 themselves and a missing review attestation does not block; any other value is
 auto, so a head-bound attestation at the required tier is required. Structural
 blockers and human holds stay in both modes.
+
+Repository variable ``RISK_BYPASS_UNTIL`` is the ADR 0012 pre-production risk bypass
+(#645): while it holds an ISO date of today or later, the human-merge holds the ADR
+lifts (``risk/security``, security paths, one-way door) do not block, unless the PR
+also hits a hold the ADR keeps (``KEPT_HOLD_PATHS``, new spec concepts, a truncated
+file list). Every bypassed merge prints a ``risk-bypass`` event and comments on the PR.
 """
 
 from __future__ import annotations
@@ -24,7 +30,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +80,18 @@ SECURITY_PATHS = (
 # Risk signatures that still need a human approval in manual review mode: an explicit
 # hold, or a file list too long for SECURITY_PATHS to be checked completely.
 HUMAN_HOLD_SIGNATURES = frozenset({"one-way-door", "files-truncated", "human-label"})
+# ADR 0012 pre-production risk bypass (#645). The switch lifts the human-merge holds
+# above; these holds stay, so a PR that hits one keeps needing a human merge.
+RISK_BYPASS_VAR = "RISK_BYPASS_UNTIL"
+ONE_WAY_LABEL = "door/one-way"
+KEPT_HOLD_PATHS = {
+    "secrets": ("scripts/secrets/", "scripts/human/"),
+    "production": (".github/workflows/release.yml", "infra/terraform/gcp/"),
+    "protected-branches": ("infra/terraform/github/", ".agents/github/default-branch-ruleset.json"),
+}
+# A file added under these roots is a new spec concept or shape (ADR 0002, ADR 0004).
+SPEC_CONCEPT_PATHS = ("specs/", "schemas/", "registries/", "contracts/")
+BYPASS_MARKER = "merge-gate-risk-bypass"
 STALL_AFTER = timedelta(minutes=60)
 QUEUE_START_GRACE = timedelta(minutes=10)
 REBASE_WAIT = timedelta(minutes=30)
@@ -134,7 +152,7 @@ query($owner: String!, $name: String!, $cursor: String) {
         additions deletions changedFiles
         author { __typename login }
         labels(first: 50) { nodes { name } }
-        files(first: 100) { pageInfo { hasNextPage } nodes { path } }
+        files(first: 100) { pageInfo { hasNextPage } nodes { path changeType } }
         reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved isOutdated } }
         reviews(last: 30) {
           nodes {
@@ -208,6 +226,7 @@ class PR:
     changed_files: int = 0
     files: list[str] = field(default_factory=list)
     files_truncated: bool = False
+    added_files: list[str] = field(default_factory=list)
     reviews: list[Review | dict[str, Any]] = field(default_factory=list)
     comments: list[dict[str, Any]] = field(default_factory=list)
     patch_id: str | None = None
@@ -328,6 +347,9 @@ def from_node(node: dict[str, Any]) -> PR:
     files_obj = node.get("files") or {}
     file_nodes = files_obj.get("nodes") or []
     files = [f["path"] for f in file_nodes if isinstance(f, dict) and f.get("path")]
+    added_files = [
+        f["path"] for f in file_nodes if isinstance(f, dict) and f.get("path") and f.get("changeType") == "ADDED"
+    ]
     files_truncated = bool((files_obj.get("pageInfo") or {}).get("hasNextPage"))
 
     raw_reviews = (node.get("reviews") or {}).get("nodes") or []
@@ -388,6 +410,7 @@ def from_node(node: dict[str, Any]) -> PR:
         changed_files=int(node.get("changedFiles") or len(files)),
         files=files,
         files_truncated=files_truncated,
+        added_files=added_files,
         reviews=reviews,
         comments=list(comments),
     )
@@ -422,10 +445,62 @@ def classify_for_gate(
     )
 
 
+def risk_bypass_until(value: str | None, today: date | None = None) -> date | None:
+    """Return the ADR 0012 expiry while the switch is active, else None.
+
+    Active when ``value`` is an ISO date (``YYYY-MM-DD``) of today (UTC) or later;
+    unset, malformed, or past values are inactive.
+    """
+    text = (value or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return None
+    try:
+        until = date.fromisoformat(text)
+    except ValueError:
+        return None
+    return until if until >= (today or datetime.now(timezone.utc).date()) else None
+
+
+def human_merge_holds(pr: PR) -> list[tuple[str, str]]:
+    """The human-merge holds ADR 0012 lifts, as (name, blocker reason) pairs."""
+    holds: list[tuple[str, str]] = []
+    if SECURITY_LABEL in pr.labels:
+        holds.append((SECURITY_LABEL, f"{SECURITY_LABEL} PRs require human merge"))
+    if pr.files is not None and any(f == p or f.startswith(p) for f in pr.files for p in SECURITY_PATHS):
+        holds.append(("security-paths", "touches security-sensitive paths; requires human merge"))
+    if ONE_WAY.search(pr.body) or ONE_WAY_LABEL in pr.labels:
+        holds.append(("one-way-door", "PR body declares a one-way door"))
+    return holds
+
+
+def kept_holds(pr: PR) -> list[str]:
+    """The holds ADR 0012 keeps that this PR hits; the bypass never lifts them."""
+    files = pr.files or []
+    kept: list[str] = []
+    if pr.files_truncated:
+        kept.append("files-truncated")
+    for name, paths in KEPT_HOLD_PATHS.items():
+        if any(f == p or f.startswith(p) for f in files for p in paths):
+            kept.append(name)
+    if "secrets" not in kept and any(Path(f).name == ".env" or Path(f).name.startswith(".env.") for f in files):
+        kept.append("secrets")
+    if any(f.startswith(SPEC_CONCEPT_PATHS) for f in pr.added_files or []):
+        kept.append("spec-concept")
+    return kept
+
+
+def bypassed_holds(pr: PR, risk_bypass: bool) -> list[str]:
+    """Names of the human-merge holds the active switch lifts for this PR, else []."""
+    if not risk_bypass or kept_holds(pr):
+        return []
+    return [name for name, _ in human_merge_holds(pr)]
+
+
 def structural_blocker(
     pr: PR,
     owner: str = "",
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
+    risk_bypass: bool = False,
 ) -> str | None:
     """Return hard non-review blockers for an opted-in PR, or None."""
     if pr.draft:
@@ -435,12 +510,14 @@ def structural_blocker(
     if not is_trusted_author(pr, owner=owner, trusted_bots=trusted_bots):
         role = "bot" if pr.bot else f"association {pr.author_association}"
         return f"author {pr.author or 'unknown'} ({role}) is not trusted for auto-merge"
-    if SECURITY_LABEL in pr.labels:
-        return f"{SECURITY_LABEL} PRs require human merge"
-    if pr.files is not None and any(f == p or f.startswith(p) for f in pr.files for p in SECURITY_PATHS):
-        return "touches security-sensitive paths; requires human merge"
-    if ONE_WAY.search(pr.body):
-        return "PR body declares a one-way door"
+    holds = [(name, reason) for name, reason in human_merge_holds(pr)
+             if name != "one-way-door" or ONE_WAY.search(pr.body)]
+    if holds and not risk_bypass:
+        return holds[0][1]
+    if holds:
+        kept = kept_holds(pr)
+        if kept:
+            return f"{holds[0][1]}; {RISK_BYPASS_VAR} does not lift kept hold(s): {', '.join(kept)}"
     if INCOMPLETE_RUN.search(pr.body):
         return "agent run did not finish; the patch may be partial (remove the agent-run: incomplete marker once complete)"
     if pr.merge_state == "DIRTY":
@@ -464,13 +541,19 @@ def review_blocker(
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
     self_managed: bool = False,
+    risk_bypass: bool = False,
 ) -> str | None:
-    """Return missing/insufficient review attestation reason, or None."""
+    """Return missing/insufficient review attestation reason, or None.
+
+    In manual review mode an active risk bypass also lifts the one-way-door human
+    approval, the review side of the same ADR 0012 hold.
+    """
     effective_history = history if history is not None else pr_review.load_history()
     classification = classify_for_gate(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history)
-    if self_managed and not (
-        pr.files_truncated or HUMAN_HOLD_SIGNATURES.intersection(classification.risk_signatures)
-    ):
+    holds = HUMAN_HOLD_SIGNATURES.intersection(classification.risk_signatures)
+    if "one-way-door" in bypassed_holds(pr, risk_bypass):
+        holds = holds - {"one-way-door"}
+    if self_managed and not (pr.files_truncated or holds):
         return None
     ok, reason = pr_review.evaluate_review_attestation(
         pr_number=pr.number,
@@ -495,12 +578,14 @@ def blocker(
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
     self_managed: bool = False,
+    risk_bypass: bool = False,
 ) -> str | None:
     """Return why an opted-in PR needs its author or reviewer, or None."""
-    hard = structural_blocker(pr, owner=owner, trusted_bots=trusted_bots)
+    hard = structural_blocker(pr, owner=owner, trusted_bots=trusted_bots, risk_bypass=risk_bypass)
     if hard:
         return hard
-    return review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=history, self_managed=self_managed)
+    return review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=history, self_managed=self_managed,
+                          risk_bypass=risk_bypass)
 
 
 def review_mode(value: str | None) -> str:
@@ -561,6 +646,7 @@ def plan(
     freeze_mode: str = "none",
     freeze_reason: str = "",
     self_managed: bool = False,
+    risk_bypass: bool = False,
 ) -> Plan:
     """Choose the next safe step for the queue. Pure; see ADR 0006."""
     if freeze_mode not in FREEZE_MODES:
@@ -607,7 +693,7 @@ def plan(
             report.append((pr.number, "frozen", f"{base_detail}; add {PRIORITY_LABEL} to preempt"))
             continue
 
-        hard = structural_blocker(pr, owner=owner, trusted_bots=trusted_bots)
+        hard = structural_blocker(pr, owner=owner, trusted_bots=trusted_bots, risk_bypass=risk_bypass)
         if hard:
             reasons = [hard]
             # Report all independently actionable safeguards. This prevents a green
@@ -617,13 +703,13 @@ def plan(
             if pr.threads_truncated and "review threads truncated" not in hard:
                 reasons.append("review threads truncated (>100); resolve or inspect manually")
             rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
-                                 self_managed=self_managed)
+                                 self_managed=self_managed, risk_bypass=risk_bypass)
             if rev:
                 reasons.append(rev)
             report.append((pr.number, "blocked", "; ".join(reasons)))
             continue
         rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
-                             self_managed=self_managed)
+                             self_managed=self_managed, risk_bypass=risk_bypass)
         review_activity_at = (
             pr.review_started_at
             if pr.review_started_at is not None
@@ -672,7 +758,11 @@ def plan(
     if ready:
         pr = ready[0]
         actions.append(("merge", pr))
-        report.append((pr.number, "merge", f"all checks green at {pr.head[:7]}"))
+        detail = f"all checks green at {pr.head[:7]}"
+        lifted = bypassed_holds(pr, risk_bypass)
+        if lifted:
+            detail = f"{detail}; {RISK_BYPASS_VAR} lifts {', '.join(lifted)}"
+        report.append((pr.number, "merge", detail))
         for other in queue:
             if other is not pr:
                 report.append((other.number, "queued", "waits for the merge in progress"))
@@ -761,6 +851,7 @@ def plan_train(
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
     self_managed: bool = False,
+    risk_bypass: bool = False,
 ) -> TrainPlan:
     """Plan speculative merge-train refs for queued PRs and stale refs to delete.
 
@@ -786,10 +877,10 @@ def plan_train(
             continue
         if pr.merge_state == "UNKNOWN":
             continue
-        if structural_blocker(pr, owner=owner, trusted_bots=trusted_bots):
+        if structural_blocker(pr, owner=owner, trusted_bots=trusted_bots, risk_bypass=risk_bypass):
             continue
         if review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
-                          self_managed=self_managed):
+                          self_managed=self_managed, risk_bypass=risk_bypass):
             continue
         eligible.append(pr)
 
@@ -1069,7 +1160,41 @@ class GitHub:
                 continue
             pr.patch_id = pr_review.compute_patch_id(diff_text)
 
-    def execute(self, action: str, pr: PR) -> str:
+    def risk_bypass_value(self) -> tuple[str | None, str | None]:
+        """Read ``RISK_BYPASS_UNTIL``: the environment wins, else the repository variable.
+
+        Returns (value, error); a failed lookup reads as unset, so the switch fails closed.
+        """
+        if RISK_BYPASS_VAR in os.environ:
+            return os.environ[RISK_BYPASS_VAR], None
+        try:
+            return self.run("variable", "get", RISK_BYPASS_VAR, "--repo", self.repo).strip(), None
+        except RuntimeError as error:
+            return None, str(error)
+
+    def audit_bypass(self, pr: PR, holds: list[str], until: date, merge_commit: str) -> None:
+        """Record a bypassed merge: one ``risk-bypass`` event line and a PR comment naming the holds."""
+        event = {
+            "event": "risk-bypass",
+            "pr": pr.number,
+            "head": pr.head,
+            "merge_commit": merge_commit,
+            "holds": holds,
+            "until": until.isoformat(),
+            "adr": "0012",
+            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        line = json.dumps(event, sort_keys=True)
+        print(f"{BYPASS_MARKER}: {line}", flush=True)
+        body = (
+            f"Merged by the merge gate under the ADR 0012 pre-production risk bypass "
+            f"(`{RISK_BYPASS_VAR}={until.isoformat()}`). Skipped human-merge hold(s): "
+            f"{', '.join(f'`{h}`' for h in holds)}.\n\n<!-- {BYPASS_MARKER}: {line} -->\n"
+        )
+        self.run("pr", "comment", str(pr.number), "--repo", self.repo, "--body", body)
+
+    def execute(self, action: str, pr: PR, bypass: tuple[list[str], date] | None = None) -> str:
+        """Run one planned action; ``bypass`` carries the lifted holds and expiry of a bypassed merge."""
         if not self.apply:
             return "dry run"
         if action == "label":
@@ -1082,7 +1207,14 @@ class GitHub:
             state = json.loads(self.run("pr", "view", str(pr.number), "--repo", self.repo, "--json", "state,mergeCommit"))
             if state["state"] != "MERGED":
                 raise RuntimeError(f"#{pr.number} not merged (state {state['state']})")
-            return f"merged as {state['mergeCommit']['oid'][:7]}"
+            merge_commit = state["mergeCommit"]["oid"]
+            if bypass:
+                try:
+                    self.audit_bypass(pr, bypass[0], bypass[1], merge_commit)
+                except RuntimeError as error:
+                    raise RuntimeError(f"merged as {merge_commit[:7]}, but the risk-bypass audit comment failed: {error}")
+                return f"merged as {merge_commit[:7]} ({RISK_BYPASS_VAR} lifted {', '.join(bypass[0])})"
+            return f"merged as {merge_commit[:7]}"
         if action == "update" and pr.dependabot:
             self.run("pr", "comment", str(pr.number), "--repo", self.repo, "--body", REBASE_COMMAND)
             return "asked Dependabot to rebase"
@@ -1146,10 +1278,13 @@ def summarize(
     freeze_reason: str = "",
     train_notes: list[str] | None = None,
     mode: str = "",
+    bypass_until: date | None = None,
 ) -> str:
     lines = ["## Merge gate", ""]
     if mode:
         lines += [f"**Review mode:** `{mode}` (`{AUTO_REVIEW_VAR}`)", ""]
+    if bypass_until:
+        lines += [f"**Risk bypass active** until {bypass_until.isoformat()} (`{RISK_BYPASS_VAR}`, ADR 0012)", ""]
     if freeze_mode != "none":
         reason_text = f" ({freeze_reason})" if freeze_reason else ""
         lines += [f"**Integration freeze active:** `{freeze_mode}`{reason_text}", ""]
@@ -1187,6 +1322,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"review-mode=auto ({AUTO_REVIEW_VAR} set): a head-bound review attestation is required.")
     gh = GitHub(args.repo, args.apply)
     trusted_bots = trusted_bot_set(args.trusted_bot)
+    bypass_value, bypass_error = gh.risk_bypass_value()
+    bypass_until = risk_bypass_until(bypass_value)
+    if bypass_until:
+        print(f"risk-bypass=active ({RISK_BYPASS_VAR}={bypass_until.isoformat()}): ADR 0012 lifts human-merge holds.")
+    elif bypass_error:
+        print(f"risk-bypass=inactive ({RISK_BYPASS_VAR} lookup failed: {bypass_error}).")
+    else:
+        print(f"risk-bypass=inactive ({RISK_BYPASS_VAR} unset, malformed, or past).")
     done: list[str] = []
     rows: list[tuple[int, str, str]] = []
     prs: list[PR] = []
@@ -1218,6 +1361,7 @@ def main(argv: list[str] | None = None) -> int:
             freeze_mode=freeze_mode,
             freeze_reason=freeze_reason,
             self_managed=self_managed,
+            risk_bypass=bypass_until is not None,
         )
         rows = result.report
         merged = False
@@ -1240,8 +1384,18 @@ def main(argv: list[str] | None = None) -> int:
                     done.append(f"#{pr.number}: {action} skipped — integration freeze ({live_mode}: {live_reason})")
                     print(done[-1], flush=True)
                     break
+            lifted = bypassed_holds(pr, bypass_until is not None) if action == "merge" else []
+            if lifted and args.apply:
+                # Re-read the switch so clearing it stops a bypassed merge in flight.
+                live_value, _ = gh.risk_bypass_value()
+                live_until = risk_bypass_until(live_value)
+                if not live_until:
+                    done.append(f"#{pr.number}: merge skipped — {RISK_BYPASS_VAR} is no longer active")
+                    print(done[-1], flush=True)
+                    break
+                bypass_until = live_until
             try:
-                outcome = gh.execute(action, pr)
+                outcome = gh.execute(action, pr, bypass=(lifted, bypass_until) if lifted and bypass_until else None)
             except RuntimeError as error:
                 outcome, status = f"failed: {error}", 1
             done.append(f"#{pr.number}: {action} — {outcome}")
@@ -1282,6 +1436,7 @@ def main(argv: list[str] | None = None) -> int:
                 owner=gh.owner,
                 trusted_bots=trusted_bots,
                 self_managed=self_managed,
+                risk_bypass=bypass_until is not None,
             )
             try:
                 train_notes = gh.sync_train(train_plan, failed_train_trees=failed_train_trees)
@@ -1297,6 +1452,7 @@ def main(argv: list[str] | None = None) -> int:
         freeze_reason=freeze_reason,
         train_notes=train_notes,
         mode=mode,
+        bypass_until=bypass_until,
     )
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
