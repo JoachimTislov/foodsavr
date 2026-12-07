@@ -135,6 +135,20 @@ void main() {
     expect(find.byType(ReceiptScanView), findsNothing);
   });
 
+  testWidgets('the receipt scanner refuses to open while receipt scanning is '
+      'off', (tester) async {
+    bool? scanned;
+    await start(
+      tester,
+      (context) async =>
+          scanned = await ReceiptScanView.show(context, userId: 'user'),
+      modules: without('module_receipt_scan'),
+    );
+
+    expect(scanned, isFalse);
+    expect(find.byType(ReceiptScanView), findsNothing);
+  });
+
   testWidgets('a chosen candidate prefills the form', (tester) async {
     await start(
       tester,

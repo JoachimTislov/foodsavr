@@ -45,9 +45,9 @@ void main() {
       'with its dependents', () async {
     final bundled = bundledCatalog();
     final catalog = FeatureModuleRegistry([
-      bundled.module(FeatureModuleIds.inventory)!,
-      bundled.module(FeatureModuleIds.expiryTracking)!,
-      bundled.module(FeatureModuleIds.barcodeScan)!,
+      bundled.module(FeatureModuleIds.inventory),
+      bundled.module(FeatureModuleIds.expiryTracking),
+      bundled.module(FeatureModuleIds.barcodeScan),
       const FeatureModule(
         id: 'reminders',
         dependencies: [FeatureModuleIds.expiryTracking],
