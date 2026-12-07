@@ -19,6 +19,7 @@ import '../services/feature_module_registry.dart';
 import '../services/receipt_ingestion_service.dart';
 import '../services/receipt_ocr/receipt_photo_reader.dart';
 import '../utils/collection_types.dart';
+import '../widgets/common/feature_module_resolver_scope.dart';
 import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../widgets/product/camera_blocked_view.dart';
 import '../widgets/receipt/receipt_photo_scan.dart';
@@ -48,6 +49,8 @@ class ReceiptScanView extends StatefulWidget {
     ValueChanged<List<Product>>? onIngested,
     ReceiptPhotoReader? photoReader,
   }) {
+    final resolverScope = context
+        .findAncestorWidgetOfExactType<FeatureModuleResolverScope>();
     final scope = context.getInheritedWidgetOfExactType<FeatureModuleScope>();
     if (scope?.modules.isEnabled(FeatureModuleIds.receiptScan) == false) {
       return Future.value(false);
@@ -62,6 +65,12 @@ class ReceiptScanView extends StatefulWidget {
             onIngested: onIngested,
             photoReader: photoReader,
           );
+          if (resolverScope != null) {
+            return FeatureModuleResolverScope(
+              resolver: resolverScope.resolver,
+              child: view,
+            );
+          }
           return scope == null
               ? view
               : FeatureModuleScope(modules: scope.modules, child: view);
@@ -102,6 +111,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
   bool _isProcessingFrame = false;
   bool _isIngesting = false;
   bool _suspended = false;
+  bool _closingForModule = false;
   CameraAccessStatus? _failure;
   String? _errorMessage;
   List<Collection> _inventories = const [];
@@ -113,6 +123,21 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
     WidgetsBinding.instance.addObserver(this);
     _startCamera();
     _loadInventories();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan)) {
+      _closingForModule = true;
+      _revision++;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _tearDownCamera();
+        Navigator.of(context).pop(false);
+      });
+    }
   }
 
   /// The photo screen needs only the user's camera setting.
@@ -321,6 +346,10 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
     RecognizedReceipt receipt, {
     Set<RecognizedPosition> excluded = const {},
   }) async {
+    if (_closingForModule ||
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan)) {
+      return;
+    }
     setState(() => _isIngesting = true);
     final ingestion = getIt<ReceiptIngestionService>();
     final messenger = ScaffoldMessenger.of(context);
@@ -488,7 +517,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
   }
 
   Future<void> _processCameraImage(CameraImage image) async {
-    if (_isProcessingFrame || !mounted) return;
+    if (_isProcessingFrame || _closingForModule || !mounted) return;
     final cameraController = _cameraController;
     final recognizer = _recognizer;
     if (cameraController == null ||
