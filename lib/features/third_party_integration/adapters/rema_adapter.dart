@@ -41,15 +41,36 @@ class RemaAdapter extends OAuthSourceAdapter {
   /// Rema lists every receipt: [since] is ignored and the cursor is null.
   ///
   /// Only rows with a product code and a product name are purchases; the
-  /// rest are deposits, bags and discounts.
+  /// rest are deposits, bags and discounts. Throws [StoreAccountChanged] when
+  /// the signed-in FoodSavr account or session changes during the listing.
   @override
   Future<TransactionPage> listTransactions({String? since}) async {
+    final account = _credentials.account;
+    final session = _credentials.accountGeneration;
+    bool sessionChanged() =>
+        _credentials.account != account ||
+        _credentials.accountGeneration != session;
+
+    Future<T> forSession<T>(Future<T> Function() run) async {
+      if (sessionChanged()) throw const StoreAccountChanged();
+      try {
+        final result = await run();
+        if (sessionChanged()) throw const StoreAccountChanged();
+        return result;
+      } on SourceException {
+        if (sessionChanged()) throw const StoreAccountChanged();
+        rethrow;
+      }
+    }
+
     final transactions = <RawTransaction>[];
-    for (final head in await _client.getTransactions()) {
+    for (final head in await forSession(_client.getTransactions)) {
       for (final transaction in head.transactions ?? const []) {
         final id = transaction.id;
         if (id == null) continue;
-        final details = await _client.getTransactionDetails(id);
+        final details = await forSession(
+          () => _client.getTransactionDetails(id),
+        );
         transactions.add(
           RawTransaction(
             externalId: '$id',
@@ -69,6 +90,7 @@ class RemaAdapter extends OAuthSourceAdapter {
         );
       }
     }
+    if (sessionChanged()) throw const StoreAccountChanged();
     return TransactionPage(transactions);
   }
 }

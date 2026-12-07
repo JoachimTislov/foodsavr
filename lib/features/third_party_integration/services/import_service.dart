@@ -13,18 +13,27 @@ import 'package:http/http.dart' as http;
 @LazySingleton(as: IImportService)
 class ImportService implements IImportService {
   final IAuthService _authService;
+  final SecureStorage _storage;
+  final StoreCredentials? _credentials;
   final SourceAdapterRegistry _sources;
 
-  /// Only [sources] is read; the other parameters stay for existing callers.
-  /// Without a registry nothing is imported.
+  /// Only [sources], [storage] and [credentials] are read beyond auth; the
+  /// other parameters stay for existing callers. Without a registry nothing is
+  /// imported.
   ImportService(
     this._authService,
     Logger logger,
-    SecureStorage storage,
+    this._storage,
     http.Client client, {
     StoreCredentials? credentials,
     SourceAdapterRegistry? sources,
-  }) : _sources = sources ?? SourceAdapterRegistry(const []);
+  }) : _credentials = credentials,
+       _sources = sources ?? SourceAdapterRegistry(const []);
+
+  String? get _sessionAccount => _credentials?.account ?? _storage.accountId;
+
+  int get _sessionGeneration =>
+      _credentials?.accountGeneration ?? _storage.accountGeneration;
 
   @override
   Future<void> getReceiptById(String id) {
@@ -40,11 +49,20 @@ class ImportService implements IImportService {
   /// transaction once.
   ///
   /// Sources the user has not connected are skipped; any other
-  /// [SourceException] stops the import.
+  /// [SourceException] stops the import. The import is bound to the signed-in
+  /// account and session it started with; if either changes before it finishes,
+  /// the result is discarded and an empty list is returned.
   @override
   Future<List<Product>> getProducts() async {
     final userId = _authService.getUserId();
     if (userId == null) return [];
+    final sessionAccount = _sessionAccount;
+    final sessionGeneration = _sessionGeneration;
+    bool sessionChanged() =>
+        _authService.getUserId() != userId ||
+        _sessionAccount != sessionAccount ||
+        _sessionGeneration != sessionGeneration;
+
     final products = <Product>[];
     final registeredAt = DateTime.now();
     final inferer = ShelfLifeInferer();
@@ -52,13 +70,18 @@ class ImportService implements IImportService {
     for (final source in _sources.withCapability(
       SourceCapability.purchaseHistory,
     )) {
+      if (sessionChanged()) return [];
       final TransactionPage page;
       try {
         page = await source.listTransactions();
+      } on StoreAccountChanged {
+        return [];
       } on SourceException catch (error) {
+        if (sessionChanged()) return [];
         if (error.kind != SourceErrorKind.notConnected) rethrow;
         continue;
       }
+      if (sessionChanged()) return [];
       for (final transaction in page.transactions) {
         if (!seen.add((source.id, transaction.externalId))) continue;
         for (final line in transaction.lines) {
@@ -89,6 +112,6 @@ class ImportService implements IImportService {
         }
       }
     }
-    return products;
+    return sessionChanged() ? [] : products;
   }
 }
