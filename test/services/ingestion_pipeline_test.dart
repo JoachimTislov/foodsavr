@@ -49,6 +49,15 @@ class _InMemoryReceipts implements IReceiptRepository {
   }
 
   @override
+  Future<List<ReceiptRecord>> partsOf(String userId, String receiptId) async =>
+      [
+        for (final entry in records.entries)
+          if (entry.key.startsWith('$userId/') &&
+              entry.value.receiptId == receiptId)
+            entry.value,
+      ];
+
+  @override
   Future<List<ReceiptRecord>> list(String userId) async =>
       records.values.toList();
 }
@@ -333,7 +342,22 @@ void main() {
       test('a count prefix survives a trailing size', () {
         expect(countFor('2 STK TINE HELMELK 1L'), 2);
         expect(countFor('2 STK TINE HELMELK'), 2);
-        expect(countFor('3 GROVBRØD'), 3);
+        expect(countFor('2x GROVBRØD'), 2);
+        expect(countFor('GROVBRØD x3'), 3);
+      });
+
+      test('a bare leading number is part of the name, not a count', () {
+        expect(countFor('7 UP'), 1);
+        expect(countFor('7 UP 1,5L'), 1);
+        expect(countFor('100% APPELSINJUICE'), 1);
+        expect(countFor('500ML COLA'), 1);
+        expect(IngestedItem.labelCountPrefix('7 UP'), isNull);
+      });
+
+      test('a trailing size does not change the count', () {
+        expect(countFor('TINE HELMELK 1L'), 1);
+        expect(countFor('NORVEGIA 500g'), 1);
+        expect(countFor('EGG 12 PK'), 1);
       });
 
       test('an explicit source count wins over a trailing pack size', () {

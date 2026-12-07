@@ -1,6 +1,8 @@
 ## 2026-12-07
 
-- Skannede kvitteringer legger til antallet som står først på en linje, for eksempel 2 STK, når kvitteringen ikke viser et eget antall.
+- Skannede kvitteringer legger til antallet som står først på en linje, for eksempel 2 STK eller 2x, når kvitteringen ikke viser et eget antall; et produktnavn som starter med et tall, som 7 UP, leses ikke lenger som et antall.
+- Kvitterings- og butikkjøpslinjer som holdes tilbake for gjennomgang, kan legges til senere uten at de andre linjene legges til på nytt.
+- Skannede produkter får en anslått best før-dato ut fra navnet når Open Food Facts ikke oppgir en kategori.
 - Du kan nå skjule funksjoner du ikke bruker, som strekkode- eller kvitteringsskanning, i Innstillinger.
 - Å bytte fane i navigasjonslinjen åpner nå hver seksjon på startsiden i stedet for å gjenopprette en gammel underside.
 - Rettet en feil på nett som kunne oppstå når du lukket vilkårene eller personvernerklæringen mens oversikten åpnet seg.

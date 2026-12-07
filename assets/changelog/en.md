@@ -1,6 +1,8 @@
 ## 2026-12-07
 
-- Scanned receipts add the count printed at the start of a line, such as 2 STK, when the receipt shows no separate quantity.
+- Scanned receipts add the count printed at the start of a line, such as 2 STK or 2x, when the receipt shows no separate quantity; a product name that starts with a number, such as 7 UP, is no longer read as a count.
+- Receipt and store purchase lines held back for review can be added later without adding the other lines twice.
+- Scanned products get an estimated best-before date from their name when Open Food Facts gives no category.
 - You can now hide features you do not use, such as barcode or receipt scanning, in Settings.
 - Switching tabs in the navigation bar now opens each section at its home screen instead of restoring an old sub-page.
 - Fixed a web error that could occur when closing the terms or privacy notice while the dashboard was opening.

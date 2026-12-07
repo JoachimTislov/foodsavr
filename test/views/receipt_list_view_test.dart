@@ -35,6 +35,10 @@ class _Receipts implements IReceiptRepository {
   Future<bool> create(String userId, ReceiptRecord record) async => false;
 
   @override
+  Future<List<ReceiptRecord>> partsOf(String userId, String receiptId) async =>
+      const [];
+
+  @override
   Future<List<ReceiptRecord>> list(String userId) async => records;
 }
 

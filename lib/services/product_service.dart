@@ -14,6 +14,7 @@ import '../models/product_model.dart';
 import '../interfaces/i_product_repository.dart';
 import '../utils/shelf_life.dart';
 import 'barcode_lookup_queue.dart';
+import 'ingestion_pipeline.dart';
 import 'receipt_barcode_mapping.dart';
 import 'open_food_facts_client.dart';
 
@@ -33,6 +34,7 @@ class ProductService {
   final OpenFoodFactsClient _offClient;
   final BarcodeLookupQueue _lookupQueue;
   final Clock _clock;
+  final IngestionPipeline _pipeline;
 
   final Map<String, (DateTime, List<Product>)> _productsCache = {};
   final Map<String, int> _fetchSequence = {};
@@ -47,9 +49,11 @@ class ProductService {
     OpenFoodFactsClient? offClient,
     BarcodeLookupQueue? lookupQueue,
     Clock? clock,
+    IngestionPipeline? pipeline,
   }) : _offClient = offClient ?? OpenFoodFactsClient(_logger),
        _lookupQueue = lookupQueue ?? BarcodeLookupQueue.memory(),
-       _clock = clock ?? const Clock();
+       _clock = clock ?? const Clock(),
+       _pipeline = pipeline ?? IngestionPipeline();
 
   /// Call after writing products past this service.
   void invalidateCache() {
@@ -173,10 +177,18 @@ class ProductService {
     final normalizedBarcode = normalizeBarcode(trimmedBarcode);
     final registeredAt = _clock.now();
 
-    final existingProduct = _findByBarcode(
-      await _productRepository.getProducts(userId),
-      barcode,
+    // A scan is matched through the shared ingestion pipeline (#192): only
+    // an accepted barcode match is treated as the user's product.
+    final owned = await _productRepository.getProducts(userId);
+    final scan = _pipeline.ingestBarcode(
+      barcode: trimmedBarcode,
+      catalog: IngestionPipeline.catalogFromProducts(owned),
+      registeredAt: registeredAt,
     );
+    final matchedId = scan.isAccepted ? scan.match.product?.id : null;
+    final existingProduct = matchedId == null
+        ? null
+        : owned.where((p) => p.id == matchedId).firstOrNull;
 
     if (existingProduct != null) {
       _logger.i('Barcode matched existing product: ${existingProduct.name}');
@@ -232,8 +244,28 @@ class ProductService {
           );
     switch (lookup) {
       case OffFound(product: final data):
+        // The exact lookup is evaluated by the pipeline, which infers the
+        // shelf life from the product's tags, then its name.
+        final evaluated = _pipeline.ingestBarcode(
+          barcode: normalizedBarcode,
+          exactMatch: CatalogProduct(
+            id: normalizedBarcode,
+            name: data.name ?? normalizedBarcode,
+            barcode: normalizedBarcode,
+          ),
+          registeredAt: registeredAt,
+          metadata: IngestionMetadata(
+            sourceId: 'barcode',
+            tags: data.tags,
+            imageUrl: data.imageUrl,
+          ),
+        );
+        final shelfLifeDays = evaluated.shelfLifeDays;
         final estimatedExpiry =
-            confirmedExpiry ?? _estimateFromTags(data.tags, registeredAt);
+            confirmedExpiry ??
+            (shelfLifeDays == null
+                ? null
+                : registeredAt.add(Duration(days: shelfLifeDays)));
         final newProduct = Product(
           id: '',
           name: data.name ?? normalizedBarcode,
@@ -327,13 +359,6 @@ class ProductService {
         );
     }
   }
-
-  DateTime? _estimateFromTags(List<String> tags, DateTime addedDate) =>
-      _shelfLifeService.estimateExpiration(
-        // A temporary, minimal product instance for estimation.
-        Product(id: '0', name: '', description: '', userId: '', tags: tags),
-        addedDate: addedDate,
-      );
 
   Future<int>? _replay;
 
