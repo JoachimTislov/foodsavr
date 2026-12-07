@@ -624,6 +624,45 @@
 		"emptyTitle": "Ingen kvitteringer ennå",
 		"emptySubtitle": "Skannede kvitteringer vises her."
 	},
+	"pendingItems": {
+		"title": "Gå gjennom varer",
+		"intro": "Disse kvitteringslinjene lignet ikke nok på produktene dine til å legges til automatisk. Behold dem du kjøpte, og fjern resten.",
+		"count": {
+			"zero": "{count} varer å gå gjennom",
+			"one": "{count} vare å gå gjennom",
+			"other": "{count} varer å gå gjennom"
+		},
+		"suggestion": "Ligner på {name} ({percent} % treff)",
+		"noSuggestion": "Ingen nære treff blant produktene dine",
+		"quantity": "Antall {count}",
+		"shelfLife": {
+			"zero": "holder {days} dager",
+			"one": "holder omtrent {days} dag",
+			"other": "holder omtrent {days} dager"
+		},
+		"selectAll": "Behold alle",
+		"deselectAll": "Fjern alle",
+		"add": {
+			"zero": "Legg til",
+			"one": "Legg til {count} vare",
+			"other": "Legg til {count} varer"
+		},
+		"discardAll": "Forkast disse varene",
+		"discarded": "Varene ble forkastet",
+		"partlyFailed": {
+			"zero": "Noen varer kunne ikke legges til. Prøv igjen.",
+			"one": "{count} vare kunne ikke legges til. Prøv igjen.",
+			"other": "{count} varer kunne ikke legges til. Prøv igjen."
+		},
+		"saveFailed": "Varene kunne ikke lagres. Sjekk tilkoblingen og prøv igjen.",
+		"addedWithReview": {
+			"zero": "La til {count} varer. {review} varer må sjekkes.",
+			"one": "La til {count} varer. {review} vare må sjekkes.",
+			"other": "La til {count} varer. {review} varer må sjekkes."
+		},
+		"emptyTitle": "Ingenting å gå gjennom",
+		"emptySubtitle": "Kvitteringslinjer som må sjekkes, vises her."
+	},
 	"brand": {
 		"name": "LettMat",
 		"tagline": "Mindre matsvinn, enklere måltider.",
