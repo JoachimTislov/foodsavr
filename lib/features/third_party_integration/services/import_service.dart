@@ -34,6 +34,10 @@ class ImportService implements IImportService {
        _sources = sources ?? SourceAdapterRegistry(const []),
        _pipeline = pipeline ?? IngestionPipeline();
 
+  /// Lines being written, per shared `seenTransactions` set, so overlapping
+  /// imports that share the set write each line once.
+  static final Expando<Set<String>> _inFlightLines = Expando();
+
   String? get _sessionAccount => _credentials?.account ?? _storage.accountId;
 
   int get _sessionGeneration =>
@@ -78,10 +82,15 @@ class ImportService implements IImportService {
   /// [ImportIngestionResult.rejectedItems] are preserved without writing so
   /// they can be reviewed by #193.
   ///
-  /// Pass [seenTransactions] to guard against replaying transactions across
-  /// calls (`"<sourceId>:<transactionExternalId>"`); a transaction key is
-  /// recorded only when its writes succeed without errors, so failed writes
-  /// can be retried cleanly.
+  /// Pass [seenTransactions] to guard against replaying writes across calls.
+  /// Each saved line records `"<sourceId>:<transactionExternalId>:<lineId>"`
+  /// (suffixed `#<n>` for a repeated line id), so a retry after a partial
+  /// failure writes only the unsaved lines; a transaction with no failed or
+  /// pending lines also records `"<sourceId>:<transactionExternalId>"` and is
+  /// skipped whole. Lines are claimed while being written, so overlapping
+  /// imports sharing the set write each line once.
+  /// Without [saveProduct] nothing is recorded. Written products get an empty
+  /// id so the writer assigns a per-purchase document id.
   Future<ImportIngestionResult> importTransactions({
     Iterable<CatalogProduct>? catalog,
     Future<Product> Function(Product product)? saveProduct,
@@ -159,10 +168,25 @@ class ImportService implements IImportService {
             continue;
           }
 
-          final inputs = [
-            for (final line in transaction.lines)
+          // Each line gets a replay key that is stable across retries and
+          // distinct per purchase line: the product code, suffixed by its
+          // occurrence when the transaction repeats it.
+          final occurrences = <String, int>{};
+          final inputs = <IngestionInput>[];
+          for (final line in transaction.lines) {
+            final occurrence = occurrences.update(
+              line.externalId,
+              (n) => n + 1,
+              ifAbsent: () => 1,
+            );
+            final lineKey = occurrence == 1
+                ? '$txKey:${line.externalId}'
+                : '$txKey:${line.externalId}#$occurrence';
+            // A line saved by an earlier, partly failed run is not replayed.
+            if (seenTransactions?.contains(lineKey) ?? false) continue;
+            inputs.add(
               IngestionInput(
-                id: '$txKey:${line.externalId}',
+                id: lineKey,
                 rawName: line.name,
                 source: IngestionSource.loyaltyApi,
                 quantity: line.quantity.toDouble(),
@@ -177,51 +201,89 @@ class ImportService implements IImportService {
                   sourceQuantity: line.quantity > 0 ? line.quantity : null,
                 ),
               ),
-          ];
+            );
+          }
 
           final batch = _pipeline.ingestBatch(inputs, catalog: catalogList);
           evaluations.addAll(batch.items);
-          pending.addAll(batch.pending);
-          rejected.addAll(batch.rejected);
 
-          var txSaved = 0;
           var txFailed = 0;
+          var txPending = 0;
+          var txDeferred = 0;
           for (final evaluated in batch.items) {
             final shouldMaterialize = gated
                 ? evaluated.isAccepted
                 : !evaluated.isInvalid;
-            if (!shouldMaterialize) continue;
+            if (!shouldMaterialize) {
+              if (evaluated.isPending) {
+                pending.add(evaluated);
+                txPending++;
+              }
+              if (evaluated.isRejected) rejected.add(evaluated);
+              continue;
+            }
 
+            if (saveProduct == null) {
+              // Preview: keep the store product code as the id (the
+              // getProducts contract) and record no replay history.
+              products.add(
+                _pipeline.toProduct(
+                  evaluated,
+                  userId: userId,
+                  now: registeredAt,
+                  id: evaluated.input.metadata.externalLineId ?? '',
+                ),
+              );
+              continue;
+            }
+
+            if (sessionChanged()) {
+              return const ImportIngestionResult(
+                products: [],
+                sessionInvalidated: true,
+              );
+            }
+            // The writer assigns the document id: a product code is shared
+            // by every purchase of that product, across users and receipts.
             final product = _pipeline.toProduct(
               evaluated,
               userId: userId,
               now: registeredAt,
-              id: evaluated.input.metadata.externalLineId ?? '',
             );
-            if (saveProduct != null) {
-              if (sessionChanged()) {
-                return const ImportIngestionResult(
-                  products: [],
-                  sessionInvalidated: true,
-                );
-              }
-              try {
-                products.add(await saveProduct(product));
-                txSaved++;
-              } catch (e) {
-                failedItems++;
-                txFailed++;
-                _logger.e(
-                  'Failed to save imported item "${evaluated.input.rawName}": $e',
-                );
-              }
-            } else {
-              products.add(product);
-              txSaved++;
+            // Claim the line synchronously before the write so an
+            // overlapping import sharing [seenTransactions] does not write it
+            // too; the claim is released after the write, and only a
+            // successful write records the line as seen.
+            final lineKey = evaluated.input.id;
+            final claims = seenTransactions == null
+                ? null
+                : (_inFlightLines[seenTransactions] ??= <String>{});
+            if (seenTransactions?.contains(lineKey) ?? false) continue;
+            if (claims != null && !claims.add(lineKey)) {
+              txDeferred++;
+              continue;
+            }
+            try {
+              products.add(await saveProduct(product));
+              seenTransactions?.add(lineKey);
+            } catch (e) {
+              failedItems++;
+              txFailed++;
+              _logger.e(
+                'Failed to save imported item "${evaluated.input.rawName}": $e',
+              );
+            } finally {
+              claims?.remove(lineKey);
             }
           }
 
-          if (txFailed == 0 && txSaved > 0) {
+          // The whole transaction is skipped on later runs once nothing in
+          // it is left to write or confirm. A line another import is still
+          // writing keeps the transaction open in case that write fails.
+          if (saveProduct != null &&
+              txFailed == 0 &&
+              txPending == 0 &&
+              txDeferred == 0) {
             seenTransactions?.add(txKey);
           }
         }
@@ -269,10 +331,13 @@ class ImportIngestionResult {
   /// Every transaction line evaluated by [IngestionPipeline], in source order.
   final List<IngestedItem> evaluations;
 
-  /// Plausible matches awaiting user confirmation (#193).
+  /// Plausible matches kept out of inventory, awaiting user confirmation
+  /// (#193). Empty without a catalog, where valid lines are materialized.
   final List<IngestedItem> pendingItems;
 
-  /// Items rejected as invalid or held back below the confirmation threshold.
+  /// Items kept out of inventory: invalid, or (with a catalog) held back
+  /// below the confirmation threshold. Lines materialized without a catalog
+  /// keep their decision in [evaluations] only.
   final List<IngestedItem> rejectedItems;
 
   /// Number of accepted items whose persistence callback failed.

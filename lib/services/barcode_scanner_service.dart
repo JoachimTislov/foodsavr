@@ -161,9 +161,10 @@ class BarcodeScannerService {
   ///   [fallbackName]; only [IngestionOutcome.accepted] items invoke
   ///   [saveProduct]. Pending and rejected results stay out of inventory so
   ///   they can be reviewed (#193).
-  /// - Passing [seenBarcodes] makes repeated scans idempotent; a barcode is
-  ///   recorded only after an accepted write succeeds so failed writes can be
-  ///   retried cleanly.
+  /// - Passing [seenBarcodes] makes repeated scans idempotent. A barcode is
+  ///   claimed just before an accepted write (so overlapping calls sharing
+  ///   the set save it once) and released if the write fails, so failed
+  ///   writes can be retried. Previews without [saveProduct] record nothing.
   Future<BarcodeIngestionResult> ingestBarcode(
     String rawBarcode, {
     required String userId,
@@ -267,8 +268,8 @@ class BarcodeScannerService {
       confirmedExpiry: parsed.printedExpiry,
     );
 
+    // A preview writes nothing, so it must not advance the replay set.
     if (saveProduct == null) {
-      if (parsed.isValid) seenBarcodes?.add(parsed.normalized!);
       return BarcodeIngestionResult(
         evaluated: evaluated,
         product: product,
@@ -276,9 +277,22 @@ class BarcodeScannerService {
       );
     }
 
+    // Claim the barcode synchronously before the write so an overlapping
+    // call sharing [seenBarcodes] cannot also save it; a failed write
+    // releases the claim so the barcode stays retryable.
+    final replayKey = parsed.isValid ? parsed.normalized! : null;
+    if (replayKey != null && seenBarcodes != null) {
+      if (!seenBarcodes.add(replayKey)) {
+        return BarcodeIngestionResult(
+          evaluated: evaluated,
+          alreadyAdded: true,
+          confirmedExpiry: parsed.printedExpiry,
+        );
+      }
+    }
+
     try {
       final saved = await saveProduct(product);
-      if (parsed.isValid) seenBarcodes?.add(parsed.normalized!);
       return BarcodeIngestionResult(
         evaluated: evaluated,
         product: saved,
@@ -286,6 +300,7 @@ class BarcodeScannerService {
         confirmedExpiry: parsed.printedExpiry,
       );
     } catch (error) {
+      if (replayKey != null) seenBarcodes?.remove(replayKey);
       return BarcodeIngestionResult(
         evaluated: evaluated,
         product: product,

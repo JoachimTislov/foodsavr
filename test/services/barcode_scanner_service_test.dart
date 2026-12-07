@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -315,5 +317,89 @@ void main() {
         expect(writes, 2);
       },
     );
+
+    test('a preview without saveProduct does not mark the barcode', () async {
+      final seen = <String>{};
+      final preview = await service.ingestBarcode(
+        '7038010000737',
+        userId: 'user-1',
+        catalog: catalog,
+        seenBarcodes: seen,
+      );
+      expect(preview.product, isNotNull);
+      expect(seen, isEmpty);
+
+      var writes = 0;
+      final saved = await service.ingestBarcode(
+        '7038010000737',
+        userId: 'user-1',
+        catalog: catalog,
+        seenBarcodes: seen,
+        saveProduct: (product) async {
+          writes++;
+          return product;
+        },
+      );
+      expect(saved.alreadyAdded, isFalse);
+      expect(writes, 1);
+    });
+
+    test('overlapping scans of one barcode save it once, and a failed save '
+        'stays retryable', () async {
+      final seen = <String>{};
+      final gate = Completer<void>();
+      var writes = 0;
+      Future<Product> failing(Product product) async {
+        writes++;
+        await gate.future;
+        throw Exception('write failed');
+      }
+
+      final first = service.ingestBarcode(
+        '7038010000737',
+        userId: 'user-1',
+        catalog: catalog,
+        seenBarcodes: seen,
+        saveProduct: failing,
+      );
+      final second = service.ingestBarcode(
+        '7038010000737',
+        userId: 'user-1',
+        catalog: catalog,
+        seenBarcodes: seen,
+        saveProduct: failing,
+      );
+      gate.complete();
+      final results = await Future.wait([first, second]);
+
+      expect(writes, 1);
+      expect(results.first.writeFailed, isTrue);
+      expect(results.last.alreadyAdded, isTrue);
+      expect(seen, isEmpty);
+
+      final retried = await service.ingestBarcode(
+        '7038010000737',
+        userId: 'user-1',
+        catalog: catalog,
+        seenBarcodes: seen,
+        saveProduct: (product) async => product,
+      );
+      expect(retried.savedProduct, isNotNull);
+      expect(seen, contains('7038010000737'));
+    });
+
+    test('a scanned product is not marked as an open receipt line', () async {
+      final result = await service.ingestBarcode(
+        '7038010000737',
+        userId: 'user-1',
+        catalog: catalog,
+        fallbackName: 'Brød',
+      );
+
+      expect(result.product?.receiptLineName, isNull);
+      expect(result.product?.openReceiptUnits, 0);
+      expect(result.evaluated.input.metadata.rawLineName, 'Brød');
+      expect(result.evaluated.inferredCategory, FoodCategory.dairy);
+    });
   });
 }

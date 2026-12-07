@@ -1,5 +1,6 @@
 ## 2026-12-07
 
+- Skannede kvitteringer legger til antallet som står først på en linje, for eksempel 2 STK, når kvitteringen ikke viser et eget antall.
 - Du kan nå skjule funksjoner du ikke bruker, som strekkode- eller kvitteringsskanning, i Innstillinger.
 - Å bytte fane i navigasjonslinjen åpner nå hver seksjon på startsiden i stedet for å gjenopprette en gammel underside.
 - Rettet en feil på nett som kunne oppstå når du lukket vilkårene eller personvernerklæringen mens oversikten åpnet seg.

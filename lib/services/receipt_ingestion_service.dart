@@ -124,13 +124,18 @@ class ReceiptIngestionService {
           _logger.w('Receipt barcode mapping unavailable', error: error);
         }
       }
-      final sourceQuantity = _quantityFromPosition(position);
+      // Only a recognized unit quantity is an explicit count; without one,
+      // a count printed on the label (`2 STK MELK`) still applies.
+      final ocrQuantity = position.unit?.quantity.value;
+      final sourceQuantity = ocrQuantity != null && ocrQuantity > 0
+          ? ocrQuantity
+          : null;
       inputs.add(
         IngestionInput(
           id: '$receiptId:${lineIndex++}',
           rawName: rawName,
           source: IngestionSource.receipt,
-          quantity: sourceQuantity.toDouble(),
+          quantity: _quantityFromPosition(position).toDouble(),
           price: position.price.value.toDouble(),
           barcode: rememberedBarcode,
           purchasedAt: purchased,
@@ -140,7 +145,7 @@ class ReceiptIngestionService {
             storeChain: chain,
             rawLineName: rawName.isEmpty ? null : rawName,
             externalTransactionId: receiptId,
-            sourceQuantity: sourceQuantity > 0 ? sourceQuantity : null,
+            sourceQuantity: sourceQuantity,
           ),
         ),
       );
@@ -150,10 +155,18 @@ class ReceiptIngestionService {
     final batch = _pipeline.ingestBatch(inputs, catalog: catalog ?? const []);
 
     final saved = <Product>[];
+    final pending = <IngestedItem>[];
+    final withheld = <IngestedItem>[];
     var failed = 0;
     for (final evaluated in batch.items) {
       final shouldWrite = gated ? evaluated.isAccepted : !evaluated.isInvalid;
-      if (!shouldWrite) continue;
+      if (!shouldWrite) {
+        // Only items kept out of inventory are reported for review; a legacy
+        // write keeps its decision in `evaluations` only.
+        if (evaluated.isPending) pending.add(evaluated);
+        if (evaluated.isRejected) withheld.add(evaluated);
+        continue;
+      }
       final product = _pipeline.toProduct(evaluated, userId: userId, now: now);
       try {
         saved.add(await _productService.addProduct(product));
@@ -184,15 +197,15 @@ class ReceiptIngestionService {
     }
     _logger.i(
       'Ingested ${saved.length} products from receipt '
-      '(${batch.pending.length} pending, ${batch.rejected.length} rejected)',
+      '(${pending.length} pending, ${withheld.length} rejected)',
     );
     return ReceiptIngestionResult(
       savedProducts: saved,
       failedItems: failed,
       collectionId: target,
       evaluations: batch.items,
-      pendingItems: batch.pending,
-      rejectedItems: batch.rejected,
+      pendingItems: pending,
+      rejectedItems: withheld,
     );
   }
 
@@ -217,8 +230,10 @@ class ReceiptIngestionService {
     }
   }
 
-  int _quantityFromPosition(RecognizedPosition position) =>
-      position.unit?.quantity.value ?? 1;
+  int _quantityFromPosition(RecognizedPosition position) {
+    final quantity = position.unit?.quantity.value;
+    return quantity != null && quantity > 0 ? quantity : 1;
+  }
 }
 
 /// Outcome of ingesting a receipt: which products were saved, how many line
@@ -248,10 +263,13 @@ class ReceiptIngestionResult {
   /// receipt order.
   final List<IngestedItem> evaluations;
 
-  /// Plausible matches awaiting user confirmation (#193).
+  /// Plausible matches kept out of inventory, awaiting user confirmation
+  /// (#193). Empty without a catalog, where valid lines are written.
   final List<IngestedItem> pendingItems;
 
-  /// Items rejected as invalid or held back below the confirmation threshold.
+  /// Items kept out of inventory: invalid, or (with a catalog) held back
+  /// below the confirmation threshold. Lines written by the legacy path keep
+  /// their decision in [evaluations] only.
   final List<IngestedItem> rejectedItems;
 
   /// Whether any line item requires user confirmation before inventory write.

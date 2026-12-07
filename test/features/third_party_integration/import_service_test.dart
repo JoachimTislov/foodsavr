@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
@@ -153,8 +155,11 @@ void main() {
         },
       );
 
-      expect(result.products.map((p) => p.id), ['p-barcode', 'p-bread']);
-      expect(written.map((p) => p.id), ['p-barcode', 'p-bread']);
+      // The writer assigns document ids: a store product code is shared by
+      // every purchase of that product.
+      expect(written.map((p) => p.id), ['', '']);
+      expect(written.map((p) => p.name), ['Tine Helmelk', 'Grovbrød']);
+      expect(result.products, hasLength(2));
       expect(written.first.name, 'Tine Helmelk');
       expect(written.first.mappedFromProductId, 'cat-milk');
       expect(written.first.barcode, '7038010000737');
@@ -242,8 +247,8 @@ void main() {
       },
     );
 
-    test('failed writes report failedItems and leave transaction unmarked '
-        'so replay retries cleanly', () async {
+    test('a retry after a partial write failure writes only the unsaved '
+        'line', () async {
       const page = TransactionPage([
         RawTransaction(
           externalId: 'tx-retry',
@@ -259,35 +264,238 @@ void main() {
         ),
       ]);
       final seen = <String>{};
+      final writes = <String>[];
 
-      var attempt = 0;
       final failed = await createService([page]).importTransactions(
         catalog: catalog,
         seenTransactions: seen,
         saveProduct: (product) async {
-          attempt++;
-          if (product.id == 'p2') {
+          writes.add(product.name);
+          if (product.name == 'Tine Helmelk') {
             throw Exception('firestore unavailable');
           }
           return product;
         },
       );
 
-      expect(failed.products.map((p) => p.id), ['p1']);
+      expect(failed.products.map((p) => p.name), ['Grovbrød']);
       expect(failed.failedItems, 1);
-      expect(seen, isEmpty);
-      expect(attempt, 2);
+      expect(seen, {'rema:tx-retry:p1'});
 
-      // Replay succeeds once storage recovers.
+      // Replay once storage recovers: only p2 is written.
       final retried = await createService([page]).importTransactions(
         catalog: catalog,
         seenTransactions: seen,
-        saveProduct: (product) async => product,
+        saveProduct: (product) async {
+          writes.add(product.name);
+          return product;
+        },
       );
 
-      expect(retried.products.map((p) => p.id), ['p1', 'p2']);
+      expect(retried.products.map((p) => p.name), ['Tine Helmelk']);
       expect(retried.failedItems, 0);
-      expect(seen, contains('rema:tx-retry'));
+      expect(writes, ['Grovbrød', 'Tine Helmelk', 'Tine Helmelk']);
+      expect(writes.where((name) => name == 'Grovbrød'), hasLength(1));
+      expect(
+        seen,
+        containsAll(['rema:tx-retry', 'rema:tx-retry:p1', 'rema:tx-retry:p2']),
+      );
+    });
+
+    test('a product code repeated in one transaction is written per line, '
+        'and purchases in different transactions stay separate', () async {
+      const page = TransactionPage([
+        RawTransaction(
+          externalId: 'tx-a',
+          chain: 'Rema 1000',
+          lines: [
+            RawTransactionLine(externalId: 'p1', name: 'Grovbrød'),
+            RawTransactionLine(externalId: 'p1', name: 'Grovbrød'),
+          ],
+        ),
+        RawTransaction(
+          externalId: 'tx-b',
+          chain: 'Rema 1000',
+          lines: [RawTransactionLine(externalId: 'p1', name: 'Grovbrød')],
+        ),
+      ]);
+      final seen = <String>{};
+      final written = <Product>[];
+
+      await createService([page]).importTransactions(
+        catalog: catalog,
+        seenTransactions: seen,
+        saveProduct: (product) async {
+          written.add(product);
+          return product;
+        },
+      );
+
+      expect(written, hasLength(3));
+      expect(written.map((p) => p.id), everyElement(isEmpty));
+      expect(
+        seen,
+        containsAll(['rema:tx-a:p1', 'rema:tx-a:p1#2', 'rema:tx-b:p1']),
+      );
+    });
+
+    test('overlapping imports sharing seenTransactions write each line '
+        'once', () async {
+      const page = TransactionPage([
+        RawTransaction(
+          externalId: 'tx-race',
+          chain: 'Rema 1000',
+          lines: [RawTransactionLine(externalId: 'p1', name: 'Grovbrød')],
+        ),
+      ]);
+      final seen = <String>{};
+      final gate = Completer<void>();
+      var writes = 0;
+      Future<Product> save(Product product) async {
+        writes++;
+        await gate.future;
+        return product;
+      }
+
+      final first = createService([page]).importTransactions(
+        catalog: catalog,
+        seenTransactions: seen,
+        saveProduct: save,
+      );
+      final second = createService([page]).importTransactions(
+        catalog: catalog,
+        seenTransactions: seen,
+        saveProduct: save,
+      );
+      await pumpEventQueue();
+      gate.complete();
+      final results = await Future.wait([first, second]);
+
+      expect(writes, 1);
+      expect(results.expand((r) => r.products), hasLength(1));
+      expect(seen, containsAll(['rema:tx-race:p1', 'rema:tx-race']));
+    });
+
+    test(
+      'a write that fails while another import waits stays retryable',
+      () async {
+        const page = TransactionPage([
+          RawTransaction(
+            externalId: 'tx-race-fail',
+            chain: 'Rema 1000',
+            lines: [RawTransactionLine(externalId: 'p1', name: 'Grovbrød')],
+          ),
+        ]);
+        final seen = <String>{};
+        final gate = Completer<void>();
+        var writes = 0;
+        Future<Product> failing(Product product) async {
+          writes++;
+          await gate.future;
+          throw Exception('firestore unavailable');
+        }
+
+        final first = createService([page]).importTransactions(
+          catalog: catalog,
+          seenTransactions: seen,
+          saveProduct: failing,
+        );
+        final second = createService([page]).importTransactions(
+          catalog: catalog,
+          seenTransactions: seen,
+          saveProduct: failing,
+        );
+        await pumpEventQueue();
+        gate.complete();
+        await Future.wait([first, second]);
+
+        expect(writes, 1);
+        expect(seen, isEmpty);
+
+        final retried = await createService([page]).importTransactions(
+          catalog: catalog,
+          seenTransactions: seen,
+          saveProduct: (product) async => product,
+        );
+        expect(retried.products, hasLength(1));
+      },
+    );
+
+    test('a preview without saveProduct records no replay history', () async {
+      const page = TransactionPage([
+        RawTransaction(
+          externalId: 'tx-preview',
+          chain: 'Rema 1000',
+          lines: [RawTransactionLine(externalId: 'p1', name: 'Grovbrød')],
+        ),
+      ]);
+      final seen = <String>{};
+
+      final preview = await createService([
+        page,
+      ]).importTransactions(catalog: catalog, seenTransactions: seen);
+      expect(preview.products.map((p) => p.id), ['p1']);
+      expect(seen, isEmpty);
+
+      var writes = 0;
+      final imported = await createService([page]).importTransactions(
+        catalog: catalog,
+        seenTransactions: seen,
+        saveProduct: (product) async {
+          writes++;
+          return product;
+        },
+      );
+      expect(writes, 1);
+      expect(imported.products, hasLength(1));
+    });
+
+    test('without a catalog, materialized lines are not reported as '
+        'pending or rejected', () async {
+      final result = await createService([
+        const TransactionPage([
+          RawTransaction(
+            externalId: 'tx-legacy',
+            chain: 'Rema 1000',
+            lines: [
+              RawTransactionLine(externalId: 'p1', name: 'XXXX 9999'),
+              RawTransactionLine(
+                externalId: 'p2',
+                name: 'Returned',
+                quantity: 0,
+              ),
+            ],
+          ),
+        ]),
+      ]).importTransactions();
+
+      expect(result.products, hasLength(1));
+      expect(result.evaluations, hasLength(2));
+      expect(result.evaluations.first.decision, ConfidenceDecision.hold);
+      expect(result.pendingItems, isEmpty);
+      expect(result.rejectedItems.map((r) => r.input.metadata.externalLineId), [
+        'p2',
+      ]);
+    });
+
+    test('a Rema pack size does not replace the purchased count', () async {
+      final result = await createService([
+        const TransactionPage([
+          RawTransaction(
+            externalId: 'tx-eggs',
+            chain: 'Rema 1000',
+            lines: [
+              RawTransactionLine(
+                externalId: 'p-eggs',
+                name: 'Eggs 12 PK',
+                quantity: 2,
+              ),
+            ],
+          ),
+        ]),
+      ]).importTransactions();
+
+      expect(result.products.single.expiries.single.quantity, 2);
     });
 
     test('getProducts with catalog filters to accepted items only', () async {

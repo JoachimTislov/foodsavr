@@ -170,22 +170,54 @@ class IngestedItem {
 
   /// Discrete integer count suitable for [ExpiryEntry.quantity].
   ///
-  /// When name normalization extracted a weight/volume unit (e.g. `500g` or
-  /// `1L`), prefers [IngestionMetadata.sourceQuantity] so buying 1 block of
-  /// `"Gulost 500g"` records 1 unit rather than 500.
+  /// Precedence, highest first:
+  /// 1. [IngestionMetadata.sourceQuantity]: a count the source reported
+  ///    explicitly (loyalty API pieces, OCR unit quantity, scan count).
+  /// 2. A count prefix on the label (`2 STK TINE HELMELK 1L` -> 2).
+  /// 3. For measured inputs (grams, liters), the normalized amount.
+  /// 4. A trailing piece count (`TINE MELK 2 STK` -> 2).
+  /// 5. The input count, so a trailing size such as `500g` or `12 PK`
+  ///    describes the item rather than the number bought.
   int get inventoryQuantity {
     final normalized = item;
     if (normalized == null) return 0;
-    final isDiscreteUnit =
-        normalized.unit == LineItemUnit.piece ||
-        normalized.unit == LineItemUnit.package;
-    if (!isDiscreteUnit &&
-        input.metadata.sourceQuantity != null &&
-        input.metadata.sourceQuantity! > 0) {
-      return input.metadata.sourceQuantity!;
+    final source = input.metadata.sourceQuantity;
+    if (source != null && source > 0) return source;
+    final prefixCount = labelCountPrefix(input.rawName);
+    if (prefixCount != null) return prefixCount;
+    final double base;
+    if (!_isDiscrete(input.unit)) {
+      base = normalized.quantity;
+    } else if (normalized.unit == LineItemUnit.piece) {
+      base = normalized.quantity;
+    } else {
+      base = input.quantity;
     }
-    final rounded = normalized.quantity.round();
+    final rounded = base.round();
     return rounded > 0 ? rounded : 1;
+  }
+
+  static bool _isDiscrete(LineItemUnit unit) =>
+      unit == LineItemUnit.piece || unit == LineItemUnit.package;
+
+  static final RegExp _measuredPrefix = RegExp(
+    r'^\d+(?:[.,]\d+)?\s*(?:ml|ltr|liter|l|kg|gram|g)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _countPrefix = RegExp(
+    r'^(\d+)\s*(?:stykk|stk|pcs|pc|ea|pakke|pack|pkk|pk)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _bareCountPrefix = RegExp(r'^(\d+)\s+(?=\S)');
+
+  /// The item count printed before the name (`2 STK MELK`, `3 EPLER`), or
+  /// null when the label starts with a weight/volume or carries no count.
+  static int? labelCountPrefix(String rawName) {
+    final text = rawName.trim();
+    if (_measuredPrefix.hasMatch(text)) return null;
+    final match =
+        _countPrefix.firstMatch(text) ?? _bareCountPrefix.firstMatch(text);
+    return match == null ? null : int.tryParse(match.group(1)!);
   }
 }
 
@@ -223,6 +255,7 @@ class IngestionBatchResult {
 class IngestionPipeline {
   IngestionPipeline()
     : _core = core.IngestionPipeline(),
+      _normalizer = core.Normalizer(),
       _shelfLife = core.ShelfLifeInferer();
 
   /// Creates a pipeline with custom `foodsavr_core` components (for tests or
@@ -238,9 +271,11 @@ class IngestionPipeline {
          shelfLife: shelfLife,
          gate: gate,
        ),
+       _normalizer = normalizer ?? core.Normalizer(),
        _shelfLife = shelfLife ?? core.ShelfLifeInferer();
 
   final core.IngestionPipeline _core;
+  final core.Normalizer _normalizer;
   final core.ShelfLifeInferer _shelfLife;
 
   static final RegExp _digitsOnly = RegExp(r'^[0-9]+$');
@@ -282,6 +317,22 @@ class IngestionPipeline {
       registeredAt: input.registeredAt,
     );
 
+    // The normalizer can replace the input quantity with one printed on the
+    // label (`0 STK TINE HELMELK`), so validate the normalized values before
+    // core builds a LineItem from them.
+    final normalizedQuantity = _normalizer
+        .normalize(
+          trimmedName,
+          fallbackQuantity: input.quantity,
+          fallbackUnit: input.unit,
+        )
+        .quantity;
+    if (!normalizedQuantity.isFinite ||
+        normalizedQuantity <= 0 ||
+        IngestedItem.labelCountPrefix(trimmedName) == 0) {
+      return _invalidResult(input);
+    }
+
     final result = _core.process(lineItem, catalogList);
 
     // Punctuation-only names without a barcode carry no letters or digits and
@@ -296,18 +347,32 @@ class IngestionPipeline {
         ? result.item.copyWith(barcode: trimmedBarcode)
         : result.item;
 
-    final matchedName = result.match.product?.name.trim().toLowerCase() ?? '';
-    final inferredCategory =
-        _shelfLife.categorize(finalItem.normalizedName) ??
-        (matchedName.isEmpty ? null : _shelfLife.categorize(matchedName));
+    final matchedProduct = result.match.product;
+    final matchedName = matchedProduct?.name.trim().toLowerCase() ?? '';
+    // An exact barcode hit identifies the product, so its catalog name (not a
+    // free-text fallback label) drives category and shelf-life inference.
+    final barcodeMatched =
+        trimmedBarcode != null &&
+        matchedName.isNotEmpty &&
+        matchedProduct?.barcode != null &&
+        _sameBarcode(trimmedBarcode, matchedProduct!.barcode!.trim());
+    final inferredCategory = barcodeMatched
+        ? (_shelfLife.categorize(matchedName) ??
+              _shelfLife.categorize(finalItem.normalizedName))
+        : (_shelfLife.categorize(finalItem.normalizedName) ??
+              (matchedName.isEmpty
+                  ? null
+                  : _shelfLife.categorize(matchedName)));
     final shelfLifeDays = _resolveShelfLifeDays(
-      result.shelfLifeDays,
-      finalItem.normalizedName,
+      barcodeMatched
+          ? (_shelfLife.estimate(normalizedName: matchedName)?.days ??
+                result.shelfLifeDays)
+          : result.shelfLifeDays,
+      barcodeMatched ? matchedName : finalItem.normalizedName,
       matchedName,
       input.metadata,
     );
-    final enrichedItem =
-        shelfLifeDays != null && finalItem.inferredShelfLifeDays == null
+    final enrichedItem = shelfLifeDays != finalItem.inferredShelfLifeDays
         ? finalItem.copyWith(inferredShelfLifeDays: shelfLifeDays)
         : finalItem;
 
@@ -436,12 +501,23 @@ class IngestionPipeline {
         : (rawName.isNotEmpty
               ? rawName
               : (lineItem.barcode ?? lineItem.rawName));
-    final days =
-        evaluated.shelfLifeDays ?? _shelfLife.defaultFor(FoodCategory.other)!;
     final registeredAt = lineItem.registeredAt ?? now;
     final expiryBase = lineItem.purchasedAt ?? registeredAt;
     final expirationDate =
-        confirmedExpiry ?? expiryBase.add(Duration(days: days));
+        confirmedExpiry ??
+        expiryBase.add(
+          Duration(
+            days:
+                evaluated.shelfLifeDays ??
+                _shelfLife.defaultFor(FoodCategory.other) ??
+                core.ShelfLifeInferer.defaultDays[FoodCategory.other]!,
+          ),
+        );
+    // Receipt fields mark a product as an open receipt line
+    // (Product.openReceiptUnits); only receipt-backed sources set them.
+    final receiptBacked =
+        evaluated.input.source == IngestionSource.receipt ||
+        evaluated.input.source == IngestionSource.loyaltyApi;
 
     return Product(
       id: id,
@@ -451,9 +527,10 @@ class IngestionPipeline {
       category: evaluated.inferredCategory?.name ?? metadata.category,
       imageUrl: metadata.imageUrl,
       barcode: lineItem.barcode ?? matched?.barcode,
-      receiptChain: metadata.storeChain,
-      receiptLineName:
-          metadata.rawLineName ?? (rawName.isEmpty ? null : rawName),
+      receiptChain: receiptBacked ? metadata.storeChain : null,
+      receiptLineName: receiptBacked
+          ? metadata.rawLineName ?? (rawName.isEmpty ? null : rawName)
+          : null,
       mappedFromProductId: matched?.id,
       tags: metadata.tags,
       expiries: [
