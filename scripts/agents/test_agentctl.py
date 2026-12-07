@@ -83,6 +83,55 @@ class AgentctlTest(unittest.TestCase):
             rows = json.loads(result.stdout)
             self.assertTrue(any(row["path"] == "TODO.md" for row in rows))
 
+    def telemetry_record(self) -> dict:
+        return {"record_id": "codex:one", "schema_version": 1, "source": "codex", "session_id": "codex:one",
+                "recorded_at": "2026-12-03T12:00:00+00:00", "provider": "openai",
+                "usage": {"total_tokens": 7}, "references": {"prs": ["#716"]},
+                "operations": [{"operation": "local_verify", "duration_ms": 9, "count": 1, "failure_count": 1}]}
+
+    def test_knowledge_rebuild_projects_cached_telemetry_offline(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "knowledge.sqlite3"
+            cached = database.parent / "telemetry/telemetry/v1/dt=2026-12-03/codex/codex%3Aone.jsonl"
+            cached.parent.mkdir(parents=True)
+            cached.write_text(json.dumps(self.telemetry_record()) + "\n", encoding="utf-8")
+            (cached.parent / "secret.jsonl").write_text(json.dumps({**self.telemetry_record(), "record_id": "codex:two",
+                                                                     "model": "sk-ant-testsyntheticsecret"}) + "\n")
+            result = self.run_cli("knowledge", "rebuild", database=database)
+            self.assertEqual(json.loads(result.stdout)["telemetry"],
+                             {"runs": 1, "refs": 1, "operations": 1, "quota_events": 0, "rejected": {"secret rules matched": 1}})
+            connection = sqlite3.connect(database)
+            row = connection.execute("SELECT r.total_tokens, o.failure_count, f.ref_value FROM telemetry_runs r "
+                                     "JOIN telemetry_operations o USING(record_id) JOIN telemetry_run_refs f USING(record_id)").fetchone()
+            connection.close()
+            self.assertEqual(row, (7, 1, "#716"))
+
+    def test_telemetry_collect_dry_run_and_local_sync(self) -> None:
+        module = load_agentctl_module()
+        record = self.telemetry_record()
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "db" / "knowledge.sqlite3"
+            shared = Path(directory) / "shared"
+            storage = module.telemetry_storage()
+            config = {"backend": "local", "prefix": "telemetry/v1/", "directory": shared}
+            output = io.StringIO()
+            with patch.object(module, "telemetry_config", return_value=config), \
+                    patch.object(sys.modules["telemetry"], "extract", return_value=[record]) as extract, \
+                    patch.object(storage, "transport", wraps=storage.transport) as transport, \
+                    contextlib.redirect_stdout(output):
+                module.main(["--database", str(database), "telemetry", "collect", "--dry-run", "--json",
+                             "--source", "codex"])
+                self.assertEqual(extract.call_args.kwargs["sources"], ["codex"])
+                transport.assert_not_called()
+                module.main(["--database", str(database), "telemetry", "collect", "--upload", "--json"])
+                self.assertTrue((shared / storage.object_key(record, "telemetry/v1/")).is_file())
+                (database.parent / "telemetry").rename(Path(directory) / "old-cache")
+                module.main(["--database", str(database), "telemetry", "sync", "--since", "all", "--json"])
+            reports = [json.loads(chunk) for chunk in re.split(r"(?<=})\n(?={)", output.getvalue().strip())]
+            self.assertEqual((reports[0]["dry_run"], reports[0]["records"], reports[0]["spooled"]), (True, 1, 0))
+            self.assertEqual(reports[1]["uploaded"], 1)
+            self.assertEqual((reports[2]["partitions"], reports[2]["projection"]["runs"]), (["dt=2026-12-03"], 1))
+
     def test_knowledge_rebuild_indexes_workflow_runs_and_events(self) -> None:
         module = load_agentctl_module()
         with tempfile.TemporaryDirectory() as directory:

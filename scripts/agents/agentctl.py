@@ -284,6 +284,7 @@ def rebuild(args: argparse.Namespace, emit: bool = True) -> int:
                         "INSERT INTO workflow_run_events(run_id, event_index, timestamp, event_type, raw_json) VALUES (?, ?, ?, ?, ?)",
                         (run_id, event_index, event.get("timestamp"), str(event.get("type", "unknown")), json.dumps(event, sort_keys=True)),
                     )
+        telemetry = project_telemetry(connection, telemetry_cache(database))
         try:
             tf.build_projection(connection, Path(getattr(args, "root", None) or ROOT), session_records, ledger_rows(),
                                 INDEX, ledger_path(), equivalence_cache(database), events=log_events_dir(INDEX))
@@ -292,8 +293,76 @@ def rebuild(args: argparse.Namespace, emit: bool = True) -> int:
         connection.execute("INSERT INTO document_search(document_search) VALUES ('rebuild')")
     connection.close()
     if emit:
-        print(json.dumps({"database": str(database), "documents": len(paths), "sessions": len(session_records), "runs": len(run_records)}))
+        print(json.dumps({"database": str(database), "documents": len(paths), "sessions": len(session_records), "runs": len(run_records),
+                          "telemetry": telemetry}))
     return 0
+
+
+# ---- telemetry storage (#450): spool, upload, sync, and SQLite projection
+
+def telemetry_cache(database: Path) -> Path:
+    """The local spool beside the knowledge database (default `.agents/state/telemetry/`)."""
+    return configured_path("AGENT_TELEMETRY_CACHE", database.parent / "telemetry")
+
+
+def telemetry_storage() -> Any:
+    import telemetry.storage as storage  # imported lazily: the package imports this module
+    return storage
+
+
+def telemetry_config() -> dict[str, Any]:
+    local = instance_local.load(ROOT).get("telemetry")
+    return telemetry_storage().load_config(ROOT, environ=os.environ, local=local if isinstance(local, dict) else None,
+                                           archive=archive_config() or {})
+
+
+def project_telemetry(connection: sqlite3.Connection, cache: Path) -> dict[str, Any]:
+    """Project cached telemetry; reads local files only, never the network."""
+    storage = telemetry_storage()
+    try:
+        prefix = json.loads((ROOT / storage.CONFIG).read_text(encoding="utf-8"))["prefix"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"runs": 0, "rejected": {"no-storage-config": 1}}
+    records, rejected = storage.load_cache(cache, prefix, make_redactor())
+    return {**storage.project(connection, records), "rejected": rejected}
+
+
+def telemetry_collect(args: argparse.Namespace) -> int:
+    import telemetry
+    storage = telemetry_storage()
+    config = telemetry_config()
+    since = storage.parse_since(args.since)
+    sources = None if args.source == "all" else [args.source]
+    records = telemetry.extract(root=ROOT, since=since, sources=sources, include_diff=True)
+    sink = storage.transport(config, ROOT) if args.upload else None
+    result = storage.collect(records, cache=telemetry_cache(Path(args.database).expanduser()), config=config,
+                             redactor=make_redactor(), sink=sink, upload=args.upload, dry_run=args.dry_run)
+    emit_telemetry(result, args.json)
+    return 0
+
+
+def telemetry_sync(args: argparse.Namespace) -> int:
+    storage = telemetry_storage()
+    config = telemetry_config()
+    database = Path(args.database).expanduser()
+    cache = telemetry_cache(database)
+    result = storage.sync(cache=cache, config=config, sink=storage.transport(config, ROOT),
+                          since=storage.parse_since(args.since), dry_run=args.dry_run)
+    if not args.dry_run:
+        connection = connect(database)
+        with connection:
+            result["projection"] = project_telemetry(connection, cache)
+        connection.close()
+    emit_telemetry(result, args.json)
+    return 0
+
+
+def emit_telemetry(result: Mapping[str, Any], as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return
+    for key, value in result.items():
+        print(f"{key}: {json.dumps(value, sort_keys=True) if isinstance(value, (dict, list)) else value}")
 
 
 def search_phrase(term: str) -> str:
@@ -4520,6 +4589,18 @@ def build_parser() -> argparse.ArgumentParser:
     provision_parser.add_argument("--link-billing", action="store_true", help="OWNER ONLY: link the configured billing account to the archive project")
     session_commit_parser = session_commands.add_parser("commits", help="list commits linked by the Agent-Session trailer")
     session_commit_parser.add_argument("session_id")
+    telemetry = commands.add_parser("telemetry", help="collect, upload, and sync redacted agent telemetry (#450)")
+    telemetry_commands = telemetry.add_subparsers(dest="telemetry_command", required=True)
+    collect_parser = telemetry_commands.add_parser("collect", help="harvest, validate, redaction-scan and spool records; --upload sends them")
+    collect_parser.add_argument("--since", default="7d", help="24h, 7d, 2w, an ISO date, or all (default: 7d)")
+    collect_parser.add_argument("--source", choices=["t3", "claude", "codex", "antigravity", "agentctl", "all"], default="all")
+    collect_parser.add_argument("--upload", action="store_true", help="send new or changed records to the configured backend")
+    collect_parser.add_argument("--dry-run", action="store_true", help="report counts only; no spool writes, no network")
+    collect_parser.add_argument("--json", action="store_true")
+    sync_parser = telemetry_commands.add_parser("sync", help="pull day partitions into the local cache and refresh the SQLite tables")
+    sync_parser.add_argument("--since", default="30d", help="24h, 7d, 2w, an ISO date, or all (default: 30d)")
+    sync_parser.add_argument("--dry-run", action="store_true", help="resolve the backend only; no download, no database change")
+    sync_parser.add_argument("--json", action="store_true")
     skills = commands.add_parser("skills", help="validate, list, and project the canonical skill catalog")
     skill_commands = skills.add_subparsers(dest="skills_command", required=True)
     skill_list = skill_commands.add_parser("list")
@@ -4593,6 +4674,10 @@ def main(argv: list[str] | None = None) -> int:
         return session_commits(args)
     if args.command == "skills":
         return skills_command(args)
+    if args.command == "telemetry" and args.telemetry_command == "collect":
+        return telemetry_collect(args)
+    if args.command == "telemetry" and args.telemetry_command == "sync":
+        return telemetry_sync(args)
     raise ValueError("unsupported command")
 
 
