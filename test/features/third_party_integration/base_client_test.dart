@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/features/third_party_integration/clients/rema_client.dart';
@@ -16,12 +18,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final logger = Logger(level: Level.off);
   late SecureStorage storage;
+  late FakeAccounts accounts;
   late StoreCredentials credentials;
 
   setUp(() async {
     loadRemaEnv();
     FlutterSecureStorage.setMockInitialValues({});
-    final accounts = FakeAccounts();
+    accounts = FakeAccounts();
     storage = SecureStorage(const FlutterSecureStorage(), auth: accounts.auth);
     await accounts.use(FakeAccounts.user('a'));
     credentials = StoreCredentials(
@@ -90,13 +93,63 @@ void main() {
     expect(await subject.getTransactions(), isEmpty);
   });
 
-  test('403 is unauthorized', () async {
+  test('a grant rejected earlier stays unauthorized', () async {
+    await connect();
+    final subject = client((_) => http.Response('', 401));
+    await expectLater(
+      subject.getTransactions(),
+      throwsKind(SourceErrorKind.unauthorized),
+    );
+
+    await expectLater(
+      subject.getTransactions(),
+      throwsKind(SourceErrorKind.unauthorized),
+    );
+  });
+
+  test('403 is unavailable, not a reconnect', () async {
     await connect();
     final subject = client((_) => http.Response('', 403));
 
     await expectLater(
       subject.getTransactions(),
-      throwsKind(SourceErrorKind.unauthorized),
+      throwsKind(SourceErrorKind.unavailable),
+    );
+    expect(await credentials.reconnectRequired(Provider.rema), isFalse);
+  });
+
+  test('a failed token refresh is unavailable', () async {
+    await credentials.save(
+      Provider.rema,
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      accessTokenExpiration: DateTime.now().toUtc().subtract(
+        const Duration(hours: 1),
+      ),
+    );
+    credentials = StoreCredentials(
+      storage,
+      MockClient((_) async => http.Response('', 500)),
+      logger,
+    );
+    final subject = client((_) => fail('no request without a token'));
+
+    await expectLater(
+      subject.getTransactions(),
+      throwsKind(SourceErrorKind.unavailable),
+    );
+  });
+
+  test('an account switch during the request discards it', () async {
+    await connect();
+    final subject = client((_) {
+      accounts.use(FakeAccounts.user('b'));
+      return http.Response('[]', 200);
+    });
+
+    await expectLater(
+      subject.getTransactions(),
+      throwsA(isA<StoreAccountChanged>()),
     );
   });
 
@@ -121,6 +174,16 @@ void main() {
       );
     });
   }
+
+  test('a timeout is unavailable', () async {
+    await connect();
+    final subject = client((_) => throw TimeoutException('slow'));
+
+    await expectLater(
+      subject.getTransactions(),
+      throwsKind(SourceErrorKind.unavailable),
+    );
+  });
 
   test('a network failure is unavailable', () async {
     await connect();

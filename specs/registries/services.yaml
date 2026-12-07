@@ -64,7 +64,7 @@ third_party_integrations:
       anchor: lib/features/third_party_integration/clients/coop_client.dart
       domain: integrations
       status: stub
-      description: Coop client stub returning empty lists (#194)
+      description: Coop client stub returning empty lists, unused until #194
     - id: trumf
       anchor: null
       domain: integrations
@@ -75,7 +75,16 @@ third_party_integrations:
       domain: integrations
       status: researched
       description: Researched only, no client exists
-  source_adapters:
+  services:
+    - id: import_service
+      anchor: lib/features/third_party_integration/services/import_service.dart
+      domain: integrations
+      status: built
+    - id: source_adapter_registry
+      anchor: lib/features/third_party_integration/services/source_adapter_registry.dart
+      domain: integrations
+      status: built
+      description: DI-populated adapter list the connection list and the import iterate
     - id: source_adapter
       anchor: lib/features/third_party_integration/interfaces/source_adapter.dart
       domain: integrations
@@ -96,16 +105,6 @@ third_party_integrations:
       domain: integrations
       status: stub
       description: Connectable; listTransactions reports unavailable (no client)
-  services:
-    - id: import_service
-      anchor: lib/features/third_party_integration/services/import_service.dart
-      domain: integrations
-      status: built
-    - id: source_adapter_registry
-      anchor: lib/features/third_party_integration/services/source_adapter_registry.dart
-      domain: integrations
-      status: built
-      description: DI-populated adapter list the connection list and the import iterate
     - id: oauth_service
       anchor: lib/features/third_party_integration/services/oauth_service.dart
       domain: integrations

@@ -1,7 +1,5 @@
-import 'package:foodsavr/features/third_party_integration/adapters/rema_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_import_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
-import 'package:foodsavr/features/third_party_integration/services/oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
@@ -15,38 +13,18 @@ import 'package:http/http.dart' as http;
 @LazySingleton(as: IImportService)
 class ImportService implements IImportService {
   final IAuthService _authService;
-  final Logger _logger;
-  final SecureStorage _storage;
-  final http.Client _client;
-  final StoreCredentials? _injectedCredentials;
-  final SourceAdapterRegistry? _injectedSources;
+  final SourceAdapterRegistry _sources;
 
-  late final StoreCredentials _credentials =
-      _injectedCredentials ?? StoreCredentials(_storage, _client, _logger);
-
-  // Without a registry the importing sources are built here. Clients read
-  // provider keys from the environment on first use, so construction stays
-  // independent of the env file.
-  late final SourceAdapterRegistry _sources =
-      _injectedSources ??
-      SourceAdapterRegistry([
-        RemaAdapter(
-          OAuthService(_logger, _storage, credentials: _credentials),
-          _logger,
-          _credentials,
-          _client,
-        ),
-      ]);
-
+  /// Only [sources] is read; the other parameters stay for existing callers.
+  /// Without a registry nothing is imported.
   ImportService(
     this._authService,
-    this._logger,
-    this._storage,
-    this._client, {
+    Logger logger,
+    SecureStorage storage,
+    http.Client client, {
     StoreCredentials? credentials,
     SourceAdapterRegistry? sources,
-  }) : _injectedCredentials = credentials,
-       _injectedSources = sources;
+  }) : _sources = sources ?? SourceAdapterRegistry(const []);
 
   @override
   Future<void> getReceiptById(String id) {
@@ -58,7 +36,8 @@ class ImportService implements IImportService {
     throw UnimplementedError('getReceipts is not implemented yet');
   }
 
-  /// The purchases of every connected source with purchase history.
+  /// The purchases of every connected source with purchase history, each
+  /// transaction once.
   ///
   /// Sources the user has not connected are skipped; any other
   /// [SourceException] stops the import.
@@ -69,6 +48,7 @@ class ImportService implements IImportService {
     final products = <Product>[];
     final registeredAt = DateTime.now();
     final inferer = ShelfLifeInferer();
+    final seen = <(String, String)>{};
     for (final source in _sources.withCapability(
       SourceCapability.purchaseHistory,
     )) {
@@ -80,6 +60,7 @@ class ImportService implements IImportService {
         continue;
       }
       for (final transaction in page.transactions) {
+        if (!seen.add((source.id, transaction.externalId))) continue;
         for (final line in transaction.lines) {
           if (line.quantity <= 0) continue;
           final category =

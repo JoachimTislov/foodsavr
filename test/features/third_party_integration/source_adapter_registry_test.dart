@@ -26,17 +26,21 @@ class _MockAuthService extends Mock implements IAuthService {}
 
 /// A source no production file knows about.
 class _FakeMarket implements SourceAdapter {
-  _FakeMarket({this.listing});
+  _FakeMarket({
+    this.listing,
+    this.provider = Provider.trumf,
+    this.id = 'fake-market',
+  });
 
   final Future<TransactionPage> Function()? listing;
   var connects = 0;
   final disconnects = <String?>[];
 
   @override
-  Provider get provider => Provider.trumf;
+  final Provider provider;
 
   @override
-  String get id => 'fake-market';
+  final String id;
 
   @override
   String get displayName => 'Fake Market';
@@ -190,16 +194,34 @@ void main() {
   group('the import', () {
     test('skips a source the user has not connected', () async {
       final notConnected = _FakeMarket(
+        provider: Provider.coop,
+        id: 'offline',
         listing: () async =>
             throw const SourceException(SourceErrorKind.notConnected),
       );
 
-      expect(
-        await importService(
-          SourceAdapterRegistry([notConnected]),
-        ).getProducts(),
-        isEmpty,
+      final products = await importService(
+        SourceAdapterRegistry([notConnected, _FakeMarket()]),
+      ).getProducts();
+
+      expect([for (final p in products) p.id], ['apple']);
+    });
+
+    test('imports a transaction listed twice once', () async {
+      const receipt = RawTransaction(
+        externalId: 'receipt-1',
+        chain: 'Fake Market',
+        lines: [RawTransactionLine(externalId: 'apple', name: 'Apple')],
       );
+      final twice = _FakeMarket(
+        listing: () async => const TransactionPage([receipt, receipt]),
+      );
+
+      final products = await importService(
+        SourceAdapterRegistry([twice]),
+      ).getProducts();
+
+      expect(products, hasLength(1));
     });
 
     test('reports any other source error', () async {
@@ -241,17 +263,41 @@ void main() {
       );
     });
 
-    test('a stub adapter reports unavailable', () async {
-      await expectLater(
-        OAuthSourceAdapter(Provider.coop, oauth).listTransactions(),
-        throwsA(
-          isA<SourceException>().having(
-            (error) => error.kind,
-            'kind',
-            SourceErrorKind.unavailable,
-          ),
-        ),
+    test('rejects two adapters with one id', () {
+      expect(
+        () => SourceAdapterRegistry([
+          _FakeMarket(provider: Provider.coop),
+          _FakeMarket(provider: Provider.rema),
+        ]),
+        throwsArgumentError,
       );
+    });
+
+    test('orders the connection list', () async {
+      when(() => oauth.getConnections()).thenAnswer(
+        (_) async => [
+          _connection(Provider.trumf),
+          _connection(Provider.rema),
+          _connection(Provider.coop),
+        ],
+      );
+      final controller = OAuthController(
+        oauth,
+        logger,
+        sources: SourceAdapterRegistry([
+          OAuthSourceAdapter(Provider.coop, oauth),
+          OAuthSourceAdapter(Provider.rema, oauth),
+          OAuthSourceAdapter(Provider.trumf, oauth),
+        ]),
+      );
+
+      await controller.loadConnections();
+
+      expect(controller.connections.map((c) => c.provider), [
+        Provider.coop,
+        Provider.rema,
+        Provider.trumf,
+      ]);
     });
 
     test('without one, the controller lists every connectable store', () async {
@@ -259,7 +305,24 @@ void main() {
 
       await controller.loadConnections();
 
-      expect(controller.connections.map((c) => c.provider), Provider.values);
+      expect(controller.connections.map((c) => c.provider), [
+        Provider.coop,
+        Provider.rema,
+        Provider.trumf,
+      ]);
     });
+  });
+
+  test('a stub adapter reports unavailable', () async {
+    await expectLater(
+      OAuthSourceAdapter(Provider.coop, oauth).listTransactions(),
+      throwsA(
+        isA<SourceException>().having(
+          (error) => error.kind,
+          'kind',
+          SourceErrorKind.unavailable,
+        ),
+      ),
+    );
   });
 }

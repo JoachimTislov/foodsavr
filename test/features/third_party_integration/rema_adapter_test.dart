@@ -151,7 +151,10 @@ void main() {
       TrumfAdapter(oauth),
     );
 
-    expect([for (final a in registry.adapters) a.provider], Provider.values);
+    expect(
+      [for (final a in registry.adapters) a.provider],
+      [Provider.coop, Provider.rema, Provider.trumf],
+    );
     expect(
       [
         for (final a in registry.withCapability(
