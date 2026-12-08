@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -283,6 +284,32 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
   }
+
+  testWidgets('both create buttons are disabled while a create runs', (
+    tester,
+  ) async {
+    final pending = Completer<Collection>();
+    when(
+      () => collections.createWithDefaultName(
+        any(),
+        any(),
+        baseName: any(named: 'baseName'),
+      ),
+    ).thenAnswer((_) => pending.future);
+    await pump(tester);
+
+    await tester.tap(find.text('New Inventory'));
+    await tester.pump();
+
+    expect(button(tester, 'New Inventory').onTap, isNull);
+    expect(button(tester, 'New Shopping List').onTap, isNull);
+
+    pending.completeError(StateError('offline'));
+    await tester.pumpAndSettle();
+
+    expect(button(tester, 'New Inventory').onTap, isNotNull);
+    expect(button(tester, 'New Shopping List').onTap, isNotNull);
+  });
 
   testWidgets('Add Expiry opens the batch expiry session', (tester) async {
     await pump(tester);

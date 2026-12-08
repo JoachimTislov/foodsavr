@@ -1,3 +1,7 @@
+## 2026-12-08
+
+- The dashboard New Shopping List and New Inventory buttons and the add button on the shopping list and inventory pages now show that they are busy while a create is running.
+
 ## 2026-12-07
 
 - Scanned receipts add the count printed at the start of a line, such as 2 STK or 2x, when the receipt shows no separate quantity; a product name that starts with a number, such as 7 UP, is no longer read as a count.

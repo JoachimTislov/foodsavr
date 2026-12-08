@@ -143,8 +143,14 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
     return RefreshOnReturn(
       onReturn: _detectAvailability,
       child: ListenableBuilder(
-        listenable: _integrations ?? const AlwaysStoppedAnimation(0),
+        listenable: Listenable.merge([
+          _integrations,
+          widget.createFlow.guard.busy,
+        ]),
         builder: (context, _) {
+          // Both create buttons share the guard, so either create disables
+          // both.
+          final creating = widget.createFlow.guard.busy.value;
           return Wrap(
             spacing: Material3Config.spacing12,
             runSpacing: Material3Config.spacing12,
@@ -204,13 +210,15 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                 DashboardActionButton(
                   icon: Icons.add_shopping_cart,
                   label: 'dashboard.createShoppingList'.tr(),
-                  onTap: () => _run(DashboardAction.createShoppingList),
+                  onTap: creating
+                      ? null
+                      : () => _run(DashboardAction.createShoppingList),
                 ),
               if (inventory)
                 DashboardActionButton(
                   icon: Icons.add_home_outlined,
                   label: 'dashboard.createInventory'.tr(),
-                  onTap: _createInventory,
+                  onTap: creating ? null : _createInventory,
                 ),
               if (inventory)
                 DashboardActionButton(
