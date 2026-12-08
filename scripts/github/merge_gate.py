@@ -721,7 +721,14 @@ def plan(
             report.append((pr.number, "owner merge", f"{owner_held[pr.number]}; ready at {pr.head[:7]}: the owner merges directly"))
         else:
             report.append(_row(pr, "blocked", f"merge state {pr.merge_state}, checks {pr.rollup}"))
-    if behind and not in_flight:
+    # Normal PRs get the single update slot first: an owner-merge PR's rebase or running
+    # checks never hold one back, since every normal merge would put it behind again.
+    # It is rebased only when no normal PR is behind or in flight.
+    normal_behind = [p for p in behind if p.number not in owner_held]
+    normal_in_flight = [p for p in in_flight if p.number not in owner_held]
+    if normal_behind and not normal_in_flight:
+        actions.append(("update", normal_behind[0]))
+    elif behind and not normal_behind and not in_flight:
         actions.append(("update", behind[0]))
     return Plan(actions, report)
 
