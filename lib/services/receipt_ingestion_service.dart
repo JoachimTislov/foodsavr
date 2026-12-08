@@ -266,7 +266,9 @@ class ReceiptIngestionService {
     final finished =
         outstanding == 0 && (excluded.isNotEmpty || savedLines.isNotEmpty);
     if (saved.isNotEmpty || finished) {
-      final ids = saved.map((p) => p.id).toList();
+      // Only products this ingest created: a revert deletes every listed
+      // product, so a matched product the user already had stays out.
+      final ids = placed;
       if (placed.isNotEmpty) {
         if (target != null) {
           await _collectionService.addProductsToCollection(target, placed);
