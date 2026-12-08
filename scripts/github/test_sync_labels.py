@@ -26,7 +26,7 @@ class LabelRulesTest(unittest.TestCase):
         self.module = load_module()
         self.config = json.loads((ROOT / ".agents/github/labels.json").read_text())
 
-    def test_bug_pr_gets_type_area_risk_and_ci_labels(self):
+    def test_bug_pr_gets_type_area_and_risk_labels(self):
         labels = self.module.classify(
             {
                 "number": 1,
@@ -35,20 +35,25 @@ class LabelRulesTest(unittest.TestCase):
                 "labels": [{"name": "area/web"}],
             },
             [".github/workflows/pull-request.yml", "lib/auth.dart"],
-            [{"status": "completed", "conclusion": "success"}],
             [],
             self.config,
         )
         self.assertTrue({"type/bug", "area/ci", "risk/security"} <= labels)
         self.assertNotIn("area/app", labels)
         self.assertNotIn("area/web", labels)
+
+    def test_retired_status_ci_labels_are_never_classified_and_count_as_stale(self):
+        pull = {"number": 5, "title": "Update README", "is_pull_request": True, "labels": [{"name": "status/ci-pending"}]}
+        labels = self.module.classify(pull, ["README.md"], [], self.config)
+        self.assertEqual(labels, {"type/task"})
         self.assertFalse(any(label.startswith("status/") for label in labels))
+        self.assertIn("status/ci-pending", self.module.stale_labels({"status/ci-pending"}, self.config))
 
     def test_pr_keeps_a_manual_risk_label_without_a_matching_path(self):
         pull = {"number": 4, "title": "Add setup step", "is_pull_request": True, "labels": [{"name": "risk/security"}]}
-        labels = self.module.classify(pull, ["scripts/setup/setupctl.py"], [], [], self.config)
+        labels = self.module.classify(pull, ["scripts/setup/setupctl.py"], [], self.config)
         self.assertIn("risk/security", labels)
-        self.assertNotIn("risk/security", self.module.classify({**pull, "labels": []}, ["scripts/setup/setupctl.py"], [], [], self.config))
+        self.assertNotIn("risk/security", self.module.classify({**pull, "labels": []}, ["scripts/setup/setupctl.py"], [], self.config))
 
     def test_agent_log_files_do_not_count_toward_area_agents(self):
         pull = {"number": 3, "title": "Add recipe screen", "is_pull_request": True, "labels": []}
@@ -57,11 +62,11 @@ class LabelRulesTest(unittest.TestCase):
             ".agents/ledger.jsonl",
             ".agents/sessions/index.jsonl",
         ]
-        app = self.module.classify(pull, ["lib/recipes/model.dart", *logs], [], [], self.config)
+        app = self.module.classify(pull, ["lib/recipes/model.dart", *logs], [], self.config)
         self.assertIn("area/app", app)
         self.assertNotIn("area/agents", app)
-        self.assertFalse({label for label in self.module.classify(pull, logs, [], [], self.config) if label.startswith("area/")})
-        real = self.module.classify(pull, [*logs, ".agents/skills/commit/SKILL.md"], [], [], self.config)
+        self.assertFalse({label for label in self.module.classify(pull, logs, [], self.config) if label.startswith("area/")})
+        real = self.module.classify(pull, [*logs, ".agents/skills/commit/SKILL.md"], [], self.config)
         self.assertIn("area/agents", real)
 
     def test_issue_keeps_manual_area_and_risk_labels_across_syncs(self):
@@ -118,9 +123,9 @@ class LabelRulesTest(unittest.TestCase):
         labels.add("merge/auto")
         with patch.object(self.module.subprocess, "run", side_effect=github_api):
             changes = self.module.apply_labels(
-                "owner/repo", 7, snapshot, {"type/bug", "status/ci-pending"}, self.config,
+                "owner/repo", 7, snapshot, {"type/bug", "area/web"}, self.config,
             )
-        self.assertEqual(changes["added"], ["status/ci-pending"])
+        self.assertEqual(changes["added"], ["area/web"])
         self.assertIn("merge/auto", labels)
         self.assertFalse(any("PUT" in command for command in commands))
         self.assertFalse(any(command[2].endswith("/repo/labels") for command in commands))
@@ -145,7 +150,7 @@ class LabelRulesTest(unittest.TestCase):
     def test_issue_defaults_to_task_and_preserves_human_labels_in_sync_diff(self):
         labels = self.module.classify(
             {"number": 2, "title": "Investigate startup", "body": "", "state": "open", "is_pull_request": False},
-            [], [], [], self.config,
+            [], [], self.config,
         )
         current = {"help wanted", "bug"}
         self.assertIn("type/task", labels)

@@ -21,8 +21,6 @@
     {"name": "area/firestore", "color": "42ddf6", "description": "Firestore or security rules"},
     {"name": "area/ci", "color": "360dd1", "description": "CI, automation, or GitHub configuration"},
     {"name": "area/agents", "color": "8d80e9", "description": "Agent orchestration and provider setup"},
-    {"name": "status/ci-pending", "color": "fbca04", "description": "Required checks are pending"},
-    {"name": "status/ci-failing", "color": "d73a4a", "description": "A check failed"},
     {"name": "risk/security", "color": "b60205", "description": "Security-sensitive change"}
   ],
   "area_priority": ["area/agents", "area/ci", "area/firestore", "area/android", "area/web", "area/ui", "area/app"],

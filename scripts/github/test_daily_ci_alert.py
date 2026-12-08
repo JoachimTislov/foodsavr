@@ -94,7 +94,6 @@ class DailyCiAlertTest(unittest.TestCase):
             },
             [],
             [],
-            [],
             config,
         )
         self.assertEqual(desired, set(alert.ISSUE_LABELS))
