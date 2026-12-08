@@ -84,20 +84,69 @@ class ReceiptIngestionService {
   /// [IngestionPipeline] for normalization and shelf-life inference and is
   /// written for backward compatibility.
   ///
+  /// A line whose index is a key of [matches] adds its count to that
+  /// product, with an estimated expiry, instead of creating a product under
+  /// the printed name (#739); that product keeps its placement.
+  ///
   /// Progress is kept per line: while a valid line is withheld (pending, low
   /// confidence, or a failed write), the saved lines are recorded as a part
   /// of the receipt instead of the whole receipt, so a later call (with a
   /// catalog that accepts them, or without one to confirm them) writes only
   /// the withheld lines. The call that leaves nothing outstanding records
   /// the receipt, and later calls report [ReceiptIngestionResult.alreadyAdded].
+  /// That includes a call that writes nothing because the user excluded
+  /// every remaining line, so a rescan offers those lines no more.
+  ///
+  /// Calls for the same receipt and user run one after another within this
+  /// process, so a double submit writes the receipt once (#731).
   Future<ReceiptIngestionResult> ingestReceiptDetailed(
     RecognizedReceipt receipt,
     String userId, {
     String? collectionId,
     Set<RecognizedPosition> excluded = const {},
     Iterable<CatalogProduct>? catalog,
-  }) async {
+    Map<int, String> matches = const {},
+  }) {
     final receiptId = ReceiptRecord.idFor(receipt);
+    return _serialized(
+      '$userId/$receiptId',
+      () => _ingest(
+        receipt,
+        receiptId,
+        userId,
+        collectionId: collectionId,
+        excluded: excluded,
+        catalog: catalog,
+        matches: matches,
+      ),
+    );
+  }
+
+  /// Tails of the running ingests, keyed by user and receipt id.
+  final Map<String, Future<void>> _running = {};
+
+  /// Runs [ingest] after every earlier call with the same [key] has
+  /// finished, whether it succeeded or failed.
+  Future<T> _serialized<T>(String key, Future<T> Function() ingest) {
+    final previous = _running[key] ?? Future<void>.value();
+    final result = previous.then((_) => ingest());
+    final tail = result.then<void>((_) {}, onError: (_) {});
+    _running[key] = tail;
+    tail.whenComplete(() {
+      if (identical(_running[key], tail)) _running.remove(key);
+    });
+    return result;
+  }
+
+  Future<ReceiptIngestionResult> _ingest(
+    RecognizedReceipt receipt,
+    String receiptId,
+    String userId, {
+    String? collectionId,
+    Set<RecognizedPosition> excluded = const {},
+    Iterable<CatalogProduct>? catalog,
+    required Map<int, String> matches,
+  }) async {
     if (await _receipts.exists(userId, receiptId)) {
       _logger.i('Receipt $receiptId was already added');
       return const ReceiptIngestionResult(
@@ -163,20 +212,12 @@ class ReceiptIngestionService {
       );
     }
 
-    if (inputs.isEmpty && savedLines.isNotEmpty) {
-      _logger.i('Every line of receipt $receiptId was already added');
-      return const ReceiptIngestionResult(
-        savedProducts: [],
-        failedItems: 0,
-        alreadyAdded: true,
-      );
-    }
-
     final gated = catalog != null;
     final batch = _pipeline.ingestBatch(inputs, catalog: catalog ?? const []);
 
     final saved = <Product>[];
     final newLines = <int>[];
+    final placed = <String>[];
     final pending = <IngestedItem>[];
     final withheld = <IngestedItem>[];
     var failed = 0;
@@ -191,10 +232,26 @@ class ReceiptIngestionService {
         if (!evaluated.isInvalid) outstanding++;
         continue;
       }
+      final line = inputLines[index];
       final product = _pipeline.toProduct(evaluated, userId: userId, now: now);
       try {
-        saved.add(await _productService.addProduct(product));
-        newLines.add(inputLines[index]);
+        if (matches[line] case final productId?) {
+          final [entry] = product.expiries;
+          saved.add(
+            await _productService.addExpiry(
+              productId,
+              entry.expirationDate,
+              quantity: entry.quantity,
+              estimated: true,
+              registeredAt: entry.registeredAt,
+            ),
+          );
+        } else {
+          final created = await _productService.addProduct(product);
+          saved.add(created);
+          placed.add(created.id);
+        }
+        newLines.add(line);
       } catch (e) {
         failed++;
         outstanding++;
@@ -204,12 +261,18 @@ class ReceiptIngestionService {
       }
     }
 
-    if (saved.isNotEmpty) {
+    // Leaving nothing outstanding after the user excluded the remaining
+    // lines also finishes the receipt, though nothing new was written.
+    final finished =
+        outstanding == 0 && (excluded.isNotEmpty || savedLines.isNotEmpty);
+    if (saved.isNotEmpty || finished) {
       final ids = saved.map((p) => p.id).toList();
-      if (target != null) {
-        await _collectionService.addProductsToCollection(target, ids);
-      } else {
-        _logger.w('No inventory to place ${ids.length} receipt items in');
+      if (placed.isNotEmpty) {
+        if (target != null) {
+          await _collectionService.addProductsToCollection(target, placed);
+        } else {
+          _logger.w('No inventory to place ${placed.length} receipt items in');
+        }
       }
       final isPart = outstanding > 0;
       final recordProductIds = isPart
@@ -242,6 +305,8 @@ class ReceiptIngestionService {
       savedProducts: saved,
       failedItems: failed,
       collectionId: target,
+      // Every line was added before or excluded now.
+      alreadyAdded: inputs.isEmpty && savedLines.isNotEmpty,
       evaluations: batch.items,
       pendingItems: pending,
       rejectedItems: withheld,

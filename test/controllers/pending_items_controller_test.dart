@@ -65,10 +65,14 @@ void main() {
   late _Receipts receipts;
   late PendingItemsController controller;
   late List<Product> written;
+  late List<(String, int)> stocked;
   late Set<String> failing;
   late RecognizedReceipt receipt;
 
-  setUpAll(() => registerFallbackValue(_FakeProduct()));
+  setUpAll(() {
+    registerFallbackValue(_FakeProduct());
+    registerFallbackValue(DateTime(2026));
+  });
 
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
@@ -76,6 +80,7 @@ void main() {
     products = _Products();
     receipts = _Receipts();
     written = [];
+    stocked = [];
     failing = {};
     final collections = _Collections();
     final preferences = _Preferences();
@@ -90,6 +95,20 @@ void main() {
       final saved = product.copyWith(id: 'p${written.length}');
       written.add(saved);
       return saved;
+    });
+    when(
+      () => products.addExpiry(
+        any(),
+        any(),
+        quantity: any(named: 'quantity'),
+        estimated: any(named: 'estimated'),
+        registeredAt: any(named: 'registeredAt'),
+      ),
+    ).thenAnswer((invocation) async {
+      final id = invocation.positionalArguments.first as String;
+      final quantity = invocation.namedArguments[#quantity] as int;
+      stocked.add((id, quantity));
+      return _owned.firstWhere((p) => p.id == id);
     });
     when(
       () => collections.addProductsToCollection(any(), any()),
@@ -157,8 +176,9 @@ void main() {
     final outcome = await controller.save(again);
 
     expect(outcome.done, isTrue);
-    expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL']);
-    expect(saved.map((p) => p.receiptLineName), ['GROVBRØD HEL']);
+    expect(writtenLines(), ['LETTMELK']);
+    expect(stocked, [('bread', 1)]);
+    expect(saved.map((p) => p.id), ['bread']);
     expect(controller.reviewsFor('user'), isEmpty);
 
     // The receipt is complete: scanning it again adds nothing.
@@ -168,7 +188,8 @@ void main() {
     );
     expect(result.alreadyAdded, isTrue);
     expect(none, isNull);
-    expect(writtenLines(), hasLength(2));
+    expect(writtenLines(), hasLength(1));
+    expect(stocked, hasLength(1));
   });
 
   test('discarding every line leaves inventory unchanged', () async {
@@ -202,7 +223,8 @@ void main() {
       final retry = await controller.save(review);
 
       expect(retry.done, isTrue);
-      expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL', 'BANANER']);
+      expect(writtenLines(), ['LETTMELK', 'BANANER']);
+      expect(stocked, [('bread', 1)]);
       expect(controller.reviewsFor('user'), isEmpty);
     },
   );
@@ -248,6 +270,53 @@ void main() {
     await first;
 
     expect(second.done, isFalse);
+    expect(writtenLines(), ['LETTMELK', 'BANANER']);
+    expect(stocked, [('bread', 1)]);
+  });
+
+  test('a kept suggestion adds stock to the suggested product', () async {
+    final review = (await controller.ingestReceipt(receipt, 'user')).review!;
+    final bread = review.items.first;
+    expect(bread.useSuggestion, isTrue);
+    controller.setKeep(review, review.items.last, false);
+
+    final outcome = await controller.save(review);
+
+    expect(outcome.done, isTrue);
+    expect(stocked, [('bread', 1)]);
+    expect(writtenLines(), ['LETTMELK']);
+  });
+
+  test('a declined suggestion adds the line as printed', () async {
+    final review = (await controller.ingestReceipt(receipt, 'user')).review!;
+    final [bread, bananas] = review.items;
+    expect(bananas.useSuggestion, isFalse);
+    controller.setUseSuggestion(review, bread, false);
+    expect(bread.useSuggestion, isFalse);
+    // A line without a suggestion cannot apply one.
+    controller.setUseSuggestion(review, bananas, true);
+    expect(bananas.useSuggestion, isFalse);
+
+    await controller.save(review);
+
+    expect(stocked, isEmpty);
     expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL', 'BANANER']);
+  });
+
+  test('clearing every line and rescanning holds nothing again', () async {
+    final review = (await controller.ingestReceipt(receipt, 'user')).review!;
+    controller.setAll(review, false);
+    await controller.save(review);
+
+    final (:result, review: again) = await controller.ingestReceipt(
+      receipt,
+      'user',
+    );
+
+    expect(again, isNull);
+    expect(result.alreadyAdded, isTrue);
+    expect(controller.countFor('user'), 0);
+    expect(writtenLines(), ['LETTMELK']);
+    expect(stocked, isEmpty);
   });
 }

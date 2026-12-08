@@ -1,6 +1,7 @@
 ## 2026-12-08
 
 - The dashboard New Shopping List and New Inventory buttons and the add button on the shopping list and inventory pages now show that they are busy while a create is running.
+- Receipt lines held for review that look like one of your products are now added to that product instead of as a new item, clearing every held line means a rescan of the same receipt does not ask again, and tapping save twice no longer adds a receipt twice.
 
 ## 2026-12-07
 
