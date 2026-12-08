@@ -175,6 +175,41 @@ class LabelRulesTest(unittest.TestCase):
         self.assertEqual(self.module.is_managed("help wanted", self.config["managed_prefixes"]), False)
         self.assertIn("bug", current - labels)
 
+    def test_new_type_rules_and_legacy_architecture_mapping(self):
+        cases = [
+            ("refactor(arch): migrate lib/ layout", [], "type/architecture"),
+            ("task(architecture): split food model", [], "type/architecture"),
+            ("feat(domain): product lifecycle semantics", [], "type/domain"),
+            ("refactor(ci): retire status labels", [], "type/refactor"),
+            ("perf(ci): speed up release checks", [], "type/improvement"),
+            ("improve: keyboard shortcuts", [], "type/improvement"),
+            ("Some title", [{"name": "architecture"}], "type/architecture"),
+        ]
+        for title, existing, expected in cases:
+            with self.subTest(title=title, existing=existing):
+                labels = self.module.classify(
+                    {"number": 10, "title": title, "is_pull_request": False, "labels": existing},
+                    [], [], self.config,
+                )
+                self.assertIn(expected, labels)
+
+    def test_issue_preserves_explicit_type_and_priority_labels_across_syncs(self):
+        issue = {
+            "number": 11,
+            "title": "feat(collections): rework storage architecture",
+            "is_pull_request": False,
+            "labels": [
+                {"name": "type/architecture"},
+                {"name": "priority/high"},
+                {"name": "priority/invalid"},
+            ],
+        }
+        desired = self.module.classify(issue, [], [], self.config)
+        self.assertEqual(desired, {"type/architecture", "priority/high"})
+        current = {label["name"] for label in issue["labels"]}
+        removed = self.module.stale_labels(current, self.config) - desired
+        self.assertEqual(removed, {"priority/invalid"})
+
 
 if __name__ == "__main__":
     unittest.main()

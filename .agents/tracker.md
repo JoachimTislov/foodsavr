@@ -32,14 +32,19 @@ Used by `integration-flow`. The **flow tracker** is one open issue per scope, ti
 
 ## Labels
 
-Managed classification labels (`type/`, `area/`, `risk/`) come from [.agents/github/labels.json](github/labels.json) and are applied by the label workflow; never hand-create them.
+Managed classification labels (`type/`, `priority/`, `area/`, `risk/`) come from [.agents/github/labels.json](github/labels.json) and are synced by the label workflow; never hand-create them. Explicit `type/*` labels on issues and `priority/*` labels are preserved across syncs.
+
+- **Type (`type/`)**: `type/bug`, `type/feature`, `type/improvement`, `type/architecture`, `type/domain`, `type/refactor`, `type/task`, `type/documentation`, `type/dependency`.
+- **Priority (`priority/`)**: `priority/high`, `priority/medium`, `priority/low`.
 
 Triage state labels use the unmanaged `triage/` prefix, created on first use with `gh label create`:
 
 | Canonical role | Label |
 |---|---|
 | category `bug` | `type/bug` |
-| category `enhancement` | `type/feature` |
+| category `enhancement` | `type/feature` (new capability) or `type/improvement` (refinement) |
+| category `architecture` / `domain` / `refactor` | `type/architecture`, `type/domain`, `type/refactor` |
+| priority | `priority/high`, `priority/medium`, `priority/low` |
 | `needs-triage` | `triage/needs-triage` |
 | `needs-info` | `triage/needs-info` |
 | `ready-for-agent` | `triage/ready-for-agent` |

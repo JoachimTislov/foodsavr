@@ -1,20 +1,28 @@
 {
   "schema_version": 2,
-  "managed_prefixes": ["type/", "area/", "risk/"],
+  "managed_prefixes": ["type/", "area/", "risk/", "priority/"],
   "legacy_label_map": {
     "bug": "type/bug", "feature": "type/feature", "enhancement": "type/feature",
     "task": "type/task", "chore": "type/task", "documentation": "type/documentation",
+    "architecture": "type/architecture",
     "android": "area/android", "ui": "area/ui", "web": "area/web", "ci": "area/ci",
     "status/ci-pending": null, "status/ci-failing": null,
-    "testing": null, "alpha": null, "future": null, "architecture": null, "auth": null, "performance": null,
+    "testing": null, "alpha": null, "future": null, "auth": null, "performance": null,
     "automation/agent-managed": null
   },
   "labels": [
     {"name": "type/bug", "color": "d73a4a", "description": "A reproducible defect"},
     {"name": "type/feature", "color": "a2eeef", "description": "A user-facing capability"},
+    {"name": "type/improvement", "color": "0e8a16", "description": "Enhancement or refinement of existing behavior"},
+    {"name": "type/architecture", "color": "1d76db", "description": "System, module, or infrastructure architecture"},
+    {"name": "type/domain", "color": "5319e7", "description": "Domain model, business rules, or canonical specs"},
+    {"name": "type/refactor", "color": "c5def5", "description": "Code or structure refactoring without behavior change"},
     {"name": "type/task", "color": "006b75", "description": "A bounded engineering task"},
     {"name": "type/documentation", "color": "0075ca", "description": "Documentation or agent-context work"},
     {"name": "type/dependency", "color": "0366d6", "description": "Dependency or toolchain maintenance"},
+    {"name": "priority/high", "color": "b60205", "description": "High priority — address soon"},
+    {"name": "priority/medium", "color": "fbca04", "description": "Medium priority — normal backlog order"},
+    {"name": "priority/low", "color": "c2e0c6", "description": "Low priority — nice to have or deferrable"},
     {"name": "area/app", "color": "450d51", "description": "Application behavior"},
     {"name": "area/ui", "color": "fbca04", "description": "User interface"},
     {"name": "area/android", "color": "006b75", "description": "Android platform"},
@@ -26,11 +34,15 @@
   ],
   "area_priority": ["area/agents", "area/ci", "area/firestore", "area/android", "area/web", "area/ui", "area/app"],
   "title_body_rules": [
-    {"label": "type/bug", "patterns": ["^\\s*(fix|bug)(\\(|:|\\s)", "\\bregression\\b"]},
+    {"label": "type/bug", "patterns": ["^\\s*(fix|bug|heal)(\\(|:|\\s)", "\\bregression\\b"]},
+    {"label": "type/architecture", "patterns": ["^\\s*arch(itecture)?(\\(|:|\\s)", "^\\s*(?:feat|task|chore|refactor|research)\\(arch(?:itecture)?\\):"]},
+    {"label": "type/domain", "patterns": ["^\\s*(domain|spec)(\\(|:|\\s)", "^\\s*(?:feat|task|chore|refactor|research)\\((?:domain|data-model|specs?)\\):"]},
+    {"label": "type/refactor", "patterns": ["^\\s*refactor(\\(|:|\\s)"]},
+    {"label": "type/improvement", "patterns": ["^\\s*(improve|improvement|perf|polish)(\\(|:|\\s)"]},
     {"label": "type/feature", "patterns": ["^\\s*(feat|feature)(\\(|:|\\s)"]},
     {"label": "type/documentation", "patterns": ["^\\s*(docs?|documentation)(\\(|:|\\s)"]},
     {"label": "type/dependency", "patterns": ["^\\s*(build|deps?|dependency)(\\(|:|\\s)", "\\bdependabot\\b", "\\bbump\\b"]},
-    {"label": "type/task", "patterns": ["^\\s*(chore|task|refactor|ci)(\\(|:|\\s)"]}
+    {"label": "type/task", "patterns": ["^\\s*(chore|task|ci|research)(\\(|:|\\s)"]}
   ],
   "ignored_paths": [".agents/events/", ".agents/ledger.jsonl", ".agents/sessions/index.jsonl"],
   "path_rules": [
