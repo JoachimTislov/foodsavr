@@ -10,8 +10,8 @@ import '../services/ingestion_pipeline.dart';
 import '../services/product_service.dart';
 import '../services/receipt_ingestion_service.dart';
 
-/// One withheld receipt line in a [PendingReview]: the pipeline's evaluation,
-/// whether the user keeps it, and whether it goes to the suggested product.
+/// One withheld receipt line in a [PendingReview]: the pipeline's evaluation
+/// and whether the user keeps it.
 class PendingItem {
   PendingItem(this.evaluated, this.line);
 
@@ -28,16 +28,6 @@ class PendingItem {
   /// True when the line matched one of the user's products plausibly; false
   /// when no product came close enough to suggest.
   bool get hasSuggestion => evaluated.isPending && evaluated.match.hasMatch;
-
-  /// Whether a kept line adds its count to the suggested product; false
-  /// adds it as a product under the printed name. Defaults to
-  /// [hasSuggestion].
-  bool get useSuggestion => _useSuggestion;
-  late bool _useSuggestion = hasSuggestion;
-
-  /// Id of the product a kept line adds stock to; null adds it as printed.
-  String? get targetProductId =>
-      useSuggestion ? evaluated.match.product?.id : null;
 }
 
 /// Outcome of the last [PendingItemsController.save] of a review.
@@ -99,12 +89,11 @@ typedef ReceiptReviewResult = ({
 ///
 /// A receipt is ingested against the user's products, so only accepted lines
 /// are written; the rest form a [PendingReview]. Saving a review writes the
-/// kept lines once through [ReceiptIngestionService.ingestReceiptDetailed]: a
-/// line with an accepted suggestion adds stock to that product, the others
-/// are added as printed. The service records progress per line: a failed
-/// write leaves the unsaved lines in the review, a retry writes only those,
-/// and leaving the review keeps it here for later. A save that discards
-/// every line still records the receipt, so a rescan holds nothing again.
+/// kept lines once through [ReceiptIngestionService], which records progress
+/// per line: a failed write leaves the unsaved lines in the review, a retry
+/// writes only those, and leaving the review keeps it here for later. A
+/// save that discards every line still records the receipt, so a rescan
+/// holds nothing again.
 @lazySingleton
 class PendingItemsController extends ChangeNotifier {
   PendingItemsController(
@@ -193,18 +182,6 @@ class PendingItemsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Adds [item] to its suggested product when [use], or as printed. Lines
-  /// without a suggestion are always added as printed.
-  void setUseSuggestion(PendingReview review, PendingItem item, bool use) {
-    if (review.status == PendingSaveStatus.saving ||
-        !item.hasSuggestion ||
-        item.useSuggestion == use) {
-      return;
-    }
-    item._useSuggestion = use;
-    notifyListeners();
-  }
-
   /// Keeps or discards every line of [review].
   void setAll(PendingReview review, bool keep) {
     if (review.status == PendingSaveStatus.saving) return;
@@ -237,10 +214,6 @@ class PendingItemsController extends ChangeNotifier {
           ...review.excluded,
           for (final item in review.items)
             if (!item.keep) review.receipt.positions[item.line],
-        },
-        matches: {
-          for (final item in review.items)
-            if (item.keep) item.line: ?item.targetProductId,
         },
       );
       if (result.savedProducts.isNotEmpty) {

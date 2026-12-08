@@ -59,8 +59,6 @@ class PendingItemsView extends WatchingWidget {
                             review: review,
                             onKeep: (item, keep) =>
                                 controller.setKeep(review, item, keep),
-                            onUseSuggestion: (item, use) =>
-                                controller.setUseSuggestion(review, item, use),
                             onKeepAll: (keep) =>
                                 controller.setAll(review, keep),
                             onSave: () => _save(context, controller, review),

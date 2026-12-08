@@ -107,19 +107,8 @@ void main() {
       'user',
       collectionId: any(named: 'collectionId'),
       excluded: any(named: 'excluded'),
-      matches: any(named: 'matches'),
     ),
   ).thenAnswer((_) async => answer());
-
-  List<dynamic> captureSave() => verify(
-    () => ingestion.ingestReceiptDetailed(
-      any(),
-      'user',
-      collectionId: any(named: 'collectionId'),
-      excluded: captureAny(named: 'excluded'),
-      matches: captureAny(named: 'matches'),
-    ),
-  ).captured;
 
   Future<void> pump(WidgetTester tester) async {
     await pumpLocalized(tester, const PendingItemsView());
@@ -137,7 +126,6 @@ void main() {
     expect(find.text('BANANER'), findsOneWidget);
     expect(find.textContaining('No close match'), findsOneWidget);
     expect(find.textContaining('Quantity 1'), findsNWidgets(2));
-    expect(find.text('Add to Grovbrød'), findsOneWidget);
     expect(find.text('Add 2 items'), findsOneWidget);
   });
 
@@ -159,9 +147,17 @@ void main() {
     await tester.tap(find.text('Add 1 item'));
     await tester.pumpAndSettle();
 
-    final [excluded as Set<RecognizedPosition>, matches] = captureSave();
+    final excluded =
+        verify(
+              () => ingestion.ingestReceiptDetailed(
+                any(),
+                'user',
+                collectionId: any(named: 'collectionId'),
+                excluded: captureAny(named: 'excluded'),
+              ),
+            ).captured.single
+            as Set<RecognizedPosition>;
     expect(excluded.single.product.formattedValue, 'BANANER');
-    expect(matches, {0: 'bread'});
     expect(find.text('Added 1 item.'), findsOneWidget);
     expect(find.text('Nothing to review'), findsOneWidget);
     expect(controller.countFor('user'), 0);
@@ -184,29 +180,8 @@ void main() {
         'user',
         collectionId: any(named: 'collectionId'),
         excluded: any(named: 'excluded'),
-        matches: any(named: 'matches'),
       ),
     );
-  });
-
-  testWidgets('a declined suggestion adds the line as printed', (tester) async {
-    answerSave(
-      () => const ReceiptIngestionResult(savedProducts: [], failedItems: 0),
-    );
-    await pump(tester);
-
-    await tester.tap(find.text('Add to Grovbrød'));
-    await tester.pump();
-    expect(
-      controller.reviewsFor('user').single.items.first.useSuggestion,
-      isFalse,
-    );
-    await tester.tap(find.text('Add 2 items'));
-    await tester.pumpAndSettle();
-
-    final [excluded as Set<RecognizedPosition>, matches] = captureSave();
-    expect(excluded, isEmpty);
-    expect(matches, isEmpty);
   });
 
   testWidgets('clearing every line discards them', (tester) async {
