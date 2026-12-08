@@ -62,12 +62,18 @@ def classify(item: dict[str, Any], files: list[str], reviews: list[dict[str, Any
     text = f"{item.get('title', '')}\n{item.get('body', '')}"
     labels: set[str] = set()
     legacy_map = config.get("legacy_label_map", {})
+    configured_labels = {label["name"] for label in config.get("labels", [])}
     existing_labels = {label["name"] for label in item.get("labels", [])}
-    type_label = next((legacy_map[label] for label in existing_labels if label in legacy_map and legacy_map[label] and legacy_map[label].startswith("type/")), None)
-    type_rules = config.get("title_body_rules", [])
-    type_label = type_label or next((rule["label"] for rule in type_rules if matches(item.get("title", ""), rule["patterns"])), None)
-    type_label = type_label or ("type/task" if item.get("is_pull_request") else "type/task")
-    labels.add(type_label)
+    existing_types = {label for label in existing_labels & configured_labels if label.startswith("type/")}
+    if not item.get("is_pull_request") and existing_types:
+        # Preserve explicitly curated type/* labels on issues so edits do not overwrite triage.
+        labels.update(existing_types)
+    else:
+        type_label = next((legacy_map[label] for label in existing_labels if label in legacy_map and legacy_map[label] and legacy_map[label].startswith("type/")), None)
+        type_rules = config.get("title_body_rules", [])
+        type_label = type_label or next((rule["label"] for rule in type_rules if matches(item.get("title", ""), rule["patterns"])), None)
+        type_label = type_label or "type/task"
+        labels.add(type_label)
     # Agent event logs and the frozen legacy logs ride along with every PR; they say nothing about its area.
     files = [path for path in files if not path.startswith(tuple(config.get("ignored_paths", [])))]
     area_matches = {
@@ -86,10 +92,9 @@ def classify(item: dict[str, Any], files: list[str], reviews: list[dict[str, Any
     for rule in config.get("risk_rules", []):
         if any(matches(path, rule["patterns"]) for path in files):
             labels.add(rule["label"])
-    configured_labels = {label["name"] for label in config.get("labels", [])}
-    # Risk labels only ratchet up: a manually added risk/* label keeps a PR on
-    # the human-merge path even when no changed path matches a risk rule.
+    # Risk and priority labels are human-curated (risk only ratchets up).
     labels.update(label for label in existing_labels & configured_labels if label.startswith("risk/"))
+    labels.update(label for label in existing_labels & configured_labels if label.startswith("priority/"))
     if not item.get("is_pull_request"):
         labels.update(label for label in existing_labels & configured_labels if label.startswith("area/"))
     return labels

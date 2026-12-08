@@ -225,8 +225,9 @@ jobs:
             .context.files += $ARGS.positional | .references.issues = [$issue] |
             .steps[] |= (
               if $labels | index("risk/security") then .work_type = "security" | .tier = "deep"
+              elif ($labels | index("type/architecture")) or ($labels | index("type/domain")) then .work_type = "architecture" | .tier = "deep"
               elif $labels | index("type/documentation") then .work_type = "documentation"
-              elif $labels | index("type/dependency") then .work_type = "refactoring"
+              elif ($labels | index("type/refactor")) or ($labels | index("type/dependency")) then .work_type = "refactoring"
               else . end
             )
           ' .agents/workflows/implement-issue.json --args "${files[@]}" > .agents/state/workflows/implement-issue.json
