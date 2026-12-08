@@ -8,6 +8,18 @@
 - Offline-first Firestore (#348): persistence is on for every platform, with multi-tab sync on web (`lib/register_module.dart`). Product and collection writes return once acknowledged or after a short wait while queued offline; `SyncStatus` counts unacknowledged writes for the pending-sync banner. Open Food Facts lookups time out and report offline instead of not found; an offline scan saves a placeholder product and queues its lookup (`BarcodeLookupQueue`, local preferences), replayed by `OfflineSync` on start, resume, and every 30 s.
 - `foodsavr_core` defines the universal `LineItem` (`packages/foodsavr_core/lib/src/line_item.dart`) — the canonical normalized format for any food input.
 
+## Product lifecycle and purchase metadata (#325)
+
+All fields are optional, so documents written before them still load; an unset field is left out of the document. The shape is in [schemas/product.schema.json](schemas/product.schema.json).
+
+- **Timestamps.** `createdAt` and `updatedAt` are set by `ProductRepository` from the client clock, in UTC, stored as ISO 8601 strings like every other product time. A create stamps both; every edit, including stock changes, stamps `updatedAt` and never rewrites `createdAt`. Client time is chosen over a server timestamp because writes are offline-first: a queued write keeps the time it was made, the saved product carries its times at once, and the stored type matches the model. Server receive time belongs to the event inbox (`receivedAt`, ADR 0005).
+- **Source.** `source` is how the product was first added, stored as an `IngestionSource` name: the product form saves `freeText` (typed by the user), a barcode scan `barcode`; a form prefilled from a draft keeps the draft's source. An edit keeps it. A name this version does not know reads as unset.
+- **Price.** `price` is the unit price of the latest purchase, in major units of `currency` (24.9 is 24.90 NOK); a receipt line total is divided by its quantity. A price needs a `currency`.
+- **Currency.** `currency` is an ISO 4217 code: the one the source names, else the device locale's currency.
+- **Purchase.** `purchasedAt` and `store` (a name and, when the source names one, the chain's store id) describe the latest purchase.
+
+Part 1 sets the timestamps on every write and `source` on the form and barcode paths. Receipt and loyalty-import metadata (`source`, `purchasedAt`, `store`, `price`, `currency`) is part 2 of #325.
+
 ## Shapes (authoritative, per ADR 0004)
 
 Field-level truth lives in JSON Schemas validated against code by `scripts/ci/check_shape_sync.dart` in CI:

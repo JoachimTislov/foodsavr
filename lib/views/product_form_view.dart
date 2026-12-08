@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:foodsavr_core/foodsavr_core.dart' show ShelfLifeInferer;
+import 'package:foodsavr_core/foodsavr_core.dart'
+    show IngestionSource, ShelfLifeInferer;
 
 import '../controllers/preferences_controller.dart';
 import '../models/product_model.dart';
@@ -328,6 +329,11 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         imageUrl: _imageUrl,
         tags: _tags,
         mappedFromProductId: essential?.id ?? base.mappedFromProductId,
+        // A new product typed in here is a manual entry; a prefill (for
+        // example a barcode draft) keeps the source it came with.
+        source: _isEditing
+            ? base.source
+            : base.source ?? IngestionSource.freeText,
       );
 
       if (_isEditing) {
