@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
@@ -27,9 +28,14 @@ class ProductRepository implements IProductRepository {
     final docRef = product.id.isEmpty
         ? _firestore.collection(_collectionName).doc()
         : _firestore.collection(_collectionName).doc(product.id);
-    final savedProduct = product.id.isEmpty
-        ? product.copyWith(id: docRef.id)
-        : product;
+    // A create always writes a new document, so a creation time carried over
+    // from a copied draft is replaced.
+    final now = _now();
+    final savedProduct = product.copyWith(
+      id: product.id.isEmpty ? docRef.id : product.id,
+      createdAt: now,
+      updatedAt: now,
+    );
     // Offline, the write lands in the local cache and syncs on reconnect.
     await _syncStatus.queue(() => docRef.set(savedProduct.toJson()));
     return savedProduct;
@@ -47,13 +53,18 @@ class ProductRepository implements IProductRepository {
 
   @override
   Future<void> update(Product product) async {
+    // An edit never rewrites the creation time.
+    final fields = product.copyWith(updatedAt: _now()).toJson()
+      ..remove('createdAt');
     await _syncStatus.queue(
-      () => _firestore
-          .collection(_collectionName)
-          .doc(product.id)
-          .update(product.toJson()),
+      () =>
+          _firestore.collection(_collectionName).doc(product.id).update(fields),
     );
   }
+
+  /// Write times come from the client clock in UTC, so a write queued
+  /// offline keeps the time it was made (see specs/data-model.md).
+  static DateTime _now() => clock.now().toUtc();
 
   @override
   Future<void> updateStock(
@@ -62,12 +73,14 @@ class ProductRepository implements IProductRepository {
     List<InventoryCommand> commands, {
     void Function()? onRejected,
   }) async {
+    final updatedAt = _now().toIso8601String();
     await _syncStatus.queue(() {
       final batch = _firestore.batch();
       batch.update(_firestore.collection(_collectionName).doc(product.id), {
         'expiries': [for (final entry in product.expiries) entry.toJson()],
         'nonExpiringQuantity': product.nonExpiringQuantity,
         'shelfLifeHistory': product.shelfLifeHistory,
+        'updatedAt': updatedAt,
       });
       final inbox = _firestore
           .collection('owners')

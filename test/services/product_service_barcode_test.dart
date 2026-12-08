@@ -172,6 +172,8 @@ void main() {
       expect(created.product.name, 'Tine Helmelk');
       expect(created.estimatedExpiryDays, isNotNull);
       expect(created.product.expiries.single.estimated, isTrue);
+      expect(created.product.source, IngestionSource.barcode);
+      expect(repository.addedProduct?.source, IngestionSource.barcode);
       expect(pipeline.barcodes, contains('999001'));
       expect(pipeline.barcodes, contains('7038010000737'));
     });
@@ -242,6 +244,8 @@ void main() {
       expect(result.matchedExisting, isTrue);
       expect(repository.updatedProduct, isNotNull);
       expect(repository.updatedProduct?.nonExpiringQuantity, 3);
+      // An increment edits the product; how it was first added stays.
+      expect(repository.updatedProduct?.source, isNull);
       expect(repository.addedProduct, isNull);
     });
 
@@ -267,6 +271,8 @@ void main() {
       expect(result.matchedExisting, isFalse);
       expect(result.notFound, isTrue);
       expect(result.product.barcode, '0000000999001');
+      // The draft prefills the form, which saves it with this source.
+      expect(result.product.source, IngestionSource.barcode);
       expect(repository.addedProduct, isNull);
       expect(repository.updatedProduct, isNull);
     });

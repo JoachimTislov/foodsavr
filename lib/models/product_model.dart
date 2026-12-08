@@ -81,6 +81,33 @@ abstract class ExpiryEntry with _$ExpiryEntry {
   int get daysUntilExpiration => daysUntilExpirationAt();
 }
 
+/// Stores an [IngestionSource] by name. A name this version does not know
+/// reads as null instead of failing the whole document.
+class _IngestionSourceConverter
+    implements JsonConverter<IngestionSource?, String?> {
+  const _IngestionSourceConverter();
+
+  @override
+  IngestionSource? fromJson(String? json) =>
+      json == null ? null : IngestionSource.values.asNameMap()[json];
+
+  @override
+  String? toJson(IngestionSource? source) => source?.name;
+}
+
+/// Where a purchase was made: the store's name and, when the source names
+/// one, the chain's id for it.
+@freezed
+abstract class PurchaseStore with _$PurchaseStore {
+  const factory PurchaseStore({
+    required String name,
+    @JsonKey(includeIfNull: false) String? id,
+  }) = _PurchaseStore;
+
+  factory PurchaseStore.fromJson(Map<String, Object?> json) =>
+      _$PurchaseStoreFromJson(json);
+}
+
 @freezed
 abstract class Product with _$Product {
   const Product._();
@@ -110,6 +137,29 @@ abstract class Product with _$Product {
     String? mappedFromProductId,
     @Default([])
     List<String> tags, // Labels and tags from APIs like OpenFoodFacts
+    // Lifecycle and purchase metadata (#325). Every field is optional, so a
+    // document written before they existed still reads; specs/data-model.md
+    // defines their meaning.
+
+    /// Set by the repository when the document is created, in UTC.
+    @JsonKey(includeIfNull: false) DateTime? createdAt,
+
+    /// Set by the repository on every write, in UTC.
+    @JsonKey(includeIfNull: false) DateTime? updatedAt,
+
+    /// How the product was first added. A value this version does not know
+    /// reads as null.
+    @JsonKey(includeIfNull: false)
+    @_IngestionSourceConverter()
+    IngestionSource? source,
+    @JsonKey(includeIfNull: false) DateTime? purchasedAt,
+
+    /// Unit price of the latest purchase, in major units of [currency].
+    @JsonKey(includeIfNull: false) double? price,
+
+    /// ISO 4217 code of [price].
+    @JsonKey(includeIfNull: false) String? currency,
+    @JsonKey(includeIfNull: false) PurchaseStore? store,
   }) = _Product;
 
   factory Product.fromJson(Map<String, Object?> json) =>

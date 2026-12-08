@@ -1,7 +1,8 @@
 import 'dart:math';
 
 import 'package:clock/clock.dart';
-import 'package:foodsavr_core/foodsavr_core.dart' show ObservedShelfLife;
+import 'package:foodsavr_core/foodsavr_core.dart'
+    show IngestionSource, ObservedShelfLife;
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:foodsavr/interfaces/i_validator.dart';
@@ -275,6 +276,7 @@ class ProductService {
           barcode: normalizedBarcode,
           imageUrl: data.imageUrl,
           tags: data.tags,
+          source: IngestionSource.barcode,
           expiries: estimatedExpiry != null
               ? [
                   ExpiryEntry(
@@ -308,6 +310,7 @@ class ProductService {
           userId: userId,
           nonExpiringQuantity: confirmedExpiry == null ? 1 : 0,
           barcode: normalizedBarcode,
+          source: IngestionSource.barcode,
           expiries: [
             if (confirmedExpiry != null)
               ExpiryEntry(
@@ -345,6 +348,7 @@ class ProductService {
             userId: userId,
             nonExpiringQuantity: confirmedExpiry == null ? 1 : 0,
             barcode: normalizedBarcode,
+            source: IngestionSource.barcode,
             expiries: [
               if (confirmedExpiry != null)
                 ExpiryEntry(
