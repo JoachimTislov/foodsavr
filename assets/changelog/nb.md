@@ -1,3 +1,7 @@
+## 2026-12-08
+
+- Knappene Ny Handleliste og Nytt lager på oversikten og legg til-knappen på handleliste- og lagersidene viser nå at de jobber mens noe opprettes.
+
 ## 2026-12-07
 
 - Skannede kvitteringer legger til antallet som står først på en linje, for eksempel 2 STK eller 2x, når kvitteringen ikke viser et eget antall; et produktnavn som starter med et tall, som 7 UP, leses ikke lenger som et antall.
