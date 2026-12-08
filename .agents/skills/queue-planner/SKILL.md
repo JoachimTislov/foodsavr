@@ -41,7 +41,13 @@ Record each rejected issue with its one-line reason; the queue issue lists them 
 
 ## 4. Footprint each candidate
 
-From the issue's evidence (it cites files and lines) and a quick read of the code, list the files and regions (symbol or line range) the work will change, including tests, translations, DI, schemas, specs, and dependencies. Mark every file that appears in the registry or in another candidate's footprint. Done when each candidate has a footprint concrete enough to name its owner region in every shared file.
+From the issue's evidence (it cites files and lines) and a quick read of the code, list the files and regions (symbol or line range) the work will change, including tests, translations, DI, schemas, specs, and dependencies. Mark every file that appears in the registry or in another candidate's footprint.
+
+- Verify every path with `git ls-files` (or mark it new). Generated and gitignored files are never footprint paths.
+- A lane that changes a rule also owns the ADRs and specs that state the rule; find them with `git grep` on the rule's terms.
+- When a lane makes a shared module load a data file, its footprint includes the test fixtures that copy that module (`git grep` the module name under test directories).
+
+Done when each candidate has a footprint concrete enough to name its owner region in every shared file.
 
 ## 5. Resolve conflicts
 

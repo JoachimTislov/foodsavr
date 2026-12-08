@@ -2,7 +2,7 @@
 
 Files that several lanes tend to touch, and how a batch splits them. Updated by step 8 of the queue planner after each batch; the last update names its source batch.
 
-Last updated: batch 1 observations (2026-11-22), recorded while planning batch 2; agent logs are no longer hot (#397).
+Last updated: batch 9 retro (#733), recorded while planning batch 10 (2026-12-08).
 
 To refresh the candidate list, count recent touches on `develop`:
 
@@ -17,7 +17,8 @@ The count finds files; the conventions below are what the history does not show.
 | Seam | Convention |
 |---|---|
 | `assets/translations/en.json`, `nb.json` | Each lane owns one namespace slot: a new top-level namespace or a new sub-object inside an existing one, inserted at a named **anchor** (directly after a named block). Anchors sit at least 7 lines from every other lane's anchor and every locked hunk, so rebases never touch adjacent lines. Same anchor in every locale; `make check` runs the locale check. |
-| `lib/register_module.dart`, `lib/main.dart` (DI and startup) | One owning lane per batch. Other lanes construct their objects where they are used, or wait. |
+| `lib/register_module.dart`, `lib/main.dart` (DI and startup) | One owning lane per batch. Other lanes construct their objects where they are used, or wait. The generated DI file is `lib/injection.config.dart`; it is gitignored, so it is never a footprint path. |
+| `assets/changelog/en.md`, `nb.md` | Each user-visible lane appends one bullet at the end of the topmost date section, in both files. A rebase conflict keeps both bullets. |
 | `specs/status.md`, `data-model.md`, `schemas/*.json`, `contracts/*` | One owning lane per file per batch. A shape change ships in the PR that changes the code (ADR 0004), so two lanes that change one schema are serialized, never parallel. |
 | `pubspec.yaml`, `pubspec.lock` | One lane per batch adds or bumps dependencies. |
 | `test/support/`, `test/helpers/` (shared fakes) | The lane that creates a fake owns it for the batch. Other lanes keep fakes local to their test file and move to the shared one after it merges. |
