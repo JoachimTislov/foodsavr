@@ -111,6 +111,16 @@ Full hands-free PR integration tracks these open items (#303):
 - **Autonomous remediation dispatch**: dispatching a write-scoped agent repair workflow when `merge_gate.py` reports a ready PR blocked by merge conflicts, failing checks, or unresolved review threads.
 - **Default-branch trailer enforcement (#277)** and **central GCS transcript archiving (#278)**.
 
+### 3.6 Agent telemetry
+
+Telemetry records how agent work ran: time per operation, tokens, cost and usage-limit events. It holds redacted metadata only, never prompts, file contents or secrets.
+
+- **Contracts** (ADR 0004): [record.schema.json](../.agents/telemetry/record.schema.json) defines one record per harness session, T3 Code thread or workflow run. [storage.schema.json](../.agents/telemetry/storage.schema.json) defines the sink in [storage.json](../.agents/telemetry/storage.json). Workflow results ([result.schema.json](../.agents/workflows/result.schema.json)) reuse the record's `operations` and `quota_events` shapes.
+- **Collect**: `agentctl telemetry collect [--since 7d] [--source …]` reads the local harness stores and `agentctl` run results read-only. Every record passes schema validation and the secret scan before it is spooled to `.agents/state/telemetry/`. `--upload` sends new or changed records to the backend.
+- **Store**: objects are one-record JSONL day partitions under `telemetry/v1/`. The default `branch` backend writes them to `origin/agent-review-history`, next to the review outcome history (§3.2). That history records how each PR was reviewed; telemetry records what the work cost. The `gcs` backend writes the same layout to the instance bucket (`.agents/instance.local.json`, `AGENT_TELEMETRY_BUCKET`), which keeps growing volume out of Git and suits a BigQuery external table. `local` writes to a directory.
+- **Sync and project**: `agentctl telemetry sync [--since 30d]` pulls partitions into the spool. Both it and `agentctl knowledge rebuild` project the spool into the `telemetry_*` tables of the knowledge database ([schema.sql](../.agents/knowledge/schema.sql)) without network access.
+- **Analyze**: `agentctl stats` reads those tables offline. It reports what changed and why, the compute and per-operation time split with token totals, and the 5h and weekly usage-limit impact. It takes `--since`, `--pr`, `--issue`, `--batch`, `--provider`, `--group-by` and `--format table|md|json`. A run counts once however many references it has, a child thread's time is not counted again in its parent, and a quota event seen by two sources counts once. With no matching data it exits 0 with a hint. `agentctl status` adds one last-24h line (`telemetry_24h` in JSON) when telemetry exists.
+
 ## Nightly agent-system audit
 
 The `audit` operation of the [Agent Ops workflow](../../.github/workflows/agent-ops.yml) runs at midnight Europe/Oslo, following local daylight saving time. You can also dispatch it manually.

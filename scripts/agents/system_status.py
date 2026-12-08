@@ -766,7 +766,7 @@ def observe_agent_system(
                     "observability", "fault-intake", "0/1", "NotReady", "MissingWIFVars",
                     f"Missing repo variable(s): {', '.join(missing_wif)} ({obs['telemetryPollVar']}={poll_enabled or 'unset'})",
                     condition_type="FaultIntakeReady", owner="owner",
-                    remediation="Run `ENV=production scripts/infra/apply.sh` to restore GCP WIF variables.",
+                    remediation="Run `make infra-gcp-apply ENV=test` to restore the test environment's GCP WIF variables.",
                 ))
             elif poll_enabled != "true":
                 components.append(_component(
@@ -1003,6 +1003,8 @@ def render_summary(report: dict[str, Any], *, namespace: str | None = None) -> s
                 if quota.get("error"):
                     detail += f". {' '.join(quota['error'].split())}"
             lines.append(f"  {name} — {detail}")
+    if telemetry := status.get("telemetry_24h"):
+        lines.append(render_telemetry(telemetry))
     activity = status.get("activity", [])
     lines.append("Recent activity" if activity else "No recent agent activity.")
     for entry in activity:
@@ -1010,6 +1012,17 @@ def render_summary(report: dict[str, Any], *, namespace: str | None = None) -> s
         task = " ".join(entry["task"].split())
         lines.append(f"  {task} — {entry['state']}" + (f". {detail}" if detail else ""))
     return "\n".join(lines)
+
+
+def render_telemetry(summary: dict[str, Any]) -> str:
+    """One line from the last 24h of local telemetry (`agentctl stats` has the full report)."""
+    parts = [f"{summary['runs']} runs", f"{summary['exhausted_5h']} 5h-limit hits",
+             f"{summary['exhausted_weekly']} weekly-limit hits"]
+    if summary.get("quota_wait_ms"):
+        parts.append(f"{summary['quota_wait_ms'] / 1000:g}s quota wait")
+    if top := summary.get("top_operation"):
+        parts.append(f"most time in {top['operation']} ({top['share'] * 100:.0f}%)")
+    return "Telemetry (24h): " + ", ".join(parts) + "."
 
 
 def render_table(report: dict[str, Any], *, wide: bool = False, namespace: str | None = None) -> str:

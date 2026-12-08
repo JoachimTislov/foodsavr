@@ -342,6 +342,9 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertIn("Detect changed areas", by_name["governance"]["message"])
         self.assertEqual(by_name["web-monitor"]["reason"], "LiveProbeFailed,AutoHealDisabled")
         self.assertEqual(by_name["fault-intake"]["reason"], "MissingWIFVars")
+        # Fault intake reads the _TEST WIF variables, restored by the test environment's make step (#741).
+        self.assertEqual(by_name["fault-intake"]["remediation"],
+                         "Run `make infra-gcp-apply ENV=test` to restore the test environment's GCP WIF variables.")
         self.assertEqual(by_name["promote-channels"]["reason"], "MissingReleaseBranch")
         self.assertIn("Missing branch(es) on origin: weekly, stable (", by_name["promote-channels"]["message"])
         self.assertEqual(by_name["workflows"]["reason"], "OrphanedActiveWorkflows")
@@ -539,6 +542,19 @@ class TestObserveAgentSystem(unittest.TestCase):
         report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh)
         component = next(c for c in report["status"]["components"] if c["name"] == "branch-ci")
         self.assertEqual((component["status"], component["reason"]), ("Unknown", "GitHubAPIError"))
+
+    def test_summary_adds_one_telemetry_line_only_when_present(self) -> None:
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), offline=True)
+        self.assertNotIn("Telemetry", ss.render_summary(report))
+        report["status"]["telemetry_24h"] = {
+            "runs": 12, "exhausted_5h": 2, "exhausted_weekly": 0, "quota_wait_ms": 125000,
+            "top_operation": {"operation": "ci_validation", "duration_ms": 600000, "share": 0.4123},
+        }
+        lines = [line for line in ss.render_summary(report).splitlines() if "Telemetry" in line]
+        self.assertEqual(lines, ["Telemetry (24h): 12 runs, 2 5h-limit hits, 0 weekly-limit hits, "
+                                 "125s quota wait, most time in ci_validation (41%)."])
+        report["status"]["telemetry_24h"].update(top_operation=None, quota_wait_ms=0)
+        self.assertIn("Telemetry (24h): 12 runs, 2 5h-limit hits, 0 weekly-limit hits.", ss.render_summary(report))
 
     def test_cli_offline_status_json_and_strict(self) -> None:
         proc = subprocess.run(

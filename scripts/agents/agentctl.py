@@ -310,6 +310,15 @@ def telemetry_storage() -> Any:
     return storage
 
 
+STATS_GROUPS = ("pr", "issue", "operation", "provider", "model", "work_type")
+STATS_FORMATS = ("table", "md", "json")
+
+
+def telemetry_stats() -> Any:
+    import telemetry.stats as stats  # imported lazily: the package imports this module
+    return stats
+
+
 def telemetry_config() -> dict[str, Any]:
     local = instance_local.load(ROOT).get("telemetry")
     return telemetry_storage().load_config(ROOT, environ=os.environ, local=local if isinstance(local, dict) else None,
@@ -354,6 +363,17 @@ def telemetry_sync(args: argparse.Namespace) -> int:
             result["projection"] = project_telemetry(connection, cache)
         connection.close()
     emit_telemetry(result, args.json)
+    return 0
+
+
+def stats_command(args: argparse.Namespace) -> int:
+    """Summarize the local telemetry projection; reads SQLite only, never the network (#451)."""
+    stats = telemetry_stats()
+    ref = datetime.now(timezone.utc)
+    result = stats.report(Path(args.database).expanduser(), since=telemetry_storage().parse_since(args.since, ref),
+                          pr=args.pr, issue=args.issue, batch=args.batch, provider=args.provider,
+                          group_by=args.group_by, now=ref)
+    print(stats.render(result, args.format))
     return 0
 
 
@@ -2259,6 +2279,8 @@ def status_command(args: argparse.Namespace) -> int:
         report["status"]["quotas"] = {name: snap.to_dict(ref) for name, snap in quota.items()}
         report["status"]["provider_order"] = recommended
     report["status"]["activity"] = agent_activity(Path(args.database).expanduser().parent / "runs", ref)
+    if telemetry := telemetry_stats().summary(Path(args.database).expanduser(), now=ref):
+        report["status"]["telemetry_24h"] = telemetry
     if args.output == "json":
         payload = report
         if ns:
@@ -4812,6 +4834,15 @@ def build_parser() -> argparse.ArgumentParser:
     sync_parser.add_argument("--since", default="30d", help="24h, 7d, 2w, an ISO date, or all (default: 30d)")
     sync_parser.add_argument("--dry-run", action="store_true", help="resolve the backend only; no download, no database change")
     sync_parser.add_argument("--json", action="store_true")
+    stats_parser = commands.add_parser("stats", help="summarize local agent telemetry: changes, compute, operations, usage limits (#451)")
+    stats_parser.add_argument("--since", default="7d", help="24h, 7d, 30d, an ISO date, or all (default: 7d)")
+    stats_parser.add_argument("--pr", help="only runs that reference this PR number")
+    stats_parser.add_argument("--issue", help="only runs that reference this issue number")
+    stats_parser.add_argument("--batch", help="only runs in this queue batch")
+    stats_parser.add_argument("--provider", help="only runs on this provider")
+    stats_parser.add_argument("--group-by", choices=STATS_GROUPS, default="pr")
+    stats_parser.add_argument("--format", choices=STATS_FORMATS, default="table")
+    stats_parser.add_argument("--database", default=argparse.SUPPRESS, help="knowledge database (default: the global --database)")
     skills = commands.add_parser("skills", help="validate, list, and project the canonical skill catalog")
     skill_commands = skills.add_subparsers(dest="skills_command", required=True)
     skill_list = skill_commands.add_parser("list")
@@ -4885,6 +4916,8 @@ def main(argv: list[str] | None = None) -> int:
         return session_commits(args)
     if args.command == "skills":
         return skills_command(args)
+    if args.command == "stats":
+        return stats_command(args)
     if args.command == "telemetry" and args.telemetry_command == "collect":
         return telemetry_collect(args)
     if args.command == "telemetry" and args.telemetry_command == "sync":
