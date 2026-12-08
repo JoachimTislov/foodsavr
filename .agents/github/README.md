@@ -8,10 +8,10 @@ events.
 The synchronizer manages only purpose-driven namespaced labels (`type/`,
 `area/`, and `risk/`). GitHub remains the source of truth for CI state and
 open/closed, draft/ready, and review state, so those states are deliberately
-not duplicated as labels (`status/` names stay managed only so the retired
-`status/ci-*` labels are removed from issues and PRs by the sync). It removes
-stale managed and explicitly retired legacy labels but preserves other human
-triage labels. It is safe to preview the result without mutation:
+not duplicated as labels. It removes stale managed and explicitly retired
+legacy labels (the retired `status/ci-*` labels are in `legacy_label_map`
+mapped to `null`) but preserves other human triage labels. It is safe to
+preview the result without mutation:
 
 ```sh
 python3 scripts/github/sync_labels.py --repo OWNER/REPO --number 123
