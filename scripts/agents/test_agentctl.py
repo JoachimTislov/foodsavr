@@ -16,7 +16,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -131,6 +131,93 @@ class AgentctlTest(unittest.TestCase):
             self.assertEqual((reports[0]["dry_run"], reports[0]["records"], reports[0]["spooled"]), (True, 1, 0))
             self.assertEqual(reports[1]["uploaded"], 1)
             self.assertEqual((reports[2]["partitions"], reports[2]["projection"]["runs"]), (["dt=2026-12-03"], 1))
+
+    def project_telemetry(self, module, database: Path, *records: dict) -> None:
+        connection = module.connect(database)
+        with connection:
+            module.telemetry_storage().project(connection, records)
+        connection.close()
+
+    def recent_record(self, **fields) -> dict:
+        moment = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+        return {**self.telemetry_record(), "recorded_at": moment, "started_at": moment, **fields}
+
+    def test_stats_reads_the_projection_offline_with_filters_and_formats(self) -> None:
+        module = load_agentctl_module()
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "knowledge.sqlite3"
+            self.project_telemetry(module, database, self.recent_record(), self.recent_record(
+                record_id="codex:two", session_id="codex:two", provider="anthropic", references={"prs": ["#451"]}))
+            before = database.read_bytes()
+            reports = {}
+            for fmt in ("json", "md", "table"):
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(module.main(["stats", "--database", str(database), "--format", fmt,
+                                                  "--provider", "openai", "--group-by", "provider"]), 0)
+                reports[fmt] = output.getvalue()
+            self.assertEqual(database.read_bytes(), before)
+        payload = json.loads(reports["json"])
+        self.assertEqual((payload["overview"]["runs"], payload["filters"]["group_by"]), (1, "provider"))
+        self.assertEqual(payload["compute"]["operations"][0]["failure_rate"], 1.0)
+        self.assertEqual([group["key"] for group in payload["groups"]], ["openai"])
+        self.assertIn("## Compute & operations", reports["md"])
+        self.assertIn("local_verify", reports["table"])
+
+    def test_stats_pr_issue_batch_and_since_flags_filter_runs(self) -> None:
+        module = load_agentctl_module()
+        old = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "knowledge.sqlite3"
+            self.project_telemetry(module, database, *(
+                self.recent_record(record_id=f"codex:{name}", session_id=f"codex:{name}", references=refs, **extra)
+                for name, refs, extra in (
+                    ("pr", {"prs": ["owner/repo#451"]}, {}),
+                    ("issue", {"issues": ["#742"], "queue_batch": "746"}, {}),
+                    ("old", {"prs": ["#451"]}, {"recorded_at": old, "started_at": old}))))
+
+            def runs(*flags: str) -> int:
+                payload = json.loads(self.run_cli("stats", "--format", "json", *flags, database=database).stdout)
+                return 0 if payload["empty"] else payload["overview"]["runs"]
+
+            counts = [runs(), runs("--since", "all"), runs("--since", "all", "--pr", "#451"), runs("--pr", "451"),
+                      runs("--issue", "742"), runs("--batch", "#746"), runs("--issue", "742", "--pr", "451")]
+            invalid = self.run_cli("stats", "--since", "soon", database=database, check=False)
+        self.assertEqual(counts, [2, 3, 2, 1, 1, 1, 0])
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIn("invalid --since 'soon'", invalid.stderr)
+
+    def test_stats_empty_database_exits_zero_with_hint(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "missing.sqlite3"
+            table = self.run_cli("stats", database=database)
+            payload = json.loads(self.run_cli("stats", "--format", "json", database=database).stdout)
+            self.assertFalse(database.exists())
+        self.assertIn("agentctl telemetry collect", table.stdout)
+        self.assertEqual((payload["empty"], payload["filters"]["since"] is not None), (True, True))
+        self.assertIn("agentctl telemetry sync", payload["hint"])
+
+    def status_payload(self, module, database: Path) -> dict:
+        report = {"metadata": {"name": "test"}, "status": {"offline": True, "components": [], "conditions": []}}
+        output = io.StringIO()
+        with patch.object(module.ss, "validate_system_manifest", return_value=[]), \
+                patch.object(module, "_local_system_snapshot", return_value=None), \
+                patch.object(module.ss, "observe_agent_system", return_value=report), \
+                contextlib.redirect_stdout(output):
+            module.main(["--database", str(database), "status", "--offline", "-o", "json"])
+        return json.loads(output.getvalue())["status"]
+
+    def test_status_includes_last_24h_telemetry_only_when_present(self) -> None:
+        module = load_agentctl_module()
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "knowledge.sqlite3"
+            self.assertNotIn("telemetry_24h", self.status_payload(module, database))
+            self.project_telemetry(module, database, self.telemetry_record())  # older than 24h
+            self.assertNotIn("telemetry_24h", self.status_payload(module, database))
+            self.project_telemetry(module, database, self.recent_record())
+            summary = self.status_payload(module, database)["telemetry_24h"]
+        self.assertEqual((summary["runs"], summary["exhausted_5h"]), (1, 0))
+        self.assertEqual(summary["top_operation"]["operation"], "local_verify")
 
     def test_knowledge_rebuild_indexes_workflow_runs_and_events(self) -> None:
         module = load_agentctl_module()

@@ -3,7 +3,8 @@
   "title": "Agent workflow result",
   "$defs": {
     "failure_kind": {"type": "string"},
-    "resets_at": {"type": "string", "format": "date-time"}
+    "resets_at": {"type": "string", "format": "date-time"},
+    "duration_ms": {"type": "number", "minimum": 0, "description": "Monotonic elapsed milliseconds."}
   },
   "type": "object",
   "required": ["workflow_id", "run_id", "status", "started_at", "steps", "session_ids", "artifacts", "events", "usage"],
@@ -22,6 +23,10 @@
     "reason": {"type": "string"},
     "failure_kind": {"$ref": "#/$defs/failure_kind"},
     "resets_at": {"$ref": "#/$defs/resets_at"},
+    "wall_clock_ms": {"$ref": "#/$defs/duration_ms", "description": "Run start to the latest write, in monotonic milliseconds."},
+    "active_compute_ms": {"$ref": "#/$defs/duration_ms", "description": "Sum of the timed operations' durations."},
+    "operations": {"$ref": "../telemetry/record.schema.json#/properties/operations", "description": "Per-operation time, count and failures; the telemetry record contract."},
+    "quota_events": {"$ref": "../telemetry/record.schema.json#/properties/quota_events", "description": "Quota events; the telemetry record contract."},
     "steps": {
       "type": "array",
       "items": {
@@ -32,14 +37,25 @@
           "status": {"enum": ["planned", "running", "succeeded", "failed", "cancelled", "unavailable", "awaiting_acceptance"]},
           "failure_kind": {"$ref": "#/$defs/failure_kind"},
           "resets_at": {"$ref": "#/$defs/resets_at"},
-          "acceptance_results": {"type": "array", "items": {"type": "object"}},
+          "duration_ms": {"$ref": "#/$defs/duration_ms", "description": "Step start to its last attempt."},
+          "acceptance_results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "duration_ms": {"$ref": "#/$defs/duration_ms", "description": "One acceptance command."}
+              }
+            }
+          },
           "attempts": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "failure_kind": {"$ref": "#/$defs/failure_kind"},
-                "resets_at": {"$ref": "#/$defs/resets_at"}
+                "resets_at": {"$ref": "#/$defs/resets_at"},
+                "duration_ms": {"$ref": "#/$defs/duration_ms", "description": "Provider invocation (model inference)."},
+                "acceptance_duration_ms": {"$ref": "#/$defs/duration_ms", "description": "All acceptance commands of the attempt."}
               }
             }
           },
