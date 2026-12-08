@@ -227,6 +227,7 @@ class BackendTests(unittest.TestCase):
             'infra/terraform/gcp',
             'infra/terraform/github',
             '.agents/github',
+            '.github',
             'packages/foodsavr_deploy',
             'deploy',
             'bin',
@@ -243,6 +244,7 @@ class BackendTests(unittest.TestCase):
             for tf_file in (REPO / 'infra/terraform' / stack).glob('*.tf'):
                 shutil.copy2(tf_file, self.root / 'infra/terraform' / stack / tf_file.name)
         shutil.copy2(REPO / '.agents/github/labels.json', self.root / '.agents/github/labels.json')
+        shutil.copy2(REPO / '.github/check-classes.json', self.root / '.github/check-classes.json')
         (self.root / 'deploy/instance.yaml').touch()
         tool = self.root / 'bin/tool'
         tool.write_text(FAKE_TOOL)
