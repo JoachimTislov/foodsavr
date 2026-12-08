@@ -41,7 +41,31 @@
             "integration_id": 15368
           },
           {
+            "context": "Check release scripts",
+            "integration_id": 15368
+          },
+          {
             "context": "Check & Test",
+            "integration_id": 15368
+          },
+          {
+            "context": "Agent system validation",
+            "integration_id": 15368
+          },
+          {
+            "context": "Build documentation",
+            "integration_id": 15368
+          },
+          {
+            "context": "Validate manifests and test levels CLI",
+            "integration_id": 15368
+          },
+          {
+            "context": "Detect changed areas",
+            "integration_id": 15368
+          },
+          {
+            "context": "Validation status (result)",
             "integration_id": 15368
           },
           {
