@@ -8,6 +8,7 @@ import '../constants/public_routes.dart';
 import '../interfaces/i_auth_service.dart';
 import '../services/feature_module_resolver.dart';
 import '../services/web_access.dart';
+import '../utils/startup_loader.dart';
 import '../views/delete_account_view.dart';
 import '../views/not_found_view.dart';
 import '../views/web_access_view.dart';
@@ -20,12 +21,14 @@ import 'routes.dart';
 
 /// Builds the app router. Routing is re-evaluated when the auth state,
 /// [webAccess] or [featureModules] change, so a module switched off while
-/// its route is open redirects away.
+/// its route is open redirects away. Each settled route is reported to
+/// [startupLoader].
 GoRouter createAppRouter(
   IAuthService authService,
   UserController authController, {
   WebAccess? webAccess,
   FeatureModuleResolver? featureModules,
+  StartupLoaderGate? startupLoader,
   Uri? initialUri,
 }) {
   GoRouter.optionURLReflectsImperativeAPIs = true;
@@ -88,6 +91,12 @@ GoRouter createAppRouter(
     ],
   );
 
+  if (startupLoader != null) {
+    final delegate = router.routerDelegate;
+    delegate.addListener(
+      () => startupLoader.routeSettled(delegate.currentConfiguration.uri.path),
+    );
+  }
   bindModalUnderlay(router, authController, authService);
   if (featureModules != null) bindFeatureModuleRoutes(router, featureModules);
 

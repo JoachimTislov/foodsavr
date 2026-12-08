@@ -86,9 +86,49 @@ test.describe('LettMat branding, themed first-paint loader, and Firefox PWA', ()
     await expect(page.locator('flutter-view, flt-glass-pane').first()).toBeVisible({
       timeout: 30_000,
     });
+    // Signed out, the landing page counts as fully loaded (#659).
     await expect(page.locator('#lettmat-startup-loader')).toHaveCount(0, {
-      timeout: 5_000,
+      timeout: 15_000,
     });
+  });
+
+  test('keeps the loader past the first frame until the app signals ready', async ({
+    page,
+  }) => {
+    await page.route('**/flutter_bootstrap.js', (route) => route.abort());
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const loader = page.locator('#lettmat-startup-loader');
+
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('flutter-first-frame')),
+    );
+    await page.waitForTimeout(500);
+    await expect(loader).toHaveCount(1);
+    await expect(loader).not.toHaveClass(/lm-loader-hidden/);
+
+    await page.evaluate(() =>
+      (
+        window as unknown as { lettmatDismissStartupLoader: () => void }
+      ).lettmatDismissStartupLoader(),
+    );
+    await expect(loader).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  test('never keeps the loader up indefinitely', async ({ page }) => {
+    await page.clock.install();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/flutter_bootstrap.js', (route) => route.abort());
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const loader = page.locator('#lettmat-startup-loader');
+
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('flutter-first-frame')),
+    );
+    await page.clock.fastForward(14_000);
+    await expect(loader).toHaveCount(1);
+
+    await page.clock.fastForward(2_000);
+    await expect(loader).toHaveCount(0);
   });
 
   test('paints light first-paint loader when persisted app_theme_mode is light even if OS prefers dark', async ({

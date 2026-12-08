@@ -514,18 +514,16 @@
   </div>
   <script>
     (function () {
+      // The app dismisses the loader once it has fully loaded (#659). These
+      // bounds only cover a start that never signals: a failed bootstrap, or
+      // an app that rendered but never reported ready.
+      const MAX_WAIT_MS = 45000;
+      const MAX_WAIT_AFTER_FIRST_FRAME_MS = 15000;
       let dismissed = false;
-      let observer = null;
 
       function dismissStartupLoader() {
         if (dismissed) return;
         dismissed = true;
-        if (observer) {
-          try {
-            observer.disconnect();
-          } catch (_) {}
-          observer = null;
-        }
         const loader = document.getElementById('lettmat-startup-loader');
         if (!loader) return;
         loader.classList.add('lm-loader-hidden');
@@ -544,20 +542,17 @@
       }
 
       window.lettmatDismissStartupLoader = dismissStartupLoader;
-      window.addEventListener('flutter-first-frame', dismissStartupLoader, {
-        once: true,
-      });
-
-      if (typeof MutationObserver === 'function' && document.body) {
-        observer = new MutationObserver(function () {
-          if (document.querySelector('flutter-view, flt-glass-pane')) {
-            window.requestAnimationFrame(function () {
-              dismissStartupLoader();
-            });
-          }
-        });
-        observer.observe(document.body, { childList: true, subtree: true });
-      }
+      window.setTimeout(dismissStartupLoader, MAX_WAIT_MS);
+      window.addEventListener(
+        'flutter-first-frame',
+        function () {
+          window.setTimeout(
+            dismissStartupLoader,
+            MAX_WAIT_AFTER_FIRST_FRAME_MS,
+          );
+        },
+        { once: true },
+      );
     })();
   </script>
   <script src="receipt_ocr.js"></script>

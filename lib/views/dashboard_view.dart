@@ -25,6 +25,7 @@ import '../widgets/dashboard/expiring_soon_section.dart';
 import '../utils/dashboard_actions.dart';
 import '../utils/collection_create_flow.dart';
 import '../utils/product_add_helper.dart';
+import '../utils/startup_loader.dart';
 import '../utils/user_error.dart';
 import '../services/product_service.dart';
 import '../widgets/product/stock_actions.dart';
@@ -37,7 +38,16 @@ import '../services/data_export_service.dart';
 class DashboardView extends WatchingWidget {
   const DashboardView({super.key});
 
-  Future<void> _refreshDashboard() => getIt<DashboardController>().refresh();
+  Future<void> _refreshDashboard() async {
+    try {
+      await getIt<DashboardController>().refresh();
+    } finally {
+      // Content, empty state or error renders next: the app has loaded (#659).
+      if (getIt.isRegistered<StartupLoaderGate>()) {
+        getIt<StartupLoaderGate>().ready();
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

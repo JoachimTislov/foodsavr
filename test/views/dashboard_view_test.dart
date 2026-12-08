@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
+import 'package:foodsavr/utils/startup_loader.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
@@ -165,6 +168,47 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('keeps the startup loader until the first data renders', (
+    tester,
+  ) async {
+    var dismissals = 0;
+    getIt.registerSingleton<StartupLoaderGate>(
+      StartupLoaderGate.withDismiss(() => dismissals++),
+    );
+    final loading = Completer<List<Product>>();
+    when(() => products.getProducts('user')).thenAnswer((_) => loading.future);
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        saveLocale: false,
+        path: 'assets/translations',
+        assetLoader: translations['en']!,
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            home: const Scaffold(body: DashboardView()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(dismissals, 0);
+
+    loading.complete(const []);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(dismissals, 1);
+  });
 
   testWidgets('upcoming card shows expired status once its entries expire', (
     tester,

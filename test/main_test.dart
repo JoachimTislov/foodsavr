@@ -10,6 +10,7 @@ import 'package:foodsavr/routes/go_router.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/controllers/user_controller.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/utils/startup_loader.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
@@ -240,6 +241,43 @@ void main() {
         expect(materialApp.routerConfig, isNotNull);
         expect(materialApp.routerConfig, router);
       });
+    });
+
+    Future<int> pumpApp(WidgetTester tester, {required bool authReady}) async {
+      var dismissals = 0;
+      when(() => mockUserController.isInitialized).thenReturn(authReady);
+      final app = createAppRouter(
+        mockAuthService,
+        mockUserController,
+        startupLoader: StartupLoaderGate.withDismiss(() => dismissals++),
+      );
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          EasyLocalization(
+            supportedLocales: const [Locale('en'), Locale('nb')],
+            path: 'assets/translations',
+            fallbackLocale: const Locale('en'),
+            child: MyApp(router: app),
+          ),
+        );
+        // Lets the translations load; the splash spinner never settles.
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+      await tester.pump();
+      return dismissals;
+    }
+
+    testWidgets('keeps the startup loader while auth is initializing', (
+      tester,
+    ) async {
+      expect(await pumpApp(tester, authReady: false), 0);
+    });
+
+    testWidgets('dismisses the startup loader once the landing renders', (
+      tester,
+    ) async {
+      expect(await pumpApp(tester, authReady: true), 1);
     });
 
     testWidgets('MyApp accepts router config parameter', (tester) async {

@@ -2,6 +2,7 @@
 
 - The dashboard New Shopping List and New Inventory buttons and the add button on the shopping list and inventory pages now show that they are busy while a create is running.
 - Clearing every receipt line held for review means a rescan of the same receipt does not ask again, and tapping save twice no longer adds a receipt twice.
+- On the web, the loading screen now stays until the app has finished loading, instead of showing a second loading screen in between. Feature switches also recover from a brief network failure at startup.
 
 ## 2026-12-07
 

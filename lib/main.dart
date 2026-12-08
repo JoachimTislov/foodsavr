@@ -101,6 +101,16 @@ Future<void> ensureEmulatorReachable(
 const List<String> supportedFlavors = <String>['development', 'production'];
 
 void main() async {
+  try {
+    await _startApp();
+  } catch (_) {
+    // A failed startup must not stay hidden behind the HTML loader (#659).
+    dismissStartupLoader();
+    rethrow;
+  }
+}
+
+Future<void> _startApp() async {
   if (appFlavor == null && !kIsWeb) {
     throw Exception(
       'No app flavor provided. Please run the app using `make run-dev` or specify a flavor using `--flavor development`. See doc/implementation/gradle-flavor-troubleshooting.md for more info.',
@@ -204,10 +214,6 @@ void main() async {
       ? WebAccess(Config.webAccessCode, getIt<SharedPreferencesWithCache>())
       : null;
 
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    dismissStartupLoader();
-  });
-
   runApp(
     EasyLocalization(
       supportedLocales: supportedAppLocales,
@@ -223,6 +229,7 @@ void main() async {
           getIt<UserController>(),
           webAccess: webAccess,
           featureModules: getIt<FeatureModuleResolver>(),
+          startupLoader: getIt<StartupLoaderGate>(),
         ),
       ),
     ),
