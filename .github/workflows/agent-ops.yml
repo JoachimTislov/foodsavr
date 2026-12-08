@@ -389,8 +389,8 @@ jobs:
           pr_title="feat: implement #${ISSUE}"
           # Only a run that finished may auto-merge. A paused (`unavailable`, such as a
           # provider usage limit) or failed run can leave a half-finished patch: the PR
-          # stays a draft, never gets merge/auto, and carries the marker the merge gate
-          # refuses (#516).
+          # stays a draft, which the merge gate skips, and carries the marker it refuses
+          # (#516). A verified healing fix opens ready for review instead (#625).
           incomplete=false
           if [ "$STATUS" != "succeeded" ]; then
             incomplete=true
@@ -398,7 +398,7 @@ jobs:
             door_note="Draft: the agent run ended with status \`${STATUS:-unknown}\` before finishing, so the patch may be partial; the merge gate refuses it until the marker is removed."
           elif [ "$HEALING_MODE" = "true" ] && [ "$AUTO_HEAL_MERGE" = "true" ] && [ "$VERIFY" = "passed" ] && [ -n "$APP_SLUG" ]; then
             ready_auto_heal=true
-            door_note="Verified two-way-door healing fix labeled merge/auto."
+            door_note="Verified two-way-door healing fix, opened ready for the merge gate."
           fi
           {
             echo "### What does this PR do?"
@@ -429,9 +429,8 @@ jobs:
             echo "*   **Summary of AI-generated content:** the full diff"
           } > "$RUNNER_TEMP/pr-body.md"
           if [ "$ready_auto_heal" = "true" ]; then
-            pr_url="$(gh pr create --base "${GITHUB_REF_NAME}" --head "$BRANCH" \
-              --title "$pr_title" --body-file "$RUNNER_TEMP/pr-body.md")"
-            gh pr edit "$pr_url" --add-label "merge/auto"
+            gh pr create --base "${GITHUB_REF_NAME}" --head "$BRANCH" \
+              --title "$pr_title" --body-file "$RUNNER_TEMP/pr-body.md"
           else
             gh pr create --draft --base "${GITHUB_REF_NAME}" --head "$BRANCH" \
               --title "$pr_title" --body-file "$RUNNER_TEMP/pr-body.md"
@@ -861,7 +860,7 @@ jobs:
           HISTORY_TOKEN: ${{ github.token }}
         run: scripts/github/review_history.sh push "$HISTORY_TOKEN"
 
-  # Wakes the merge gate once the attestation is posted, so an opted-in PR whose review
+  # Wakes the merge gate once the attestation is posted, so a ready PR whose review
   # finishes after its checks is reconciled now instead of on the next schedule. A
   # separate job keeps actions: write away from the job that parses model output.
   review-wake-gate:
@@ -876,18 +875,18 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Decide from the PR's labels as they are now, not as the review event
-          # captured them: a maintainer may add merge/auto during the review. When
-          # the label read fails, wake the gate anyway; it re-checks merge/auto
-          # itself, and the 30-minute schedule stays the recovery path.
+          # Decide from the PR's draft state as it is now, not as the review event
+          # captured it (#625: a draft is the hold). When the read fails, wake the gate
+          # anyway; it re-checks the PR itself, and the 30-minute schedule stays the
+          # recovery path.
           if [ "${{ github.event_name }}" != workflow_dispatch ]; then
-            if labels="$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json labels --jq '.labels[].name' 2>/dev/null)"; then
-              if ! grep -Fxq merge/auto <<<"$labels"; then
-                echo "merge/auto is not set at wake time; the scheduled gate run remains the recovery path."
+            if draft="$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json isDraft --jq .isDraft 2>/dev/null)"; then
+              if [ "$draft" = true ]; then
+                echo "The PR is a draft at wake time; the gate skips drafts."
                 exit 0
               fi
             else
-              echo "::warning::Could not read the PR's current labels; the gate re-checks merge/auto itself."
+              echo "::warning::Could not read the PR's draft state; the gate re-checks it itself."
             fi
           fi
           gh workflow run merge-gate.yml --repo "${{ github.repository }}" --ref "${{ github.event.repository.default_branch }}" ||

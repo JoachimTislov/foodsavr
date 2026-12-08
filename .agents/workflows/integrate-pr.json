@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "integrate-pr",
-  "objective": "Assess a readied pull request for trusted authorship, door classification, adaptive review tier compliance, CI status, and review blockers before merge/auto opt-in.",
+  "objective": "Assess a readied pull request for trusted authorship, door classification, adaptive review tier compliance, CI status, and review blockers before the merge gate integrates it or reports it as owner merge.",
   "references": {"issues": ["#303"], "prs": []},
   "context": {
     "queries": ["merge gate trusted author", "autonomous execution boundary", "adaptive review tier"],
@@ -23,7 +23,7 @@
       "providers": ["codex", "claude", "antigravity", "opencode", "gemini", "vibe", "copilot"],
       "acceptance": [
         "Verifies PR is non-draft, non-fork, opened by a trusted author, and declares its door risk and required review tier.",
-        "Lists concrete blockers or confirms readiness for merge/auto opt-in without mutating main."
+        "Lists concrete blockers or confirms readiness for the merge gate (or names the matching owner-merge rules) without mutating main."
       ],
       "acceptance_commands": ["scripts/agents/agentctl workflow validate .agents/workflows/integrate-pr.json"],
       "on_failure": "stop"

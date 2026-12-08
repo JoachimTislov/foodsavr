@@ -20,6 +20,6 @@ Fill `.github/PULL_REQUEST_TEMPLATE.md`: keep `Closes: #N`, tick only what was d
 
 - **Summary**: the smallest view that makes the change clear, as a `card` ([VISUALS.md](../card/VISUALS.md) for code-shaped views). Use the domain language of `specs/`.
 - **Evidence**: before and after. A screenshot when the change is visual; otherwise the exact test or command output that failed and now passes.
-- **Door** and **Blast Radius**: the template's Merge danger fields. A two-way door is cheap to roll back; destructive or hard-to-reverse changes are one-way doors, and one-way doors need a human merge. The blast radius names what the change could break (consumers, layout, platforms).
+- **Door** and **Blast Radius**: the template's Merge danger fields, which declare the merge path when the PR is created; there is no later opt-in step (#625). A two-way door is cheap to roll back; destructive or hard-to-reverse changes are one-way doors. **Blast Radius** starts with `low`, `medium` or `high`, then names what the change could break (consumers, layout, platforms). A one-way door, a `high` blast radius, or a file under the security paths makes the PR `owner merge` ([.agents/reviews/owner-merge.json](../../reviews/owner-merge.json)): the merge gate keeps it rebased and validated, and the owner merges it.
 
 No preamble; keep prose brief.

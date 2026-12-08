@@ -156,7 +156,7 @@ def pr_metrics(data, start, end):
     for pr in merged:
         metrics[f"process.merge-{pr['number']}.sent-behind"] = pr["sent_behind"]
     metrics["process.sent-behind-per-merge"] = rate(sum(behind_counts), len(behind_counts))
-    metrics["process.merge-auto-removed"] = data["held"]
+    metrics["process.converted-to-draft"] = data["held"]
     return metrics
 
 
@@ -251,22 +251,32 @@ def agent_metrics(data):
 
 
 def queue_hours(pr):
-    """Hours from the last `merge/auto` label to the merge; None unless still labeled at merge."""
+    """Hours from when the PR last became ready for review to the merge (#625).
+
+    A PR opened ready queues from its creation; converting it to draft holds it, so
+    the result is None unless the PR was ready at merge.
+    """
     merged = time(pr.get("merged_at"))
     if not merged:
         return None
-    since = None
     events = sorted((time(event["created_at"]), event["event"]) for event in pr.get("timeline", [])
-                    if event.get("event") in {"labeled", "unlabeled"} and event.get("created_at")
-                    and (event.get("label") or {}).get("name") == "merge/auto")
+                    if event.get("event") in {"ready_for_review", "convert_to_draft"} and event.get("created_at"))
+    since = None if events and events[0][1] == "ready_for_review" else time(pr.get("created_at"))
     for moment, kind in events:
         if moment <= merged:
-            since = moment if kind == "labeled" else None
+            since = moment if kind == "ready_for_review" else None
     return round((merged - since).total_seconds() / 3600, 4) if since else None
 
 
+def converted_to_draft(prs, start, end):
+    """PRs converted to draft (the merge hold, #625) within the window."""
+    return sum(any(event.get("event") == "convert_to_draft" and in_window(event.get("created_at"), start, end)
+                   for event in pr.get("timeline", []))
+               for pr in prs)
+
+
 def tuning_samples(data, knobs=None, environ=os.environ):
-    """One sample per merged opted-in PR: the knob value in force at its merge."""
+    """One sample per PR merged while ready for review: the knob value in force at its merge."""
     samples = {}
     for name, knob in (knobs if knobs is not None else tuning.knobs()).items():
         rows_ = []
@@ -646,7 +656,6 @@ def collect_details(repo, data, start, end):
     runs = list({run["id"]: run for run in runs}.values())
     data["runs"] = runs
     rebases = Counter()
-    held = set()
     logs_forbidden = Event()
     with ThreadPoolExecutor(max_workers=8) as workers:
         for run, evidence_rows in zip(
@@ -656,15 +665,11 @@ def collect_details(repo, data, start, end):
             for evidence in evidence_rows:
                 if gate and evidence:
                     actions = re.findall(r"#(\d+): update — ([^\r\n]+)", evidence)
-                    # A PR held through many gate runs is one removal, not one per run.
-                    held.update(re.findall(
-                        r"\|\s*#(\d+)\s*\|\s*held\s*\|\s*merge/auto was removed", evidence))
                     for number, outcome in actions:
                         if not outcome.startswith("failed") and "rebas" in outcome.lower():
                             rebases[int(number)] += 1
     if jobs_outage(runs):
         raise RuntimeError("GitHub refused the jobs list for every run in the audit window")
-    data["held"] = len(held)
     gate_logins = {f"{app_name(repo, 'release-gate', owner_suffix=suffix)}[bot]"
                    for suffix in (False, True)}
     for pr in data["merged"] + data["open"]:
@@ -689,13 +694,7 @@ def collect_details(repo, data, start, end):
                            capture_output=True, check=False)
     for pr in data["merged"]:
         pr["sent_behind"] = count_behind(pr, data["merged"] + data["open"])
-    if any(is_gate_run(run)
-           and run.get("log_unavailable") for run in runs):
-        removals = sum(event["event"] == "unlabeled"
-                       and (event.get("label") or {}).get("name") == "merge/auto"
-                       and in_window(event.get("created_at"), start, end)
-                       for pr in data["merged"] + data["open"] for event in pr["timeline"])
-        data["held"] = max(data["held"], removals)
+    data["held"] = converted_to_draft(data["merged"] + data["open"], start, end)
 
 
 def collect(args):

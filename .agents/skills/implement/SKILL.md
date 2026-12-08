@@ -25,7 +25,7 @@ The path from issue to merged PR; each step names the skill that owns it.
 4. Review with `pr-quality` against the branch base; fix its findings.
 5. Commit with `commit`, then open the PR with `pr` against `develop`.
 6. Link the PR per the host’s rules.
-7. Finish with `pr-merge`: resolve review, get CI green, add `merge/auto`; the merge gate rebases and merges.
+7. Finish with `pr-merge`: resolve review, get CI green, mark the PR ready; the merge gate rebases and merges it, or reports it as `owner merge`.
 
 ## Spec with tickets
 

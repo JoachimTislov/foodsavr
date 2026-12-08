@@ -88,20 +88,22 @@ class LocalCiTest(unittest.TestCase):
         self.assertIn("if: ${{ always() && needs.gate.outputs.run == 'true' }}", verdict)
         self.assertIn('test "$RESULT" = success', verdict)
 
-    def test_validation_starts_on_non_draft_prs_without_a_label(self):
+    def test_validation_starts_on_every_non_draft_pr_without_reading_labels(self):
         text = workflow_text("pull-request.yml")
-        # The gate env and the failed-preflight condition of `validation-result`.
-        self.assertIn("AUTO_VALIDATE: ${{ contains(github.event.pull_request.labels.*.name, 'merge/auto') "
-                      "|| !github.event.pull_request.draft }}", text)
-        self.assertIn("            (contains(github.event.pull_request.labels.*.name, 'merge/auto') ||\n"
-                      "             !github.event.pull_request.draft)", text)
+        # #625: the gate env and the failed-preflight condition of `validation-result`.
+        self.assertIn("AUTO_VALIDATE: ${{ !github.event.pull_request.draft }}", text)
+        self.assertIn("(github.event_name == 'pull_request' &&\n"
+                      "          github.event.action != 'edited' &&\n"
+                      "          !github.event.pull_request.draft)", text)
+        self.assertNotIn("labels.*.name", text)
+        self.assertNotIn("github.event.label", text)
         # Validation is not a review setting (#594).
         self.assertNotIn("AUTO_REVIEW", text)
         self.assertIn("env.CONTENT_EVENT == 'true' && env.AUTO_VALIDATE != 'true'", text)
         self.assertIn('validate="$AUTO_VALIDATE"', text)
         self.assertNotIn("HAS_AUTO", text)
         # A draft turned ready must start Validation, without cancelling the running suites.
-        self.assertIn("reopened, ready_for_review, edited, labeled]", text)
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review, edited]", text)
         self.assertIn("github.event.action != 'ready_for_review'", text)
 
     def test_one_auto_review_switch_gates_automatic_reviews(self):
@@ -118,7 +120,16 @@ class LocalCiTest(unittest.TestCase):
             for old in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED"):
                 self.assertNotIn(old, text, workflow)
 
-    def test_incomplete_agent_runs_never_get_merge_auto(self):
+    def test_merge_gate_has_no_label_trigger(self):
+        text = workflow_text("merge-gate.yml")
+        self.assertIn("types: [opened, ready_for_review]", text)
+        self.assertNotIn("labeled", text)
+        self.assertNotIn("FREEZE", text)
+        wake = workflow_text("agent-ops.yml").split("\n  review-wake-gate:\n", 1)[1].split("\n  audit-collect:\n", 1)[0]
+        self.assertIn("--json isDraft --jq .isDraft", wake)
+        self.assertNotIn("labels", wake)
+
+    def test_incomplete_agent_runs_never_open_ready(self):
         # #516: a paused or failed implement run may leave a partial patch.
         ops = workflow_text("agent-ops.yml")
         publish = ops.split("      - name: Commit, push, and open PR\n", 1)[1].split("      - name: Report to the issue\n", 1)[0]
@@ -129,8 +140,10 @@ class LocalCiTest(unittest.TestCase):
         self.assertIn('elif [ "$HEALING_MODE" = "true" ] && [ "$AUTO_HEAL_MERGE" = "true" ]', publish)
         self.assertIn('echo "<!-- agent-run: incomplete -->"', publish)
         self.assertIn('pr_title="${pr_title} (incomplete)"', publish)
-        self.assertEqual(publish.count('--add-label "merge/auto"'), 1)
+        # #625: a verified healing fix opens ready for review (the gate's opt-in); others stay draft.
+        self.assertNotIn("--add-label", publish)
         self.assertIn('if [ "$ready_auto_heal" = "true" ]; then', publish)
+        self.assertEqual(publish.count("gh pr create --draft"), 1)
 
     def test_post_deploy_probe_targets_the_deployed_site(self):
         text = workflow_text("release.yml")

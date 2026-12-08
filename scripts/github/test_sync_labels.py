@@ -122,7 +122,7 @@ class LabelRulesTest(unittest.TestCase):
                 self.assertEqual(labels, expected)
 
     def test_apply_keeps_a_label_added_after_the_snapshot(self):
-        # merge/auto lands between the read and the write; the sync must not drop it.
+        # door/one-way lands between the read and the write; the sync must not drop it.
         labels = {"type/bug"}
         commands = []
 
@@ -138,13 +138,13 @@ class LabelRulesTest(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, "", "")
 
         snapshot = set(labels)
-        labels.add("merge/auto")
+        labels.add("door/one-way")
         with patch.object(self.module.subprocess, "run", side_effect=github_api):
             changes = self.module.apply_labels(
                 "owner/repo", 7, snapshot, {"type/bug", "area/web"}, self.config,
             )
         self.assertEqual(changes["added"], ["area/web"])
-        self.assertIn("merge/auto", labels)
+        self.assertIn("door/one-way", labels)
         self.assertFalse(any("PUT" in command for command in commands))
         self.assertFalse(any(command[2].endswith("/repo/labels") for command in commands))
 

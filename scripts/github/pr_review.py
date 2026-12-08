@@ -34,6 +34,7 @@ DEFAULT_SESSIONS = ROOT / ".agents/sessions/index.jsonl"
 DEFAULT_LEDGER = ROOT / ".agents/ledger.jsonl"
 DEFAULT_ROUTER = ROOT / ".agents/runners/router.json"
 DEFAULT_WORKFLOW = ROOT / ".agents/workflows/integrate-pr.json"
+DEFAULT_OWNER_MERGE = ROOT / ".agents/reviews/owner-merge.json"
 
 DEPENDABOT = "dependabot"
 TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
@@ -98,7 +99,7 @@ TIER_AXES: dict[str, list[str]] = {
     "fast": ["standards"],
     "balanced": ["standards", "spec"],
     "deep": ["standards", "spec"],
-    "human": ["standards", "spec", "human-approval"],
+    "human": ["standards", "spec"],
 }
 
 
@@ -464,6 +465,75 @@ def append_history_record(record: dict[str, Any], path: Path = DEFAULT_HISTORY) 
     return record
 
 
+@dataclass(frozen=True)
+class OwnerMergeRule:
+    """One declared owner-merge rule (#625); see `.agents/reviews/owner-merge.json`."""
+
+    id: str
+    reason: str
+    lift: bool
+    body: re.Pattern[str] | None = None
+    labels: frozenset[str] = frozenset()
+    paths: tuple[str, ...] = ()
+    signature: str | None = None
+    tier: str | None = None
+
+    def covers_path(self, path: str) -> bool:
+        return any(path == prefix or path.startswith(prefix) for prefix in self.paths)
+
+
+def load_owner_merge_rules(path: Path = DEFAULT_OWNER_MERGE) -> tuple[OwnerMergeRule, ...]:
+    """Read and validate the owner-merge rules; the gate and manual merge use them through classify_pr."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rules: list[OwnerMergeRule] = []
+    for raw in data["rules"]:
+        rule_id = str(raw.get("id") or "")
+        if not rule_id or rule_id in {rule.id for rule in rules}:
+            raise ValueError(f"{path}: rule id {rule_id!r} is empty or repeated")
+        if raw.get("risk_bypass") not in {"lift", "keep"}:
+            raise ValueError(f"{path}: rule {rule_id}: risk_bypass must be lift or keep")
+        tier = raw.get("tier")
+        if tier is not None and tier not in TIER_RANK:
+            raise ValueError(f"{path}: rule {rule_id}: unknown tier {tier!r}")
+        rule = OwnerMergeRule(
+            id=rule_id,
+            reason=str(raw.get("reason") or rule_id),
+            lift=raw["risk_bypass"] == "lift",
+            body=re.compile(raw["body"], re.IGNORECASE) if raw.get("body") else None,
+            labels=frozenset(str(label).lower() for label in raw.get("labels", [])),
+            paths=tuple(raw.get("paths", [])),
+            signature=raw.get("signature"),
+            tier=tier,
+        )
+        if not (rule.body or rule.labels or rule.paths or rule.signature or rule.tier):
+            raise ValueError(f"{path}: rule {rule_id} matches nothing")
+        rules.append(rule)
+    return tuple(rules)
+
+
+OWNER_MERGE_RULES = load_owner_merge_rules()
+
+
+def match_owner_merge(
+    rules: tuple[OwnerMergeRule, ...],
+    *,
+    body: str,
+    labels: set[str],
+    files: list[str],
+    signatures: set[str],
+    required_tier: str,
+) -> list[OwnerMergeRule]:
+    """The owner-merge rules a PR matches, in declaration order."""
+    return [
+        rule for rule in rules
+        if (rule.body is not None and rule.body.search(body or ""))
+        or rule.labels & labels
+        or any(rule.covers_path(f) for f in files)
+        or (rule.signature is not None and rule.signature in signatures)
+        or (rule.tier is not None and rule.tier == required_tier)
+    ]
+
+
 @dataclass
 class Classification:
     pr: int
@@ -481,9 +551,9 @@ class Classification:
     work_type: str
     recommended_models: list[str]
     recommended_static_checks: list[str]
-    requires_human_approval: bool
     auto_merge_eligible: bool
     matching_incidents: list[str] = field(default_factory=list)
+    owner_merge: list[OwnerMergeRule] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -502,9 +572,9 @@ class Classification:
             "work_type": self.work_type,
             "recommended_models": self.recommended_models,
             "recommended_static_checks": self.recommended_static_checks,
-            "requires_human_approval": self.requires_human_approval,
             "auto_merge_eligible": self.auto_merge_eligible,
             "matching_incidents": self.matching_incidents,
+            "owner_merge": [rule.id for rule in self.owner_merge],
         }
 
 
@@ -546,8 +616,9 @@ def classify_pr(
     history: list[dict[str, Any]] | None = None,
     history_path: Path | None = DEFAULT_HISTORY,
     router: dict[str, Any] | None = None,
+    owner_merge_rules: tuple[OwnerMergeRule, ...] | None = None,
 ) -> Classification:
-    """Compute a PR's adaptive review tier with history-driven escalation."""
+    """Compute a PR's adaptive review tier with history-driven escalation, and its owner-merge rules."""
     file_list = [str(f).strip() for f in files if str(f).strip()]
     areas = infer_areas(file_list)
     signatures = infer_risk_signatures(
@@ -694,13 +765,23 @@ def classify_pr(
     )
     models = _models_for_tier(required_tier, router)
     axes = list(TIER_AXES[required_tier])
-    requires_human = required_tier == "human"
-    auto_merge_eligible = (
-        not draft
-        and not fork
-        and trusted
-        and "one-way-door" not in sig_set
+    rules = OWNER_MERGE_RULES if owner_merge_rules is None else owner_merge_rules
+    # Signatures for the rules come from the files outside every path rule and never from
+    # labels, so a hold ADR 0012 lifts (a label or path rule) never reappears as a kept one.
+    rule_files = [f for f in file_list if not any(rule.covers_path(_norm_path(f)) for rule in rules)]
+    rule_signatures = set(infer_risk_signatures(
+        title=title, author=author, bot=bot, author_association=author_association, fork=fork,
+        files=rule_files, additions=additions, deletions=deletions, owner=owner, trusted_bots=trusted_bots,
+    ))
+    owner_merge = match_owner_merge(
+        rules,
+        body=body,
+        labels={str(label).strip().lower() for label in labels},
+        files=[_norm_path(f) for f in file_list],
+        signatures=rule_signatures,
+        required_tier=required_tier,
     )
+    auto_merge_eligible = not draft and not fork and trusted and not owner_merge
 
     return Classification(
         pr=number,
@@ -718,9 +799,9 @@ def classify_pr(
         work_type=work_type,
         recommended_models=models,
         recommended_static_checks=static_checks,
-        requires_human_approval=requires_human,
         auto_merge_eligible=auto_merge_eligible,
         matching_incidents=list(dict.fromkeys(matching_incidents)),
+        owner_merge=owner_merge,
     )
 
 
@@ -1166,28 +1247,35 @@ def evaluate_review_attestation(
     if required_tier == "exempt":
         return True, None
 
+    if required_tier == "human":
+        # The human tier is owner merge (#625): the owner merges directly, so no review satisfies it.
+        return False, f"owner merge: required tier human at {head_sha[:7]}"
+
     req_rank = TIER_RANK[required_tier]
     author_key = normalize_bot(pr_author) if pr_author else ""
     patch_key = (current_patch_id or "").strip()
     best_head_tier: str | None = None
-    best_head_human_approved = False
     approved_capacity_cap = False
     best_patch_tier: str | None = None
     stale_shas: list[str] = []
+    # A review skipped for quota at this head (#744): named apart from a stale or missing one.
+    quota_skipped = False
 
     def _record_candidate(
         *,
         sha: str,
         tier: str,
         status: str,
-        is_human: bool,
         is_trusted: bool,
         att_patch_id: str = "",
         att_truncated: bool = False,
+        att_reason: str = "",
     ) -> None:
-        nonlocal best_head_tier, best_head_human_approved, best_patch_tier
+        nonlocal best_head_tier, best_patch_tier, quota_skipped
         if not is_trusted:
             return
+        if status == "skipped" and att_reason == QUOTA_REASON and sha == head_sha:
+            quota_skipped = True
         if status not in {"approved", "APPROVED"}:
             return
         if tier not in TIER_RANK:
@@ -1199,10 +1287,6 @@ def evaluate_review_attestation(
             if patch_key and att_patch_id == patch_key and not att_truncated:
                 if best_patch_tier is None or TIER_RANK[tier] > TIER_RANK[best_patch_tier]:
                     best_patch_tier = tier
-            return
-        if is_human:
-            best_head_human_approved = True
-            best_head_tier = "human"
             return
         if best_head_tier is None or TIER_RANK[tier] > TIER_RANK[best_head_tier]:
             best_head_tier = tier
@@ -1232,18 +1316,18 @@ def evaluate_review_attestation(
                 sha=effective_sha,
                 tier=str(attested.get("tier")),
                 status=str(attested.get("status") or ""),
-                is_human=human and state == "APPROVED",
                 is_trusted=trusted,
                 att_patch_id=str(attested.get("patch_id") or "").strip(),
                 att_truncated=bool(attested.get("diff_truncated")),
+                att_reason=str(attested.get("reason") or ""),
             )
-        elif state == "APPROVED":
-            tier = str(explicit_tier) if explicit_tier in TIER_RANK else ("human" if human else "deep")
+        elif state == "APPROVED" and not human:
+            # A trusted bot's native approval counts; an owner APPROVED review never does (#625).
+            tier = str(explicit_tier) if explicit_tier in TIER_RANK else "deep"
             _record_candidate(
                 sha=commit_oid,
                 tier=tier,
                 status="APPROVED",
-                is_human=human,
                 is_trusted=trusted,
             )
 
@@ -1276,22 +1360,14 @@ def evaluate_review_attestation(
             sha=str(attested.get("head_sha") or ""),
             tier=str(attested.get("tier") or ""),
             status=str(attested.get("status") or ""),
-            is_human=False,  # Comments never count as a formal human APPROVED review
             is_trusted=trusted,
             att_patch_id=str(attested.get("patch_id") or "").strip(),
             att_truncated=bool(attested.get("diff_truncated")),
+            att_reason=str(attested.get("reason") or ""),
         )
 
     # Recorded history is outcome data for tier learning, never an attestation source:
     # CI writes it and PRs can edit it, so the gate does not trust it here.
-
-    # Evaluate against required_tier
-    if required_tier == "human":
-        if best_head_human_approved:
-            return True, None
-        if stale_shas:
-            return False, f"stale review (attested for {stale_shas[-1][:7]}, head is {head_sha[:7]}); requires human APPROVED review at {head_sha[:7]}"
-        return False, f"requires human APPROVED review at {head_sha[:7]}"
 
     if approved_capacity_cap or (best_head_tier is not None and TIER_RANK[best_head_tier] >= req_rank):
         return True, None
@@ -1312,6 +1388,7 @@ def evaluate_review_attestation(
             return True, None
 
     escalation_suffix = " (escalated by incident history)" if escalated else ""
+    skipped_prefix = f"review skipped at {head_sha[:7]} ({QUOTA_REASON}), waiting for a re-run; " if quota_skipped else ""
     if best_head_tier is not None:
         return (
             False,
@@ -1325,10 +1402,10 @@ def evaluate_review_attestation(
     if stale_shas:
         return (
             False,
-            f"stale review (attested for {stale_shas[-1][:7]}, head is {head_sha[:7]}); "
+            f"{skipped_prefix}stale review (attested for {stale_shas[-1][:7]}, head is {head_sha[:7]}); "
             f"requires {required_tier} review{escalation_suffix} at {head_sha[:7]}",
         )
-    return False, f"missing required {required_tier} review attestation{escalation_suffix} at {head_sha[:7]}"
+    return False, f"{skipped_prefix}missing required {required_tier} review attestation{escalation_suffix} at {head_sha[:7]}"
 
 
 def parse_pr_json_payload(data: dict[str, Any]) -> dict[str, Any]:
@@ -2694,7 +2771,7 @@ def cmd_record_review(args: argparse.Namespace) -> int:
         effective_status = "commented"
         reason = reason or "diff-truncated"
     if required_tier == "human" and args.bot and effective_status == "approved":
-        # A bot review on a human-tier PR is advisory only; human APPROVED review is still required.
+        # A bot review on a human-tier PR is advisory only: the tier is owner merge (#625).
         effective_status = "commented"
 
     record = {

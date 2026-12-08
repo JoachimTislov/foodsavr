@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (explicit owner intent, recorded on #213). Amended by [ADR 0006](0006-automated-integration-of-revertable-changes.md): merge-gate merges of opted-in PRs are autonomous. Temporarily widened by [ADR 0012](0012-pre-production-risk-bypass.md) while `RISK_BYPASS_UNTIL` is active.
+Accepted (explicit owner intent, recorded on #213). Amended by [ADR 0006](0006-automated-integration-of-revertable-changes.md): merge-gate merges of opted-in PRs are autonomous (since ADR 0006's 2026-12-08 amendment, #625: ready PRs that match no owner-merge rule). Temporarily widened by [ADR 0012](0012-pre-production-risk-bypass.md) while `RISK_BYPASS_UNTIL` is active.
 
 ## Context
 

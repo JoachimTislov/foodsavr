@@ -33,9 +33,9 @@ class AuditTests(unittest.TestCase):
         knob = {"name": "depth", "variable": "DEPTH", "arms": [1, 3], "period_days": 1,
                 "min_samples": 2, "objective": "queue-hours"}
 
-        def pr(number, merged_at, labeled_at):
+        def pr(number, merged_at, ready_at):
             return {"number": number, "merged_at": merged_at, "timeline": [
-                {"event": "labeled", "label": {"name": "merge/auto"}, "created_at": labeled_at}]}
+                {"event": "ready_for_review", "created_at": ready_at}]}
 
         merged = [pr(1, "2026-12-01T10:00:00Z", "2026-12-01T08:00:00Z"),
                   pr(2, "2026-12-01T11:00:00Z", "2026-12-01T10:00:00Z"),
@@ -58,10 +58,27 @@ class AuditTests(unittest.TestCase):
         for raw, value in (("9", 3), ("bogus", 0), ("0", 0)):
             row = audit.tuning_samples({"merged": merged[:1]}, {"depth": bounded}, environ={"DEPTH": raw})
             self.assertEqual(row["depth"][0]["value"], value)
+        # A PR opened ready for review queues from its creation (#625).
+        opened_ready = {"number": 5, "created_at": "2026-12-01T09:00:00Z",
+                        "merged_at": "2026-12-01T12:00:00Z", "timeline": []}
+        self.assertEqual(audit.queue_hours(opened_ready), 3.0)
+        # Converting to draft is the hold: the PR is out of the queue until marked ready again.
         held = pr(4, "2026-12-01T12:00:00Z", "2026-12-01T08:00:00Z")
-        held["timeline"].append({"event": "unlabeled", "label": {"name": "merge/auto"},
-                                 "created_at": "2026-12-01T09:00:00Z"})
+        held["timeline"].append({"event": "convert_to_draft", "created_at": "2026-12-01T09:00:00Z"})
         self.assertIsNone(audit.queue_hours(held))
+        held["timeline"].append({"event": "ready_for_review", "created_at": "2026-12-01T11:00:00Z"})
+        self.assertEqual(audit.queue_hours(held), 1.0)
+
+    def test_converted_to_draft_counts_prs_held_in_the_window(self):
+        start = audit.time("2026-12-01T00:00:00Z")
+        end = audit.time("2026-12-02T00:00:00Z")
+        prs = [
+            {"number": 1, "timeline": [{"event": "convert_to_draft", "created_at": "2026-12-01T09:00:00Z"},
+                                       {"event": "convert_to_draft", "created_at": "2026-12-01T10:00:00Z"}]},
+            {"number": 2, "timeline": [{"event": "convert_to_draft", "created_at": "2026-11-30T09:00:00Z"}]},
+            {"number": 3, "timeline": [{"event": "ready_for_review", "created_at": "2026-12-01T09:00:00Z"}]},
+        ]
+        self.assertEqual(audit.converted_to_draft(prs, start, end), 1)
 
     def test_thresholds_are_alternatives_and_force_bypasses_them(self):
         self.assertFalse(audit.threshold_met(9, 4))
@@ -109,7 +126,7 @@ class AuditTests(unittest.TestCase):
             "pr.merged": 1, "pr.open": 0, "pr.merge-hours-p50": 2, "pr.merge-hours-p90": 2,
             "pr.42.owner-wait-hours": 2, "pr.42.rebases": 1, "pr.42.force-pushes": 1,
             "pr.42.review-rounds": 1, "pr.human-merge-share": 1,
-            "process.merge-42.sent-behind": 3, "process.merge-auto-removed": 2,
+            "process.merge-42.sent-behind": 3, "process.converted-to-draft": 2,
             "review.codex.approved-share": 1, "review.codex.hollow-share": 1,
             "review.redispatched": 1, "ci.maven-429": 1, METRIC: 1,
             "ci.agent-review.cancel-rate": 1, "ci.validation.rerun-rate": 1,

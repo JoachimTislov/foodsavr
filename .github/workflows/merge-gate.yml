@@ -1,9 +1,9 @@
 name: Merge gate
 
-# Integrates opted-in PRs from trusted authors into develop, one at a time (ADR 0006, ADR 0007, ADR 0008).
-# Level-triggered: each run reconciles the whole queue on PR verification completion,
-# PR readiness (opened non-draft, ready_for_review, labeled merge/auto), pushes, or
-# schedule. Every PR check now runs in the single `Pull Request` workflow, so one
+# Integrates ready (non-draft) PRs from trusted authors into develop, one at a time
+# (ADR 0006, ADR 0007, ADR 0008). No label opts a PR in (#625). Level-triggered: each run
+# reconciles the whole queue on PR verification completion, PR readiness (opened
+# non-draft, ready_for_review), pushes, or schedule. Every PR check now runs in the single `Pull Request` workflow, so one
 # completion wakes the gate instead of six. A finished adaptive review dispatches the
 # gate from agent-ops.yml rather than through a second workflow_run subscription.
 on:
@@ -11,7 +11,7 @@ on:
     workflows: ["Pull Request"]
     types: [completed]
   pull_request_target:
-    types: [opened, ready_for_review, labeled]
+    types: [opened, ready_for_review]
   push:
     branches: [develop]
   schedule:
@@ -22,15 +22,14 @@ permissions:
   contents: read
 
 jobs:
-  # PR readiness/label events and Dependabot-triggered CI (no repository secrets)
+  # PR readiness events and Dependabot-triggered CI (no repository secrets)
   # only dispatch a gate run on develop; no PR code is checked out and forks are ignored.
   dispatch:
     name: Request gate run
     if: >-
       (github.event_name == 'pull_request_target' &&
        !github.event.pull_request.head.repo.fork &&
-       ((github.event.action == 'labeled' && (github.event.label.name == 'merge/auto' || github.event.label.name == 'merge/priority')) ||
-        github.event.action == 'ready_for_review' ||
+       (github.event.action == 'ready_for_review' ||
         (github.event.action == 'opened' && !github.event.pull_request.draft))) ||
       (github.event_name == 'workflow_run' &&
        github.actor == 'dependabot[bot]' &&
@@ -113,7 +112,6 @@ jobs:
           GH_TOKEN: ${{ steps.gate-app.outputs.token || secrets.MERGE_GATE_TOKEN }}
           RUNS_TOKEN: ${{ github.token }}
           AGENT_APP_SLUG: ${{ vars.AGENT_APP_SLUG }}
-          MERGE_GATE_FREEZE: ${{ vars.MERGE_GATE_FREEZE }}
           MERGE_TRAIN_DEPTH: ${{ vars.MERGE_TRAIN_DEPTH }}
           # Review mode (#594): unset, empty or `false` is manual, anything else auto.
           AUTO_REVIEW: ${{ vars.AUTO_REVIEW }}

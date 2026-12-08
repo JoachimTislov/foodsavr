@@ -109,11 +109,6 @@ class DecideTest(unittest.TestCase):
         self.assertTrue(override.ok, override.blockers)
         self.assertTrue(any("explicit authorized review override" in n for n in override.notes))
 
-    def test_security_pr_requires_explicit_override(self):
-        candidate = pr(green(), labels={"risk/security"})
-        self.assertFalse(mm.decide(candidate, []).ok)
-        self.assertTrue(mm.decide(candidate, [], override_review=True).ok)
-
     def test_open_threads_require_explicit_override(self):
         candidate = pr(green(), open_threads=1)
         verdict = mm.decide(candidate, [])
@@ -121,11 +116,14 @@ class DecideTest(unittest.TestCase):
         self.assertIn("unresolved review thread", " ".join(verdict.blockers))
         self.assertTrue(mm.decide(candidate, [], override_review=True).ok)
 
-    def test_failing_optional_check_is_a_note_not_a_blocker(self):
+    def test_failing_optional_first_party_check_refuses_and_third_party_does_not(self):
         contexts = green() + [run("Codecov", conclusion="FAILURE", workflow="CI")]
         verdict = mm.decide(pr(contexts, merge_state="UNSTABLE"), [])
-        self.assertTrue(verdict.ok)
-        self.assertTrue(any("Codecov" in n for n in verdict.notes))
+        self.assertFalse(verdict.ok)
+        self.assertIn("not ready: CI / Codecov: failure", verdict.blockers)
+        third_party = run("GitGuardian Security Checks", conclusion="FAILURE")
+        third_party["checkSuite"] = {"app": {"slug": "gitguardian"}, "workflowRun": None}
+        self.assertTrue(mm.decide(pr(green() + [third_party], merge_state="UNSTABLE"), []).ok)
 
     def test_structural_blockers(self):
         for kw, text in (
@@ -142,6 +140,47 @@ class DecideTest(unittest.TestCase):
                 verdict = mm.decide(pr(green(), **kw), [])
                 self.assertFalse(verdict.ok)
                 self.assertTrue(any(text in b for b in verdict.blockers), verdict.blockers)
+
+    def test_pending_non_required_first_party_check_refuses(self):
+        # #743: the checks.py readiness rule, not only the required checks, decides.
+        contexts = green() + [run("Web validation", status="IN_PROGRESS", conclusion=None, workflow="Pull Request")]
+        verdict = mm.decide(pr(contexts), [])
+        self.assertFalse(verdict.ok)
+        self.assertIn("not ready: Pull Request / Web validation: in_progress", verdict.blockers)
+
+    def test_pending_third_party_check_is_allowed(self):
+        third_party = run("CodeRabbit", status="IN_PROGRESS", conclusion=None)
+        third_party["checkSuite"] = {"app": {"slug": "coderabbitai"}, "workflowRun": None}
+        verdict = mm.decide(pr(green() + [third_party]), [])
+        self.assertTrue(verdict.ok, verdict.blockers)
+
+    def test_owner_merge_pr_requires_explicit_override(self):
+        for kw in ({"labels": {"risk/security"}}, {"body": "**Door:** one-way"},
+                   {"body": "**Blast Radius:** high"}, {"files": [".github/workflows/merge-gate.yml"]}):
+            with self.subTest(**{k: str(v) for k, v in kw.items()}):
+                candidate = pr(green(), **kw)
+                verdict = mm.decide(candidate, [])
+                self.assertFalse(verdict.ok)
+                self.assertTrue(any(b.startswith("owner merge") for b in verdict.blockers), verdict.blockers)
+                self.assertTrue(mm.decide(candidate, [], override_review=True).ok)
+
+    def test_apply_merges_on_the_reported_head(self):
+        candidate = pr(green())
+        calls = []
+
+        def fake_gh(*args):
+            calls.append(args)
+            if args[:2] == ("api", "user"):
+                return "owner\n"
+            if args[:2] == ("pr", "view"):
+                return json.dumps({"state": "MERGED", "mergeCommit": {"oid": "b" * 40}})
+            return "[]"
+
+        with patch.object(mm, "fetch_pr", return_value=candidate), patch.object(mm, "gh", side_effect=fake_gh), \
+                patch("sys.stdout"):
+            self.assertEqual(mm.main(["--pr", "7", "--repo", "owner/repo", "--apply"]), 0)
+        merge = next(c for c in calls if c[:2] == ("pr", "merge"))
+        self.assertEqual(merge[merge.index("--match-head-commit") + 1], HEAD)
 
     def test_newer_run_supersedes_older_failure(self):
         contexts = [run("Check & Test", conclusion="FAILURE", started="2026-11-23T09:00:00Z")] + green()

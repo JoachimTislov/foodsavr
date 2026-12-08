@@ -22,7 +22,7 @@ Every lane leaves all other files alone; a needed change outside its footprint i
 1. <in-flight PRs first, in dependency order>
 2. L<k> (#<n>): <why here>
 
-The merge gate merges the lowest-numbered ready `merge/auto` PR first; where this order differs, label one PR at a time.
+The merge gate merges the lowest-numbered ready PR first; where this order differs, mark one PR ready at a time.
 
 ## Owner actions
 
@@ -56,7 +56,7 @@ Leave every other file alone. If the issue needs a change outside the footprint,
 Before every push: `make check` green with CI's pinned Flutter on PATH; pre-push hook green.
 Never `--no-verify`, never merge a base into the branch: rebase and `--force-with-lease`.
 Commit with the `commit` skill; open a draft PR against `<base>` with the `pr` skill.
-Do not add `merge/auto` or triage labels; the owner does.
+Do not add triage labels; the owner does. Leave the PR a draft until it is finalized, then mark it ready.
 An unrelated failing check is a blocker. Record it in the PR body and stop.
 
 Final line, exactly: PR <full URL>, head <SHA>, checks and reviews <state>

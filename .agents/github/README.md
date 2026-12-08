@@ -18,8 +18,11 @@ labels are preserved. It is safe to preview the result without mutation:
 python3 scripts/github/sync_labels.py --repo OWNER/REPO --number 123
 ```
 
-The `merge/auto` label is outside the managed prefixes: authors set it, and
-`merge-gate.yml` integrates labeled PRs (ADR 0006). Preview its next step with
+No label opts a PR into the merge gate (#625): `merge-gate.yml` integrates
+ready (non-draft) PRs and reports those matching an owner-merge rule
+([../reviews/owner-merge.json](../reviews/owner-merge.json)) as `owner merge`
+(ADR 0006). A manually added `risk/*` label is kept and keeps a PR on the
+owner-merge path. Preview the gate's next step with
 `python3 scripts/github/merge_gate.py --repo OWNER/REPO`.
 
 The workflow applies the same result with `--apply` and creates missing managed

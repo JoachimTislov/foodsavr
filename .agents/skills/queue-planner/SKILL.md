@@ -64,8 +64,8 @@ Prioritise among candidates: bugs with `risk/security`, then frontier work that 
 
 - Four to six lanes, at most one stacked lane per parent PR, base `develop` unless stacked. Fold small candidates that share an area, door, and review tier into one lane rather than one lane each; its PR closes each issue (`Closes #a`, `Closes #b`).
 - Each lane names: issue, branch (`issue-<n>-<slug>`), base, blockers, owned regions, seam slots, out-of-footprint files it must leave alone, and a model and effort suggestion (larger or security work takes the stronger model and higher effort).
-- Integration order: by blockers, then smallest blast radius; the gate's own ordering is in [specs/ci-workflows.md](../../../specs/ci-workflows.md), so when the plan differs from it, the owner labels one PR at a time.
-- Owner actions: every step only the owner can take (decisions, rules deployment, secrets, and, while the ADR 0012 switch is inactive, `triage/ready-for-agent`), with the issue or PR it unblocks. `merge/auto` belongs to each lane's PR owner (`AGENTS.md`, Integration).
+- Integration order: by blockers, then smallest blast radius; the gate's own ordering is in [specs/ci-workflows.md](../../../specs/ci-workflows.md), so when the plan differs from it, the lane owners mark one PR ready at a time.
+- Owner actions: every step only the owner can take (decisions, rules deployment, secrets, and, while the ADR 0012 switch is inactive, `triage/ready-for-agent`), with the issue or PR it unblocks. Marking a lane's PR ready belongs to its PR owner (`AGENTS.md`, Integration); `owner merge` PRs are an owner action only while no ADR 0012 lift applies.
 
 Each implementing agent gets the lane brief from [references/queue-issue.md](references/queue-issue.md#lane-brief).
 
@@ -80,4 +80,4 @@ When the batch's lanes are merged or carried over, comment a retro on the queue 
 
 ## 9. Preempt an active batch
 
-When urgent work must land ahead of the batch, freeze and preempt through the merge gate ([specs/ci-workflows.md](../../../specs/ci-workflows.md), `merge/freeze`, `merge/priority`) without stripping `merge/auto` from paused PRs or overwriting the `queue:batch` issue; record the freeze on that issue and thaw once the urgent work lands.
+When urgent work must land ahead of the batch, ask the owner to pause the merge gate by switching to manual review (`AUTO_REVIEW` unset or `false`, [specs/ci-workflows.md](../../../specs/ci-workflows.md)): the gate merges nothing and the owner merges the urgent PR directly. Leave paused PRs ready and the `queue:batch` issue intact; record the pause on that issue and restore `AUTO_REVIEW` once the urgent work lands.

@@ -49,10 +49,9 @@ Check each requirement against the current head; the source of each rule is link
 | Up to date with base, no conflicts | `AGENTS.md`, Workflow | `mergeStateStatus` (`BEHIND`, `DIRTY`) |
 | Review tier met | `scripts/github/pr_review.py` | gate verdict |
 | Stack parent merged | `queue-planner`, Lock | base is not `develop` |
-| `merge/auto` present | `AGENTS.md`, Integration | labels |
-| Human merge (`risk/security`, security paths, one-way door) | ADR 0006 | gate verdict |
+| No owner-merge rule ([.agents/reviews/owner-merge.json](../../reviews/owner-merge.json)) | `AGENTS.md`, Integration | gate verdict (`owner merge`) |
 
-A human-merge requirement counts as met while the ADR 0012 switch is active, unless the gate verdict names a kept hold; mark it `bypass`. The gate merges and audits these PRs; agents never merge them with `gh pr merge`.
+An owner-merge requirement counts as met while the ADR 0012 switch is active when the gate verdict lifts it (one-way door, `risk/security`, security paths) and names no kept hold; mark it `bypass`. The gate merges and audits these PRs; agents never merge them with `gh pr merge`.
 
 ## 4. Assign the next action
 
@@ -60,10 +59,10 @@ One action per PR, the first unmet requirement in table order, with its actor:
 
 - **owner session** when it is `active` or `waiting`: send it the finding (COORDINATION.md handoff format); never push to its branch.
 - **adopter** for orphans: the next integrating session.
-- **gate** when only `merge/auto` ordering remains, including `bypass` rows.
-- **owner (human)** only for what ADR 0012 keeps manual (the gate verdict names the kept hold), or every human-merge PR while the switch is inactive.
+- **gate** when only the gate's ordering remains, including `bypass` rows.
+- **owner (human)** for every PR the gate reports as `owner merge`; the gate keeps it rebased and names what is left.
 
-Integration order: stack parents before children, then the gate's order (oldest opted-in first). Flag open PRs from one owner that share an area, door, and review tier and have no green Validation yet as **fold** candidates for that owner (`pipeline-efficiency`, rule 7).
+Integration order: stack parents before children, then the gate's order (oldest ready PR first). Flag open PRs from one owner that share an area, door, and review tier and have no green Validation yet as **fold** candidates for that owner (`pipeline-efficiency`, rule 7).
 
 ## 5. Report
 

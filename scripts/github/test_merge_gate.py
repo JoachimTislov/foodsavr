@@ -22,10 +22,10 @@ spec.loader.exec_module(gate)
 NOW = datetime(2026, 11, 21, 12, 0, tzinfo=timezone.utc)
 
 
-def pr(number, state="CLEAN", rollup="SUCCESS", labels=(gate.LABEL,), **kw):
+def pr(number, state="CLEAN", rollup="SUCCESS", labels=(), **kw):
     head = kw.pop("head", f"{number:07d}")
     kw.setdefault("head_time", NOW - timedelta(minutes=5))
-    kw.setdefault("queue_ok", gate.LABEL in labels)
+    kw.setdefault("queue_ok", True)
     kw.setdefault("author", "owner")
     kw.setdefault("author_association", "OWNER")
     kw.setdefault("files", ["docs/guide.md"])
@@ -70,10 +70,10 @@ def actions(prs, owner="", trusted_bots=gate.DEFAULT_TRUSTED_BOTS, history=()):
 
 
 class PlanTest(unittest.TestCase):
-    def test_report_includes_review_and_threads_for_security_pr(self):
-        candidate = pr(1, labels=(gate.LABEL, "risk/security"), open_threads=2, reviews=[])
+    def test_report_includes_review_and_threads_for_a_blocked_pr(self):
+        candidate = pr(1, open_threads=2, reviews=[], state="DIRTY")
         report = gate.plan([candidate], NOW, history=[]).report[0][2]
-        self.assertIn("risk/security", report)
+        self.assertIn("conflicts", report)
         self.assertIn("2 unresolved review thread", report)
         self.assertTrue(gate.review_blocker(candidate, history=[]) in report)
 
@@ -84,7 +84,6 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(
             actions(
                 [
-                    pr(1, labels=()),
                     pr(2, body="**Door:** one-way"),
                     pr(3, state="DIRTY"),
                     pr(4, open_threads=1),
@@ -109,7 +108,7 @@ class PlanTest(unittest.TestCase):
         ]
         self.assertEqual(actions(untrusted, owner="owner"), [])
         result = gate.plan(untrusted, NOW, owner="owner")
-        self.assertTrue(all(state == "blocked" for _, state, _ in result.report))
+        self.assertTrue(all(state == "untrusted" for _, state, _ in result.report))
 
         trusted = [
             pr(10, author="owner", author_association="NONE"),
@@ -140,40 +139,13 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(actions([trusted[4]], owner="owner"), [])
         self.assertEqual(actions([trusted[4]], owner="owner", trusted_bots=bots), [("merge", 14)])
 
-    def test_ready_unlabeled_pr_is_reported_without_auto_merge(self):
-        ready = pr(20, labels=(), draft=False)
-        untrusted = pr(21, labels=(), draft=False, author="outsider", author_association="CONTRIBUTOR")
-        draft = pr(22, labels=(), draft=True)
-        held = pr(23, labels=(), draft=False, label_removed=True)
-        dep_major = pr(
-            24,
-            labels=(),
-            draft=False,
-            author="dependabot[bot]",
-            bot=True,
-            title="bump pkg from 1.2.3 to 2.0.0",
-        )
-        dep_held = pr(
-            25,
-            labels=(),
-            draft=False,
-            author="dependabot[bot]",
-            bot=True,
-            title="bump pkg from 1.2.3 to 1.2.4",
-            label_removed=True,
-        )
-        result = gate.plan([ready, untrusted, draft, held, dep_major, dep_held], NOW, owner="owner")
+    def test_dependabot_major_is_owner_merge_and_drafts_are_skipped(self):
+        major = pr(24, author="dependabot[bot]", bot=True, title="bump pkg from 1.2.3 to 2.0.0", reviews=[])
+        draft = pr(22, draft=True)
+        result = gate.plan([major, draft], NOW, owner="owner")
         self.assertEqual(result.actions, [])
-        self.assertEqual(
-            result.report,
-            [
-                (20, "awaiting opt-in", "ready for review; add merge/auto to integrate"),
-                (21, "untrusted", "author is not trusted for auto-merge"),
-                (23, "held", "merge/auto was removed; re-add to integrate"),
-                (24, "awaiting opt-in", "Dependabot major bump; add merge/auto to integrate"),
-                (25, "held", "merge/auto was removed; re-add to integrate"),
-            ],
-        )
+        self.assertEqual([(n, state) for n, state, _ in result.report], [(24, "owner merge")])
+        self.assertIn("dependabot-major", result.report[0][2])
 
     def test_truncated_review_threads_block_merge(self):
         truncated = pr(30, threads_truncated=True)
@@ -194,7 +166,7 @@ class PlanTest(unittest.TestCase):
             reviews=[],
         )
         self.assertTrue(dep.dependabot)
-        self.assertEqual(actions([dep], owner="owner"), [("label", 31)])
+        self.assertEqual(actions([dep], owner="owner"), [("merge", 31)])
         dep_labeled = pr(
             32,
             author="dependabot[bot]",
@@ -233,11 +205,11 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(res_stale.actions, [])
         self.assertIn("stale review (attested for aaaaaaa, head is bbbbbbb)", res_stale.report[0][2])
 
-        # Insufficient tier (fast attested, deep required for ADR/architecture change) blocks merge
+        # Insufficient tier (fast attested, deep required for a GitHub automation change) blocks merge
         under_tiered = pr(
             42,
             head="ccccccc",
-            files=["specs/decisions/0009-example.md"],
+            files=["scripts/github/merge_gate.py"],
             reviews=[
                 {
                     "state": "COMMENTED",
@@ -257,7 +229,7 @@ class PlanTest(unittest.TestCase):
         deep_ok = pr(
             43,
             head="ddddddd",
-            files=["specs/decisions/0009-example.md"],
+            files=["scripts/github/merge_gate.py"],
             reviews=[
                 {
                     "state": "COMMENTED",
@@ -321,9 +293,9 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(actions([pr(409, rollup=rollup)]), [("merge", 409)])
 
     def test_waits_for_queue_validation_before_merging(self):
-        waiting = pr(1, queue_ok=False, head_time=NOW - timedelta(hours=2), labeled_at=NOW - timedelta(minutes=2))
+        waiting = pr(1, queue_ok=False, head_time=NOW - timedelta(hours=2), ready_at=NOW - timedelta(minutes=2))
         self.assertEqual(actions([waiting, pr(2, state="BEHIND")]), [])
-        timed_out = pr(1, queue_ok=False, head_time=NOW - timedelta(hours=2), labeled_at=NOW - timedelta(minutes=20))
+        timed_out = pr(1, queue_ok=False, head_time=NOW - timedelta(hours=2), ready_at=NOW - timedelta(minutes=20))
         self.assertEqual(actions([timed_out, pr(2, state="BEHIND")]), [("update", 2)])
 
     def test_updates_one_behind_pr_when_nothing_in_flight(self):
@@ -370,37 +342,33 @@ class PlanTest(unittest.TestCase):
     def test_human_named_dependabot_is_not_dependabot(self):
         fork = pr(1, labels=(), author="dependabot", fork=True, title="bump a from 1.0.0 to 1.0.1")
         self.assertEqual(actions([fork]), [])
-        fork.labels = {gate.LABEL}
-        self.assertEqual(actions([fork]), [])
 
     def test_fork_dependabot_bot_is_never_opted_in_or_merged(self):
         spoofed = pr(1, labels=(), author="dependabot", bot=True, fork=True, title="bump a from 1.0.0 to 1.0.1")
         self.assertEqual(actions([spoofed]), [])
-        spoofed.labels = {gate.LABEL}
-        self.assertEqual(actions([spoofed]), [])
 
-    def test_dependabot_minor_and_patch_opt_in_unless_label_was_removed(self):
+    def test_dependabot_minor_and_patch_follow_the_rules_and_major_is_owner_merge(self):
         def bot(n, title, **kw):
-            return pr(n, labels=(), author="dependabot", bot=True, title=title, **kw)
+            return pr(n, author="dependabot", bot=True, title=title, reviews=[], files=["pubspec.lock"], **kw)
 
-        self.assertEqual(
-            actions(
-                [
-                    bot(1, "bump a from 1.2.3 to 1.2.4"),
-                    bot(2, "bump b from 1.2.3 to 1.3.0"),
-                    bot(3, "bump c from 1.2.3 to 2.0.0"),
-                    bot(4, "bump d from 0.2.0 to 0.3.0"),
-                    bot(5, "bump e from 1.0.0 to 1.0.1", label_removed=True),
-                ]
-            ),
-            [("label", 1), ("label", 2)],
+        result = gate.plan(
+            [
+                bot(1, "bump a from 1.2.3 to 1.2.4"),
+                bot(2, "bump b from 1.2.3 to 1.3.0"),
+                bot(3, "bump c from 1.2.3 to 2.0.0"),
+                bot(4, "bump d from 0.2.0 to 0.3.0"),
+            ],
+            NOW,
         )
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("merge", 1)])
+        states = {n: state for n, state, _ in result.report}
+        self.assertEqual(states, {1: "merge", 2: "queued", 3: "owner merge", 4: "owner merge"})
 
 
 class ReviewModeTest(unittest.TestCase):
-    """One AUTO_REVIEW switch picks automatic or manual reviews (#594)."""
+    """One AUTO_REVIEW switch picks automatic or manual reviews (#594); manual merges nothing (#625)."""
 
-    def merges(self, candidate, self_managed=True):
+    def merges(self, candidate, self_managed=False):
         result = gate.plan([candidate], NOW, history=[], self_managed=self_managed)
         return [(a, p.number) for a, p in result.actions] == [("merge", candidate.number)]
 
@@ -419,16 +387,17 @@ class ReviewModeTest(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertFalse(self.merges(pr(1, reviews=[]), self_managed=gate.is_self_managed(value)))
 
-    def test_manual_mode_does_not_block_a_missing_attestation(self):
+    def test_manual_mode_merges_nothing_and_reports_each_ready_pr(self):
+        ready = [pr(1), pr(2, reviews=[]), pr(3, state="BEHIND"), pr(4, body="**Door:** one-way")]
         for value in (None, "", "false", "FALSE"):
             with self.subTest(value=value):
-                self.assertTrue(self.merges(pr(1, reviews=[]), self_managed=gate.is_self_managed(value)))
-
-    def test_manual_mode_one_way_door_still_needs_a_human(self):
-        candidate = pr(1, reviews=[], body="**Door:** one-way")
-        self.assertFalse(self.merges(candidate, self_managed=gate.is_self_managed(None)))
-        report = gate.plan([candidate], NOW, history=[], self_managed=gate.is_self_managed(None)).report[0][2]
-        self.assertIn("one-way", report)
+                result = gate.plan([*ready, pr(5, draft=True)], NOW, history=[],
+                                   self_managed=gate.is_self_managed(value), risk_bypass=True)
+                self.assertEqual(result.actions, [])
+                self.assertEqual([(n, state) for n, state, _ in result.report],
+                                 [(1, "manual mode"), (2, "manual mode"), (3, "manual mode"), (4, "manual mode")])
+                train = gate.plan_train(ready, ["merge-train/pr-1"], history=[], self_managed=True)
+                self.assertEqual((train.slots, train.delete_refs), ([], ["merge-train/pr-1"]))
 
     def test_summary_names_the_review_mode(self):
         self.assertIn("**Review mode:** `manual` (`AUTO_REVIEW`)", gate.summarize([], [], mode="manual"))
@@ -439,50 +408,156 @@ class ReviewModeTest(unittest.TestCase):
         for name in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED"):
             self.assertNotIn(name, source)
 
-    def test_missing_attestation_blocks_only_without_self_management(self):
-        self.assertFalse(self.merges(pr(1, reviews=[]), self_managed=False))
-        self.assertTrue(self.merges(pr(1, reviews=[])))
-        self.assertIsNone(gate.blocker(pr(1, reviews=[]), history=[], self_managed=True))
-        train = gate.plan_train([pr(1, reviews=[])], [], history=[], self_managed=True)
-        self.assertEqual([slot.pr.number for slot in train.slots], [1])
-
     def test_structural_blockers_stay(self):
         cases = {
-            "risk/security": {"labels": (gate.LABEL, gate.SECURITY_LABEL)},
-            "security-sensitive": {"files": [".github/workflows/merge-gate.yml"]},
             "unresolved review thread": {"open_threads": 1},
             "check failed": {"rollup": "FAILURE"},
             "conflicts": {"state": "DIRTY"},
             "changes requested": {"review_decision": "CHANGES_REQUESTED"},
             "fork": {"fork": True},
             "not trusted": {"author": "stranger", "author_association": "NONE"},
-            "one-way": {"body": "**Door:** one-way"},
             "agent run did not finish": {"body": "Closes: #1\n\n<!-- agent-run: incomplete -->\n"},
         }
         for reason, kwargs in cases.items():
             with self.subTest(reason):
-                candidate = pr(1, reviews=[], **kwargs)
+                candidate = pr(1, **kwargs)
                 self.assertFalse(self.merges(candidate))
-                report = gate.plan([candidate], NOW, history=[], self_managed=True).report[0][2]
+                report = gate.plan([candidate], NOW, history=[]).report[0][2]
                 self.assertIn(reason, report)
 
-    def test_explicit_human_holds_and_truncated_files_still_need_approval(self):
+    def test_human_tier_holds_are_owner_merge(self):
         for kwargs in (
-            {"labels": (gate.LABEL, "review/human")},
-            {"labels": (gate.LABEL, "door/one-way")},
+            {"labels": ("review/human",)},
+            {"labels": ("door/one-way",)},
             {"files_truncated": True},
             {"changed_files": 101},
         ):
-            with self.subTest(**kwargs):
-                candidate = pr(1, reviews=[], **kwargs)
+            with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
+                candidate = pr(1, **kwargs)
                 self.assertFalse(self.merges(candidate))
-                self.assertEqual(gate.plan_train([candidate], [], history=[], self_managed=True).slots, [])
+                self.assertEqual(gate.plan([candidate], NOW, history=[]).report[0][1], "owner merge")
+                self.assertEqual(gate.plan_train([candidate], [], history=[]).slots, [])
 
     def test_running_review_is_waited_for(self):
         candidate = pr(1, reviews=[], state="BEHIND", review_running=True, review_started_at=NOW)
-        result = gate.plan([candidate], NOW, history=[], self_managed=True)
+        result = gate.plan([candidate], NOW, history=[])
         self.assertEqual(result.actions, [])
-        self.assertEqual(result.report[0][1:], ("in flight", "Agent review running"))
+        self.assertEqual(result.report[0][1], "in flight")
+        self.assertTrue(result.report[0][2].startswith("Agent review running"))
+
+
+class LabelFreeGateTest(unittest.TestCase):
+    """#625: the gate decides from AUTO_REVIEW, green CI, resolved threads and the owner-merge rules."""
+
+    def plan(self, *prs, self_managed=False, risk_bypass=False):
+        return gate.plan(list(prs), NOW, history=[], self_managed=self_managed, risk_bypass=risk_bypass)
+
+    def test_green_ready_pr_with_a_passing_attestation_merges_with_no_label(self):
+        candidate = pr(1)
+        self.assertEqual(candidate.labels, set())
+        self.assertEqual([(a, p.number) for a, p in self.plan(candidate).actions], [("merge", 1)])
+
+    def test_a_draft_does_not_merge(self):
+        result = self.plan(pr(1, draft=True))
+        self.assertEqual((result.actions, result.report), ([], []))
+        self.assertEqual(gate.plan_train([pr(1, draft=True)], [], history=[]).slots, [])
+
+    def test_an_unresolved_thread_blocks(self):
+        result = self.plan(pr(1, open_threads=1))
+        self.assertEqual(result.actions, [])
+        self.assertEqual(result.report, [(1, "blocked", "1 unresolved review thread(s)")])
+
+    def test_owner_merge_rules_never_merge_with_a_passing_attestation(self):
+        cases = {
+            "one-way-door": {"body": "**Door:** one-way"},
+            "blast-radius-high": {"body": "**Blast Radius:** high - the merge gate"},
+            "risk/security": {"labels": ("risk/security",)},
+            "security-paths": {"files": [".github/workflows/merge-gate.yml"]},
+        }
+        for rule, kwargs in cases.items():
+            with self.subTest(rule):
+                candidate = pr(1, **kwargs)
+                result = self.plan(candidate)
+                self.assertEqual(result.actions, [])
+                self.assertEqual(result.report[0][:2], (1, "owner merge"))
+                self.assertIn(rule, result.report[0][2])
+                self.assertEqual(gate.plan_train([candidate], [], history=[]).slots, [])
+
+    def test_blast_radius_low_or_medium_merges(self):
+        for radius in ("low", "medium"):
+            with self.subTest(radius):
+                result = self.plan(pr(1, body=f"**Blast Radius:** {radius} - docs"))
+                self.assertEqual([(a, p.number) for a, p in result.actions], [("merge", 1)])
+
+    def test_no_code_path_reads_an_owner_approved_review(self):
+        approval = {"state": "APPROVED", "commit": "0000001", "author": "owner", "bot": False,
+                    "author_association": "OWNER", "body": "LGTM"}
+        self.assertEqual(self.plan(pr(1, reviews=[approval])).actions, [])
+        self.assertNotIn("APPROVED", Path(gate.__file__).read_text())
+
+    def test_no_labels_freeze_or_priority_remain(self):
+        source = Path(gate.__file__).read_text()
+        for word in ("merge/" + "auto", "merge/" + "priority", "merge/" + "freeze", "MERGE_GATE_" + "FREEZE", "--freeze"):
+            self.assertNotIn(word, source)
+        with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+            gate.main(["--repo", "owner/repo", "--freeze", "all"])
+
+    def test_the_queue_is_oldest_first(self):
+        self.assertEqual([(a, p.number) for a, p in self.plan(pr(9), pr(3)).actions], [("merge", 3)])
+
+    def test_owner_merge_pr_behind_develop_is_rebased_never_merged(self):
+        # Owner decision 2026-12-08 (#625): the gate is the backup integrator for owner-merge PRs.
+        result = self.plan(pr(1, state="BEHIND", body="**Door:** one-way"))
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("update", 1)])
+        self.assertEqual(result.report[0][:2], (1, "owner merge"))
+        self.assertIn("needs update with develop", result.report[0][2])
+
+    def test_green_owner_merge_pr_reports_it_is_ready_for_the_owner(self):
+        result = self.plan(pr(1, body="**Blast Radius:** high - the gate"))
+        self.assertEqual(result.actions, [])
+        self.assertEqual(result.report, [(1, "owner merge",
+                                          "blast-radius-high (PR declares a high blast radius); "
+                                          "ready at 0000001: the owner merges directly")])
+
+    def test_owner_merge_pr_names_its_remaining_blocker_and_is_not_rebased(self):
+        result = self.plan(pr(1, state="BEHIND", open_threads=2, labels=("risk/security",)))
+        self.assertEqual(result.actions, [])
+        self.assertEqual(result.report[0][1], "owner merge")
+        self.assertIn("remaining: 2 unresolved review thread(s)", result.report[0][2])
+
+    def test_owner_merge_pr_is_not_rebased_across_a_running_review(self):
+        candidate = pr(1, state="BEHIND", labels=("risk/security",), review_running=True, review_started_at=NOW)
+        result = self.plan(candidate)
+        self.assertEqual(result.actions, [])
+        self.assertIn("Agent review running", result.report[0][2])
+
+    def test_owner_merge_pr_validating_does_not_hold_a_ready_merge(self):
+        owner_pr = pr(1, state="BLOCKED", rollup="PENDING", files=["lib/a.dart"], labels=("risk/security",))
+        ready = pr(2, files=["lib/b.dart"])
+        result = self.plan(owner_pr, ready)
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("merge", 2)])
+        self.assertEqual({n: s for n, s, _ in result.report}[1], "owner merge")
+
+    def test_manual_mode_rebases_nothing(self):
+        result = self.plan(pr(1, state="BEHIND", labels=("risk/security",)), self_managed=True)
+        self.assertEqual(result.actions, [])
+        self.assertEqual(result.report[0][1], "manual mode")
+
+    def test_gate_and_pr_review_read_one_rules_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "owner-merge.json"
+            path.write_text(json.dumps({"rules": [
+                {"id": "docs", "reason": "docs are owner merge here", "paths": ["docs/"], "risk_bypass": "keep"},
+            ]}), encoding="utf-8")
+            rules = gate.pr_review.load_owner_merge_rules(path)
+            with mock.patch.object(gate.pr_review, "OWNER_MERGE_RULES", rules):
+                result = self.plan(pr(1, files=["docs/guide.md"]))
+                classification = gate.pr_review.classify_pr(number=1, author="owner", author_association="OWNER",
+                                                            files=["docs/guide.md"], history=[])
+        self.assertEqual(result.report[0][:2], (1, "owner merge"))
+        self.assertIn("docs are owner merge here", result.report[0][2])
+        self.assertEqual(classification.to_dict()["owner_merge"], ["docs"])
+        self.assertEqual(gate.pr_review.DEFAULT_OWNER_MERGE, ROOT / ".agents/reviews/owner-merge.json")
 
 
 class SupersessionTest(unittest.TestCase):
@@ -536,7 +611,7 @@ class ParseTest(unittest.TestCase):
 
     def test_security_label_and_sensitive_paths_block_auto_merge(self):
         self.assertEqual(actions([
-            pr(1, labels=(gate.LABEL, "risk/security")),
+            pr(1, labels=("risk/security",)),
             pr(2, files=["infra/terraform/main.tf"]),
             pr(3, files=[".github/workflows/pull-request.yml"]),
             pr(4, files=[".agents/policies/default.json"]),
@@ -558,7 +633,7 @@ class ParseTest(unittest.TestCase):
             "deletions": 3,
             "changedFiles": 1,
             "author": {"__typename": "Bot", "login": "dependabot[bot]"},
-            "labels": {"nodes": [{"name": gate.LABEL}]},
+            "labels": {"nodes": []},
             "files": {"pageInfo": {"hasNextPage": False}, "nodes": [{"path": "pubspec.lock"}]},
             "reviewThreads": {
                 "pageInfo": {"hasNextPage": True},
@@ -615,7 +690,7 @@ class ParseTest(unittest.TestCase):
                     }
                 ]
             },
-            "timelineItems": {"nodes": [{"label": {"name": "other"}}]},
+            "timelineItems": {"nodes": [{"__typename": "ReadyForReviewEvent", "createdAt": "2026-11-21T11:45:00Z"}]},
             "comments": {
                 "nodes": [
                     {"body": "@dependabot rebase", "createdAt": "2026-11-21T11:00:00Z", "author": {"login": "owner"}},
@@ -632,7 +707,7 @@ class ParseTest(unittest.TestCase):
             (
                 p.open_threads,
                 p.threads_truncated,
-                p.label_removed,
+                p.ready_at,
                 p.dependabot,
                 p.rollup,
                 p.rebase_refused,
@@ -640,7 +715,8 @@ class ParseTest(unittest.TestCase):
                 p.files,
                 len(p.reviews),
             ),
-            (1, True, False, True, "SUCCESS", True, "CONTRIBUTOR", ["pubspec.lock"], 1),
+            (1, True, datetime(2026, 11, 21, 11, 45, tzinfo=timezone.utc), True, "SUCCESS", True, "CONTRIBUTOR",
+             ["pubspec.lock"], 1),
         )
         self.assertEqual(p.rebase_requested, datetime(2026, 11, 21, 11, 0, tzinfo=timezone.utc))
         # A failed GitGuardian check is recorded for the follow-up but leaves the rollup green (#635).
@@ -674,8 +750,8 @@ class PatchEquivalentMergeGateTest(unittest.TestCase):
         p_exact = pr(10, head="oldhead", reviews=[], comments=[old_comment])
         self.assertFalse(gate.needs_patch_id(p_exact))
 
-        p_unlabeled = pr(10, head="newhead", labels=(), reviews=[], comments=[old_comment])
-        self.assertFalse(gate.needs_patch_id(p_unlabeled))
+        p_draft = pr(10, head="newhead", draft=True, reviews=[], comments=[old_comment])
+        self.assertFalse(gate.needs_patch_id(p_draft))
 
         p_no_patch = pr(
             10,
@@ -732,7 +808,7 @@ class PatchEquivalentMergeGateTest(unittest.TestCase):
         self.assertEqual(actions([p_missing], owner="owner"), [])
 
 
-class FreezePriorityAndRaceTest(unittest.TestCase):
+class RaceTest(unittest.TestCase):
     def test_running_agent_review_prevents_concurrent_rebase_of_behind_pr(self):
         reviewing = pr(1, state="CLEAN", rollup="SUCCESS", reviews=[], review_running=True)
         behind = pr(2, state="BEHIND")
@@ -755,18 +831,18 @@ class FreezePriorityAndRaceTest(unittest.TestCase):
         self.assertEqual(res_fresh.actions, [])
         self.assertEqual({n: s for n, s, _ in res_fresh.report}[1], "in flight")
 
-        # Old head commit with freshly labeled queued review (startedAt not yet set) also stays in flight
-        queued_after_label = pr(
+        # Old head commit marked ready with a queued review (startedAt not yet set) also stays in flight
+        queued_after_ready = pr(
             1,
             state="CLEAN",
             rollup="SUCCESS",
             reviews=[],
             review_running=True,
             head_time=NOW - timedelta(hours=3),
-            labeled_at=NOW - timedelta(minutes=3),
+            ready_at=NOW - timedelta(minutes=3),
             review_started_at=None,
         )
-        self.assertEqual(actions([queued_after_label, behind], owner="owner"), [])
+        self.assertEqual(actions([queued_after_ready, behind], owner="owner"), [])
 
         # Fresh head commit whose Agent review check run itself stalled past STALL_AFTER unblocks behind PR
         stalled_check_run = pr(
@@ -791,67 +867,14 @@ class FreezePriorityAndRaceTest(unittest.TestCase):
         failed_review = pr(1, state="CLEAN", rollup="FAILURE", reviews=[], review_running=True)
         self.assertEqual(actions([failed_review, behind], owner="owner"), [("update", 2)])
 
-    def test_older_or_priority_ready_pr_not_held_behind_newer_validating_pr(self):
+    def test_older_ready_pr_not_held_behind_newer_validating_pr(self):
         older_ready = pr(1, files=["lib/a.dart"])
         newer_validating = pr(2, state="BLOCKED", rollup="PENDING", files=["lib/b.dart"])
         self.assertEqual(actions([older_ready, newer_validating], owner="owner"), [("merge", 1)])
 
-        # Priority PR #10 jumps ahead of normal validating PR #1
-        prio_ready = pr(10, labels=(gate.LABEL, gate.PRIORITY_LABEL), files=["lib/p.dart"])
-        normal_validating = pr(1, state="BLOCKED", rollup="PENDING", files=["lib/a.dart"])
-        self.assertEqual(actions([prio_ready, normal_validating], owner="owner"), [("merge", 10)])
-
-        # Normal PR #10 IS held behind priority validating PR #20
-        prio_validating = pr(20, labels=(gate.LABEL, gate.PRIORITY_LABEL), state="BLOCKED", rollup="PENDING", files=["lib/p.dart"])
-        normal_ready = pr(10, files=["lib/a.dart"])
-        self.assertEqual(actions([prio_validating, normal_ready], owner="owner"), [])
-
-    def test_resolve_freeze_mode_variants_and_fail_closed(self):
-        self.assertEqual(gate.resolve_freeze_mode("", []), ("none", ""))
-        self.assertEqual(gate.resolve_freeze_mode("none", []), ("none", ""))
-        mode, reason = gate.resolve_freeze_mode("", [{"number": 455, "title": "Epic"}])
-        self.assertEqual(mode, "batch")
-        self.assertIn("#455", reason)
-        self.assertEqual(gate.resolve_freeze_mode("batch", [])[0], "batch")
-        self.assertEqual(gate.resolve_freeze_mode("all", [])[0], "all")
-        self.assertEqual(gate.resolve_freeze_mode("true", [])[0], "all")
-        # Unknown values fail closed to all
-        self.assertEqual(gate.resolve_freeze_mode("weird-value", [])[0], "all")
-        # Failed freeze-issue lookup fails closed to all when env does not override it
-        err_mode, err_reason = gate.resolve_freeze_mode("", [], lookup_error="502 Bad Gateway")
-        self.assertEqual(err_mode, "all")
-        self.assertIn("502 Bad Gateway", err_reason)
-        # Explicit MERGE_GATE_FREEZE=batch still overrides a failed issue lookup
-        self.assertEqual(gate.resolve_freeze_mode("batch", [], lookup_error="502")[0], "batch")
-
-    def test_freeze_batch_and_all_preserve_normal_prs_and_allow_priority_under_batch(self):
-        normal = pr(1, files=["docs/a.md"])
-        prio = pr(5, labels=(gate.LABEL, gate.PRIORITY_LABEL), files=["docs/b.md"])
-        dep = pr(
-            6,
-            labels=(),
-            author="dependabot[bot]",
-            bot=True,
-            title="bump pkg from 1.0.0 to 1.0.1",
-            reviews=[],
-        )
-
-        # Under batch freeze: priority PR merges, normal PR & Dependabot opt-in are frozen
-        res_batch = gate.plan([normal, prio, dep], NOW, owner="owner", freeze_mode="batch", freeze_reason="epic #455")
-        self.assertEqual([(a, p.number) for a, p in res_batch.actions], [("merge", 5)])
-        by_pr = {n: (s, d) for n, s, d in res_batch.report}
-        self.assertEqual(by_pr[1][0], "frozen")
-        self.assertEqual(by_pr[6][0], "frozen")
-
-        # Under all freeze: nothing merges or labels, all reported frozen
-        res_all = gate.plan([normal, prio, dep], NOW, owner="owner", freeze_mode="all", freeze_reason="emergency")
-        self.assertEqual(res_all.actions, [])
-        by_pr_all = {n: s for n, s, _ in res_all.report}
-        self.assertEqual(by_pr_all, {5: "frozen", 1: "frozen", 6: "frozen"})
-
-        # Unfrozen: priority PR still integrates before older normal PR
-        res_open = gate.plan([normal, prio], NOW, owner="owner", freeze_mode="none")
-        self.assertEqual([(a, p.number) for a, p in res_open.actions], [("merge", 5)])
+        # A newer ready PR is held behind an older validating one.
+        self.assertEqual(actions([pr(10, files=["lib/a.dart"]), pr(5, state="BLOCKED", rollup="PENDING",
+                                                                  files=["lib/p.dart"])], owner="owner"), [])
 
 
 class SpeculativeMergeTrainTest(unittest.TestCase):
@@ -874,45 +897,32 @@ class SpeculativeMergeTrainTest(unittest.TestCase):
         self.assertEqual(gate.train_depth_for("0", day), 0)
         self.assertEqual(gate.train_depth_for("", day), gate.tuning.arm(knob, day))
 
-    def test_plan_train_orders_priority_retains_slot0_and_deletes_stale(self):
+    def test_plan_train_orders_oldest_first_and_deletes_stale(self):
         prs = [
+            pr(12, state="BEHIND", rollup="SUCCESS"),
             pr(10, state="BEHIND", rollup="SUCCESS"),
             pr(11, state="BEHIND", rollup="SUCCESS"),
-            pr(12, state="BEHIND", rollup="SUCCESS"),
-            pr(20, state="CLEAN", rollup="PENDING", labels=(gate.LABEL, gate.PRIORITY_LABEL)),
+            pr(20, state="CLEAN", rollup="PENDING"),
         ]
         existing = [
-            "merge-train/pr-20",  # slot 0 existing ref must be retained while open
-            "merge-train/pr-10",
-            "merge-train/pr-12",  # outside depth=2 (slots: 20, 10, 11)
+            "merge-train/pr-10",  # slot 0 existing ref is retained while open
+            "merge-train/pr-20",  # outside depth=2 (slots: 10, 11, 12)
             "merge-train/pr-99",  # merged/stale ref
         ]
         tp = gate.plan_train(prs, existing, depth=2, owner="owner", history=[])
-        self.assertEqual([(s.pr.number, s.push) for s in tp.slots], [(20, False), (10, True), (11, True)])
-        self.assertEqual(tp.delete_refs, ["merge-train/pr-12", "merge-train/pr-99"])
+        self.assertEqual([(s.pr.number, s.push) for s in tp.slots], [(10, False), (11, True), (12, True)])
+        self.assertEqual(tp.delete_refs, ["merge-train/pr-20", "merge-train/pr-99"])
 
-    def test_plan_train_respects_batch_and_all_freeze(self):
-        normal = pr(10, state="BEHIND")
-        prio1 = pr(20, state="CLEAN", rollup="PENDING", labels=(gate.LABEL, gate.PRIORITY_LABEL))
-        prio2 = pr(21, state="BEHIND", labels=(gate.LABEL, gate.PRIORITY_LABEL))
+    def test_plan_train_depth_zero_deletes_every_ref(self):
         existing = ["merge-train/pr-10", "merge-train/pr-21"]
-
-        batch_plan = gate.plan_train([normal, prio1, prio2], existing, depth=3, freeze_mode="batch", owner="owner", history=[])
-        self.assertEqual([(s.pr.number, s.push) for s in batch_plan.slots], [(20, False), (21, True)])
-        self.assertEqual(batch_plan.delete_refs, ["merge-train/pr-10"])
-
-        all_plan = gate.plan_train([normal, prio1, prio2], existing, depth=3, freeze_mode="all", owner="owner", history=[])
-        self.assertEqual(all_plan.slots, [])
-        self.assertEqual(all_plan.delete_refs, ["merge-train/pr-10", "merge-train/pr-21"])
-
-        disabled = gate.plan_train([normal, prio1, prio2], existing, depth=0, freeze_mode="none", owner="owner", history=[])
+        disabled = gate.plan_train([pr(10, state="BEHIND")], existing, depth=0, owner="owner", history=[])
         self.assertEqual(disabled.slots, [])
-        self.assertEqual(disabled.delete_refs, ["merge-train/pr-10", "merge-train/pr-21"])
+        self.assertEqual(disabled.delete_refs, existing)
 
     def test_plan_train_excludes_unreviewed_forks_and_security_prs(self):
         unreviewed = pr(10, state="CLEAN", reviews=[])
         fork_pr = pr(11, state="CLEAN", fork=True)
-        sec_pr = pr(12, state="CLEAN", labels=(gate.LABEL, gate.SECURITY_LABEL))
+        sec_pr = pr(12, state="CLEAN", labels=("risk/security",))
         ok1 = pr(13, state="CLEAN")
         ok2 = pr(14, state="BEHIND")
         tp = gate.plan_train([unreviewed, fork_pr, sec_pr, ok1, ok2], [], depth=3, owner="owner", history=[])
@@ -1142,17 +1152,13 @@ class SpeculativeMergeTrainTest(unittest.TestCase):
         self.assertEqual(states["merge-train/pr-20"].rollup, "FAILURE")
 
 
-class MainFreezeSafetyTest(unittest.TestCase):
-    def test_main_fails_closed_and_writes_summary_when_freeze_issues_lookup_fails(self):
-        ready_pr = pr(10, files=["docs/a.md"])
-        executed: list[tuple[str, int]] = []
+class MainReviewModeTest(unittest.TestCase):
+    def run_main(self, auto_review):
+        executed = []
 
         class FakeGitHub(OfflineGitHub):
             def prs(self):
-                return [ready_pr]
-
-            def freeze_issues(self):
-                raise RuntimeError("gh api failed: 502 Bad Gateway")
+                return [pr(10, files=["docs/a.md"])] if not executed else []
 
             def populate_patch_ids(self, prs):
                 pass
@@ -1162,47 +1168,7 @@ class MainFreezeSafetyTest(unittest.TestCase):
 
             def execute(self, action, p, bypass=None):
                 executed.append((action, p.number))
-                return "merged"
-
-            def train_ref_states(self):
-                raise AssertionError("train_ref_states should be skipped on freeze lookup error")
-
-        stdout = io.StringIO()
-        with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True):
-            with redirect_stdout(stdout):
-                rc = gate.main(["--repo", "owner/repo", "--apply"])
-
-        self.assertEqual(rc, 0)
-        self.assertEqual(executed, [])
-        out = stdout.getvalue()
-        self.assertIn("**Integration freeze active:** `all`", out)
-        self.assertIn("freeze-issue lookup failed", out)
-        self.assertIn("train sync skipped", out)
-
-    def test_main_rechecks_live_freeze_state_before_executing_merge(self):
-        normal_pr = pr(10, files=["docs/a.md"])
-        executed: list[tuple[str, int]] = []
-        freeze_calls = 0
-
-        class FakeGitHub(OfflineGitHub):
-            def prs(self):
-                return [normal_pr]
-
-            def freeze_issues(self):
-                nonlocal freeze_calls
-                freeze_calls += 1
-                # First lookup (before planning) is unfrozen; second lookup (right before merge) sees #455!
-                return [] if freeze_calls == 1 else [{"number": 455, "title": "Urgent freeze"}]
-
-            def populate_patch_ids(self, prs):
-                pass
-
-            def risk_bypass_value(self):
-                return None, None
-
-            def execute(self, action, p, bypass=None):
-                executed.append((action, p.number))
-                return "merged"
+                return "merged as abc1234"
 
             def train_ref_states(self):
                 return {}
@@ -1211,20 +1177,25 @@ class MainFreezeSafetyTest(unittest.TestCase):
                 return []
 
         stdout = io.StringIO()
-        with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True):
+        with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
+                mock.patch.dict("os.environ", {"AUTO_REVIEW": auto_review}):
             with redirect_stdout(stdout):
                 rc = gate.main(["--repo", "owner/repo", "--apply"])
+        return rc, executed, stdout.getvalue()
 
-        self.assertEqual(rc, 0)
-        self.assertEqual(executed, [])
-        self.assertGreaterEqual(freeze_calls, 2)
-        out = stdout.getvalue()
-        self.assertIn("#10: merge skipped — integration freeze (batch:", out)
-        self.assertIn("#455", out)
+    def test_manual_mode_merges_nothing(self):
+        for value in ("", "false"):
+            with self.subTest(value=value):
+                rc, executed, out = self.run_main(value)
+                self.assertEqual((rc, executed), (0, []))
+                self.assertIn("| #10 | manual mode |", out)
+
+    def test_auto_mode_merges(self):
+        rc, executed, _ = self.run_main("true")
+        self.assertEqual((rc, executed), (0, [("merge", 10)]))
 
 
-def bypass_pr(number=1, labels=(gate.LABEL,), **kw):
-    kw.setdefault("reviews", [])
+def bypass_pr(number=1, labels=(), **kw):
     return pr(number, labels=labels, **kw)
 
 
@@ -1244,10 +1215,8 @@ class RiskBypassTest(unittest.TestCase):
         "malformed-time": "2027-03-02T00:00",
     }
     LIFTED = {
-        "risk/security": {"labels": (gate.LABEL, gate.SECURITY_LABEL)},
+        "risk/security": {"labels": ("risk/security",)},
         "security-paths": {"files": [".github/workflows/merge-gate.yml"]},
-        "one-way-door": {"body": "**Door:** one-way"},
-        "one-way-door-label": {"labels": (gate.LABEL, gate.ONE_WAY_LABEL)},
     }
     KEPT = {
         "secrets": {"files": ["scripts/secrets/rotate.py"]},
@@ -1265,7 +1234,7 @@ class RiskBypassTest(unittest.TestCase):
     def active(self, value):
         return gate.risk_bypass_until(value, today=self.TODAY) is not None
 
-    def merges(self, candidate, value, self_managed=True):
+    def merges(self, candidate, value, self_managed=False):
         result = gate.plan([candidate], NOW, history=[], self_managed=self_managed, risk_bypass=self.active(value))
         return [(a, p.number) for a, p in result.actions] == [("merge", candidate.number)]
 
@@ -1285,22 +1254,20 @@ class RiskBypassTest(unittest.TestCase):
                     candidate = bypass_pr(**kwargs)
                     self.assertEqual(self.merges(candidate, value), name.startswith("active"))
                     if name.startswith("active"):
-                        report = gate.plan([candidate], NOW, history=[], self_managed=True,
-                                           risk_bypass=True).report[0][2]
+                        report = gate.plan([candidate], NOW, history=[], risk_bypass=True).report[0][2]
                         self.assertIn(gate.RISK_BYPASS_VAR, report)
-                        self.assertEqual(gate.bypassed_holds(candidate, True),
-                                         ["one-way-door" if hold.startswith("one-way") else hold])
+                        self.assertEqual(gate.bypassed_holds(candidate, True, history=[]), [hold])
 
     def test_each_kept_hold_stays_with_any_switch_value(self):
         for hold, kwargs in self.KEPT.items():
             for name, value in self.VALUES.items():
                 with self.subTest(hold=hold, value=name):
-                    candidate = bypass_pr(labels=(gate.LABEL, gate.SECURITY_LABEL), **kwargs)
+                    candidate = bypass_pr(labels=("risk/security",), **kwargs)
                     self.assertFalse(self.merges(candidate, value))
-                    self.assertEqual(gate.bypassed_holds(candidate, self.active(value)), [])
-                    report = gate.plan([candidate], NOW, history=[], self_managed=True,
+                    self.assertEqual(gate.bypassed_holds(candidate, self.active(value), history=[]), [])
+                    report = gate.plan([candidate], NOW, history=[],
                                        risk_bypass=self.active(value)).report[0][2]
-                    self.assertIn(gate.SECURITY_LABEL, report)
+                    self.assertIn("risk/security", report)
                     if self.active(value):
                         self.assertIn("does not lift kept hold", report)
                         self.assertIn(hold.split("-")[0] if hold.startswith(("secrets", "production")) else
@@ -1309,15 +1276,26 @@ class RiskBypassTest(unittest.TestCase):
     def test_kept_holds_also_block_a_bypassed_one_way_door(self):
         candidate = bypass_pr(body="**Door:** one-way", files=["scripts/secrets/rotate.py"])
         self.assertFalse(self.merges(candidate, "2027-03-02"))
-        label_only = bypass_pr(labels=(gate.LABEL, gate.ONE_WAY_LABEL), files=["scripts/secrets/rotate.py"])
+        label_only = bypass_pr(labels=("door/one-way",), files=["scripts/secrets/rotate.py"])
         self.assertFalse(self.merges(label_only, "2027-03-02"))
 
     def test_bypass_adds_no_hold_to_a_pr_without_a_lifted_hold(self):
-        for hold in ("secrets", "secrets-human", "secrets-env", "spec-concept"):
-            kwargs = self.KEPT[hold]
+        for kwargs in ({"files": ["assets/.env"]},
+                       {"files": ["specs/new.md"], "added_files": ["specs/new.md"]}):
             for name, value in self.VALUES.items():
-                with self.subTest(hold=hold, value=name):
+                with self.subTest(files=kwargs["files"], value=name):
                     self.assertTrue(self.merges(bypass_pr(**kwargs), value))
+
+    def test_keep_rules_hold_with_any_switch_value(self):
+        # #625 rules that ADR 0012 does not lift stay owner merge while the switch is active.
+        for kwargs in ({"body": "**Blast Radius:** high"}, {"files": ["lib/services/firebase_auth_service.dart"]},
+                       {"files": ["specs/data-model.md"]}, {"files": ["scripts/secrets/rotate.py"]}):
+            for name, value in self.VALUES.items():
+                with self.subTest(kwargs=str(kwargs), value=name):
+                    candidate = bypass_pr(labels=("risk/security",), **kwargs)
+                    self.assertFalse(self.merges(candidate, value))
+                    self.assertEqual(gate.plan([candidate], NOW, history=[], risk_bypass=self.active(value))
+                                     .report[0][1], "owner merge")
 
     def test_other_requirements_still_hold_under_the_bypass(self):
         for kwargs in (
@@ -1325,23 +1303,27 @@ class RiskBypassTest(unittest.TestCase):
             {"open_threads": 1},
             {"state": "DIRTY"},
             {"author": "stranger", "author_association": "NONE"},
-            {"labels": (gate.LABEL, gate.SECURITY_LABEL, "review/human")},
+            {"labels": ("risk/security", "review/human")},
         ):
             with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
-                kwargs.setdefault("labels", (gate.LABEL, gate.SECURITY_LABEL))
+                kwargs.setdefault("labels", ("risk/security",))
                 self.assertFalse(self.merges(bypass_pr(**kwargs), "2027-03-02"))
 
-    def test_auto_review_mode_still_needs_the_one_way_door_attestation(self):
-        candidate = bypass_pr(body="**Door:** one-way")
-        self.assertFalse(self.merges(candidate, "2027-03-02", self_managed=False))
-        self.assertTrue(self.merges(bypass_pr(labels=(gate.LABEL, gate.SECURITY_LABEL)), "2027-03-02",
-                                    self_managed=True))
+    def test_one_way_door_keeps_the_human_tier_in_auto_mode(self):
+        # ADR 0012 Gate: in auto review mode the required review tier still applies, and
+        # the human tier is owner merge (#625).
+        for candidate in (bypass_pr(body="**Door:** one-way"), bypass_pr(labels=("door/one-way",))):
+            self.assertFalse(self.merges(candidate, "2027-03-02"))
+            report = gate.plan([candidate], NOW, history=[], risk_bypass=True).report[0]
+            self.assertEqual(report[1], "owner merge")
+            self.assertIn("human-tier", report[2])
+        self.assertTrue(self.merges(bypass_pr(labels=("risk/security",)), "2027-03-02"))
 
     def test_train_includes_bypassed_prs_only_while_active(self):
-        candidate = bypass_pr(labels=(gate.LABEL, gate.SECURITY_LABEL))
-        active = gate.plan_train([candidate], [], history=[], self_managed=True, risk_bypass=True)
+        candidate = bypass_pr(labels=("risk/security",))
+        active = gate.plan_train([candidate], [], history=[], risk_bypass=True)
         self.assertEqual([slot.pr.number for slot in active.slots], [1])
-        self.assertEqual(gate.plan_train([candidate], [], history=[], self_managed=True).slots, [])
+        self.assertEqual(gate.plan_train([candidate], [], history=[]).slots, [])
 
     def test_from_node_reads_added_files(self):
         node = {
@@ -1469,8 +1451,6 @@ class ReadinessBeforeMergeTest(unittest.TestCase):
             def prs(self):
                 return [ready_pr]
 
-            def freeze_issues(self):
-                return []
 
             def populate_patch_ids(self, prs):
                 pass
@@ -1491,7 +1471,8 @@ class ReadinessBeforeMergeTest(unittest.TestCase):
             def gitguardian_subjects(self, prs):
                 return []
 
-        with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True):
+        with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
+                mock.patch.dict("os.environ", {"AUTO_REVIEW": "true"}):
             with redirect_stdout(io.StringIO()):
                 rc = gate.main(["--repo", "owner/repo", "--apply"])
         self.assertEqual(rc, 0)
@@ -1512,8 +1493,6 @@ class GitGuardianGateTest(unittest.TestCase):
             def prs(self):
                 return [flagged] if not executed else []
 
-            def freeze_issues(self):
-                return []
 
             def populate_patch_ids(self, prs):
                 pass
@@ -1536,7 +1515,8 @@ class GitGuardianGateTest(unittest.TestCase):
 
         stdout = io.StringIO()
         with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
-                mock.patch.object(gate.gitguardian_followup, "follow_up", side_effect=follow_up):
+                mock.patch.object(gate.gitguardian_followup, "follow_up", side_effect=follow_up), \
+                mock.patch.dict("os.environ", {"AUTO_REVIEW": "true"}):
             with redirect_stdout(stdout):
                 rc = gate.main(["--repo", "owner/repo", "--apply"])
         return rc, executed, stdout.getvalue()
@@ -1569,7 +1549,7 @@ class RiskBypassAuditTest(unittest.TestCase):
 
     def test_bypassed_merge_writes_event_and_comment(self):
         gh = RecordingGitHub()
-        candidate = bypass_pr(7, labels=(gate.LABEL, gate.SECURITY_LABEL))
+        candidate = bypass_pr(7, labels=("risk/security",))
         stdout = io.StringIO()
         with redirect_stdout(stdout):
             outcome = gh.execute("merge", candidate, bypass=(["risk/security"], self.UNTIL))
@@ -1605,15 +1585,13 @@ class RiskBypassAuditTest(unittest.TestCase):
         self.assertIsNone(gate.risk_bypass_until(value))
 
     def run_main(self, value):
-        security_pr = bypass_pr(10, labels=(gate.LABEL, gate.SECURITY_LABEL), files=["docs/a.md"])
+        security_pr = bypass_pr(10, labels=("risk/security",), files=["docs/a.md"])
         executed = []
 
         class FakeGitHub(OfflineGitHub):
             def prs(self):
                 return [security_pr] if not executed else []
 
-            def freeze_issues(self):
-                return []
 
             def populate_patch_ids(self, prs):
                 pass
@@ -1629,7 +1607,7 @@ class RiskBypassAuditTest(unittest.TestCase):
                 return []
 
         stdout = io.StringIO()
-        env = {gate.RISK_BYPASS_VAR: value, "AUTO_REVIEW": ""}
+        env = {gate.RISK_BYPASS_VAR: value, "AUTO_REVIEW": "true"}
         with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
                 mock.patch.dict("os.environ", env):
             with redirect_stdout(stdout):
@@ -1650,7 +1628,7 @@ class RiskBypassAuditTest(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertEqual(executed, [])
                 self.assertIn("risk-bypass=inactive", out)
-                self.assertIn("risk/security PRs require human merge", out)
+                self.assertIn("| #10 | owner merge | risk/security (PR carries risk/security); ready at 0000010: the owner merges directly |", out)
 
 
 if __name__ == "__main__":
