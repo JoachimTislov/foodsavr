@@ -123,14 +123,22 @@ class _CollectionListViewState extends State<CollectionListView> {
         // The kickstart offers the first one.
         builder: (context, _) => _controller.collections.isEmpty
             ? const SizedBox.shrink()
-            : FloatingActionButton(
-                heroTag:
-                    'collection_list_fab_${widget.typeFilter?.name ?? 'all'}',
-                tooltip: widget.typeFilter == CollectionType.shoppingList
-                    ? 'collection.add_shopping_list'.tr()
-                    : 'collection.add_inventory'.tr(),
-                onPressed: _createCollection,
-                child: const Icon(Icons.add),
+            : ValueListenableBuilder<bool>(
+                valueListenable: getIt<CollectionCreateFlow>().guard.busy,
+                builder: (context, busy, _) => FloatingActionButton(
+                  heroTag:
+                      'collection_list_fab_${widget.typeFilter?.name ?? 'all'}',
+                  tooltip: widget.typeFilter == CollectionType.shoppingList
+                      ? 'collection.add_shopping_list'.tr()
+                      : 'collection.add_inventory'.tr(),
+                  onPressed: busy ? null : _createCollection,
+                  child: busy
+                      ? const SizedBox.square(
+                          dimension: 24, // Material icon size.
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.add),
+                ),
               ),
       ),
       body: ListenableBuilder(
