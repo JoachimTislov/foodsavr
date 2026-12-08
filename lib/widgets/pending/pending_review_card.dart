@@ -12,14 +12,12 @@ class PendingReviewCard extends StatelessWidget {
     super.key,
     required this.review,
     required this.onKeep,
-    required this.onUseSuggestion,
     required this.onKeepAll,
     required this.onSave,
   });
 
   final PendingReview review;
   final void Function(PendingItem item, bool keep) onKeep;
-  final void Function(PendingItem item, bool use) onUseSuggestion;
   final ValueChanged<bool> onKeepAll;
   final VoidCallback onSave;
 
@@ -78,9 +76,6 @@ class PendingReviewCard extends StatelessWidget {
               PendingItemTile(
                 item: item,
                 onChanged: saving ? null : (keep) => onKeep(item, keep),
-                onUseSuggestion: saving
-                    ? null
-                    : (use) => onUseSuggestion(item, use),
               ),
             if (error != null)
               Padding(

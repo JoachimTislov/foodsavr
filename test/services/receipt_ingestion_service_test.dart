@@ -16,8 +16,6 @@ import 'package:receipt_recognition/receipt_recognition.dart';
 import 'package:receipt_recognition/src/models/recognized_unit.dart';
 import 'package:receipt_recognition/src/services/ocr/receipt_text_line.dart';
 
-import '../support/fake_product_repository.dart';
-
 class _MockProductService extends Mock implements ProductService {}
 
 class _MockCollectionService extends Mock implements CollectionService {}
@@ -30,6 +28,7 @@ class _InMemoryReceiptRepository implements IReceiptRepository {
   final Map<String, ReceiptRecord> records = {};
   bool failExists = false;
   bool failPartsOf = false;
+  bool failCreate = false;
 
   @override
   Future<bool> exists(String userId, String receiptId) async {
@@ -39,6 +38,7 @@ class _InMemoryReceiptRepository implements IReceiptRepository {
 
   @override
   Future<bool> create(String userId, ReceiptRecord record) async {
+    if (failCreate) throw Exception('create failed');
     final key = '$userId/${record.id}';
     if (records.containsKey(key)) return false;
     records[key] = record;
@@ -116,7 +116,6 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(_FakeProduct());
-    registerFallbackValue(DateTime(2026));
   });
 
   setUp(() {
@@ -864,122 +863,6 @@ void main() {
 
   group('confirming reviewed lines', () {
     const catalog = [CatalogProduct(id: 'cat-tine', name: 'Tine Helmelk')];
-    late Product tine;
-
-    setUp(() {
-      tine = const Product(
-        id: 'cat-tine',
-        name: 'Tine Helmelk',
-        description: '',
-        userId: 'user-1',
-      );
-      when(
-        () => productService.addExpiry(
-          any(),
-          any(),
-          quantity: any(named: 'quantity'),
-          estimated: any(named: 'estimated'),
-          registeredAt: any(named: 'registeredAt'),
-        ),
-      ).thenAnswer((invocation) async {
-        final date = invocation.positionalArguments[1] as DateTime;
-        return tine.withExpiry(
-          date,
-          quantity: invocation.namedArguments[#quantity] as int,
-          estimated: true,
-        );
-      });
-    });
-
-    test('a line with an applied match adds stock to that product', () async {
-      final receipt = _receipt([_position('2 STK Helmelk'), _position('Eggs')]);
-      final first = await service.ingestReceiptDetailed(
-        receipt,
-        'user-1',
-        collectionId: 'inv-1',
-        catalog: catalog,
-      );
-      expect(first.pendingItems.single.input.rawName, '2 STK Helmelk');
-
-      final confirmed = await service.ingestReceiptDetailed(
-        receipt,
-        'user-1',
-        collectionId: 'inv-1',
-        matches: {0: 'cat-tine'},
-      );
-
-      expect(confirmed.failedItems, 0);
-      expect(confirmed.savedProducts.map((p) => p.id), [
-        'cat-tine',
-        'generated-0',
-      ]);
-      expect(created.map((p) => p.receiptLineName), ['Eggs']);
-      verify(
-        () => productService.addExpiry(
-          'cat-tine',
-          any(),
-          quantity: 2,
-          estimated: true,
-          registeredAt: any(named: 'registeredAt'),
-        ),
-      ).called(1);
-      // The matched product keeps its placement; only the new one is placed.
-      verify(
-        () =>
-            collectionService.addProductsToCollection('inv-1', ['generated-0']),
-      ).called(1);
-      final record = receipts.records['user-1/${ReceiptRecord.idFor(receipt)}'];
-      expect(record!.isPart, isFalse);
-      expect(record.lines, [0, 1]);
-      // Only the created product is listed, so the count and a revert
-      // leave the matched product alone.
-      expect(record.productIds, ['generated-0']);
-      expect(record.itemCount, 1);
-    });
-
-    test('reverting the receipt keeps the matched product', () async {
-      final receipt = _receipt([_position('Helmelk'), _position('Eggs')]);
-      await service.ingestReceiptDetailed(
-        receipt,
-        'user-1',
-        matches: {0: 'cat-tine'},
-      );
-      final record =
-          receipts.records['user-1/${ReceiptRecord.idFor(receipt)}']!;
-      final repository = FakeProductRepository([tine, ...created]);
-
-      await repository.revertImport('user-1', record.id, record.productIds);
-
-      expect(repository.products.map((p) => p.id), ['cat-tine']);
-    });
-
-    test('a failed stock update leaves the line open for a retry', () async {
-      final receipt = _receipt([_position('Helmelk'), _position('Eggs')]);
-      when(
-        () => productService.addExpiry(
-          any(),
-          any(),
-          quantity: any(named: 'quantity'),
-          estimated: any(named: 'estimated'),
-          registeredAt: any(named: 'registeredAt'),
-        ),
-      ).thenThrow(StateError('Product not found: cat-tine'));
-
-      final failed = await service.ingestReceiptDetailed(
-        receipt,
-        'user-1',
-        matches: {0: 'cat-tine'},
-      );
-
-      expect(failed.failedItems, 1);
-      expect(created.map((p) => p.receiptLineName), ['Eggs']);
-      final retry = await service.ingestReceiptDetailed(receipt, 'user-1');
-      expect(retry.savedProducts.map((p) => p.receiptLineName), ['Helmelk']);
-      expect(
-        (await service.ingestReceiptDetailed(receipt, 'user-1')).alreadyAdded,
-        isTrue,
-      );
-    });
 
     test('discarding every line records the receipt as handled', () async {
       final receipt = _receipt([_position('Helmelk')]);
@@ -1004,6 +887,21 @@ void main() {
       expect(rescan.alreadyAdded, isTrue);
       expect(rescan.pendingItems, isEmpty);
       verifyNever(() => productService.addProduct(any()));
+    });
+
+    test('a failed record of a discard-only save is reported', () async {
+      final receipt = _receipt([_position('Helmelk')]);
+      receipts.failCreate = true;
+
+      await expectLater(
+        service.ingestReceiptDetailed(
+          receipt,
+          'user-1',
+          excluded: {...receipt.positions},
+        ),
+        throwsException,
+      );
+      expect(receipts.records, isEmpty);
     });
 
     test(
