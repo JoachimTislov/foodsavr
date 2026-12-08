@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr_core/foodsavr_core.dart' show IngestionSource;
 import 'package:foodsavr/interfaces/i_validator.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
@@ -77,6 +78,7 @@ void main() {
     expect(result.product.id, isNotEmpty);
     expect(result.product.barcode, '0000000123456');
     expect(repository.added, hasLength(1));
+    expect(repository.added.single.source, IngestionSource.barcode);
     expect(queue.entries, [
       QueuedBarcodeLookup(
         productId: result.product.id,

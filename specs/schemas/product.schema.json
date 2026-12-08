@@ -43,7 +43,23 @@
       "description": "Scope in the shared products collection: global = shared registry, personal = user-owned template, current = concrete inventory item"
     },
     "mappedFromProductId": { "type": ["string", "null"] },
-    "tags": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Labels from APIs like Open Food Facts" }
+    "tags": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Labels from APIs like Open Food Facts" },
+    "createdAt": { "type": ["string", "null"], "format": "date-time", "description": "Set by the repository when the document is created; client clock, UTC (specs/data-model.md)" },
+    "updatedAt": { "type": ["string", "null"], "format": "date-time", "description": "Set by the repository on every write; client clock, UTC" },
+    "source": { "type": ["string", "null"], "enum": ["receipt", "loyaltyApi", "barcode", "freeText", null], "description": "How the product was first added (IngestionSource names); an unknown value reads as null" },
+    "purchasedAt": { "type": ["string", "null"], "format": "date-time", "description": "Time of the latest purchase" },
+    "price": { "type": ["number", "null"], "minimum": 0, "description": "Unit price of the latest purchase in major units of currency (24.9 = 24.90 NOK)" },
+    "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$", "description": "ISO 4217 code of price; required when price is set" },
+    "store": {
+      "type": ["object", "null"],
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "id": { "type": ["string", "null"], "description": "The chain's id for the store, when the source names one" }
+      },
+      "additionalProperties": false,
+      "description": "Where the latest purchase was made (PurchaseStore)"
+    }
   },
   "additionalProperties": false
 }
