@@ -16,6 +16,7 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
   final FirebaseRemoteConfig? _remoteConfig;
   final Map<String, bool> _defaults;
   final Logger _logger;
+  final List<Duration> _retryDelays;
   late Map<String, bool> _values = Map.of(_defaults);
   StreamSubscription<RemoteConfigUpdate>? _updates;
   Future<bool>? _cachedLoad;
@@ -27,7 +28,21 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
   static const minimumFetchInterval = Duration(hours: 1);
   static const fetchTimeout = Duration(seconds: 10);
 
-  FeatureModuleRemoteConfig(this._remoteConfig, this._defaults, this._logger);
+  /// Waits before each retry of a failed first fetch (#730). Bounded: after
+  /// the last one, cached values or the bundled defaults stay until real-time
+  /// updates or the next launch. [start] is not awaited at startup, so the
+  /// retries never hold the app or its loader.
+  static const defaultRetryDelays = [
+    Duration(seconds: 2),
+    Duration(seconds: 6),
+  ];
+
+  FeatureModuleRemoteConfig(
+    this._remoteConfig,
+    this._defaults,
+    this._logger, {
+    List<Duration> retryDelays = defaultRetryDelays,
+  }) : _retryDelays = retryDelays;
 
   /// Whether the parameter [key] leaves its module on. Unknown keys stay on.
   bool isOn(String key) => _values[key] ?? true;
@@ -72,11 +87,10 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
           minimumFetchInterval: minimumFetchInterval,
         ),
       );
-      await remoteConfig.fetchAndActivate();
     } catch (e) {
-      // Activated values from an earlier launch, else the bundled defaults.
-      _logger.w('Remote Config fetch failed; using cached values: $e');
+      _logger.w('Could not apply Remote Config settings: $e');
     }
+    await _fetchWithRetry(remoteConfig);
     if (_disposed) return;
     _refresh();
     try {
@@ -98,6 +112,26 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
     } catch (e) {
       // Platforms without real-time listeners pick up changes on the next fetch.
       _logger.w('Remote Config real-time updates unavailable: $e');
+    }
+  }
+
+  /// Fetches and activates, retrying a failure after each of [_retryDelays].
+  /// Meanwhile the values already in effect stay.
+  Future<void> _fetchWithRetry(FirebaseRemoteConfig remoteConfig) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        await remoteConfig.fetchAndActivate();
+        return;
+      } catch (e) {
+        if (attempt >= _retryDelays.length) {
+          // Activated values from an earlier launch, else the bundled defaults.
+          _logger.w('Remote Config fetch failed; using cached values: $e');
+          return;
+        }
+        _logger.i('Remote Config fetch failed; retrying: $e');
+      }
+      await Future<void>.delayed(_retryDelays[attempt]);
+      if (_disposed) return;
     }
   }
 

@@ -41,7 +41,12 @@ void main() {
   tearDown(() => updates.close());
 
   FeatureModuleRemoteConfig create([FirebaseRemoteConfig? config]) =>
-      FeatureModuleRemoteConfig(config, defaults, Logger(level: Level.off));
+      FeatureModuleRemoteConfig(
+        config,
+        defaults,
+        Logger(level: Level.off),
+        retryDelays: const [Duration.zero, Duration.zero],
+      );
 
   test('starts from the bundled defaults; unknown keys stay on', () {
     final config = create(remoteConfig);
@@ -83,6 +88,69 @@ void main() {
 
     expect(config.isOn('module_a'), isTrue);
     expect(config.isOn('module_b'), isFalse);
+  });
+
+  test(
+    'a transient fetch failure is retried; defaults apply meanwhile',
+    () async {
+      server = {'module_a': false, 'module_b': true};
+      final second = Completer<bool>();
+      var attempts = 0;
+      when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) {
+        attempts++;
+        return attempts == 1
+            ? Future<bool>.error(Exception('transient'))
+            : second.future;
+      });
+      when(() => remoteConfig.getBool(any())).thenAnswer((invocation) {
+        final key = invocation.positionalArguments.single as String;
+        return attempts > 1 && second.isCompleted
+            ? server[key]!
+            : defaults[key]!;
+      });
+      final config = create(remoteConfig);
+      addTearDown(config.dispose);
+
+      final starting = config.start();
+      await pumpEventQueue();
+
+      expect(attempts, 2);
+      expect(config.isOn('module_a'), isTrue);
+      expect(config.isOn('module_b'), isFalse);
+
+      second.complete(true);
+      await starting;
+
+      expect(config.isOn('module_a'), isFalse);
+      expect(config.isOn('module_b'), isTrue);
+    },
+  );
+
+  test(
+    'retries are bounded; a persistent failure keeps the defaults',
+    () async {
+      when(
+        () => remoteConfig.fetchAndActivate(),
+      ).thenThrow(Exception('offline'));
+      final config = create(remoteConfig);
+      addTearDown(config.dispose);
+
+      await config.start();
+
+      verify(() => remoteConfig.fetchAndActivate()).called(3);
+      expect(config.isOn('module_a'), isTrue);
+      expect(config.isOn('module_b'), isFalse);
+    },
+  );
+
+  test('the default retry schedule is short and bounded', () {
+    final total = FeatureModuleRemoteConfig.defaultRetryDelays.fold(
+      Duration.zero,
+      (sum, delay) => sum + delay,
+    );
+
+    expect(FeatureModuleRemoteConfig.defaultRetryDelays, isNotEmpty);
+    expect(total, lessThanOrEqualTo(const Duration(seconds: 30)));
   });
 
   test(
