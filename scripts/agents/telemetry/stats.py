@@ -5,7 +5,7 @@ Reads `telemetry_runs`, `telemetry_run_refs`, `telemetry_operations` and
 references it carries. A child thread's time is not counted again inside its
 parent: the parent's `subagent_delegation` time leaves the operation split and
 its active compute, and only root threads add wall-clock time. A quota event
-seen by two sources counts once.
+seen by two sources counts once, in exhaustion counts, waits and burn alike.
 """
 from __future__ import annotations
 
@@ -37,6 +37,8 @@ NUMBER = re.compile(r"(\d+)$")
 NONE, UNKNOWN = "(none)", "(unknown)"
 # Window names as harness_usage reports them; exact durations win.
 WINDOWS = {300: "5h", 10080: "weekly"}
+# Providers whose input_tokens already include the cached reads (Codex); others report them beside it.
+INCLUSIVE_INPUT = {"codex", "openai"}
 WINDOW_NAMES = {"5h": "5h", "five_hour": "5h", "session": "5h", "weekly": "weekly", "7d": "weekly", "seven_day": "weekly"}
 
 
@@ -60,7 +62,8 @@ def load(database: Path, since: datetime | None = None) -> list[Run]:
     """Projected runs recorded since about `since` (select() applies the exact bound).
 
     A missing database or projection is no runs. Timestamps carry offsets, so the
-    SQL bound is one day early and compares the date prefix only.
+    SQL bound is one day early and compares the date prefix only. All four tables
+    are read in one short read transaction, so a concurrent sync cannot mix generations.
     """
     if not database.is_file():
         return []
@@ -68,8 +71,10 @@ def load(database: Path, since: datetime | None = None) -> list[Run]:
     scoped = "record_id IN (SELECT record_id FROM telemetry_runs WHERE recorded_at >= ?)"
     columns = ", ".join(("record_id", *RUN_FIELDS, *USAGE_FIELDS, *DIFF_FIELDS))
     try:
-        with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as connection:
+        with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True,
+                                     isolation_level=None)) as connection:
             connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN")  # one snapshot; closing the connection ends it
             runs = {row["record_id"]: Run(dict(row)) for row in
                     connection.execute(f"SELECT {columns} FROM telemetry_runs WHERE recorded_at >= ?", (bound,))}
             for row in connection.execute(
@@ -169,6 +174,13 @@ def operation_totals(runs: list[Run]) -> tuple[list[dict[str, Any]], float]:
     return rows, excluded
 
 
+def prompt_tokens(run: Run) -> float:
+    """Prompt tokens including cache reads, whichever way the provider reports them."""
+    inputs, cached = run.amount("input_tokens"), run.amount("cached_input_tokens")
+    inclusive = (str(run.get("provider") or "").casefold() in INCLUSIVE_INPUT or run.get("source") == "codex")
+    return inputs if inclusive and cached <= inputs else inputs + cached
+
+
 def tokens(runs: list[Run]) -> list[dict[str, Any]]:
     grouped: dict[tuple[str, str], list[Run]] = defaultdict(list)
     for run in runs:
@@ -179,7 +191,7 @@ def tokens(runs: list[Run]) -> list[dict[str, Any]]:
         row.update({name: tidy(sum(run.amount(name) for run in members)) for name in TOKEN_FIELDS})
         # Share of prompt tokens read from cache; unknown when no run reports cache reads.
         reported = any(run.get("cached_input_tokens") is not None for run in members)
-        row["cache_hit_ratio"] = ratio(row["cached_input_tokens"], row["input_tokens"] + row["cached_input_tokens"]) \
+        row["cache_hit_ratio"] = ratio(row["cached_input_tokens"], sum(prompt_tokens(run) for run in members)) \
             if reported else None
         rows.append(row)
     return rows
@@ -194,7 +206,7 @@ def unique_events(runs: list[Run]) -> list[tuple[Run, dict[str, Any]]]:
     seen, events = set(), []
     for run in runs:
         for event in run.quota:
-            key = (event["timestamp"], event["event_type"], event["provider"], event.get("window_id"),
+            key = (event["timestamp"], event["event_type"], event["provider"], window(event),
                    event.get("fallback_provider"))
             if key not in seen:
                 seen.add(key)
@@ -202,10 +214,10 @@ def unique_events(runs: list[Run]) -> list[tuple[Run, dict[str, Any]]]:
     return events
 
 
-def burn(run: Run) -> float | None:
-    """5h window burn: explicit attribution, else the post-run snapshot deltas."""
+def burn(events: list[dict[str, Any]]) -> float | None:
+    """5h window burn of one run's events: explicit attribution, else the post-run snapshot deltas."""
     for kind in ("burn_attribution", "snapshot_post"):
-        deltas = [event["delta_percent"] for event in run.quota
+        deltas = [event["delta_percent"] for event in events
                   if event["event_type"] == kind and event.get("delta_percent") is not None and window(event) == "5h"]
         if deltas:
             return sum(deltas)
@@ -221,10 +233,16 @@ def quota_impact(runs: list[Run]) -> dict[str, Any]:
     events = unique_events(runs)
     exhausted = Counter((event["provider"], window(event)) for _, event in events if event["event_type"] == "exhausted")
     rerouted = [run.get("record_id") for run, event in events if event["event_type"] == "rerouted"]
-    wait = sum(max(run.operations.get("quota_wait", [0])[0],
-                   sum(event.get("wait_ms") or 0 for event in run.quota if event["event_type"] == "wait"))
-               for run in runs)
-    burns = {run.get("record_id"): value for run in runs if (value := burn(run)) is not None}
+    owned: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for run, event in events:
+        owned[run.get("record_id")].append(event)
+    wait = 0.0
+    for run in runs:
+        waits = [event.get("wait_ms") or 0 for event in owned[run.get("record_id")] if event["event_type"] == "wait"]
+        # The quota_wait timer stands in for the run's wait events, unless another run already counted them all.
+        counted = any(event["event_type"] == "wait" for event in run.quota) and not waits
+        wait += max(0 if counted else run.operations.get("quota_wait", [0])[0], sum(waits))
+    burns = {key: value for key, own in owned.items() if (value := burn(own)) is not None}
     by_work, by_operation = Counter(), Counter()
     for run in runs:
         if not (value := burns.get(run.get("record_id"))):
@@ -247,10 +265,13 @@ def quota_impact(runs: list[Run]) -> dict[str, Any]:
 
 
 def changed(runs: list[Run]) -> dict[str, int | float]:
-    """Diff totals; runs that report the same commits describe one change."""
+    """Diff totals; runs that report the same commits describe one change, measured if any run measured it."""
+    measured = lambda run: any(run.get(name) is not None for name in DIFF_FIELDS)
     diffs: dict[Any, Run] = {}
     for run in runs:
-        diffs.setdefault(frozenset(run.refs.get("commit", ())) or run.get("record_id"), run)
+        key = frozenset(run.refs.get("commit", ())) or run.get("record_id")
+        if key not in diffs or (measured(run) and not measured(diffs[key])):
+            diffs[key] = run
     return {name: tidy(sum(run.amount(name) for run in diffs.values())) for name in DIFF_FIELDS}
 
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 from . import ROOT, stats, storage
 
@@ -51,6 +52,48 @@ class StatsTest(unittest.TestCase):
         return stats.report(self.database, now=NOW, **{"since": None, **filters})
 
 
+class Interleaved:
+    """A connection that runs `write` just before the first query whose SQL starts with `before`."""
+
+    def __init__(self, connection, before, write):
+        self.connection, self.before, self.write = connection, before, write
+
+    def execute(self, sql, *args):
+        if self.write and sql.startswith(self.before):
+            self.write, write = None, self.write
+            write()
+        return self.connection.execute(sql, *args)
+
+    def __getattr__(self, name):
+        return getattr(self.connection, name)
+
+    def __setattr__(self, name, value):
+        if name in ("connection", "before", "write"):
+            object.__setattr__(self, name, value)
+        else:
+            setattr(self.connection, name, value)
+
+
+class LoadTests(StatsTest):
+    def test_reads_one_snapshot_while_a_sync_commits(self):
+        self.project(run("a", refs={"prs": ["#1"]}))
+        writer = sqlite3.connect(self.database)
+        self.addCleanup(writer.close)
+        writer.execute("PRAGMA journal_mode=WAL")
+
+        def sync():
+            with writer:
+                storage.project(writer, [run("b", refs={"prs": ["#2"]})])
+
+        connect = sqlite3.connect
+        opened = lambda *args, **kwargs: Interleaved(connect(*args, **kwargs), "SELECT record_id, ref_type", sync)
+        with mock.patch.object(stats.sqlite3, "connect", opened):
+            runs = stats.load(self.database)
+
+        # Every table is read from the snapshot taken before the sync committed.
+        self.assertEqual([(r.get("record_id"), dict(r.refs)) for r in runs], [("agentctl:a", {"pr": {"#1"}})])
+
+
 class OverviewTests(StatsTest):
     def test_counts_each_run_once_across_its_references(self):
         self.project(
@@ -74,6 +117,18 @@ class OverviewTests(StatsTest):
         self.assertEqual((overview["files_changed"], overview["insertions"], overview["deletions"]), (3, 10, 2))
         self.assertAlmostEqual(overview["retry_rate"], 1 / 3, places=4)
         self.assertAlmostEqual(overview["error_rate"], 2 / 3, places=4)
+
+    def test_shared_commits_keep_the_measured_diff(self):
+        self.project(
+            run("a", refs={"commits": ["abcdef1"]}),
+            run("b", source="codex", refs={"commits": ["abcdef1"]},
+                diff={"files_changed": 3, "insertions": 10, "deletions": 2}),
+            run("c", source="t3-code", refs={"commits": ["abcdef1"]},
+                diff={"files_changed": 3, "insertions": 10, "deletions": 2}),
+        )
+        overview = self.report()["overview"]
+        # The unmeasured record sorts first; the change is still counted once with its measurements.
+        self.assertEqual((overview["files_changed"], overview["insertions"], overview["deletions"]), (3, 10, 2))
 
     def test_groups_by_pr_keep_runs_without_references(self):
         self.project(run("a", refs={"prs": ["#10", "#11"]}, usage={"total_tokens": 100}),
@@ -150,6 +205,19 @@ class ComputeTests(StatsTest):
         self.assertIsNone(tokens[("openai", "gpt")]["cache_hit_ratio"])
 
 
+    def test_cache_hit_ratio_for_inclusive_and_separate_input(self):
+        self.project(
+            # Codex reports cached tokens inside input_tokens; Claude Code reports them beside it.
+            run("a", source="codex", provider="openai", model="gpt",
+                usage={"input_tokens": 100, "cached_input_tokens": 80}),
+            run("b", source="t3-code", provider="codex", model="gpt",
+                usage={"input_tokens": 100, "cached_input_tokens": 60}),
+            run("c", provider="anthropic", model="opus", usage={"input_tokens": 20, "cached_input_tokens": 80}),
+        )
+        ratios = {(row["provider"], row["model"]): row["cache_hit_ratio"] for row in self.report()["compute"]["tokens"]}
+        self.assertEqual(ratios, {("openai", "gpt"): 0.8, ("codex", "gpt"): 0.6, ("anthropic", "opus"): 0.8})
+
+
 class QuotaTests(StatsTest):
     def test_exhaustion_waits_reroutes_and_burn(self):
         shared = quota("exhausted", "codex", window_id="5h", window_duration_mins=300)
@@ -198,6 +266,30 @@ class QuotaTests(StatsTest):
         # An explicit attribution replaces the run's snapshot delta instead of adding to it.
         self.assertEqual(result["quota"]["avg_5h_burn_percent"], 3)
         self.assertEqual({row["key"]: row["exhausted"] for row in result["groups"]}, {"#1": 3, "#2": 0})
+
+    def test_windows_without_ids_stay_distinct_and_one_window_counts_once(self):
+        self.project(
+            run("a", quota=[quota("exhausted", window_duration_mins=300),
+                            quota("exhausted", window_duration_mins=10080)]),
+            # The same 5h window seen with an id instead of a duration is the same hit.
+            run("b", source="codex", quota=[quota("exhausted", window_id="5h")]),
+        )
+        self.assertEqual([(row["window"], row["count"]) for row in self.report()["quota"]["exhausted"]],
+                         [("5h", 1), ("weekly", 1)])
+
+    def test_a_wait_and_burn_seen_by_two_sources_count_once(self):
+        events = [quota("wait", wait_ms=1000),
+                  quota("snapshot_post", window_id="5h", window_duration_mins=300, delta_percent=4)]
+        self.project(
+            run("a", work_type="implement", operations=[("model_inference", 1000, 1, 0)], quota=events),
+            run("b", source="codex", work_type="implement", operations=[("model_inference", 1000, 1, 0),
+                                                                        ("quota_wait", 1000, 1, 0)], quota=events),
+        )
+        impact = self.report()["quota"]
+        self.assertEqual(impact["quota_wait_ms"], 1000)
+        self.assertEqual(impact["avg_5h_burn_percent"], 4)
+        self.assertEqual(impact["top_5h_burn"]["work_types"], [{"key": "implement", "percent": 4}])
+        self.assertEqual(stats.summary(self.database, now=NOW)["quota_wait_ms"], 1000)
 
     def test_no_quota_data_reports_zero_and_unknown_burn(self):
         self.project(run("a"))
