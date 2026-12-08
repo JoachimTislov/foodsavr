@@ -116,7 +116,6 @@ jobs:
     if: github.event_name == 'issues' || github.event_name == 'pull_request_target'
     permissions:
       contents: read
-      checks: read
       issues: write
       pull-requests: write
     runs-on: ubuntu-latest

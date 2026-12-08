@@ -32,7 +32,7 @@ Used by `integration-flow`. The **flow tracker** is one open issue per scope, ti
 
 ## Labels
 
-Managed classification labels (`type/`, `area/`, `status/ci-*`, `risk/`) come from [.agents/github/labels.json](github/labels.json) and are applied by the label workflow; never hand-create them.
+Managed classification labels (`type/`, `area/`, `risk/`) come from [.agents/github/labels.json](github/labels.json) and are applied by the label workflow; never hand-create them.
 
 Triage state labels use the unmanaged `triage/` prefix, created on first use with `gh label create`:
 
