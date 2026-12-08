@@ -33,7 +33,7 @@ Done when the pre-push checks and the affected tests exit 0 on a clean tree. `ma
 
 ## 2. Circuit-break repo-wide outages
 
-Before pushing a batch, adding `merge/auto` across open PRs, or triggering bulk reruns, inspect recent workflow health:
+Before pushing a batch, marking many PRs ready for review, or triggering bulk reruns, inspect recent workflow health:
 
 ```sh
 gh run list --limit 10 --json name,conclusion,event,createdAt,headBranch
@@ -67,10 +67,10 @@ Done when every workflow trigger and path filter matches its tier and mirrors `l
 Under `develop`'s linear-history and strict up-to-date ruleset, eager rebases multiply CI load quadratically (`O(N^2)`). Coordinate with the `pr-merge` skill and `queue-planner` skill:
 
 1. **Batch locally**: group fixes and formatting into one clean push instead of dribbling fixups that cancel in-flight runs.
-2. **Let the gate rebase opted-in PRs** (ADR 0006). Rebase manually only branches without `merge/auto` and human-merge PRs, and then only the next one in the queue.
+2. **Let the gate rebase ready PRs** (ADR 0006), including `owner merge` ones. Rebase manually only drafts, and then only the next one in the queue.
 3. **Protect in-flight Validation**: avoid rebasing or pushing a PR while its Validation run is in progress (unless fixing a known failure); cancelling mid-run wastes runner minutes and prevents `already_tested.sh` from reusing a green previous head.
 4. **Order low-blast-radius PRs first**: among independent ready PRs, land docs/agent/script PRs before app PRs so `already_tested.sh` skips re-running Dart and Validation on subsequent app PRs when nothing in their scope changed.
-5. **Opt in once, when finalized**: adding `merge/auto` at creation or mid-review causes open-then-label cancellation races.
+5. **Mark ready once, when finalized**: a draft runs no Validation, so open work in progress as a draft and mark it ready once; toggling it back and forth restarts Validation.
 6. **Stack only on true diff dependencies**: cap stack depth at 1; independent work targets `develop`.
 7. **Small commits, few integrations**: every integration into `develop` is serial (rebase, CI, merge), so the number of PRs, not their size, sets the queue's speed. Keep each task one small, self-contained commit, and carry related tasks as several commits of one **integration unit** (one branch, one PR, rebase-merged so each commit stays on `develop`). A unit's tasks share one area, one door, and one review tier; its diff stays within one review context (no `diff-truncated`), and one failing task is dropped from the unit rather than holding it. Unrelated or risky work stays its own unit.
 

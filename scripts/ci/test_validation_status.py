@@ -30,15 +30,13 @@ class ValidationStatusTest(unittest.TestCase):
     def setUp(self):
         self.mod = load_module()
 
-    def test_unlabeled_pr_is_pending(self):
-        for action in ("opened", "synchronize", "reopened"):
-            self.assertEqual(
-                self.mod.decide_hold(action=action, label=""),
-                ("pending", "Add merge/auto to run Validation"),
-            )
-
-    def test_other_label_event_posts_nothing(self):
-        self.assertIsNone(self.mod.decide_hold(action="labeled", label="bug"))
+    def test_draft_pr_is_pending_until_marked_ready(self):
+        # #625: every non-draft PR validates; no label is read.
+        self.assertEqual(
+            self.mod.decide_hold(),
+            ("pending", "Mark ready for review to run Validation"),
+        )
+        self.assertNotIn("merge/" + "auto", SCRIPT.read_text(encoding="utf-8"))
 
     def test_start_is_pending(self):
         self.assertEqual(
@@ -132,13 +130,15 @@ class ValidationStatusTest(unittest.TestCase):
         post.assert_not_called()
         self.assertIn("::notice::", out.getvalue())
 
-    def test_cli_foreign_label_does_not_post(self):
-        env = {"PR_ACTION": "labeled", "PR_LABEL": "bug"}
+    def test_cli_posts_the_hold_status(self):
+        env = {"GITHUB_REPOSITORY": "o/r", "TARGET_SHA": "abc", "RUN_URL": "u"}
         with patch.dict("os.environ", env, clear=True), patch.object(
             self.mod, "post_status"
         ) as post, redirect_stdout(io.StringIO()):
             self.assertEqual(self.mod.main(["hold"]), 0)
-        post.assert_not_called()
+        post.assert_called_once_with(
+            "o/r", "abc", "pending", "Mark ready for review to run Validation", "u"
+        )
 
 
 if __name__ == "__main__":

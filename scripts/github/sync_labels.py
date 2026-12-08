@@ -92,7 +92,9 @@ def classify(item: dict[str, Any], files: list[str], reviews: list[dict[str, Any
     for rule in config.get("risk_rules", []):
         if any(matches(path, rule["patterns"]) for path in files):
             labels.add(rule["label"])
-    # Risk and priority labels are human-curated (risk only ratchets up).
+    # Risk and priority labels are human-curated (risk only ratchets up): a
+    # manually added risk/* label keeps a PR on the owner-merge path even when
+    # no changed path matches a risk rule.
     labels.update(label for label in existing_labels & configured_labels if label.startswith("risk/"))
     labels.update(label for label in existing_labels & configured_labels if label.startswith("priority/"))
     if not item.get("is_pull_request"):
@@ -139,7 +141,7 @@ def apply_labels(repo: str, number: int, current: set[str], desired: set[str], c
         ensure_labels(repo, add, config)
     remove = sorted(stale_labels(current, config) - desired)
     # Write only the difference. Replacing the whole set from the snapshot read
-    # earlier would drop labels added meanwhile, such as a concurrent merge/auto.
+    # earlier would drop labels added meanwhile, such as a concurrent door/one-way.
     if add:
         subprocess.run(
             ["gh", "api", f"repos/{repo}/issues/{number}/labels", "-X", "POST", "--input", "-"],

@@ -21,7 +21,7 @@ The optional **scope label** (for example `area/ui` or a theme label) narrows th
 
 ## 1. Integrate in-flight work
 
-Existing PRs come first (`AGENTS.md`, Workflow). Run `pr-integrate` for the integration map, then work each row this session owns or adopts with `pr-merge`, in the map's order. Rows owned by other sessions get their finding sent, not pushes. Under an active switch, human-merge rows go to the gate with `merge/auto` like any other; the gate merges them and records each bypass (ADR 0012, Gate). Done when every row is merged, handed to the gate, or carries a named actor and resume condition.
+Existing PRs come first (`AGENTS.md`, Workflow). Run `pr-integrate` for the integration map, then work each row this session owns or adopts with `pr-merge`, in the map's order. Rows owned by other sessions get their finding sent, not pushes. Under an active switch, rows whose only owner-merge rules are the ones ADR 0012 lifts go to the gate like any other ready PR; the gate merges them and records each bypass (ADR 0012, Gate). Done when every row is merged, handed to the gate, or carries a named actor and resume condition.
 
 ## 2. Validate the queue
 

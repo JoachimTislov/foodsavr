@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Manual merge: rebase-merge one PR only after explicit human authorization.
 
-The merge gate demands a head-bound review attestation, resolved review threads,
-and a `merge/auto` opt-in. This command preserves those safeguards by default.
-`--override-review --reason ...` is a deliberate, authorized human override
-for the review safeguards (including security PRs); required checks, Validation,
-mergeability, and the verified-head binding always remain enforced.
+This is the owner-merge path (#625). The merge gate demands a head-bound review
+attestation and resolved review threads, and never merges a PR that matches an
+owner-merge rule (`.agents/reviews/owner-merge.json`). This command preserves those
+safeguards by default. `--override-review --reason ...` is a deliberate, authorized
+human override for the review safeguards (including owner-merge PRs); required checks,
+Validation, the green-CI readiness rule (`checks.py`, #635), mergeability, and the
+verified-head binding always remain enforced.
 
 Runs with the caller's own `gh` login. Dry run unless `--apply`.
 """
@@ -22,7 +24,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from branch_governance import default_branch_required_checks  # noqa: E402
-from checks import FAILED, effective_runs, is_ignored  # noqa: E402
+from checks import FAILED, effective_runs, readiness  # noqa: E402
 import pr_review  # noqa: E402
 
 BASE = "develop"
@@ -193,6 +195,13 @@ def decide(pr: PullRequest, required: list[str], override_review: bool = False) 
         blockers.append("fork PR; merge it from the GitHub UI after reviewing the code")
 
     states = required_states(pr.contexts, required)
+    reported = {name for name, state in states.items() if state != "success"}
+    # The green-CI rule every merge path applies (#635): a pending or failing blocking
+    # check stops the merge even when the ruleset does not require it (#743).
+    blockers += [
+        f"not ready: {line}" for line in readiness(pr.contexts).blocking
+        if line.rsplit(": ", 1)[0].split(" / ")[-1] not in reported
+    ]
     for name, state in states.items():
         if state == "success":
             continue
@@ -216,12 +225,13 @@ def decide(pr: PullRequest, required: list[str], override_review: bool = False) 
             "review); this bypass never uses --admin"
         )
 
-    security = "risk/security" in pr.labels or any(
-        path == prefix or path.startswith(prefix)
-        for path in pr.files
-        for prefix in (".github/workflows/", ".agents/policies/", ".agents/runners/", "infra/terraform/",
-                       "firestore.rules", "firestore-rules/")
+    classification = pr_review.classify_pr(
+        number=pr.number, title=pr.title, body=pr.body, author=pr.author or "owner", bot=False,
+        author_association=pr.author_association, draft=pr.draft, fork=pr.fork, head_sha=pr.head,
+        labels=pr.labels, files=pr.files, additions=pr.additions, deletions=pr.deletions,
+        changed_files=pr.changed_files, files_truncated=pr.files_truncated, rollup=None,
     )
+    owner_merge = [rule.id for rule in classification.owner_merge]
     review_blockers: list[str] = []
     if pr.review_decision == "CHANGES_REQUESTED":
         review_blockers.append("changes requested")
@@ -231,19 +241,13 @@ def decide(pr: PullRequest, required: list[str], override_review: bool = False) 
         review_blockers.append("review threads truncated (>100); resolve or inspect manually")
     if pr.files_truncated:
         review_blockers.append("file list truncated (>100); inspect manually")
-    if security:
-        review_blockers.append("security-sensitive PR requires explicit review override")
+    if owner_merge:
+        review_blockers.append(f"owner merge ({', '.join(owner_merge)}): requires --override-review --reason")
     if review_blockers and not override_review:
         blockers.extend(review_blockers)
     elif override_review:
-        notes.append("explicit authorized review override; review, thread, and security safeguards bypassed")
-    elif not security:
-        classification = pr_review.classify_pr(
-            number=pr.number, title=pr.title, body=pr.body, author=pr.author or "owner", bot=False,
-            author_association=pr.author_association, draft=pr.draft, fork=pr.fork, head_sha=pr.head,
-            labels=pr.labels, files=pr.files, additions=pr.additions, deletions=pr.deletions,
-            changed_files=pr.changed_files, files_truncated=pr.files_truncated, rollup=None,
-        )
+        notes.append("explicit authorized review override; review, thread, and owner-merge safeguards bypassed")
+    else:
         ok, reason = pr_review.evaluate_review_attestation(
             pr_number=pr.number, head_sha=pr.head, required_tier=classification.required_tier,
             escalated=classification.escalated, escalation_reasons=classification.escalation_reasons,
@@ -254,16 +258,6 @@ def decide(pr: PullRequest, required: list[str], override_review: bool = False) 
         if not ok:
             blockers.append(f"review not approved: {reason}")
 
-    others = sorted(
-        {
-            _name(c)
-            for c in effective_runs(pr.contexts)
-            if context_state(c) == "failure" and _name(c) not in required and not is_ignored(c)
-        }
-    )
-    if others:
-        notes.append("not required, failing: " + ", ".join(others))
-    notes.append("merge/auto opt-in bypassed (human merge)")
     return Verdict(not blockers, blockers, notes, pr.head, states)
 
 
@@ -373,9 +367,9 @@ def main(argv: list[str] | None = None) -> int:
             print("Refusing to merge.", file=sys.stderr)
             return 1
         if not args.apply:
-            print(f"Dry run: would rebase-merge #{pr.number} at {pr.head[:7]}. Re-run with APPLY=1 to merge.")
+            print(f"Dry run: would rebase-merge #{pr.number} at {verdict.head[:7]}. Re-run with APPLY=1 to merge.")
             return 0
-        gh("pr", "merge", str(pr.number), "--repo", repo, "--rebase", "--match-head-commit", pr.head,
+        gh("pr", "merge", str(pr.number), "--repo", repo, "--rebase", "--match-head-commit", verdict.head,
            "--subject", f"Manual merge #{pr.number}: {args.reason}" if args.override_review else
            f"Manual merge #{pr.number}")
         state = json.loads(gh("pr", "view", str(pr.number), "--repo", repo, "--json", "state,mergeCommit"))

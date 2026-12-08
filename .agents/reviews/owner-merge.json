@@ -1,0 +1,13 @@
+{
+  "$comment": "Owner-merge rules (#625), loaded by scripts/github/pr_review.py, whose classification the merge gate (scripts/github/merge_gate.py) and manual merge (scripts/github/manual_merge.py) use. A PR that matches any rule is `owner merge`: the gate never merges it and the owner merges it directly (`make pr-merge`). A rule matches on any field it names: `body` (regular expression, case-insensitive), `labels`, `paths` (prefix or exact file), `signature` (a pr_review.py risk signature, computed from the changed files outside every `paths` rule, without labels) or `tier` (the required review tier). `risk_bypass: lift` marks the holds ADR 0012 lifts while RISK_BYPASS_UNTIL is active and no kept hold applies; `keep` rules hold with any switch value.",
+  "rules": [
+    {"id": "one-way-door", "reason": "PR declares a one-way door", "body": "\\*\\*Door:\\*\\*\\s*one-way", "labels": ["door/one-way"], "risk_bypass": "lift"},
+    {"id": "risk/security", "reason": "PR carries risk/security", "labels": ["risk/security"], "risk_bypass": "lift"},
+    {"id": "security-paths", "reason": "touches security-sensitive paths", "paths": ["infra/terraform/", ".github/workflows/", ".agents/policies/", ".agents/runners/", "firestore.rules", "firestore-rules/"], "risk_bypass": "lift"},
+    {"id": "blast-radius-high", "reason": "PR declares a high blast radius", "body": "\\*\\*Blast Radius:\\*\\*\\s*high\\b", "risk_bypass": "keep"},
+    {"id": "security-secrets", "reason": "touches secrets, auth, security rules or human setup wizards", "signature": "security-secrets", "risk_bypass": "keep"},
+    {"id": "schema-data-model", "reason": "touches infrastructure, ADRs or data-model schemas", "signature": "schema-data-model", "risk_bypass": "keep"},
+    {"id": "dependabot-major", "reason": "Dependabot major version bump", "signature": "dependabot-major", "risk_bypass": "keep"},
+    {"id": "human-tier", "reason": "required review tier is human (one-way door, review/human-style label, truncated file list or incident escalation)", "tier": "human", "risk_bypass": "keep"}
+  ]
+}

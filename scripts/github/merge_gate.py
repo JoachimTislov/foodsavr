@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""Merge gate: integrate opted-in, revertable PRs into develop, one at a time.
+"""Merge gate: integrate ready, revertable PRs into develop, one at a time.
 
-Level-triggered: every run reads the whole open-PR queue and takes the next
-safe step (ADR 0006, ADR 0007). Dry run by default; ``--apply`` mutates.
+Level-triggered: every run reads the whole open-PR queue, oldest first, and takes
+the next safe step (ADR 0006, ADR 0007). Dry run by default; ``--apply`` mutates.
+No label opts a PR in or holds it (#625): every non-draft PR from a trusted author
+in this repository is a candidate, and converting a PR to draft holds it.
 
 Repository variable ``AUTO_REVIEW`` picks the review mode (#594, ADR 0008): unset,
-empty or ``false`` (any case) is manual, so agents and humans manage reviews
-themselves and a missing review attestation does not block; any other value is
-auto, so a head-bound attestation at the required tier is required. Structural
-blockers and human holds stay in both modes.
+empty or ``false`` (any case) is manual, and the gate merges nothing, so the owner
+merges directly; any other value is auto, so a head-bound attestation at the
+required tier is required.
+
+A PR matching an owner-merge rule (``.agents/reviews/owner-merge.json``, read through
+``pr_review.classify_pr``) is reported as ``owner merge`` and never merged by the gate.
 
 Repository variable ``RISK_BYPASS_UNTIL`` is the ADR 0012 pre-production risk bypass
-(#645): while it holds an ISO date of today or later, the human-merge holds the ADR
-lifts (``risk/security``, security paths, one-way door) do not block, unless the PR
+(#645): while it holds an ISO date of today or later, the owner-merge rules marked
+``lift`` (``risk/security``, security paths, one-way door) do not block, unless the PR
 also hits a hold the ADR keeps (``KEPT_HOLD_PATHS``, new spec concepts, a truncated
-file list). Every bypassed merge prints a ``risk-bypass`` event and comments on the PR.
+file list) or a ``keep`` rule. Every bypassed merge prints a ``risk-bypass`` event and
+comments on the PR.
 """
 
 from __future__ import annotations
@@ -60,15 +65,9 @@ except ImportError:
         sys.modules["pr_review"] = pr_review
         _spec.loader.exec_module(pr_review)
 
-LABEL = "merge/auto"
-PRIORITY_LABEL = "merge/priority"
-FREEZE_LABEL = "merge/freeze"
-FREEZE_MODES = frozenset({"none", "batch", "all"})
 TRAIN_PREFIX = "merge-train/pr-"
 DEFAULT_TRAIN_DEPTH = 3
 MAX_TRAIN_DEPTH = 5
-LABEL_COLOR = "0e8a16"
-LABEL_DESCRIPTION = "Finalized two-way-door PR; the merge gate integrates it"
 BASE = "develop"
 DEPENDABOT = "dependabot"
 TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
@@ -79,26 +78,13 @@ REFUSAL = re.compile(r"can't rebase|cannot rebase|edited by someone other than D
 # Paths whose change invalidates running PR checks (mirrors the workflow scopes).
 SCOPE = ("lib/", "packages/", "web/", "assets/", "android/", "test/", "integration_test/", "test_driver/",
          "pubspec.", "analysis_options.yaml", ".github/")
-SECURITY_LABEL = "risk/security"
-SECURITY_PATHS = (
-    "infra/terraform/",
-    ".github/workflows/",
-    ".agents/policies/",
-    ".agents/runners/",
-    "firestore.rules",
-    "firestore-rules/",
-)
-# Risk signatures that still need a human approval in manual review mode: an explicit
-# hold, or a file list too long for SECURITY_PATHS to be checked completely.
-HUMAN_HOLD_SIGNATURES = frozenset({"one-way-door", "files-truncated", "human-label"})
-# ADR 0012 pre-production risk bypass (#645). The switch lifts the human-merge holds
-# above; these holds stay, so a PR that hits one keeps needing a human merge.
+# ADR 0012 pre-production risk bypass (#645). The switch lifts the owner-merge rules
+# marked `lift`; the kept holds below stay, so a PR that hits one keeps an owner merge.
 RISK_BYPASS_VAR = "RISK_BYPASS_UNTIL"
 # Outcome prefix of a merge the readiness rule (#635) stopped on the live head.
 NOT_READY = "not ready"
 # Long-lived branches whose GitGuardian checks get a follow-up issue.
 FOLLOW_UP_BRANCHES = (BASE, *TOPOLOGY_CHANNELS["full-channels"])
-ONE_WAY_LABEL = "door/one-way"
 KEPT_HOLD_PATHS = {
     "secrets": ("scripts/secrets/", "scripts/human/"),
     "production": (".github/workflows/release.yml", "scripts/github/promote_release.py", "infra/terraform/gcp/"),
@@ -110,22 +96,11 @@ BYPASS_MARKER = "merge-gate-risk-bypass"
 STALL_AFTER = timedelta(minutes=60)
 QUEUE_START_GRACE = timedelta(minutes=10)
 REBASE_WAIT = timedelta(minutes=30)
-ONE_WAY = re.compile(r"\*\*Door:\*\*\s*one-way", re.IGNORECASE)
 # Written by agent-ops.yml when an implement run did not succeed, such as a run paused
 # on a provider usage limit: its patch may be half-finished (#516).
 INCOMPLETE_RUN = re.compile(r"<!--\s*agent-run:\s*incomplete\s*-->", re.IGNORECASE)
 AUTO_REVIEW_VAR = "AUTO_REVIEW"
 BUMP = re.compile(r"\bfrom v?(\d+)\.(\d+)(?:\.(\d+))?\S* to v?(\d+)\.(\d+)(?:\.(\d+))?", re.IGNORECASE)
-
-FREEZE_ISSUES_QUERY = """
-query($owner: String!, $name: String!, $label: String!) {
-  repository(owner: $owner, name: $name) {
-    issues(states: OPEN, labels: [$label], first: 10) {
-      nodes { number title }
-    }
-  }
-}
-"""
 
 TRAIN_REFS_QUERY = """
 query($owner: String!, $name: String!) {
@@ -181,12 +156,8 @@ query($owner: String!, $name: String!, $cursor: String) {
           ... on CheckRun { name status conclusion startedAt databaseId checkSuite { app { slug } workflowRun { databaseId workflow { name } } } }
           ... on StatusContext { context state }
         } } } } } }
-        timelineItems(itemTypes: [LABELED_EVENT, UNLABELED_EVENT], last: 50) {
-          nodes {
-            __typename
-            ... on LabeledEvent { createdAt label { name } }
-            ... on UnlabeledEvent { label { name } }
-          }
+        timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) {
+          nodes { __typename ... on ReadyForReviewEvent { createdAt } }
         }
         comments(last: 50) { nodes { body createdAt authorAssociation author { login __typename } } }
       }
@@ -228,8 +199,7 @@ class PR:
     review_decision: str | None = None
     open_threads: int = 0
     threads_truncated: bool = False
-    label_removed: bool = False
-    labeled_at: datetime | None = None
+    ready_at: datetime | None = None
     queue_ok: bool = False
     queue_running: bool = False
     review_running: bool = False
@@ -257,8 +227,9 @@ class PR:
         return self.bot and normalize_bot(self.author) == DEPENDABOT
 
     @property
-    def priority(self) -> bool:
-        return PRIORITY_LABEL in self.labels
+    def activity_at(self) -> datetime:
+        """When the PR last became a candidate: its head commit, or later when it was marked ready."""
+        return max(self.head_time, self.ready_at) if self.ready_at else self.head_time
 
 
 @dataclass
@@ -338,16 +309,12 @@ def from_node(node: dict[str, Any]) -> PR:
     queue_ok, queue_running = queue_check_state(contexts)
     review_running, review_started_at = review_check_state(contexts)
     head_time = parse_time(commit["committedDate"]) if commit.get("committedDate") else datetime.now(timezone.utc)
-    timeline = node["timelineItems"]["nodes"]
-    labeled_times = [
+    timeline = (node.get("timelineItems") or {}).get("nodes") or []
+    ready_times = [
         parse_time(n["createdAt"])
         for n in timeline
-        if n.get("__typename") == "LabeledEvent" and (n.get("label") or {}).get("name") == LABEL and n.get("createdAt")
+        if n.get("__typename") == "ReadyForReviewEvent" and n.get("createdAt")
     ]
-    unlabeled = any(
-        (n.get("__typename") in {None, "UnlabeledEvent"}) and (n.get("label") or {}).get("name") == LABEL
-        for n in timeline
-    )
     comments = (node.get("comments") or {}).get("nodes") or []
     requested = [parse_time(c["createdAt"]) for c in comments if (c.get("body") or "").strip() == REBASE_COMMAND]
     refused = [
@@ -413,8 +380,7 @@ def from_node(node: dict[str, Any]) -> PR:
         review_decision=node.get("reviewDecision"),
         open_threads=sum(1 for t in thread_nodes if not t["isResolved"] and not t["isOutdated"]),
         threads_truncated=threads_truncated,
-        label_removed=unlabeled,
-        labeled_at=max(labeled_times) if labeled_times else None,
+        ready_at=max(ready_times) if ready_times else None,
         queue_ok=queue_ok,
         queue_running=queue_running,
         review_running=review_running,
@@ -478,18 +444,6 @@ def risk_bypass_until(value: str | None, today: date | None = None) -> date | No
     return until if until >= (today or datetime.now(timezone.utc).date()) else None
 
 
-def human_merge_holds(pr: PR) -> list[tuple[str, str]]:
-    """The human-merge holds ADR 0012 lifts, as (name, blocker reason) pairs."""
-    holds: list[tuple[str, str]] = []
-    if SECURITY_LABEL in pr.labels:
-        holds.append((SECURITY_LABEL, f"{SECURITY_LABEL} PRs require human merge"))
-    if pr.files is not None and any(f == p or f.startswith(p) for f in pr.files for p in SECURITY_PATHS):
-        holds.append(("security-paths", "touches security-sensitive paths; requires human merge"))
-    if ONE_WAY.search(pr.body) or ONE_WAY_LABEL in pr.labels:
-        holds.append(("one-way-door", "PR body declares a one-way door"))
-    return holds
-
-
 def kept_holds(pr: PR) -> list[str]:
     """The holds ADR 0012 keeps that this PR hits; the bypass never lifts them."""
     files = pr.files or []
@@ -506,35 +460,65 @@ def kept_holds(pr: PR) -> list[str]:
     return kept
 
 
-def bypassed_holds(pr: PR, risk_bypass: bool) -> list[str]:
-    """Names of the human-merge holds the active switch lifts for this PR, else []."""
-    if not risk_bypass or kept_holds(pr):
+def owner_merge(
+    pr: PR,
+    owner: str = "",
+    trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
+    history: list[dict[str, Any]] | None = None,
+    risk_bypass: bool = False,
+) -> tuple[list[str], list[str]]:
+    """(reasons, lifted) for the owner-merge rules the PR matches (#625).
+
+    Non-empty ``reasons`` means ``owner merge``: the gate never merges the PR. While the
+    ADR 0012 switch is active and no kept hold applies, rules marked ``lift`` do not
+    block; ``lifted`` names them for the audit. Rules marked ``keep`` always block.
+    """
+    rules = classify_for_gate(pr, owner=owner, trusted_bots=trusted_bots, history=history).owner_merge
+    if not rules:
+        return [], []
+    kept = kept_holds(pr)
+    if risk_bypass and not kept and all(rule.lift for rule in rules):
+        return [], [rule.id for rule in rules]
+    reasons = [f"{rule.id} ({rule.reason})" for rule in rules]
+    if risk_bypass and kept and any(rule.lift for rule in rules):
+        reasons.append(f"{RISK_BYPASS_VAR} does not lift kept hold(s): {', '.join(kept)}")
+    return reasons, []
+
+
+def bypassed_holds(
+    pr: PR,
+    risk_bypass: bool,
+    owner: str = "",
+    trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
+    history: list[dict[str, Any]] | None = None,
+) -> list[str]:
+    """Names of the owner-merge rules the active switch lifts for this PR, else []."""
+    if not risk_bypass:
         return []
-    return [name for name, _ in human_merge_holds(pr)]
+    return owner_merge(pr, owner=owner, trusted_bots=trusted_bots, history=history, risk_bypass=True)[1]
+
+
+def trust_blocker(pr: PR, owner: str = "", trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS) -> str | None:
+    """Why the PR is not a gate candidate (fork or untrusted author), or None."""
+    if pr.fork:
+        return "fork PRs are not eligible"
+    if not is_trusted_author(pr, owner=owner, trusted_bots=trusted_bots):
+        role = "bot" if pr.bot else f"association {pr.author_association}"
+        return f"author {pr.author or 'unknown'} ({role}) is not trusted for auto-merge"
+    return None
 
 
 def structural_blocker(
     pr: PR,
     owner: str = "",
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
-    risk_bypass: bool = False,
 ) -> str | None:
-    """Return hard non-review blockers for an opted-in PR, or None."""
+    """Return hard non-review blockers for a candidate PR, or None."""
     if pr.draft:
         return "draft"
-    if pr.fork:
-        return "fork PRs are not eligible"
-    if not is_trusted_author(pr, owner=owner, trusted_bots=trusted_bots):
-        role = "bot" if pr.bot else f"association {pr.author_association}"
-        return f"author {pr.author or 'unknown'} ({role}) is not trusted for auto-merge"
-    holds = [(name, reason) for name, reason in human_merge_holds(pr)
-             if name != "one-way-door" or ONE_WAY.search(pr.body)]
-    if holds and not risk_bypass:
-        return holds[0][1]
-    if holds:
-        kept = kept_holds(pr)
-        if kept:
-            return f"{holds[0][1]}; {RISK_BYPASS_VAR} does not lift kept hold(s): {', '.join(kept)}"
+    trust = trust_blocker(pr, owner=owner, trusted_bots=trusted_bots)
+    if trust:
+        return trust
     if INCOMPLETE_RUN.search(pr.body):
         return "agent run did not finish; the patch may be partial (remove the agent-run: incomplete marker once complete)"
     if pr.merge_state == "DIRTY":
@@ -557,21 +541,10 @@ def review_blocker(
     owner: str = "",
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
-    self_managed: bool = False,
-    risk_bypass: bool = False,
 ) -> str | None:
-    """Return missing/insufficient review attestation reason, or None.
-
-    In manual review mode an active risk bypass also lifts the one-way-door human
-    approval, the review side of the same ADR 0012 hold.
-    """
+    """Return the missing or insufficient review attestation reason (auto review mode), or None."""
     effective_history = history if history is not None else pr_review.load_history()
     classification = classify_for_gate(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history)
-    holds = HUMAN_HOLD_SIGNATURES.intersection(classification.risk_signatures)
-    if "one-way-door" in bypassed_holds(pr, risk_bypass):
-        holds = holds - {"one-way-door"}
-    if self_managed and not (pr.files_truncated or holds):
-        return None
     ok, reason = pr_review.evaluate_review_attestation(
         pr_number=pr.number,
         head_sha=pr.head,
@@ -589,22 +562,6 @@ def review_blocker(
     return None if ok else reason
 
 
-def blocker(
-    pr: PR,
-    owner: str = "",
-    trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
-    history: list[dict[str, Any]] | None = None,
-    self_managed: bool = False,
-    risk_bypass: bool = False,
-) -> str | None:
-    """Return why an opted-in PR needs its author or reviewer, or None."""
-    hard = structural_blocker(pr, owner=owner, trusted_bots=trusted_bots, risk_bypass=risk_bypass)
-    if hard:
-        return hard
-    return review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=history, self_managed=self_managed,
-                          risk_bypass=risk_bypass)
-
-
 def review_mode(value: str | None) -> str:
     """Resolve ``AUTO_REVIEW`` to ``auto`` or ``manual`` (#594).
 
@@ -620,121 +577,70 @@ def is_self_managed(value: str | None) -> bool:
     return review_mode(value) == "manual"
 
 
-def resolve_freeze_mode(
-    env_value: str | None = None,
-    freeze_issues: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
-    lookup_error: str | None = None,
-) -> tuple[str, str]:
-    """Resolve effective integration freeze mode ('none', 'batch', or 'all') and human-readable reason.
-
-    ``MERGE_GATE_FREEZE=all|true`` freezes every PR; ``batch`` freezes normal ``merge/auto`` PRs
-    while allowing ``merge/priority`` PRs through. When the variable is unset/none, any open
-    issue labeled ``merge/freeze`` activates ``batch`` freeze, and a failed lookup fails closed
-    to ``all``. Unknown non-empty values also fail closed to ``all``.
-    """
-    raw = (env_value or "").strip().lower()
-    issue_refs = [f"#{i['number']}" for i in freeze_issues if isinstance(i, dict) and i.get("number")]
-    issue_suffix = f" ({', '.join(issue_refs)})" if issue_refs else ""
-
-    if raw in {"all", "true", "1", "yes"}:
-        return "all", f"MERGE_GATE_FREEZE={raw}{issue_suffix}"
-    if raw == "batch":
-        return "batch", f"MERGE_GATE_FREEZE=batch{issue_suffix}"
-    if raw in {"", "none", "false", "0", "no"}:
-        if lookup_error:
-            return "all", f"freeze-issue lookup failed ({lookup_error}); failing closed to all"
-        if issue_refs:
-            return "batch", f"open {FREEZE_LABEL} issue(s): {', '.join(issue_refs)}"
-        return "none", ""
-    return "all", f"unknown MERGE_GATE_FREEZE={raw!r}; failing closed to all"
-
-
-def _queue_rank(pr: PR) -> tuple[int, int]:
-    """Order priority PRs before normal PRs, oldest-first within each tier."""
-    return (0 if pr.priority else 1, pr.number)
-
-
 def plan(
     prs: list[PR],
     now: datetime,
     owner: str = "",
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
-    freeze_mode: str = "none",
-    freeze_reason: str = "",
     self_managed: bool = False,
     risk_bypass: bool = False,
 ) -> Plan:
     """Choose the next safe step for the queue. Pure; see ADR 0006."""
-    if freeze_mode not in FREEZE_MODES:
-        raise ValueError(f"unknown freeze_mode: {freeze_mode!r}")
     actions: list[tuple[str, PR]] = []
     report: list[tuple[int, str, str]] = []
     queue: list[PR] = []
     review_in_flight: list[PR] = []
+    # Owner-merge PRs that join the queue for rebases only, with their matched rules.
+    owner_held: dict[int, str] = {}
     effective_history = history if history is not None else pr_review.load_history()
-    for pr in sorted(prs, key=_queue_rank):
-        if LABEL not in pr.labels:
-            if (
-                pr.dependabot
-                and not pr.draft
-                and not pr.label_removed
-                and is_trusted_author(pr, owner=owner, trusted_bots=trusted_bots)
-                and bump_kind(pr.title) in {"patch", "minor"}
-            ):
-                if freeze_mode != "none":
-                    detail = f"integration freeze ({freeze_mode}): Dependabot auto opt-in paused"
-                    if freeze_reason:
-                        detail = f"{detail} ({freeze_reason})"
-                    report.append((pr.number, "frozen", detail))
-                else:
-                    actions.append(("label", pr))
-                    report.append((pr.number, "opt-in", f"Dependabot {bump_kind(pr.title)} bump"))
-            elif not pr.draft:
-                if not is_trusted_author(pr, owner=owner, trusted_bots=trusted_bots):
-                    report.append((pr.number, "untrusted", "author is not trusted for auto-merge"))
-                elif pr.label_removed:
-                    report.append((pr.number, "held", "merge/auto was removed; re-add to integrate"))
-                elif pr.dependabot and bump_kind(pr.title) == "major":
-                    report.append((pr.number, "awaiting opt-in", "Dependabot major bump; add merge/auto to integrate"))
-                else:
-                    report.append((pr.number, "awaiting opt-in", "ready for review; add merge/auto to integrate"))
+    for pr in sorted(prs, key=lambda p: p.number):
+        if pr.draft:
+            continue
+        if self_managed:
+            report.append((pr.number, "manual mode", f"{AUTO_REVIEW_VAR} is off; the owner merges directly"))
+            continue
+        trust = trust_blocker(pr, owner=owner, trusted_bots=trusted_bots)
+        if trust:
+            report.append((pr.number, "untrusted", trust))
+            continue
+        owner_reasons, _ = owner_merge(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
+                                       risk_bypass=risk_bypass)
+        hard = structural_blocker(pr, owner=owner, trusted_bots=trusted_bots)
+        if owner_reasons:
+            # The gate never merges an owner-merge PR, but as the backup integrator it keeps
+            # it rebased and validated and names what is left (owner decision 2026-12-08).
+            rules = "; ".join(owner_reasons)
+            owner_held[pr.number] = rules
+            if hard:
+                reasons = [hard]
+                if pr.open_threads and "unresolved review thread" not in hard:
+                    reasons.append(f"{pr.open_threads} unresolved review thread(s)")
+                report.append((pr.number, "owner merge", f"{rules}; remaining: {'; '.join(reasons)}"))
+            elif pr.review_running and now - (pr.review_started_at or pr.activity_at) < STALL_AFTER:
+                review_in_flight.append(pr)
+                report.append((pr.number, "owner merge", f"{rules}; remaining: Agent review running"))
+            else:
+                queue.append(pr)
             continue
 
-        if freeze_mode == "all":
-            detail = f"integration freeze (all): {freeze_reason}" if freeze_reason else "integration freeze (all)"
-            report.append((pr.number, "frozen", detail))
-            continue
-        if freeze_mode == "batch" and not pr.priority:
-            base_detail = f"integration freeze (batch): {freeze_reason}" if freeze_reason else "integration freeze (batch)"
-            report.append((pr.number, "frozen", f"{base_detail}; add {PRIORITY_LABEL} to preempt"))
-            continue
-
-        hard = structural_blocker(pr, owner=owner, trusted_bots=trusted_bots, risk_bypass=risk_bypass)
         if hard:
             reasons = [hard]
             # Report all independently actionable safeguards. This prevents a green
-            # Validation result from hiding security, thread, or review blockers.
+            # Validation result from hiding thread or review blockers.
             if pr.open_threads and "unresolved review thread" not in hard:
                 reasons.append(f"{pr.open_threads} unresolved review thread(s)")
             if pr.threads_truncated and "review threads truncated" not in hard:
                 reasons.append("review threads truncated (>100); resolve or inspect manually")
-            rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
-                                 self_managed=self_managed, risk_bypass=risk_bypass)
+            rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history)
             if rev:
                 reasons.append(rev)
             report.append((pr.number, "blocked", "; ".join(reasons)))
             continue
-        rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
-                             self_managed=self_managed, risk_bypass=risk_bypass)
-        review_activity_at = (
-            pr.review_started_at
-            if pr.review_started_at is not None
-            else (max(pr.head_time, pr.labeled_at) if pr.labeled_at else pr.head_time)
-        )
-        # A requested review is waited for even when self-managed, so a rebase or merge
-        # never cancels it.
-        if (rev or self_managed) and pr.review_running and now - review_activity_at < STALL_AFTER:
+        rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history)
+        review_activity_at = pr.review_started_at if pr.review_started_at is not None else pr.activity_at
+        # A requested review is waited for, so a rebase or merge never cancels it.
+        if pr.review_running and now - review_activity_at < STALL_AFTER:
             review_in_flight.append(pr)
             report.append((pr.number, "in flight", f"Agent review running ({rev})" if rev else "Agent review running"))
             continue
@@ -744,16 +650,22 @@ def plan(
         queue.append(pr)
 
     # UNSTABLE only reflects non-required checks; the gate's own rollup and queue Validation must be green.
-    ready = [
-        p for p in queue
-        if p.merge_state in {"CLEAN", "HAS_HOOKS", "UNSTABLE"} and p.rollup == "SUCCESS" and p.queue_ok
-    ]
+    def _green(p: PR) -> bool:
+        return p.merge_state in {"CLEAN", "HAS_HOOKS", "UNSTABLE"} and p.rollup == "SUCCESS" and p.queue_ok
+
+    def _row(p: PR, state: str, detail: str) -> tuple[int, str, str]:
+        if p.number in owner_held:
+            return (p.number, "owner merge", f"{owner_held[p.number]}; remaining: {detail}")
+        return (p.number, state, detail)
+
+    ready = [p for p in queue if _green(p) and p.number not in owner_held]
     # A merge moves develop and forces other in-scope PRs to restart checks. Hold
-    # an in-scope ready PR only behind higher-priority / older up-to-date PRs that
-    # are still validating, so priority or older ready PRs are never blocked by newer ones.
+    # an in-scope ready PR only behind older up-to-date PRs that are still
+    # validating, so older ready PRs are never blocked by newer ones.
     validating = [
         p for p in queue
-        if p.merge_state in {"CLEAN", "HAS_HOOKS", "UNSTABLE", "BLOCKED"}
+        if p.number not in owner_held
+        and p.merge_state in {"CLEAN", "HAS_HOOKS", "UNSTABLE", "BLOCKED"}
         and p.rollup in {None, "PENDING"} and now - p.head_time < STALL_AFTER
     ]
     # Out-of-scope merges (docs, agent files) leave running checks valid: the
@@ -761,7 +673,7 @@ def plan(
     def _blocking_validating(p: PR) -> list[PR]:
         if not p.moves_scope:
             return []
-        return [v for v in validating if _queue_rank(v) < _queue_rank(p)]
+        return [v for v in validating if v.number < p.number]
 
     free = [p for p in ready if not _blocking_validating(p)]
     if ready and not free:
@@ -770,50 +682,53 @@ def plan(
         for pr in ready:
             holder = _blocking_validating(pr)[0]
             report.append((pr.number, "queued", f"held until #{holder.number} finishes checks"))
+        report.extend(_row(p, "", "waits for the in-scope merges") for p in queue if p.number in owner_held)
         return Plan(actions, report)
     ready = free
     if ready:
         pr = ready[0]
         actions.append(("merge", pr))
         detail = f"all checks green at {pr.head[:7]}"
-        lifted = bypassed_holds(pr, risk_bypass)
+        lifted = bypassed_holds(pr, risk_bypass, owner=owner, trusted_bots=trusted_bots, history=effective_history)
         if lifted:
             detail = f"{detail}; {RISK_BYPASS_VAR} lifts {', '.join(lifted)}"
         report.append((pr.number, "merge", detail))
         for other in queue:
             if other is not pr:
-                report.append((other.number, "queued", "waits for the merge in progress"))
+                report.append(_row(other, "queued", "waits for the merge in progress"))
         return Plan(actions, report)
 
     in_flight: list[PR] = list(review_in_flight)
     behind: list[PR] = []
     for pr in queue:
-        activity_at = max(pr.head_time, pr.labeled_at) if pr.labeled_at else pr.head_time
+        activity_at = pr.activity_at
         if pr.merge_state == "BEHIND":
             rebasing = pr.dependabot and pr.rebase_requested and pr.rebase_requested > pr.head_time and now - pr.rebase_requested < REBASE_WAIT
             (in_flight if rebasing else behind).append(pr)
-            report.append((pr.number, "in flight" if rebasing else "behind",
-                           "Dependabot rebase requested" if rebasing else f"needs update with {BASE}"))
+            report.append(_row(pr, "in flight" if rebasing else "behind",
+                               "Dependabot rebase requested" if rebasing else f"needs update with {BASE}"))
         elif pr.merge_state == "UNKNOWN":
-            report.append((pr.number, "unknown", "GitHub is computing mergeability"))
+            report.append(_row(pr, "unknown", "GitHub is computing mergeability"))
         elif (pr.queue_running or pr.rollup in {None, "PENDING"}) and now - activity_at < STALL_AFTER:
             in_flight.append(pr)
-            report.append((pr.number, "in flight", "checks running"))
+            report.append(_row(pr, "in flight", "checks running"))
         elif not pr.queue_ok and now - activity_at < QUEUE_START_GRACE:
             in_flight.append(pr)
-            report.append((pr.number, "in flight", "waiting for queue checks to start"))
+            report.append(_row(pr, "in flight", "waiting for queue checks to start"))
         elif not pr.queue_ok:
-            report.append((pr.number, "blocked", f"queue checks ({QUEUE_CHECK}) did not run on this head"))
+            report.append(_row(pr, "blocked", f"queue checks ({QUEUE_CHECK}) did not run on this head"))
+        elif pr.number in owner_held and _green(pr):
+            report.append((pr.number, "owner merge", f"{owner_held[pr.number]}; ready at {pr.head[:7]}: the owner merges directly"))
         else:
-            report.append((pr.number, "blocked", f"merge state {pr.merge_state}, checks {pr.rollup}"))
+            report.append(_row(pr, "blocked", f"merge state {pr.merge_state}, checks {pr.rollup}"))
     if behind and not in_flight:
         actions.append(("update", behind[0]))
     return Plan(actions, report)
 
 
 def needs_patch_id(pr: PR) -> bool:
-    """True when an opted-in PR has an approved attestation carrying patch_id on an older head."""
-    if LABEL not in pr.labels or pr.draft or pr.fork:
+    """True when a candidate PR has an approved attestation carrying patch_id on an older head."""
+    if pr.draft or pr.fork:
         return False
     for item in (*pr.reviews, *pr.comments):
         body = item.get("body", "") if isinstance(item, dict) else getattr(item, "body", "")
@@ -863,7 +778,6 @@ def plan_train(
     prs: list[PR],
     existing_train_refs: list[str] | tuple[str, ...] | set[str],
     depth: int = DEFAULT_TRAIN_DEPTH,
-    freeze_mode: str = "none",
     owner: str = "",
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
@@ -876,28 +790,24 @@ def plan_train(
     ``push=False``, though an existing train ref for slot 0 is retained while
     the PR stays open so its rebased PR run can reuse that tree). Slots
     ``1..depth`` are replayed linearly on top of ``develop`` and pushed when
-    their combined tree changes.
+    their combined tree changes. Manual review mode merges nothing, so it keeps no train.
     """
-    if freeze_mode not in FREEZE_MODES:
-        raise ValueError(f"unknown freeze_mode: {freeze_mode!r}")
     managed_refs = sorted({ref for ref in existing_train_refs if ref.startswith(TRAIN_PREFIX)})
     effective_depth = resolve_train_depth(depth)
-    if effective_depth <= 0 or freeze_mode == "all":
+    if effective_depth <= 0 or self_managed:
         return TrainPlan(slots=[], delete_refs=managed_refs)
 
     effective_history = history if history is not None else pr_review.load_history()
     eligible: list[PR] = []
-    for pr in sorted(prs, key=_queue_rank):
-        if LABEL not in pr.labels:
+    for pr in sorted(prs, key=lambda p: p.number):
+        if pr.draft or pr.merge_state == "UNKNOWN":
             continue
-        if freeze_mode == "batch" and not pr.priority:
+        if structural_blocker(pr, owner=owner, trusted_bots=trusted_bots):
             continue
-        if pr.merge_state == "UNKNOWN":
+        if owner_merge(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
+                       risk_bypass=risk_bypass)[0]:
             continue
-        if structural_blocker(pr, owner=owner, trusted_bots=trusted_bots, risk_bypass=risk_bypass):
-            continue
-        if review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
-                          self_managed=self_managed, risk_bypass=risk_bypass):
+        if review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history):
             continue
         eligible.append(pr)
 
@@ -935,25 +845,6 @@ class GitHub:
             if not page["pageInfo"]["hasNextPage"]:
                 return [from_node(node) for node in nodes]
             cursor = page["pageInfo"]["endCursor"]
-
-    def freeze_issues(self) -> list[dict[str, Any]]:
-        data = json.loads(
-            self.run(
-                "api", "graphql",
-                "-f", f"query={FREEZE_ISSUES_QUERY}",
-                "-F", f"owner={self.owner}",
-                "-F", f"name={self.name}",
-                "-F", f"label={FREEZE_LABEL}",
-            )
-        )
-        return list((data["data"]["repository"]["issues"] or {}).get("nodes") or [])
-
-    def safe_freeze_issues(self) -> tuple[list[dict[str, Any]], str | None]:
-        """Fetch open freeze issues, returning (issues, error) so lookup failures fail closed."""
-        try:
-            return self.freeze_issues(), None
-        except RuntimeError as error:
-            return [], str(error)
 
     def train_refs(self) -> list[str]:
         """List existing merge-train/pr-* branch names on the repository."""
@@ -1158,7 +1049,7 @@ class GitHub:
         return notes
 
     def populate_patch_ids(self, prs: list[PR]) -> None:
-        """Compute current patch_id for opted-in PRs that may carry over a prior review."""
+        """Compute current patch_id for candidate PRs that may carry over a prior review."""
         for pr in prs:
             if not needs_patch_id(pr):
                 continue
@@ -1205,7 +1096,7 @@ class GitHub:
         print(f"{BYPASS_MARKER}: {line}", flush=True)
         body = (
             f"Merged by the merge gate under the ADR 0012 pre-production risk bypass "
-            f"(`{RISK_BYPASS_VAR}={until.isoformat()}`). Skipped human-merge hold(s): "
+            f"(`{RISK_BYPASS_VAR}={until.isoformat()}`). Skipped owner-merge hold(s): "
             f"{', '.join(f'`{h}`' for h in holds)}.\n\n<!-- {BYPASS_MARKER}: {line} -->\n"
         )
         self.run("pr", "comment", str(pr.number), "--repo", self.repo, "--body", body)
@@ -1246,11 +1137,6 @@ class GitHub:
         """Run one planned action; ``bypass`` carries the lifted holds and expiry of a bypassed merge."""
         if not self.apply:
             return "dry run"
-        if action == "label":
-            if not self._label_exists():
-                self.run("api", f"repos/{self.repo}/labels", "-X", "POST", "-f", f"name={LABEL}", "-f", f"color={LABEL_COLOR}", "-f", f"description={LABEL_DESCRIPTION}")
-            self.run("api", f"repos/{self.repo}/issues/{pr.number}/labels", "-X", "POST", "-f", f"labels[]={LABEL}")
-            return "labeled"
         if action == "merge":
             # The plan read a snapshot; re-apply the green-CI rule to the live head (#635).
             live = self.head_readiness(pr)
@@ -1279,13 +1165,6 @@ class GitHub:
             out = json.loads(self.run("api", "graphql", "-f", f"query={mutation}", "-F", f"id={pr.node_id}", "-F", f"head={pr.head}"))
             return f"rebased onto {BASE} as {out['data']['updatePullRequestBranch']['pullRequest']['headRefOid'][:7]}"
         raise ValueError(action)
-
-    def _label_exists(self) -> bool:
-        try:
-            self.run("api", f"repos/{self.repo}/labels/{LABEL.replace('/', '%2F')}")
-            return True
-        except RuntimeError:
-            return False
 
 
 def gate_runs(repo: str, token: str) -> list[dict[str, Any]]:
@@ -1327,8 +1206,6 @@ def serialize(repo: str) -> bool:
 def summarize(
     rows: list[tuple[int, str, str]],
     done: list[str],
-    freeze_mode: str = "none",
-    freeze_reason: str = "",
     train_notes: list[str] | None = None,
     mode: str = "",
     bypass_until: date | None = None,
@@ -1338,11 +1215,8 @@ def summarize(
         lines += [f"**Review mode:** `{mode}` (`{AUTO_REVIEW_VAR}`)", ""]
     if bypass_until:
         lines += [f"**Risk bypass active** until {bypass_until.isoformat()} (`{RISK_BYPASS_VAR}`, ADR 0012)", ""]
-    if freeze_mode != "none":
-        reason_text = f" ({freeze_reason})" if freeze_reason else ""
-        lines += [f"**Integration freeze active:** `{freeze_mode}`{reason_text}", ""]
     lines += ["| PR | State | Detail |", "|---|---|---|"]
-    lines += [f"| #{n} | {state} | {detail} |" for n, state, detail in rows] or ["| — | idle | no opted-in PRs |"]
+    lines += [f"| #{n} | {state} | {detail} |" for n, state, detail in rows] or ["| — | idle | no ready PRs |"]
     if done:
         lines += ["", *[f"- {line}" for line in done]]
     if train_notes:
@@ -1355,8 +1229,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY"))
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--max-merges", type=int, default=5)
-    parser.add_argument("--freeze", default=os.environ.get("MERGE_GATE_FREEZE", ""),
-                        help="Freeze mode override: none, batch, or all (defaults to MERGE_GATE_FREEZE env)")
     parser.add_argument("--train-depth", default=os.environ.get("MERGE_TRAIN_DEPTH", ""),
                         help="Speculative merge-train depth (0 disables; defaults to MERGE_TRAIN_DEPTH env, unset or explore follows .agents/tuning.json)")
     parser.add_argument("--trusted-bot", action="append", default=[],
@@ -1370,7 +1242,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = review_mode(os.environ.get(AUTO_REVIEW_VAR))
     self_managed = mode == "manual"
     if self_managed:
-        print(f"review-mode=manual ({AUTO_REVIEW_VAR} unset or false): missing agent review attestations do not block.")
+        print(f"review-mode=manual ({AUTO_REVIEW_VAR} unset or false): the gate merges nothing; the owner merges directly.")
     else:
         print(f"review-mode=auto ({AUTO_REVIEW_VAR} set): a head-bound review attestation is required.")
     gh = GitHub(args.repo, args.apply)
@@ -1378,7 +1250,7 @@ def main(argv: list[str] | None = None) -> int:
     bypass_value, bypass_error = gh.risk_bypass_value()
     bypass_until = risk_bypass_until(bypass_value)
     if bypass_until:
-        print(f"risk-bypass=active ({RISK_BYPASS_VAR}={bypass_until.isoformat()}): ADR 0012 lifts human-merge holds.")
+        print(f"risk-bypass=active ({RISK_BYPASS_VAR}={bypass_until.isoformat()}): ADR 0012 lifts the owner-merge rules marked lift.")
     elif bypass_error:
         print(f"risk-bypass=inactive ({RISK_BYPASS_VAR} lookup failed: {bypass_error}).")
     else:
@@ -1386,9 +1258,6 @@ def main(argv: list[str] | None = None) -> int:
     done: list[str] = []
     rows: list[tuple[int, str, str]] = []
     prs: list[PR] = []
-    freeze_mode = "none"
-    freeze_reason = ""
-    freeze_lookup_error: str | None = None
     merges = 0
     status = 0
     mutated_last = False
@@ -1396,25 +1265,17 @@ def main(argv: list[str] | None = None) -> int:
     for _ in range(args.max_merges * 2 + 2):
         prs = gh.prs()
         for _retry in range(3):
-            if not any(p.merge_state == "UNKNOWN" and LABEL in p.labels for p in prs):
+            if not any(p.merge_state == "UNKNOWN" and not p.draft for p in prs):
                 break
             time.sleep(10)
             prs = gh.prs()
         seen.update((p.number, p) for p in prs)
-        freeze_issues, freeze_lookup_error = gh.safe_freeze_issues()
-        freeze_mode, freeze_reason = resolve_freeze_mode(
-            args.freeze,
-            freeze_issues,
-            lookup_error=freeze_lookup_error,
-        )
         gh.populate_patch_ids(prs)
         result = plan(
             prs,
             datetime.now(timezone.utc),
             owner=gh.owner,
             trusted_bots=trusted_bots,
-            freeze_mode=freeze_mode,
-            freeze_reason=freeze_reason,
             self_managed=self_managed,
             risk_bypass=bypass_until is not None,
         )
@@ -1422,24 +1283,8 @@ def main(argv: list[str] | None = None) -> int:
         merged = False
         mutated_last = False
         for action, pr in result.actions:
-            if args.apply and action in {"merge", "update", "label"}:
-                live_issues, live_error = gh.safe_freeze_issues()
-                live_mode, live_reason = resolve_freeze_mode(
-                    args.freeze,
-                    live_issues,
-                    lookup_error=live_error,
-                )
-                blocked_by_freeze = (
-                    live_mode == "all"
-                    or (live_mode == "batch" and (action == "label" or not pr.priority))
-                )
-                if blocked_by_freeze:
-                    freeze_mode, freeze_reason = live_mode, live_reason
-                    freeze_lookup_error = live_error
-                    done.append(f"#{pr.number}: {action} skipped — integration freeze ({live_mode}: {live_reason})")
-                    print(done[-1], flush=True)
-                    break
-            lifted = bypassed_holds(pr, bypass_until is not None) if action == "merge" else []
+            lifted = (bypassed_holds(pr, bypass_until is not None, owner=gh.owner, trusted_bots=trusted_bots)
+                      if action == "merge" else [])
             if lifted and args.apply:
                 # Re-read the switch so clearing it stops a bypassed merge in flight.
                 live_value, _ = gh.risk_bypass_value()
@@ -1467,37 +1312,27 @@ def main(argv: list[str] | None = None) -> int:
     if status == 0:
         if mutated_last and args.apply:
             prs = gh.prs()
-            freeze_issues, freeze_lookup_error = gh.safe_freeze_issues()
-            freeze_mode, freeze_reason = resolve_freeze_mode(
-                args.freeze,
-                freeze_issues,
-                lookup_error=freeze_lookup_error,
-            )
             gh.populate_patch_ids(prs)
-        if freeze_lookup_error:
-            train_notes = [f"train sync skipped: freeze-issue lookup failed ({freeze_lookup_error})"]
-        else:
-            train_depth = train_depth_for(args.train_depth)
-            train_states = gh.train_ref_states()
-            failed_train_trees = {
-                branch: state.tree_oid
-                for branch, state in train_states.items()
-                if state.rollup == "FAILURE" and state.tree_oid
-            }
-            train_plan = plan_train(
-                prs,
-                list(train_states),
-                depth=train_depth,
-                freeze_mode=freeze_mode,
-                owner=gh.owner,
-                trusted_bots=trusted_bots,
-                self_managed=self_managed,
-                risk_bypass=bypass_until is not None,
-            )
-            try:
-                train_notes = gh.sync_train(train_plan, failed_train_trees=failed_train_trees)
-            except RuntimeError as error:
-                train_notes = [f"train sync warning: {error}"]
+        train_depth = train_depth_for(args.train_depth)
+        train_states = gh.train_ref_states()
+        failed_train_trees = {
+            branch: state.tree_oid
+            for branch, state in train_states.items()
+            if state.rollup == "FAILURE" and state.tree_oid
+        }
+        train_plan = plan_train(
+            prs,
+            list(train_states),
+            depth=train_depth,
+            owner=gh.owner,
+            trusted_bots=trusted_bots,
+            self_managed=self_managed,
+            risk_bypass=bypass_until is not None,
+        )
+        try:
+            train_notes = gh.sync_train(train_plan, failed_train_trees=failed_train_trees)
+        except RuntimeError as error:
+            train_notes = [f"train sync warning: {error}"]
         for note in train_notes:
             print(note, flush=True)
 
@@ -1519,8 +1354,6 @@ def main(argv: list[str] | None = None) -> int:
     text = summarize(
         rows,
         done,
-        freeze_mode=freeze_mode,
-        freeze_reason=freeze_reason,
         train_notes=train_notes,
         mode=mode,
         bypass_until=bypass_until,

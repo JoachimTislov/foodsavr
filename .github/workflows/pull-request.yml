@@ -13,9 +13,9 @@ name: Pull Request
 #   build and the deployment-levels CLI, each only for the paths it covers. The
 #   decisions come from scripts/ci/local_ci.py --ci-filters, the same paths
 #   `make check` uses locally.
-# Stage 3: Validation (Playwright, Firestore rules), started on every non-draft PR and
-#   on any PR labeled `merge/auto`, and always on pushes; the review mode never
-#   changes it (#594). Develop PRs and merge-train refs run the relational Dart
+# Stage 3: Validation (Playwright, Firestore rules), started on every non-draft PR
+#   (#625: no label is read), and always on pushes; the review mode never changes
+#   it (#594). Develop PRs and merge-train refs run the relational Dart
 #   tests and Playwright smoke. `daily` pushes and dispatch run the full Dart suite
 #   with coverage and the full Playwright suite (desktop and mobile); `weekly` and
 #   `stable` reuse that evidence for the same SHA, else run it themselves. The suites
@@ -26,14 +26,14 @@ name: Pull Request
 #   as passing, but a status that is never posted stays pending
 #   (scripts/ci/validation_status.py).
 #
-# Label and edit events run the same graph on the same head. Their suites skip only
+# Edit and ready events run the same graph on the same head. Their suites skip only
 # where another run on this head already passed them, so a newer skipped check run
 # never hides an older failure of a required check.
 
 on:
   pull_request:
     branches: [develop]
-    types: [opened, synchronize, reopened, ready_for_review, edited, labeled]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     branches: [daily, weekly, stable, 'merge-train/**']
   schedule:
@@ -52,10 +52,10 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # A new head cancels the running one. Label and edit events wait for it instead and
+  # A new head cancels the running one. Edit and ready events wait for it instead and
   # then reuse its results, so they never cancel a running validation. Dependabot
   # rebases keep the running check: the next run reuses it when nothing in scope changed.
-  cancel-in-progress: ${{ (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && github.event.action != 'edited' && github.event.action != 'labeled' && github.event.action != 'ready_for_review') || startsWith(github.ref, 'refs/heads/merge-train/') }}
+  cancel-in-progress: ${{ (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && github.event.action != 'edited' && github.event.action != 'ready_for_review') || startsWith(github.ref, 'refs/heads/merge-train/') }}
 
 jobs:
   gate:
@@ -81,8 +81,8 @@ jobs:
       EVENT_NAME: ${{ github.event_name }}
       PR_ACTION: ${{ github.event.action }}
       CONTENT_EVENT: ${{ github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action) }}
-      # PRs that validate without another opt-in; the others hold `Validation result`.
-      AUTO_VALIDATE: ${{ contains(github.event.pull_request.labels.*.name, 'merge/auto') || !github.event.pull_request.draft }}
+      # Every non-draft PR validates; a draft holds `Validation result` (#625).
+      AUTO_VALIDATE: ${{ !github.event.pull_request.draft }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -159,7 +159,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OPERATION: ${{ inputs.operation }}
           REF: ${{ github.ref }}
-          LABEL: ${{ github.event.label.name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           DART: ${{ steps.paths.outputs.dart }}
           RELEASE: ${{ steps.paths.outputs.release }}
@@ -214,19 +213,21 @@ jobs:
                 run_release="$RELEASE" agents="$AGENTS" docs="$DOCS" deploy="$INFRA"
                 validate="$AUTO_VALIDATE"
               else
-                # Label, edit and ready events: a pending run they replaced may never have run.
+                # Edit and ready events: a pending run they replaced may never have run.
                 needed "$DART" "Check & Test" && run=true
                 needed "$RELEASE" "Check release scripts" && run_release=true
                 needed "$AGENTS" "Agent system validation" && agents=true
                 needed "$DOCS" "Build documentation" && docs=true
                 needed "$INFRA" "Validate manifests and test levels CLI" && deploy=true
-                if [ "$PR_ACTION" = labeled ] && [ "$LABEL" = merge/auto ]; then
-                  validate=true
-                elif [ "$AUTO_VALIDATE" = true ]; then
-                  # Start Validation only if no validating run reported on this head.
+                if [ "$AUTO_VALIDATE" = true ]; then
+                  # Start Validation only if no validating run reported on this head; a
+                  # draft's hold status (any wording) does not count.
                   status="$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses" \
                     --jq '[.[] | select(.context == "Validation result")][0].description // ""')"
-                  if [ -z "$status" ] || [ "$status" = "Add merge/auto to run Validation" ]; then validate=true; fi
+                  case "$status" in
+                    "Validation running"|"Validation passed"|"Validation failed") ;;
+                    *) validate=true ;;
+                  esac
                 fi
               fi
               ;;
@@ -579,8 +580,8 @@ jobs:
     name: Validation status (result)
     needs: [gate, changes, web-validation, android-smoke]
     # Also after a failed preflight on a run that would have validated, so the status
-    # reads failure instead of waiting forever. Label and edit runs never overwrite a
-    # real result from their preflight alone.
+    # reads failure instead of waiting forever. Edit runs never overwrite a real result
+    # from their preflight alone.
     if: >-
       !cancelled() &&
       (needs.gate.outputs.validate == 'true' ||
@@ -588,10 +589,8 @@ jobs:
         (github.event_name == 'push' ||
          (github.event_name == 'workflow_dispatch' && inputs.operation != 'checks') ||
          (github.event_name == 'pull_request' &&
-          ((github.event.action == 'labeled' && github.event.label.name == 'merge/auto') ||
-           (github.event.action != 'labeled' && github.event.action != 'edited' &&
-            (contains(github.event.pull_request.labels.*.name, 'merge/auto') ||
-             !github.event.pull_request.draft)))))))
+          github.event.action != 'edited' &&
+          !github.event.pull_request.draft))))
     permissions:
       contents: read
       statuses: write
