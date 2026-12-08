@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (explicit owner intent, 2026-11-22: #292 — introduce `develop` as the integration branch, keep expensive feedback loops in the merge queue, rename `main` to `release` as the deployment branch, forbid merge commits everywhere, and promote green commits via periodic fast-forward channels `nightly`, `beta`, `stable`, and `release`). Amends [ADR 0003](0003-autonomous-execution-boundary.md) and [ADR 0006](0006-automated-integration-of-revertable-changes.md).
+Accepted (explicit owner intent, 2026-11-22: #292 — introduce `develop` as the integration branch, keep expensive feedback loops in the merge queue, rename `main` to `release` as the deployment branch, forbid merge commits everywhere, and promote green commits via periodic fast-forward channels `nightly`, `beta`, `stable`, and `release`). Amends [ADR 0003](0003-autonomous-execution-boundary.md) and [ADR 0006](0006-automated-integration-of-revertable-changes.md). Amended by ADR 0006's 2026-12-08 amendment (#625): no label gates the queue or `Validation`; every non-draft PR validates.
 
 The November 23, 2026 amendment below supersedes the original channel names, schedules, and deployment branch.
 

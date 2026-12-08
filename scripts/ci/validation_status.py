@@ -6,7 +6,7 @@ required check run as passing, while a status that is never posted stays
 pending and blocks the merge.
 
 Phases:
-  hold   PR without `merge/auto`: pending, nothing was validated.
+  hold   Draft PR: pending, nothing was validated until it is marked ready (#625).
   start  A run that validates: pending while it executes.
   final  Aggregate the needed jobs into success or failure.
 """
@@ -20,8 +20,7 @@ import subprocess
 import sys
 
 CONTEXT = "Validation result"
-AUTO_LABEL = "merge/auto"
-HOLD_DESCRIPTION = "Add merge/auto to run Validation"
+HOLD_DESCRIPTION = "Mark ready for review to run Validation"
 START_DESCRIPTION = "Validation running"
 SUCCESS_DESCRIPTION = "Validation passed"
 FAILURE_DESCRIPTION = "Validation failed"
@@ -34,11 +33,8 @@ GATE_JOBS = ("gate", "changes")
 IGNORED_JOBS = frozenset({"validation-start"})
 
 
-def decide_hold(*, action: str, label: str) -> tuple[str, str] | None:
-    """Status for a PR event whose labels do not include `merge/auto`."""
-    if action == "labeled":
-        # A foreign label must never overwrite a real result.
-        return None
+def decide_hold() -> tuple[str, str]:
+    """Status for a content event on a draft PR, which does not validate."""
     return "pending", HOLD_DESCRIPTION
 
 
@@ -87,9 +83,7 @@ def main(argv: list[str] | None = None) -> int:
 
     env = os.environ
     if args.phase == "hold":
-        decision = decide_hold(
-            action=env.get("PR_ACTION", ""), label=env.get("PR_LABEL", "")
-        )
+        decision = decide_hold()
     elif args.phase == "start":
         decision = decide_start()
     else:

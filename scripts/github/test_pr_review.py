@@ -159,7 +159,7 @@ class ClassifyTierTest(unittest.TestCase):
             history=[],
         )
         self.assertEqual(one_way.required_tier, "human")
-        self.assertTrue(one_way.requires_human_approval)
+        self.assertEqual(one_way.to_dict()["owner_merge"], ["one-way-door", "human-tier"])
         self.assertFalse(one_way.auto_merge_eligible)
 
         untrusted = pr_review.classify_pr(
@@ -206,6 +206,69 @@ class ClassifyTierTest(unittest.TestCase):
         self.assertEqual(res.matching_incidents, ["inc-abc123"])
         self.assertIn("python3 scripts/docs/check_docs.py --strict", res.recommended_static_checks)
         self.assertTrue(any("inc-abc123" in r for r in res.escalation_reasons))
+
+
+class OwnerMergeRulesTest(unittest.TestCase):
+    """#625: owner-merge rules live once, in .agents/reviews/owner-merge.json."""
+
+    def matches(self, **kw):
+        kw.setdefault("author", "owner")
+        kw.setdefault("author_association", "OWNER")
+        kw.setdefault("files", ["docs/guide.md"])
+        return pr_review.classify_pr(number=1, head_sha="abc1234", history=[], **kw).to_dict()["owner_merge"]
+
+    def test_rules_load_from_the_data_file(self):
+        path = ROOT / ".agents/reviews/owner-merge.json"
+        self.assertEqual(pr_review.DEFAULT_OWNER_MERGE, path)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rules = pr_review.load_owner_merge_rules(path)
+        self.assertEqual([rule.id for rule in rules], [raw["id"] for raw in data["rules"]])
+        self.assertEqual([rule.id for rule in pr_review.OWNER_MERGE_RULES], [rule.id for rule in rules])
+        self.assertEqual({rule.id for rule in rules if rule.lift}, {"one-way-door", "risk/security", "security-paths"})
+
+    def test_each_rule_reports_owner_merge(self):
+        cases = {
+            "one-way-door": {"body": "**Door:** one-way"},
+            "risk/security": {"labels": ["risk/security"]},
+            "security-paths": {"files": [".github/workflows/merge-gate.yml"]},
+            "blast-radius-high": {"body": "**Blast Radius:** high - every PR"},
+            "security-secrets": {"files": ["lib/services/firebase_auth_service.dart"]},
+            "schema-data-model": {"files": ["specs/data-model.md"]},
+            "dependabot-major": {"author": "dependabot[bot]", "bot": True, "author_association": "NONE",
+                                 "title": "build(deps): bump pkg from 1.2.3 to 2.0.0", "files": ["pubspec.lock"]},
+            "human-tier": {"labels": ["review/human"]},
+        }
+        for rule, kwargs in cases.items():
+            with self.subTest(rule):
+                self.assertIn(rule, self.matches(**kwargs))
+
+    def test_ordinary_prs_are_not_owner_merge(self):
+        for kwargs in ({}, {"body": "**Blast Radius:** low"}, {"body": "**Blast Radius:** medium"},
+                       {"files": ["scripts/github/merge_gate.py"]}, {"labels": ["area/ci"]}):
+            with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
+                self.assertEqual(self.matches(**kwargs), [])
+
+    def test_a_lifted_hold_does_not_reappear_as_a_signature(self):
+        # ADR 0012 lifts risk/security and security paths, so their label and paths
+        # never also count as the kept `security-secrets` signature.
+        self.assertEqual(self.matches(labels=["risk/security"]), ["risk/security"])
+        self.assertEqual(self.matches(files=["firestore.rules"]), ["security-paths"])
+
+    def test_rules_are_validated(self):
+        bad = (
+            [{"id": "x", "reason": "r", "risk_bypass": "keep"}],
+            [{"id": "x", "reason": "r", "labels": ["a"], "risk_bypass": "maybe"}],
+            [{"id": "x", "reason": "r", "tier": "owner", "risk_bypass": "keep"}],
+            [{"id": "x", "reason": "r", "labels": ["a"], "risk_bypass": "keep"},
+             {"id": "x", "reason": "r", "labels": ["b"], "risk_bypass": "keep"}],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "owner-merge.json"
+            for rules in bad:
+                with self.subTest(rules=rules):
+                    path.write_text(json.dumps({"rules": rules}), encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        pr_review.load_owner_merge_rules(path)
 
 
 class PrepareReviewTest(unittest.TestCase):
@@ -889,6 +952,29 @@ class AttestationAndHistoryStoreTest(unittest.TestCase):
         self.assertFalse(approved({"__typename": "User", "login": "owner"}))
         self.assertFalse(approved({"__typename": "Bot", "login": "dependabot[bot]"}))
 
+    def test_quota_skipped_review_at_head_is_named_not_only_stale(self):
+        # #744: the gate summary tells a quota-skipped review apart from a stale one.
+        bot = {"__typename": "Bot", "login": "github-actions[bot]"}
+        old = pr_review.format_attestation_marker(pr=50, head_sha="ef69ee5aaaaa", tier="deep", status="approved")
+        skipped = pr_review.format_attestation_marker(
+            pr=50, head_sha="3811dde00000", tier="fast", required_tier="deep", status="skipped",
+            reason=pr_review.QUOTA_REASON,
+        )
+
+        def reason(*markers):
+            return pr_review.evaluate_review_attestation(
+                pr_number=50, head_sha="3811dde00000", required_tier="deep",
+                comments=[{"body": m, "author": bot} for m in markers],
+            )[1]
+
+        self.assertTrue(reason(old).startswith("stale review"))
+        self.assertEqual(
+            reason(old, skipped),
+            "review skipped at 3811dde (quota-exhausted), waiting for a re-run; "
+            "stale review (attested for ef69ee5, head is 3811dde); requires deep review at 3811dde",
+        )
+        self.assertTrue(reason(skipped).startswith("review skipped at 3811dde (quota-exhausted)"))
+
     def test_evaluate_review_attestation_via_comment_review_and_history(self):
         marker = pr_review.format_attestation_marker(
             pr=50,
@@ -918,7 +1004,7 @@ class AttestationAndHistoryStoreTest(unittest.TestCase):
         self.assertFalse(ok_untrusted)
         self.assertIn("missing required balanced review", reason_untrusted or "")
 
-        # Human tier requires formal human APPROVED review, not a bot comment
+        # The human tier is owner merge (#625): no attestation or approval satisfies it.
         ok_human_bot, reason_human_bot = pr_review.evaluate_review_attestation(
             pr_number=51,
             head_sha="abcdef123456",
@@ -927,25 +1013,23 @@ class AttestationAndHistoryStoreTest(unittest.TestCase):
             owner="owner",
         )
         self.assertFalse(ok_human_bot)
-        self.assertIn("requires human APPROVED review", reason_human_bot or "")
+        self.assertIn("owner merge", reason_human_bot or "")
 
-        ok_human, _ = pr_review.evaluate_review_attestation(
-            pr_number=51,
-            head_sha="abcdef123456",
-            required_tier="human",
-            reviews=[
-                {
-                    "state": "APPROVED",
-                    "author": "owner",
-                    "bot": False,
-                    "author_association": "OWNER",
-                    "commit_oid": "abcdef123456",
-                    "body": "LGTM",
-                }
-            ],
-            owner="owner",
-        )
-        self.assertTrue(ok_human)
+        owner_approval = {
+            "state": "APPROVED",
+            "author": "owner",
+            "bot": False,
+            "author_association": "OWNER",
+            "commit_oid": "abcdef123456",
+            "body": "LGTM",
+        }
+        for tier in ("human", "deep", "fast"):
+            with self.subTest(tier=tier):
+                ok_human, _ = pr_review.evaluate_review_attestation(
+                    pr_number=51, head_sha="abcdef123456", required_tier=tier,
+                    reviews=[owner_approval], owner="owner",
+                )
+                self.assertFalse(ok_human)
 
     def test_stage_pr_context_flags_truncation_from_long_body(self):
         cls = pr_review.classify_pr(
@@ -1008,7 +1092,7 @@ class AttestationAndHistoryStoreTest(unittest.TestCase):
                 "draft": False,
                 "fork": False,
                 "head_sha": "7777777abcdef",
-                "labels": ["merge/auto"],
+                "labels": ["area/agents"],
                 "files": ["scripts/github/pr_review.py"],
                 "additions": 45,
                 "deletions": 5,

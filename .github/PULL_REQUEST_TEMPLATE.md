@@ -13,9 +13,11 @@ Closes: # <!-- Issue number here -->
 
 ### Merge danger
 
-**Door:** <!-- two-way (cheap to roll back) or one-way (destructive or hard to reverse; needs a human merge) -->
+<!-- These fields declare the merge path (#625): one-way or high makes the PR `owner merge` (.agents/reviews/owner-merge.json). -->
 
-**Blast Radius:** <!-- one word, then what the change could break -->
+**Door:** <!-- two-way (cheap to roll back) or one-way (destructive or hard to reverse; the owner merges it) -->
+
+**Blast Radius:** <!-- low, medium or high, then what the change could break -->
 
 ---
 
