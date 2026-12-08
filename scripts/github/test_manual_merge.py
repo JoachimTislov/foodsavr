@@ -24,7 +24,15 @@ def status(context, state):
 
 
 def green():
-    return [run("Decide whether to run CI"), run("Check & Test"), status("Validation result", "SUCCESS")]
+    """A green head: every ruleset-required check reported green (the status as a status)."""
+    return [status(name, "SUCCESS") if name == mm.VALIDATION_CONTEXT else run(name)
+            for name in mm.ALWAYS_REQUIRED]
+
+
+def partial_green():
+    """Only the gate, the dart verdict and the Validation status reported."""
+    return [run("Decide whether to run CI"), run("Check & Test"),
+            status(mm.VALIDATION_CONTEXT, "SUCCESS")]
 
 
 def pr(contexts, **kw):
@@ -55,11 +63,11 @@ class DecideTest(unittest.TestCase):
         self.assertIn("required check failed: Check & Test", verdict.blockers)
 
     def test_red_validation_result_refuses(self):
-        contexts = green()[:2] + [status("Validation result", "FAILURE")]
+        contexts = partial_green()[:-1] + [status(mm.VALIDATION_CONTEXT, "FAILURE")]
         self.assertFalse(mm.decide(pr(contexts), []).ok)
 
     def test_pending_validation_points_at_make_validate(self):
-        contexts = green()[:2] + [status("Validation result", "PENDING")]
+        contexts = partial_green()[:-1] + [status(mm.VALIDATION_CONTEXT, "PENDING")]
         verdict = mm.decide(pr(contexts), [])
         self.assertFalse(verdict.ok)
         self.assertTrue(any("make validate REF=feat/x" in b for b in verdict.blockers))
@@ -71,7 +79,7 @@ class DecideTest(unittest.TestCase):
         self.assertIn("required check pending: Check & Test", verdict.blockers)
 
     def test_missing_required_check_refuses(self):
-        verdict = mm.decide(pr(green()[:2]), [])
+        verdict = mm.decide(pr(partial_green()[:-1]), [])
         self.assertFalse(verdict.ok)
         self.assertTrue(any("Validation result" in b for b in verdict.blockers))
 
@@ -80,9 +88,10 @@ class DecideTest(unittest.TestCase):
         self.assertIn("required check never reported: Web smoke test", verdict.blockers)
 
     def test_only_a_commit_status_satisfies_validation(self):
-        checks = green()[:2] + [run("Validation result", conclusion="SKIPPED")]
+        # Every check run is green, yet only the commit status satisfies `Validation result`.
+        checks = green()[:-1] + [run(mm.VALIDATION_CONTEXT, conclusion="SKIPPED")]
         self.assertEqual(mm.decide(pr(checks), []).states["Validation result"], "missing")
-        self.assertTrue(mm.decide(pr(checks + [status("Validation result", "SUCCESS")]), []).ok)
+        self.assertTrue(mm.decide(pr(checks + [status(mm.VALIDATION_CONTEXT, "SUCCESS")]), []).ok)
 
     def test_skipped_required_check_passes(self):
         contexts = green() + [run("Web smoke test", conclusion="SKIPPED", workflow="Validation")]
@@ -135,8 +144,7 @@ class DecideTest(unittest.TestCase):
                 self.assertTrue(any(text in b for b in verdict.blockers), verdict.blockers)
 
     def test_newer_run_supersedes_older_failure(self):
-        contexts = [run("Decide whether to run CI"), run("Check & Test", conclusion="FAILURE", started="2026-11-23T09:00:00Z"),
-                    run("Check & Test", started="2026-11-23T10:00:00Z"), status("Validation result", "SUCCESS")]
+        contexts = [run("Check & Test", conclusion="FAILURE", started="2026-11-23T09:00:00Z")] + green()
         self.assertTrue(mm.decide(pr(contexts), []).ok)
 
 
@@ -165,8 +173,8 @@ class FromNodeTest(unittest.TestCase):
 
         node = {"number": 3, "state": "OPEN", "baseRefName": "develop",
                 "headRefOid": HEAD, "mergeStateStatus": "CLEAN"}
-        with patch.object(mm, "gh", side_effect=[response(pullRequest=node), page(green()[:2], "next"),
-                                                 page(green()[2:])]) as gh:
+        with patch.object(mm, "gh", side_effect=[response(pullRequest=node), page(green()[:4], "next"),
+                                                 page(green()[4:])]) as gh:
             parsed = mm.fetch_pr("owner/repo", 3)
         self.assertEqual(parsed.head, HEAD)
         self.assertTrue(mm.decide(parsed, [], override_review=True).ok)
