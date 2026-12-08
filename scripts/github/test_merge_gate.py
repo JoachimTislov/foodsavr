@@ -538,6 +538,32 @@ class LabelFreeGateTest(unittest.TestCase):
         self.assertEqual([(a, p.number) for a, p in result.actions], [("merge", 2)])
         self.assertEqual({n: s for n, s, _ in result.report}[1], "owner merge")
 
+    def test_normal_pr_is_rebased_before_an_older_owner_merge_pr(self):
+        owner_pr = pr(1, state="BEHIND", labels=("risk/security",))
+        normal = pr(2, state="BEHIND", files=["lib/b.dart"])
+        result = self.plan(owner_pr, normal)
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("update", 2)])
+
+    def test_owner_merge_pr_checks_running_do_not_block_a_normal_rebase(self):
+        owner_pr = pr(1, state="BLOCKED", rollup="PENDING", labels=("risk/security",))
+        normal = pr(2, state="BEHIND", files=["lib/b.dart"])
+        result = self.plan(owner_pr, normal)
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("update", 2)])
+
+    def test_owner_merge_pr_review_running_does_not_block_a_normal_rebase(self):
+        owner_pr = pr(1, state="CLEAN", labels=("risk/security",), review_running=True, review_started_at=NOW)
+        normal = pr(2, state="BEHIND", files=["lib/b.dart"])
+        result = self.plan(owner_pr, normal)
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("update", 2)])
+
+    def test_owner_merge_pr_is_rebased_only_when_no_normal_pr_is_behind_or_in_flight(self):
+        owner_pr = pr(1, state="BEHIND", labels=("risk/security",))
+        validating = pr(2, state="BLOCKED", rollup="PENDING", files=["lib/b.dart"])
+        self.assertEqual(self.plan(owner_pr, validating).actions, [])
+        other_owner = pr(2, state="BLOCKED", rollup="PENDING", labels=("risk/security",))
+        self.assertEqual(self.plan(owner_pr, other_owner).actions, [])
+        self.assertEqual([(a, p.number) for a, p in self.plan(owner_pr).actions], [("update", 1)])
+
     def test_manual_mode_rebases_nothing(self):
         result = self.plan(pr(1, state="BEHIND", labels=("risk/security",)), self_managed=True)
         self.assertEqual(result.actions, [])
