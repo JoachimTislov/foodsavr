@@ -46,8 +46,26 @@ class LabelRulesTest(unittest.TestCase):
         pull = {"number": 5, "title": "Update README", "is_pull_request": True, "labels": [{"name": "status/ci-pending"}]}
         labels = self.module.classify(pull, ["README.md"], [], self.config)
         self.assertEqual(labels, {"type/task"})
-        self.assertFalse(any(label.startswith("status/") for label in labels))
-        self.assertIn("status/ci-pending", self.module.stale_labels({"status/ci-pending"}, self.config))
+        self.assertEqual(
+            self.module.stale_labels({"status/ci-pending", "status/ci-failing"}, self.config),
+            {"status/ci-pending", "status/ci-failing"},
+        )
+        # A human status/* label outside the retirement is preserved, not removed.
+        self.assertEqual(self.module.stale_labels({"status/blocked"}, self.config), set())
+
+    def test_apply_removes_a_retired_status_ci_label(self):
+        commands = []
+
+        def github_api(command, **kwargs):
+            commands.append(command)
+            return subprocess.CompletedProcess(command, 0, "[]", "")
+
+        with patch.object(self.module.subprocess, "run", side_effect=github_api):
+            changes = self.module.apply_labels(
+                "owner/repo", 5, {"type/task", "status/ci-pending"}, {"type/task"}, self.config,
+            )
+        self.assertEqual(changes["removed"], ["status/ci-pending"])
+        self.assertTrue(any("/issues/5/labels/status%2Fci-pending" in command[2] and "DELETE" in command for command in commands))
 
     def test_pr_keeps_a_manual_risk_label_without_a_matching_path(self):
         pull = {"number": 4, "title": "Add setup step", "is_pull_request": True, "labels": [{"name": "risk/security"}]}
