@@ -2,6 +2,7 @@
 
 - Knappene Ny Handleliste og Nytt lager på oversikten og legg til-knappen på handleliste- og lagersidene viser nå at de jobber mens noe opprettes.
 - Når du fjerner alle kvitteringslinjene som holdes tilbake for gjennomgang, spør ikke en ny skanning av samme kvittering igjen, og to trykk på lagre legger ikke lenger til en kvittering to ganger.
+- På nett blir lasteskjermen nå stående til appen er ferdig lastet, i stedet for å vise en ny lasteskjerm underveis. Funksjonsbrytere henter seg også inn igjen etter et kort nettverksbrudd ved oppstart.
 
 ## 2026-12-07
 
