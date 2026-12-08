@@ -84,10 +84,6 @@ class ReceiptIngestionService {
   /// [IngestionPipeline] for normalization and shelf-life inference and is
   /// written for backward compatibility.
   ///
-  /// A line whose index is a key of [matches] adds its count to that
-  /// product, with an estimated expiry, instead of creating a product under
-  /// the printed name (#739); that product keeps its placement.
-  ///
   /// Progress is kept per line: while a valid line is withheld (pending, low
   /// confidence, or a failed write), the saved lines are recorded as a part
   /// of the receipt instead of the whole receipt, so a later call (with a
@@ -105,7 +101,6 @@ class ReceiptIngestionService {
     String? collectionId,
     Set<RecognizedPosition> excluded = const {},
     Iterable<CatalogProduct>? catalog,
-    Map<int, String> matches = const {},
   }) {
     final receiptId = ReceiptRecord.idFor(receipt);
     return _serialized(
@@ -117,7 +112,6 @@ class ReceiptIngestionService {
         collectionId: collectionId,
         excluded: excluded,
         catalog: catalog,
-        matches: matches,
       ),
     );
   }
@@ -145,7 +139,6 @@ class ReceiptIngestionService {
     String? collectionId,
     Set<RecognizedPosition> excluded = const {},
     Iterable<CatalogProduct>? catalog,
-    required Map<int, String> matches,
   }) async {
     if (await _receipts.exists(userId, receiptId)) {
       _logger.i('Receipt $receiptId was already added');
@@ -217,7 +210,6 @@ class ReceiptIngestionService {
 
     final saved = <Product>[];
     final newLines = <int>[];
-    final placed = <String>[];
     final pending = <IngestedItem>[];
     final withheld = <IngestedItem>[];
     var failed = 0;
@@ -232,26 +224,10 @@ class ReceiptIngestionService {
         if (!evaluated.isInvalid) outstanding++;
         continue;
       }
-      final line = inputLines[index];
       final product = _pipeline.toProduct(evaluated, userId: userId, now: now);
       try {
-        if (matches[line] case final productId?) {
-          final [entry] = product.expiries;
-          saved.add(
-            await _productService.addExpiry(
-              productId,
-              entry.expirationDate,
-              quantity: entry.quantity,
-              estimated: true,
-              registeredAt: entry.registeredAt,
-            ),
-          );
-        } else {
-          final created = await _productService.addProduct(product);
-          saved.add(created);
-          placed.add(created.id);
-        }
-        newLines.add(line);
+        saved.add(await _productService.addProduct(product));
+        newLines.add(inputLines[index]);
       } catch (e) {
         failed++;
         outstanding++;
@@ -266,14 +242,12 @@ class ReceiptIngestionService {
     final finished =
         outstanding == 0 && (excluded.isNotEmpty || savedLines.isNotEmpty);
     if (saved.isNotEmpty || finished) {
-      // Only products this ingest created: a revert deletes every listed
-      // product, so a matched product the user already had stays out.
-      final ids = placed;
-      if (placed.isNotEmpty) {
+      final ids = saved.map((p) => p.id).toList();
+      if (ids.isNotEmpty) {
         if (target != null) {
-          await _collectionService.addProductsToCollection(target, placed);
+          await _collectionService.addProductsToCollection(target, ids);
         } else {
-          _logger.w('No inventory to place ${placed.length} receipt items in');
+          _logger.w('No inventory to place ${ids.length} receipt items in');
         }
       }
       final isPart = outstanding > 0;
@@ -297,6 +271,9 @@ class ReceiptIngestionService {
           lines: recordLines,
           part: isPart,
         ),
+        // With nothing written, the record is the whole outcome: a failure
+        // must reach the caller so the review stays for a retry.
+        rethrowFailure: saved.isEmpty,
       );
     }
     _logger.i(
@@ -315,13 +292,19 @@ class ReceiptIngestionService {
     );
   }
 
-  /// Writes the idempotency record. A failure is logged, not thrown: the
-  /// products are already placed, so the ingest itself succeeded.
-  Future<void> _record(String userId, ReceiptRecord record) async {
+  /// Writes the idempotency record. A failure is logged, and thrown only
+  /// with [rethrowFailure]: otherwise the products are already placed, so
+  /// the ingest itself succeeded.
+  Future<void> _record(
+    String userId,
+    ReceiptRecord record, {
+    bool rethrowFailure = false,
+  }) async {
     try {
       await _receipts.create(userId, record);
     } catch (e) {
       _logger.e('Failed to record receipt ${record.id}: $e');
+      if (rethrowFailure) rethrow;
     }
   }
 

@@ -626,7 +626,7 @@
 	},
 	"pendingItems": {
 		"title": "Gå gjennom varer",
-		"intro": "Disse kvitteringslinjene lignet ikke nok på produktene dine til å legges til automatisk. En linje som ligner på et av produktene dine, legges til i det produktet; de andre legges til slik de står på kvitteringen. Behold dem du kjøpte, og fjern resten.",
+		"intro": "Disse kvitteringslinjene lignet ikke nok på produktene dine til å legges til automatisk. De legges til slik de står på kvitteringen. Behold dem du kjøpte, og fjern resten.",
 		"count": {
 			"zero": "{count} varer å gå gjennom",
 			"one": "{count} vare å gå gjennom",
@@ -634,7 +634,6 @@
 		},
 		"suggestion": "Ligner på {name} blant produktene dine ({percent} % treff)",
 		"noSuggestion": "Ingen nære treff blant produktene dine",
-		"useSuggestion": "Legg til i {name}",
 		"quantity": "Antall {count}",
 		"shelfLife": {
 			"zero": "holder {days} dager",
