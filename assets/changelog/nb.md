@@ -1,6 +1,7 @@
 ## 2026-12-08
 
 - Knappene Ny Handleliste og Nytt lager på oversikten og legg til-knappen på handleliste- og lagersidene viser nå at de jobber mens noe opprettes.
+- Kvitteringslinjer som holdes tilbake for gjennomgang og ligner på et av produktene dine, legges nå til i det produktet i stedet for som en ny vare, når du fjerner alle linjene, spør ikke en ny skanning av samme kvittering igjen, og to trykk på lagre legger ikke lenger til en kvittering to ganger.
 
 ## 2026-12-07
 
