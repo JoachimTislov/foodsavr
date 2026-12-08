@@ -626,7 +626,7 @@
 	},
 	"pendingItems": {
 		"title": "Review items",
-		"intro": "These receipt lines did not match your products closely enough to add on their own. They are added as printed on the receipt. Keep the ones you bought and clear the rest.",
+		"intro": "These receipt lines did not match your products closely enough to add on their own. A line similar to one of your products is added to that product; the others are added as printed on the receipt. Keep the ones you bought and clear the rest.",
 		"count": {
 			"zero": "{count} items to review",
 			"one": "{count} item to review",
@@ -634,6 +634,7 @@
 		},
 		"suggestion": "Similar to {name} in your products ({percent}% match)",
 		"noSuggestion": "No close match among your products",
+		"useSuggestion": "Add to {name}",
 		"quantity": "Quantity {count}",
 		"shelfLife": {
 			"zero": "keeps {days} days",

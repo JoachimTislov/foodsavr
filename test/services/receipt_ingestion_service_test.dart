@@ -114,6 +114,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(_FakeProduct());
+    registerFallbackValue(DateTime(2026));
   });
 
   setUp(() {
@@ -828,5 +829,188 @@ void main() {
         () => collectionService.addProductsToCollection(any(), any()),
       );
     });
+  });
+
+  group('concurrent ingests', () {
+    test('two concurrent ingests of one receipt write it once', () async {
+      final receipt = _receipt([_position('Milk'), _position('Bread')]);
+
+      final results = await Future.wait([
+        service.ingestReceiptDetailed(receipt, 'user-1'),
+        service.ingestReceiptDetailed(receipt, 'user-1'),
+      ]);
+
+      expect(created.map((p) => p.name), ['Milk', 'Bread']);
+      expect(results.map((r) => r.alreadyAdded), [false, true]);
+      expect(receipts.records, hasLength(1));
+    });
+
+    test('a failed ingest does not block the next one', () async {
+      final receipt = _receipt([_position('Milk')]);
+      receipts.failExists = true;
+      await expectLater(
+        service.ingestReceiptDetailed(receipt, 'user-1'),
+        throwsException,
+      );
+      receipts.failExists = false;
+
+      final retry = await service.ingestReceiptDetailed(receipt, 'user-1');
+
+      expect(retry.savedProducts.map((p) => p.name), ['Milk']);
+    });
+  });
+
+  group('confirming reviewed lines', () {
+    const catalog = [CatalogProduct(id: 'cat-tine', name: 'Tine Helmelk')];
+    late Product tine;
+
+    setUp(() {
+      tine = const Product(
+        id: 'cat-tine',
+        name: 'Tine Helmelk',
+        description: '',
+        userId: 'user-1',
+      );
+      when(
+        () => productService.addExpiry(
+          any(),
+          any(),
+          quantity: any(named: 'quantity'),
+          estimated: any(named: 'estimated'),
+          registeredAt: any(named: 'registeredAt'),
+        ),
+      ).thenAnswer((invocation) async {
+        final date = invocation.positionalArguments[1] as DateTime;
+        return tine.withExpiry(
+          date,
+          quantity: invocation.namedArguments[#quantity] as int,
+          estimated: true,
+        );
+      });
+    });
+
+    test('a line with an applied match adds stock to that product', () async {
+      final receipt = _receipt([_position('2 STK Helmelk'), _position('Eggs')]);
+      final first = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        collectionId: 'inv-1',
+        catalog: catalog,
+      );
+      expect(first.pendingItems.single.input.rawName, '2 STK Helmelk');
+
+      final confirmed = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        collectionId: 'inv-1',
+        matches: {0: 'cat-tine'},
+      );
+
+      expect(confirmed.failedItems, 0);
+      expect(confirmed.savedProducts.map((p) => p.id), [
+        'cat-tine',
+        'generated-0',
+      ]);
+      expect(created.map((p) => p.receiptLineName), ['Eggs']);
+      verify(
+        () => productService.addExpiry(
+          'cat-tine',
+          any(),
+          quantity: 2,
+          estimated: true,
+          registeredAt: any(named: 'registeredAt'),
+        ),
+      ).called(1);
+      // The matched product keeps its placement; only the new one is placed.
+      verify(
+        () =>
+            collectionService.addProductsToCollection('inv-1', ['generated-0']),
+      ).called(1);
+      final record = receipts.records['user-1/${ReceiptRecord.idFor(receipt)}'];
+      expect(record!.isPart, isFalse);
+      expect(record.lines, [0, 1]);
+      expect(record.productIds, ['cat-tine', 'generated-0']);
+    });
+
+    test('a failed stock update leaves the line open for a retry', () async {
+      final receipt = _receipt([_position('Helmelk'), _position('Eggs')]);
+      when(
+        () => productService.addExpiry(
+          any(),
+          any(),
+          quantity: any(named: 'quantity'),
+          estimated: any(named: 'estimated'),
+          registeredAt: any(named: 'registeredAt'),
+        ),
+      ).thenThrow(StateError('Product not found: cat-tine'));
+
+      final failed = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        matches: {0: 'cat-tine'},
+      );
+
+      expect(failed.failedItems, 1);
+      expect(created.map((p) => p.receiptLineName), ['Eggs']);
+      final retry = await service.ingestReceiptDetailed(receipt, 'user-1');
+      expect(retry.savedProducts.map((p) => p.receiptLineName), ['Helmelk']);
+      expect(
+        (await service.ingestReceiptDetailed(receipt, 'user-1')).alreadyAdded,
+        isTrue,
+      );
+    });
+
+    test('discarding every line records the receipt as handled', () async {
+      final receipt = _receipt([_position('Helmelk')]);
+      await service.ingestReceiptDetailed(receipt, 'user-1', catalog: catalog);
+      expect(receipts.records, isEmpty);
+
+      final cleared = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        excluded: {...receipt.positions},
+      );
+
+      expect(cleared.savedProducts, isEmpty);
+      expect(cleared.failedItems, 0);
+      final record = receipts.records['user-1/${ReceiptRecord.idFor(receipt)}'];
+      expect(record!.productIds, isEmpty);
+      final rescan = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        catalog: catalog,
+      );
+      expect(rescan.alreadyAdded, isTrue);
+      expect(rescan.pendingItems, isEmpty);
+      verifyNever(() => productService.addProduct(any()));
+    });
+
+    test(
+      'discarding the rest of a partly added receipt completes it',
+      () async {
+        final receipt = _receipt([
+          _position('Tine Helmelk'),
+          _position('Eggs'),
+        ]);
+        final first = await service.ingestReceiptDetailed(
+          receipt,
+          'user-1',
+          catalog: catalog,
+        );
+        expect(first.savedProducts, hasLength(1));
+
+        await service.ingestReceiptDetailed(
+          receipt,
+          'user-1',
+          excluded: {receipt.positions[1]},
+        );
+
+        final record =
+            receipts.records['user-1/${ReceiptRecord.idFor(receipt)}'];
+        expect(record!.isPart, isFalse);
+        expect(record.productIds, ['generated-0']);
+        expect(record.lines, [0]);
+      },
+    );
   });
 }
