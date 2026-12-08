@@ -16,6 +16,8 @@ import 'package:receipt_recognition/receipt_recognition.dart';
 import 'package:receipt_recognition/src/models/recognized_unit.dart';
 import 'package:receipt_recognition/src/services/ocr/receipt_text_line.dart';
 
+import '../support/fake_product_repository.dart';
+
 class _MockProductService extends Mock implements ProductService {}
 
 class _MockCollectionService extends Mock implements CollectionService {}
@@ -929,7 +931,26 @@ void main() {
       final record = receipts.records['user-1/${ReceiptRecord.idFor(receipt)}'];
       expect(record!.isPart, isFalse);
       expect(record.lines, [0, 1]);
-      expect(record.productIds, ['cat-tine', 'generated-0']);
+      // Only the created product is listed, so the count and a revert
+      // leave the matched product alone.
+      expect(record.productIds, ['generated-0']);
+      expect(record.itemCount, 1);
+    });
+
+    test('reverting the receipt keeps the matched product', () async {
+      final receipt = _receipt([_position('Helmelk'), _position('Eggs')]);
+      await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        matches: {0: 'cat-tine'},
+      );
+      final record =
+          receipts.records['user-1/${ReceiptRecord.idFor(receipt)}']!;
+      final repository = FakeProductRepository([tine, ...created]);
+
+      await repository.revertImport('user-1', record.id, record.productIds);
+
+      expect(repository.products.map((p) => p.id), ['cat-tine']);
     });
 
     test('a failed stock update leaves the line open for a retry', () async {
