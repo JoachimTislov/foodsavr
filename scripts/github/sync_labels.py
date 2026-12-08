@@ -38,35 +38,27 @@ def repo_name(value: str | None) -> str:
     return result.stdout.strip()
 
 
-def item_and_context(repo: str, number: int | None, sha: str | None) -> tuple[dict[str, Any], list[str], list[dict[str, Any]], list[dict[str, Any]]]:
-    if number is None and sha:
-        pulls = gh_json(repo, f"commits/{sha}/pulls?per_page=20")
-        number = pulls[0]["number"] if pulls else None
-    if number is None:
-        raise ValueError("an issue/PR number or commit SHA is required")
+def item_and_context(repo: str, number: int) -> tuple[dict[str, Any], list[str], list[dict[str, Any]]]:
     issue = gh_json(repo, f"issues/{number}")
     is_pr = "pull_request" in issue
     item = issue
     files: list[str] = []
-    checks: list[dict[str, Any]] = []
     reviews: list[dict[str, Any]] = []
     if is_pr:
         pull = gh_json(repo, f"pulls/{number}")
         item = {**issue, **pull, "is_pull_request": True}
         files = [file["filename"] for file in gh_json(repo, f"pulls/{number}/files?per_page=100")]
-        head_sha = pull["head"]["sha"]
-        checks = gh_json(repo, f"commits/{head_sha}/check-runs?per_page=100").get("check_runs", [])
         reviews = gh_json(repo, f"pulls/{number}/reviews?per_page=100")
     else:
         item["is_pull_request"] = False
-    return item, files, checks, reviews
+    return item, files, reviews
 
 
 def matches(text: str, patterns: list[str]) -> bool:
     return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
 
 
-def classify(item: dict[str, Any], files: list[str], checks: list[dict[str, Any]], reviews: list[dict[str, Any]], config: dict[str, Any]) -> set[str]:
+def classify(item: dict[str, Any], files: list[str], reviews: list[dict[str, Any]], config: dict[str, Any]) -> set[str]:
     text = f"{item.get('title', '')}\n{item.get('body', '')}"
     labels: set[str] = set()
     legacy_map = config.get("legacy_label_map", {})
@@ -98,14 +90,7 @@ def classify(item: dict[str, Any], files: list[str], checks: list[dict[str, Any]
     # Risk labels only ratchet up: a manually added risk/* label keeps a PR on
     # the human-merge path even when no changed path matches a risk rule.
     labels.update(label for label in existing_labels & configured_labels if label.startswith("risk/"))
-    if item.get("is_pull_request"):
-        conclusions = {check.get("conclusion") for check in checks if check.get("status") == "completed"}
-        pending = any(check.get("status") != "completed" for check in checks)
-        if any(conclusion in {"failure", "cancelled", "timed_out", "action_required"} for conclusion in conclusions):
-            labels.add("status/ci-failing")
-        elif pending:
-            labels.add("status/ci-pending")
-    else:
+    if not item.get("is_pull_request"):
         labels.update(label for label in existing_labels & configured_labels if label.startswith("area/"))
     return labels
 
@@ -170,28 +155,29 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo")
     parser.add_argument("--number", type=int)
-    parser.add_argument("--sha")
     parser.add_argument("--all-open", action="store_true", help="sync every currently open issue and pull request")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     repo = repo_name(args.repo)
     if args.all_open:
-        if args.number or args.sha:
-            parser.error("--all-open cannot be combined with --number or --sha")
+        if args.number:
+            parser.error("--all-open cannot be combined with --number")
         results = []
         for item in gh_json(repo, "issues?state=open&per_page=100"):
             number = item["number"]
-            current_item, files, checks, reviews = item_and_context(repo, number, None)
+            current_item, files, reviews = item_and_context(repo, number)
             current = {label["name"] for label in current_item.get("labels", [])}
-            desired = classify(current_item, files, checks, reviews, config)
+            desired = classify(current_item, files, reviews, config)
             changes = apply_labels(repo, number, current, desired, config) if args.apply else {"added": sorted(desired - current), "removed": sorted(stale_labels(current, config) - desired)}
             results.append({"number": number, "desired": sorted(desired), "changes": changes})
         print(json.dumps({"repo": repo, "count": len(results), "applied": args.apply, "items": results}, indent=2, sort_keys=True))
         return 0
-    item, files, checks, reviews = item_and_context(repo, args.number, args.sha)
+    if args.number is None:
+        parser.error("either --number or --all-open is required")
+    item, files, reviews = item_and_context(repo, args.number)
     current = {label["name"] for label in item.get("labels", [])}
-    desired = classify(item, files, checks, reviews, config)
+    desired = classify(item, files, reviews, config)
     changes = apply_labels(repo, item["number"], current, desired, config) if args.apply else {
         "added": sorted(desired - current),
         "removed": sorted(stale_labels(current, config) - desired),
