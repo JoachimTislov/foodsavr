@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
@@ -49,7 +50,8 @@ void main() {
   late MockProductService mockProductService;
   late MockCollectionService mockCollectionService;
   late StreamController<User?> authChanges;
-  late PreferencesController preferences;
+  late PreferencesController preferenceStore;
+  late CollectionPreferencesController preferences;
   late DashboardController controller;
 
   setUp(() {
@@ -66,9 +68,13 @@ void main() {
     when(
       () => mockAuthService.authStateChanges,
     ).thenAnswer((_) => authChanges.stream);
-    preferences = PreferencesController(
+    preferenceStore = PreferencesController(
       mockAuthService,
       InMemoryPreferencesRepository(),
+      Logger(level: Level.off),
+    );
+    preferences = CollectionPreferencesController(
+      preferenceStore,
       mockCollectionService,
       Logger(level: Level.off),
     );
@@ -86,6 +92,7 @@ void main() {
   tearDown(() async {
     controller.dispose();
     preferences.dispose();
+    preferenceStore.dispose();
     await authChanges.close();
   });
 
@@ -276,9 +283,13 @@ void main() {
       when(() => user.uid).thenReturn('user_1');
       when(() => mockAuthService.getUserId()).thenReturn('user_1');
       final repository = InMemoryPreferencesRepository();
-      preferences = PreferencesController(
+      preferenceStore = PreferencesController(
         mockAuthService,
         repository,
+        Logger(level: Level.off),
+      );
+      preferences = CollectionPreferencesController(
+        preferenceStore,
         mockCollectionService,
         Logger(level: Level.off),
       );

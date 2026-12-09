@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../controllers/item_selection_controller.dart';
 import '../controllers/list_query.dart';
 import '../controllers/list_query_state.dart';
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../controllers/product_list_controller.dart';
 import '../widgets/inventory/bulk_actions.dart';
 import '../widgets/inventory/list_query_controls.dart';
@@ -35,7 +35,7 @@ import 'product_detail_view.dart';
 import 'receipt_scan_view.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/app_breadcrumbs.dart';
-import '../widgets/dashboard/dashboard_entry_points.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../widgets/collection/quick_import_shopping_dialog.dart';
 import '../widgets/product/add_product_quick_actions.dart';
 
@@ -59,7 +59,7 @@ class ProductListView extends StatefulWidget {
 class _ProductListViewState extends State<ProductListView> {
   late final ProductListController _controller;
   late final ListQueryState _query;
-  late final PreferencesController _preferences;
+  late final CollectionPreferencesController _preferences;
   Product? _selected;
   final _selection = ItemSelectionController();
   bool _canScan = false;
@@ -77,7 +77,7 @@ class _ProductListViewState extends State<ProductListView> {
       authService: getIt(),
       showGlobalProducts: widget.showGlobalProducts,
     );
-    _preferences = getIt<PreferencesController>();
+    _preferences = getIt<CollectionPreferencesController>();
     _query = ListQueryState(
       widget.showGlobalProducts ? 'global' : 'products.${_controller.userId}',
       linkSort: widget.initialSort,

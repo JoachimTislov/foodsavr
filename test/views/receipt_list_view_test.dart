@@ -12,7 +12,7 @@ import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/views/receipt_list_view.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/widgets/receipt/receipt_list_tile.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';

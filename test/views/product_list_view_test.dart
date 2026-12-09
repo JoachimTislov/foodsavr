@@ -8,7 +8,7 @@ import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/views/product_list_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/feature_modules.dart';

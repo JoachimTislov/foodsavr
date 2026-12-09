@@ -4,7 +4,7 @@ import 'package:core/core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:injectable/injectable.dart';
 
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../services/camera_capability.dart';
 import '../services/open_food_facts_client.dart';
@@ -13,16 +13,13 @@ import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
 import '../routes/page_trail.dart';
 import '../views/batch_expiry_view.dart';
-import '../views/expiry_scan_view.dart';
 import '../views/product_form_view.dart';
 import '../views/product_detail_view.dart';
 import '../views/receipt_scan_view.dart';
-import '../widgets/dashboard/dashboard_entry_points.dart';
-import 'expiry_date_picker.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
+import 'barcode_scan_action.dart';
 import 'localization.dart';
 import 'user_error.dart';
-
-enum BarcodeScanAction { addWithoutBarcode, expiryFirst }
 
 @lazySingleton
 class ProductAddHelper {
@@ -35,7 +32,7 @@ class ProductAddHelper {
     this._errors,
   );
 
-  final PreferencesController _preferences;
+  final CollectionPreferencesController _preferences;
   final IAuthService _authService;
   final ProductService _productService;
   final CollectionService _collectionService;
@@ -97,19 +94,6 @@ class ProductAddHelper {
     BuildContext context, {
     String? collectionId,
   }) => BatchExpiryView.show(context, collectionId: collectionId);
-
-  /// Captures an expiry date: scanned where the camera can, picked otherwise.
-  Future<bool> canScanExpiry() => _camera.hasTextScanner();
-
-  Future<DateTime?> scanExpiry(BuildContext context) =>
-      ExpiryScanView.show(context);
-
-  Future<DateTime?> pickExpiry(BuildContext context, DateTime? current) =>
-      pickExpiryDate(
-        context,
-        initialDate: current,
-        expiringSoonDays: _preferences.expiringSoonDays,
-      );
 
   /// Completes the flow with what the scanner returned: a barcode, a [Gs1Code],
   /// a chosen [OffProductData] candidate, or a [BarcodeScanAction].

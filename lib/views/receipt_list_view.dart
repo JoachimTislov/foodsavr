@@ -13,7 +13,7 @@ import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/empty_state_widget.dart';
 import '../widgets/common/retry_scaffold.dart';
-import '../widgets/dashboard/dashboard_entry_points.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../widgets/receipt/receipt_details_sheet.dart';
 import '../widgets/receipt/receipt_list_tile.dart';
 import 'receipt_scan_view.dart';

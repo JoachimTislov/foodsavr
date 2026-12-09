@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:core/core.dart' show IngestionSource, ShelfLifeInferer;
 
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../models/product_model.dart';
 import '../service_locator.dart';
 import '../services/feature_module_registry.dart';
@@ -17,7 +17,7 @@ import '../widgets/product/global_essentials_picker.dart';
 import '../widgets/product/product_lookup_panel.dart';
 import '../constants/product_categories.dart';
 import '../widgets/common/adaptive_sheet.dart';
-import '../widgets/dashboard/dashboard_entry_points.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../utils/expiry_date_picker.dart';
 import '../utils/in_flight_guard.dart';
 import '../utils/user_error.dart';
@@ -57,7 +57,7 @@ class ProductFormView extends StatelessWidget {
     assert(product == null || (prefill == null && candidate == null));
     // A new product without a target goes to the default inventory.
     if (product == null && collectionId == null) {
-      collectionId = await getIt<PreferencesController>()
+      collectionId = await getIt<CollectionPreferencesController>()
           .resolveDefaultInventoryId();
       if (!context.mounted) return null;
     }
@@ -634,7 +634,8 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     final date = await pickExpiryDate(
       context,
       initialDate: _estimatedExpiry(),
-      expiringSoonDays: getIt<PreferencesController>().expiringSoonDays,
+      expiringSoonDays:
+          getIt<CollectionPreferencesController>().expiringSoonDays,
     );
 
     if (date != null && mounted) _acceptExpiry(date);

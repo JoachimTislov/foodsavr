@@ -6,7 +6,7 @@ import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/widgets/product/add_product_quick_actions.dart';
 import 'package:mocktail/mocktail.dart';
 

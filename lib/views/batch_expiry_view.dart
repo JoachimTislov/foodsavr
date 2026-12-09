@@ -4,17 +4,17 @@ import 'package:go_router/go_router.dart';
 
 import '../constants/adaptive_layout.dart';
 import '../controllers/batch_expiry_controller.dart';
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
 import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
 import '../services/product_service.dart';
-import '../utils/product_add_helper.dart';
+import '../utils/expiry_capture.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/content_constraint.dart';
-import '../widgets/dashboard/dashboard_entry_points.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../widgets/expiry/batch_expiry_step.dart';
 import '../widgets/expiry/batch_product_step.dart';
 import '../widgets/expiry/registered_expiry_list.dart';
@@ -64,7 +64,7 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
     _controller = BatchExpiryController(
       products: getIt<ProductService>(),
       collections: getIt<CollectionService>(),
-      preferences: getIt<PreferencesController>(),
+      preferences: getIt<CollectionPreferencesController>(),
       auth: getIt<IAuthService>(),
       collectionId: widget.collectionId,
     );
@@ -168,7 +168,7 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
                 if (_controller.hasProduct)
                   BatchExpiryStep(
                     controller: _controller,
-                    productAdd: getIt<ProductAddHelper>(),
+                    expiryCapture: getIt<ExpiryCapture>(),
                     onSave: _save,
                   )
                 else

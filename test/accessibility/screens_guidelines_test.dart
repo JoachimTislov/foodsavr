@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
@@ -127,8 +128,12 @@ void main() {
     final preferences = PreferencesController(
       auth,
       InMemoryPreferencesRepository(),
-      collections,
       logger,
+    );
+    final domainPreferences = CollectionPreferencesController(
+      preferences,
+      collections,
+      Logger(level: Level.off),
     );
     getIt
       ..registerSingleton<Logger>(logger)
@@ -138,13 +143,14 @@ void main() {
       ..registerSingleton<ProductService>(products)
       ..registerSingleton<CollectionService>(collections)
       ..registerSingleton<PreferencesController>(preferences)
+      ..registerSingleton<CollectionPreferencesController>(domainPreferences)
       ..registerSingleton<OAuthController>(OAuthController(oauth, logger))
       ..registerSingleton<DashboardController>(
         DashboardController(
           auth,
           products,
           collections,
-          preferences,
+          domainPreferences,
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           logger,

@@ -9,8 +9,8 @@ import '../models/product_model.dart';
 import '../services/collection_service.dart';
 import '../services/open_food_facts_client.dart';
 import '../services/product_service.dart';
-import '../utils/product_add_helper.dart' show BarcodeScanAction;
-import 'preferences_controller.dart';
+import '../utils/barcode_scan_action.dart';
+import 'collection_preferences_controller.dart';
 
 /// One expiry saved during a batch session.
 class RegisteredExpiry {
@@ -42,14 +42,14 @@ enum ExpiryEstimateBasis {
 class BatchExpiryController extends ChangeNotifier {
   final ProductService _products;
   final CollectionService _collections;
-  final PreferencesController _preferences;
+  final CollectionPreferencesController _preferences;
   final IAuthService _auth;
   final String? collectionId;
 
   BatchExpiryController({
     required ProductService products,
     required CollectionService collections,
-    required PreferencesController preferences,
+    required CollectionPreferencesController preferences,
     required IAuthService auth,
     this.collectionId,
   }) : _products = products,

@@ -11,7 +11,7 @@ import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart
 
 import '../constants/material3_config.dart';
 import '../controllers/multi_scan_controller.dart';
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../services/collection_service.dart';
 import '../widgets/product/multi_scan_panel.dart';
 import 'product_form_view.dart';
@@ -20,6 +20,7 @@ import '../services/barcode_scanner_service.dart';
 import '../services/camera_permission_service.dart';
 import '../services/open_food_facts_client.dart';
 import '../utils/barcode_validator.dart';
+import '../utils/barcode_scan_action.dart';
 import '../utils/product_add_helper.dart';
 import '../widgets/product/barcode_scanner_overlay.dart';
 import '../widgets/product/camera_permission_card.dart';
@@ -75,7 +76,8 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     try {
       final id =
           widget.collectionId ??
-          await getIt<PreferencesController>().resolveDefaultInventoryId();
+          await getIt<CollectionPreferencesController>()
+              .resolveDefaultInventoryId();
       if (!mounted) return;
       final done = await multi.finish(
         id,

@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
@@ -107,11 +108,16 @@ void main() {
     final preferences = PreferencesController(
       auth,
       InMemoryPreferencesRepository(),
+      Logger(level: Level.off),
+    );
+    final domainPreferences = CollectionPreferencesController(
+      preferences,
       collections,
       Logger(level: Level.off),
     );
     getIt
       ..registerSingleton<PreferencesController>(preferences)
+      ..registerSingleton<CollectionPreferencesController>(domainPreferences)
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<ProductService>(products)
       ..registerSingleton<CollectionService>(collections)
@@ -120,7 +126,7 @@ void main() {
           auth,
           products,
           collections,
-          preferences,
+          domainPreferences,
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),

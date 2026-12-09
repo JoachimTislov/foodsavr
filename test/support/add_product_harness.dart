@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/service_locator.dart';
@@ -26,7 +26,7 @@ class _Auth extends Mock implements IAuthService {}
 
 class _Collections extends Mock implements CollectionService {}
 
-class _Preferences extends Mock implements PreferencesController {}
+class _Preferences extends Mock implements CollectionPreferencesController {}
 
 class _ExpiryScanner extends Mock implements ExpiryScannerService {}
 
@@ -76,7 +76,7 @@ class AddProductHarness {
       ..registerSingleton<Logger>(Logger(level: Level.off))
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<CollectionService>(collections)
-      ..registerSingleton<PreferencesController>(preferences)
+      ..registerSingleton<CollectionPreferencesController>(preferences)
       ..registerSingleton<CameraPreferenceService>(preference)
       ..registerSingleton<CameraPermissionService>(
         CameraPermissionService.withPlatform(preference, camera),
