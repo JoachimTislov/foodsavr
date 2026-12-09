@@ -15,6 +15,12 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // A personal owner, as opposed to a future shared group: erasure is a
+    // personal right (D7 / B1, ADR 0013), so a shared groupId never grants it.
+    function isPersonalOwner(ownerId) {
+      return signedIn() && request.auth.uid == ownerId;
+    }
+
     // roles/admins is a single document whose field names are admin uids
     // (seeded by SeedingService.seedUserDocument). Only evaluated when a
     // rule needs it, because every get() is a billed read.
@@ -166,7 +172,54 @@ service cloud.firestore {
       allow get, list: if isOwner(ownerId);
       allow create: if isOwner(ownerId) &&
         validRawEvent(eventId, ownerId, request.resource.data);
-      allow update, delete: if false;
+      // Events never change. The owner may erase their own (personal GDPR
+      // erasure, D7 / B1); a shared group never deletes a member's events.
+      allow update: if false;
+      allow delete: if isPersonalOwner(ownerId);
+    }
+
+    // ---- owners/{uid}/effects: stock-effect idempotency ledger -----------
+    // One document per applied stock effect, keyed by its id and naming the
+    // OperationId that caused it (ADR 0013; the inventory adapter lands in
+    // S3). The owner creates effects through InventoryApi, reads them, and
+    // reverts one once; only a personal owner can erase their own ledger.
+
+    function validStockEffectCreate(effectId, ownerId, data) {
+      return data.keys().hasAll(['id', 'ownerId', 'operationId', 'kind',
+                                 'appliedAt', 'quantity']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'operationId', 'kind',
+                             'appliedAt', 'quantity', 'revertedAt',
+                             'revertShortfall']) &&
+        data.id == effectId &&
+        data.ownerId == ownerId &&
+        data.operationId is string &&
+        data.operationId.size() <= 200 &&
+        data.kind in ['add', 'consume', 'discard', 'revert'] &&
+        data.appliedAt == request.time &&
+        data.quantity is int &&
+        data.get('revertedAt', null) == null;
+    }
+
+    // A revert only marks the effect reverted, once, with the shortfall it
+    // could not restore; no core field ever changes.
+    function validStockEffectRevert(before, after) {
+      return before.get('revertedAt', null) == null &&
+        after.diff(before).affectedKeys().hasOnly(['revertedAt',
+                                                   'revertShortfall']) &&
+        after.get('revertedAt', null) == request.time &&
+        (after.get('revertShortfall', null) == null ||
+         (after.get('revertShortfall', null) is int &&
+          after.get('revertShortfall', null) >= 0));
+    }
+
+    match /owners/{ownerId}/effects/{effectId} {
+      allow get, list: if isOwner(ownerId);
+      allow create: if isOwner(ownerId) &&
+        validStockEffectCreate(effectId, ownerId, request.resource.data);
+      allow update: if isOwner(ownerId) &&
+        validStockEffectRevert(resource.data, request.resource.data);
+      // Personal erasure only (D7 / B1), never a shared group's ledger.
+      allow delete: if isPersonalOwner(ownerId);
     }
 
     // ---- runtime_errors: create-only error reports --------------------
