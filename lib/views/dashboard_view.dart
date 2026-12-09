@@ -7,6 +7,7 @@ import 'expiry_review_view.dart';
 import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 import '../controllers/dashboard_controller.dart';
+import '../app/route_intents.dart';
 import '../service_locator.dart';
 import '../features/third_party_integration/oauth_controller.dart';
 import '../services/camera_capability.dart';
@@ -202,6 +203,7 @@ class DashboardView extends WatchingWidget {
                   ),
                   products: controller.expired,
                   onChanged: reload,
+                  routes: getIt<IntentRoutes>(),
                 ),
                 gap,
               ],
@@ -213,6 +215,7 @@ class DashboardView extends WatchingWidget {
                   ),
                   products: controller.expiringSoon,
                   onChanged: reload,
+                  routes: getIt<IntentRoutes>(),
                 ),
                 gap,
               ],
@@ -220,6 +223,7 @@ class DashboardView extends WatchingWidget {
                 createFlow: getIt<CollectionCreateFlow>(),
                 productAdd: getIt<ProductAddHelper>(),
                 quickImport: getIt<QuickImportShopping>(),
+                routes: getIt<IntentRoutes>(),
                 type: CollectionType.inventory,
                 offerRegistration: !controller.isEmptyAccount,
                 collections: inventories,
@@ -231,6 +235,7 @@ class DashboardView extends WatchingWidget {
                 createFlow: getIt<CollectionCreateFlow>(),
                 productAdd: getIt<ProductAddHelper>(),
                 quickImport: getIt<QuickImportShopping>(),
+                routes: getIt<IntentRoutes>(),
                 type: CollectionType.shoppingList,
                 collections: controller.shoppingLists,
                 productCounts: controller.productCounts,

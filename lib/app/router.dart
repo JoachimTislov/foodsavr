@@ -13,16 +13,16 @@ import '../views/delete_account_view.dart';
 import '../views/not_found_view.dart';
 import '../views/web_access_view.dart';
 import '../widgets/common/url_modal_dialog.dart';
-import 'feature_module_routes.dart';
-import 'hash_route_bridge.dart';
-import 'modal_underlay.dart';
-import 'redirect.dart';
+import '../routes/feature_module_routes.dart';
+import '../routes/hash_route_bridge.dart';
+import '../routes/modal_underlay.dart';
+import '../routes/redirect.dart';
 import 'routes.dart';
 
-/// Builds the app router. Routing is re-evaluated when the auth state,
-/// [webAccess] or [featureModules] change, so a module switched off while
-/// its route is open redirects away. Each settled route is reported to
-/// [startupLoader].
+/// Builds the app router from the route groups of routes.dart. Routing is
+/// re-evaluated when the auth state, [webAccess] or [featureModules] change,
+/// so a module switched off while its route is open redirects away. Each
+/// settled route is reported to [startupLoader].
 GoRouter createAppRouter(
   IAuthService authService,
   UserController authController, {
@@ -61,7 +61,11 @@ GoRouter createAppRouter(
     },
     errorBuilder: (_, _) => const NotFoundView(),
     routes: [
-      ...$appRoutes,
+      ...landingRoutes,
+      ...documentRoutes,
+      ...startupRoutes,
+      ...captureRoutes,
+      shellRoute,
       GoRoute(
         path: PublicRoutes.deleteAccount,
         pageBuilder: (context, state) => ModalDialogPage<void>(

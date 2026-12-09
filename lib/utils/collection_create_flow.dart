@@ -4,7 +4,8 @@ import 'package:injectable/injectable.dart';
 
 import '../interfaces/i_auth_service.dart';
 import '../models/collection_model.dart';
-import '../routes/collection_navigation.dart';
+import '../app/route_intents.dart';
+import '../contracts/contracts.dart';
 import '../services/collection_service.dart';
 import 'collection_types.dart';
 import 'in_flight_guard.dart';
@@ -18,18 +19,20 @@ class CollectionCreateFlow {
     this._authService,
     this._collectionService,
     this._errors,
+    this._routes,
   );
 
   final IAuthService _authService;
   final CollectionService _collectionService;
   final UserErrors _errors;
+  final IntentRoutes _routes;
 
   /// Shared by every create entry point, so one create runs at a time.
   final InFlightGuard guard = InFlightGuard();
 
   /// Returns the created collection, or null when it could not be created or
   /// another create is still running. See
-  /// [CollectionNavigation.open] for when it completes.
+  /// [IntentRoutes.open] for when it completes.
   Future<Collection?> run(BuildContext context, CollectionType type) async {
     final userId = _authService.getUserId();
     if (userId == null) return null;
@@ -58,7 +61,10 @@ class CollectionCreateFlow {
       return null;
     }
     if (created == null || !context.mounted) return created;
-    await CollectionNavigation.open(context, created, startEditingTitle: true);
+    await _routes.open<void>(
+      context,
+      CollectionIntent(created.id, startEditingTitle: true),
+    );
     return created;
   }
 }

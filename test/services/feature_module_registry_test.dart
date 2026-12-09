@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/routes/routes.dart';
+import 'package:foodsavr/app/routes.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:go_router/go_router.dart';
@@ -149,8 +149,7 @@ void main() {
 
   test('the barcode scan route redirects while the module is off', () async {
     addTearDown(getIt.reset);
-    String? redirect() =>
-        const BarcodeScanRoute().redirect(_Context(), _State());
+    String? redirect() => barcodeScanRedirect(_Context(), _State());
 
     expect(redirect(), isNull);
 

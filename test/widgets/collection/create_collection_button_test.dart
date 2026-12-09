@@ -10,6 +10,7 @@ import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/widgets/collection/create_collection_button.dart';
 import 'package:logger/logger.dart';
+import 'package:foodsavr/app/route_intents.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../support/localized_app.dart';
@@ -17,6 +18,8 @@ import '../../support/localized_app.dart';
 class _Auth extends Mock implements IAuthService {}
 
 class _Collections extends Mock implements CollectionService {}
+
+class _Routes extends Mock implements IntentRoutes {}
 
 void main() {
   setUpAll(() async {
@@ -42,6 +45,7 @@ void main() {
       auth,
       collections,
       UserErrors(Logger(level: Level.off)),
+      _Routes(),
     );
     var created = 0;
 

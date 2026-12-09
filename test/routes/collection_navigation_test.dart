@@ -5,7 +5,8 @@ import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
-import 'package:foodsavr/routes/collection_navigation.dart';
+import 'package:foodsavr/app/route_intents.dart';
+import 'package:foodsavr/contracts/contracts.dart';
 import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
@@ -99,7 +100,10 @@ void main() {
     final pages = <Widget>[
       Builder(
         builder: (context) => TextButton(
-          onPressed: () => CollectionNavigation.open(context, weekend),
+          onPressed: () => getIt<IntentRoutes>().open<void>(
+            context,
+            CollectionIntent(weekend.id),
+          ),
           child: const Text('open weekend'),
         ),
       ),

@@ -11,7 +11,7 @@ import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/constants/public_routes.dart';
 import 'package:foodsavr/service_locator.dart';
-import 'package:foodsavr/routes/routes.dart';
+import 'package:foodsavr/app/routes.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
 import 'package:go_router/go_router.dart';
@@ -464,18 +464,9 @@ void main() async {
         initialLocation: '/settings',
         routes: [
           GoRoute(path: '/settings', builder: (_, _) => const SettingsView()),
-          GoRoute(
-            path: PublicRoutes.terms,
-            pageBuilder: const TermsRoute().buildPage,
-          ),
-          GoRoute(
-            path: PublicRoutes.privacy,
-            pageBuilder: const PrivacyRoute().buildPage,
-          ),
-          GoRoute(
-            path: PublicRoutes.changelog,
-            pageBuilder: const ChangelogRoute().buildPage,
-          ),
+          GoRoute(path: PublicRoutes.terms, pageBuilder: termsPage),
+          GoRoute(path: PublicRoutes.privacy, pageBuilder: privacyPage),
+          GoRoute(path: PublicRoutes.changelog, pageBuilder: changelogPage),
         ],
       );
       addTearDown(router.dispose);

@@ -11,7 +11,8 @@ import '../controllers/list_query_state.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
 import '../constants/product_categories.dart';
-import '../routes/page_trail.dart';
+import '../app/route_intents.dart';
+import '../contracts/contracts.dart';
 import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
@@ -26,7 +27,6 @@ import '../widgets/common/retry_scaffold.dart';
 import '../widgets/inventory/bulk_actions.dart';
 import '../widgets/inventory/selection_bar.dart';
 import '../widgets/product/stock_actions.dart';
-import 'product_detail_view.dart';
 import 'product_form_view.dart';
 
 /// Base for the focused collection detail screens.
@@ -343,10 +343,9 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
       });
 
   Future<void> navigateToProductDetail(Product product) async {
-    final result = await PageTrail.push<bool>(
+    final result = await getIt<IntentRoutes>().open<bool>(
       context,
-      label: product.name,
-      builder: (context) => ProductDetailView(product: product),
+      ProductIntent(product.snapshot),
     );
     if (result == true && mounted) {
       await refreshCollectionAndProducts();

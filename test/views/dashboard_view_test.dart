@@ -368,6 +368,12 @@ void main() {
     when(
       () => collections.getCollectionsForUser('user', type: any(named: 'type')),
     ).thenAnswer((_) async => stored);
+    when(() => collections.getCollection(any())).thenAnswer(
+      (call) async => stored.firstWhere(
+        (collection) => collection.id == call.positionalArguments.single,
+        orElse: () => stored.first,
+      ),
+    );
     when(
       () => collections.resolveCounts('user', stored),
     ).thenAnswer((_) async => {'fridge': 7, 'weekend': 3});

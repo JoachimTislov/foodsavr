@@ -1,10 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/route_intents.dart';
+import '../../contracts/contracts.dart';
 import '../../constants/material3_config.dart';
 import '../../models/collection_model.dart';
 import '../../utils/collection_types.dart';
-import '../../routes/collection_navigation.dart';
 import '../../utils/collection_create_flow.dart';
 import '../../utils/product_add_helper.dart';
 import '../collection/collection_card.dart';
@@ -27,6 +28,9 @@ class DashboardCollectionsSection extends StatelessWidget {
   final CollectionCreateFlow createFlow;
   final ProductAddHelper productAdd;
   final QuickImportShopping quickImport;
+
+  /// Opens a collection's detail from the composition shell.
+  final IntentRoutes routes;
   final bool offerRegistration;
 
   const DashboardCollectionsSection({
@@ -34,6 +38,7 @@ class DashboardCollectionsSection extends StatelessWidget {
     required this.createFlow,
     required this.productAdd,
     required this.quickImport,
+    required this.routes,
     required this.type,
     required this.collections,
     required this.productCounts,
@@ -99,7 +104,8 @@ class DashboardCollectionsSection extends StatelessWidget {
               collection: collection,
               productAdd: productAdd,
               quickImport: quickImport,
-              onOpen: () => CollectionNavigation.open(context, collection),
+              onOpen: () =>
+                  routes.open<void>(context, CollectionIntent(collection.id)),
               onChanged: onChanged,
               child: CollectionCard(
                 collection: collection,
@@ -107,7 +113,8 @@ class DashboardCollectionsSection extends StatelessWidget {
                     productCounts[collection.id] ?? collection.itemCount,
                 margin: const EdgeInsets.only(bottom: Material3Config.spacing8),
                 // The dashboard reloads itself once it is shown again.
-                onTap: () => CollectionNavigation.open(context, collection),
+                onTap: () =>
+                    routes.open<void>(context, CollectionIntent(collection.id)),
               ),
             ),
       ],

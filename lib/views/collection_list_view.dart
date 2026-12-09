@@ -5,8 +5,9 @@ import '../controllers/collection_list_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../models/collection_model.dart';
 import '../service_locator.dart';
+import '../app/route_intents.dart';
+import '../contracts/contracts.dart';
 import '../routes/collection_navigation.dart';
-import '../routes/page_trail.dart';
 import '../services/collection_service.dart';
 import '../utils/collection_create_flow.dart';
 import '../constants/material3_config.dart';
@@ -62,10 +63,12 @@ class _CollectionListViewState extends State<CollectionListView> {
       });
       return;
     }
-    await CollectionNavigation.open(
+    await getIt<IntentRoutes>().open<void>(
       context,
-      request.collection,
-      startEditingTitle: request.startEditingTitle,
+      CollectionIntent(
+        request.collection.id,
+        startEditingTitle: request.startEditingTitle,
+      ),
     );
     if (mounted) await _refreshAfterChange();
   }
@@ -268,10 +271,9 @@ class _CollectionListViewState extends State<CollectionListView> {
       });
       return;
     }
-    await PageTrail.push<bool>(
+    await getIt<IntentRoutes>().open<bool>(
       context,
-      label: collection.name,
-      builder: (context) => CollectionDetailView(collection: collection),
+      CollectionIntent(collection.id),
     );
     if (mounted) await _refreshAfterChange();
   }

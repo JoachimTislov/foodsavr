@@ -6,6 +6,7 @@
 library;
 
 import 'ids.dart';
+import 'product_snapshot.dart';
 
 sealed class RouteIntent {
   const RouteIntent();
@@ -54,6 +55,48 @@ final class AddProductIntent extends RouteIntent {
 /// Opens the owner's shopping lists.
 final class ShoppingListsIntent extends RouteIntent {
   const ShoppingListsIntent();
+}
+
+/// Opens one product's detail.
+final class ProductIntent extends RouteIntent {
+  const ProductIntent(this.snapshot);
+
+  /// Identifies the product and names the breadcrumb.
+  final ProductSnapshot snapshot;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProductIntent && other.snapshot == snapshot;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, snapshot);
+
+  @override
+  String toString() => 'ProductIntent($snapshot)';
+}
+
+/// Opens one collection's detail, on the shell branch of its type.
+final class CollectionIntent extends RouteIntent {
+  const CollectionIntent(this.collectionId, {this.startEditingTitle = false});
+
+  final String collectionId;
+
+  /// Opens with the title in edit mode, for a collection just created.
+  final bool startEditingTitle;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CollectionIntent &&
+      other.collectionId == collectionId &&
+      other.startEditingTitle == startEditingTitle;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, collectionId, startEditingTitle);
+
+  @override
+  String toString() =>
+      'CollectionIntent($collectionId, startEditingTitle: '
+      '$startEditingTitle)';
 }
 
 /// Opens one shopping list.
