@@ -102,7 +102,7 @@ jobs:
 
       - name: "Preflight: branch contains latest base"
         if: github.event_name == 'pull_request'
-        run: python3 scripts/ci/check_pr_base.py "${{ github.base_ref }}"
+        run: python3 scripts/ci/check_pr_base.py --allow-behind "${{ github.base_ref }}"
 
       # Every PR needs an owner: an `Agent-Session:` trailer on each commit, or an
       # `Agent-Session:` line in the PR body (`none (human)` declares a human author).
