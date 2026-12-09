@@ -16,7 +16,7 @@ domains:
     responsibility: External boundary (receipt OCR, barcode, loyalty adapters, session-only review); stateless, with zero persisted external data
     collections: []
     dependencies: [catalogue, inventory, shopping_lists]
-    status: spec-ahead
+    status: built
   - id: catalogue
     label: domain/catalogue
     path: lib/domains/catalogue
@@ -33,7 +33,7 @@ domains:
       - owners/{ownerId}/inventory
       - owners/{ownerId}/effects
     dependencies: [catalogue]
-    status: spec-ahead
+    status: built
   - id: shopping_lists
     label: domain/shopping-lists
     path: lib/domains/shopping_lists
