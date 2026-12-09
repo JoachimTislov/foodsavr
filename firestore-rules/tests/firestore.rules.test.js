@@ -583,6 +583,7 @@ describe('owners/{uid}/effects', () => {
       kind: 'add',
       appliedAt: FieldValue.serverTimestamp(),
       quantity: 3,
+      lines: [{ productId: 'p1', quantity: 3 }],
       ...extra,
     };
   }
@@ -608,7 +609,35 @@ describe('owners/{uid}/effects', () => {
       effect('x', ALICE, { appliedAt: Timestamp.fromMillis(1) })));
     await assertFails(db.doc(`${base}/x`).set(
       effect('x', ALICE, { revertedAt: FieldValue.serverTimestamp() })));
+    await assertFails(db.doc(`${base}/x`).set(
+      effect('x', ALICE, { quantity: -1 })));
+    await assertFails(db.doc(`${base}/x`).set(
+      effect('x', ALICE, { quantity: 'three' })));
     await assertFails(bobDb().doc(`${base}/x`).set(effect('x', ALICE)));
+  });
+
+  test('the effect lines name the products it touched', async () => {
+    const db = aliceDb();
+    const base = `owners/${ALICE}/effects`;
+    // A line is a product id and the quantity applied to it; an effect can
+    // touch several products and count fractional quantities.
+    await assertSucceeds(db.doc(`${base}/l1`).set(effect('l1', ALICE, {
+      quantity: 5.5,
+      lines: [
+        { productId: 'p1', quantity: 4 },
+        { productId: 'p2', quantity: 1.5 },
+      ],
+    })));
+    // The lines are a list, capped in size, and part of the effect: an
+    // effect without them is not one.
+    const { lines, ...withoutLines } = effect('l2', ALICE);
+    await assertFails(db.doc(`${base}/l2`).set(withoutLines));
+    await assertFails(db.doc(`${base}/l2`).set(effect('l2', ALICE, {
+      lines: 'p1',
+    })));
+    await assertFails(db.doc(`${base}/l2`).set(effect('l2', ALICE, {
+      lines: Array.from({ length: 101 }, () => ({ productId: 'p1', quantity: 1 })),
+    })));
   });
 
   test('an effect reverts once, and only by setting the revert fields', async () => {
@@ -617,6 +646,7 @@ describe('owners/{uid}/effects', () => {
     // Core fields never change.
     await assertFails(ref.update({ quantity: 5 }));
     await assertFails(ref.update({ kind: 'consume' }));
+    await assertFails(ref.update({ lines: [] }));
     // A revert sets revertedAt (and the shortfall when partial), once.
     await assertSucceeds(ref.update({
       revertedAt: FieldValue.serverTimestamp(),
