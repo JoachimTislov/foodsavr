@@ -34,7 +34,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -1149,6 +1149,11 @@ class GitHub:
             live = self.head_readiness(pr)
             if not live.ready:
                 return f"{NOT_READY} at {pr.head[:7]}: {'; '.join(live.blocking)}"
+            current = json.loads(self.run("pr", "view", str(pr.number), "--repo", self.repo, "--json", "body"))
+            current_pr = replace(pr, body=str(current.get("body") or ""))
+            owner_reasons, _ = owner_merge(current_pr, owner=self.owner, risk_bypass=bool(bypass))
+            if owner_reasons:
+                return f"{NOT_READY} at {pr.head[:7]}: owner-merge rule now applies: {'; '.join(owner_reasons)}"
             self.run("pr", "merge", str(pr.number), "--repo", self.repo, "--rebase", "--match-head-commit", pr.head)
             state = json.loads(self.run("pr", "view", str(pr.number), "--repo", self.repo, "--json", "state,mergeCommit"))
             if state["state"] != "MERGED":
