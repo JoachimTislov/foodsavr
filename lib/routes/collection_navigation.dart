@@ -1,10 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/collection_model.dart';
 import '../utils/collection_types.dart';
-import '../views/collection_detail_view.dart';
-import 'page_trail.dart';
 
 /// A collection waiting to be shown by the tab of its type.
 class CollectionOpenRequest {
@@ -18,7 +15,10 @@ class CollectionOpenRequest {
 }
 
 /// Opens collections in the tab of their type, so the navigation shows where
-/// the user is.
+/// the user is. The composition shell applies the request
+/// (lib/app/route_intents.dart): within the collection's tab, or outside the
+/// app shell, it pushes the page; otherwise it switches the branch and hands
+/// the request to it.
 class CollectionNavigation {
   const CollectionNavigation._();
 
@@ -32,32 +32,4 @@ class CollectionNavigation {
     CollectionType.inventory => 1,
     CollectionType.shoppingList => 2,
   };
-
-  /// Switches to the tab of [collection] and opens it there. Within that tab,
-  /// or outside the app shell, it pushes the page and completes once it closed.
-  static Future<void> open(
-    BuildContext context,
-    Collection collection, {
-    bool startEditingTitle = false,
-  }) async {
-    final shell = StatefulNavigationShell.maybeOf(context);
-    final branch = branchOf(collection.type);
-    if (shell == null || shell.widget.currentIndex == branch) {
-      await PageTrail.push<void>(
-        context,
-        label: collection.name,
-        builder: (_) => CollectionDetailView(
-          collection: collection,
-          startEditingTitle: startEditingTitle,
-        ),
-      );
-      return;
-    }
-    requests[collection.type]!.value = CollectionOpenRequest(
-      collection,
-      startEditingTitle: startEditingTitle,
-    );
-    PageTrail.branches[branch].popTo(null);
-    shell.goBranch(branch, initialLocation: true);
-  }
 }

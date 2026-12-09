@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:foodsavr/contracts/contracts.dart';
+import 'package:go_router/go_router.dart';
+import 'package:injectable/injectable.dart';
+
+import '../injection.dart';
+import '../routes/collection_navigation.dart';
+import '../routes/page_trail.dart';
+import '../services/collection_service.dart';
+import '../services/product_service.dart';
+import '../views/collection_detail_view.dart';
+import '../views/product_detail_view.dart';
+import 'route_intents.dart';
+
+/// The composition shell's intent mapping (ADR 0013, A2): opens the route
+/// each typed [RouteIntent] names, on the shell branch it belongs to.
+@LazySingleton(as: IntentRoutes)
+class ShellIntentRoutes implements IntentRoutes {
+  @override
+  Future<T?> open<T>(
+    BuildContext context,
+    RouteIntent intent, {
+    VoidCallback? onChanged,
+  }) => switch (intent) {
+    ProductIntent() => _openProduct<T>(context, intent, onChanged: onChanged),
+    CollectionIntent() => _openCollection<T>(context, intent),
+    _ => throw ArgumentError.value(intent, 'intent', 'no route maps to it'),
+  };
+
+  Future<T?> _openProduct<T>(
+    BuildContext context,
+    ProductIntent intent, {
+    VoidCallback? onChanged,
+  }) async {
+    final product = await getIt<ProductService>().getProductById(
+      intent.snapshot.productId.value,
+    );
+    if (product == null || !context.mounted) return null;
+    return PageTrail.push<T>(
+      context,
+      label: product.name,
+      builder: (_) => ProductDetailView(product: product, onChanged: onChanged),
+    );
+  }
+
+  Future<T?> _openCollection<T>(
+    BuildContext context,
+    CollectionIntent intent,
+  ) async {
+    final collection = await getIt<CollectionService>().getCollection(
+      intent.collectionId,
+    );
+    if (collection == null || !context.mounted) return null;
+    final shell = StatefulNavigationShell.maybeOf(context);
+    final branch = CollectionNavigation.branchOf(collection.type);
+    if (shell == null || shell.widget.currentIndex == branch) {
+      return PageTrail.push<T>(
+        context,
+        label: collection.name,
+        builder: (_) => CollectionDetailView(
+          collection: collection,
+          startEditingTitle: intent.startEditingTitle,
+        ),
+      );
+    }
+    CollectionNavigation.requests[collection.type]!.value =
+        CollectionOpenRequest(
+          collection,
+          startEditingTitle: intent.startEditingTitle,
+        );
+    PageTrail.branches[branch].popTo(null);
+    shell.goBranch(branch, initialLocation: true);
+    return null;
+  }
+}

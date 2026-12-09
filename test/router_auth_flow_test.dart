@@ -24,7 +24,7 @@ import 'package:foodsavr/interfaces/i_product_repository.dart';
 import 'package:foodsavr/interfaces/i_validator.dart'; // Added IValidator import
 import 'package:foodsavr/models/collection_model.dart'; // Added Collection model import
 import 'package:foodsavr/models/product_model.dart'; // Added Product model import
-import 'package:foodsavr/routes/go_router.dart';
+import 'package:foodsavr/app/router.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/web_access.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';

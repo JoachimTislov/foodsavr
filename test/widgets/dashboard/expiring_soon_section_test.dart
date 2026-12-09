@@ -1,6 +1,7 @@
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/widgets/product/stock_actions.dart';
+import 'package:foodsavr/app/route_intents.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,8 @@ class _Service extends Mock implements ProductService {}
 
 class _Errors extends Mock implements UserErrors {}
 
+class _Routes extends Mock implements IntentRoutes {}
+
 final _actions = StockActions(_Service(), _Errors());
 
 void main() {
@@ -29,6 +32,7 @@ void main() {
           products: [],
           onChanged: _noop,
           stockActions: _actions,
+          routes: _Routes(),
         ),
       ),
     );
@@ -48,6 +52,7 @@ void main() {
         body: ExpiringSoonSection(
           onChanged: _noop,
           stockActions: _actions,
+          routes: _Routes(),
           products: [
             Product(
               id: 'milk',

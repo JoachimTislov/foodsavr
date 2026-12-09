@@ -646,14 +646,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "18.1.5"
-  go_router_builder:
-    dependency: "direct dev"
-    description:
-      name: go_router_builder
-      sha256: "3e982d674f19803e7ee4f162a9cecdfcc4184f27dffa869d2f1248bec13b11ee"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.5.4"
   google_identity_services_web:
     dependency: transitive
     description:
@@ -1570,4 +1562,4 @@ packages:
     version: "3.1.4"
 sdks:
   dart: ">=3.13.0 <4.0.0"
-  flutter: ">=3.47.0"
+  flutter: ">=3.44.0"
