@@ -32,10 +32,11 @@ Used by `integration-flow`. The **flow tracker** is one open issue per scope, ti
 
 ## Labels
 
-Managed classification labels (`type/`, `priority/`, `area/`, `risk/`) come from [.agents/github/labels.json](github/labels.json) and are synced by the label workflow; never hand-create them. Explicit `type/*` labels on issues and `priority/*` labels are preserved across syncs.
+Managed classification labels (`type/`, `priority/`, `area/`, `risk/`, `domain/`) come from [.agents/github/labels.json](github/labels.json) and are synced by the label workflow; never hand-create them. Explicit `type/*` labels on issues and `priority/*` labels are preserved across syncs.
 
 - **Type (`type/`)**: `type/bug`, `type/feature`, `type/improvement`, `type/architecture`, `type/domain`, `type/refactor`, `type/task`, `type/documentation`, `type/dependency`.
 - **Priority (`priority/`)**: `priority/high`, `priority/medium`, `priority/low`.
+- **Domain (`domain/`)**: one label per business domain, `domain/intake`, `domain/catalogue`, `domain/inventory`, `domain/shopping-lists`, `domain/history`, `domain/suggestions`, `domain/insights`. On a pull request the workflow derives them from the changed files (several when the PR crosses domains); the four non-domain layers `lib/contracts/`, `lib/platform/`, `lib/ui/`, and `lib/app/` get none. A `domain/*` label you apply to an issue is preserved.
 
 Triage state labels use the unmanaged `triage/` prefix, created on first use with `gh label create`:
 
@@ -55,4 +56,4 @@ Triage state labels use the unmanaged `triage/` prefix, created on first use wit
 
 ## Domain docs
 
-Single context. The canonical spec is [specs/](../specs/INDEX.md); ADRs live in [specs/decisions/](../specs/decisions/) as `NNNN-slug.md`. The domain glossary is `specs/glossary.md`; create it, or any new spec section, only with explicit owner intent (ADR 0002).
+Read [specs/domains.md](../specs/domains.md) before you place code under `lib/`, name a collection, ID, or contract, add a `domain/*` label, or write a spec concept: it defines the seven business domains against the four non-domain layers, what each owns, the command and event flows, the storage boundary, and the neutral vocabulary (ADR 0013). The machine-readable list is [specs/registries/domains.yaml](../specs/registries/domains.yaml). ADRs live in [specs/decisions/](../specs/decisions/) as `NNNN-slug.md`; the canonical spec is [specs/](../specs/INDEX.md). Create a new spec section, or a glossary such as `specs/glossary.md`, only with explicit owner intent (ADR 0002).

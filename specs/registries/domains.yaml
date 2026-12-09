@@ -1,0 +1,86 @@
+# Business domains and non-domain layers (ADR 0013, #766).
+# Shape: specs/schemas/domains-registry.schema.json
+# Semantics: specs/domains.md
+# `collections` are adapter-private: a path appears only in the src/ adapter of
+# the domain that declares it, never in lib/contracts/ or another domain.
+# `dependencies` lists the domains whose api.dart a domain may import; the
+# graph must stay acyclic. A domain folder is created when its first real slice
+# lands, so every domain is spec-ahead until then.
+
+version: 1
+
+domains:
+  - id: intake
+    label: domain/intake
+    path: lib/domains/intake
+    responsibility: External boundary (receipt OCR, barcode, loyalty adapters, session-only review); stateless, with zero persisted external data
+    collections: []
+    dependencies: [catalogue, inventory, shopping_lists]
+    status: spec-ahead
+  - id: catalogue
+    label: domain/catalogue
+    path: lib/domains/catalogue
+    responsibility: Global and personal product registry, enrichment, and regional lookup providers
+    collections:
+      - owners/{ownerId}/catalogue
+    dependencies: []
+    status: spec-ahead
+  - id: inventory
+    label: domain/inventory
+    path: lib/domains/inventory
+    responsibility: Current stock and expiry, and the idempotency ledger of stock effects; holds no event history
+    collections:
+      - owners/{ownerId}/inventory
+      - owners/{ownerId}/effects
+    dependencies: [catalogue]
+    status: spec-ahead
+  - id: shopping_lists
+    label: domain/shopping-lists
+    path: lib/domains/shopping_lists
+    responsibility: Active shopping lists, the buying workflow, and the paused-inventory outbox
+    collections:
+      - owners/{ownerId}/shopping
+      - owners/{ownerId}/pending
+    dependencies: [catalogue, inventory]
+    status: spec-ahead
+  - id: history
+    label: domain/history
+    path: lib/domains/history
+    responsibility: Append-only internal log of stock, list, and opt-in observed purchase events, recorded through the DomainEventBus
+    collections:
+      - owners/{ownerId}/history
+    dependencies: []
+    status: spec-ahead
+  - id: suggestions
+    label: domain/suggestions
+    path: lib/domains/suggestions
+    responsibility: Replaceable derived caches (smart shopping suggestions, shelf life learned from history)
+    collections: []
+    dependencies: [catalogue, inventory, history]
+    status: spec-ahead
+  - id: insights
+    label: domain/insights
+    path: lib/domains/insights
+    responsibility: Activity feed and waste and spend projections, read from history and the current inventory snapshot
+    collections: []
+    dependencies: [inventory, history]
+    status: spec-ahead
+
+# The four non-domain layers serve every domain and carry no domain/* label.
+layers:
+  - id: contracts
+    path: lib/contracts
+    responsibility: Pure-Dart IDs, snapshots, commands, outcomes, events, route intents, and portability interfaces; no Flutter, Firebase, or storage types
+  - id: platform
+    path: lib/platform
+    responsibility: Headless auth, owner and group resolver, FeatureModuleScope, DomainEventBus, LocalKeyValueStore, startup and sync tasks, export and erasure runner
+  - id: ui
+    path: lib/ui
+    responsibility: Design system (Material 3 config, theme, adaptive layout, common widgets)
+  - id: app
+    path: lib/app
+    responsibility: Composition shell (main, router, dashboard, navigation, settings); reaches domains through api.dart and routes.dart only
+
+core:
+  path: packages/core
+  responsibility: Pure-Dart intake, matching, and shelf-life algorithms; never imports the app or a domain

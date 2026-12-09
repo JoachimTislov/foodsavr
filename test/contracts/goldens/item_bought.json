@@ -1,0 +1,1 @@
+{"type": "list.itemBought", "schemaVersion": 1, "eventId": "evt-5", "ownerId": "owner-1", "occurredAt": "2026-12-09T10:15:00.000Z", "listEntryId": "list-entry-1", "line": {"product": {"productId": "milk", "name": "Milk", "barcode": "7012345678901", "category": "dairy", "unit": "pcs"}, "quantity": 2.0}}

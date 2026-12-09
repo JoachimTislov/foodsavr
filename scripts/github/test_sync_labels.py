@@ -50,6 +50,8 @@ class LabelRulesTest(unittest.TestCase):
             self.module.stale_labels({"status/ci-pending", "status/ci-failing"}, self.config),
             {"status/ci-pending", "status/ci-failing"},
         )
+        # A managed domain/* label counts as stale once a pull request stops touching its domain.
+        self.assertTrue(self.module.is_managed("domain/intake", self.config["managed_prefixes"]))
         # A human status/* label outside the retirement is preserved, not removed.
         self.assertEqual(self.module.stale_labels({"status/blocked"}, self.config), set())
 
@@ -209,6 +211,58 @@ class LabelRulesTest(unittest.TestCase):
         current = {label["name"] for label in issue["labels"]}
         removed = self.module.stale_labels(current, self.config) - desired
         self.assertEqual(removed, {"priority/invalid"})
+
+    def test_pr_gets_every_domain_label_whose_paths_it_touches(self):
+        pull = {"number": 12, "title": "feat(domains): split intake and inventory", "is_pull_request": True, "labels": []}
+        files = [
+            "lib/domains/intake/api.dart",
+            "test/domains/inventory/inventory_api_test.dart",
+            "lib/domains/inventory/src/firestore_inventory.dart",
+        ]
+        domain = {label for label in self.module.classify(pull, files, [], self.config) if label.startswith("domain/")}
+        self.assertEqual(domain, {"domain/intake", "domain/inventory"})
+
+    def test_pr_domain_labels_follow_the_changed_files(self):
+        pull = {"number": 13, "title": "refactor(domains): move stock", "is_pull_request": True,
+                "labels": [{"name": "domain/intake"}, {"name": "domain/history"}]}
+        files = ["lib/domains/history/api.dart", "lib/domains/suggestions/src/cache.dart"]
+        domain = {label for label in self.module.classify(pull, files, [], self.config) if label.startswith("domain/")}
+        self.assertEqual(domain, {"domain/history", "domain/suggestions"})
+        self.assertEqual(self.module.stale_labels({"domain/intake", "domain/history"}, self.config), {"domain/intake", "domain/history"})
+
+    def test_non_domain_paths_emit_no_domain_label(self):
+        pull = {"number": 14, "title": "feat(contracts): add stock commands", "is_pull_request": True, "labels": []}
+        files = [
+            "lib/contracts/stock_command.dart",
+            "test/contracts/stock_command_test.dart",
+            "lib/platform/event_bus.dart",
+            "lib/ui/app_theme.dart",
+            "lib/app/router.dart",
+            "packages/core/lib/core.dart",
+            "lib/services/product_service.dart",
+            "specs/domains.md",
+        ]
+        self.assertFalse({label for label in self.module.classify(pull, files, [], self.config) if label.startswith("domain/")})
+
+    def test_issue_keeps_curated_domain_labels_across_syncs(self):
+        issue = {
+            "number": 15,
+            "title": "feat(history): record reverted effects",
+            "is_pull_request": False,
+            "labels": [{"name": "domain/history"}, {"name": "type/feature"}, {"name": "triage/needs-info"}],
+        }
+        desired = self.module.classify(issue, [], [], self.config)
+        self.assertIn("domain/history", desired)
+        current = {label["name"] for label in issue["labels"]}
+        self.assertEqual(self.module.stale_labels(current, self.config) - desired, set())
+
+    def test_only_the_seven_business_domains_are_managed_domain_labels(self):
+        domains = {label["name"] for label in self.config["labels"] if label["name"].startswith("domain/")}
+        self.assertEqual(domains, {rule["label"] for rule in self.config["domain_rules"]})
+        self.assertEqual(self.config["schema_version"], 3)
+        self.assertIn("domain/", self.config["managed_prefixes"])
+        for rule in self.config["domain_rules"]:
+            self.assertTrue(all(path.startswith(("lib/domains/", "test/domains/", "integration_test/domains/")) for path in rule["paths"]))
 
 
 if __name__ == "__main__":

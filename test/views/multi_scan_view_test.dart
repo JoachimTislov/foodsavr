@@ -4,7 +4,7 @@ import 'package:camera_platform_interface/camera_platform_interface.dart'; // ig
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr_core/foodsavr_core.dart' show ObservedShelfLife;
+import 'package:core/core.dart' show ObservedShelfLife;
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';

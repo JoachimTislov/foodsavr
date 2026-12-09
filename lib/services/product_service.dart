@@ -1,8 +1,7 @@
 import 'dart:math';
 
 import 'package:clock/clock.dart';
-import 'package:foodsavr_core/foodsavr_core.dart'
-    show IngestionSource, ObservedShelfLife;
+import 'package:core/core.dart' show IngestionSource, ObservedShelfLife;
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:foodsavr/interfaces/i_validator.dart';

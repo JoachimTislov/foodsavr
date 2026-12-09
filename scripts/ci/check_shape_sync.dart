@@ -10,6 +10,9 @@
 // 3. The bundled feature-module catalog validates against its schema, its
 //    dependency graph and keys are consistent, built modules have an existing
 //    anchor, and the schema's module properties match FeatureModule.
+// 4. The domain registry validates against its schema, its dependency graph
+//    names only declared domains and is acyclic, and its labels are the
+//    domain/* labels of .agents/github/labels.json (ADR 0013).
 // Exits non-zero on any mismatch, so CI fails loudly on spec/code drift.
 import 'dart:convert';
 import 'dart:io';
@@ -24,6 +27,9 @@ int failures = 0;
 const featureRegistrySchema = 'specs/schemas/feature-registry.schema.json';
 const legalDocumentsSchema = 'specs/schemas/legal-documents.schema.json';
 const legalDocumentsAnchor = 'lib/constants/legal_docs.dart';
+const domainsRegistrySchema = 'specs/schemas/domains-registry.schema.json';
+const domainsRegistry = 'specs/registries/domains.yaml';
+const labelsConfig = '.agents/github/labels.json';
 
 void fail(String message) {
   stderr.writeln('SHAPE-SYNC FAIL: $message');
@@ -84,6 +90,8 @@ void checkSchemas() {
     if (entity.path.endsWith(featureRegistrySchema.split('/').last)) continue;
     // Anchored per class, with its manifests: see checkLegalManifests.
     if (entity.path.endsWith(legalDocumentsSchema.split('/').last)) continue;
+    // No code anchor; see checkDomainsRegistry.
+    if (entity.path.endsWith(domainsRegistrySchema.split('/').last)) continue;
     final schema =
         jsonDecode(entity.readAsStringSync()) as Map<String, dynamic>;
     final desc = schema['description'] as String? ?? '';
@@ -318,11 +326,89 @@ void checkLegalManifests() {
   );
 }
 
+/// Problems of the domain [registry] (YAML) against [schema] (JSON), and of
+/// its labels against the `domain/*` names of [labels] (the labels config).
+List<String> domainsRegistryErrors(
+  String registry,
+  String schema,
+  String labels,
+) {
+  final instance = jsonDecode(jsonEncode(loadYaml(registry)));
+  final result = JsonSchema.create(
+    jsonDecode(schema) as Map<String, dynamic>,
+  ).validate(instance);
+  if (!result.isValid) {
+    return [for (final error in result.errors) error.toString()];
+  }
+  final json = instance as Map<String, dynamic>;
+  final entries = (json['domains'] as List).cast<Map<String, dynamic>>();
+  final dependenciesOf = {
+    for (final domain in entries)
+      domain['id'] as String: (domain['dependencies'] as List).cast<String>(),
+  };
+  final errors = [
+    for (final MapEntry(key: id, value: dependencies) in dependenciesOf.entries)
+      for (final dependency in dependencies)
+        if (!dependenciesOf.containsKey(dependency))
+          '$id depends on undeclared domain $dependency',
+  ];
+
+  // Depth-first search; an edge to a node on the current path closes a cycle.
+  final done = <String>{};
+  final path = <String>[];
+  String? cycle;
+  void visit(String id) {
+    if (done.contains(id) || cycle != null) return;
+    if (path.contains(id)) {
+      cycle = '${path.sublist(path.indexOf(id)).join(' -> ')} -> $id';
+      return;
+    }
+    path.add(id);
+    dependenciesOf[id]!.forEach(visit);
+    path.removeLast();
+    done.add(id);
+  }
+
+  dependenciesOf.keys.forEach(visit);
+  if (cycle != null) errors.add('domain dependency cycle: $cycle');
+
+  final registryLabels = {
+    for (final domain in entries) domain['label']! as String,
+  };
+  final configured = {
+    for (final label
+        in (jsonDecode(labels) as Map<String, dynamic>)['labels'] as List)
+      if ((label as Map)['name'] as String case final name
+          when name.startsWith('domain/'))
+        name,
+  };
+  for (final label in registryLabels.difference(configured)) {
+    errors.add('domain label missing from $labelsConfig: $label');
+  }
+  for (final label in configured.difference(registryLabels)) {
+    errors.add('label in $labelsConfig is not a registered domain: $label');
+  }
+  return errors;
+}
+
+void checkDomainsRegistry() {
+  domainsRegistryErrors(
+    File('$repo/$domainsRegistry').readAsStringSync(),
+    File('$repo/$domainsRegistrySchema').readAsStringSync(),
+    File('$repo/$labelsConfig').readAsStringSync(),
+  ).forEach((error) => fail('$domainsRegistry: $error'));
+  stdout.writeln(
+    'domain registry: validated against $domainsRegistrySchema, acyclic '
+    'dependencies, labels match $labelsConfig',
+  );
+}
+
 void main() {
   checkAnchors();
   checkSchemas();
   checkFeatureCatalog();
   checkLegalManifests();
+  checkDomainsRegistry();
   if (failures > 0) {
     stderr.writeln('$failures shape-sync failure(s)');
     exit(1);

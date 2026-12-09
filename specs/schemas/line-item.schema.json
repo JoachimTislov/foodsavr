@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "foodsavr://line-item",
   "title": "LineItem",
-  "description": "Universal normalized food item flowing through the ingestion pipeline. Code anchor: packages/foodsavr_core/lib/src/line_item.dart",
+  "description": "Universal normalized food item flowing through the ingestion pipeline. Code anchor: packages/core/lib/src/line_item.dart",
   "type": "object",
   "required": ["id", "rawName"],
   "properties": {

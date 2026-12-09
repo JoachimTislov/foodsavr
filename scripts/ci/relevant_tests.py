@@ -150,7 +150,7 @@ def playwright_specs(files: list[str]) -> list[str]:
             selected.add("about.spec.ts")
         elif file.startswith("web/"):
             selected.update({SMOKE_SPEC, "landing.spec.ts", "startup_and_pwa.spec.ts"})
-        elif file.startswith(("lib/", "assets/", "packages/foodsavr_core/lib/")) or file == "pubspec.yaml":
+        elif file.startswith(("lib/", "assets/", "packages/core/lib/")) or file == "pubspec.yaml":
             selected.add(SMOKE_SPEC)
             if file.startswith("lib/"):
                 selected.update(spec for spec, words in SPEC_KEYWORDS.items() if any(w in file for w in words))

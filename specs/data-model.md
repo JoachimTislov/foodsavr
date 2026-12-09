@@ -6,7 +6,7 @@
 - Shopping-list items are products referenced by `productIds` or free-text `textItems` stored on the collection document (`lib/models/shopping_text_item.dart`). Collection updates never rewrite `textItems`; each item is written on its own field path. Bought items move into the default inventory with an estimated expiry (`lib/services/bought_items_service.dart`), on "Done shopping" or at once (`moveBoughtImmediately`); ticks awaiting "Done shopping" are kept on the device.
 - Domain models in `lib/models/` — plain data classes with `toJson`/`fromJson`, registered via DI repositories (`i_product_repository`, `i_collection_repository`, …).
 - Offline-first Firestore (#348): persistence is on for every platform, with multi-tab sync on web (`lib/register_module.dart`). Product and collection writes return once acknowledged or after a short wait while queued offline; `SyncStatus` counts unacknowledged writes for the pending-sync banner. Open Food Facts lookups time out and report offline instead of not found; an offline scan saves a placeholder product and queues its lookup (`BarcodeLookupQueue`, local preferences), replayed by `OfflineSync` on start, resume, and every 30 s.
-- `foodsavr_core` defines the universal `LineItem` (`packages/foodsavr_core/lib/src/line_item.dart`) — the canonical normalized format for any food input.
+- `core` defines the universal `LineItem` (`packages/core/lib/src/line_item.dart`) — the canonical normalized format for any food input.
 
 ## Product lifecycle and purchase metadata (#325)
 
@@ -24,7 +24,7 @@ Part 1 sets the timestamps on every write and `source` on the form and barcode p
 
 Field-level truth lives in JSON Schemas validated against code by `scripts/ci/check_shape_sync.dart` in CI:
 
-- [schemas/line-item.schema.json](schemas/line-item.schema.json) — anchor `packages/foodsavr_core/lib/src/line_item.dart`
+- [schemas/line-item.schema.json](schemas/line-item.schema.json) — anchor `packages/core/lib/src/line_item.dart`
 - [schemas/product.schema.json](schemas/product.schema.json) — anchor `lib/models/product_model.dart`
 - [schemas/collection.schema.json](schemas/collection.schema.json) — anchor `lib/models/collection_model.dart`
 
@@ -40,4 +40,4 @@ Per #212 and `doc/implementation/`:
 - Legal acceptance records per user and document version, a self-declared age (18 or older) per account and guardian consent records for members aged 13 to 17 ([schemas/legal-documents.schema.json](schemas/legal-documents.schema.json) `$defs.acceptance`, `$defs.ageDeclaration`, `$defs.guardianConsent`, [ADR 0009](decisions/0009-legal-documents-per-environment.md)); append-only, except a guardian consent's `withdrawnAt`, which is set once on withdrawal (rule in the contract).
 - Composite indexes are declared in `firestore.indexes.json` and deployed by Terraform; none are needed today (the equality-only queries use single-field indexes).
 
-Sync sessions: a model file's claims are checked against `lib/models/` and `packages/foodsavr_core/lib/src/line_item.dart`. Items above under "Spec-ahead" are contract decisions, not drift.
+Sync sessions: a model file's claims are checked against `lib/models/` and `packages/core/lib/src/line_item.dart`. Items above under "Spec-ahead" are contract decisions, not drift.

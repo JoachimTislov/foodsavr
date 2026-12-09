@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:foodsavr_core/foodsavr_core.dart';
+import 'package:core/core.dart';
 
 import '../constants/preferences_config.dart';
 import '../constants/product_categories.dart';

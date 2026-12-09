@@ -454,7 +454,7 @@ def cache_key(name: str) -> Path | None:
 
 
 # Changes that can break the shaped artifacts or the registry anchors (ADR 0004).
-SHAPE_PATHS = ["lib/models/**", "packages/foodsavr_core/lib/**", "packages/foodsavr_deploy/lib/src/model/**",
+SHAPE_PATHS = ["lib/models/**", "packages/core/lib/**", "packages/foodsavr_deploy/lib/src/model/**",
                "specs/schemas/**", "specs/registries/**", "scripts/ci/check_shape_sync.dart"]
 
 

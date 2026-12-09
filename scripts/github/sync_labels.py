@@ -97,6 +97,15 @@ def classify(item: dict[str, Any], files: list[str], reviews: list[dict[str, Any
     # no changed path matches a risk rule.
     labels.update(label for label in existing_labels & configured_labels if label.startswith("risk/"))
     labels.update(label for label in existing_labels & configured_labels if label.startswith("priority/"))
+    # domain/* is multi-valued: a pull request touching two domains carries
+    # both labels. Issues have no changed files, so an explicitly applied
+    # domain/* label is curated and is preserved like type/* and area/*.
+    if item.get("is_pull_request"):
+        for rule in config.get("domain_rules", []):
+            if any(path.startswith(tuple(rule["paths"])) for path in files):
+                labels.add(rule["label"])
+    else:
+        labels.update(label for label in existing_labels & configured_labels if label.startswith("domain/"))
     if not item.get("is_pull_request"):
         labels.update(label for label in existing_labels & configured_labels if label.startswith("area/"))
     return labels

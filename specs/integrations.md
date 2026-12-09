@@ -25,6 +25,6 @@ Purchase sources implement `SourceAdapter` (`lib/features/third_party_integratio
 
 ## Spec-ahead
 
-- All clients normalized through `foodsavr_core` into LineItem (#192).
+- All clients normalized through `core` into LineItem (#192).
 - Order systems (e.g. Pizzabakeren) as an input class per the project vision.
 - Recipes and free text as input classes.

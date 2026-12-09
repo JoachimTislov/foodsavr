@@ -18,14 +18,14 @@ const coreWorkflows = <String>[
   'test/models/product_model_test.dart',
 ];
 
-/// Directories holding unit tests. `packages/foodsavr_core/test` runs with
+/// Directories holding unit tests. `packages/core/test` runs with
 /// `dart test` inside the package (see run_tests.dart).
-const testRoots = <String>['test', 'packages/foodsavr_core/test'];
+const testRoots = <String>['test', 'packages/core/test'];
 
 /// Package inputs that are not Dart sources but affect every package test.
 const corePackageInputs = <String>[
-  'packages/foodsavr_core/pubspec.yaml',
-  'packages/foodsavr_core/analysis_options.yaml',
+  'packages/core/pubspec.yaml',
+  'packages/core/analysis_options.yaml',
 ];
 
 const selfScope = <String>[
@@ -85,8 +85,8 @@ List<String> _resolveSpec(String spec, String dir) {
   if (spec.startsWith('package:')) {
     final parts = spec.substring('package:'.length).split('/');
     return [
-      parts.first == 'foodsavr_core'
-          ? 'packages/foodsavr_core/lib/${parts.skip(1).join('/')}'
+      parts.first == 'core'
+          ? 'packages/core/lib/${parts.skip(1).join('/')}'
           : 'lib/${parts.skip(1).join('/')}',
     ];
   }
@@ -152,7 +152,7 @@ void main(List<String> args) async {
   for (final test in testFiles) {
     final norm = test.startsWith('./') ? test.substring(2) : test;
     if (coreWorkflows.contains(norm)) continue;
-    if (corePackageChanged && norm.startsWith('packages/foodsavr_core/')) {
+    if (corePackageChanged && norm.startsWith('packages/core/')) {
       affected.add(norm);
     } else if (transitiveDeps(norm).any(changedDart.contains)) {
       affected.add(norm);
