@@ -2,8 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/product_model.dart';
-import '../../routes/page_trail.dart';
-import '../../views/product_detail_view.dart';
+import '../../app/route_intents.dart';
+import '../../contracts/contracts.dart';
 import '../product/stock_actions.dart';
 import 'expiring_item_card.dart';
 
@@ -17,11 +17,15 @@ class ExpiredItemsSection extends StatelessWidget {
   /// Called after stock was used, thrown away or restored.
   final VoidCallback onChanged;
 
+  /// Opens a product's detail from the composition shell.
+  final IntentRoutes routes;
+
   const ExpiredItemsSection({
     super.key,
     required this.products,
     required this.stockActions,
     required this.onChanged,
+    required this.routes,
   });
 
   @override
@@ -82,13 +86,10 @@ class ExpiredItemsSection extends StatelessWidget {
             child: ExpiringItemCard(
               product: products[i],
               expired: true,
-              onTap: () => PageTrail.push<void>(
+              onTap: () => routes.open<void>(
                 context,
-                label: products[i].name,
-                builder: (_) => ProductDetailView(
-                  product: products[i],
-                  onChanged: onChanged,
-                ),
+                ProductIntent(products[i].snapshot),
+                onChanged: onChanged,
               ),
             ),
           ),

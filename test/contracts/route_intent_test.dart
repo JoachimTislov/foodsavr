@@ -10,6 +10,10 @@ void main() {
     const AddProductIntent(),
     const ShoppingListsIntent(),
     ShoppingListIntent('list-1'),
+    ProductIntent(
+      const ProductSnapshot(productId: ProductId('milk'), name: 'Milk'),
+    ),
+    const CollectionIntent('fridge'),
     const ScanIntent(),
     const ReviewIntakeIntent(),
     const ActivityIntent(),
@@ -36,6 +40,34 @@ void main() {
     expect(ShoppingListIntent('list-1'), ShoppingListIntent('list-1'));
   });
 
+  test('a product intent equals one with the same snapshot', () {
+    const snapshot = ProductSnapshot(
+      productId: ProductId('milk'),
+      name: 'Milk',
+    );
+    expect(ProductIntent(snapshot), ProductIntent(snapshot));
+    expect(
+      ProductIntent(snapshot),
+      isNot(
+        const ProductIntent(
+          ProductSnapshot(productId: ProductId('milk'), name: 'Oat milk'),
+        ),
+      ),
+    );
+  });
+
+  test('a collection intent equals one with the same id and edit flag', () {
+    expect(const CollectionIntent('fridge'), const CollectionIntent('fridge'));
+    expect(
+      const CollectionIntent('fridge'),
+      isNot(const CollectionIntent('fridge', startEditingTitle: true)),
+    );
+    expect(
+      const CollectionIntent('fridge'),
+      isNot(const CollectionIntent('freezer')),
+    );
+  });
+
   test('a switch over intents is exhaustive without a default', () {
     String name(RouteIntent intent) => switch (intent) {
       InventoryIntent() => 'inventory',
@@ -45,6 +77,8 @@ void main() {
       AddProductIntent() => 'add-product',
       ShoppingListsIntent() => 'shopping-lists',
       ShoppingListIntent() => 'shopping-list',
+      ProductIntent() => 'product',
+      CollectionIntent() => 'collection',
       ScanIntent() => 'scan',
       ReviewIntakeIntent() => 'review-intake',
       ActivityIntent() => 'activity',

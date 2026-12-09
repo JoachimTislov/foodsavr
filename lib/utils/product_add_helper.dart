@@ -11,10 +11,10 @@ import '../services/open_food_facts_client.dart';
 import '../services/product_service.dart';
 import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
-import '../routes/page_trail.dart';
+import '../app/route_intents.dart';
+import '../contracts/contracts.dart';
 import '../views/batch_expiry_view.dart';
 import '../views/product_form_view.dart';
-import '../views/product_detail_view.dart';
 import '../views/receipt_scan_view.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import 'barcode_scan_action.dart';
@@ -30,6 +30,7 @@ class ProductAddHelper {
     this._collectionService,
     this._camera,
     this._errors,
+    this._routes,
   );
 
   final CollectionPreferencesController _preferences;
@@ -38,6 +39,7 @@ class ProductAddHelper {
   final CollectionService _collectionService;
   final CameraCapability _camera;
   final UserErrors _errors;
+  final IntentRoutes _routes;
 
   /// Starts with the barcode scanner where the camera can scan and barcode
   /// scanning is on, and otherwise opens the Add Product modal with its
@@ -228,10 +230,9 @@ class ProductAddHelper {
         );
 
         // Show the product after adding it
-        await PageTrail.push<void>(
+        await _routes.open<void>(
           context,
-          label: addResult.product.name,
-          builder: (_) => ProductDetailView(product: addResult.product),
+          ProductIntent(addResult.product.snapshot),
         );
 
         return true;

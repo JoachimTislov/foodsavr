@@ -4,6 +4,8 @@ import 'package:clock/clock.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:core/core.dart';
 
+import '../contracts/ids.dart';
+import '../contracts/product_snapshot.dart';
 import '../constants/preferences_config.dart';
 import '../constants/product_categories.dart';
 import 'inventory_command.dart';
@@ -164,6 +166,14 @@ abstract class Product with _$Product {
 
   factory Product.fromJson(Map<String, Object?> json) =>
       _$ProductFromJson(json);
+
+  /// The pure-Dart copy navigation and history carry for this product.
+  ProductSnapshot get snapshot => ProductSnapshot(
+    productId: ProductId(id),
+    name: name,
+    barcode: barcode,
+    category: category,
+  );
 
   int? get observedShelfLifeDays => ObservedShelfLife.median(
     _recentObservations({

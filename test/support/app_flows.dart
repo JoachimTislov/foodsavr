@@ -1,3 +1,5 @@
+import 'package:foodsavr/app/route_intents.dart';
+import 'package:foodsavr/app/shell_intent_routes.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/bought_items_service.dart';
@@ -35,10 +37,18 @@ void registerAppFlows() {
   ensure(ShelfLifeService.new);
   ensure(() => BoughtItemsService(getIt(), getIt(), getIt()));
   ensure(() => DataExportService(getIt(), getIt()));
-  ensure(() => CollectionCreateFlow(getIt(), getIt(), getIt()));
+  ensure<IntentRoutes>(ShellIntentRoutes.new);
+  ensure(() => CollectionCreateFlow(getIt(), getIt(), getIt(), getIt()));
   ensure(
-    () =>
-        ProductAddHelper(getIt(), getIt(), getIt(), getIt(), getIt(), getIt()),
+    () => ProductAddHelper(
+      getIt(),
+      getIt(),
+      getIt(),
+      getIt(),
+      getIt(),
+      getIt(),
+      getIt<IntentRoutes>(),
+    ),
   );
   ensure(() => DashboardActions(getIt(), getIt()));
   ensure(() => SignOutFlow(getIt(), getIt()));

@@ -18,7 +18,7 @@ import 'firebase_options_prod.dart';
 import 'interfaces/i_auth_service.dart';
 import 'interfaces/i_error_reporter.dart';
 import 'register_module.dart';
-import 'routes/go_router.dart';
+import 'app/router.dart';
 import 'service_locator.dart';
 import 'services/feature_module_remote_config.dart';
 import 'services/feature_module_resolver.dart';

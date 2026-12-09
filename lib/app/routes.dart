@@ -1,0 +1,264 @@
+import 'package:flutter/material.dart';
+import 'package:foodsavr/constants/legal_docs.dart';
+import 'package:foodsavr/constants/public_routes.dart';
+import 'package:foodsavr/controllers/list_query.dart';
+import 'package:foodsavr/features/third_party_integration/widgets/web_view.dart';
+import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
+import 'package:foodsavr/injection.dart';
+import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/routes/page_trail.dart';
+import 'package:foodsavr/services/barcode_lookup_queue.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/services/sync_status.dart';
+import 'package:foodsavr/utils/collection_types.dart';
+import 'package:foodsavr/views/activity_view.dart';
+import 'package:foodsavr/views/auth_view.dart';
+import 'package:foodsavr/views/barcode_scan_view.dart';
+import 'package:foodsavr/views/changelog_view.dart';
+import 'package:foodsavr/views/dashboard_view.dart';
+import 'package:foodsavr/views/dynamic_collection_view.dart';
+import 'package:foodsavr/views/landing_page_view.dart';
+import 'package:foodsavr/views/legal_document_view.dart';
+import 'package:foodsavr/views/main_navigation_view.dart';
+import 'package:foodsavr/views/pending_items_view.dart';
+import 'package:foodsavr/views/product_list_view.dart';
+import 'package:foodsavr/views/profile_view.dart';
+import 'package:foodsavr/views/receipt_list_view.dart';
+import 'package:foodsavr/views/select_products_view.dart';
+import 'package:foodsavr/views/settings_view.dart';
+import 'package:foodsavr/views/splash_view.dart';
+import 'package:foodsavr/views/transfer_management_view.dart';
+import 'package:foodsavr/views/waste_insight_view.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
+import 'package:foodsavr/widgets/common/pending_sync_banner.dart';
+import 'package:foodsavr/widgets/common/url_modal_dialog.dart';
+import 'package:go_router/go_router.dart';
+
+// The app's route groups, composed into one plain dynamic GoRouter by
+// router.dart (ADR 0013, A2). Every URL path is the one the typed routes
+// of go_router_builder served before, so external links and deep links
+// keep working.
+
+/// The URL-backed privacy modal. Top level so tests reuse it as a
+/// `pageBuilder`.
+Page<void> privacyPage(BuildContext context, GoRouterState state) =>
+    ModalDialogPage<void>(
+      key: state.pageKey,
+      name: state.matchedLocation,
+      child: const LegalDocumentView(document: LegalDoc.privacy),
+    );
+
+/// The URL-backed terms modal.
+Page<void> termsPage(BuildContext context, GoRouterState state) =>
+    ModalDialogPage<void>(
+      key: state.pageKey,
+      name: state.matchedLocation,
+      child: const LegalDocumentView(document: LegalDoc.terms),
+    );
+
+/// The URL-backed changelog modal.
+Page<void> changelogPage(BuildContext context, GoRouterState state) =>
+    ModalDialogPage<void>(
+      key: state.pageKey,
+      name: state.matchedLocation,
+      child: const ChangelogView(),
+    );
+
+/// Redirects `/barcode-scan` away while its feature module is off.
+String? barcodeScanRedirect(BuildContext context, GoRouterState state) =>
+    getIt.isRegistered<FeatureModuleResolver>() &&
+        !getIt<FeatureModuleResolver>().isEnabled(FeatureModuleIds.barcodeScan)
+    ? '/dashboard'
+    : null;
+
+/// The public entry: the landing page and the sign-in it links to.
+final List<RouteBase> landingRoutes = [
+  GoRoute(
+    path: '/',
+    builder: (context, state) => const LandingPageView(),
+    routes: [
+      GoRoute(
+        path: 'auth',
+        builder: (context, state) {
+          final mode = state.uri.queryParameters['mode'] ?? 'login';
+          final deletionOnly = PublicRoutes.isDeletionSignIn(state.uri);
+          return AuthView(
+            isLogin: deletionOnly || mode == 'login',
+            deletionOnly: deletionOnly,
+            returnTo: state.uri.queryParameters[PublicRoutes.returnToParameter],
+          );
+        },
+      ),
+    ],
+  ),
+];
+
+/// The URL-backed document modals a public link can open directly.
+final List<RouteBase> documentRoutes = [
+  GoRoute(path: PublicRoutes.privacy, pageBuilder: privacyPage),
+  GoRoute(path: PublicRoutes.terms, pageBuilder: termsPage),
+  GoRoute(path: PublicRoutes.changelog, pageBuilder: changelogPage),
+];
+
+/// The startup screen the auth state resolves through.
+final List<RouteBase> startupRoutes = [
+  GoRoute(path: '/splash', builder: (context, state) => const SplashView()),
+];
+
+/// The capture flows outside the shell: barcode scanning, the receipt lines
+/// awaiting a decision, and the product picker of a transfer.
+final List<RouteBase> captureRoutes = [
+  GoRoute(
+    path: '/barcode-scan',
+    redirect: barcodeScanRedirect,
+    builder: (context, state) => BarcodeScanView(
+      collectionId: state.uri.queryParameters['collection'],
+      allowSeveral: state.uri.queryParameters['single'] != '1',
+    ),
+  ),
+  GoRoute(
+    path: PendingItemsView.path,
+    builder: (context, state) => const PendingItemsView(),
+  ),
+  GoRoute(
+    path: '/select-products',
+    builder: (context, state) {
+      final extra = state.extra as Map<String, String>? ?? {};
+      return SelectProductsView(
+        fromLocationId: extra['fromLocationId'] ?? '',
+        toLocationId: extra['toLocationId'] ?? '',
+        fromLocationName: extra['fromLocationName'] ?? '',
+        toLocationName: extra['toLocationName'] ?? '',
+      );
+    },
+  ),
+];
+
+Widget _shellBuilder(
+  BuildContext context,
+  GoRouterState state,
+  StatefulNavigationShell navigationShell,
+) {
+  final shell = MainNavigationView(
+    navigationShell: navigationShell,
+    statusBanner: PendingSyncBanner(
+      syncStatus: getIt<SyncStatus>(),
+      lookupQueue: getIt<BarcodeLookupQueue>(),
+    ),
+  );
+  return getIt.isRegistered<FeatureModuleResolver>()
+      ? FeatureModuleResolverScope(
+          resolver: getIt<FeatureModuleResolver>(),
+          child: shell,
+        )
+      : shell;
+}
+
+// Each branch reports its pushed pages to its [PageTrail] for the
+// breadcrumbs.
+final List<StatefulShellBranch> shellBranches = [
+  StatefulShellBranch(
+    observers: [PageTrail.branches[0]],
+    routes: [
+      GoRoute(
+        path: '/dashboard',
+        builder: (context, state) => const DashboardView(),
+        routes: [
+          GoRoute(
+            path: 'my-products',
+            builder: (context, state) => ProductListView(
+              key: ValueKey(state.uri.query),
+              initialSort: ListSort.values
+                  .asNameMap()[state.uri.queryParameters['sort']],
+              initialStatus: switch (state.uri.queryParameters['status']) {
+                'expiring' => ProductStatus.expiringSoon,
+                'expired' => ProductStatus.expired,
+                'fresh' => ProductStatus.fresh,
+                _ => null,
+              },
+            ),
+          ),
+          GoRoute(
+            path: 'registry',
+            builder: (context, state) =>
+                const ProductListView(showGlobalProducts: true),
+          ),
+          GoRoute(
+            path: 'receipts',
+            builder: (context, state) => const ReceiptListView(),
+          ),
+          GoRoute(
+            path: 'transfer',
+            builder: (context, state) => const TransferManagementView(),
+          ),
+          GoRoute(
+            path: 'waste',
+            builder: (context, state) => const WasteInsightView(),
+          ),
+          GoRoute(
+            path: 'activity',
+            builder: (context, state) => const ActivityView(),
+          ),
+        ],
+      ),
+    ],
+  ),
+  StatefulShellBranch(
+    observers: [PageTrail.branches[1]],
+    routes: [
+      GoRoute(
+        path: '/my-inventory',
+        builder: (context, state) =>
+            const DynamicCollectionView(type: CollectionType.inventory),
+      ),
+    ],
+  ),
+  StatefulShellBranch(
+    observers: [PageTrail.branches[2]],
+    routes: [
+      GoRoute(
+        path: '/shopping-lists',
+        builder: (context, state) =>
+            const DynamicCollectionView(type: CollectionType.shoppingList),
+      ),
+    ],
+  ),
+  StatefulShellBranch(
+    observers: [PageTrail.branches[3]],
+    routes: [
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const ProfileView(),
+      ),
+    ],
+  ),
+  StatefulShellBranch(
+    observers: [PageTrail.branches[4]],
+    routes: [
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsView(),
+        routes: [
+          GoRoute(
+            path: 'web-view',
+            builder: (context, state) => WebView(
+              sourceId:
+                  state.uri.queryParameters['source'] ??
+                  state.uri.queryParameters['provider'] ??
+                  '',
+              controller: getIt<OAuthController>(),
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+];
+
+/// The navigation shell with one branch per main section. `routes.dart` in a
+/// domain later adds its own branch or sub-route here.
+final RouteBase shellRoute = StatefulShellRoute.indexedStack(
+  builder: _shellBuilder,
+  branches: shellBranches,
+);
