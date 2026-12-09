@@ -136,19 +136,20 @@ class SessionIntakeApi implements IntakeApi {
 
   /// The deterministic, source-namespaced operation id of an external submit's
   /// next pass. Percent-encoding prevents separator collisions across
-  /// `(sourceId, externalId)` pairs and forbids `/`; long pairs hash to stay
-  /// within the effects ledger's 200-character limit.
+  /// `(sourceId, externalId)` pairs and forbids `/`; disjoint `u:` (unhashed)
+  /// and `h:` (SHA-256 fallback) prefixes prevent collisions between the two
+  /// forms while staying within the effects ledger's 200-character limit.
   OperationId _externalPassId(IntakeReview review) {
     final pass = review.passes.length + 1;
     final source = Uri.encodeComponent(review.submission.sourceId);
     final externalId = Uri.encodeComponent(review.submission.externalId!);
-    final candidate = '$source:$externalId#$pass';
+    final candidate = 'u:$source:$externalId#$pass';
     if (candidate.length <= _maxOperationIdLength) {
       return OperationId(candidate);
     }
     final digest = sha256
         .convert(utf8.encode('$source:$externalId'))
         .toString();
-    return OperationId('ext:$digest#$pass');
+    return OperationId('h:$digest#$pass');
   }
 }
