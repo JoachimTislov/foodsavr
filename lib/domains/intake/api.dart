@@ -207,8 +207,11 @@ abstract class IntakeApi {
   /// fresh per pass for camera OCR, deterministic for an external channel.
   ///
   /// With [only], the pass applies just those items, which is the multi-pass
-  /// confirmation of #193: the rest stay pending for a later apply. Returns
-  /// null when there is nothing to apply.
+  /// confirmation of #193: the rest stay pending for a later apply. When a
+  /// review has more distinct products than one stock effect allows, the pass
+  /// applies a bounded prefix and leaves the remaining kept items pending
+  /// (`review.isPart == true`) for subsequent passes. Returns null when there
+  /// is nothing to apply.
   Future<IntakeApply?> applyKept(IntakeReview review, {Set<int>? only});
 
   /// Reverts [pass] of [review] through [InventoryApi.revertEffect] and, when
