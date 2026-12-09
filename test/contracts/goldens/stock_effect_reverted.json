@@ -1,0 +1,1 @@
+{"type": "stock.effectReverted", "schemaVersion": 1, "eventId": "evt-4", "ownerId": "owner-1", "occurredAt": "2026-12-09T10:15:00.000Z", "operationId": "op-1", "effect": "add", "shortfall": 2}

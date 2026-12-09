@@ -9,7 +9,7 @@ import 'dart:io';
 String get selected => Platform.environment['SELECTED_FILES'] ?? 'ALL';
 bool get forceAll => Platform.environment['FORCE_ALL'] == 'true';
 const hashDir = '.test-hashes';
-const corePackageDir = 'packages/foodsavr_core';
+const corePackageDir = 'packages/core';
 const testRoots = <String>['test', '$corePackageDir/test'];
 const corePackageInputs = <String>[
   '$corePackageDir/pubspec.yaml',
@@ -42,8 +42,8 @@ Set<String> transitiveDeps(String entry) {
         String path;
         if (spec.startsWith('package:')) {
           final parts = spec.substring('package:'.length).split('/');
-          path = parts.first == 'foodsavr_core'
-              ? 'packages/foodsavr_core/lib/${parts.skip(1).join('/')}'
+          path = parts.first == 'core'
+              ? 'packages/core/lib/${parts.skip(1).join('/')}'
               : 'lib/${parts.skip(1).join('/')}';
         } else {
           final base = File(file).parent.path;
@@ -182,7 +182,7 @@ Future<int> _runFlutter(List<String> tests) async {
   return res.exitCode;
 }
 
-/// Runs the foodsavr_core package tests with `dart test` inside the package,
+/// Runs the core package tests with `dart test` inside the package,
 /// which is a standalone pure Dart package with its own dependencies.
 Future<int> _runCorePackage(List<String> tests) async {
   final relative = [

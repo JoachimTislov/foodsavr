@@ -1,7 +1,7 @@
-import 'package:foodsavr_core/src/confidence_gate.dart';
-import 'package:foodsavr_core/src/line_item.dart';
-import 'package:foodsavr_core/src/matcher.dart';
-import 'package:foodsavr_core/src/pipeline.dart';
+import 'package:core/src/confidence_gate.dart';
+import 'package:core/src/line_item.dart';
+import 'package:core/src/matcher.dart';
+import 'package:core/src/pipeline.dart';
 import 'package:test/test.dart';
 
 void main() {

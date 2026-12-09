@@ -30,8 +30,8 @@ test: deps ## Run Flutter tests
 	if echo "$$FILES" | grep -E '\.dart$$' > /dev/null; then \
 		echo "Running tests..."; \
 		flutter test --no-pub $(DOTENV_FLAGS) || exit 1; \
-		echo "Running foodsavr_core package tests..."; \
-		(cd packages/foodsavr_core && dart pub get && dart test) || exit 1; \
+		echo "Running core package tests..."; \
+		(cd packages/core && dart pub get && dart test) || exit 1; \
 	else \
 		echo "No Dart changes detected in local commits or staged changes. Skipping tests."; \
 	fi

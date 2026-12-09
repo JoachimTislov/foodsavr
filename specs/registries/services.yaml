@@ -21,12 +21,12 @@ app:
       anchor: lib/services/ingestion_pipeline.dart
       domain: ingestion-pipeline
       status: built
-      description: Unified app ingestion pipeline wrapping foodsavr_core (normalization, fuzzy matching, shelf-life inference, confidence gating) (#192)
+      description: Unified app ingestion pipeline wrapping core (normalization, fuzzy matching, shelf-life inference, confidence gating) (#192)
     - id: receipt_ingestion_service
       anchor: lib/services/receipt_ingestion_service.dart
       domain: ingestion-pipeline
       status: built
-      description: Receipt ingestion via receipt_recognition, routed through IngestionPipeline / foodsavr_core (#192)
+      description: Receipt ingestion via receipt_recognition, routed through IngestionPipeline / core (#192)
     - id: product_service
       anchor: lib/services/product_service.dart
       domain: data-model
@@ -116,8 +116,8 @@ third_party_integrations:
       status: built
 
 core_package:
-  id: foodsavr_core
-  anchor: packages/foodsavr_core
+  id: core
+  anchor: packages/core
   domain: mcp-server
   status: built
   description: Pure Dart pipeline (LineItem, Normalizer, Matcher, ShelfLife, ConfidenceGate, Pipeline); wired into receipt, Rema/loyalty and barcode scan ingestion via lib/services/ingestion_pipeline.dart (#192)

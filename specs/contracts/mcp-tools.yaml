@@ -1,7 +1,7 @@
 # MCP Tool Contract
 # Spec-ahead contract for the remote MCP server (#171). Transport: streamable
 # HTTP. Auth: OAuth 2.1. Logic shared with the app exclusively through
-# foodsavr_core. Shape rules per decisions/0004-truth-in-shapes.md.
+# core. Shape rules per decisions/0004-truth-in-shapes.md.
 
 version: 0.1-spec
 status: spec-ahead

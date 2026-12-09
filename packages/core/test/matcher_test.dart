@@ -1,5 +1,5 @@
-import 'package:foodsavr_core/src/line_item.dart';
-import 'package:foodsavr_core/src/matcher.dart';
+import 'package:core/src/line_item.dart';
+import 'package:core/src/matcher.dart';
 import 'package:test/test.dart';
 
 LineItem item(String name, {String? barcode, String normalized = ''}) =>

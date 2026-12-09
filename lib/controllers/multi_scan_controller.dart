@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:foodsavr_core/foodsavr_core.dart' show ObservedShelfLife;
+import 'package:core/core.dart' show ObservedShelfLife;
 
 import '../models/product_model.dart';
 import '../services/barcode_scanner_service.dart';

@@ -1,4 +1,4 @@
-import 'package:foodsavr_core/src/line_item.dart';
+import 'package:core/src/line_item.dart';
 import 'package:test/test.dart';
 
 void main() {

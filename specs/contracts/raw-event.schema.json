@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "foodsavr://raw-event",
   "title": "RawEvent",
-  "description": "Spec-ahead (ADR 0005; client writes start in its transition phase). Unordered, idempotent inbox entry: raw input from a source or a user command, before the foodsavr_core pipeline. Firestore: owners/{ownerId}/rawEvents/{id}. No code anchor yet; moves to schemas/ once implemented.",
+  "description": "Spec-ahead (ADR 0005; client writes start in its transition phase). Unordered, idempotent inbox entry: raw input from a source or a user command, before the core pipeline. Firestore: owners/{ownerId}/rawEvents/{id}. No code anchor yet; moves to schemas/ once implemented.",
   "type": "object",
   "required": ["id", "ownerId", "source", "externalId", "occurredAt", "payload", "schemaVersion"],
   "properties": {

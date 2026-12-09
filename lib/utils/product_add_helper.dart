@@ -1,6 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:foodsavr_core/foodsavr_core.dart';
+import 'package:core/core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:injectable/injectable.dart';
 

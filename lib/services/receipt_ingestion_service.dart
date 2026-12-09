@@ -15,7 +15,7 @@ import 'receipt_barcode_mapping.dart';
 /// [IngestionPipeline].
 ///
 /// Items land in a target inventory with an estimated expiry inferred by the
-/// shared `foodsavr_core` pipeline, and each receipt is recorded so ingesting
+/// shared `core` pipeline, and each receipt is recorded so ingesting
 /// it again adds nothing; lines withheld from an earlier ingest stay open. When a [CatalogProduct] catalog is supplied, only
 /// [IngestionOutcome.accepted] items are written automatically; pending and
 /// rejected items are returned on [ReceiptIngestionResult] for review (#193).

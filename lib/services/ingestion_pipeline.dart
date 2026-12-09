@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:foodsavr_core/foodsavr_core.dart' as core;
-import 'package:foodsavr_core/foodsavr_core.dart'
+import 'package:core/core.dart' as core;
+import 'package:core/core.dart'
     show
         CatalogProduct,
         ConfidenceDecision,
@@ -13,7 +13,7 @@ import 'package:injectable/injectable.dart';
 
 import '../models/product_model.dart';
 
-export 'package:foodsavr_core/foodsavr_core.dart'
+export 'package:core/core.dart'
     show
         CatalogProduct,
         ConfidenceDecision,
@@ -252,7 +252,7 @@ class IngestionBatchResult {
   bool get hasPending => pending.isNotEmpty;
 }
 
-/// App-level unified ingestion pipeline backed by `foodsavr_core`.
+/// App-level unified ingestion pipeline backed by `core`.
 ///
 /// Gives receipt OCR, loyalty API imports (e.g. Rema), and barcode scans one
 /// normalization, matching, shelf-life inference, and confidence contract.
@@ -263,7 +263,7 @@ class IngestionPipeline {
       _normalizer = core.Normalizer(),
       _shelfLife = core.ShelfLifeInferer();
 
-  /// Creates a pipeline with custom `foodsavr_core` components (for tests or
+  /// Creates a pipeline with custom `core` components (for tests or
   /// custom confidence thresholds).
   IngestionPipeline.withComponents({
     core.Normalizer? normalizer,
@@ -549,7 +549,7 @@ class IngestionPipeline {
     );
   }
 
-  /// Adapts app [Product] models into `foodsavr_core` [CatalogProduct]s.
+  /// Adapts app [Product] models into `core` [CatalogProduct]s.
   static List<CatalogProduct> catalogFromProducts(Iterable<Product> products) {
     return [
       for (final product in products)

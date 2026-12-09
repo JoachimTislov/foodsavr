@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:foodsavr_core/foodsavr_core.dart'
-    show IngestionSource, ShelfLifeInferer;
+import 'package:core/core.dart' show IngestionSource, ShelfLifeInferer;
 
 import '../controllers/preferences_controller.dart';
 import '../models/product_model.dart';

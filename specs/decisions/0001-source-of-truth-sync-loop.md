@@ -6,7 +6,7 @@ Accepted (#212, #213)
 
 ## Context
 
-Project knowledge is scattered across README.md, INDEX.md, TODO.md, AGENTS.md, `doc/`, issues, and code, with drift between them (#190 findings). Future work (foodsavr_core, MCP server) needs a single canonical spec that both humans and agents align against.
+Project knowledge is scattered across README.md, INDEX.md, TODO.md, AGENTS.md, `doc/`, issues, and code, with drift between them (#190 findings). Future work (core, MCP server) needs a single canonical spec that both humans and agents align against.
 
 ## Decision
 

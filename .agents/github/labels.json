@@ -1,6 +1,6 @@
 {
-  "schema_version": 2,
-  "managed_prefixes": ["type/", "area/", "risk/", "priority/"],
+  "schema_version": 3,
+  "managed_prefixes": ["type/", "area/", "risk/", "priority/", "domain/"],
   "legacy_label_map": {
     "bug": "type/bug", "feature": "type/feature", "enhancement": "type/feature",
     "task": "type/task", "chore": "type/task", "documentation": "type/documentation",
@@ -30,7 +30,14 @@
     {"name": "area/firestore", "color": "42ddf6", "description": "Firestore or security rules"},
     {"name": "area/ci", "color": "360dd1", "description": "CI, automation, or GitHub configuration"},
     {"name": "area/agents", "color": "8d80e9", "description": "Agent orchestration and provider setup"},
-    {"name": "risk/security", "color": "b60205", "description": "Security-sensitive change"}
+    {"name": "risk/security", "color": "b60205", "description": "Security-sensitive change"},
+    {"name": "domain/intake", "color": "f9a825", "description": "External intake: receipt OCR, barcode, loyalty adapters, session-only review"},
+    {"name": "domain/catalogue", "color": "2e7d32", "description": "Product registry, enrichment, and lookup providers"},
+    {"name": "domain/inventory", "color": "1565c0", "description": "Current stock and expiry, and the stock-effect idempotency ledger"},
+    {"name": "domain/shopping-lists", "color": "6a1b9a", "description": "Shopping lists, the buying workflow, and the paused-inventory outbox"},
+    {"name": "domain/history", "color": "795548", "description": "Append-only internal event log"},
+    {"name": "domain/suggestions", "color": "26a69a", "description": "Derived, replaceable suggestion caches"},
+    {"name": "domain/insights", "color": "e91e63", "description": "Activity feed and waste and spend projections"}
   ],
   "area_priority": ["area/agents", "area/ci", "area/firestore", "area/android", "area/web", "area/ui", "area/app"],
   "title_body_rules": [
@@ -53,6 +60,15 @@
     {"label": "area/web", "patterns": ["web/", "build-web"]},
     {"label": "area/ui", "patterns": ["/view", "_view.dart", "widgets/", "screens/"]},
     {"label": "area/app", "patterns": ["lib/"]}
+  ],
+  "domain_rules": [
+    {"label": "domain/intake", "paths": ["lib/domains/intake/", "test/domains/intake/", "integration_test/domains/intake/"]},
+    {"label": "domain/catalogue", "paths": ["lib/domains/catalogue/", "test/domains/catalogue/", "integration_test/domains/catalogue/"]},
+    {"label": "domain/inventory", "paths": ["lib/domains/inventory/", "test/domains/inventory/", "integration_test/domains/inventory/"]},
+    {"label": "domain/shopping-lists", "paths": ["lib/domains/shopping_lists/", "test/domains/shopping_lists/", "integration_test/domains/shopping_lists/"]},
+    {"label": "domain/history", "paths": ["lib/domains/history/", "test/domains/history/", "integration_test/domains/history/"]},
+    {"label": "domain/suggestions", "paths": ["lib/domains/suggestions/", "test/domains/suggestions/", "integration_test/domains/suggestions/"]},
+    {"label": "domain/insights", "paths": ["lib/domains/insights/", "test/domains/insights/", "integration_test/domains/insights/"]}
   ],
   "risk_rules": [
     {"label": "risk/security", "patterns": ["firestore.rules", "firestore-rules/", ".github/workflows/", ".agents/policies/", ".agents/runners/", "infra/terraform/"]}

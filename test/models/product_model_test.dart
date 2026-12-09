@@ -4,7 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
-import 'package:foodsavr_core/foodsavr_core.dart' show IngestionSource;
+import 'package:core/core.dart' show IngestionSource;
 
 Product _expiringIn(int days) {
   final now = DateTime.now();

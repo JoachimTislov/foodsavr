@@ -68,10 +68,12 @@ class RelevantTestsTest(unittest.TestCase):
         self.assertEqual(rt.dart_tests(["lib/models/item.dart"]), {"": ["test/uses_fakes_test.dart"]})
 
     def test_package_tests_run_inside_their_package(self):
-        for changed in ("packages/core/lib/core.dart", "packages/core/pubspec.yaml"):
-            with self.subTest(changed):
-                self.assertEqual(rt.commands_for([changed]),
-                                 [rt.Command(("dart", "test", "test/core_test.dart"), "packages/core")])
+        core = rt.Command(("dart", "test", "test/core_test.dart"), "packages/core")
+        smoke = rt.Command(("npx", "playwright", "test", "--project=smoke", "--project=chromium",
+                            "tests/app.smoke.spec.ts"), "test/e2e")
+        # The app runs the core pipeline, so a core source change also selects the web smoke test.
+        self.assertEqual(rt.commands_for(["packages/core/lib/core.dart"]), [core, smoke])
+        self.assertEqual(rt.commands_for(["packages/core/pubspec.yaml"]), [core])
 
     def test_python_selection_uses_names_imports_and_references(self):
         self.assertEqual(rt.python_tests(["scripts/ci/thing.py"]),

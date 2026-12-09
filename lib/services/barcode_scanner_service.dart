@@ -1,6 +1,6 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
-import 'package:foodsavr_core/foodsavr_core.dart' show Gs1Code;
+import 'package:core/core.dart' show Gs1Code;
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:injectable/injectable.dart';
 

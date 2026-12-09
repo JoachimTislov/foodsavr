@@ -6,6 +6,8 @@ Accepted (explicit owner intent, recorded in session 2026-11-21). Spec-ahead: no
 
 Amended November 22, 2026 with the transition phase "Inbox first" (owner intent on #322, which satisfies ADR 0002 for that section). The transition phase starts building the inbox before the worker exists; everything outside that section stays spec-ahead.
 
+Amended December 9, 2026 by [ADR 0013](0013-bounded-domains-and-contract-isolation.md): external raw payloads are no longer written to `rawEvents`, and personal owners may erase their own event data. See the last section.
+
 ## Context
 
 The target is automation: users barely edit data. Most state derives from raw data imported from the internet or from events in stores (receipts, loyalty transactions, orders, scans). Only data with no raw source behind it needs to be user-editable. `generate_shopping_list` ([contracts/mcp-tools.yaml](../contracts/mcp-tools.yaml)) also needs consumption history, which overwrite-in-place CRUD loses.
@@ -32,7 +34,7 @@ flowchart LR
   S[Sources: internet, stores, app] --> A[Adapters: scheduled pulls, pushes, app writes]
   A --> I[(inbox: rawEvents)]
   U[User commands: confirm, correct, dismiss] --> I
-  I --> P[Worker: foodsavr_core pipeline]
+  I --> P[Worker: core pipeline]
   P --> E[(events: ordered per owner)]
   E --> V[(projections)]
   C[(CRUD entities)] -- change trigger --> V
@@ -66,7 +68,7 @@ flowchart LR
 
 ### Worker placement
 
-The pipeline and projectors must run `foodsavr_core` (Dart). Writing them in TypeScript or Python would duplicate core logic and break the boundary in [architecture.md](../architecture.md). The worker is therefore a Dart service on Cloud Run, co-located with the MCP server (#171):
+The pipeline and projectors must run `core` (Dart). Writing them in TypeScript or Python would duplicate core logic and break the boundary in [architecture.md](../architecture.md). The worker is therefore a Dart service on Cloud Run, co-located with the MCP server (#171):
 - Firestore triggers reach it through Eventarc.
 - Scheduled pulls from loyalty APIs run through Cloud Scheduler.
 
@@ -100,7 +102,15 @@ The transition ends, and `products` stops being edited by the client (rule 1 app
 
 ### Firestore rules
 
-Rules are untracked and owner-applied through `FIRESTORE_RULES_B64`. The proposal lives in the pull request for #322 and on the issue. It lets the owner create an inbox document and forbids update and delete. Clients have no access to `events` or projections yet, so the default deny applies.
+`firestore.rules` has been tracked since [ADR 0010](0010-track-firestore-rules-during-test-phase.md) and is tested in the Firestore emulator. It lets the owner create an inbox document and forbids update and delete. Clients have no access to `events` or projections yet, so the default deny applies.
+
+## Amendment (December 9, 2026): bounded domains
+
+[ADR 0013](0013-bounded-domains-and-contract-isolation.md) changes three points of this ADR. Everything else stands.
+
+- **External payloads leave the inbox.** The client stops writing external raw payloads (receipts, loyalty transactions) to `owners/{ownerId}/rawEvents`. `intake` is stateless: a scan is reviewed in the session and nothing external is persisted. Internal command history moves to the append-only `owners/{ownerId}/history` collection, which belongs to the `history` domain and is filled through the `DomainEventBus`. A recorded event carries a `ProductSnapshot` (`lib/contracts/`), so the history survives deleting the product.
+- **Personal owners may erase their event data.** For GDPR erasure, `owners/{ownerId}/rawEvents` and `owners/{ownerId}/history` get `allow update: if false; allow delete: if isPersonalOwner(ownerId);`. The rule applies to personal `owners/{uid}/**` paths only, never to a shared `groupId`. The delete replaces the create-only rule's total ban on deletes; update stays forbidden, so the logs remain append-only. The rule ships with the chunked erasure runner in Phase 2 (S8).
+- **Firestore rules note corrected.** The rules are tracked in `firestore.rules` (ADR 0010), not owner-applied through `FIRESTORE_RULES_B64` as this ADR said before.
 
 ## Consequences
 

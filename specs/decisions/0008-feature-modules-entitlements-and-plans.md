@@ -125,3 +125,13 @@ The owner answered the questions raised after the interview (November 22, 2026);
 - Web checkout through RevenueCat Web Billing ships with the first paid release, so the web build needs a purchase flow. The research could not confirm Flutter web purchase support, so the web billing ticket proves it first.
 - Household plans depend on group ownership (#197); cloud modules depend on the Blaze move ([ADR 0005](0005-deployment-levels.md), #254).
 - Selling needs production legal documents and the pre-paid-launch review in [ADR 0009](0009-legal-documents-per-environment.md).
+
+## Amendment (December 9, 2026): modules map to domains many-to-many
+
+[ADR 0013](0013-bounded-domains-and-contract-isolation.md) introduces seven business domains under `lib/domains/`. A feature module and a domain relate many-to-many (`M:N`): one module may span several domains, and one domain may serve several modules. A module is a product capability that the resolver switches on or off; a domain is a code and data boundary. Call sites still ask the resolver, never a plan or a flag.
+
+- Modules of one domain: `barcodeScan`, `receiptScan`, `autoAcceptIngestion`, `storePurchaseSync`, and `cloudReceiptReading` run in `intake`; `expiryTracking` and `reminders` run in `inventory`; `basicInsights` and `advancedInsights` run in `insights`; `mealSuggestions`, `autoShoppingList`, `smartExpiry`, and `rules` run in `suggestions`.
+- Modules of several domains: `inventory` and `bulkActions` span `inventory` and `shopping_lists`.
+- `dataPortability` (`killSwitchable: false`) belongs to no domain. It is hosted in `lib/platform/`, whose runner calls each domain's `ExportContributor` and `ErasureHandler` (defined in `lib/contracts/`).
+- `sharing` is platform code in `lib/platform/`, with the screens that gate it in `inventory` and `shopping_lists`.
+- Planned split (Phase 2, S7): the `inventory` module splits into `inventoryData`, which stays not kill-switchable because it gives access to your own data, and `inventory`, which may be switched off. The resolver's rule that a module which is not kill-switchable never depends on a kill-switchable module (`FeatureModuleRegistry._checkDependencies()`) must hold after the split.

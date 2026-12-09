@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr_core/foodsavr_core.dart' show IngestionSource;
+import 'package:core/core.dart' show IngestionSource;
 import 'package:foodsavr/interfaces/i_validator.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';

@@ -1,4 +1,4 @@
-# foodsavr_core
+# core
 
 Shared FoodSavr domain logic, consumed by the Flutter app and the planned MCP
 server (#171) so ingestion logic exists exactly once.

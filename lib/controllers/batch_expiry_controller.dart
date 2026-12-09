@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:foodsavr_core/foodsavr_core.dart';
+import 'package:core/core.dart';
 
 import '../interfaces/i_auth_service.dart';
 import '../models/product_model.dart';
