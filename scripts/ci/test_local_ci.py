@@ -296,6 +296,15 @@ class LocalCiTest(unittest.TestCase):
         self.assertTrue(ci.ci_filters(["lib/mock_data/global_products.dart"])["agents"])
         self.assertTrue(ci.ci_filters(["lib/constants/product_categories.dart"])["agents"])
 
+    def test_domain_boundary_gate_runs_in_the_dart_suite(self):
+        # #770: the ADR 0013 gate is a dart-group command, and its baseline
+        # file selects the suite, mirroring di_roots_baseline.txt (#593).
+        self.assertIn(["dart", "run", "scripts/ci/check_domain_imports.dart"],
+                      ci.GROUPS["dart"].commands)
+        self.assertIn("scripts/ci/domain_imports_baseline.txt", ci.GROUPS["dart"].paths)
+        self.assertEqual(ci.groups_for(["scripts/ci/domain_imports_baseline.txt"]), ["dart"])
+        self.assertTrue(ci.ci_filters(["scripts/ci/domain_imports_baseline.txt"])["dart"])
+
     def test_workflows_run_the_same_commands(self):
         checks = workflow_text("pull-request.yml")
         for group in ("agents", "docs", "release"):

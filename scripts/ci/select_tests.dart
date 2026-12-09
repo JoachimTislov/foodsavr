@@ -68,7 +68,7 @@ Set<String> transitiveDeps(String entry) {
     )) {
       // A directive lists every URI a conditional import/export can select.
       for (final uri in uriRe.allMatches(directive.group(0)!)) {
-        for (final path in _resolveSpec(uri.group(1)!, dir)) {
+        for (final path in resolveSpec(uri.group(1)!, dir)) {
           if (!path.contains('/.dart_tool/')) {
             queue.add(path);
           }
@@ -80,18 +80,63 @@ Set<String> transitiveDeps(String entry) {
 }
 
 /// Resolves one import/export/part URI to repo paths.
-List<String> _resolveSpec(String spec, String dir) {
+///
+/// `package:<pkg>/...` maps to `packages/<pkg>/lib/...` for any workspace
+/// package, `package:foodsavr/...` maps to `lib/...`, and an external package
+/// maps to nothing rather than falling back to `lib/`.
+List<String> resolveSpec(String spec, String dir) {
   if (spec.startsWith('dart:')) return const [];
   if (spec.startsWith('package:')) {
-    final parts = spec.substring('package:'.length).split('/');
-    return [
-      parts.first == 'core'
-          ? 'packages/core/lib/${parts.skip(1).join('/')}'
-          : 'lib/${parts.skip(1).join('/')}',
-    ];
+    final rest = spec.substring('package:'.length);
+    final slash = rest.indexOf('/');
+    if (slash < 0) return const [];
+    final package = rest.substring(0, slash);
+    final path = rest.substring(slash + 1);
+    if (package == 'foodsavr') return ['lib/$path'];
+    final lib = 'packages/$package/lib';
+    return Directory(lib).existsSync() ? ['$lib/$path'] : const [];
   }
   final path = Uri.file('$dir/$spec').normalizePath().toFilePath();
   return [path.replaceAll(RegExp(r'/lib/lib/'), '/lib/')];
+}
+
+/// Tests that a non-Dart contract, schema or fixture edit affects.
+///
+/// Dart changes are selected by their import closure; these edits are data
+/// files, so they are mapped explicitly (goldens to their suite, the domain
+/// registry and schemas to the validating tests, other fixtures to the tests
+/// that mention them).
+Set<String> fixtureTests(Set<String> changed, List<String> testFiles) {
+  final selected = <String>{};
+
+  void addUnder(String directory) {
+    for (final test in testFiles) {
+      if (test == directory || test.startsWith('$directory/')) {
+        selected.add(test);
+      }
+    }
+  }
+
+  for (final file in changed) {
+    if (file.startsWith('test/contracts/')) addUnder('test/contracts');
+    if (file == 'specs/registries/domains.yaml' ||
+        file.startsWith('specs/schemas/')) {
+      selected.add('test/scripts/domains_registry_test.dart');
+      selected.add('test/constants/legal_docs_test.dart');
+    }
+  }
+
+  for (final file in changed) {
+    if (!file.startsWith('test/') || file.endsWith('_test.dart')) continue;
+    final name = file.split('/').last;
+    for (final test in testFiles) {
+      final source = File(test).readAsStringSync();
+      if (source.contains(file) || source.contains(name)) selected.add(test);
+    }
+  }
+
+  selected.removeWhere((test) => !File(test).existsSync());
+  return selected;
 }
 
 void main(List<String> args) async {
@@ -129,12 +174,6 @@ void main(List<String> args) async {
 
   final changedDart = changed.where((c) => c.endsWith('.dart')).toSet();
   final corePackageChanged = changed.any(corePackageInputs.contains);
-  if (changedDart.isEmpty && !corePackageChanged) {
-    // Nothing code-related changed; still pin core workflows (cheap, vital).
-    stdout.writeln('reason=no dart changes; core workflow pin only');
-    stdout.writeln('files=${coreWorkflows.join(' ')}');
-    return;
-  }
 
   // Relational selection: every test whose transitive import closure
   // intersects the changed files is affected.
@@ -148,7 +187,17 @@ void main(List<String> args) async {
             .where((p) => p.endsWith('_test.dart')),
   ];
 
-  final affected = <String>{...coreWorkflows};
+  // Contract, schema and fixture edits are data: their tests are mapped
+  // explicitly instead of by import closure.
+  final fixtureAffected = fixtureTests(changed, testFiles);
+  if (changedDart.isEmpty && !corePackageChanged && fixtureAffected.isEmpty) {
+    // Nothing code-related changed; still pin core workflows (cheap, vital).
+    stdout.writeln('reason=no dart changes; core workflow pin only');
+    stdout.writeln('files=${coreWorkflows.join(' ')}');
+    return;
+  }
+
+  final affected = <String>{...coreWorkflows, ...fixtureAffected};
   for (final test in testFiles) {
     final norm = test.startsWith('./') ? test.substring(2) : test;
     if (coreWorkflows.contains(norm)) continue;

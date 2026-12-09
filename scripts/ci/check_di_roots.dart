@@ -16,6 +16,8 @@ const baselinePath = 'scripts/ci/di_roots_baseline.txt';
 /// Composition roots and DI wiring, as path prefixes or exact paths.
 const roots = [
   'lib/main.dart',
+  'lib/app/',
+  'lib/domains/',
   'lib/views/',
   'lib/routes/routes.dart',
   'lib/injection.dart',
