@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../contracts/ids.dart';
@@ -16,15 +18,24 @@ import '../../inventory/api.dart';
 /// for the session, and the only writes are the stock effects it asks the
 /// inventory domain for. Per-submit operation ids are explicit: a fresh
 /// random id per camera-OCR pass, and a deterministic id derived from the
-/// external id for loyalty and provider sources, so re-ingesting the same
-/// external transaction reports a duplicate instead of adding twice.
+/// source and external id for loyalty and provider sources, so re-ingesting
+/// the same external transaction reports a duplicate instead of adding twice
+/// without colliding across different providers.
 /// Calls for one owner and source run one at a time (#731), and a pass that
-/// applies only part of the kept items leaves the rest pending (#193).
+/// applies only part of the kept items — either via `only` or because the
+/// review exceeds [maxLinesPerPass] distinct products — leaves the rest
+/// pending (#193).
 @LazySingleton(as: IntakeApi)
 class SessionIntakeApi implements IntakeApi {
   SessionIntakeApi(this._inventory);
 
   final InventoryApi _inventory;
+
+  /// Maximum distinct product lines one stock effect accepts (`firestore.rules`).
+  static const int maxLinesPerPass = 100;
+
+  /// Maximum length of an `OperationId` accepted by the effects ledger rules.
+  static const int _maxOperationIdLength = 200;
 
   /// Tails of the running applies and reverts, keyed by owner and source.
   final Map<String, Future<void>> _running = {};
@@ -72,12 +83,14 @@ class SessionIntakeApi implements IntakeApi {
         ? _cameraPassId()
         : _externalPassId(review);
     final lines = <StockLine>[];
+    final appliedIndexes = <int>{};
     for (final index in indexes) {
       final item = review.items[index];
       final same = lines.indexWhere(
         (line) => line.product.productId == item.product.productId,
       );
       if (same < 0) {
+        if (lines.length >= maxLinesPerPass) break;
         lines.add(StockLine(product: item.product, quantity: item.quantity));
       } else {
         final line = lines[same];
@@ -86,6 +99,7 @@ class SessionIntakeApi implements IntakeApi {
           quantity: line.quantity + item.quantity,
         );
       }
+      appliedIndexes.add(index);
     }
     final outcome = await _inventory.applyStock(
       AddStockCommand(
@@ -95,7 +109,10 @@ class SessionIntakeApi implements IntakeApi {
         occurredAt: DateTime.now(),
       ),
     );
-    final pass = IntakePass(operationId: operationId, itemIndexes: indexes);
+    final pass = IntakePass(
+      operationId: operationId,
+      itemIndexes: appliedIndexes,
+    );
     review.applied(pass);
     return IntakeApply(review: review, pass: pass, outcome: outcome);
   }
@@ -117,8 +134,21 @@ class SessionIntakeApi implements IntakeApi {
     'camera-${List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}',
   );
 
-  /// The deterministic operation id of an external submit's [n]th pass.
-  OperationId _externalPassId(IntakeReview review) => OperationId(
-    '${review.submission.externalId}#${review.passes.length + 1}',
-  );
+  /// The deterministic, source-namespaced operation id of an external submit's
+  /// next pass. Percent-encoding prevents separator collisions across
+  /// `(sourceId, externalId)` pairs and forbids `/`; long pairs hash to stay
+  /// within the effects ledger's 200-character limit.
+  OperationId _externalPassId(IntakeReview review) {
+    final pass = review.passes.length + 1;
+    final source = Uri.encodeComponent(review.submission.sourceId);
+    final externalId = Uri.encodeComponent(review.submission.externalId!);
+    final candidate = '$source:$externalId#$pass';
+    if (candidate.length <= _maxOperationIdLength) {
+      return OperationId(candidate);
+    }
+    final digest = sha256
+        .convert(utf8.encode('$source:$externalId'))
+        .toString();
+    return OperationId('ext:$digest#$pass');
+  }
 }

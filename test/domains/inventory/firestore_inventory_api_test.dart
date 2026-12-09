@@ -6,6 +6,7 @@ import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/contracts/stock_command.dart';
 import 'package:foodsavr/contracts/stock_line.dart';
 import 'package:foodsavr/domains/inventory/src/firestore_inventory_api.dart';
+import 'package:foodsavr/models/product_model.dart';
 
 const owner = OwnerId('owner-1');
 const milk = ProductSnapshot(productId: ProductId('milk'), name: 'Milk');
@@ -49,23 +50,65 @@ void main() {
     expect(effect.data()!['revertedAt'], isNull);
   });
 
-  test('creates a legacy-compatible product document', () async {
-    await api.applyStock(addStock('op-1', 4));
+  test(
+    'creates and updates a legacy Product.fromJson-compatible document',
+    () async {
+      await api.applyStock(addStock('op-1', 4));
 
-    final product = await firestore.collection('products').doc('milk').get();
-    expect(product.exists, true);
-    expect(product.data()!['id'], 'milk');
-    expect(product.data()!['name'], 'Milk');
-    expect(product.data()!['userId'], owner.value);
-    expect(product.data()!['description'], '');
-    expect(product.data()!['nonExpiringQuantity'], 4);
-    expect(product.data()!['expiries'], isEmpty);
-    expect(product.data()!['isGlobal'], false);
-    expect(product.data()!['registryType'], 'current');
-    expect(product.data()!['tags'], isEmpty);
-    expect(product.data()!['createdAt'], isNotNull);
-    expect(product.data()!['updatedAt'], isNotNull);
-  });
+      final createdSnap = await firestore
+          .collection('products')
+          .doc('milk')
+          .get();
+      expect(createdSnap.exists, true);
+      final createdData = createdSnap.data()!;
+      expect(createdData['createdAt'], isA<String>());
+      expect(createdData['updatedAt'], isA<String>());
+
+      final createdProduct = Product.fromJson(createdData);
+      expect(createdProduct.id, 'milk');
+      expect(createdProduct.name, 'Milk');
+      expect(createdProduct.userId, owner.value);
+      expect(createdProduct.description, '');
+      expect(createdProduct.nonExpiringQuantity, 4);
+      expect(createdProduct.expiries, isEmpty);
+      expect(createdProduct.isGlobal, false);
+      expect(createdProduct.registryType, 'current');
+      expect(createdProduct.tags, isEmpty);
+      expect(createdProduct.createdAt, isNotNull);
+      expect(createdProduct.updatedAt, isNotNull);
+
+      // Update branch must also keep timestamps in ISO-8601 string format.
+      await api.applyStock(addStock('op-2', 3));
+      final updatedSnap = await firestore
+          .collection('products')
+          .doc('milk')
+          .get();
+      expect(updatedSnap.data()!['updatedAt'], isA<String>());
+      final updatedProduct = Product.fromJson(updatedSnap.data()!);
+      expect(updatedProduct.nonExpiringQuantity, 7);
+      expect(updatedProduct.updatedAt, isNotNull);
+    },
+  );
+
+  test(
+    'rejects fractional quantities before writing to integer-only legacy products',
+    () async {
+      await expectLater(
+        api.applyStock(addStock('frac-1', 1.5)),
+        throwsArgumentError,
+      );
+
+      final product = await firestore.collection('products').doc('milk').get();
+      expect(product.exists, false);
+      final effect = await firestore
+          .collection('owners')
+          .doc(owner.value)
+          .collection('effects')
+          .doc('frac-1')
+          .get();
+      expect(effect.exists, false);
+    },
+  );
 
   test('consume takes the undated pool and then the latest expiries', () async {
     await firestore.collection('products').doc('milk').set({
@@ -76,12 +119,12 @@ void main() {
       'expiries': [
         {
           'quantity': 2,
-          'expirationDate': DateTime(2026, 12, 15),
+          'expirationDate': DateTime(2026, 12, 15).toUtc().toIso8601String(),
           'estimated': false,
         },
         {
           'quantity': 3,
-          'expirationDate': DateTime(2026, 12, 20),
+          'expirationDate': DateTime(2026, 12, 20).toUtc().toIso8601String(),
           'estimated': true,
         },
       ],
@@ -105,7 +148,7 @@ void main() {
     expect(product['expiries'], [
       {
         'quantity': 2,
-        'expirationDate': Timestamp.fromDate(DateTime(2026, 12, 15)),
+        'expirationDate': DateTime(2026, 12, 15).toUtc().toIso8601String(),
         'estimated': false,
       },
     ]);
@@ -143,6 +186,42 @@ void main() {
 
       final again = await api.revertEffect(owner, OperationId('op-1'));
       expect(again.reverted, false);
+    },
+  );
+
+  test(
+    'revert rejects malformed ledger lines without marking the effect reverted',
+    () async {
+      await api.applyStock(addStock('seed', 4));
+      final effectRef = firestore
+          .collection('owners')
+          .doc(owner.value)
+          .collection('effects')
+          .doc('bad-effect');
+      await effectRef.set({
+        'id': 'bad-effect',
+        'ownerId': owner.value,
+        'operationId': 'bad-effect',
+        'kind': 'add',
+        'appliedAt': Timestamp.now(),
+        'quantity': 3,
+        'lines': [
+          {'productId': 'milk', 'quantity': 'three'},
+        ],
+      });
+
+      await expectLater(
+        api.revertEffect(owner, const OperationId('bad-effect')),
+        throwsFormatException,
+      );
+
+      final effect = await effectRef.get();
+      expect(effect.data()!['revertedAt'], isNull);
+      expect(
+        (await firestore.collection('products').doc('milk').get())
+            .data()!['nonExpiringQuantity'],
+        4,
+      );
     },
   );
 }

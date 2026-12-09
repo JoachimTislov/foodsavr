@@ -18,17 +18,17 @@ import '../api.dart';
 /// location for `owners/{ownerId}/inventory` here without a change to a
 /// contract or a caller.
 ///
-/// A command's stock writes and its effect document are written in one atomic
-/// [WriteBatch], so a retry either sees the effect and reports a duplicate,
-/// or applies the whole batch. Calls for one owner run one at a time in this
-/// process, so a second command cannot read the stock the first one is still
-/// writing; cross-process races stay bounded by the batch atomicity and by
-/// the caller's own serialization (#731).
+/// Each command and revert executes inside a Firestore [Transaction], reading
+/// the effect document and every affected product before applying writes. That
+/// guarantees strictly-once effect application across retries and devices, and
+/// automatically retries when a concurrent writer modifies a product between
+/// read and commit. Calls for one owner also serialize in-process (#731).
 ///
-/// The legacy `products` documents count quantities as whole numbers, so the
-/// adapter keeps whatever number it reads (an int stays an int) and adds the
-/// command's quantity as-is; fractional quantities surface only with a
-/// backend that stores them.
+/// The legacy `products` documents count quantities as whole integers
+/// (`nonExpiringQuantity` and `ExpiryEntry.quantity`) and store timestamps as
+/// UTC ISO-8601 strings (`Product.fromJson`). Until Phase 2 S1a (#712) moves
+/// stock to `owners/{ownerId}/inventory`, this adapter rejects non-whole
+/// quantities before writing so legacy readers never silently truncate stock.
 @LazySingleton(as: InventoryApi)
 class FirestoreInventoryApi implements InventoryApi {
   FirestoreInventoryApi(this._firestore);
@@ -62,55 +62,75 @@ class FirestoreInventoryApi implements InventoryApi {
   }
 
   Future<StockOutcome> _apply(StockCommand command) async {
+    final quantities = [
+      for (final line in command.lines) _requireWholePositive(line.quantity),
+    ];
+
     final effectRef = _effectRef(command.ownerId, command.operationId);
-    if ((await effectRef.get()).exists) {
+    return _firestore.runTransaction((tx) async {
+      // Firestore transactions require all reads before any writes.
+      final effectSnap = await tx.get(effectRef);
+      final states = <String, _ProductStock>{};
+      for (final line in command.lines) {
+        final productId = line.product.productId.value;
+        if (!states.containsKey(productId)) {
+          states[productId] = await _readStock(tx, productId, line.product);
+        }
+      }
+
+      if (effectSnap.exists) {
+        return StockOutcome(
+          operationId: command.operationId,
+          ownerId: command.ownerId,
+          entries: [
+            for (final line in command.lines)
+              StockEntry(
+                product: line.product,
+                quantity: states[line.product.productId.value]!.total
+                    .toDouble(),
+              ),
+          ],
+          duplicate: true,
+        );
+      }
+
+      final lines = <Map<String, dynamic>>[];
+      final entries = <StockEntry>[];
+      for (var i = 0; i < command.lines.length; i++) {
+        final line = command.lines[i];
+        final quantity = quantities[i];
+        final productId = line.product.productId.value;
+        final state = states[productId]!;
+        final applied = command is AddStockCommand
+            ? state.add(quantity)
+            : state.remove(quantity);
+        lines.add({'productId': productId, 'quantity': applied});
+        entries.add(
+          StockEntry(product: line.product, quantity: state.total.toDouble()),
+        );
+      }
+      for (final state in states.values) {
+        state.write(tx, command.ownerId);
+      }
+      tx.set(effectRef, {
+        'id': command.operationId.value,
+        'ownerId': command.ownerId.value,
+        'operationId': command.operationId.value,
+        'kind': command.type,
+        'appliedAt': FieldValue.serverTimestamp(),
+        'quantity': lines.fold<int>(
+          0,
+          (total, line) => total + (line['quantity'] as int),
+        ),
+        'lines': lines,
+      });
       return StockOutcome(
         operationId: command.operationId,
         ownerId: command.ownerId,
-        entries: await _currentEntries(command),
-        duplicate: true,
+        entries: entries,
+        duplicate: false,
       );
-    }
-
-    final batch = _firestore.batch();
-    final lines = <Map<String, dynamic>>[];
-    final entries = <StockEntry>[];
-    final states = <String, _ProductStock>{};
-    for (final line in command.lines) {
-      final productId = line.product.productId.value;
-      final state =
-          states[productId] ?? await _readStock(productId, line.product);
-      states[productId] = state;
-      final applied = command is AddStockCommand
-          ? state.add(line.quantity)
-          : state.remove(line.quantity);
-      lines.add({'productId': productId, 'quantity': applied});
-      entries.add(
-        StockEntry(product: line.product, quantity: state.total.toDouble()),
-      );
-    }
-    for (final state in states.values) {
-      state.write(batch, command.ownerId);
-    }
-    batch.set(effectRef, {
-      'id': command.operationId.value,
-      'ownerId': command.ownerId.value,
-      'operationId': command.operationId.value,
-      'kind': command.type,
-      'appliedAt': FieldValue.serverTimestamp(),
-      'quantity': lines.fold<num>(
-        0,
-        (total, line) => total + (line['quantity'] as num),
-      ),
-      'lines': lines,
     });
-    await batch.commit();
-    return StockOutcome(
-      operationId: command.operationId,
-      ownerId: command.ownerId,
-      entries: entries,
-      duplicate: false,
-    );
   }
 
   Future<RevertOutcome> _revert(
@@ -118,70 +138,61 @@ class FirestoreInventoryApi implements InventoryApi {
     OperationId operationId,
   ) async {
     final effectRef = _effectRef(ownerId, operationId);
-    final effect = await effectRef.get();
-    final data = effect.data();
-    if (!effect.exists || data == null || data['revertedAt'] != null) {
+    return _firestore.runTransaction((tx) async {
+      final effect = await tx.get(effectRef);
+      final data = effect.data();
+      if (!effect.exists || data == null || data['revertedAt'] != null) {
+        return RevertOutcome(
+          operationId: operationId,
+          ownerId: ownerId,
+          reverted: false,
+        );
+      }
+
+      final kind = data['kind'];
+      if (kind != 'add' && kind != 'consume' && kind != 'discard') {
+        throw FormatException(
+          'Invalid stock effect kind "$kind" for ${operationId.value}',
+        );
+      }
+      final parsedLines = _parseLedgerLines(data['lines'], operationId);
+
+      // Read every affected product before applying any transaction writes.
+      final states = <String, _ProductStock>{};
+      for (final (productId, _) in parsedLines) {
+        if (!states.containsKey(productId)) {
+          states[productId] = await _readStock(tx, productId, null);
+        }
+      }
+
+      final isAdd = kind == 'add';
+      var shortfall = 0;
+      for (final (productId, quantity) in parsedLines) {
+        final state = states[productId]!;
+        if (isAdd) {
+          shortfall += quantity - state.remove(quantity);
+        } else if (state.exists) {
+          state.add(quantity);
+        } else {
+          // A take cannot be put back once its product is gone; the units are
+          // unrestorable, which is what the shortfall reports.
+          shortfall += quantity;
+        }
+      }
+      for (final state in states.values) {
+        state.write(tx, ownerId);
+      }
+      tx.update(effectRef, {
+        'revertedAt': FieldValue.serverTimestamp(),
+        'revertShortfall': shortfall,
+      });
       return RevertOutcome(
         operationId: operationId,
         ownerId: ownerId,
-        reverted: false,
+        reverted: true,
+        shortfall: shortfall,
       );
-    }
-
-    final isAdd = data['kind'] == 'add';
-    final batch = _firestore.batch();
-    final states = <String, _ProductStock>{};
-    var shortfall = 0;
-    for (final raw in (data['lines'] as List? ?? const []).whereType<Map>()) {
-      final productId = raw['productId'];
-      if (productId is! String) continue;
-      final quantity = (raw['quantity'] as num? ?? 0);
-      final state = states[productId] ?? await _readStock(productId, null);
-      states[productId] = state;
-      if (isAdd) {
-        shortfall += (quantity - state.remove(quantity)).round();
-      } else if (state.exists) {
-        state.add(quantity);
-      } else {
-        // A take cannot be put back once its product is gone; the units are
-        // unrestorable, which is what the shortfall reports.
-        shortfall += quantity.round();
-      }
-    }
-    for (final state in states.values) {
-      state.write(batch, ownerId);
-    }
-    batch.update(effectRef, {
-      'revertedAt': FieldValue.serverTimestamp(),
-      'revertShortfall': shortfall,
     });
-    await batch.commit();
-    return RevertOutcome(
-      operationId: operationId,
-      ownerId: ownerId,
-      reverted: true,
-      shortfall: shortfall,
-    );
-  }
-
-  /// The stock of every command line's product as it is right now.
-  Future<List<StockEntry>> _currentEntries(StockCommand command) async {
-    final quantities = <String, num>{};
-    final entries = <StockEntry>[];
-    for (final line in command.lines) {
-      final productId = line.product.productId.value;
-      if (!quantities.containsKey(productId)) {
-        final state = await _readStock(productId, line.product);
-        quantities[productId] = state.total;
-      }
-      entries.add(
-        StockEntry(
-          product: line.product,
-          quantity: quantities[productId]!.toDouble(),
-        ),
-      );
-    }
-    return entries;
   }
 
   DocumentReference<Map<String, dynamic>> _effectRef(
@@ -194,24 +205,79 @@ class FirestoreInventoryApi implements InventoryApi {
       .doc(operationId.value);
 
   Future<_ProductStock> _readStock(
+    Transaction tx,
     String productId,
     ProductSnapshot? snapshot,
   ) async {
     final ref = _firestore.collection('products').doc(productId);
     DocumentSnapshot<Map<String, dynamic>>? doc;
     try {
-      doc = await ref.get();
+      doc = await tx.get(ref);
     } on FirebaseException catch (error) {
       // The products rule reads the document to check its owner, so an
       // absent document is denied instead of reported missing, the same
-      // trade the legacy repositories make.
+      // trade ProductRepository._isOwnedProduct makes.
       if (error.code != 'permission-denied') rethrow;
     }
     return _ProductStock.of(snapshot, ref, doc);
   }
 }
 
-/// The stock of one legacy `products` document, held while a batch is built.
+/// Validates and parses the `lines` list of a persisted stock effect document.
+///
+/// Firestore security rules cannot iterate list elements, so defensive
+/// validation lives here before any revert write happens.
+List<(String, int)> _parseLedgerLines(
+  Object? rawLines,
+  OperationId operationId,
+) {
+  if (rawLines is! List) {
+    throw FormatException(
+      'Invalid stock effect lines for ${operationId.value}: expected a list',
+    );
+  }
+  final parsed = <(String, int)>[];
+  for (var i = 0; i < rawLines.length; i++) {
+    final entry = rawLines[i];
+    if (entry is! Map) {
+      throw FormatException(
+        'Invalid stock effect line $i for ${operationId.value}: expected a map',
+      );
+    }
+    final productId = entry['productId'];
+    final quantity = entry['quantity'];
+    if (productId is! String || productId.isEmpty) {
+      throw FormatException(
+        'Invalid stock effect line $i productId for ${operationId.value}',
+      );
+    }
+    if (quantity is! num ||
+        !quantity.isFinite ||
+        quantity < 0 ||
+        quantity != quantity.truncateToDouble()) {
+      throw FormatException(
+        'Invalid stock effect line $i quantity for ${operationId.value}',
+      );
+    }
+    parsed.add((productId, quantity.toInt()));
+  }
+  return parsed;
+}
+
+int _requireWholePositive(double quantity) {
+  if (!quantity.isFinite ||
+      quantity <= 0 ||
+      quantity != quantity.truncateToDouble()) {
+    throw ArgumentError.value(
+      quantity,
+      'quantity',
+      'Legacy products stock requires a positive whole-unit quantity',
+    );
+  }
+  return quantity.toInt();
+}
+
+/// The stock of one legacy `products` document, held while a transaction runs.
 ///
 /// The total counts the undated pool and every expiry entry's quantity. A
 /// removal takes the undated pool first and then the latest-expiring
@@ -243,28 +309,28 @@ class _ProductStock {
   /// Whether the product document exists in Firestore.
   final bool exists;
 
-  num _undated = 0;
+  int _undated = 0;
   List<Map<String, dynamic>> _entries = const [];
   bool _changed = false;
 
   /// The quantity in stock now.
-  num get total =>
+  int get total =>
       _undated +
-      _entries.fold<num>(
+      _entries.fold<int>(
         0,
         (total, entry) => total + _asQuantity(entry['quantity']),
       );
 
   /// Puts [quantity] into the undated pool and returns how much was added.
-  num add(num quantity) {
+  int add(int quantity) {
     if (quantity <= 0) return 0;
-    _undated = _undated + quantity;
+    _undated += quantity;
     _changed = true;
     return quantity;
   }
 
   /// Takes up to [quantity] out of stock and returns how much was taken.
-  num remove(num quantity) {
+  int remove(int quantity) {
     if (quantity <= 0 || total <= 0) return 0;
     final undated = math.min(quantity, _undated);
     var remaining = quantity - undated;
@@ -281,7 +347,7 @@ class _ProductStock {
       entry['quantity'] = available - taken;
       remaining -= taken;
     }
-    _undated = _undated - undated;
+    _undated -= undated;
     _entries = [
       for (final entry in _entries)
         if (_asQuantity(entry['quantity']) > 0) entry,
@@ -290,20 +356,20 @@ class _ProductStock {
     return quantity - remaining;
   }
 
-  /// Adds this state's pending write to [batch], when there is one.
-  void write(WriteBatch batch, OwnerId ownerId) {
+  /// Adds this state's pending write to [tx], when there is one.
+  void write(Transaction tx, OwnerId ownerId) {
     if (!_changed) return;
-    final now = DateTime.now();
+    final now = DateTime.now().toUtc().toIso8601String();
     if (!exists) {
       final product = snapshot!;
-      batch.set(_ref, {
+      tx.set(_ref, {
         'id': product.productId.value,
         'name': product.name,
         'description': '',
         'userId': ownerId.value,
         'expiries': _entries,
         'nonExpiringQuantity': _undated,
-        'shelfLifeHistory': <String, dynamic>{},
+        'shelfLifeHistory': <String, int>{},
         'category': product.category ?? '',
         'imageUrl': '',
         'barcode': product.barcode ?? '',
@@ -315,7 +381,7 @@ class _ProductStock {
       });
       return;
     }
-    batch.update(_ref, {
+    tx.update(_ref, {
       'nonExpiringQuantity': _undated,
       'expiries': _entries,
       'updatedAt': now,
@@ -323,7 +389,8 @@ class _ProductStock {
   }
 }
 
-num _asQuantity(Object? value) => value is num ? value : 0;
+int _asQuantity(Object? value) =>
+    value is num && value.isFinite ? value.truncate() : 0;
 
 /// Epoch milliseconds of a stored expiry date, whatever its stored type.
 num _millis(Object? value) => switch (value) {

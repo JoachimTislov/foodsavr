@@ -45,13 +45,31 @@ void main() {
       expect(isGenerated('lib/models/product_model.dart'), false);
     });
 
-    test('close a closure but never extend it', () {
+    test('close a closure but never extend it by default', () {
       // The generated DI config imports every registered class; following
       // it would couple each of them to every DI-booting test.
       final closure = transitiveDeps('lib/injection.dart');
       expect(closure, contains('lib/injection.config.dart'));
       expect(closure, isNot(contains('lib/services/product_service.dart')));
     });
+
+    test(
+      'real-DI composition tests opt in to following injection.config.dart',
+      () {
+        const compositionTest =
+            'test/features/third_party_integration/source_adapter_di_test.dart';
+        expect(diCompositionTests, contains(compositionTest));
+        if (File('lib/injection.config.dart').existsSync()) {
+          final closure = transitiveDeps(compositionTest, followDiConfig: true);
+          expect(
+            closure,
+            contains(
+              'lib/features/third_party_integration/adapters/coop_adapter.dart',
+            ),
+          );
+        }
+      },
+    );
   });
 
   group('fixture selection', () {
