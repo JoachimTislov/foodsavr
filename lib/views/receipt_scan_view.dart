@@ -11,7 +11,7 @@ import 'package:receipt_recognition/receipt_recognition.dart';
 
 import '../constants/material3_config.dart';
 import '../controllers/pending_items_controller.dart';
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
 import '../service_locator.dart';
@@ -22,7 +22,7 @@ import '../services/feature_module_registry.dart';
 import '../services/receipt_ocr/receipt_photo_reader.dart';
 import '../utils/collection_types.dart';
 import '../widgets/common/feature_module_resolver_scope.dart';
-import '../widgets/dashboard/dashboard_entry_points.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../widgets/product/camera_blocked_view.dart';
 import '../widgets/receipt/receipt_photo_scan.dart';
 import '../widgets/receipt/grocery_import_notice.dart';
@@ -167,9 +167,8 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
           .getCollectionsForUser(widget.userId, type: CollectionType.inventory);
       final target =
           widget.collectionId ??
-          await getIt<PreferencesController>().resolveDefaultInventoryId(
-            userId: widget.userId,
-          );
+          await getIt<CollectionPreferencesController>()
+              .resolveDefaultInventoryId(userId: widget.userId);
       if (!mounted) return;
       setState(() {
         _inventories = inventories;

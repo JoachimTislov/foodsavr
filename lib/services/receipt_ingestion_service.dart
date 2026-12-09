@@ -2,7 +2,7 @@ import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
 
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../interfaces/i_receipt_repository.dart';
 import '../models/product_model.dart';
 import '../models/receipt_record.dart';
@@ -23,7 +23,7 @@ import 'receipt_barcode_mapping.dart';
 class ReceiptIngestionService {
   final ProductService _productService;
   final CollectionService _collectionService;
-  final PreferencesController _preferences;
+  final CollectionPreferencesController _preferences;
   final IReceiptRepository _receipts;
   final Logger _logger;
   final IngestionPipeline _pipeline;

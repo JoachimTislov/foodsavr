@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:watch_it/watch_it.dart';
 
-import '../../controllers/preferences_controller.dart';
+import '../../controllers/collection_preferences_controller.dart';
 import '../../models/product_model.dart';
 import 'product_icon.dart';
 import 'product_status_style.dart';
@@ -25,7 +25,7 @@ class ProductSelectItem extends WatchingWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final expiringSoonDays = watchPropertyValue(
-      (PreferencesController c) => c.expiringSoonDays,
+      (CollectionPreferencesController c) => c.expiringSoonDays,
     );
     final status = product.statusWithin(expiringSoonDays);
     final statusColor = status.getColor(colorScheme);

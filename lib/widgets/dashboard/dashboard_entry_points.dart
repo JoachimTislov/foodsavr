@@ -5,6 +5,7 @@ import 'package:logger/logger.dart';
 
 import '../../constants/material3_config.dart';
 import '../../features/third_party_integration/oauth_controller.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
 import '../../models/dashboard_insights.dart';
 import '../../services/camera_capability.dart';
 import '../../utils/collection_types.dart';
@@ -17,29 +18,6 @@ import 'dashboard_export_dialog.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../services/data_export_service.dart';
 import '../../services/feature_module_registry.dart';
-
-/// Hands the [FeatureModuleRegistry] to the entry points below it. Without a
-/// scope every module counts as enabled.
-class FeatureModuleScope extends InheritedWidget {
-  final FeatureModuleRegistry modules;
-
-  const FeatureModuleScope({
-    super.key,
-    required this.modules,
-    required super.child,
-  });
-
-  static bool isEnabled(BuildContext context, String moduleId) =>
-      context
-          .dependOnInheritedWidgetOfExactType<FeatureModuleScope>()
-          ?.modules
-          .isEnabled(moduleId) ??
-      true;
-
-  @override
-  bool updateShouldNotify(FeatureModuleScope oldWidget) =>
-      modules != oldWidget.modules;
-}
 
 /// The dashboard quick actions: every way to add, import and export data.
 /// Actions listed in [hidden] are offered elsewhere on the dashboard and

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
@@ -55,6 +56,12 @@ void main() {
       PreferencesController(
         getIt<IAuthService>(),
         InMemoryPreferencesRepository(),
+        Logger(level: Level.off),
+      ),
+    );
+    getIt.registerSingleton<CollectionPreferencesController>(
+      CollectionPreferencesController(
+        getIt<PreferencesController>(),
         getIt<CollectionService>(),
         Logger(level: Level.off),
       ),
@@ -64,7 +71,7 @@ void main() {
         getIt<IAuthService>(),
         getIt<ProductService>(),
         getIt<CollectionService>(),
-        getIt<PreferencesController>(),
+        getIt<CollectionPreferencesController>(),
         FakeReceiptRepository(),
         FakeWasteInsightGenerator(),
         Logger(level: Level.off),

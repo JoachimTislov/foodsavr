@@ -1,17 +1,17 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../utils/product_add_helper.dart';
+import '../../utils/expiry_capture.dart';
 
 /// A calendar picker with a separate camera action on OCR-capable devices.
 class ExpiryDateInput extends StatefulWidget {
-  final ProductAddHelper productAdd;
+  final ExpiryCapture expiryCapture;
   final DateTime? date;
   final ValueChanged<DateTime> onChanged;
 
   const ExpiryDateInput({
     super.key,
-    required this.productAdd,
+    required this.expiryCapture,
     required this.date,
     required this.onChanged,
   });
@@ -21,12 +21,12 @@ class ExpiryDateInput extends StatefulWidget {
 }
 
 class _ExpiryDateInputState extends State<ExpiryDateInput> {
-  late final _canScan = widget.productAdd.canScanExpiry();
+  late final _canScan = widget.expiryCapture.canScanExpiry();
 
   Future<void> _capture({required bool scan}) async {
     final value = scan
-        ? await widget.productAdd.scanExpiry(context)
-        : await widget.productAdd.pickExpiry(context, widget.date);
+        ? await widget.expiryCapture.scanExpiry(context)
+        : await widget.expiryCapture.pickExpiry(context, widget.date);
     if (mounted && value != null) widget.onChanged(value);
   }
 

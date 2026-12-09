@@ -6,7 +6,7 @@ import 'package:foodsavr/features/third_party_integration/interfaces/source_adap
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
-import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/receipt_record.dart';
@@ -27,7 +27,8 @@ class _MockProductService extends Mock implements ProductService {}
 
 class _MockCollectionService extends Mock implements CollectionService {}
 
-class _MockPreferences extends Mock implements PreferencesController {}
+class _MockPreferences extends Mock
+    implements CollectionPreferencesController {}
 
 class _MockAuthService extends Mock implements IAuthService {}
 

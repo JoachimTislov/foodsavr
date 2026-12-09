@@ -13,7 +13,7 @@ import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';

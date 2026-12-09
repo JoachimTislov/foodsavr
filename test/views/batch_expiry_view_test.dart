@@ -5,15 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
-import 'package:foodsavr/utils/product_add_helper.dart';
+import 'package:foodsavr/utils/expiry_capture.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../support/add_product_harness.dart';
 import '../support/localized_app.dart';
 
-class _ExpiryCapture extends Mock implements ProductAddHelper {
+class _ExpiryCapture extends Mock implements ExpiryCapture {
   _ExpiryCapture({required this.available});
 
   final bool available;
@@ -47,8 +47,10 @@ void main() {
       tester,
     ) async {
       final capture = _ExpiryCapture(available: cameraAvailable);
-      await getIt.unregister<ProductAddHelper>();
-      getIt.registerSingleton<ProductAddHelper>(capture);
+      if (getIt.isRegistered<ExpiryCapture>()) {
+        await getIt.unregister<ExpiryCapture>();
+      }
+      getIt.registerSingleton<ExpiryCapture>(capture);
       harness.useTallWindow(tester);
       await pumpLocalized(tester, const BatchExpiryView());
       await tester.enterText(find.byType(TextField), 'mil');

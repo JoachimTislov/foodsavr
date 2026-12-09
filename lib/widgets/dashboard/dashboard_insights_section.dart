@@ -10,7 +10,7 @@ import '../../services/feature_module_registry.dart';
 import '../../utils/dashboard_actions.dart';
 import '../common/refresh_on_return.dart';
 import '../insights/waste_insight_card.dart';
-import 'dashboard_entry_points.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
 import 'insight_tile.dart';
 
 /// Compact statistics about the user's products, expiries, shopping lists and

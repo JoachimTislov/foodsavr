@@ -7,7 +7,7 @@ import 'package:foodsavr/models/user_preferences_model.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -152,7 +152,9 @@ void main() {
     var notified = 0;
     resolver.addListener(() => notified++);
 
-    await preferences.setExpiringSoonDays(5);
+    await preferences.update(
+      (current) => current.copyWith(expiringSoonDays: 5),
+    );
 
     expect(notified, 0);
   });

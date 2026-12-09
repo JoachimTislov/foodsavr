@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/utils/product_add_helper.dart';
+import 'package:foodsavr/utils/expiry_capture.dart';
 import 'package:foodsavr/widgets/expiry/add_expiry_sheet.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../support/localized_app.dart';
 
-class _Capture extends Mock implements ProductAddHelper {
+class _Capture extends Mock implements ExpiryCapture {
   _Capture(this.available);
   final bool available;
 
@@ -24,7 +24,7 @@ void main() {
     testWidgets('expiry camera available = $available', (tester) async {
       await pumpLocalized(
         tester,
-        Scaffold(body: AddExpirySheet(productAdd: _Capture(available))),
+        Scaffold(body: AddExpirySheet(expiryCapture: _Capture(available))),
       );
       await tester.pumpAndSettle();
       final scan = find.text('Scan Expiry');

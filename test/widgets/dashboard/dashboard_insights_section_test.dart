@@ -10,7 +10,7 @@ import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 import 'package:foodsavr/widgets/dashboard/insight_tile.dart';
 import 'package:go_router/go_router.dart';

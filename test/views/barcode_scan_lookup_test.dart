@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/open_food_facts_client.dart';
-import 'package:foodsavr/utils/product_add_helper.dart';
+import 'package:foodsavr/utils/barcode_scan_action.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:go_router/go_router.dart';
 

@@ -12,7 +12,7 @@ import '../services/camera_permission_service.dart';
 import '../services/expiry_scanner_service.dart';
 import '../utils/expiry_date_picker.dart';
 import '../widgets/product/camera_blocked_view.dart';
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../controllers/pwa_install_controller.dart';
 
 /// Camera view that OCR-scans a printed expiry date and pops with the
@@ -174,7 +174,8 @@ class _ExpiryScanViewState extends State<ExpiryScanView>
     _picking = true;
     final date = await pickExpiryDate(
       context,
-      expiringSoonDays: getIt<PreferencesController>().expiringSoonDays,
+      expiringSoonDays:
+          getIt<CollectionPreferencesController>().expiringSoonDays,
     );
     _picking = false;
     if (date != null && mounted) _finish(date);

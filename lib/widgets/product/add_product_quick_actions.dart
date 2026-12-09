@@ -10,7 +10,7 @@ import '../../views/add_product_to_collection_view.dart';
 import '../collection/quick_import_shopping_dialog.dart';
 import '../common/quick_actions.dart';
 import '../common/refresh_on_return.dart';
-import '../dashboard/dashboard_entry_points.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
 
 /// Gives an add button every way to register products on long-press, while
 /// [child] keeps its default tap. Camera options show only where they work.

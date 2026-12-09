@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
@@ -46,14 +47,22 @@ void main() {
   late _MockCollectionService collections;
   late InMemoryPreferencesRepository repository;
   late StreamController<User?> authChanges;
-  late PreferencesController controller;
+  late PreferencesController preferences;
+  late CollectionPreferencesController controller;
 
-  PreferencesController create() => PreferencesController(
-    auth,
-    repository,
-    collections,
-    Logger(level: Level.off),
-  );
+  PreferencesController createPlatform() =>
+      PreferencesController(auth, repository, Logger(level: Level.off));
+
+  /// The domain controller over a fresh platform controller, which it keeps
+  /// in [preferences] for the platform-level assertions.
+  CollectionPreferencesController create() {
+    preferences = createPlatform();
+    return CollectionPreferencesController(
+      preferences,
+      collections,
+      Logger(level: Level.off),
+    );
+  }
 
   setUp(() {
     auth = _MockAuthService();
@@ -66,12 +75,55 @@ void main() {
 
   tearDown(() async {
     controller.dispose();
+    preferences.dispose();
     await authChanges.close();
   });
 
   Future<void> settle() => Future<void>.delayed(Duration.zero);
 
   group('PreferencesController', () {
+    test('hidden modules are added, removed and saved', () async {
+      controller = create();
+      await settle();
+      expect(preferences.hiddenModules, isEmpty);
+
+      await preferences.setModuleHidden('barcodeScan', true);
+      await preferences.setModuleHidden('receiptScan', true);
+
+      expect(preferences.hiddenModules, {'barcodeScan', 'receiptScan'});
+      expect(repository.remote['user-1']!.hiddenModules, {
+        'barcodeScan',
+        'receiptScan',
+      });
+
+      await preferences.setModuleHidden('barcodeScan', false);
+
+      expect(preferences.hiddenModules, {'receiptScan'});
+    });
+
+    test(
+      'hiding a module while the first load is pending keeps earlier hidden modules',
+      () async {
+        repository.remote['user-1'] = const UserPreferences(
+          hiddenModules: {'receiptScan'},
+        );
+        repository.loadGate = Completer<void>();
+        controller = create();
+
+        final edit = preferences.setModuleHidden('barcodeScan', true);
+        repository.loadGate!.complete();
+        await edit;
+
+        expect(preferences.hiddenModules, {'receiptScan', 'barcodeScan'});
+        expect(repository.remote['user-1']!.hiddenModules, {
+          'receiptScan',
+          'barcodeScan',
+        });
+      },
+    );
+  });
+
+  group('CollectionPreferencesController', () {
     void stubInventories(List<Collection> inventories) => when(
       () => collections.getCollectionsForUser(
         'user-1',
@@ -158,46 +210,6 @@ void main() {
       expect(controller.moveBoughtImmediately, isTrue);
       expect(repository.remote['user-1']!.moveBoughtImmediately, isTrue);
     });
-
-    test('hidden modules are added, removed and saved', () async {
-      controller = create();
-      await settle();
-      expect(controller.hiddenModules, isEmpty);
-
-      await controller.setModuleHidden('barcodeScan', true);
-      await controller.setModuleHidden('receiptScan', true);
-
-      expect(controller.hiddenModules, {'barcodeScan', 'receiptScan'});
-      expect(repository.remote['user-1']!.hiddenModules, {
-        'barcodeScan',
-        'receiptScan',
-      });
-
-      await controller.setModuleHidden('barcodeScan', false);
-
-      expect(controller.hiddenModules, {'receiptScan'});
-    });
-
-    test(
-      'hiding a module while the first load is pending keeps earlier hidden modules',
-      () async {
-        repository.remote['user-1'] = const UserPreferences(
-          hiddenModules: {'receiptScan'},
-        );
-        repository.loadGate = Completer<void>();
-        controller = create();
-
-        final edit = controller.setModuleHidden('barcodeScan', true);
-        repository.loadGate!.complete();
-        await edit;
-
-        expect(controller.hiddenModules, {'receiptScan', 'barcodeScan'});
-        expect(repository.remote['user-1']!.hiddenModules, {
-          'receiptScan',
-          'barcodeScan',
-        });
-      },
-    );
 
     test('setExpiringSoonDays updates, notifies, and saves', () async {
       controller = create();

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/service_locator.dart';
@@ -22,7 +22,8 @@ class _Products extends Mock implements ProductService {}
 
 class _Collections extends Mock implements CollectionService {}
 
-class _Preferences extends ChangeNotifier implements PreferencesController {
+class _Preferences extends ChangeNotifier
+    implements CollectionPreferencesController {
   @override
   int get expiringSoonDays => 5;
 
@@ -63,7 +64,7 @@ void main() {
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<CollectionService>(collections)
       ..registerSingleton<ProductService>(_Products())
-      ..registerSingleton<PreferencesController>(_Preferences());
+      ..registerSingleton<CollectionPreferencesController>(_Preferences());
     registerAppFlows();
   });
 

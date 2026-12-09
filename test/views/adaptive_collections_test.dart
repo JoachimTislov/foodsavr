@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -25,7 +25,8 @@ class _Products extends Mock implements ProductService {}
 
 class _Collections extends Mock implements CollectionService {}
 
-class _Preferences extends ChangeNotifier implements PreferencesController {
+class _Preferences extends ChangeNotifier
+    implements CollectionPreferencesController {
   @override
   int get expiringSoonDays => 5;
 
@@ -87,7 +88,7 @@ void main() {
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<CollectionService>(collections)
       ..registerSingleton<ProductService>(_Products())
-      ..registerSingleton<PreferencesController>(_Preferences());
+      ..registerSingleton<CollectionPreferencesController>(_Preferences());
     registerAppFlows();
   });
 
@@ -211,7 +212,10 @@ void main() {
     expect(find.byType(CollectionDetailView), findsNothing);
     expect(find.byType(CollectionListView), findsOneWidget);
     expect(find.byType(CollectionKickstartCard), findsOneWidget);
-    expect((getIt<PreferencesController>() as _Preferences).forgotten, ['c1']);
+    expect(
+      (getIt<CollectionPreferencesController>() as _Preferences).forgotten,
+      ['c1'],
+    );
   });
 
   testWidgets('a collection of only dangling IDs offers the empty choices', (

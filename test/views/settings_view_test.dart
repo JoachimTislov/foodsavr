@@ -15,6 +15,7 @@ import 'package:foodsavr/routes/routes.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
 import 'package:go_router/go_router.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/controllers/pwa_install_controller.dart';
 import 'package:foodsavr/models/collection_model.dart';
@@ -129,6 +130,7 @@ void main() async {
     late _MockCollectionService mockCollectionService;
     late InMemoryPreferencesRepository preferencesRepository;
     late PreferencesController preferencesController;
+    late CollectionPreferencesController collectionPreferencesController;
 
     setUp(() async {
       PackageInfo.setMockInitialValues(
@@ -191,10 +193,17 @@ void main() async {
       preferencesController = PreferencesController(
         mockAuthService,
         preferencesRepository,
-        mockCollectionService,
         getIt<Logger>(),
       );
       getIt.registerSingleton<PreferencesController>(preferencesController);
+      collectionPreferencesController = CollectionPreferencesController(
+        preferencesController,
+        mockCollectionService,
+        getIt<Logger>(),
+      );
+      getIt.registerSingleton<CollectionPreferencesController>(
+        collectionPreferencesController,
+      );
       getIt.registerSingleton<FeatureModuleResolver>(
         bundledResolver(preferencesController),
       );
@@ -684,7 +693,7 @@ void main() async {
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
-        expect(preferencesController.expiringSoonDays, 5);
+        expect(collectionPreferencesController.expiringSoonDays, 5);
         expect(find.text('5 days'), findsOneWidget);
         expect(preferencesRepository.saved.last.$2.expiringSoonDays, 5);
       });
@@ -709,7 +718,7 @@ void main() async {
         await tester.tap(find.text('Pantry'));
         await tester.pumpAndSettle();
 
-        expect(preferencesController.defaultInventoryId, 'inv-2');
+        expect(collectionPreferencesController.defaultInventoryId, 'inv-2');
         expect(find.text('Pantry'), findsOneWidget);
 
         await tester.tap(find.text('Default inventory'));
@@ -717,7 +726,7 @@ void main() async {
         await tester.tap(find.text('First inventory'));
         await tester.pumpAndSettle();
 
-        expect(preferencesController.defaultInventoryId, isNull);
+        expect(collectionPreferencesController.defaultInventoryId, isNull);
         expect(find.text('First inventory'), findsOneWidget);
       });
     });

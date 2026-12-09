@@ -2,20 +2,20 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../controllers/batch_expiry_controller.dart';
-import '../../utils/product_add_helper.dart';
+import '../../utils/expiry_capture.dart';
 import 'expiry_date_input.dart';
 
 /// Second step of a batch session: the chosen product, its expiry date and
 /// quantity, and the save action.
 class BatchExpiryStep extends StatelessWidget {
   final BatchExpiryController controller;
-  final ProductAddHelper productAdd;
+  final ExpiryCapture expiryCapture;
   final VoidCallback onSave;
 
   const BatchExpiryStep({
     super.key,
     required this.controller,
-    required this.productAdd,
+    required this.expiryCapture,
     required this.onSave,
   });
 
@@ -62,7 +62,7 @@ class BatchExpiryStep extends StatelessWidget {
           ),
         const SizedBox(height: 16),
         ExpiryDateInput(
-          productAdd: productAdd,
+          expiryCapture: expiryCapture,
           date: date,
           onChanged: controller.setDate,
         ),

@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import '../controllers/expiry_review_queue.dart';
 import '../models/product_model.dart';
 import '../services/product_service.dart';
-import '../utils/product_add_helper.dart';
+import '../utils/expiry_capture.dart';
 import '../widgets/expiry/expiry_date_input.dart';
 
 class ExpiryReviewView extends StatefulWidget {
   final List<Product> products;
   final ProductService service;
-  final ProductAddHelper capture;
+  final ExpiryCapture capture;
   const ExpiryReviewView({
     super.key,
     required this.products,
@@ -97,7 +97,7 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
             AbsorbPointer(
               absorbing: _saving,
               child: ExpiryDateInput(
-                productAdd: widget.capture,
+                expiryCapture: widget.capture,
                 date: batch.entry.expirationDate,
                 onChanged: (v) => _confirm(batch, v),
               ),

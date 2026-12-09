@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -15,7 +15,7 @@ import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/product_form_view.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -31,7 +31,7 @@ class _MockCollectionService extends Mock implements CollectionService {}
 class _MockShelfLifeService extends Mock implements ShelfLifeService {}
 
 class _MockPreferencesController extends Mock
-    implements PreferencesController {}
+    implements CollectionPreferencesController {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -82,7 +82,7 @@ void main() {
       () => preferences.resolveDefaultInventoryId(),
     ).thenAnswer((_) async => null);
     when(() => preferences.expiringSoonDays).thenReturn(6);
-    getIt.registerSingleton<PreferencesController>(preferences);
+    getIt.registerSingleton<CollectionPreferencesController>(preferences);
     registerAppFlows();
   });
 

@@ -6,7 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:watch_it/watch_it.dart';
 
 import '../constants/preferences_config.dart';
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../controllers/pwa_install_controller.dart';
 import '../features/third_party_integration/widgets/connections_list.dart';
 import '../interfaces/i_auth_service.dart';
@@ -166,7 +166,7 @@ class _BehaviorSectionState extends State<_BehaviorSection> {
     final textTheme = Theme.of(context).textTheme;
     // Rebuilds the translated labels when the language changes.
     context.locale;
-    final preferences = watchIt<PreferencesController>();
+    final preferences = watchIt<CollectionPreferencesController>();
     final defaultInventory = _inventories
         .where((c) => c.id == preferences.defaultInventoryId)
         .firstOrNull;
@@ -216,7 +216,7 @@ class _BehaviorSectionState extends State<_BehaviorSection> {
 
   Future<void> _showExpiringSoonDialog(
     BuildContext context,
-    PreferencesController preferences,
+    CollectionPreferencesController preferences,
   ) {
     var days = preferences.expiringSoonDays;
     return showDialog<void>(
@@ -268,7 +268,7 @@ class _BehaviorSectionState extends State<_BehaviorSection> {
 
   void _showInventorySelector(
     BuildContext context,
-    PreferencesController preferences,
+    CollectionPreferencesController preferences,
   ) {
     showModalBottomSheet<void>(
       context: context,

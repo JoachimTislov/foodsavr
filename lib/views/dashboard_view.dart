@@ -24,6 +24,7 @@ import '../widgets/dashboard/expired_items_section.dart';
 import '../widgets/dashboard/expiring_soon_section.dart';
 import '../utils/dashboard_actions.dart';
 import '../utils/collection_create_flow.dart';
+import '../utils/expiry_capture.dart';
 import '../utils/product_add_helper.dart';
 import '../utils/startup_loader.dart';
 import '../utils/user_error.dart';
@@ -185,7 +186,7 @@ class DashboardView extends WatchingWidget {
                           builder: (_) => ExpiryReviewView(
                             products: controller.estimatedProducts,
                             service: getIt<ProductService>(),
-                            capture: getIt<ProductAddHelper>(),
+                            capture: getIt<ExpiryCapture>(),
                           ),
                         ),
                       );

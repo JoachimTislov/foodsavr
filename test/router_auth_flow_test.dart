@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/controllers/user_controller.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
@@ -294,8 +295,14 @@ void main() {
         () => PreferencesController(
           authService,
           InMemoryPreferencesRepository(),
-          getIt<CollectionService>(),
           logger,
+        ),
+      );
+      getIt.registerLazySingleton<CollectionPreferencesController>(
+        () => CollectionPreferencesController(
+          getIt<PreferencesController>(),
+          getIt<CollectionService>(),
+          Logger(level: Level.off),
         ),
       );
       getIt.registerLazySingleton<DashboardController>(
@@ -303,7 +310,7 @@ void main() {
           authService,
           getIt<ProductService>(),
           getIt<CollectionService>(),
-          getIt<PreferencesController>(),
+          getIt<CollectionPreferencesController>(),
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),

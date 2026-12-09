@@ -1,23 +1,23 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../utils/product_add_helper.dart';
+import '../../utils/expiry_capture.dart';
 import 'expiry_date_input.dart';
 
 /// Bottom sheet that captures an expiry date and quantity in one step.
 class AddExpirySheet extends StatefulWidget {
-  final ProductAddHelper productAdd;
+  final ExpiryCapture expiryCapture;
 
-  const AddExpirySheet({super.key, required this.productAdd});
+  const AddExpirySheet({super.key, required this.expiryCapture});
 
   /// Returns the chosen date and quantity, or null when dismissed.
   static Future<({DateTime date, int quantity})?> show(
     BuildContext context, {
-    required ProductAddHelper productAdd,
+    required ExpiryCapture expiryCapture,
   }) => showModalBottomSheet<({DateTime date, int quantity})>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => AddExpirySheet(productAdd: productAdd),
+    builder: (_) => AddExpirySheet(expiryCapture: expiryCapture),
   );
 
   @override
@@ -49,7 +49,7 @@ class _AddExpirySheetState extends State<AddExpirySheet> {
             ),
             const SizedBox(height: 16),
             ExpiryDateInput(
-              productAdd: widget.productAdd,
+              expiryCapture: widget.expiryCapture,
               date: date,
               onChanged: (value) => setState(() => _date = value),
             ),

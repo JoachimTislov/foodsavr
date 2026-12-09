@@ -6,7 +6,7 @@ import 'package:watch_it/watch_it.dart';
 import 'product_form_view.dart';
 import '../constants/adaptive_layout.dart';
 import '../constants/product_categories.dart';
-import '../controllers/preferences_controller.dart';
+import '../controllers/collection_preferences_controller.dart';
 import '../models/product_model.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/expiry/add_expiry_sheet.dart';
@@ -19,7 +19,7 @@ import '../services/product_service.dart';
 import '../interfaces/i_auth_service.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/app_breadcrumbs.dart';
-import '../utils/product_add_helper.dart';
+import '../utils/expiry_capture.dart';
 
 class ProductDetailView extends WatchingStatefulWidget {
   final Product product;
@@ -115,7 +115,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   Future<void> _addExpiry() async {
     final input = await AddExpirySheet.show(
       context,
-      productAdd: getIt<ProductAddHelper>(),
+      expiryCapture: getIt<ExpiryCapture>(),
     );
     if (input == null || !mounted) return;
     try {
@@ -151,7 +151,9 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     final outOfStock = product.quantity == 0;
     // Get status from product model
     final status = product.statusWithin(
-      watchPropertyValue((PreferencesController c) => c.expiringSoonDays),
+      watchPropertyValue(
+        (CollectionPreferencesController c) => c.expiringSoonDays,
+      ),
     );
     final statusColor = status.getColor(colorScheme);
     final statusMessage = outOfStock

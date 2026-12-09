@@ -2,7 +2,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:foodsavr/services/receipt_barcode_mapping.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/receipt_record.dart';
@@ -20,7 +20,8 @@ class _MockProductService extends Mock implements ProductService {}
 
 class _MockCollectionService extends Mock implements CollectionService {}
 
-class _MockPreferences extends Mock implements PreferencesController {}
+class _MockPreferences extends Mock
+    implements CollectionPreferencesController {}
 
 class _FakeProduct extends Fake implements Product {}
 

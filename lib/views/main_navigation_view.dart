@@ -7,7 +7,7 @@ import '../routes/page_trail.dart';
 import '../services/feature_module_registry.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/app_navigation_rail.dart';
-import '../widgets/dashboard/dashboard_entry_points.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 
 /// App shell: a bottom navigation bar on compact windows, and on wider ones a
 /// navigation rail (labels beside the icons from

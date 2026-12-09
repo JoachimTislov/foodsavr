@@ -15,7 +15,7 @@ import '../services/collection_service.dart';
 import '../services/insights/insight_generator.dart';
 import '../services/product_service.dart';
 import '../utils/collection_types.dart';
-import 'preferences_controller.dart';
+import 'collection_preferences_controller.dart';
 
 /// Holds the dashboard state and the logic to load it, keeping the view free
 /// of service logic and manual setState calls. The view rebuilds reactively
@@ -25,7 +25,7 @@ class DashboardController extends ChangeNotifier {
   final IAuthService _authService;
   final ProductService _productService;
   final CollectionService _collectionService;
-  final PreferencesController _preferences;
+  final CollectionPreferencesController _preferences;
   final IReceiptRepository _receipts;
   final InsightGenerator<WasteInsight> _wasteGenerator;
   final Logger _logger;
