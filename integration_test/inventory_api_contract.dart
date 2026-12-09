@@ -131,9 +131,12 @@ void runInventoryApiContractTests(
 
     test('reverting a consume puts the taken units back', () async {
       await api.applyStock(addStock('stock-3', 3));
-      await api.applyStock(consumeStock('take-2', 2));
+      await api.applyStock(consumeStock('revert-take-2', 2));
 
-      final reverted = await api.revertEffect(owner, OperationId('take-2'));
+      final reverted = await api.revertEffect(
+        owner,
+        OperationId('revert-take-2'),
+      );
       expect(reverted.reverted, true);
       expect(reverted.shortfall, 0);
 

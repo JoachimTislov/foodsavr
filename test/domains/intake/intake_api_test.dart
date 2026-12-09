@@ -122,7 +122,7 @@ void main() {
     });
 
     test(
-      'an external pass applies under a deterministic operation id',
+      'an external pass applies under a deterministic source-namespaced operation id',
       () async {
         final inventory = FakeInventoryApi();
         final intake = SessionIntakeApi(inventory);
@@ -137,7 +137,7 @@ void main() {
         );
 
         final applied = await intake.applyKept(review);
-        expect(applied!.pass.operationId.value, 'tx-42#1');
+        expect(applied!.pass.operationId.value, 'loyalty-1:tx-42#1');
 
         // Re-ingesting the same external transaction in a second session maps
         // to the same operation id, so the inventory reports a duplicate
@@ -152,9 +152,86 @@ void main() {
         );
         final again = await intake.applyKept(rescan);
         expect(again!.outcome.duplicate, true);
-        expect(again.pass.operationId.value, 'tx-42#1');
+        expect(again.pass.operationId.value, 'loyalty-1:tx-42#1');
         expect(inventory.stockOf(const ProductId('milk')), 2);
         expect(inventory.appliedCommands, hasLength(1));
+
+        // A different provider reporting the same externalId gets its own
+        // operation id and still adds stock.
+        final otherProvider = await intake.review(
+          IntakeSubmission.external(
+            ownerId: owner,
+            sourceId: 'loyalty-2',
+            externalId: 'tx-42',
+            items: [IntakeItem(product: milk, quantity: 3)],
+          ),
+        );
+        final appliedOther = await intake.applyKept(otherProvider);
+        expect(appliedOther!.outcome.duplicate, false);
+        expect(appliedOther.pass.operationId.value, 'loyalty-2:tx-42#1');
+        expect(inventory.stockOf(const ProductId('milk')), 5);
+        expect(inventory.appliedCommands, hasLength(2));
+      },
+    );
+
+    test(
+      'external operation ids avoid separator collisions and stay within 200 chars',
+      () async {
+        final inventory = FakeInventoryApi();
+        final intake = SessionIntakeApi(inventory);
+
+        final first = await intake.applyKept(
+          await intake.review(
+            IntakeSubmission.external(
+              ownerId: owner,
+              sourceId: 'a:b',
+              externalId: 'c/d',
+              items: [IntakeItem(product: milk, quantity: 1)],
+            ),
+          ),
+        );
+        final second = await intake.applyKept(
+          await intake.review(
+            IntakeSubmission.external(
+              ownerId: owner,
+              sourceId: 'a',
+              externalId: 'b:c/d',
+              items: [IntakeItem(product: milk, quantity: 1)],
+            ),
+          ),
+        );
+        expect(first!.pass.operationId, isNot(second!.pass.operationId));
+        expect(first.pass.operationId.value, isNot(contains('/')));
+        expect(second.pass.operationId.value, isNot(contains('/')));
+        expect(inventory.stockOf(const ProductId('milk')), 2);
+
+        final longExternalId = 'x' * 220;
+        final longFirst = await intake.applyKept(
+          await intake.review(
+            IntakeSubmission.external(
+              ownerId: owner,
+              sourceId: 'provider',
+              externalId: longExternalId,
+              items: [IntakeItem(product: bread, quantity: 1)],
+            ),
+          ),
+        );
+        final longSecond = await intake.applyKept(
+          await intake.review(
+            IntakeSubmission.external(
+              ownerId: owner,
+              sourceId: 'provider',
+              externalId: longExternalId,
+              items: [IntakeItem(product: bread, quantity: 1)],
+            ),
+          ),
+        );
+        expect(
+          longFirst!.pass.operationId.value.length,
+          lessThanOrEqualTo(200),
+        );
+        expect(longFirst.pass.operationId, longSecond!.pass.operationId);
+        expect(longSecond.outcome.duplicate, true);
       },
     );
 
@@ -316,5 +393,44 @@ void main() {
       expect(inventory.appliedCommands.single.lines.single.quantity, 5);
       expect(applied!.pass.itemIndexes, {0, 1});
     });
+
+    test(
+      'caps each pass at 100 distinct products and leaves excess items pending',
+      () async {
+        final inventory = FakeInventoryApi();
+        final intake = SessionIntakeApi(inventory);
+        final items = [
+          for (var i = 0; i < 101; i++)
+            IntakeItem(
+              product: ProductSnapshot(
+                productId: ProductId('prod-$i'),
+                name: 'Product $i',
+              ),
+              quantity: 1,
+            ),
+        ];
+        final review = await intake.review(cameraSubmit(items: items));
+
+        final first = await intake.applyKept(review);
+        expect(first, isNotNull);
+        expect(inventory.appliedCommands.single.lines, hasLength(100));
+        expect(first!.pass.itemIndexes, hasLength(100));
+        expect(review.isPart, true);
+        expect(
+          review.pending.single.product.productId,
+          const ProductId('prod-100'),
+        );
+        expect(inventory.stockOf(const ProductId('prod-99')), 1);
+        expect(inventory.stockOf(const ProductId('prod-100')), 0);
+
+        final second = await intake.applyKept(review);
+        expect(second, isNotNull);
+        expect(inventory.appliedCommands, hasLength(2));
+        expect(inventory.appliedCommands.last.lines, hasLength(1));
+        expect(second!.pass.itemIndexes, {100});
+        expect(review.isComplete, true);
+        expect(inventory.stockOf(const ProductId('prod-100')), 1);
+      },
+    );
   });
 }

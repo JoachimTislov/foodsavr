@@ -41,12 +41,21 @@ const selfScope = <String>[
   'analysis_options.yaml',
 ];
 
+/// Tests that boot the real generated DI graph (`configureDependencies()`) and
+/// assert on registered implementations. Ordinary tests stop at
+/// `lib/injection.config.dart` so unrelated edits don't fan out, while these
+/// composition tests follow the generated DI graph so changes to registered
+/// classes still select them.
+const diCompositionTests = <String>{
+  'test/features/third_party_integration/source_adapter_di_test.dart',
+};
+
 /// Build outputs, all gitignored: their imports mirror the sources they
 /// were generated from (`*.g.dart`, `*.freezed.dart`) or aggregate DI
 /// metadata (`lib/injection.config.dart`, which imports every registered
 /// class). Traversing them would couple each registered class to every
 /// DI-booting test, so a closure contains them but never follows their
-/// imports. The same rule the domain-import gate applies.
+/// imports unless explicitly requested for a [diCompositionTests] entry.
 bool isGenerated(String path) =>
     path.endsWith('.g.dart') ||
     path.endsWith('.freezed.dart') ||
@@ -64,8 +73,9 @@ Future<String> git(List<String> args) async {
 /// Transitive dependency closure of [entry] within lib/ and packages/.
 ///
 /// Deleted files stay in the closure, so tests that still import a deleted
-/// file remain selected.
-Set<String> transitiveDeps(String entry) {
+/// file remain selected. Set [followDiConfig] for tests that exercise the real
+/// generated DI registrations in `lib/injection.config.dart`.
+Set<String> transitiveDeps(String entry, {bool followDiConfig = false}) {
   final seen = <String>{};
   final queue = <String>[entry];
   while (queue.isNotEmpty) {
@@ -73,8 +83,12 @@ Set<String> transitiveDeps(String entry) {
     if (!seen.add(file)) continue;
     if (!File(file).existsSync()) continue;
     // A generated file is a closure member, but its imports are not
-    // followed: they mirror its sources or aggregate DI metadata.
-    if (isGenerated(file)) continue;
+    // followed: they mirror its sources or aggregate DI metadata. Real-DI
+    // composition tests opt in to traversing `lib/injection.config.dart`.
+    if (isGenerated(file) &&
+        !(followDiConfig && file == 'lib/injection.config.dart')) {
+      continue;
+    }
     final dir = File(file).parent.path;
     final directiveRe = RegExp(
       r'^\s*(?:import|export|part)\s+[^;]*;',
@@ -221,7 +235,10 @@ void main(List<String> args) async {
     if (coreWorkflows.contains(norm)) continue;
     if (corePackageChanged && norm.startsWith('packages/core/')) {
       affected.add(norm);
-    } else if (transitiveDeps(norm).any(changedDart.contains)) {
+    } else if (transitiveDeps(
+      norm,
+      followDiConfig: diCompositionTests.contains(norm),
+    ).any(changedDart.contains)) {
       affected.add(norm);
     }
   }
