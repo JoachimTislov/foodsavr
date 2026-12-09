@@ -250,7 +250,7 @@ tools after building/installing the app.
 
 FoodSavr maintains a strictly linear, rebase-only `develop` history (`required_linear_history`, `allow_rebase_merge: true`, no merge or squash commits, zero admin bypass) feeding fast-forward release promotions (`develop` -> `daily` -> `weekly` -> `stable`). The merge gate has no freeze or priority mode (#625). To land urgent changes ahead of an active parallel batch, or to recover cleanly when sibling agent threads are paused (for example on provider rate limits), use the following protocol:
 
-1. **Pause**: switch to manual review (`AUTO_REVIEW` unset or `false`, `make review-mode MODE=manual`). The gate then merges, rebases and speculates nothing, and reports each ready PR as `manual mode`; existing `merge-train/pr-*` refs are deleted. Paused PRs stay ready, so no batch state is lost.
+1. **Pause**: switch to manual review (`AUTO_REVIEW` unset or `false`, `make review-mode MODE=manual`). The command cancels and drains active merge-gate runs before confirming the pause. Later runs merge, rebase and speculate nothing, report each ready PR as `manual mode`, and delete existing `merge-train/pr-*` refs. Paused PRs stay ready, so no batch state is lost.
 2. **Preempt**: the owner merges the urgent PR directly (`make pr-merge`). The gate's queue is oldest-first; there is no priority lane.
 3. **Batch and sibling-thread preservation**:
    - Before editing shared files, inspect every open PR's diff and hot-file hunk ranges so preempting PRs stay disjoint from active or quota-paused sibling PRs.

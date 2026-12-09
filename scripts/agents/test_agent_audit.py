@@ -31,7 +31,7 @@ def snapshot(metrics, previous=None):
 class AuditTests(unittest.TestCase):
     def test_tuning_compares_arms_and_names_best_only_when_settled(self):
         knob = {"name": "depth", "variable": "DEPTH", "arms": [1, 3], "period_days": 1,
-                "min_samples": 2, "objective": "queue-hours"}
+                "min_samples": 2, "objective": "queue-hours-ready-v2"}
 
         def pr(number, merged_at, ready_at):
             return {"number": number, "merged_at": merged_at, "timeline": [
@@ -42,18 +42,19 @@ class AuditTests(unittest.TestCase):
                   {"number": 3, "merged_at": "2026-12-01T12:00:00Z", "timeline": []}]
         day_arm = audit.tuning.arm(knob, audit.time("2026-12-01T10:00:00Z"))
         samples = audit.tuning_samples({"merged": merged}, {"depth": knob}, environ={})
-        self.assertEqual([row["queue-hours"] for row in samples["depth"]], [2.0, 1.0])
+        self.assertEqual([row["queue-hours-ready-v2"] for row in samples["depth"]], [2.0, 1.0])
         self.assertEqual({row["value"] for row in samples["depth"]}, {day_arm})
         one_arm = audit.tuning_metrics([{"tuning": samples}], {"depth": knob})
         self.assertIsNone(one_arm["tuning.depth.best"])
         other = 3 if day_arm == 1 else 1
-        slower = {"depth": [{"pr": 9, "value": other, "queue-hours": 5.0},
-                            {"pr": 10, "value": other, "queue-hours": 6.0}]}
-        settled = audit.tuning_metrics([{"tuning": samples}, {"tuning": slower}], {"depth": knob})
+        slower = {"depth": [{"pr": 9, "value": other, "queue-hours-ready-v2": 5.0},
+                            {"pr": 10, "value": other, "queue-hours-ready-v2": 6.0}]}
+        legacy = {"tuning": {"depth": [{"pr": 8, "value": other, "queue-hours": 0.1}]}}
+        settled = audit.tuning_metrics([legacy, {"tuning": samples}, {"tuning": slower}], {"depth": knob})
         self.assertEqual(settled["tuning.depth.best"], day_arm)
         self.assertEqual(settled[f"tuning.depth.{other}.samples"], 2)
         pinned = audit.tuning_samples({"merged": merged[:1]}, {"depth": knob}, environ={"DEPTH": "4"})
-        self.assertEqual(pinned["depth"][0] | {}, {"pr": 1, "value": 4, "mode": "pinned", "queue-hours": 2.0})
+        self.assertEqual(pinned["depth"][0] | {}, {"pr": 1, "value": 4, "mode": "pinned", "queue-hours-ready-v2": 2.0})
         bounded = knob | {"min": 0, "max": 3}
         for raw, value in (("9", 3), ("bogus", 0), ("0", 0)):
             row = audit.tuning_samples({"merged": merged[:1]}, {"depth": bounded}, environ={"DEPTH": raw})
@@ -79,6 +80,24 @@ class AuditTests(unittest.TestCase):
             {"number": 3, "timeline": [{"event": "ready_for_review", "created_at": "2026-12-01T09:00:00Z"}]},
         ]
         self.assertEqual(audit.converted_to_draft(prs, start, end), 1)
+
+    def test_collect_sources_keeps_closed_unmerged_prs_separate(self):
+        start = audit.time("2026-12-01T00:00:00Z")
+        end = audit.time("2026-12-02T00:00:00Z")
+        closed = [
+            {"number": 1, "merged_at": "2026-12-01T12:00:00Z", "updated_at": "2026-12-01T12:00:00Z"},
+            {"number": 2, "merged_at": None, "updated_at": "2026-12-01T13:00:00Z"},
+            {"number": 3, "merged_at": None, "updated_at": "2026-11-30T13:00:00Z"},
+        ]
+        with (patch.object(audit, "rows", return_value=[]),
+              patch.object(audit, "pages", return_value=[]),
+              patch.object(audit, "delivery_commits", return_value=[]),
+              patch.object(audit, "api_path", return_value="pulls"),
+              patch.object(audit, "gh_api", side_effect=[closed, []])):
+            data = audit.collect_sources("owner/repo", start, end)
+        self.assertEqual([pr["number"] for pr in data["merged"]], [1])
+        self.assertEqual([pr["number"] for pr in data["closed_unmerged"]], [2])
+        self.assertEqual(data["open"], [])
 
     def test_thresholds_are_alternatives_and_force_bypasses_them(self):
         self.assertFalse(audit.threshold_met(9, 4))
