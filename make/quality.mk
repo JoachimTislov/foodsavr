@@ -1,4 +1,4 @@
-.PHONY: check _run-checks analyze fmt fix test clean locales locale-check locale-clean generate-locales 
+.PHONY: check _run-checks analyze fmt fix test clean locales locale-check locale-clean generate-locales domain-imports
 # Code quality commands
 check: ## Analyze, check formatting, test and validate translations
 	+@CURRENT_HASH=$$($(CHECK_HASH_CMD)); \
@@ -10,7 +10,11 @@ check: ## Analyze, check formatting, test and validate translations
 		$(CHECK_HASH_CMD) > .check.sha256; \
 	fi
 
-_run-checks: analyze test locale-check fix fmt
+_run-checks: analyze test locale-check domain-imports fix fmt
+
+domain-imports: deps ## Enforce domain and layer boundaries (ADR 0013)
+	@echo "Checking domain and layer boundaries..."
+	@dart run scripts/ci/check_domain_imports.dart
 
 analyze: deps ## Run static analysis
 	@echo "Running Flutter analyze..."

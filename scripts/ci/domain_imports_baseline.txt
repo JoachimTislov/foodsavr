@@ -1,0 +1,2 @@
+# Domain-boundary violations that predate the gate (#770); only shrinks.
+# Regenerate with: dart run scripts/ci/check_domain_imports.dart --update
