@@ -137,7 +137,7 @@ void main() {
         );
 
         final applied = await intake.applyKept(review);
-        expect(applied!.pass.operationId.value, 'loyalty-1:tx-42#1');
+        expect(applied!.pass.operationId.value, 'u:loyalty-1:tx-42#1');
 
         // Re-ingesting the same external transaction in a second session maps
         // to the same operation id, so the inventory reports a duplicate
@@ -152,7 +152,7 @@ void main() {
         );
         final again = await intake.applyKept(rescan);
         expect(again!.outcome.duplicate, true);
-        expect(again.pass.operationId.value, 'loyalty-1:tx-42#1');
+        expect(again.pass.operationId.value, 'u:loyalty-1:tx-42#1');
         expect(inventory.stockOf(const ProductId('milk')), 2);
         expect(inventory.appliedCommands, hasLength(1));
 
@@ -168,7 +168,7 @@ void main() {
         );
         final appliedOther = await intake.applyKept(otherProvider);
         expect(appliedOther!.outcome.duplicate, false);
-        expect(appliedOther.pass.operationId.value, 'loyalty-2:tx-42#1');
+        expect(appliedOther.pass.operationId.value, 'u:loyalty-2:tx-42#1');
         expect(inventory.stockOf(const ProductId('milk')), 5);
         expect(inventory.appliedCommands, hasLength(2));
       },
@@ -226,10 +226,8 @@ void main() {
             ),
           ),
         );
-        expect(
-          longFirst!.pass.operationId.value.length,
-          lessThanOrEqualTo(200),
-        );
+        expect(longFirst!.pass.operationId.value, startsWith('h:'));
+        expect(longFirst.pass.operationId.value.length, lessThanOrEqualTo(200));
         expect(longFirst.pass.operationId, longSecond!.pass.operationId);
         expect(longSecond.outcome.duplicate, true);
       },
