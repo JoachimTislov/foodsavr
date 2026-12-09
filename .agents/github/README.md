@@ -21,8 +21,10 @@ python3 scripts/github/sync_labels.py --repo OWNER/REPO --number 123
 No label opts a PR into the merge gate (#625): `merge-gate.yml` integrates
 ready (non-draft) PRs and reports those matching an owner-merge rule
 ([../reviews/owner-merge.json](../reviews/owner-merge.json)) as `owner merge`
-(ADR 0006). A manually added `risk/*` label is kept and keeps a PR on the
-owner-merge path. Preview the gate's next step with
+(ADR 0006). A manually added `risk/*` label is preserved across syncs. While
+ADR 0012 is active, its `risk/security` hold is lifted unless another kept
+owner-merge rule matches; after the bypass expires, the label keeps the PR on
+the owner-merge path. Preview the gate's next step with
 `python3 scripts/github/merge_gate.py --repo OWNER/REPO`.
 
 The workflow applies the same result with `--apply` and creates missing managed
