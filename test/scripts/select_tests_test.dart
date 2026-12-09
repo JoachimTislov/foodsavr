@@ -37,6 +37,23 @@ void main() {
     });
   });
 
+  group('generated files', () {
+    test('are recognized by path', () {
+      expect(isGenerated('lib/injection.config.dart'), true);
+      expect(isGenerated('lib/models/product_model.g.dart'), true);
+      expect(isGenerated('lib/models/product_model.freezed.dart'), true);
+      expect(isGenerated('lib/models/product_model.dart'), false);
+    });
+
+    test('close a closure but never extend it', () {
+      // The generated DI config imports every registered class; following
+      // it would couple each of them to every DI-booting test.
+      final closure = transitiveDeps('lib/injection.dart');
+      expect(closure, contains('lib/injection.config.dart'));
+      expect(closure, isNot(contains('lib/services/product_service.dart')));
+    });
+  });
+
   group('fixture selection', () {
     final testFiles = tests();
 
