@@ -180,23 +180,31 @@ service cloud.firestore {
 
     // ---- owners/{uid}/effects: stock-effect idempotency ledger -----------
     // One document per applied stock effect, keyed by its id and naming the
-    // OperationId that caused it (ADR 0013; the inventory adapter lands in
-    // S3). The owner creates effects through InventoryApi, reads them, and
-    // reverts one once; only a personal owner can erase their own ledger.
+    // OperationId that caused it (ADR 0013). The owner creates effects
+    // through InventoryApi, reads them, and reverts one once; only a
+    // personal owner can erase their own ledger. The lines list names the
+    // exact legacy products the effect touched (id and applied quantity),
+    // so a revert can undo precisely those, however the stock moved since.
+    // The rules language has no iteration, so the entries themselves are
+    // validated where they are read: the inventory adapter parses each
+    // line defensively.
 
     function validStockEffectCreate(effectId, ownerId, data) {
       return data.keys().hasAll(['id', 'ownerId', 'operationId', 'kind',
-                                 'appliedAt', 'quantity']) &&
+                                 'appliedAt', 'quantity', 'lines']) &&
         data.keys().hasOnly(['id', 'ownerId', 'operationId', 'kind',
-                             'appliedAt', 'quantity', 'revertedAt',
-                             'revertShortfall']) &&
+                             'appliedAt', 'quantity', 'lines',
+                             'revertedAt', 'revertShortfall']) &&
         data.id == effectId &&
         data.ownerId == ownerId &&
         data.operationId is string &&
         data.operationId.size() <= 200 &&
         data.kind in ['add', 'consume', 'discard', 'revert'] &&
         data.appliedAt == request.time &&
-        data.quantity is int &&
+        data.quantity is number &&
+        data.quantity >= 0 &&
+        data.lines is list &&
+        data.lines.size() <= 100 &&
         data.get('revertedAt', null) == null;
     }
 
