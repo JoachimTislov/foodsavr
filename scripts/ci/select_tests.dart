@@ -7,6 +7,10 @@
 // Outputs (written to $GITHUB_OUTPUT of the calling step):
 //   files     - space-separated selected test paths ("ALL" forces full suite)
 //   reason    - human-readable selection reason
+//
+// Generated files (all gitignored) close a closure but never extend one:
+// their imports mirror their sources or aggregate DI metadata, so they are
+// not real dependency edges.
 import 'dart:convert';
 import 'dart:io';
 
@@ -37,6 +41,17 @@ const selfScope = <String>[
   'analysis_options.yaml',
 ];
 
+/// Build outputs, all gitignored: their imports mirror the sources they
+/// were generated from (`*.g.dart`, `*.freezed.dart`) or aggregate DI
+/// metadata (`lib/injection.config.dart`, which imports every registered
+/// class). Traversing them would couple each registered class to every
+/// DI-booting test, so a closure contains them but never follows their
+/// imports. The same rule the domain-import gate applies.
+bool isGenerated(String path) =>
+    path.endsWith('.g.dart') ||
+    path.endsWith('.freezed.dart') ||
+    path == 'lib/injection.config.dart';
+
 Future<String> git(List<String> args) async {
   final res = await Process.run('git', args);
   if (res.exitCode != 0) {
@@ -57,6 +72,9 @@ Set<String> transitiveDeps(String entry) {
     final file = queue.removeLast();
     if (!seen.add(file)) continue;
     if (!File(file).existsSync()) continue;
+    // A generated file is a closure member, but its imports are not
+    // followed: they mirror its sources or aggregate DI metadata.
+    if (isGenerated(file)) continue;
     final dir = File(file).parent.path;
     final directiveRe = RegExp(
       r'^\s*(?:import|export|part)\s+[^;]*;',
