@@ -529,16 +529,26 @@ describe('owners/{uid}/rawEvents', () => {
     };
   }
 
-  test('owner creates and reads once; update, delete, overwrite and foreign access denied', async () => {
+  test('owner creates and reads once; update, overwrite and foreign access denied', async () => {
     const id = 'receipt:rema:abc';
     const ref = aliceDb().doc(`owners/${ALICE}/rawEvents/${id}`);
     await assertSucceeds(ref.set(rawEvent(id, ALICE)));
     await assertSucceeds(ref.get());
     await assertFails(ref.set(rawEvent(id, ALICE)));
     await assertFails(ref.update({ payload: {} }));
-    await assertFails(ref.delete());
     await assertFails(bobDb().doc(`owners/${ALICE}/rawEvents/${id}`).get());
     await assertFails(bobDb().doc(`owners/${ALICE}/rawEvents/x`).set(rawEvent('x', ALICE)));
+  });
+
+  test('a personal owner erases their own event; update stays impossible', async () => {
+    const id = 'receipt:rema:del';
+    const ref = aliceDb().doc(`owners/${ALICE}/rawEvents/${id}`);
+    await assertSucceeds(ref.set(rawEvent(id, ALICE)));
+    await assertFails(bobDb().doc(`owners/${ALICE}/rawEvents/${id}`).delete());
+    await assertSucceeds(ref.delete());
+    // The inbox is create-only: the same id can be created again.
+    await assertSucceeds(ref.set(rawEvent(id, ALICE)));
+    await assertFails(ref.update({ payload: {} }));
   });
 
   test('owner lists their own receipts; others cannot list them', async () => {
@@ -561,6 +571,71 @@ describe('owners/{uid}/rawEvents', () => {
     await assertFails(ref.set(rawEvent('y', ALICE, { receivedAt: Timestamp.fromMillis(1) })));
     await assertFails(ref.set(rawEvent('y', ALICE, { extra: 1 })));
     await assertFails(ref.set(rawEvent('y', ALICE, { source: 'hack' })));
+  });
+});
+
+describe('owners/{uid}/effects', () => {
+  function effect(id, ownerId, extra = {}) {
+    return {
+      id,
+      ownerId,
+      operationId: `op-${id}`,
+      kind: 'add',
+      appliedAt: FieldValue.serverTimestamp(),
+      quantity: 3,
+      ...extra,
+    };
+  }
+
+  test('owner creates and reads; foreign access denied', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/effects/e1`);
+    await assertSucceeds(ref.set(effect('e1', ALICE)));
+    await assertSucceeds(ref.get());
+    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/effects`).get());
+    await assertFails(bobDb().doc(`owners/${ALICE}/effects/e1`).get());
+    await assertFails(bobDb().collection(`owners/${ALICE}/effects`).get());
+    await assertFails(unauthDb().doc(`owners/${ALICE}/effects/e1`).get());
+  });
+
+  test('malformed effects are denied', async () => {
+    const db = aliceDb();
+    const base = `owners/${ALICE}/effects`;
+    await assertFails(db.doc(`${base}/x`).set(effect('other', ALICE)));
+    await assertFails(db.doc(`${base}/x`).set(effect('x', BOB)));
+    await assertFails(db.doc(`${base}/x`).set(effect('x', ALICE, { junk: 1 })));
+    await assertFails(db.doc(`${base}/x`).set(effect('x', ALICE, { kind: 'hack' })));
+    await assertFails(db.doc(`${base}/x`).set(
+      effect('x', ALICE, { appliedAt: Timestamp.fromMillis(1) })));
+    await assertFails(db.doc(`${base}/x`).set(
+      effect('x', ALICE, { revertedAt: FieldValue.serverTimestamp() })));
+    await assertFails(bobDb().doc(`${base}/x`).set(effect('x', ALICE)));
+  });
+
+  test('an effect reverts once, and only by setting the revert fields', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/effects/e1`);
+    await assertSucceeds(ref.set(effect('e1', ALICE)));
+    // Core fields never change.
+    await assertFails(ref.update({ quantity: 5 }));
+    await assertFails(ref.update({ kind: 'consume' }));
+    // A revert sets revertedAt (and the shortfall when partial), once.
+    await assertSucceeds(ref.update({
+      revertedAt: FieldValue.serverTimestamp(),
+      revertShortfall: 1,
+    }));
+    await assertFails(ref.update({ revertShortfall: 0 }));
+    await assertFails(ref.update({ revertedAt: FieldValue.serverTimestamp() }));
+    // Another user cannot touch the ledger.
+    await assertFails(
+      bobDb().doc(`owners/${ALICE}/effects/e2`).set(effect('e2', ALICE)));
+    await assertFails(
+      bobDb().doc(`owners/${ALICE}/effects/e1`).update({ revertShortfall: 0 }));
+  });
+
+  test('a personal owner erases their own effect; others cannot', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/effects/e1`);
+    await assertSucceeds(ref.set(effect('e1', ALICE)));
+    await assertFails(bobDb().doc(`owners/${ALICE}/effects/e1`).delete());
+    await assertSucceeds(ref.delete());
   });
 });
 
