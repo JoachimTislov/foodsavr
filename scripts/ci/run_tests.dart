@@ -41,10 +41,20 @@ Set<String> transitiveDeps(String entry) {
         }
         String path;
         if (spec.startsWith('package:')) {
-          final parts = spec.substring('package:'.length).split('/');
-          path = parts.first == 'core'
-              ? 'packages/core/lib/${parts.skip(1).join('/')}'
-              : 'lib/${parts.skip(1).join('/')}';
+          final rest = spec.substring('package:'.length);
+          final slash = rest.indexOf('/');
+          if (slash < 0) {
+            path = '';
+          } else {
+            final package = rest.substring(0, slash);
+            final tail = rest.substring(slash + 1);
+            final lib = 'packages/$package/lib';
+            path = package == 'foodsavr'
+                ? 'lib/$tail'
+                : Directory(lib).existsSync()
+                ? '$lib/$tail'
+                : '';
+          }
         } else {
           final base = File(file).parent.path;
           final candidate = Uri.file(

@@ -84,7 +84,7 @@ void checkAnchors() {
 
 void checkSchemas() {
   final schemaDir = Directory('$repo/specs/schemas');
-  for (final entity in schemaDir.listSync()) {
+  for (final entity in schemaDir.listSync(recursive: true)) {
     if (entity is! File || !entity.path.endsWith('.schema.json')) continue;
     // Anchored per module, not at the top level: see checkFeatureCatalog.
     if (entity.path.endsWith(featureRegistrySchema.split('/').last)) continue;
