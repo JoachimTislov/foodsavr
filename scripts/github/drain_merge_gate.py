@@ -30,39 +30,47 @@ def active_runs(repo: str) -> list[dict[str, Any]]:
     return [run for run in runs if run.get("status") in ACTIVE_STATUSES]
 
 
+def cancel_active_runs(repo: str, runs: list[dict[str, Any]], cancelled: set[int]) -> dict[int, str]:
+    """Request cancellation once per run; GitHub has no bulk-cancel endpoint."""
+    errors: dict[int, str] = {}
+    for run in runs:
+        run_id = int(run["databaseId"])
+        if run_id in cancelled:
+            continue
+        result = subprocess.run(
+            ["gh", "run", "cancel", str(run_id), "--repo", repo],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode:
+            errors[run_id] = result.stderr.strip() or f"could not cancel gate run {run_id}"
+        else:
+            cancelled.add(run_id)
+    return errors
+
+
 def drain(repo: str, *, timeout: int = DRAIN_TIMEOUT_SECONDS, poll: int = POLL_SECONDS) -> list[int]:
     """Cancel active runs and wait until two consecutive snapshots show none."""
     deadline = time.monotonic() + timeout
-    cancelled: list[int] = []
-    cancelled_set: set[int] = set()
+    cancelled: set[int] = set()
+    cancellation_errors: dict[int, str] = {}
     empty_snapshots = 0
+    runs: list[dict[str, Any]] = []
     while time.monotonic() < deadline:
         runs = active_runs(repo)
         if not runs:
             empty_snapshots += 1
             if empty_snapshots == 2:
-                return cancelled
-            time.sleep(min(poll, max(deadline - time.monotonic(), 0)))
-            continue
-        empty_snapshots = 0
-        for run in runs:
-            run_id = int(run["databaseId"])
-            if run_id in cancelled_set:
-                continue
-            result = subprocess.run(
-                ["gh", "run", "cancel", str(run_id), "--repo", repo],
-                capture_output=True,
-                text=True,
-            )
-            if result.returncode:
-                # A run may finish between listing it and cancelling. Treat that as
-                # success only after a fresh snapshot confirms it has stopped.
-                if any(item.get("databaseId") == run_id for item in active_runs(repo)):
-                    raise RuntimeError(result.stderr.strip() or f"could not cancel gate run {run_id}")
-            cancelled_set.add(run_id)
-            cancelled.append(run_id)
+                return sorted(cancelled)
+            cancellation_errors.clear()
+        else:
+            empty_snapshots = 0
+            still_active = {int(run["databaseId"]) for run in runs}
+            for run_id in still_active & cancellation_errors.keys():
+                raise RuntimeError(cancellation_errors[run_id])
+            cancellation_errors = cancel_active_runs(repo, runs, cancelled)
         time.sleep(min(poll, max(deadline - time.monotonic(), 0)))
-    remaining = ", ".join(str(run["databaseId"]) for run in active_runs(repo)) or "unknown"
+    remaining = ", ".join(str(run["databaseId"]) for run in runs) or "unknown"
     raise RuntimeError(f"timed out waiting for active merge-gate runs to stop: {remaining}")
 
 
