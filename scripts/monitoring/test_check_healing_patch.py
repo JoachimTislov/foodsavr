@@ -25,8 +25,8 @@ class CheckHealingPatchTest(unittest.TestCase):
             "web/index.html",
             "test/main_test.dart",
             "assets/translations/en.json",
-            "packages/foodsavr_core/lib/foo.dart",
-            "packages/foodsavr_core/test/foo_test.dart",
+            "packages/core/lib/foo.dart",
+            "packages/core/test/foo_test.dart",
         ])
         self.assertTrue(ok)
         self.assertEqual(errors, [])

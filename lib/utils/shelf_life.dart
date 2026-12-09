@@ -1,4 +1,4 @@
-import 'package:foodsavr_core/foodsavr_core.dart';
+import 'package:core/core.dart';
 import 'package:injectable/injectable.dart';
 
 import '../models/product_model.dart';

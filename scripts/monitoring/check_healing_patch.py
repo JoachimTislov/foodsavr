@@ -17,8 +17,8 @@ ALLOWED_PREFIXES = (
     "web/",
     "test/",
     "assets/translations/",
-    "packages/foodsavr_core/lib/",
-    "packages/foodsavr_core/test/",
+    "packages/core/lib/",
+    "packages/core/test/",
 )
 
 BLOCKED_PREFIXES = (

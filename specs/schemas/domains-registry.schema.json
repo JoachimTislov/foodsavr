@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "foodsavr://domains-registry",
+  "title": "DomainsRegistry",
+  "description": "The seven business domains, the four non-domain layers and the core package (ADR 0013). Instance: registries/domains.yaml. Semantics: domains.md. Validated by scripts/ci/check_shape_sync.dart (checkDomainsRegistry), which also checks that every dependency names a declared domain, that the dependency graph is acyclic, and that the domain/* labels in .agents/github/labels.json match the registry. No code anchor: a domain folder is created when its first real slice lands.",
+  "type": "object",
+  "required": ["version", "domains", "layers", "core"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "domains": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/domain" }
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/layer" }
+    },
+    "core": { "$ref": "#/$defs/core" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^(lib|packages)/[a-z][a-z_]*(/[a-z][a-z_]*)*$",
+      "description": "Repository folder, without a trailing slash"
+    },
+    "domain": {
+      "type": "object",
+      "required": ["id", "label", "path", "responsibility", "collections", "dependencies", "status"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["intake", "catalogue", "inventory", "shopping_lists", "history", "suggestions", "insights"],
+          "description": "Domain folder name under lib/domains/; `intake` is not `import`, a Dart reserved word"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "^domain/[a-z-]+$",
+          "description": "GitHub label; the only labels under the managed domain/ prefix"
+        },
+        "path": { "$ref": "#/$defs/path" },
+        "responsibility": { "type": "string", "minLength": 1 },
+        "collections": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^owners/\\{ownerId\\}/[a-z]+$",
+            "description": "Adapter-private Firestore collection: one lowercase word under the owner, known only to this domain's src/ adapter"
+          },
+          "description": "Empty while the domain persists nothing"
+        },
+        "dependencies": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/domain/properties/id" },
+          "description": "Domains whose api.dart this domain may import; the graph is acyclic"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["built", "spec-ahead"],
+          "description": "spec-ahead until the domain's first real slice creates its folder"
+        }
+      },
+      "additionalProperties": false
+    },
+    "layer": {
+      "type": "object",
+      "required": ["id", "path", "responsibility"],
+      "properties": {
+        "id": { "type": "string", "enum": ["contracts", "platform", "ui", "app"] },
+        "path": { "$ref": "#/$defs/path" },
+        "responsibility": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false,
+      "description": "A non-domain layer: it serves every domain and carries no domain/* label"
+    },
+    "core": {
+      "type": "object",
+      "required": ["path", "responsibility"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "responsibility": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false,
+      "description": "The pure-Dart core package: no Flutter or Firebase imports, and it never imports the app or a domain"
+    }
+  }
+}

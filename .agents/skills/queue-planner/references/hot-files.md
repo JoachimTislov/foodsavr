@@ -45,6 +45,6 @@ One lane per batch owns each file; a second lane needs a stack or the next batch
 ## Environment gotchas for lane briefs
 
 - CI pins a Flutter version newer than the local default. Run checks with the pinned SDK (`~/flutter-3.47.6/bin` first on `PATH`) or results diverge from CI.
-- Firestore rules are not tracked; rule changes ship as an owner action (`FIRESTORE_RULES_B64`), stated in the PR body.
-- The label workflow strips `area/` and `risk/` labels from issues until #319 lands; lanes do not re-add them.
+- Firestore rules are tracked in `firestore.rules` and tested in the emulator (ADR 0010). A rule change ships in the PR of the lane that owns `firestore.rules` for the batch; it needs no owner action.
+- The label workflow derives `area/*`, `risk/*`, and `domain/*` labels on pull requests from the changed files and preserves curated labels on issues; lanes do not hand-edit them on pull requests.
 - A pre-push or `make push` failure in an unrelated area is a blocker to report with its output; push stays blocked rather than bypassed.

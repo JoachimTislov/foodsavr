@@ -22,7 +22,8 @@ Stack: Dart, Flutter (SDK >=3.32.0), Firebase Auth/Firestore, GetIt + `injectabl
 | Service | `lib/services/`, `lib/features/*/services/` | Business logic, validation, orchestration |
 | Data | `lib/interfaces/` (`i_*.dart`), `lib/repositories/` | Repository contracts and Firestore implementations |
 | Domain | `lib/models/` | Plain data classes with `toJson`/`fromJson` |
-| Shared core | `packages/foodsavr_core/` | Pure Dart; no Flutter or Firebase imports |
+| Contracts | `lib/contracts/` | Pure-Dart IDs, snapshots, commands, events; no Flutter, Firebase, storage types, or collection paths |
+| Shared core | `packages/core/` | Pure Dart; no Flutter or Firebase imports |
 
 A new feature follows that order: model → interface → repository → service (constructor-injected interface) → `@injectable` registration → controller/view. Run `dart run build_runner build --delete-conflicting-outputs` after DI changes.
 

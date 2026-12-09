@@ -207,7 +207,7 @@ class LocalCiTest(unittest.TestCase):
         self.assertTrue(ci.ci_filters(["deploy/instance.yaml"])["infra"])
         self.assertTrue(ci.ci_filters(["lib/main.dart"])["web"])
         self.assertTrue(ci.ci_filters(["firestore.rules"])["rules"])
-        self.assertTrue(ci.ci_filters(["packages/foodsavr_core/pubspec.yaml"])["deps"])
+        self.assertTrue(ci.ci_filters(["packages/core/pubspec.yaml"])["deps"])
         self.assertFalse(any(ci.ci_filters(["scripts/github/merge_gate.py"])[k] for k in ("dart", "web", "deps")))
         self.assertTrue(ci.ci_filters(["specs/registries/feature-modules.yaml"])["dart"])
 
