@@ -1405,6 +1405,8 @@ class RecordingGitHub(gate.GitHub):
             number = int(next(a for a in args if a.startswith("number=")).split("=", 1)[1])
             return contexts_payload(self.live_head or f"{number:07d}", self.contexts)
         if args[:2] == ("pr", "view"):
+            if "body" in args:
+                return json.dumps({"body": ""})
             return json.dumps({"state": "MERGED", "mergeCommit": {"oid": "f" * 40}})
         if args[:2] == ("pr", "comment") and self.fail_comment:
             raise RuntimeError("gh pr failed: 502")
@@ -1438,6 +1440,25 @@ class ReadinessBeforeMergeTest(unittest.TestCase):
         gh = RecordingGitHub(live_head="f" * 40)
         outcome = gh.execute("merge", pr(7))
         self.assertTrue(outcome.startswith(gate.NOT_READY), outcome)
+        self.assertEqual(self.merges(gh), [])
+
+    def test_new_owner_merge_rule_in_live_body_stops_the_merge(self):
+        class EditedBody(RecordingGitHub):
+            def run(self, *args, stdin=None):
+                self.calls.append(args)
+                if args[:2] == ("api", "graphql") and any("statusCheckRollup" in a for a in args):
+                    number = int(next(a for a in args if a.startswith("number=")).split("=", 1)[1])
+                    return contexts_payload(self.live_head or f"{number:07d}", self.contexts)
+                if args[:2] == ("pr", "view") and "body" in args:
+                    return json.dumps({"body": "**Blast Radius:** high"})
+                if args[:2] == ("pr", "view"):
+                    return json.dumps({"state": "MERGED", "mergeCommit": {"oid": "f" * 40}})
+                return ""
+
+        gh = EditedBody()
+        outcome = gh.execute("merge", pr(7))
+        self.assertTrue(outcome.startswith(gate.NOT_READY), outcome)
+        self.assertIn("high blast radius", outcome)
         self.assertEqual(self.merges(gh), [])
 
     def test_not_ready_bypassed_merge_writes_no_audit(self):
