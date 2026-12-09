@@ -67,7 +67,7 @@ Done when every workflow trigger and path filter matches its tier and mirrors `l
 Under `develop`'s linear-history and strict up-to-date ruleset, eager rebases multiply CI load quadratically (`O(N^2)`). Coordinate with the `pr-merge` skill and `queue-planner` skill:
 
 1. **Batch locally**: group fixes and formatting into one clean push instead of dribbling fixups that cancel in-flight runs.
-2. **Let the gate rebase ready PRs** (ADR 0006), including `owner merge` ones, while automatic review mode is active. In manual mode the owner may rebase the next ready PR when needed for a direct merge; rebase only one at a time and require fresh green checks on the new head.
+2. **Let the gate rebase ready PRs** (ADR 0006), including `owner merge` ones, while automatic review mode is active. In manual mode, the owner may rebase the next ready PR when needed for a direct merge; rebase only one at a time and require fresh green checks on the new head. Keep drafts unrebased until they are ready.
 3. **Protect in-flight Validation**: avoid rebasing or pushing a PR while its Validation run is in progress (unless fixing a known failure); cancelling mid-run wastes runner minutes and prevents `already_tested.sh` from reusing a green previous head.
 4. **Order low-blast-radius PRs first**: among independent ready PRs, land docs/agent/script PRs before app PRs so `already_tested.sh` skips re-running Dart and Validation on subsequent app PRs when nothing in their scope changed.
 5. **Mark ready once, when finalized**: a draft runs no Validation, so open work in progress as a draft and mark it ready once; toggling it back and forth restarts Validation.

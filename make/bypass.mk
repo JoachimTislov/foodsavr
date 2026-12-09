@@ -116,10 +116,9 @@ agent-review:
 	@python3 scripts/github/dispatch_workflow.py agent-ops --ref "$(or $(REF),develop)" --input operation=review --input pr="$(PR)"
 
 # Choose automatic or manual reviews (#594): auto sets repository variable AUTO_REVIEW=true,
-# manual deletes it. Manual: no automatic review runs and the merge gate needs no attestation.
+# manual deletes it, cancels and drains active merge-gate runs, then confirms the pause.
 # A missing variable is HTTP 404 (this gh says that, not "not found"). Only that
-# response counts as already unset. Auth and permission errors stay visible, and
-# the target does not report manual mode when the variable is still set.
+# response counts as already unset. Auth, permission and drain errors stay visible.
 # Usage: make review-mode MODE=auto|manual
 review-mode:
 	@case "$(MODE)" in \
@@ -130,7 +129,7 @@ review-mode:
 					*HTTP\ 404*|*[Nn]ot\ [Ff]ound*) echo "AUTO_REVIEW is already unset." ;; \
 					*) printf '%s\n' "$$err" >&2; exit 1 ;; \
 				esac; \
-			} ;; \
+			} && python3 scripts/github/drain_merge_gate.py --repo "$(REPO)" ;; \
 		*) echo "Usage: make review-mode MODE=auto|manual" >&2; exit 1 ;; \
 	esac
 	@echo "review-mode=$(MODE)"

@@ -8,7 +8,7 @@
       "max": 5,
       "period_days": 1,
       "min_samples": 10,
-      "objective": "queue-hours"
+      "objective": "queue-hours-ready-v2"
     }
   ]
 }

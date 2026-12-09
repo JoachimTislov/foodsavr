@@ -134,9 +134,11 @@ assessing whether a readied PR meets ADR 0006 criteria (non-draft, non-fork,
 trusted author, declared door, required adaptive review tier when automatic
 review mode requires it, green check rollup, and no unresolved review threads)
 and identifies any owner-merge rule and remaining owner action before the merge
-gate takes it. In manual review mode the gate merges nothing; the owner merges
-directly after checks pass. Because the workflow
-runs with `"network": "none"` and `"github": "none"`, callers pre-stage the
+gate assesses it. An owner-merge classification means the gate will not merge
+that PR, even when CI and review pass; the owner performs that merge directly.
+The gate integrates eligible PRs only when `AUTO_REVIEW` is on. In manual review
+mode it merges nothing, and the owner merges directly after checks pass. Because
+the workflow runs with `"network": "none"` and `"github": "none"`, callers pre-stage the
 target PR snapshot into `.agents/state/pr-<N>.json` and `.agents/state/pr-<N>.md`
 and bind `references.prs` and the adaptive review tier before invoking
 `agentctl workflow run` (matching `implement-issue.json`'s pre-staged issue

@@ -507,16 +507,21 @@ def collect_sources(repo, start, end):
                if row.get("type") == "review" and in_window(row.get("timestamp"), start, end)]
     candidates = pages(repo, "pulls", state="open")
     merged = []
+    closed_unmerged = []
     for index in range(1, 10000):
         page = gh_api(api_path(repo, "pulls", state="closed", sort="updated",
                               direction="desc", per_page=100, page=index))
         merged.extend(row for row in page if in_window(row.get("merged_at"), start, end))
+        closed_unmerged.extend(
+            row for row in page
+            if not row.get("merged_at") and in_window(row.get("updated_at"), start, end)
+        )
         if not page or time(page[-1]["updated_at"]) <= start:
             break
     candidates = [pr for pr in candidates if time(pr["created_at"]) <= end]
     return {
         "delivery_commits": delivery_commits(start, end), "reviews": reviews,
-        "open": candidates, "merged": merged,
+        "open": candidates, "merged": merged, "closed_unmerged": closed_unmerged,
     }
 
 
@@ -672,9 +677,12 @@ def collect_details(repo, data, start, end):
         raise RuntimeError("GitHub refused the jobs list for every run in the audit window")
     gate_logins = {f"{app_name(repo, 'release-gate', owner_suffix=suffix)}[bot]"
                    for suffix in (False, True)}
-    for pr in data["merged"] + data["open"]:
+    held_candidates = data["merged"] + data["open"] + data.get("closed_unmerged", [])
+    for pr in held_candidates:
         number = pr["number"]
         pr["timeline"] = pages(repo, f"issues/{number}/timeline")
+    for pr in data["merged"] + data["open"]:
+        number = pr["number"]
         pr["rebases"] = max(rebases[number], sum(
             event["event"] == "head_ref_force_pushed"
             and in_window(event.get("created_at"), start, end)
@@ -694,7 +702,7 @@ def collect_details(repo, data, start, end):
                            capture_output=True, check=False)
     for pr in data["merged"]:
         pr["sent_behind"] = count_behind(pr, data["merged"] + data["open"])
-    data["held"] = converted_to_draft(data["merged"] + data["open"], start, end)
+    data["held"] = converted_to_draft(held_candidates, start, end)
 
 
 def collect(args):
