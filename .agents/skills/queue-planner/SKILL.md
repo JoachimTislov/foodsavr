@@ -64,7 +64,7 @@ Prioritise among candidates: bugs with `risk/security`, then frontier work that 
 
 - Four to six lanes, at most one stacked lane per parent PR, base `develop` unless stacked. Fold small candidates that share an area, door, and review tier into one lane rather than one lane each; its PR closes each issue (`Closes #a`, `Closes #b`).
 - Each lane names: issue, branch (`issue-<n>-<slug>`), base, blockers, owned regions, seam slots, out-of-footprint files it must leave alone, and a model and effort suggestion (larger or security work takes the stronger model and higher effort).
-- Integration order: by blockers, then smallest blast radius; the gate's own ordering is in [specs/ci-workflows.md](../../../specs/ci-workflows.md), so when the plan differs from it, the lane owners mark one PR ready at a time.
+- Integration order: by blockers, then smallest blast radius; the gate's own ordering is in [specs/ci-workflows.md](../../../specs/ci-workflows.md). Lane owners mark PRs ready only when finalized, but when a planned order differs from the gate's order, coordinate with the gate owner and keep later lanes draft until earlier lanes merge.
 - Owner actions: every step only the owner can take (decisions, rules deployment, secrets, and, while the ADR 0012 switch is inactive, `triage/ready-for-agent`), with the issue or PR it unblocks. Marking a lane's PR ready belongs to its PR owner (`AGENTS.md`, Integration); `owner merge` PRs are an owner action only while no ADR 0012 lift applies in automatic review mode. In manual review mode, the owner merges directly because the gate merges nothing.
 
 Each implementing agent gets the lane brief from [references/queue-issue.md](references/queue-issue.md#lane-brief).

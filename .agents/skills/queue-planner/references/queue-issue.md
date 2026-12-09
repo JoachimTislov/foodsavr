@@ -56,7 +56,7 @@ Leave every other file alone. If the issue needs a change outside the footprint,
 Before every push: `make check` green with CI's pinned Flutter on PATH; pre-push hook green.
 Never `--no-verify`, never merge a base into the branch: rebase and `--force-with-lease`.
 Commit with the `commit` skill; open a draft PR against `<base>` with the `pr` skill.
-Do not add triage labels; the owner does. Leave the PR a draft until it is finalized, then mark it ready.
+Do not add triage labels; the owner does. Leave the PR a draft until it is finalized. Mark it ready when its planned integration turn arrives; keep later lanes draft so the gate cannot merge them out of order.
 An unrelated failing check is a blocker. Record it in the PR body and stop.
 
 Final line, exactly: PR <full URL>, head <SHA>, checks and reviews <state>
