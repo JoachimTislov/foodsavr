@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:watch_it/watch_it.dart';
 
-import '../../controllers/preferences_controller.dart';
+import '../../controllers/collection_preferences_controller.dart';
 import '../../models/product_model.dart';
 import '../../constants/product_categories.dart';
 import 'product_icon.dart';
@@ -20,7 +20,7 @@ class ProductCardCompact extends WatchingWidget {
     final colorScheme = theme.colorScheme;
 
     final expiringSoonDays = watchPropertyValue(
-      (PreferencesController c) => c.expiringSoonDays,
+      (CollectionPreferencesController c) => c.expiringSoonDays,
     );
     final status = product.statusWithin(expiringSoonDays);
     final statusColor = status == ProductStatus.fresh

@@ -15,7 +15,7 @@ import 'package:foodsavr/services/receipt_ocr/receipt_photo_reader.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/pending_items_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:logger/logger.dart';

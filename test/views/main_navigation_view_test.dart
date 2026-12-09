@@ -9,7 +9,7 @@ import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/widgets/common/app_navigation_rail.dart';
 import 'package:foodsavr/widgets/common/lettmat_logo.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/widgets/settings/shorthand_toggles.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';

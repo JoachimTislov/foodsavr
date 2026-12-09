@@ -3,7 +3,7 @@ import 'package:watch_it/watch_it.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../constants/product_categories.dart';
-import '../../controllers/preferences_controller.dart';
+import '../../controllers/collection_preferences_controller.dart';
 import '../../models/product_model.dart';
 import 'product_icon.dart';
 import '../../utils/app_theme.dart';
@@ -19,7 +19,7 @@ class ProductCardNormal extends WatchingWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final expiringSoonDays = watchPropertyValue(
-      (PreferencesController c) => c.expiringSoonDays,
+      (CollectionPreferencesController c) => c.expiringSoonDays,
     );
 
     // Determine status color and message

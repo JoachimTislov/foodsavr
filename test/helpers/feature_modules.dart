@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
-import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
@@ -13,8 +12,6 @@ import 'package:mocktail/mocktail.dart';
 import 'in_memory_preferences_repository.dart';
 
 class _AuthService extends Mock implements IAuthService {}
-
-class _CollectionService extends Mock implements CollectionService {}
 
 /// The bundled catalog, before the remote and user steps.
 FeatureModuleRegistry bundledCatalog() => FeatureModuleRegistry.parse(
@@ -28,12 +25,7 @@ PreferencesController signedInPreferences(
   final auth = _AuthService();
   when(() => auth.getUserId()).thenReturn('user-1');
   when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
-  return PreferencesController(
-    auth,
-    repository,
-    _CollectionService(),
-    Logger(level: Level.off),
-  );
+  return PreferencesController(auth, repository, Logger(level: Level.off));
 }
 
 /// A resolver of the bundled catalog for a signed-in user, both disposed

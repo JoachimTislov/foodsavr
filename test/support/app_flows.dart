@@ -1,3 +1,4 @@
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/bought_items_service.dart';
 import 'package:foodsavr/services/camera_capability.dart';
@@ -6,6 +7,7 @@ import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/data_export_service.dart';
 import 'package:foodsavr/utils/collection_create_flow.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
+import 'package:foodsavr/utils/expiry_capture.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/utils/sign_out_flow.dart';
@@ -24,6 +26,8 @@ void registerAppFlows() {
   }
 
   ensure<Logger>(() => Logger(level: Level.off));
+  ensure(() => CollectionPreferencesController(getIt(), getIt(), getIt()));
+  ensure(() => ExpiryCapture(getIt(), getIt()));
   ensure(CameraPreferenceService.new);
   ensure(() => CameraPermissionService(getIt()));
   ensure(() => CameraCapability(getIt(), getIt()));

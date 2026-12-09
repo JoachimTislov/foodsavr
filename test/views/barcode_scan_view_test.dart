@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
@@ -14,7 +14,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../support/app_flows.dart';
 
-class _Preferences extends Mock implements PreferencesController {}
+class _Preferences extends Mock implements CollectionPreferencesController {}
 
 class _AuthService extends Mock implements IAuthService {}
 
@@ -118,7 +118,10 @@ void main() {
   ) async {
     final preferences = _Preferences();
     when(preferences.resolveDefaultInventoryId).thenAnswer((_) async => null);
-    getIt.registerSingleton<PreferencesController>(preferences);
+    if (getIt.isRegistered<CollectionPreferencesController>()) {
+      await getIt.unregister<CollectionPreferencesController>();
+    }
+    getIt.registerSingleton<CollectionPreferencesController>(preferences);
     getIt.registerSingleton<CollectionService>(_CollectionService());
     addTearDown(getIt.reset);
 

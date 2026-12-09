@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -15,7 +15,7 @@ import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
-import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/purchase_history_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
@@ -41,7 +41,8 @@ class _FakeCollection extends Fake implements Collection {}
 
 class _MockAuthService extends Mock implements IAuthService {}
 
-class _FakePreferences extends ChangeNotifier implements PreferencesController {
+class _FakePreferences extends ChangeNotifier
+    implements CollectionPreferencesController {
   @override
   int get expiringSoonDays => 6;
 
@@ -161,7 +162,7 @@ void main() {
         ),
       )
       ..registerSingleton<CollectionService>(collections)
-      ..registerSingleton<PreferencesController>(preferences)
+      ..registerSingleton<CollectionPreferencesController>(preferences)
       ..registerSingleton<PurchaseHistoryService>(history);
     registerAppFlows();
   });

@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -33,7 +33,8 @@ class _MockShelfLifeService extends Mock implements ShelfLifeService {}
 
 class _FakeCollection extends Fake implements Collection {}
 
-class _FakePreferences extends ChangeNotifier implements PreferencesController {
+class _FakePreferences extends ChangeNotifier
+    implements CollectionPreferencesController {
   @override
   int get expiringSoonDays => 6;
 
@@ -102,7 +103,7 @@ void main() {
       ..registerSingleton<ProductService>(productService)
       ..registerSingleton<CollectionService>(collectionService)
       ..registerSingleton<IAuthService>(auth)
-      ..registerSingleton<PreferencesController>(preferences)
+      ..registerSingleton<CollectionPreferencesController>(preferences)
       ..registerSingleton<PurchaseHistoryService>(
         PurchaseHistoryService(Logger(level: Level.off)),
       );
