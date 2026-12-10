@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
+import '../app/domain_migration_coordinator.dart';
+import '../contracts/ids.dart';
 import '../interfaces/i_auth_service.dart';
 import '../utils/auth_error_handler.dart';
 
@@ -16,22 +18,46 @@ class UserController extends ChangeNotifier {
   final IAuthService _authService;
   final Logger _logger;
   final Translator _tr;
+
+  /// Runs the #712 legacy migrations once per signed-in account; optional,
+  /// so a graph without it — and every existing test — keeps working.
+  final DomainMigrationCoordinator? _domainMigration;
   late final StreamSubscription _authSubscription;
   bool _isInitialized = false;
 
   UserController(
     this._authService,
     this._logger, {
+    DomainMigrationCoordinator? domainMigration,
     @factoryParam Translator? translate,
-  }) : _tr = translate ?? ((key) => tr(key)) {
+  }) : _domainMigration = domainMigration,
+       _tr = translate ?? ((key) => tr(key)) {
     _user = _authService.currentUser;
+    _migrateLegacyDomains(_user);
     _authSubscription = _authService.authStateChanges.listen((user) {
       _user = user;
+      _migrateLegacyDomains(user);
       if (!_isInitialized) {
         _isInitialized = true;
       }
       notifyListeners();
     });
+  }
+
+  /// Hands a signed-in account to the migration coordinator, fire-and-forget
+  /// (#712): the migrations are idempotent and remember themselves per
+  /// owner, and no migration failure — logged inside the coordinator, by
+  /// error kind only — ever breaks the sign-in.
+  void _migrateLegacyDomains(User? user) {
+    final coordinator = _domainMigration;
+    if (coordinator == null || user == null) return;
+    // Reading the account's uid inside the guard: even a bad auth object
+    // never throws into the sign-in.
+    unawaited(
+      Future<void>.sync(
+        () => coordinator.migrateFor(OwnerId(user.uid)),
+      ).catchError((Object _) {}),
+    );
   }
 
   @override

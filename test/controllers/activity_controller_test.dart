@@ -63,6 +63,10 @@ class _Inventory implements InventoryApi {
       reverted: true,
     );
   }
+
+  /// A double that owns no legacy data, so it migrates nothing.
+  @override
+  Future<int> migrateLegacyOwner(OwnerId ownerId) async => 0;
 }
 
 const _owner = OwnerId('user');

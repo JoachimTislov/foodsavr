@@ -116,6 +116,16 @@ abstract class InventoryApi {
   /// Reverting a missing or already-reverted operation reports
   /// `reverted: false` and changes nothing.
   Future<RevertOutcome> revertEffect(OwnerId ownerId, OperationId operationId);
+
+  /// Migrates the owner's legacy personal products to independent entries
+  /// (#712, D14) and returns how many entries the run wrote.
+  ///
+  /// The migration is idempotent — deterministic entry ids make a second run
+  /// write nothing — so a caller may run it at every sign-in. Unlike the
+  /// entry operations above, this belongs to the domain's own boundary: a
+  /// data-owning adapter migrates, while a command-forwarding double keeps
+  /// the shape with `0`.
+  Future<int> migrateLegacyOwner(OwnerId ownerId);
 }
 
 /// The entry-scoped operations of the inventory domain (#712).

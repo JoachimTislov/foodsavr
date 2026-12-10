@@ -251,6 +251,13 @@ abstract class ShoppingListsApi {
   /// instead: its pending operation is deleted and no stock effect is
   /// reverted, because none was applied yet.
   Future<RevertOutcome> revertBuy(OwnerId ownerId, ListEntryId entryId);
+
+  /// Migrates the owner's legacy shopping lists to independent entries
+  /// (#712, D14) and returns how many entries the run wrote.
+  ///
+  /// The migration is idempotent — deterministic entry ids make a second
+  /// run write nothing — so a caller may run it at every sign-in.
+  Future<int> migrateLegacyOwner(OwnerId ownerId);
 }
 
 /// The paused-inventory outbox of `owners/{ownerId}/pending` (D8, ADR 0013).

@@ -335,6 +335,18 @@
     },
     "suggestionsTitle": "Suggested for your shopping list"
   },
+  "inventory": {
+    "entries": {
+      "title": "Independent entries",
+      "subtitle": "Each entry is its own item. Discarding an expired entry never deletes the product registration or its other entries.",
+      "quantity": "{quantity} units",
+      "consumeTooltip": "Consume one unit of this entry only",
+      "discardTooltip": "Discard this entry only — the product registration stays",
+      "discardTitle": "Discard this entry?",
+      "discardMessage": "This discards only this entry of \"{name}\". The product registration and other entries of the same product stay.",
+      "discardConfirm": "Discard entry"
+    }
+  },
   "kickstart": {
     "inventory": {
       "title": "You don't have an inventory yet",
@@ -551,7 +563,14 @@
       }
     },
     "addExpiry": "Add expiry",
-    "expiryAdded": "Expiry date added."
+    "expiryAdded": "Expiry date added.",
+    "suggestGlobal": {
+      "action": "Suggest for global registry",
+      "approved": "\"{name}\" was published to the FoodSavr global registry.",
+      "duplicate": "A product with this barcode already exists in {provider}. It stays private to you only.",
+      "verificationUnavailable": "The duplicate check is unavailable right now. Your product stays unpublished until it can be checked.",
+      "rejected": "The suggestion was not sent. Check the name and barcode, then try again."
+    }
   },
   "profile": {
     "account_settings": "Account Settings",
@@ -779,7 +798,14 @@
     "done": "Done shopping",
     "moveImmediately": "Move to inventory as soon as checked",
     "noInventory": "Create an inventory first, then move bought items into it.",
-    "moveError": "Could not move the item to the inventory. Try again."
+    "moveError": "Could not move the item to the inventory. Try again.",
+    "pending": {
+      "queued": "{count} bought item(s) are waiting to move into inventory.",
+      "pausedHint": "Inventory is paused right now.",
+      "replay": "Replay now",
+      "replayed": "{count} bought item(s) moved into inventory.",
+      "replayError": "Could not move the waiting buys into inventory. Try again."
+    }
   },
   "transfer": {
     "fromLocation": "From Location",

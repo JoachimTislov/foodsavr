@@ -55,6 +55,10 @@ class RejectingInventoryApi implements InventoryApi {
     ownerId: ownerId,
     reverted: false,
   );
+
+  /// A rejecting double owns no legacy data, so it migrates nothing.
+  @override
+  Future<int> migrateLegacyOwner(OwnerId ownerId) async => 0;
 }
 
 void main() {

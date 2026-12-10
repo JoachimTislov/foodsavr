@@ -13,6 +13,7 @@ import '../../../contracts/stock_line.dart';
 import '../../../contracts/stock_outcome.dart';
 import '../../../platform/events/domain_event_bus.dart';
 import '../api.dart';
+import 'inventory_migration.dart';
 
 /// The [InventoryApi] adapter over Firestore (#712).
 ///
@@ -77,6 +78,17 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
   Future<RevertOutcome> revertEffect(OwnerId ownerId, OperationId operationId) {
     _lifecycle?.requireActive('inventory');
     return _serialized(ownerId.value, () => _revert(ownerId, operationId));
+  }
+
+  /// Runs the idempotent legacy migration (#712, D14); reads stay legal
+  /// under a pause, and the migration itself only writes entries this
+  /// owner still lacks.
+  @override
+  Future<int> migrateLegacyOwner(OwnerId ownerId) async {
+    final report = await InventoryLegacyMigration(
+      _firestore,
+    ).migrateOwner(ownerId);
+    return report.entriesWritten;
   }
 
   @override

@@ -1,0 +1,257 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/product_snapshot.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/utils/shelf_life.dart';
+import 'package:foodsavr/validation/validators/product_model_validator.dart';
+import 'package:foodsavr/views/collection_detail_view.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/test_translation_loader.dart';
+import '../support/app_flows.dart';
+import '../support/fake_product_repository.dart';
+
+class _MockCollectionService extends Mock implements CollectionService {}
+
+class _MockAuthService extends Mock implements IAuthService {}
+
+class _FakePreferences extends ChangeNotifier
+    implements CollectionPreferencesController {
+  @override
+  int get expiringSoonDays => 6;
+
+  @override
+  bool moveBoughtImmediately = false;
+
+  @override
+  Future<String?> resolveDefaultInventoryId({String? userId}) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  const userId = 'user-1';
+  const milk = Product(
+    id: 'milk',
+    name: 'Milk',
+    description: '',
+    userId: userId,
+    nonExpiringQuantity: 2,
+  );
+  const inventory = Collection(
+    id: 'inv-1',
+    name: 'Fridge',
+    productIds: ['milk'],
+    userId: userId,
+  );
+
+  late TestTranslationLoader translations;
+  late FakeProductRepository repository;
+  late _MockCollectionService collections;
+  late FakeInventoryApi domainInventory;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    registerFallbackValue(
+      const Collection(id: 'x', name: 'x', productIds: [], userId: 'u'),
+    );
+    translations = TestTranslationLoader();
+    SharedPreferences.setMockInitialValues({});
+    EasyLocalization.logger.enableLevels = [];
+    EasyLocalization.logger.enableBuildModes = [];
+    await EasyLocalization.ensureInitialized();
+  });
+
+  setUp(() async {
+    await getIt.reset();
+    SharedPreferences.setMockInitialValues({});
+    repository = FakeProductRepository([milk]);
+    collections = _MockCollectionService();
+    domainInventory = FakeInventoryApi();
+    when(
+      () => collections.getCollection('inv-1'),
+    ).thenAnswer((_) async => inventory);
+    when(
+      () => collections.loadContents(any()),
+    ).thenAnswer((_) async => (inventory, [milk]));
+
+    final auth = _MockAuthService();
+    when(auth.getUserId).thenReturn(userId);
+    getIt
+      ..registerSingleton<IAuthService>(auth)
+      ..registerSingleton<ProductService>(
+        ProductService(
+          repository,
+          ProductModelValidator(),
+          ShelfLifeService(),
+          Logger(level: Level.off),
+        ),
+      )
+      ..registerSingleton<CollectionService>(collections)
+      ..registerSingleton<CollectionPreferencesController>(_FakePreferences());
+    registerAppFlows();
+  });
+
+  tearDown(() => getIt.reset());
+
+  Future<void> pumpInventory(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        startLocale: const Locale('en'),
+        saveLocale: false,
+        path: 'assets/translations',
+        assetLoader: translations,
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            home: const CollectionDetailView(collection: inventory),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Two entries of one product with different expiry dates and a second
+  /// product's entry: the state #712's first criteria describe.
+  Future<void> seedEntries() async {
+    const owner = OwnerId(userId);
+    const milkSnapshot = ProductSnapshot(
+      productId: ProductId('milk'),
+      name: 'Milk',
+    );
+    await domainInventory.addEntry(
+      owner,
+      product: milkSnapshot,
+      quantity: 1,
+      operationId: const OperationId('seed-expired'),
+      expiryDate: DateTime.utc(2026, 12, 1),
+      locationId: 'inv-1',
+    );
+    await domainInventory.addEntry(
+      owner,
+      product: milkSnapshot,
+      quantity: 2,
+      operationId: const OperationId('seed-fresh'),
+      expiryDate: DateTime.utc(2027, 1, 15),
+      locationId: 'inv-1',
+    );
+  }
+
+  testWidgets('without the domain registered the legacy view stays', (
+    tester,
+  ) async {
+    await pumpInventory(tester);
+
+    expect(find.text('Independent entries'), findsNothing);
+    expect(find.text('Milk'), findsOneWidget);
+  });
+
+  testWidgets('independent entries are listed with entry-only copy', (
+    tester,
+  ) async {
+    await seedEntries();
+    getIt.registerSingleton<InventoryApi>(domainInventory);
+    await pumpInventory(tester);
+
+    expect(find.text('Independent entries'), findsOneWidget);
+    // Two Milk batches coexist, each with its own identity (#712 AC 1).
+    expect(find.text('Milk'), findsAtLeastNWidgets(3));
+    // The copy spells out that a discard never deletes the registration.
+    expect(
+      find.textContaining('never deletes the product registration'),
+      findsOneWidget,
+    );
+    expect(
+      find.byTooltip(
+        'Discard this entry only — the product registration stays',
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.byTooltip('Consume one unit of this entry only'),
+      findsNWidgets(2),
+    );
+  });
+
+  testWidgets('discarding one expired entry leaves the rest intact', (
+    tester,
+  ) async {
+    await seedEntries();
+    getIt.registerSingleton<InventoryApi>(domainInventory);
+    await pumpInventory(tester);
+
+    final discard = find.byTooltip(
+      'Discard this entry only — the product registration stays',
+    );
+    await tester.tap(discard.first);
+    await tester.pumpAndSettle();
+
+    // The confirmation names the entry-only effect (#712 ACs 1-3).
+    expect(find.text('Discard this entry?'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'product registration and other entries of the same product stay',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Discard entry'));
+    await tester.pumpAndSettle();
+
+    final entries = await domainInventory.listEntries(const OwnerId(userId));
+    final milkEntries =
+        entries
+            .where((entry) => entry.product.productId.value == 'milk')
+            .toList()
+          ..sort((a, b) => a.quantity.compareTo(b.quantity));
+    // Only the discarded entry lost its unit; the fresh batch kept both.
+    expect(milkEntries.first.quantity, 0);
+    expect(milkEntries.last.quantity, 2);
+    // The legacy product registration is untouched (#712 AC 3).
+    expect(repository.products, hasLength(1));
+    expect(repository.products.single.id, 'milk');
+    expect(repository.products.single.nonExpiringQuantity, 2);
+  });
+
+  testWidgets('consuming one entry never touches the other batch', (
+    tester,
+  ) async {
+    await seedEntries();
+    getIt.registerSingleton<InventoryApi>(domainInventory);
+    await pumpInventory(tester);
+
+    await tester.tap(
+      find.byTooltip('Consume one unit of this entry only').first,
+    );
+    await tester.pumpAndSettle();
+
+    final entries = await domainInventory.listEntries(const OwnerId(userId));
+    final quantities =
+        entries
+            .where((entry) => entry.product.productId.value == 'milk')
+            .map((entry) => entry.quantity)
+            .toList()
+          ..sort();
+    // The consumed batch lost its only unit; the other batch kept both.
+    expect(quantities, [0, 2]);
+  });
+}
