@@ -119,9 +119,10 @@ void main() {
   Future<void> pump(
     WidgetTester tester,
     double width, {
+    double height = 900,
     double textScale = 0.3,
   }) async {
-    tester.view.physicalSize = Size(width, 900);
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     // The test font (Ahem) is far wider than the real one.
@@ -163,13 +164,25 @@ void main() {
       expect(find.text('Quick Actions').hitTestable(), findsOneWidget);
       final column = tester.getRect(contentColumn);
       expect(column.width, lessThanOrEqualTo(AdaptiveLayout.pageMaxWidth));
-      // Insights and actions stack: no widget sits beside another section.
+      // Actions sit above insights so the first screen keeps them reachable.
       final insights = tester.getRect(find.byType(DashboardInsightsSection));
       final actions = tester.getRect(find.byType(DashboardEntryPoints));
-      expect(insights.bottom, lessThanOrEqualTo(actions.top));
+      expect(actions.bottom, lessThanOrEqualTo(insights.top));
       expect(insights.left, actions.left);
     });
   }
+
+  testWidgets('Quick Actions stays on the first screen at phone height', (
+    tester,
+  ) async {
+    await pump(tester, 400, height: 700);
+
+    expect(find.text('Quick Actions').hitTestable(), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(DashboardEntryPoints)).bottom,
+      lessThanOrEqualTo(700),
+    );
+  });
 
   testWidgets('quick actions and insights keep clear of each other at 2x', (
     tester,

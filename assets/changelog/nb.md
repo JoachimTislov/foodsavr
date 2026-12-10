@@ -1,3 +1,8 @@
+## 2026-12-10
+
+- Hurtighandlinger ligger nå øverst på oversikten, så de vises på første skjerm på telefoner.
+- Nettversjonen setter seg sjeldnere fast på en blank skjerm etter et tidligere besøk, fordi den venter til første skjerm er tegnet før den slår på frakoblet mellomlagring.
+
 ## 2026-12-08
 
 - Knappene Ny Handleliste og Nytt lager på oversikten og legg til-knappen på handleliste- og lagersidene viser nå at de jobber mens noe opprettes.

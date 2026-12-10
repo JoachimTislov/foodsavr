@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { goToProfile, goToSettings, openApp, waitForDashboard } from './helpers';
 
+test.use({ deviceScaleFactor: 1 });
+
 test('shows all main destinations and supports navigation between them', async ({
   page,
 }) => {

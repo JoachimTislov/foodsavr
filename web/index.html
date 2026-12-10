@@ -340,11 +340,16 @@
         },
       };
 
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-          navigator.serviceWorker.register('sw.js').catch(function () {});
-        });
+      function registerServiceWorker() {
+        if (!('serviceWorker' in navigator) || registerServiceWorker.done) return;
+        registerServiceWorker.done = true;
+        navigator.serviceWorker.register('sw.js').catch(function () {});
       }
+      // Claiming the page on `load` intercepts in-flight Flutter/CanvasKit
+      // requests and can leave the engine with no root mount (#705).
+      window.addEventListener('flutter-first-frame', registerServiceWorker, {
+        once: true,
+      });
     })();
   </script>
   <script>
