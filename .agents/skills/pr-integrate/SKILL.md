@@ -46,7 +46,7 @@ Check each requirement against the current head; the source of each rule is link
 | Scope delivers the linked issue | `pr-merge`, step 2 | `Closes #N` / `Part of #N` present |
 | No unresolved thread, no changes requested | ADR 0006 | `gh pr view N --json reviewDecision`; threads via GraphQL `pullRequest.reviewThreads { isResolved }` (paginated) |
 | Every check green on the head | ADR 0006 | `gh pr checks N` |
-| Up to date with base, no conflicts | `AGENTS.md`, Workflow | `mergeStateStatus` (`BEHIND`, `DIRTY`) |
+| No merge conflicts (green `BEHIND` may rebase-merge) | ADR 0006, merge gate | `mergeStateStatus` `DIRTY` blocks; green `BEHIND` is ready |
 | Review tier met | `scripts/github/pr_review.py` | gate verdict |
 | Stack parent merged | `queue-planner`, Lock | base is not `develop` |
 | No owner-merge rule ([.agents/reviews/owner-merge.json](../../reviews/owner-merge.json)) | `AGENTS.md`, Integration | gate verdict (`owner merge`) |
