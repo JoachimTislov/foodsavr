@@ -356,5 +356,26 @@ void main() {
       expect(assessment.matchedPrior, same(stronger));
       expect(assessment.match.similarity, greaterThan(0.65));
     });
+
+    test(
+      'matches a +-1 day strong rescan across a spring-forward DST boundary',
+      () {
+        // 2026-03-29 -> 2026-03-30 spans Europe/Oslo spring-forward (23h local day).
+        final prior = receipt(
+          basket,
+          purchasedAt: DateTime.utc(2026, 3, 29, 12),
+          totalCents: 24900,
+        );
+        final candidate = receipt(
+          basket,
+          purchasedAt: DateTime.utc(2026, 3, 30, 12),
+          totalCents: 24900,
+        );
+
+        final assessment = matcher.assess(candidate, [prior]);
+        expect(assessment.match.kind, DuplicateMatchKind.possibleDuplicate);
+        expect(assessment.matchedPrior, same(prior));
+      },
+    );
   });
 }
