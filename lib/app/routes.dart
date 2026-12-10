@@ -25,6 +25,7 @@ import 'package:foodsavr/views/legal_document_view.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/views/pending_items_view.dart';
 import 'package:foodsavr/views/product_list_view.dart';
+import 'package:foodsavr/views/purchase_history_view.dart';
 import 'package:foodsavr/views/receipt_list_view.dart';
 import 'package:foodsavr/views/select_products_view.dart';
 import 'package:foodsavr/views/settings_view.dart';
@@ -197,6 +198,10 @@ final List<StatefulShellBranch> shellBranches = [
           GoRoute(
             path: 'receipts',
             builder: (context, state) => const ReceiptListView(),
+          ),
+          GoRoute(
+            path: PurchaseHistoryView.segment,
+            builder: (context, state) => const PurchaseHistoryView(),
           ),
           GoRoute(
             path: 'transfer',
