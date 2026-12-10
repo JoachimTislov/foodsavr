@@ -635,6 +635,18 @@
     "log_out": "Log Out",
     "title": "Profile"
   },
+  "purchaseHistory": {
+    "title": "Purchase history",
+    "emptyTitle": "No purchases yet",
+    "emptySubtitle": "Scan a receipt or connect a store to see what you bought.",
+    "scanReceipt": "Scan Receipt",
+    "connectStore": "Connect a store",
+    "loadError": "Purchase history could not be loaded.",
+    "source": {
+      "receipt": "Receipt",
+      "store": "Connected store"
+    }
+  },
   "pwa": {
     "banner": {
       "install": "Install",

@@ -635,6 +635,18 @@
     "log_out": "Logg ut",
     "title": "Profil"
   },
+  "purchaseHistory": {
+    "title": "Kjøpshistorikk",
+    "emptyTitle": "Ingen kjøp ennå",
+    "emptySubtitle": "Skann en kvittering eller koble til en butikk for å se hva du har kjøpt.",
+    "scanReceipt": "Skann kvittering",
+    "connectStore": "Koble til en butikk",
+    "loadError": "Kjøpshistorikken kunne ikke lastes.",
+    "source": {
+      "receipt": "Kvittering",
+      "store": "Tilkoblet butikk"
+    }
+  },
   "pwa": {
     "banner": {
       "install": "Installer",
