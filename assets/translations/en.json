@@ -638,7 +638,7 @@
   "purchaseHistory": {
     "title": "Purchase history",
     "emptyTitle": "No purchases yet",
-    "emptySubtitle": "Scan a receipt or connect a store to see what you bought.",
+    "emptySubtitle": "Scan a receipt to see what you bought. Connecting a store is available in Settings; store purchases appear here once they are recorded.",
     "scanReceipt": "Scan Receipt",
     "connectStore": "Connect a store",
     "loadError": "Purchase history could not be loaded.",
