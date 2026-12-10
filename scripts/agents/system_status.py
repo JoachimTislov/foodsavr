@@ -33,6 +33,37 @@ API_VERSION = "agents.foodsavr.dev/v1alpha1"
 KIND = "AgentSystem"
 VALID_NAMESPACES = ("control-plane", "ci-runners", "observability", "delivery")
 
+# ADR 0003: only non-revertable classes require the owner. One table, no per-row owner=.
+ACTION_CLASS_OWNER = {
+    "revertable": "agent",
+    "billing": "owner",
+    "secret": "owner",
+    "deploy": "owner",
+    "one-way": "owner",
+    "protected-write": "owner",
+}
+# Must match session_archive.provision_steps order. billing is the only owner-class step.
+ARCHIVE_PROVISION_ORDER = ("project", "billing", "storage-api", "bucket")
+DISABLE_ORPHANED_COMMAND = "scripts/agents/agentctl workflow disable-orphaned --apply"
+ARCHIVE_BILLING_COMMAND = "make session-archive"
+ARCHIVE_PROVISION_COMMAND = "scripts/agents/agentctl sessions provision-archive --apply"
+
+
+def owner_for(action_class: str) -> str:
+    """Map an ADR 0003 action class to the status reconcile bucket."""
+    try:
+        return ACTION_CLASS_OWNER[action_class]
+    except KeyError as error:
+        raise ValueError(f"unknown action class {action_class!r}") from error
+
+
+def next_action_class(items: list[dict[str, str]]) -> str:
+    """The class of the next agent step, or of the remaining owner step."""
+    for item in items:
+        if owner_for(item["action_class"]) == "agent":
+            return item["action_class"]
+    return items[0]["action_class"] if items else "revertable"
+
 
 def _non_empty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
@@ -161,6 +192,7 @@ class LocalSnapshot:
     providers_read_only: dict[str, dict[str, Any]]
     providers_write: dict[str, dict[str, Any]]
     router_status: dict[str, Any]
+    archive_report: dict[str, Any] | None = None
 
 
 def _component(
@@ -172,7 +204,7 @@ def _component(
     message: str,
     *,
     condition_type: str,
-    owner: str = "agent",
+    action_class: str = "revertable",
     remediation: str | None = None,
 ) -> dict[str, Any]:
     return {
@@ -183,9 +215,21 @@ def _component(
         "reason": reason,
         "message": message,
         "conditionType": condition_type,
-        "owner": owner,
+        "actionClass": action_class,
+        "owner": owner_for(action_class),
         "remediation": remediation,
     }
+
+
+def _remediation(action_class: str, action: str) -> dict[str, str]:
+    return {"action_class": action_class, "owner": owner_for(action_class), "action": action}
+
+
+def _with_remediations(component: dict[str, Any], items: list[dict[str, str]]) -> dict[str, Any]:
+    tagged = [_remediation(item["action_class"], item["action"]) for item in items]
+    component["remediations"] = tagged
+    component["remediation"] = "; ".join(item["action"] for item in tagged)
+    return component
 
 
 # One page of shared-workflow history fetched while searching for one operation,
@@ -452,6 +496,55 @@ def _extract_repo_remote_state(
     return {"raw": results, "ruleset_details": ruleset_details}
 
 
+def _transcript_archive_component(arch: dict[str, Any]) -> dict[str, Any]:
+    """observability/transcript-archive: next agent provision step, or owner billing."""
+    ns, name, ctype = "observability", "transcript-archive", "ArchiveStorageReady"
+    unarchived = int(arch.get("sessions_without_archive") or 0)
+    if not arch.get("configured"):
+        return _component(
+            ns, name, "0/1", "NotReady", "Unconfigured",
+            "Archive project/bucket is not configured.",
+            condition_type=ctype, action_class="billing",
+            remediation=f"Run `{ARCHIVE_BILLING_COMMAND}`.",
+        )
+    if arch.get("check_error"):
+        return _component(
+            ns, name, "0/1", "Unknown", "GCloudCheckFailed",
+            str(arch["check_error"]),
+            condition_type=ctype, action_class="secret",
+            remediation="Run `gcloud auth login` and verify access to the archive project.",
+        )
+    missing = [step for step in ARCHIVE_PROVISION_ORDER if step in set(arch.get("missing_steps") or ())]
+    if missing:
+        next_step = missing[0]
+        if next_step == "billing":
+            return _component(
+                ns, name, "0/1", "NotReady", "BillingNotLinked",
+                f"Billing is not linked to {arch.get('project') or 'the archive project'} ({unarchived} session(s) unarchived).",
+                condition_type=ctype, action_class="billing",
+                remediation=f"Run `{ARCHIVE_BILLING_COMMAND}`.",
+            )
+        reason = "BucketNotFound" if next_step == "bucket" else "ArchiveProvisionIncomplete"
+        return _component(
+            ns, name, "0/1", "NotReady", reason,
+            f"Archive {next_step} is missing ({unarchived} session(s) unarchived).",
+            condition_type=ctype,
+            remediation=f"Run `{ARCHIVE_PROVISION_COMMAND}`.",
+        )
+    if unarchived:
+        return _component(
+            ns, name, "1/1", "Degraded", "UnarchivedSessions",
+            f"Bucket reachable; {unarchived} session(s) without archive.",
+            condition_type=ctype,
+            remediation="Run `scripts/agents/agentctl sessions archive` for pending sessions.",
+        )
+    return _component(
+        ns, name, "1/1", "Ready", "Healthy",
+        f"Bucket {arch.get('bucket')} reachable; all archivable sessions archived.",
+        condition_type=ctype,
+    )
+
+
 def observe_agent_system(
     root: Path,
     manifest: dict[str, Any],
@@ -486,7 +579,7 @@ def observe_agent_system(
         components.append(_component(
             "control-plane", "agentctl", "0/1", "Degraded", "LocalIntegrityFailed",
             "; ".join(cp_issues),
-            condition_type="ControlPlaneReady", owner="agent",
+            condition_type="ControlPlaneReady",
             remediation="Run `make hooks`, `scripts/agents/agentctl skills sync`, and `scripts/agents/agentctl heal`.",
         ))
     else:
@@ -511,7 +604,7 @@ def observe_agent_system(
         components.append(_component(
             "control-plane", "providers", f"{len(safe_ro)}/{total_providers}", "NotReady", "InsufficientSafeProviders",
             f"Need >= {min_safe} policy-safe provider(s); read-only={safe_ro}, workspace-write={safe_rw}",
-            condition_type="LocalProvidersReady", owner="owner",
+            condition_type="LocalProvidersReady",
             remediation="Install and verify at least one policy-safe CLI (`claude`, `codex`, or `agy`).",
         ))
 
@@ -535,8 +628,8 @@ def observe_agent_system(
         components.append(_component(
             "control-plane", "decision-router", "0/1", "Degraded", "RemoteRouterBlocked",
             "; ".join(blockers),
-            condition_type="DecisionRouterReady", owner="owner",
-            remediation="Run `scripts/setup/agent_router.sh --enable-remote` or set spec.router.mode=local-deterministic.",
+            condition_type="DecisionRouterReady",
+            remediation="Set spec.router.mode=local-deterministic (or run `scripts/setup/agent_router.sh --enable-remote`).",
         ))
 
     # Fetch remote state if online.
@@ -544,7 +637,7 @@ def observe_agent_system(
     def _remote_unavailable(namespace: str, name: str, condition_type: str, reason: str, detail: str) -> dict[str, Any]:
         return _component(
             namespace, name, "0/1", "Unknown", reason, detail,
-            condition_type=condition_type, owner="agent",
+            condition_type=condition_type,
         )
 
     if offline:
@@ -554,6 +647,7 @@ def observe_agent_system(
             ("ci-runners", "governance", "GovernanceEnforced"),
             ("observability", "web-monitor", "WebMonitorHealthy"),
             ("observability", "fault-intake", "FaultIntakeReady"),
+            ("observability", "transcript-archive", "ArchiveStorageReady"),
             ("delivery", "promote-channels", "ReleasePipelineReady"),
             ("delivery", "workflows", "WorkflowsClean"),
             ("delivery", "branch-ci", "BranchCIGreen"),
@@ -610,7 +704,7 @@ def observe_agent_system(
             if reasons:
                 components.append(_component(
                     "ci-runners", "agent-implement", "0/1", "NotReady", ",".join(reasons),
-                    "; ".join(msgs), condition_type="CIRunnersReady", owner="owner",
+                    "; ".join(msgs), condition_type="CIRunnersReady", action_class="secret",
                     remediation="; ".join(rems),
                 ))
             else:
@@ -637,14 +731,14 @@ def observe_agent_system(
                 components.append(_component(
                     "ci-runners", "merge-gate", "0/1", "NotReady", "MissingReleaseGateApp",
                     f"Missing Release-Gate App configuration: {', '.join(release_app_missing)}; {mode_note}.",
-                    condition_type="MergeGateReady", owner="owner",
+                    condition_type="MergeGateReady", action_class="secret",
                     remediation="Use the Release-Gate GitHub App entry in `make human`.",
                 ))
             elif conclusion in {"failure", "timed_out", "startup_failure"}:
                 components.append(_component(
                     "ci-runners", "merge-gate", "0/1", "Failing", "WorkflowFailed",
                     f"Latest merge-gate run {run_id} ended with {conclusion}; {mode_note}.",
-                    condition_type="MergeGateReady", owner="agent",
+                    condition_type="MergeGateReady",
                     remediation=f"Inspect `gh run view {run_id} --log-failed`.",
                 ))
             else:
@@ -683,7 +777,7 @@ def observe_agent_system(
                     parts.append(f"duplicate required check(s): {', '.join(dupes)}")
                 components.append(_component(
                     "ci-runners", "governance", "0/1", "Degraded", "RulesetDrift",
-                    "; ".join(parts), condition_type="GovernanceEnforced", owner="owner",
+                    "; ".join(parts), condition_type="GovernanceEnforced", action_class="protected-write",
                     remediation=f"Update default-branch ({default_branch}) ruleset required status checks.",
                 ))
             else:
@@ -719,7 +813,7 @@ def observe_agent_system(
                     components.append(_component(
                         "observability", "web-monitor", "0/1", "Unknown", "NoProbeRun",
                         f"No {obs['webMonitorWorkflow']} web-monitor or post-deploy probe run found within the search budget.",
-                        condition_type="WebMonitorHealthy", owner="owner",
+                        condition_type="WebMonitorHealthy",
                         remediation="Check that the scheduled web-monitor operation and the release post-deploy probe still run.",
                     ))
                 else:
@@ -733,21 +827,18 @@ def observe_agent_system(
                     if conclusion in {"failure", "timed_out", "startup_failure"}:
                         reasons.append("LiveProbeFailed")
                         msgs.append(f"latest {kind} {latest_run.get('id')} ended with {conclusion}")
-                        rem_items.append({"owner": "agent", "action": f"Inspect `gh run view {latest_run.get('id')} --log-failed` and triage filed heal issue"})
+                        rem_items.append({"action_class": "revertable", "action": f"Inspect `gh run view {latest_run.get('id')} --log-failed` and triage filed heal issue"})
                     if auto_heal != "true":
                         reasons.append("AutoHealDisabled")
                         msgs.append(f"{obs['autoHealVar']}={auto_heal or 'unset'}")
-                        rem_items.append({"owner": "owner", "action": "Run `make monitoring` in a terminal to enable AUTO_HEAL_ENABLED"})
+                        rem_items.append({"action_class": "deploy", "action": "Run `make monitoring` in a terminal to enable AUTO_HEAL_ENABLED"})
                     if reasons:
                         status = "Failing" if "LiveProbeFailed" in reasons else "Degraded"
-                        comp = _component(
+                        components.append(_with_remediations(_component(
                             "observability", "web-monitor", "0/1", status, ",".join(reasons),
                             "; ".join(msgs), condition_type="WebMonitorHealthy",
-                            owner="owner" if auto_heal != "true" and "LiveProbeFailed" not in reasons else "agent",
-                            remediation="; ".join(item["action"] for item in rem_items),
-                        )
-                        comp["remediations"] = rem_items
-                        components.append(comp)
+                            action_class=next_action_class(rem_items),
+                        ), rem_items))
                     else:
                         components.append(_component(
                             "observability", "web-monitor", "1/1", "Ready", "Healthy",
@@ -765,14 +856,14 @@ def observe_agent_system(
                 components.append(_component(
                     "observability", "fault-intake", "0/1", "NotReady", "MissingWIFVars",
                     f"Missing repo variable(s): {', '.join(missing_wif)} ({obs['telemetryPollVar']}={poll_enabled or 'unset'})",
-                    condition_type="FaultIntakeReady", owner="owner",
+                    condition_type="FaultIntakeReady", action_class="deploy",
                     remediation="Run `make infra-gcp-apply ENV=test` to restore the test environment's GCP WIF variables.",
                 ))
             elif poll_enabled != "true":
                 components.append(_component(
                     "observability", "fault-intake", "0/1", "Suspended", "TelemetryPollDisabled",
                     f"WIF configured, but {obs['telemetryPollVar']}={poll_enabled or 'unset'}.",
-                    condition_type="FaultIntakeReady", owner="owner",
+                    condition_type="FaultIntakeReady", action_class="deploy",
                     remediation="Run `make monitoring` to enable TELEMETRY_POLL_ENABLED if pull polling is desired.",
                 ))
             else:
@@ -781,6 +872,9 @@ def observe_agent_system(
                     "GCP WIF variables and telemetry polling are configured.",
                     condition_type="FaultIntakeReady",
                 ))
+
+        # 9. observability/transcript-archive
+        components.append(_transcript_archive_component(local.archive_report or {}))
 
         # 10. delivery/promote-channels
         topology = (variables or {}).get("RELEASE_TOPOLOGY")
@@ -795,7 +889,7 @@ def observe_agent_system(
             components.append(_component(
                 "delivery", "promote-channels", "0/1", "NotReady", "InvalidReleaseTopology",
                 f"Unknown release topology: {topology!r}.",
-                condition_type="ReleasePipelineReady", owner="owner",
+                condition_type="ReleasePipelineReady", action_class="deploy",
                 remediation=f"Set RELEASE_TOPOLOGY to one of: {', '.join(TOPOLOGY_CHANNELS)}.",
             ))
         else:
@@ -809,7 +903,7 @@ def observe_agent_system(
                 components.append(_component(
                     "delivery", "promote-channels", "0/1", "Failed", "MissingReleaseBranch",
                     f"Missing branch(es) on origin: {', '.join(missing_branches)} (latest promote run={conclusion or 'none'}).",
-                    condition_type="ReleasePipelineReady", owner="owner",
+                    condition_type="ReleasePipelineReady", action_class="protected-write",
                     remediation=f"Create missing branch(es) on origin: {', '.join(missing_branches)}.",
                 ))
             elif not ok_pr:
@@ -818,14 +912,14 @@ def observe_agent_system(
                 components.append(_component(
                     "delivery", "promote-channels", "0/1", "Unknown", "NoPromoteRun",
                     f"No {delivery['promoteWorkflow']} run for '{delivery.get('promoteRunName', 'promotion')}' found within the search budget.",
-                    condition_type="ReleasePipelineReady", owner="owner",
+                    condition_type="ReleasePipelineReady", action_class="deploy",
                     remediation="Run `make promote` or wait for the scheduled promotion so a promotion run exists.",
                 ))
             elif TOPOLOGY_CHANNELS[topology] and conclusion in {"failure", "timed_out", "startup_failure"}:
                 components.append(_component(
                     "delivery", "promote-channels", "0/1", "Failed", "PromoteWorkflowFailed",
                     f"Latest {delivery['promoteWorkflow']} run {run_id} ended with {conclusion}.",
-                    condition_type="ReleasePipelineReady", owner="agent",
+                    condition_type="ReleasePipelineReady",
                     remediation=f"Inspect `gh run view {run_id} --log-failed`.",
                 ))
             else:
@@ -854,8 +948,8 @@ def observe_agent_system(
             components.append(_component(
                 "delivery", "workflows", "0/1", "Degraded", "OrphanedActiveWorkflows",
                 f"Active workflows missing from the default branch: {names}",
-                condition_type="WorkflowsClean", owner="owner",
-                remediation="Run `make disable-orphaned-workflows`.",
+                condition_type="WorkflowsClean",
+                remediation=f"Run `{DISABLE_ORPHANED_COMMAND}`.",
             ))
         else:
             components.append(_component(
@@ -887,21 +981,19 @@ def observe_agent_system(
                         red.append((branch, workflow, run))
             if red:
                 green_branches = len(ci_branches) - len({b for b, _, _ in red})
-                comp = _component(
-                    "delivery", "branch-ci", f"{green_branches}/{len(ci_branches)}", "Failed", "BranchCIRed",
-                    "; ".join(f"{b}: {w} run {r.get('id')} {r.get('conclusion')}" for b, w, r in red),
-                    condition_type="BranchCIGreen", owner="agent",
-                )
-                comp["remediations"] = [
+                rem_items = [
                     {
-                        "owner": "agent",
+                        "action_class": "revertable",
                         "action": f"Fix the red `{w}` run on `{b}`: {r.get('html_url') or r.get('id')} "
                                   f"(`gh run view {r.get('id')} --log-failed`).",
                     }
                     for b, w, r in red
                 ]
-                comp["remediation"] = "; ".join(item["action"] for item in comp["remediations"])
-                components.append(comp)
+                components.append(_with_remediations(_component(
+                    "delivery", "branch-ci", f"{green_branches}/{len(ci_branches)}", "Failed", "BranchCIRed",
+                    "; ".join(f"{b}: {w} run {r.get('id')} {r.get('conclusion')}" for b, w, r in red),
+                    condition_type="BranchCIGreen",
+                ), rem_items))
             else:
                 components.append(_component(
                     "delivery", "branch-ci", f"{len(ci_branches)}/{len(ci_branches)}", "Ready", "Healthy",
@@ -937,15 +1029,14 @@ def observe_agent_system(
             continue
         if c.get("remediations"):
             for item in c["remediations"]:
-                bucket_key = "owner" if item.get("owner") == "owner" else "agent"
+                bucket_key = owner_for(item["action_class"])
                 reconcile[bucket_key].append({
                     "component": f"{c['namespace']}/{c['name']}",
                     "reason": c["reason"],
                     "action": item["action"],
                 })
         elif c.get("remediation"):
-            bucket_key = "owner" if c["owner"] == "owner" else "agent"
-            reconcile[bucket_key].append({
+            reconcile[c["owner"]].append({
                 "component": f"{c['namespace']}/{c['name']}",
                 "reason": c["reason"],
                 "action": c["remediation"],

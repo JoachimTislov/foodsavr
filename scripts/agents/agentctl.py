@@ -39,6 +39,13 @@ import session_archive as sa  # noqa: E402
 import system_status as ss  # noqa: E402
 import harness_usage as hu  # noqa: E402
 
+sys.path.insert(0, str(ROOT / "scripts" / "github"))
+from workflow_inventory import (  # noqa: E402
+    DEFAULT_BRANCH_TREE_ENDPOINT,
+    WORKFLOWS_ENDPOINT,
+    active_orphaned_workflows,
+)
+
 sys.path.insert(0, str(ROOT / "scripts"))
 import instance_local  # noqa: E402
 
@@ -763,6 +770,30 @@ def archive_config() -> dict[str, Any] | None:
     local = instance_local.load(ROOT).get("sessionArchive")
     return sa.load_config(configured_path("AGENT_ARCHIVE_CONFIG", ROOT / ".agents/sessions/archive.json"),
                           local=local if isinstance(local, dict) else None)
+
+
+def archive_report(sessions: list[dict[str, Any]], *, probe: bool = False) -> dict[str, Any]:
+    """Transcript archive health for `agentctl status` (config, missing provision steps, unarchived sessions)."""
+    config = archive_config()
+
+    def harness(session_id: str) -> str:
+        prefix = session_id.split(":", 1)[0]
+        return tr.HARNESS_ALIASES.get(prefix, prefix)
+
+    archivable = [row for row in sessions if harness(str(row.get("session_id", ""))) in sa.ARCHIVABLE]
+    missing_sessions = [row["session_id"] for row in archivable if not row.get("transcript")]
+    report: dict[str, Any] = {
+        "configured": config is not None,
+        "bucket": f"gs://{sa.bucket_name(config)}/{config['prefix']}" if config else None,
+        "project": (config or {}).get("project"),
+        "sessions_without_archive": len(missing_sessions),
+    }
+    if probe and config is not None:
+        try:
+            report["missing_steps"] = sa.missing_provision_steps(config)
+        except sa.ArchiveError as error:
+            report["check_error"] = str(error)
+    return report
 
 
 def make_redactor() -> Any:
@@ -2197,7 +2228,7 @@ def doctor(args: argparse.Namespace) -> int:
     return 0
 
 
-def _local_system_snapshot() -> ss.LocalSnapshot:
+def _local_system_snapshot(*, probe_archive: bool = False) -> ss.LocalSnapshot:
     manifest_errors = validate_declarative_manifests()
     catalog = agent_skills.discover(ROOT)
     skills_errors = agent_skills.validation_errors(ROOT, catalog) + agent_skills.context_errors(ROOT) + agent_skills.drift(ROOT, catalog)
@@ -2224,6 +2255,7 @@ def _local_system_snapshot() -> ss.LocalSnapshot:
         providers_read_only=providers_ro,
         providers_write=providers_rw,
         router_status=_router_status_payload(),
+        archive_report=archive_report(records(INDEX), probe=probe_archive),
     )
 
 
@@ -2270,7 +2302,9 @@ def status_command(args: argparse.Namespace) -> int:
     if errors:
         print(json.dumps({"valid": False, "errors": errors}, indent=2))
         return 1
-    report = ss.observe_agent_system(ROOT, manifest, _local_system_snapshot(), offline=bool(args.offline))
+    report = ss.observe_agent_system(
+        ROOT, manifest, _local_system_snapshot(probe_archive=not args.offline), offline=bool(args.offline),
+    )
     ns = getattr(args, "namespace", None)
     ref = hu.utc_now()
     if not args.offline:
@@ -4543,6 +4577,42 @@ def workflow_run(args: argparse.Namespace) -> int:
     return 0 if result["status"] in {"succeeded", "unavailable"} else 1
 
 
+def workflow_disable_orphaned(args: argparse.Namespace) -> int:
+    """Disable active GitHub Actions workflows whose files are gone from the default branch."""
+    ok_repo, repo_payload, repo_err = ss.default_gh_api(ROOT, "repos/{owner}/{repo}")
+    if not ok_repo or not isinstance(repo_payload, dict):
+        raise ValueError(repo_err or "could not read repository")
+    repo = repo_payload.get("full_name")
+    if not isinstance(repo, str) or not repo:
+        raise ValueError("repository full_name is missing")
+    endpoint = f"repos/{repo}"
+    ok_wf, wf_payload, wf_err = ss.default_gh_api(ROOT, f"{endpoint}/{WORKFLOWS_ENDPOINT}")
+    ok_tree, tree_payload, tree_err = ss.default_gh_api(ROOT, f"{endpoint}/{DEFAULT_BRANCH_TREE_ENDPOINT}")
+    if not ok_wf or not ok_tree:
+        raise ValueError(wf_err or tree_err or "GitHub workflow data unavailable.")
+    orphans = active_orphaned_workflows(wf_payload, tree_payload)
+    if not orphans:
+        print(f"No active orphaned workflows in {repo}.")
+        return 0
+    print(f"Active workflows missing from the default branch of {repo}:")
+    for workflow_id, name in orphans.items():
+        print(f"  - {name} (id {workflow_id})")
+    if not args.apply:
+        print(f"Re-run with --apply to disable them (`{ss.DISABLE_ORPHANED_COMMAND}`).")
+        return 0
+    failed = False
+    for workflow_id, name in orphans.items():
+        result = subprocess.run(
+            ["gh", "workflow", "disable", str(workflow_id), "--repo", repo],
+            cwd=ROOT,
+            timeout=30,
+        )
+        failed |= result.returncode != 0
+        if result.returncode == 0:
+            print(f"Disabled {name}.")
+    return int(failed)
+
+
 def workflow_cancel(args: argparse.Namespace) -> int:
     """Cancel a persisted run and signal its owning runner when still active."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", args.run_id):
@@ -4724,6 +4794,11 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--capture-raw", action="store_true", help="persist redacted raw provider output; disabled by default policy")
     cancel = workflow_commands.add_parser("cancel")
     cancel.add_argument("run_id")
+    disable_orphaned = workflow_commands.add_parser(
+        "disable-orphaned",
+        help="disable active GitHub Actions workflows missing from the default branch",
+    )
+    disable_orphaned.add_argument("--apply", action="store_true", help="disable the listed workflows (default: print them)")
     router = commands.add_parser("router")
     router_commands = router.add_subparsers(dest="router_command", required=True)
     router_plan_parser = router_commands.add_parser("plan")
@@ -4888,6 +4963,8 @@ def main(argv: list[str] | None = None) -> int:
         return workflow_run(args)
     if args.command == "workflow" and args.workflow_command == "cancel":
         return workflow_cancel(args)
+    if args.command == "workflow" and args.workflow_command == "disable-orphaned":
+        return workflow_disable_orphaned(args)
     if args.command == "router" and args.router_command == "plan":
         return router_plan(args)
     if args.command == "router" and args.router_command == "decide":

@@ -3014,6 +3014,59 @@ def fake_token(prefix: str, length: int = 36) -> str:
     return prefix + ("A1b2" * ((length + 3) // 4))[:length]
 
 
+class DisableOrphanedWorkflowsTest(unittest.TestCase):
+    def payloads(self, orphan_state: str = "active") -> dict[str, tuple]:
+        return {
+            "repos/{owner}/{repo}": (True, {"full_name": "owner/foodsavr"}, ""),
+            "repos/owner/foodsavr/actions/workflows?per_page=100": (True, {"workflows": [
+                {"id": 1, "name": "Flutter Analyze", "path": ".github/workflows/flutter-analyze.yml", "state": orphan_state},
+                {"id": 2, "name": "Live workflow", "path": ".github/workflows/live.yml", "state": "active"},
+            ]}, ""),
+            "repos/owner/foodsavr/git/trees/HEAD?recursive=1": (
+                True, {"truncated": False, "tree": [{"type": "blob", "path": ".github/workflows/live.yml"}]}, "",
+            ),
+        }
+
+    def run_command(self, apply: bool, orphan_state: str = "active"):
+        module = load_agentctl_module()
+        payloads = self.payloads(orphan_state)
+        disabled: list[list[str]] = []
+
+        def gh_api(root: Path, endpoint: str):
+            return payloads[endpoint]
+
+        def run(cmd, **kwargs):
+            disabled.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        output = io.StringIO()
+        with patch.object(module.ss, "default_gh_api", side_effect=gh_api), \
+                patch.object(module.subprocess, "run", side_effect=run), \
+                contextlib.redirect_stdout(output):
+            code = module.workflow_disable_orphaned(argparse.Namespace(apply=apply))
+        return code, output.getvalue(), disabled
+
+    def test_apply_disables_active_orphans(self) -> None:
+        code, output, disabled = self.run_command(apply=True)
+        self.assertEqual(code, 0)
+        self.assertIn("Flutter Analyze", output)
+        self.assertNotIn("Live workflow", output)
+        self.assertEqual(disabled, [["gh", "workflow", "disable", "1", "--repo", "owner/foodsavr"]])
+
+    def test_without_apply_lists_and_does_not_disable(self) -> None:
+        code, output, disabled = self.run_command(apply=False)
+        self.assertEqual(code, 0)
+        self.assertIn("Flutter Analyze", output)
+        self.assertIn("--apply", output)
+        self.assertEqual(disabled, [])
+
+    def test_no_active_orphans(self) -> None:
+        code, output, disabled = self.run_command(apply=True, orphan_state="disabled_manually")
+        self.assertEqual(code, 0)
+        self.assertIn("No active orphaned workflows", output)
+        self.assertEqual(disabled, [])
+
+
 class ArchiveTest(unittest.TestCase):
     """Session transcript archive (#278): redaction, bundle, transport, commands."""
 

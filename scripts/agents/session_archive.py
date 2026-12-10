@@ -512,6 +512,23 @@ class ProvisionStep(NamedTuple):
     owner: bool = False  # links billing: runs only when the owner passes --link-billing
 
 
+def missing_provision_steps(config: Mapping[str, Any], gcloud: Gcloud | None = None, timeout: int = 8) -> list[str]:
+    """Names of provision steps that are not done yet. Read-only; never mutates."""
+    gcloud = gcloud or Gcloud(config.get("project"))
+    if not gcloud.available():
+        raise ArchiveError("gcloud not found on PATH; install the Google Cloud CLI then run `gcloud auth login`")
+    missing: list[str] = []
+    for step in provision_steps(config):
+        try:
+            checked = gcloud.run(step.check[1:], timeout=timeout)
+        except ArchiveError:
+            missing.append(step.name)
+            continue
+        if not (checked.returncode == 0 and step.done(checked.stdout or "")):
+            missing.append(step.name)
+    return missing
+
+
 def provision_steps(config: Mapping[str, Any]) -> list[ProvisionStep]:
     """Dedicated archive project, billing link, Storage API, then the bucket (#278)."""
     bucket, project = bucket_name(config), str(config.get("project") or "")
