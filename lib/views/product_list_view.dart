@@ -19,6 +19,7 @@ import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
+import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../widgets/product/product_card_compact.dart';
 import '../widgets/common/empty_state_widget.dart';
@@ -77,6 +78,7 @@ class _ProductListViewState extends State<ProductListView> {
     });
     _controller = ProductListController(
       productService: getIt<ProductService>(),
+      stock: getIt<OwnedStock>(),
       collectionService: getIt<CollectionService>(),
       authService: getIt(),
       showGlobalProducts: widget.showGlobalProducts,
@@ -496,6 +498,10 @@ class _ProductListViewState extends State<ProductListView> {
             onPressed: () async {
               Navigator.of(dialogContext).pop();
               try {
+                final userId = _controller.userId;
+                if (userId != null) {
+                  await getIt<OwnedStock>().remove(userId, product.id);
+                }
                 await getIt<ProductService>().deleteProduct(product.id);
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(

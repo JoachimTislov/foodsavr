@@ -19,6 +19,7 @@ import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
+import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../utils/collection_types.dart';
 import '../utils/registration_mirror.dart';
@@ -64,6 +65,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
       getIt<CollectionPreferencesController>();
 
   List<Product> products = [];
+  OwnedStock? _stock;
   bool deleting = false;
   late Collection currentCollection;
   late final ListQueryState query;
@@ -120,6 +122,10 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   void initState() {
     super.initState();
     currentCollection = widget.collection;
+    if (getIt.isRegistered<OwnedStock>()) {
+      _stock = getIt<OwnedStock>();
+      _stock!.addListener(_onStockChanged);
+    }
     getIt<CameraCapability>().hasCamera().then((value) {
       if (mounted) setState(() => canScan = value);
     });
@@ -130,13 +136,40 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
 
   @override
   void dispose() {
+    _stock?.removeListener(_onStockChanged);
     query.dispose();
     selection.dispose();
     super.dispose();
   }
 
+  void _onStockChanged() {
+    final stock = _stock;
+    if (!mounted || stock == null) return;
+    final next = [
+      for (final product in products)
+        if (!stock.isRemoved(product.id)) product,
+    ];
+    if (next.length == products.length) return;
+    setState(() => products = next);
+  }
+
   Future<void> refreshCollectionAndProducts() async {
     await query.restore();
+    final stock = _stock;
+    if (stock != null) {
+      final updated = await collectionService.getCollection(
+        currentCollection.id,
+      );
+      if (updated == null) throw StateError('The collection is unavailable.');
+      final loadedProducts = await stock.heldIn(updated);
+      if (!mounted) return;
+      setState(() {
+        currentCollection = updated;
+        products = loadedProducts;
+      });
+      await afterContentsLoaded();
+      return;
+    }
     final updated = await collectionService.getCollection(currentCollection.id);
     if (updated == null) throw StateError('The collection is unavailable.');
     final (collection, loadedProducts) = await collectionService.loadContents(
@@ -360,6 +393,10 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
 
   Future<void> deleteProduct(Product product) =>
       changeItem(product.id, () async {
+        final stock = _stock;
+        if (stock != null) {
+          await stock.remove(currentCollection.userId, product.id);
+        }
         await productService.deleteProduct(product.id);
         await clearTick(product.id);
         if (mounted) await refreshCollectionAndProducts();

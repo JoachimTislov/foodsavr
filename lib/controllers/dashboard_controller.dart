@@ -13,6 +13,7 @@ import '../models/receipt_record.dart';
 import '../models/waste_insight.dart';
 import '../services/collection_service.dart';
 import '../services/insights/insight_generator.dart';
+import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../utils/collection_types.dart';
 import 'collection_preferences_controller.dart';
@@ -29,6 +30,7 @@ class DashboardController extends ChangeNotifier {
   final IReceiptRepository _receipts;
   final InsightGenerator<WasteInsight> _wasteGenerator;
   final Logger _logger;
+  final OwnedStock? _stock;
 
   DashboardController(
     this._authService,
@@ -37,9 +39,11 @@ class DashboardController extends ChangeNotifier {
     this._preferences,
     this._receipts,
     this._wasteGenerator,
-    this._logger,
-  ) {
+    this._logger, {
+    OwnedStock? stock,
+  }) : _stock = stock {
     _preferences.addListener(_onPreferencesChanged);
+    _stock?.addListener(_onStockChanged);
   }
 
   List<Product> estimatedProducts = const [];
@@ -51,6 +55,7 @@ class DashboardController extends ChangeNotifier {
   DashboardInsights _insights = const DashboardInsights();
   bool _isEmptyAccount = false;
   WasteInsight? _waste;
+  List<ReceiptRecord> _receiptRecords = const [];
   int _loadGeneration = 0;
   int? _loadedExpiringSoonDays;
 
@@ -96,22 +101,38 @@ class DashboardController extends ChangeNotifier {
       return;
     }
 
-    final results = await Future.wait([
-      _productService.getExpired(userId),
-      _productService.getExpiringSoon(
-        userId,
+    final stock = _stock;
+    final List<Product> expired;
+    final List<Product> expiringSoon;
+    final List<Collection> collections;
+    final List<Product> products;
+    if (stock != null) {
+      products = await stock.list(userId);
+      expired = OwnedStock.expiredOf(products);
+      expiringSoon = OwnedStock.soonOf(
+        products,
         expiringSoonDays: expiringSoonDays,
-      ),
-      _collectionService.getCollectionsForUser(userId),
-    ]);
+      );
+      collections = await _collectionService.getCollectionsForUser(userId);
+    } else {
+      final results = await Future.wait([
+        _productService.getExpired(userId),
+        _productService.getExpiringSoon(
+          userId,
+          expiringSoonDays: expiringSoonDays,
+        ),
+        _collectionService.getCollectionsForUser(userId),
+      ]);
+      expired = results[0] as List<Product>;
+      expiringSoon = results[1] as List<Product>;
+      collections = results[2] as List<Collection>;
+      // Served from the cache the product lists above just filled.
+      products = await _productService.getProducts(userId);
+    }
 
     if (generation != _loadGeneration) return;
-
-    final collections = results[2] as List<Collection>;
-    // Served from the cache the product lists above just filled.
-    final products = await _productService.getProducts(userId);
     final productCounts = await _resolveCounts(userId, collections);
-    final receipts = await _loadReceipts(userId);
+    final receipts = _receiptRecords = await _loadReceipts(userId);
     final waste = await _loadWaste(userId);
 
     if (generation != _loadGeneration) return;
@@ -119,8 +140,8 @@ class DashboardController extends ChangeNotifier {
     estimatedProducts = products
         .where((p) => p.expiries.any((entry) => entry.estimated))
         .toList();
-    _expired = results[0] as List<Product>;
-    _expiringSoon = results[1] as List<Product>;
+    _expired = expired;
+    _expiringSoon = expiringSoon;
     _inventories = _ofType(collections, CollectionType.inventory);
     _shoppingLists = _ofType(collections, CollectionType.shoppingList);
     _productCounts = productCounts;
@@ -216,9 +237,32 @@ class DashboardController extends ChangeNotifier {
     }
   }
 
+  /// A local delete already updated [OwnedStock]; publish that list without
+  /// waiting for another fetch.
+  void _onStockChanged() {
+    final userId = _authService.getUserId();
+    final stock = _stock;
+    if (userId == null || stock == null) return;
+    final products = stock.peek(userId);
+    if (products == null) return;
+    estimatedProducts = products
+        .where((p) => p.expiries.any((entry) => entry.estimated))
+        .toList();
+    _expired = OwnedStock.expiredOf(products);
+    _expiringSoon = OwnedStock.soonOf(
+      products,
+      expiringSoonDays: _preferences.expiringSoonDays,
+    );
+    _insights = _buildInsights(products, _receiptRecords);
+    _isEmptyAccount =
+        _inventories.isEmpty && _shoppingLists.isEmpty && products.isEmpty;
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _preferences.removeListener(_onPreferencesChanged);
+    _stock?.removeListener(_onStockChanged);
     super.dispose();
   }
 }

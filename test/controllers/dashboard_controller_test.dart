@@ -10,7 +10,11 @@ import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/dashboard_insights.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/receipt_record.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/product_snapshot.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/models/user_preferences_model.dart';
@@ -94,6 +98,46 @@ void main() {
     preferences.dispose();
     preferenceStore.dispose();
     await authChanges.close();
+  });
+
+  test('reads inventory stock and drops a local delete', () async {
+    final inventory = FakeInventoryApi();
+    await inventory.addEntry(
+      const OwnerId('user_1'),
+      product: const ProductSnapshot(
+        productId: ProductId('milk'),
+        name: 'Milk',
+      ),
+      quantity: 1,
+      operationId: const OperationId('seed'),
+      expiryDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    final stock = OwnedStock(inventory);
+    final dash = DashboardController(
+      mockAuthService,
+      mockProductService,
+      mockCollectionService,
+      preferences,
+      FakeReceiptRepository(),
+      FakeWasteInsightGenerator(),
+      Logger(level: Level.off),
+      stock: stock,
+    );
+    addTearDown(dash.dispose);
+    when(() => mockAuthService.getUserId()).thenReturn('user_1');
+    when(
+      () => mockCollectionService.getCollectionsForUser('user_1'),
+    ).thenAnswer((_) async => []);
+
+    await dash.load();
+
+    expect(dash.expiringSoon.map((product) => product.id), ['milk']);
+    verifyNever(() => mockProductService.getProducts(any()));
+    verifyNever(() => mockProductService.getExpired(any()));
+
+    await stock.remove('user_1', 'milk');
+
+    expect(dash.expiringSoon, isEmpty);
   });
 
   group('DashboardController', () {

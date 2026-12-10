@@ -185,7 +185,15 @@ class ProductRepository implements IProductRepository {
   @override
   Future<void> delete(String id) async {
     final reference = _firestore.collection(_collectionName).doc(id);
-    final snapshot = await reference.get();
+    final DocumentSnapshot<Map<String, dynamic>> snapshot;
+    try {
+      snapshot = await reference.get();
+    } on FirebaseException catch (e) {
+      // A missing document cannot satisfy the owner read rule, so a second
+      // delete of an id the UI still shows is a no-op (#815).
+      if (e.code == 'not-found' || e.code == 'permission-denied') return;
+      rethrow;
+    }
     if (!snapshot.exists) return;
 
     final product = Product.fromJson(snapshot.data()!);

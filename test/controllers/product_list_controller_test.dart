@@ -3,7 +3,9 @@ import 'package:foodsavr/controllers/product_list_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/view_mode_helper.dart';
@@ -14,6 +16,22 @@ class MockAuthService extends Mock implements IAuthService {}
 class MockProductService extends Mock implements ProductService {}
 
 class MockCollectionService extends Mock implements CollectionService {}
+
+class _Stock extends OwnedStock {
+  _Stock() : super(FakeInventoryApi());
+
+  final rows = <String?, List<Product>>{};
+  final calls = <(String?, bool)>[];
+
+  @override
+  Future<List<Product>> list(
+    String? userId, {
+    bool forceRefresh = false,
+  }) async {
+    calls.add((userId, forceRefresh));
+    return rows[userId] ?? const [];
+  }
+}
 
 Product _product(String id, String name) =>
     Product(id: id, name: name, description: '', userId: 'user_1');
@@ -31,10 +49,12 @@ void main() {
   late MockAuthService mockAuthService;
   late MockProductService mockProductService;
   late MockCollectionService mockCollectionService;
+  late _Stock stock;
 
   ProductListController buildController({bool showGlobalProducts = false}) =>
       ProductListController(
         productService: mockProductService,
+        stock: stock,
         collectionService: mockCollectionService,
         authService: mockAuthService,
         showGlobalProducts: showGlobalProducts,
@@ -44,6 +64,7 @@ void main() {
     mockAuthService = MockAuthService();
     mockProductService = MockProductService();
     mockCollectionService = MockCollectionService();
+    stock = _Stock();
   });
 
   group('ProductListController', () {
@@ -64,7 +85,7 @@ void main() {
       expect(notified, true);
       expect(controller.products, isEmpty);
       expect(controller.productInventories, isEmpty);
-      verifyNever(() => mockProductService.getProducts(any()));
+      expect(stock.calls, isEmpty);
       controller.dispose();
     });
 
@@ -85,9 +106,7 @@ void main() {
           ),
         ];
         when(() => mockAuthService.getUserId()).thenReturn(userId);
-        when(
-          () => mockProductService.getProducts(userId, forceRefresh: false),
-        ).thenAnswer((_) async => products);
+        stock.rows[userId] = products;
         when(
           () => mockCollectionService.getCollectionsForUser(userId),
         ).thenAnswer((_) async => collections);
@@ -110,9 +129,7 @@ void main() {
       const firstUserId = 'user_1';
       const secondUserId = 'user_2';
       when(() => mockAuthService.getUserId()).thenReturn(firstUserId);
-      when(
-        () => mockProductService.getProducts(firstUserId, forceRefresh: true),
-      ).thenAnswer((_) async => []);
+      stock.rows[firstUserId] = const [];
       when(
         () => mockCollectionService.getCollectionsForUser(firstUserId),
       ).thenAnswer((_) async => []);
@@ -121,9 +138,7 @@ void main() {
       await controller.load(forceRefresh: true);
 
       when(() => mockAuthService.getUserId()).thenReturn(secondUserId);
-      when(
-        () => mockProductService.getProducts(secondUserId, forceRefresh: true),
-      ).thenAnswer((_) async => [_product('p9', 'Cheese')]);
+      stock.rows[secondUserId] = [_product('p9', 'Cheese')];
       when(
         () => mockCollectionService.getCollectionsForUser(secondUserId),
       ).thenAnswer((_) async => []);
@@ -131,12 +146,7 @@ void main() {
       await controller.load(forceRefresh: true);
 
       expect(controller.products.map((p) => p.id), ['p9']);
-      verify(
-        () => mockProductService.getProducts(firstUserId, forceRefresh: true),
-      ).called(1);
-      verify(
-        () => mockProductService.getProducts(secondUserId, forceRefresh: true),
-      ).called(1);
+      expect(stock.calls, [(firstUserId, true), (secondUserId, true)]);
       controller.dispose();
     });
 
@@ -150,6 +160,7 @@ void main() {
 
       expect(controller.products.map((p) => p.id), ['g1']);
       expect(controller.productInventories, isEmpty);
+      expect(stock.calls, isEmpty);
       verifyNever(() => mockCollectionService.getCollectionsForUser(any()));
       verifyNever(() => mockAuthService.getUserId());
       controller.dispose();
@@ -161,9 +172,7 @@ void main() {
         const userId = 'user_1';
         final products = [_product('p1', 'Milk')];
         when(() => mockAuthService.getUserId()).thenReturn(userId);
-        when(
-          () => mockProductService.getProducts(userId, forceRefresh: false),
-        ).thenAnswer((_) async => products);
+        stock.rows[userId] = products;
         when(
           () => mockCollectionService.getCollectionsForUser(userId),
         ).thenAnswer(

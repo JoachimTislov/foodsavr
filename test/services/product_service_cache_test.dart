@@ -197,6 +197,19 @@ void main() {
     expect(repository.getProductsCalls, 2);
   });
 
+  test('a deleted product is not served from a stale read', () async {
+    final repository = _CountingProductRepository([
+      _product('p1'),
+      _product('p2'),
+    ]);
+    final service = makeService(repository);
+
+    await service.getProducts('user-1');
+    await service.deleteProduct('p1');
+
+    expect((await service.getProducts('user-1')).map((p) => p.id), ['p2']);
+  });
+
   test('mutation invalidates the cache', () async {
     final repository = _CountingProductRepository([_product('p1')]);
     final service = makeService(repository);

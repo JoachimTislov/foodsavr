@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../controllers/expiry_review_queue.dart';
 import '../models/product_model.dart';
+import '../service_locator.dart';
+import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../utils/expiry_capture.dart';
 import '../widgets/expiry/expiry_date_input.dart';
@@ -51,10 +53,9 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
   /// Drops or updates a product that changed elsewhere, so the queue moves on.
   Future<void> _refresh(Product stale) async {
     try {
-      final current = await widget.service.getProducts(
-        stale.userId,
-        forceRefresh: true,
-      );
+      final current = getIt.isRegistered<OwnedStock>()
+          ? await getIt<OwnedStock>().list(stale.userId, forceRefresh: true)
+          : await widget.service.getProducts(stale.userId, forceRefresh: true);
       final fresh = current.where((p) => p.id == stale.id).firstOrNull;
       if (fresh == null) {
         _products.remove(stale.id);

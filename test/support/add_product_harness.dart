@@ -17,6 +17,7 @@ import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/expiry_scanner_service.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/scan_stock_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
@@ -162,6 +163,7 @@ class AddProductHarness {
       ..registerSingleton<CatalogueApi>(catalogue)
       ..registerSingleton<InventoryApi>(inventory)
       ..registerSingleton<InventoryEntryApi>(inventory)
+      ..registerSingleton<OwnedStock>(OwnedStock(inventory))
       ..registerSingleton<ScanStockService>(
         ScanStockService(
           catalogue,
