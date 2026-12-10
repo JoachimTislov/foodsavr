@@ -1,5 +1,6 @@
 ## 2026-12-10
 
+- Matching a barcode to a receipt line no longer closes leftover units, and confirming an estimated date keeps that line open until you match it. You can pick a receipt line beyond the three suggestions.
 - You can suggest a private product for the global registry (an admin reviews it before it is published) or open Open Food Facts to submit it there yourself.
 - Quick Actions now sit at the top of the dashboard, so they stay on the first screen on phones.
 - The web app is less likely to get stuck on a blank screen after a previous visit, because it waits for the first screen to paint before turning on offline caching.

@@ -106,6 +106,13 @@ void main() {
       expect(controller.selected, product);
       expect(controller.receiptCandidates, hasLength(3));
       expect(controller.receiptCandidates.first, lines.last);
+      expect(controller.hasMoreReceiptLines, isTrue);
+      expect(controller.openReceiptLines.map((line) => line.id), [
+        'Apple',
+        'Bread',
+        'Coffee',
+        'Milk',
+      ]);
       expect(harness.openFoodFacts.lookups, isEmpty);
       controller.chooseReceiptLine(lines.last, controller.draftBarcode!);
       expect(controller.date, DateTime(2027, 12, 31));

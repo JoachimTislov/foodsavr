@@ -24,25 +24,36 @@ void main() {
     expect(changed.expiries.single.quantity, 3);
   });
 
-  test('same-day confirmation wins in either registration order', () {
+  test('same-day estimated and confirmed batches stay separate', () {
     final date = DateTime(2027, 1, 1);
+    final estimatedAt = DateTime(2026, 12, 20);
     final confirmedAt = DateTime(2026, 12, 28);
-    for (final estimatedFirst in [false, true]) {
-      final merged = product
-          .copyWith(expiries: [])
-          .withExpiry(
-            date,
-            estimated: estimatedFirst,
-            registeredAt: estimatedFirst ? null : confirmedAt,
-          )
-          .withExpiry(
-            date,
-            estimated: !estimatedFirst,
-            registeredAt: estimatedFirst ? confirmedAt : null,
-          );
-      expect(merged.expiries.single.estimated, isFalse);
-      expect(merged.expiries.single.registeredAt, confirmedAt);
-      expect(merged.expiries.single.quantity, 2);
-    }
+    final split = product
+        .copyWith(expiries: [])
+        .withExpiry(
+          date,
+          estimated: true,
+          unmatched: true,
+          registeredAt: estimatedAt,
+        )
+        .withExpiry(date, registeredAt: confirmedAt);
+
+    expect(split.expiries, hasLength(2));
+    expect(split.expiries.first.estimated, isTrue);
+    expect(split.expiries.first.unmatched, isTrue);
+    expect(split.expiries.last.estimated, isFalse);
+    expect(split.expiries.last.registeredAt, confirmedAt);
+  });
+
+  test('confirming onto an occupied date keeps both registration times', () {
+    final date = DateTime(2027, 1, 1);
+    final first = DateTime(2026, 12, 1);
+    final second = DateTime(2026, 12, 8);
+    final split = product
+        .copyWith(expiries: [])
+        .withExpiry(date, registeredAt: first)
+        .withExpiry(date, unmatched: true, registeredAt: second);
+
+    expect(split.expiries.map((e) => e.registeredAt), [first, second]);
   });
 }

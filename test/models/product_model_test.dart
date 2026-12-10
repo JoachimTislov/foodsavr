@@ -82,6 +82,24 @@ void main() {
       expect(product.expiries, isEmpty);
     });
 
+    test('an expiry without unmatched reads as already matched', () {
+      final product = Product.fromJson({
+        'id': '1',
+        'name': 'Milk',
+        'description': '',
+        'userId': 'user-1',
+        'expiries': [
+          {
+            'quantity': 1,
+            'expirationDate': DateTime(2027, 1, 1).toIso8601String(),
+            'estimated': true,
+          },
+        ],
+      });
+
+      expect(product.expiries.single.unmatched, isFalse);
+    });
+
     test('unset fields are left out of the stored document', () {
       const product = Product(
         id: '1',

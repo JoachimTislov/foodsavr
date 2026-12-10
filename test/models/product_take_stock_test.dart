@@ -20,14 +20,27 @@ void main() {
     final (product: left, :takes) = product.takeStock(4);
 
     expect(takes, [
-      (expirationDate: soon, quantity: 2, estimated: false, registeredAt: null),
+      (
+        expirationDate: soon,
+        quantity: 2,
+        estimated: false,
+        registeredAt: null,
+        unmatched: false,
+      ),
       (
         expirationDate: later,
         quantity: 1,
         estimated: false,
         registeredAt: null,
+        unmatched: false,
       ),
-      (expirationDate: null, quantity: 1, estimated: false, registeredAt: null),
+      (
+        expirationDate: null,
+        quantity: 1,
+        estimated: false,
+        registeredAt: null,
+        unmatched: false,
+      ),
     ]);
     expect(left.expiries, isEmpty);
     expect(left.nonExpiringQuantity, 1);

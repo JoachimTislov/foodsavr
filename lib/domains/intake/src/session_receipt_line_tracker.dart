@@ -10,6 +10,7 @@ import '../api.dart';
 @LazySingleton(as: IntakeReceiptLineTracker)
 class SessionReceiptLineTracker implements IntakeReceiptLineTracker {
   final Map<String, IntakeReceiptLine> _lines = {};
+  final Map<String, IntakeReceiptLine> _known = {};
 
   @override
   void track({
@@ -19,12 +20,14 @@ class SessionReceiptLineTracker implements IntakeReceiptLineTracker {
     String? chain,
   }) {
     if (units <= 0) return;
-    _lines[productId] = IntakeReceiptLine(
+    final line = IntakeReceiptLine(
       productId: productId,
       chain: chain,
       lineName: lineName,
       remainingUnits: units,
     );
+    _lines[productId] = line;
+    _known[productId] = line;
   }
 
   @override
@@ -52,5 +55,24 @@ class SessionReceiptLineTracker implements IntakeReceiptLineTracker {
   }
 
   @override
-  void clear() => _lines.clear();
+  void restore(String productId, int units) {
+    if (units <= 0) return;
+    final current = _lines[productId];
+    final known = current ?? _known[productId];
+    if (known == null) return;
+    final line = IntakeReceiptLine(
+      productId: productId,
+      chain: known.chain,
+      lineName: known.lineName,
+      remainingUnits: (current?.remainingUnits ?? 0) + units,
+    );
+    _lines[productId] = line;
+    _known[productId] = line;
+  }
+
+  @override
+  void clear() {
+    _lines.clear();
+    _known.clear();
+  }
 }

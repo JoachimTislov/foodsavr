@@ -104,6 +104,7 @@ void main() {
         quantity: any(named: 'quantity'),
         estimated: any(named: 'estimated'),
         fromHistory: any(named: 'fromHistory'),
+        unmatched: any(named: 'unmatched'),
         registeredAt: any(named: 'registeredAt'),
       ),
     ).thenAnswer((invocation) async {

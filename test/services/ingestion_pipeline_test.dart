@@ -491,6 +491,7 @@ void main() {
           );
         expect(receiptLines.openUnitsFor(line.id), 1);
         expect(receiptLines.entryFor(line.id)?.chain, 'Rema 1000');
+        expect(line.expiries.single.unmatched, isTrue);
       },
     );
 

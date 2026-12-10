@@ -1,5 +1,6 @@
 ## 2026-12-10
 
+- Når du kobler en strekkode til en kvitteringslinje, blir resterende enheter stående åpne, og å bekrefte en anslått dato lukker ikke linjen før du matcher den. Du kan velge en kvitteringslinje utenom de tre forslagene.
 - Du kan foreslå et privat produkt til det globale registeret (en administrator går gjennom det før det publiseres) eller åpne Open Food Facts for å sende det inn der selv.
 - Hurtighandlinger ligger nå øverst på oversikten, så de vises på første skjerm på telefoner.
 - Nettversjonen setter seg sjeldnere fast på en blank skjerm etter et tidligere besøk, fordi den venter til første skjerm er tegnet før den slår på frakoblet mellomlagring.

@@ -304,6 +304,11 @@ abstract interface class IntakeReceiptLineTracker {
   /// and [IntakeReceiptLine.lineName]; null when nothing is tracked.
   IntakeReceiptLine? consume(String productId, int units);
 
+  /// Puts [units] unmatched units back on [productId]'s open line. A line
+  /// this session exhausted is reopened with the chain and label last
+  /// tracked for it; unknown products are ignored.
+  void restore(String productId, int units);
+
   /// Drops every tracked line of the session.
   void clear();
 }

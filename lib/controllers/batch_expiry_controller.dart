@@ -72,6 +72,22 @@ class BatchExpiryController extends ChangeNotifier {
   String? receiptChainOf(Product product) =>
       receiptLines?.entryFor(product.id)?.chain;
 
+  /// Open receipt lines of this session, including ones outside the three
+  /// barcode-less suggestions.
+  List<Product> get openReceiptLines {
+    final lines = [
+      for (final product in owned)
+        if (openReceiptUnitsOf(product) > 0) product,
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return lines;
+  }
+
+  /// True when a line this scan can still match is not among the shortcuts.
+  bool get hasMoreReceiptLines {
+    final shown = {for (final line in receiptCandidates) line.id};
+    return openReceiptLines.any((line) => !shown.contains(line.id));
+  }
+
   List<Product> owned = [];
   Product? selected;
   bool creating = false;

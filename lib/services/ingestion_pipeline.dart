@@ -490,6 +490,7 @@ class IngestionPipeline {
     required DateTime now,
     String id = '',
     DateTime? confirmedExpiry,
+    bool? unmatched,
   }) {
     final lineItem = evaluated.item;
     if (lineItem == null) {
@@ -519,9 +520,12 @@ class IngestionPipeline {
                 core.ShelfLifeInferer.defaultDays[FoodCategory.other]!,
           ),
         );
-    // Receipt provenance stays on the input's metadata (IngestionMetadata
-    // .storeChain/.rawLineName) and in the session-only
-    // IntakeReceiptLineTracker; it never reaches the stored Product.
+    // Receipt identity stays off Product (S4 / D5). Unmatched is inventory
+    // matching status: receipt and loyalty units wait for a barcode match.
+    final unmatchedUnits =
+        unmatched ??
+        (evaluated.input.source == IngestionSource.receipt ||
+            evaluated.input.source == IngestionSource.loyaltyApi);
     return Product(
       id: id,
       name: productName,
@@ -536,6 +540,7 @@ class IngestionPipeline {
         ExpiryEntry(
           quantity: evaluated.inventoryQuantity,
           estimated: confirmedExpiry == null,
+          unmatched: unmatchedUnits,
           registeredAt: registeredAt,
           expirationDate: expirationDate,
         ),
