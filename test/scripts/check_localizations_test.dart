@@ -64,6 +64,62 @@ void main() {
     expect(result.stdout, contains('Localization validation passed'));
   });
 
+  test('Validation passes with sorted top-level keys', () async {
+    await enJson.writeAsString(
+      jsonEncode({
+        'a11y': {'login': 'Login'},
+        'auth': {'login': 'Login'},
+        'zzz': {'login': 'Login'},
+      }),
+    );
+    await nbJson.writeAsString(
+      jsonEncode({
+        'a11y': {'login': 'Logg inn'},
+        'auth': {'login': 'Logg inn'},
+        'zzz': {'login': 'Logg inn'},
+      }),
+    );
+    await mainDart.writeAsString('''
+      import 'package:easy_localization/easy_localization.dart';
+      void main() {
+        print("a11y.login".tr());
+        print("auth.login".tr());
+        print("zzz.login".tr());
+      }
+    ''');
+    final result = await runCheck();
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+    expect(result.stdout, contains('Localization validation passed'));
+  });
+
+  test('Validation fails if top-level keys are unsorted', () async {
+    await enJson.writeAsString(
+      jsonEncode({
+        'zzz': {'login': 'Login'},
+        'auth': {'login': 'Login'},
+      }),
+    );
+    await nbJson.writeAsString(
+      jsonEncode({
+        'zzz': {'login': 'Logg inn'},
+        'auth': {'login': 'Logg inn'},
+      }),
+    );
+    await mainDart.writeAsString('''
+      import 'package:easy_localization/easy_localization.dart';
+      void main() {
+        print("zzz.login".tr());
+        print("auth.login".tr());
+      }
+    ''');
+    final result = await runCheck();
+    expect(result.exitCode, 1);
+    expect(result.stdout, contains('Top-level keys are not sorted'));
+    expect(result.stdout, contains('[en.json]'));
+    expect(result.stdout, contains('"auth" must come before "zzz"'));
+    expect(result.stdout, contains('[nb.json]'));
+  });
+
   test('Validation fails if key is missing in JSON', () async {
     await mainDart.writeAsString('''
       void main() {
