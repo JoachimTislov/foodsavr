@@ -44,9 +44,13 @@ class WasteInsightGenerator implements InsightGenerator<WasteInsight> {
     if (api == null) return null;
     final owner = OwnerId(userId);
     try {
-      // No domain event at all means the history has not been backfilled
-      // yet: the inbox still holds the truth.
-      final newest = await api.getActivityFeed(owner, limit: 1);
+      // No consumed/discarded domain event yet means usage history has not
+      // been backfilled into the domain: the inbox still holds the truth.
+      final newest = await api.getActivityFeed(
+        owner,
+        limit: 1,
+        kinds: const {ActivityKind.consumed, ActivityKind.discarded},
+      );
       if (newest.isEmpty) return null;
 
       // The weeks and the previous period come from one feed read over the
