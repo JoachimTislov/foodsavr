@@ -635,12 +635,6 @@ class _ExpiryRow extends StatelessWidget {
           child: Text(
             expiry == null
                 ? 'inventory.detail.noDate'.tr()
-                : entry.estimated
-                ? 'batchExpiry.estimatedDate'.tr(
-                    namedArgs: {
-                      'date': DateFormat.yMMMd(locale).format(expiry),
-                    },
-                  )
                 : DateFormat.yMMMd(locale).format(expiry),
             style: theme.textTheme.bodyLarge,
           ),
