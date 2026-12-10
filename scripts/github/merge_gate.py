@@ -562,6 +562,41 @@ def review_blocker(
     return None if ok else reason
 
 
+def quota_skipped_review(pr: PR, owner: str = "", trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
+                         history: list[dict[str, Any]] | None = None) -> bool:
+    """Whether the current head has a trusted quota-skipped review attestation."""
+    reason = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=history)
+    return bool(reason and reason.startswith(
+        f"review skipped at {pr.head[:7]} ({pr_review.QUOTA_REASON})"
+    ))
+
+
+def quota_review_retry(
+    pr: PR,
+    *,
+    owner: str = "",
+    trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
+    history: list[dict[str, Any]] | None = None,
+    now: datetime | None = None,
+    capacity: tuple[bool, str] | None = None,
+) -> str | None:
+    """Return ``request``, a waiting note, or None when this PR is not a quota retry."""
+    if pr.draft or pr.fork or pr.review_running:
+        return None
+    if not quota_skipped_review(pr, owner=owner, trusted_bots=trusted_bots, history=history):
+        return None
+    ready, detail = capacity if capacity is not None else pr_review.review_route_has_capacity()
+    if not ready:
+        return f"waiting on quota-skipped review ({detail})"
+    if detail.startswith("headroom ") or detail.startswith("fallback provider "):
+        return "request"
+    reset = pr_review.quota_skip_resets_at(pr.reviews, pr.comments, pr.head)
+    moment = now or datetime.now(timezone.utc)
+    if reset is not None and reset > moment:
+        return f"waiting on quota-skipped review (until {reset.isoformat()})"
+    return "request"
+
+
 def review_mode(value: str | None) -> str:
     """Resolve ``AUTO_REVIEW`` to ``auto`` or ``manual`` (#594).
 
@@ -872,6 +907,14 @@ class GitHub:
                 if branch.startswith(TRAIN_PREFIX):
                     refs.append(branch)
         return sorted(set(refs))
+
+    def request_review(self, pr: PR) -> str:
+        """Dispatch the existing adaptive review workflow for a quota-paused head."""
+        if not self.apply:
+            return "review re-run dry run"
+        self.run("workflow", "run", "agent-ops.yml", "--repo", self.repo, "--ref", BASE,
+                 "-f", "operation=review", "-f", f"pr={pr.number}")
+        return "requested adaptive review re-run"
 
     def train_ref_states(self) -> dict[str, TrainRefState]:
         """Fetch existing merge-train/pr-* refs with their tip tree OID and check rollup."""
@@ -1274,6 +1317,8 @@ def main(argv: list[str] | None = None) -> int:
     status = 0
     mutated_last = False
     seen: dict[int, PR] = {}  # every PR read this run, so a PR merged here still gets its follow-up
+    retried: set[int] = set()
+    capacity: tuple[bool, str] | None = None
     for _ in range(args.max_merges * 2 + 2):
         prs = gh.prs()
         for _retry in range(3):
@@ -1283,6 +1328,32 @@ def main(argv: list[str] | None = None) -> int:
             prs = gh.prs()
         seen.update((p.number, p) for p in prs)
         gh.populate_patch_ids(prs)
+        if args.apply and not self_managed:
+            for pr in prs:
+                if pr.number in retried:
+                    continue
+                if pr.draft or pr.fork or pr.review_running:
+                    continue
+                if not quota_skipped_review(pr, owner=gh.owner, trusted_bots=trusted_bots):
+                    continue
+                if capacity is None:
+                    capacity = pr_review.review_route_has_capacity()
+                action = quota_review_retry(
+                    pr, owner=gh.owner, trusted_bots=trusted_bots, capacity=capacity,
+                )
+                if action is None:
+                    continue
+                retried.add(pr.number)
+                if action == "request":
+                    try:
+                        outcome = gh.request_review(pr)
+                    except RuntimeError as error:
+                        outcome = f"review re-run failed: {error}"
+                        status = 1
+                else:
+                    outcome = action
+                done.append(f"#{pr.number}: {outcome}")
+                print(done[-1], flush=True)
         result = plan(
             prs,
             datetime.now(timezone.utc),

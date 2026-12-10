@@ -528,6 +528,7 @@ class QuotaDegradationTest(unittest.TestCase):
         self.assertEqual(recorded["record"]["provider"], "deterministic-gate")
         self.assertEqual(recorded["attestation_marker"]["status"], "skipped")
         self.assertEqual(recorded["attestation_marker"]["reason"], "quota-exhausted")
+        self.assertEqual(recorded["attestation_marker"]["resets_at"], "2026-11-26T20:00:00Z")
         self.assertEqual(review["comments"], [])
         self.assertEqual(review["event"], "COMMENT")
         self.assertIn("2026-11-26T20:00:00Z", review["body"])
@@ -974,6 +975,53 @@ class AttestationAndHistoryStoreTest(unittest.TestCase):
             "stale review (attested for ef69ee5, head is 3811dde); requires deep review at 3811dde",
         )
         self.assertTrue(reason(skipped).startswith("review skipped at 3811dde (quota-exhausted)"))
+
+    def test_review_route_has_capacity_prefers_headroom_then_fallback(self):
+        import agentctl
+
+        workflow = json.loads(pr_review.DEFAULT_WORKFLOW.read_text())
+        future = "2099-01-01T00:00:00Z"
+
+        def snapshot(name, used, status="ok"):
+            return agentctl.hu.HarnessUsageSnapshot(
+                name, status, (agentctl.hu.UsageWindow("5h", "5h", used, resets_at=future),),
+            )
+
+        cases = [
+            ({"claude": snapshot("claude", 10)}, (True, "headroom on claude")),
+            ({"claude": snapshot("claude", 100), "codex": snapshot("codex", 0, "unmetered")},
+             (True, "fallback provider codex")),
+            ({"claude": snapshot("claude", 100)}, (False, "all review providers exhausted")),
+        ]
+        for snaps, expected in cases:
+            with self.subTest(expected=expected), \
+                    patch.object(agentctl, "available_providers", return_value=list(snaps)), \
+                    patch.object(agentctl, "provider_is_safe", return_value=True), \
+                    patch.object(agentctl, "load_json", return_value=workflow), \
+                    patch.object(agentctl, "provider_specs", return_value={
+                        name: {"command": "true", "models": {"m": {"tier": "fast"}}, "providers": []}
+                        for name in snaps
+                    }), \
+                    patch.object(agentctl.hu, "probe_all", return_value=snaps):
+                self.assertEqual(pr_review.review_route_has_capacity(providers=list(snaps)), expected)
+
+        with patch.object(agentctl, "available_providers", return_value=[]):
+            self.assertEqual(
+                pr_review.review_route_has_capacity(providers=["claude"]),
+                (True, "review workflow will select a provider"),
+            )
+
+    def test_quota_skip_resets_at_reads_attested_reset(self):
+        marker = pr_review.format_attestation_marker(
+            pr=50, head_sha="abc1234", tier="fast", status="skipped",
+            reason=pr_review.QUOTA_REASON, resets_at="2026-11-26T20:00:00Z",
+        )
+        reset = pr_review.quota_skip_resets_at(
+            [{"body": marker}], [], "abc1234",
+        )
+        self.assertIsNotNone(reset)
+        assert reset is not None
+        self.assertEqual(reset.year, 2026)
 
     def test_evaluate_review_attestation_via_comment_review_and_history(self):
         marker = pr_review.format_attestation_marker(
