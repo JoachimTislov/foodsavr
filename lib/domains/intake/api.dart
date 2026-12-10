@@ -4,12 +4,16 @@
 /// adapters hand what came in to this API, the user reviews it within the
 /// session, and the kept items become stock through [InventoryApi]. Nothing
 /// external is persisted (D5): a review lives for the session only, and
-/// preventing duplicates across rescans is a dedicated follow-up (#768).
+/// preventing duplicates across rescans runs through the session-only
+/// [SessionDuplicateGuard] over privacy-safe purchase fingerprints
+/// (ADR 0014, #768).
 library;
 
 import '../../contracts/ids.dart';
 import '../../contracts/product_snapshot.dart';
 import '../../contracts/stock_outcome.dart';
+
+export 'src/duplicate_detector.dart';
 
 /// How a submit arrived, which picks how its operation ids are generated.
 enum IntakeChannel {
