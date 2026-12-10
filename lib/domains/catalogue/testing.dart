@@ -28,6 +28,12 @@ class FakeCatalogueApi implements CatalogueApi {
   /// Every submitted global candidate, in call order.
   final List<CatalogueEntry> submitted = [];
 
+  /// Queued global-registry candidates, including unpublished ones.
+  final List<CatalogueCandidate> reviewQueue = [];
+
+  /// When true, [canReviewGlobalCandidates] succeeds for any viewer.
+  bool canReview = false;
+
   /// Every deleted entry id, in call order.
   final List<(OwnerId, String)> deleted = [];
 
@@ -98,10 +104,119 @@ class FakeCatalogueApi implements CatalogueApi {
     final name = candidate.name.trim();
     if (name.isEmpty) return const GlobalPublicationRejected('blank name');
     submitted.add(candidate);
+    if (candidate.barcode != null) {
+      final existing = globalEntries
+          .where((entry) => entry.barcode == candidate.barcode)
+          .firstOrNull;
+      if (existing != null) {
+        return GlobalPublicationDuplicateFound('global', existing);
+      }
+      if (registry != null) {
+        final outcome = await registry!.lookupBarcode(candidate.barcode!);
+        if (outcome is CatalogueLookupFound) {
+          return GlobalPublicationDuplicateFound(
+            registry!.providers.first.id,
+            outcome.entry,
+          );
+        }
+        if (outcome is CatalogueLookupUnavailable) {
+          reviewQueue.add(
+            _queued(candidate, CatalogueCandidateStatus.unverified),
+          );
+          return GlobalPublicationVerificationUnavailable(
+            registry!.providers.first.id,
+          );
+        }
+      }
+    }
+    final queued = _queued(candidate, CatalogueCandidateStatus.pending);
+    reviewQueue.add(queued);
+    return GlobalPublicationPendingReview(queued);
+  }
+
+  @override
+  Future<List<CatalogueCandidate>> listReviewQueue() async => [
+    for (final candidate in reviewQueue)
+      if (candidate.status == CatalogueCandidateStatus.pending ||
+          candidate.status == CatalogueCandidateStatus.unverified)
+        candidate,
+  ];
+
+  @override
+  Future<bool> canReviewGlobalCandidates(OwnerId viewer) async => canReview;
+
+  @override
+  Future<GlobalPublicationOutcome> reviewCandidate(
+    OwnerId ownerId,
+    String candidateId, {
+    required bool approve,
+    required OwnerId reviewer,
+  }) async {
+    final index = reviewQueue.indexWhere(
+      (candidate) =>
+          candidate.id == candidateId && candidate.entry.ownerId == ownerId,
+    );
+    if (index < 0) {
+      return const GlobalPublicationRejected('missing candidate');
+    }
+    final stored = reviewQueue[index];
+    if (!approve) {
+      reviewQueue[index] = stored.copyWith(
+        status: CatalogueCandidateStatus.rejected,
+        reviewedBy: reviewer.value,
+      );
+      return const GlobalPublicationRejected('rejected by reviewer');
+    }
+    if (stored.entry.barcode != null && registry != null) {
+      final outcome = await registry!.lookupBarcode(stored.entry.barcode!);
+      if (outcome is CatalogueLookupFound) {
+        reviewQueue[index] = stored.copyWith(
+          status: CatalogueCandidateStatus.rejected,
+          reviewedBy: reviewer.value,
+        );
+        return GlobalPublicationDuplicateFound(
+          registry!.providers.first.id,
+          outcome.entry,
+        );
+      }
+      if (outcome is CatalogueLookupUnavailable) {
+        return GlobalPublicationVerificationUnavailable(
+          registry!.providers.first.id,
+        );
+      }
+    }
     final published = CatalogueEntry(
-      id: candidate.id,
+      id: stored.entry.id,
       ownerId: const OwnerId('global'),
-      name: name,
+      name: stored.entry.name,
+      barcode: stored.entry.barcode,
+      brand: stored.entry.brand,
+      category: stored.entry.category,
+      defaultShelfLifeDays: stored.entry.defaultShelfLifeDays,
+      unit: stored.entry.unit,
+      imageUrl: stored.entry.imageUrl,
+      source: stored.entry.source,
+      notes: stored.entry.notes,
+      tags: stored.entry.tags,
+      globalProductId: stored.entry.globalProductId,
+    );
+    globalEntries.add(published);
+    reviewQueue[index] = stored.copyWith(
+      status: CatalogueCandidateStatus.approved,
+      reviewedBy: reviewer.value,
+    );
+    return GlobalPublicationApproved(published);
+  }
+
+  CatalogueCandidate _queued(
+    CatalogueEntry candidate,
+    CatalogueCandidateStatus status,
+  ) => CatalogueCandidate(
+    id: candidate.id,
+    entry: CatalogueEntry(
+      id: candidate.id,
+      ownerId: candidate.ownerId,
+      name: candidate.name.trim(),
       barcode: candidate.barcode,
       brand: candidate.brand,
       category: candidate.category,
@@ -112,10 +227,10 @@ class FakeCatalogueApi implements CatalogueApi {
       notes: candidate.notes,
       tags: candidate.tags,
       globalProductId: candidate.globalProductId,
-    );
-    globalEntries.add(published);
-    return GlobalPublicationApproved(published);
-  }
+    ),
+    status: status,
+    submittedAt: DateTime.utc(2026, 12, 10),
+  );
 }
 
 /// A scripted [CatalogueLookupProvider] for tests.

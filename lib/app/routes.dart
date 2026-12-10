@@ -15,6 +15,7 @@ import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/views/activity_view.dart';
 import 'package:foodsavr/views/auth_view.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
+import 'package:foodsavr/views/catalogue_review_queue_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/views/dynamic_collection_view.dart';
@@ -240,6 +241,10 @@ final List<StatefulShellBranch> shellBranches = [
         path: '/settings',
         builder: (context, state) => const SettingsView(),
         routes: [
+          GoRoute(
+            path: 'catalogue-review',
+            builder: (context, state) => const CatalogueReviewQueueView(),
+          ),
           GoRoute(
             path: 'web-view',
             builder: (context, state) => WebView(

@@ -7,6 +7,8 @@ import 'package:watch_it/watch_it.dart';
 
 import '../constants/preferences_config.dart';
 import '../contracts/domain_lifecycle.dart';
+import '../contracts/ids.dart';
+import '../domains/catalogue/api.dart';
 import '../controllers/collection_preferences_controller.dart';
 import '../controllers/pwa_install_controller.dart';
 import '../features/third_party_integration/widgets/connections_list.dart';
@@ -19,6 +21,7 @@ import '../utils/collection_types.dart';
 import '../utils/theme_notifier.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/settings/about_section.dart';
+import '../widgets/settings/catalogue_review_section.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/camera_access_tile.dart';
 import '../widgets/settings/data_export_section.dart';
@@ -103,6 +106,11 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       gap,
                     ],
+                    if (getIt.isRegistered<CatalogueApi>())
+                      CatalogueReviewSection(
+                        catalogue: getIt<CatalogueApi>(),
+                        viewer: OwnerId(_authService.getUserId() ?? ''),
+                      ),
                     OAuthConnectionsList(controller: getIt<OAuthController>()),
                     gap,
                     SettingsSection(
