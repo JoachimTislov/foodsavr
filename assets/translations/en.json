@@ -397,7 +397,12 @@
     },
     "suggestion": "Similar to {name} in your products ({percent}% match)",
     "noSuggestion": "No close match among your products",
-    "quantity": "Quantity {count}",
+    "target": "Adds to {name}",
+    "newProduct": "New product",
+    "pickProduct": "Pick a product",
+    "createProduct": "Create a new product",
+    "noProducts": "You have no products to pick from yet",
+    "openReview": "Review items",
     "shelfLife": {
       "zero": "keeps {days} days",
       "one": "keeps about {days} day",

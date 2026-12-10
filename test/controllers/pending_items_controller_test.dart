@@ -6,6 +6,7 @@ import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/receipt_record.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/ingestion_pipeline.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:logger/logger.dart';
@@ -67,6 +68,7 @@ void main() {
   late SessionReceiptLineTracker receiptLines;
   late PendingItemsController controller;
   late List<Product> written;
+  late List<(String, int)> stockWrites;
   late Set<String> failing;
   late RecognizedReceipt receipt;
 
@@ -79,6 +81,7 @@ void main() {
     receipts = _Receipts();
     receiptLines = SessionReceiptLineTracker();
     written = [];
+    stockWrites = [];
     failing = {};
     final collections = _Collections();
     final preferences = _Preferences();
@@ -93,6 +96,31 @@ void main() {
       final saved = product.copyWith(id: 'p${written.length}');
       written.add(saved);
       return saved;
+    });
+    when(
+      () => products.addExpiry(
+        any(),
+        any(),
+        quantity: any(named: 'quantity'),
+        estimated: any(named: 'estimated'),
+        fromHistory: any(named: 'fromHistory'),
+        registeredAt: any(named: 'registeredAt'),
+      ),
+    ).thenAnswer((invocation) async {
+      final productId = invocation.positionalArguments[0] as String;
+      final quantity = invocation.namedArguments[#quantity]! as int;
+      final stock = _owned
+          .firstWhere((p) => p.id == productId)
+          .copyWith(
+            expiries: [
+              ExpiryEntry(
+                quantity: quantity,
+                expirationDate: invocation.positionalArguments[1] as DateTime,
+              ),
+            ],
+          );
+      stockWrites.add((productId, quantity));
+      return stock;
     });
     when(
       () => collections.addProductsToCollection(any(), any()),
@@ -146,35 +174,96 @@ void main() {
     expect(controller.reviewsFor('other'), isEmpty);
   });
 
-  test('saving adds kept lines once and leaves discarded ones out', () async {
-    final review = (await controller.ingestReceipt(receipt, 'user')).review!;
-    final saved = <Product>[];
-    final again = (await controller.ingestReceipt(
-      receipt,
-      'user',
-      onSaved: saved.addAll,
-    )).review!;
-    expect(controller.reviewsFor('user'), [again]);
-    expect(review, isNot(again));
+  test(
+    'saving adds a suggested line as stock on the suggested product',
+    () async {
+      final review = (await controller.ingestReceipt(receipt, 'user')).review!;
+      final saved = <Product>[];
+      final again = (await controller.ingestReceipt(
+        receipt,
+        'user',
+        onSaved: saved.addAll,
+      )).review!;
+      expect(controller.reviewsFor('user'), [again]);
+      expect(review, isNot(again));
 
-    controller.setKeep(again, again.items.last, false);
-    final outcome = await controller.save(again);
+      controller.setKeep(again, again.items.last, false);
+      final outcome = await controller.save(again);
+
+      expect(outcome.done, isTrue);
+      // The suggested match is the default target: no duplicate product is
+      // created under the printed line name (#739).
+      expect(writtenLines(), ['LETTMELK']);
+      expect(stockWrites, [('bread', 1)]);
+      expect(saved.map((p) => p.id), ['bread']);
+      expect(saved.map((p) => receiptLines.entryFor(p.id)?.lineName), [
+        'GROVBRØD HEL',
+      ]);
+      expect(controller.reviewsFor('user'), isEmpty);
+
+      // The receipt is complete: scanning it again adds nothing.
+      final (:result, review: none) = await controller.ingestReceipt(
+        receipt,
+        'user',
+      );
+      expect(result.alreadyAdded, isTrue);
+      expect(none, isNull);
+      expect(writtenLines(), hasLength(1));
+    },
+  );
+
+  test('a picked product receives the stock of its line', () async {
+    final review = (await controller.ingestReceipt(receipt, 'user')).review!;
+    controller.setTargetProduct(review, review.items.first, 'milk');
+    controller.setKeep(review, review.items.last, false);
+
+    final outcome = await controller.save(review);
 
     expect(outcome.done, isTrue);
-    expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL']);
-    expect(saved.map((p) => receiptLines.entryFor(p.id)?.lineName), [
-      'GROVBRØD HEL',
-    ]);
+    expect(stockWrites, [('milk', 1)]);
+    expect(writtenLines(), ['LETTMELK']);
     expect(controller.reviewsFor('user'), isEmpty);
+  });
 
-    // The receipt is complete: scanning it again adds nothing.
-    final (:result, review: none) = await controller.ingestReceipt(
-      receipt,
-      'user',
-    );
-    expect(result.alreadyAdded, isTrue);
-    expect(none, isNull);
-    expect(writtenLines(), hasLength(2));
+  test(
+    'a line toggled back creates a new product under the printed name',
+    () async {
+      final review = (await controller.ingestReceipt(receipt, 'user')).review!;
+      controller.setTargetProduct(review, review.items.first, null);
+      controller.setKeep(review, review.items.last, false);
+
+      final outcome = await controller.save(review);
+
+      expect(outcome.done, isTrue);
+      expect(stockWrites, isEmpty);
+      expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL']);
+      expect(controller.reviewsFor('user'), isEmpty);
+    },
+  );
+
+  test(
+    'an edited count reaches the stock write and the created product',
+    () async {
+      final review = (await controller.ingestReceipt(receipt, 'user')).review!;
+      controller.setQuantity(review, review.items.first, 3);
+      controller.setQuantity(review, review.items.last, 2);
+
+      final outcome = await controller.save(review);
+
+      expect(outcome.done, isTrue);
+      // The suggested line keeps its default target, with the edited count.
+      expect(stockWrites, [('bread', 3)]);
+      expect(written.last.expiries.single.quantity, 2);
+      expect(writtenLines(), ['LETTMELK', 'BANANER']);
+    },
+  );
+
+  test('the count stays bounded to at least one', () async {
+    final review = (await controller.ingestReceipt(receipt, 'user')).review!;
+    controller.setQuantity(review, review.items.last, 0);
+    expect(review.items.last.quantity, 1);
+    controller.setQuantity(review, review.items.last, -5);
+    expect(review.items.last.quantity, 1);
   });
 
   test('discarding every line leaves inventory unchanged', () async {
@@ -208,7 +297,8 @@ void main() {
       final retry = await controller.save(review);
 
       expect(retry.done, isTrue);
-      expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL', 'BANANER']);
+      expect(writtenLines(), ['LETTMELK', 'BANANER']);
+      expect(stockWrites, [('bread', 1)]);
       expect(controller.reviewsFor('user'), isEmpty);
     },
   );
@@ -254,7 +344,8 @@ void main() {
     await first;
 
     expect(second.done, isFalse);
-    expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL', 'BANANER']);
+    expect(writtenLines(), ['LETTMELK', 'BANANER']);
+    expect(stockWrites, [('bread', 1)]);
   });
 
   test('clearing every line and rescanning holds nothing again', () async {
@@ -271,5 +362,113 @@ void main() {
     expect(result.alreadyAdded, isTrue);
     expect(controller.countFor('user'), 0);
     expect(writtenLines(), ['LETTMELK']);
+  });
+
+  group('loyalty reviews (#739)', () {
+    final pipeline = IngestionPipeline();
+
+    IngestedItem line(String name, String transaction, {String id = 'l1'}) =>
+        pipeline.ingest(
+          IngestionInput(
+            id: 'rema:$transaction:$id',
+            rawName: name,
+            source: IngestionSource.loyaltyApi,
+            metadata: IngestionMetadata(
+              sourceId: 'rema',
+              storeChain: 'Rema 1000',
+              rawLineName: name,
+              externalTransactionId: transaction,
+              externalLineId: id,
+            ),
+          ),
+          catalog: const [CatalogProduct(id: 'bread', name: 'Grovbrød')],
+        );
+
+    test('queued loyalty lines form one review per transaction', () {
+      controller.queueLoyaltyReview(
+        userId: 'user',
+        items: [
+          line('GROVBRØD HEL', 'tx-1', id: 'l1'),
+          line('BANANER', 'tx-1', id: 'l2'),
+          line('GROVBRØD HEL', 'tx-2', id: 'l1'),
+          // Invalid lines never reach a review.
+          pipeline.ingest(
+            const IngestionInput(
+              id: 'rema:tx-1:l3',
+              rawName: '   ',
+              source: IngestionSource.loyaltyApi,
+            ),
+            catalog: const [],
+          ),
+        ],
+      );
+
+      final reviews = controller.reviewsFor('user');
+      expect(reviews, hasLength(2));
+      expect(reviews.first.id, 'loyalty:rema:tx-1');
+      expect(reviews.first.storeChain, 'Rema 1000');
+      expect(reviews.first.items.map((i) => i.evaluated.input.rawName), [
+        'GROVBRØD HEL',
+        'BANANER',
+      ]);
+      expect(reviews.last.id, 'loyalty:rema:tx-2');
+      expect(controller.countFor('user'), 3);
+      expect(controller.reviewsFor('other'), isEmpty);
+    });
+
+    test('saving writes kept lines and drops the review', () async {
+      final saved = <Product>[];
+      controller.queueLoyaltyReview(
+        userId: 'user',
+        items: [
+          line('GROVBRØD HEL', 'tx-1'),
+          line('BANANER', 'tx-1', id: 'l2'),
+        ],
+        onSaved: saved.addAll,
+      );
+      final review = controller.reviewsFor('user').first;
+      final bread = review.items.first;
+      expect(bread.hasSuggestion, isTrue);
+
+      final outcome = await controller.save(review);
+
+      expect(outcome.done, isTrue);
+      // The suggested match is the default target; the other line is new.
+      expect(stockWrites, [('bread', 1)]);
+      expect(written.map((p) => p.name), ['BANANER']);
+      expect(saved.map((p) => p.id), ['bread', 'p0']);
+      expect(controller.reviewsFor('user'), isEmpty);
+      expect(controller.countFor('user'), 0);
+    });
+
+    test(
+      'a failed loyalty write keeps the unsaved lines for a retry',
+      () async {
+        controller.queueLoyaltyReview(
+          userId: 'user',
+          items: [
+            line('GROVBRØD HEL', 'tx-1'),
+            line('BANANER', 'tx-1', id: 'l2'),
+          ],
+        );
+        final review = controller.reviewsFor('user').single;
+        failing.add('BANANER');
+
+        final first = await controller.save(review);
+
+        expect(first.done, isFalse);
+        expect(review.status, PendingSaveStatus.failed);
+        expect(review.failedItems, 1);
+        expect(review.items.map((i) => i.evaluated.input.rawName), ['BANANER']);
+
+        failing.clear();
+        final retry = await controller.save(review);
+
+        expect(retry.done, isTrue);
+        expect(stockWrites, [('bread', 1)]);
+        expect(written.map((p) => p.name), ['BANANER']);
+        expect(controller.reviewsFor('user'), isEmpty);
+      },
+    );
   });
 }

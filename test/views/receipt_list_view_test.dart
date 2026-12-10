@@ -4,24 +4,35 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/controllers/pending_items_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/receipt_record.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/services/ingestion_pipeline.dart';
+import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/services/receipt_ingestion_service.dart';
+import 'package:foodsavr/views/pending_items_view.dart';
 import 'package:foodsavr/views/receipt_list_view.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/widgets/receipt/receipt_list_tile.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/fake_receipt_repository.dart';
 import '../helpers/feature_modules.dart';
 import '../helpers/test_translation_loader.dart';
 
 class _Auth extends Mock implements IAuthService {}
+
+class _Ingestion extends Mock implements ReceiptIngestionService {}
+
+class _Products extends Mock implements ProductService {}
 
 class _Receipts implements IReceiptRepository {
   _Receipts(this.records);
@@ -65,7 +76,20 @@ void main() {
     await getIt.reset();
     final auth = _Auth();
     when(() => auth.getUserId()).thenReturn('user');
-    getIt.registerSingleton<IAuthService>(auth);
+    final products = _Products();
+    when(() => products.getProducts('user')).thenAnswer((_) async => const []);
+    final logger = Logger(level: Level.off);
+    final controller = PendingItemsController(
+      _Ingestion(),
+      products,
+      FakeReceiptRepository(),
+      logger,
+    );
+    getIt
+      ..registerSingleton<IAuthService>(auth)
+      ..registerSingleton<Logger>(logger)
+      ..registerSingleton<ProductService>(products)
+      ..registerSingleton<PendingItemsController>(controller);
   });
 
   tearDown(() => getIt.reset());
@@ -153,6 +177,47 @@ void main() {
 
     expect(find.text('No receipts yet'), findsOneWidget);
     expect(find.text('Scan Receipt'), findsNothing);
+  });
+
+  testWidgets('shows no pending review with nothing held back', (tester) async {
+    await pump(tester, const []);
+
+    expect(find.textContaining('need a check'), findsNothing);
+    expect(find.text('Review items'), findsNothing);
+  });
+
+  testWidgets('offers held-back lines for review from the receipts page', (
+    tester,
+  ) async {
+    final pipeline = IngestionPipeline();
+    IngestedItem line(String name, String id) => pipeline.ingest(
+      IngestionInput(
+        id: 'rema:tx-1:$id',
+        rawName: name,
+        source: IngestionSource.loyaltyApi,
+        metadata: const IngestionMetadata(
+          sourceId: 'rema',
+          storeChain: 'Rema 1000',
+          externalTransactionId: 'tx-1',
+          externalLineId: 'l1',
+        ),
+      ),
+      catalog: const [CatalogProduct(id: 'bread', name: 'Grovbrød')],
+    );
+    getIt<PendingItemsController>().queueLoyaltyReview(
+      userId: 'user',
+      items: [line('GROVBRØD HEL', 'l1'), line('BANANER', 'l2')],
+    );
+
+    await pump(tester, const []);
+
+    expect(find.textContaining('2 items need a check.'), findsOneWidget);
+
+    await tester.tap(find.text('Review items'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PendingItemsView), findsOneWidget);
+    expect(find.text('Rema 1000'), findsOneWidget);
   });
 
   test('parses a stored raw event', () {

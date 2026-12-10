@@ -88,6 +88,16 @@ class ReceiptIngestionService {
   /// [IngestionPipeline] for normalization and shelf-life inference and is
   /// written for backward compatibility.
   ///
+  /// [lineOverrides] carries the user's decision per receipt line index
+  /// (#739): a [PendingLineOverride.targetProductId] adds the line's stock to
+  /// that existing product through [ProductService.addExpiry] instead of
+  /// creating a duplicate under the printed name, and a
+  /// [PendingLineOverride.quantity] replaces the count the line is added
+  /// with. Lines without an entry are written as before. An overridden line
+  /// is recorded as saved, but its target is never listed among the record's
+  /// product ids, which the activity feed's revert deletes; reverting stock
+  /// added to a pre-existing product is deferred to the #713 ADR.
+  ///
   /// Progress is kept per line: while a valid line is withheld (pending, low
   /// confidence, or a failed write), the saved lines are recorded as a part
   /// of the receipt instead of the whole receipt, so a later call (with a
@@ -105,6 +115,7 @@ class ReceiptIngestionService {
     String? collectionId,
     Set<RecognizedPosition> excluded = const {},
     Iterable<CatalogProduct>? catalog,
+    Map<int, PendingLineOverride>? lineOverrides,
   }) {
     final receiptId = ReceiptRecord.idFor(receipt);
     return _serialized(
@@ -116,6 +127,7 @@ class ReceiptIngestionService {
         collectionId: collectionId,
         excluded: excluded,
         catalog: catalog,
+        lineOverrides: lineOverrides,
       ),
     );
   }
@@ -143,6 +155,7 @@ class ReceiptIngestionService {
     String? collectionId,
     Set<RecognizedPosition> excluded = const {},
     Iterable<CatalogProduct>? catalog,
+    Map<int, PendingLineOverride>? lineOverrides,
   }) async {
     if (await _receipts.exists(userId, receiptId)) {
       _logger.i('Receipt $receiptId was already added');
@@ -182,18 +195,22 @@ class ReceiptIngestionService {
         }
       }
       // Only a recognized unit quantity is an explicit count; without one,
-      // a count printed on the label (`2 STK MELK`) still applies.
+      // a count printed on the label (`2 STK MELK`) still applies. A user's
+      // quantity decision (#739) replaces both.
+      final overrideQuantity = lineOverrides?[lineIndex]?.quantity;
       final ocrQuantity = position.unit?.quantity.value;
-      final sourceQuantity = ocrQuantity != null && ocrQuantity > 0
-          ? ocrQuantity
-          : null;
+      final sourceQuantity = switch (overrideQuantity) {
+        final edited? => edited,
+        null => ocrQuantity != null && ocrQuantity > 0 ? ocrQuantity : null,
+      };
       inputLines.add(lineIndex);
       inputs.add(
         IngestionInput(
           id: '$receiptId:$lineIndex',
           rawName: rawName,
           source: IngestionSource.receipt,
-          quantity: _quantityFromPosition(position).toDouble(),
+          quantity: (overrideQuantity ?? _quantityFromPosition(position))
+              .toDouble(),
           price: position.price.value.toDouble(),
           barcode: rememberedBarcode,
           purchasedAt: purchased,
@@ -213,6 +230,10 @@ class ReceiptIngestionService {
     final batch = _pipeline.ingestBatch(inputs, catalog: catalog ?? const []);
 
     final saved = <Product>[];
+    // Products this ingest created. A line applied to an existing product
+    // (#739) adds stock to it, but never lists it here: the receipt record's
+    // product ids feed the activity feed's revert, which deletes them.
+    final createdIds = <String>[];
     final newLines = <int>[];
     final pending = <IngestedItem>[];
     final withheld = <IngestedItem>[];
@@ -228,11 +249,22 @@ class ReceiptIngestionService {
         if (!evaluated.isInvalid) outstanding++;
         continue;
       }
-      final product = _pipeline.toProduct(evaluated, userId: userId, now: now);
+      final lineIndex = inputLines[index];
+      final targetProductId = lineOverrides?[lineIndex]?.targetProductId;
       try {
-        final savedProduct = await _productService.addProduct(product);
+        final savedProduct = targetProductId == null
+            ? await _productService.addProduct(
+                _pipeline.toProduct(evaluated, userId: userId, now: now),
+              )
+            : await _addToExistingProduct(
+                targetProductId,
+                evaluated,
+                userId: userId,
+                now: now,
+              );
         saved.add(savedProduct);
-        newLines.add(inputLines[index]);
+        if (targetProductId == null) createdIds.add(savedProduct.id);
+        newLines.add(lineIndex);
         // The saved product is an open receipt line of this session (S4):
         // the tracker holds what a later scan can match, never the product.
         final lineName =
@@ -260,19 +292,20 @@ class ReceiptIngestionService {
     final finished =
         outstanding == 0 && (excluded.isNotEmpty || savedLines.isNotEmpty);
     if (saved.isNotEmpty || finished) {
-      final ids = saved.map((p) => p.id).toList();
-      if (ids.isNotEmpty) {
+      if (createdIds.isNotEmpty) {
         if (target != null) {
-          await _collectionService.addProductsToCollection(target, ids);
+          await _collectionService.addProductsToCollection(target, createdIds);
         } else {
-          _logger.w('No inventory to place ${ids.length} receipt items in');
+          _logger.w(
+            'No inventory to place ${createdIds.length} receipt items in',
+          );
         }
       }
       final isPart = outstanding > 0;
       final recordProductIds = isPart
-          ? ids
+          ? createdIds
           : [
-              ...{for (final part in parts) ...part.productIds, ...ids},
+              ...{for (final part in parts) ...part.productIds, ...createdIds},
             ];
       final recordLines = isPart
           ? newLines
@@ -330,6 +363,49 @@ class ReceiptIngestionService {
     final quantity = position.unit?.quantity.value;
     return quantity != null && quantity > 0 ? quantity : 1;
   }
+
+  /// Adds [evaluated]'s stock to the existing product [productId] instead of
+  /// creating a duplicate under the receipt's printed name (#739): the
+  /// expiry the line would get, with the line's count, lands on the target
+  /// product through [ProductService.addExpiry]. Returns the updated
+  /// product.
+  Future<Product> _addToExistingProduct(
+    String productId,
+    IngestedItem evaluated, {
+    required String userId,
+    required DateTime now,
+  }) async {
+    final draft = _pipeline.toProduct(evaluated, userId: userId, now: now);
+    final expiry = draft.expiries.single;
+    return _productService.addExpiry(
+      productId,
+      expiry.expirationDate,
+      quantity: expiry.quantity,
+      estimated: true,
+      registeredAt: expiry.registeredAt,
+    );
+  }
+}
+
+/// The user's decision for one withheld receipt line (#739).
+class PendingLineOverride {
+  const PendingLineOverride({this.targetProductId, this.quantity});
+
+  /// Existing product the line's stock is added to instead of creating a
+  /// new product under the printed line name; null keeps the default write.
+  final String? targetProductId;
+
+  /// Count the line is added with; null keeps the count the source implies.
+  final int? quantity;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PendingLineOverride &&
+      other.targetProductId == targetProductId &&
+      other.quantity == quantity;
+
+  @override
+  int get hashCode => Object.hash(targetProductId, quantity);
 }
 
 /// Outcome of ingesting a receipt: which products were saved, how many line

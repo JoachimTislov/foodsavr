@@ -397,7 +397,12 @@
     },
     "suggestion": "Ligner på {name} blant produktene dine ({percent} % treff)",
     "noSuggestion": "Ingen nære treff blant produktene dine",
-    "quantity": "Antall {count}",
+    "target": "Legges til {name}",
+    "newProduct": "Nytt produkt",
+    "pickProduct": "Velg et produkt",
+    "createProduct": "Opprett et nytt produkt",
+    "noProducts": "Du har ingen produkter å velge fra ennå",
+    "openReview": "Gå gjennom varer",
     "shelfLife": {
       "zero": "holder {days} dager",
       "one": "holder omtrent {days} dag",
