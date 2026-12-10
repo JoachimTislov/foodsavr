@@ -272,17 +272,25 @@ class LocalCiTest(unittest.TestCase):
     def test_python_tests_are_discovered_per_directory(self):
         commands = ci.GROUPS["agents"].commands
         for directory in ci.PYTHON_TEST_DIRS:
-            self.assertIn(["python3", "-m", "unittest", "discover", "-s", f"scripts/{directory}", "-p", "test_*.py"],
+            self.assertIn(["python3", "-m", "unittest", "discover", "-b", "-s", f"scripts/{directory}", "-p", "test_*.py"],
                           commands)
             self.assertTrue(any((ROOT / "scripts" / directory).glob("test_*.py")), directory)
-        self.assertIn(["python3", "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"], commands)
+        self.assertIn(["python3", "-m", "unittest", "discover", "-b", "-s", "scripts", "-p", "test_*.py"], commands)
         self.assertTrue(any((ROOT / "scripts").glob("test_*.py")))
         self.assertFalse([c for c in commands if c[:3] == ["python3", "-m", "unittest"] and c[3] != "discover"])
         # Every test file in an uncovered directory must be a conscious exclusion, not an oversight.
         uncovered = {p.parent.name for p in (ROOT / "scripts").glob("*/test_*.py")} - set(ci.PYTHON_TEST_DIRS)
         self.assertEqual(uncovered, {"infra"})
-        self.assertIn(["python3", "-m", "unittest", "discover", "-s", "scripts/infra", "-p", "test_*.py"],
+        self.assertIn(["python3", "-m", "unittest", "discover", "-b", "-s", "scripts/infra", "-p", "test_*.py"],
                       ci.GROUPS["infra"].commands)
+
+    def test_unittest_discover_buffers_passing_output(self):
+        # #590: passing tests must not leak stdout/stderr (including ::error::) into CI logs.
+        discovers = [command for group in ci.GROUPS.values() for command in group.commands
+                     if command[:3] == ["python3", "-m", "unittest"] and "discover" in command]
+        self.assertTrue(discovers)
+        for command in discovers:
+            self.assertIn("-b", command, command)
 
     def test_new_ci_scripts_trigger_the_agents_group(self):
         self.assertEqual(ci.groups_for(["scripts/ci/validation_status.py"]), ["agents"])

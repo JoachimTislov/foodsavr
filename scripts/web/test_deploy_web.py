@@ -396,10 +396,35 @@ class DeployTest(unittest.TestCase):
         ])
 
     def test_guard_failure_never_reports_fit(self):
+        real_run = dw.subprocess.run
+
+        def captured_run(*args, **kwargs):
+            # cmd_guard spawns hosting_storage_guard.py; capture and replay its
+            # output through Python's streams so unittest -b hides it on pass
+            # and preserves diagnostics on failure (#590).
+            kwargs.setdefault("stdout", subprocess.PIPE)
+            kwargs.setdefault("stderr", subprocess.PIPE)
+            result = real_run(*args, **kwargs)
+            if result.stdout:
+                text = (
+                    result.stdout.decode(errors="replace")
+                    if isinstance(result.stdout, bytes)
+                    else result.stdout
+                )
+                sys.stdout.write(text)
+            if result.stderr:
+                text = (
+                    result.stderr.decode(errors="replace")
+                    if isinstance(result.stderr, bytes)
+                    else result.stderr
+                )
+                sys.stderr.write(text)
+            return result
+
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
             "PROJECT_ID": "selected", "TARGET": "live", "ACCESS_TOKEN": "",
             "PATH": tmp, "GITHUB_OUTPUT": str(Path(tmp) / "output"),
-        }):
+        }), patch.object(dw.subprocess, "run", side_effect=captured_run):
             python = Path(tmp) / "python3"
             python.symlink_to(sys.executable)
             self.assertNotEqual(dw.cmd_guard(), 0)
