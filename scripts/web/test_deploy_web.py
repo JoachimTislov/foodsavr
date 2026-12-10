@@ -399,11 +399,27 @@ class DeployTest(unittest.TestCase):
         real_run = dw.subprocess.run
 
         def captured_run(*args, **kwargs):
-            # cmd_guard spawns hosting_storage_guard.py; capture its ::error:: so
-            # unittest -b can keep a passing run off the CI log (#590).
+            # cmd_guard spawns hosting_storage_guard.py; capture and replay its
+            # output through Python's streams so unittest -b hides it on pass
+            # and preserves diagnostics on failure (#590).
             kwargs.setdefault("stdout", subprocess.PIPE)
             kwargs.setdefault("stderr", subprocess.PIPE)
-            return real_run(*args, **kwargs)
+            result = real_run(*args, **kwargs)
+            if result.stdout:
+                text = (
+                    result.stdout.decode(errors="replace")
+                    if isinstance(result.stdout, bytes)
+                    else result.stdout
+                )
+                sys.stdout.write(text)
+            if result.stderr:
+                text = (
+                    result.stderr.decode(errors="replace")
+                    if isinstance(result.stderr, bytes)
+                    else result.stderr
+                )
+                sys.stderr.write(text)
+            return result
 
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
             "PROJECT_ID": "selected", "TARGET": "live", "ACCESS_TOKEN": "",
