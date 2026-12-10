@@ -54,6 +54,9 @@ class DerivedSuggestionsApi implements SuggestionsApi {
   final LocalKeyValueStore _store;
   final Clock _clock;
   final Logger? _logger;
+  final Map<String, int> _cacheGenerations = {};
+
+  int _generationOf(OwnerId ownerId) => _cacheGenerations[ownerId.value] ?? 0;
 
   ScopedKeyValueStore _scope(OwnerId ownerId) =>
       _store.scopeForOwner(suggestionsScope, ownerId);
@@ -89,6 +92,7 @@ class DerivedSuggestionsApi implements SuggestionsApi {
 
   @override
   Future<void> invalidateCache(OwnerId ownerId) async {
+    _cacheGenerations[ownerId.value] = _generationOf(ownerId) + 1;
     await _scope(ownerId).clear();
   }
 
@@ -97,6 +101,7 @@ class DerivedSuggestionsApi implements SuggestionsApi {
   // ---------------------------------------------------------------------
 
   Future<List<ShoppingSuggestion>> _rebuildSuggestions(OwnerId ownerId) async {
+    final generation = _generationOf(ownerId);
     final events = await _history.query(
       HistoryQuery(
         ownerId: ownerId,
@@ -111,14 +116,15 @@ class DerivedSuggestionsApi implements SuggestionsApi {
     final entries = await _inventory.listEntries(ownerId);
     final catalogue = await _catalogue.listPersonal(ownerId);
 
+    final now = _clock.now().toUtc();
     final products = _ProductFacts.collect(
       events,
       entries,
+      now: now,
       catalogueByProduct: {
         for (final entry in catalogue) ProductId(entry.id): entry,
       },
     );
-    final now = _clock.now().toUtc();
     final suggestions = <ShoppingSuggestion>[];
     for (final facts in products.values) {
       final suggestion = facts.toSuggestion(now);
@@ -132,15 +138,17 @@ class DerivedSuggestionsApi implements SuggestionsApi {
       return a.product.productId.value.compareTo(b.product.productId.value);
     });
 
-    await _scope(ownerId).setString(
-      shoppingSuggestionsCacheKey,
-      jsonEncode({
-        'cachedAt': now.toIso8601String(),
-        'suggestions': [
-          for (final suggestion in suggestions) _toJson(suggestion),
-        ],
-      }),
-    );
+    if (_generationOf(ownerId) == generation) {
+      await _scope(ownerId).setString(
+        shoppingSuggestionsCacheKey,
+        jsonEncode({
+          'cachedAt': now.toIso8601String(),
+          'suggestions': [
+            for (final suggestion in suggestions) _toJson(suggestion),
+          ],
+        }),
+      );
+    }
     return suggestions;
   }
 
@@ -201,6 +209,7 @@ class DerivedSuggestionsApi implements SuggestionsApi {
       final cached = await _readCachedShelfLives(ownerId);
       if (cached != null) return cached;
     }
+    final generation = _generationOf(ownerId);
     final events = await _history.query(
       HistoryQuery(
         ownerId: ownerId,
@@ -262,22 +271,24 @@ class DerivedSuggestionsApi implements SuggestionsApi {
       );
     }
 
-    await _scope(ownerId).setString(
-      shelfLivesCacheKey,
-      jsonEncode({
-        'cachedAt': now.toIso8601String(),
-        'shelfLives': {
-          for (final MapEntry(key: productId, value: life) in lives.entries)
-            productId.value: {
-              'medianDays': life.medianDays,
-              'sampleCount': life.sampleCount,
-              'minDays': life.minDays,
-              'maxDays': life.maxDays,
-              'updatedAt': life.updatedAt.toUtc().toIso8601String(),
-            },
-        },
-      }),
-    );
+    if (_generationOf(ownerId) == generation) {
+      await _scope(ownerId).setString(
+        shelfLivesCacheKey,
+        jsonEncode({
+          'cachedAt': now.toIso8601String(),
+          'shelfLives': {
+            for (final MapEntry(key: productId, value: life) in lives.entries)
+              productId.value: {
+                'medianDays': life.medianDays,
+                'sampleCount': life.sampleCount,
+                'minDays': life.minDays,
+                'maxDays': life.maxDays,
+                'updatedAt': life.updatedAt.toUtc().toIso8601String(),
+              },
+          },
+        }),
+      );
+    }
     return lives;
   }
 
@@ -339,6 +350,7 @@ class _ProductFacts {
     productId: ProductId('unknown'),
     name: '',
   );
+  DateTime? _historySnapshotAt;
 
   /// The buy-like moments: stock added and list items bought, with the units
   /// each buy carried.
@@ -353,15 +365,25 @@ class _ProductFacts {
   /// The current stock, summed over the inventory entries.
   int currentStock = 0;
 
-  /// The earliest dated expiry among in-stock entries.
+  /// The earliest non-expired dated expiry among positive-stock entries.
   DateTime? earliestExpiry;
 
   /// The owner's personal catalogue entry, when the registry has one.
   CatalogueEntry? catalogueEntry;
 
+  void _recordHistorySnapshot(ProductSnapshot candidate, DateTime occurredAt) {
+    final at = occurredAt.toUtc();
+    final existingAt = _historySnapshotAt;
+    if (existingAt == null || at.isAfter(existingAt)) {
+      snapshot = candidate;
+      _historySnapshotAt = at;
+    }
+  }
+
   static Map<ProductId, _ProductFacts> collect(
     List<DomainEvent> events,
     List<InventoryEntry> inventoryEntries, {
+    required DateTime now,
     required Map<ProductId, CatalogueEntry> catalogueByProduct,
   }) {
     final products = <ProductId, _ProductFacts>{};
@@ -374,7 +396,7 @@ class _ProductFacts {
           for (final line in lines) {
             final facts = factsOf(line.product.productId);
             facts.seenInHistory = true;
-            facts.snapshot = line.product;
+            facts._recordHistorySnapshot(line.product, event.occurredAt);
             if (line.quantity > 0) {
               facts.purchases.add((event.occurredAt, line.quantity.toInt()));
             }
@@ -382,7 +404,7 @@ class _ProductFacts {
         case ItemBought(:final line):
           final facts = factsOf(line.product.productId);
           facts.seenInHistory = true;
-          facts.snapshot = line.product;
+          facts._recordHistorySnapshot(line.product, event.occurredAt);
           if (line.quantity > 0) {
             facts.purchases.add((event.occurredAt, line.quantity.toInt()));
           }
@@ -390,7 +412,7 @@ class _ProductFacts {
           for (final line in lines) {
             final facts = factsOf(line.product.productId);
             facts.seenInHistory = true;
-            facts.snapshot = line.product;
+            facts._recordHistorySnapshot(line.product, event.occurredAt);
             if (line.quantity > 0) {
               facts.consumptions.add(event.occurredAt);
             }
@@ -399,7 +421,7 @@ class _ProductFacts {
           for (final line in lines) {
             final facts = factsOf(line.product.productId);
             facts.seenInHistory = true;
-            facts.snapshot = line.product;
+            facts._recordHistorySnapshot(line.product, event.occurredAt);
           }
         case StockEffectReverted() || ItemBuyRejected() || PurchaseRecorded():
           break;
@@ -413,9 +435,11 @@ class _ProductFacts {
       final expiry = entry.expiryDate;
       if (entry.quantity > 0 && expiry != null) {
         final at = expiry.toUtc();
-        final earliest = facts.earliestExpiry;
-        if (earliest == null || at.isBefore(earliest)) {
-          facts.earliestExpiry = at;
+        if (!at.isBefore(now)) {
+          final earliest = facts.earliestExpiry;
+          if (earliest == null || at.isBefore(earliest)) {
+            facts.earliestExpiry = at;
+          }
         }
       }
     }
@@ -439,9 +463,10 @@ class _ProductFacts {
       score += 3;
     }
     final expiry = earliestExpiry;
-    if (currentStock > 0 && expiry != null) {
-      final daysLeft = expiry.difference(now).inDays;
-      if (daysLeft >= 0 && daysLeft <= _expiringSoonWindowDays) {
+    if (currentStock > 0 && expiry != null && !expiry.isBefore(now)) {
+      final remaining = expiry.difference(now);
+      if (remaining <= const Duration(days: _expiringSoonWindowDays)) {
+        final daysLeft = remaining.inDays;
         reason ??= ShoppingSuggestionReason.expiringSoon;
         score += 2 * (1 - daysLeft / _expiringSoonWindowDays);
       }

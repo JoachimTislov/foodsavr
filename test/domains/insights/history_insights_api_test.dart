@@ -296,6 +296,34 @@ void main() {
       },
     );
 
+    test(
+      'includes entries expiring later on the final calendar day and excludes the day after',
+      () async {
+        final h = InsightsHarness();
+        await h.inventory.addEntry(
+          ownerA,
+          product: yogurt,
+          quantity: 2,
+          operationId: const OperationId('op-day7-yogurt'),
+          expiryDate: DateTime.utc(now.year, now.month, now.day + 7, 18),
+        );
+        await h.inventory.addEntry(
+          ownerA,
+          product: bread,
+          quantity: 1,
+          operationId: const OperationId('op-day8-bread'),
+          expiryDate: DateTime.utc(now.year, now.month, now.day + 8, 0),
+        );
+
+        final snapshot = await h.api.getExpiringSnapshot(ownerA, windowDays: 7);
+
+        expect(snapshot.expiringSoon.map((e) => e.product.productId.value), [
+          'p-yogurt',
+        ]);
+        expect(snapshot.totalUnitsAtRisk, 2);
+      },
+    );
+
     test('an owner with no dated stock sees an empty snapshot', () async {
       final h = InsightsHarness();
 
