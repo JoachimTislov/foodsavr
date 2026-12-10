@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../constants/adaptive_layout.dart';
 import '../controllers/activity_controller.dart';
+import '../contracts/domain_lifecycle.dart';
+import '../domains/insights/api.dart';
+import '../domains/inventory/api.dart';
 import '../interfaces/i_activity_repository.dart';
 import '../interfaces/i_auth_service.dart';
 import '../models/activity_entry.dart';
@@ -28,6 +31,12 @@ class _ActivityViewState extends State<ActivityView> {
     getIt<IActivityRepository>(),
     getIt<ProductService>(),
     getIt<IAuthService>().getUserId(),
+    insightsApi: getIt.isRegistered<InsightsApi>()
+        ? getIt<InsightsApi>()
+        : null,
+    inventoryApi: getIt.isRegistered<InventoryApi>()
+        ? getIt<InventoryApi>()
+        : null,
   );
 
   @override
@@ -76,12 +85,32 @@ class _ActivityViewState extends State<ActivityView> {
     await _guard(() => _controller.revert(entry), 'activity.revertError'.tr());
   }
 
+  /// Reverts a domain history entry; a paused domain explains itself.
+  Future<void> _revertDomain(DomainActivityRow row) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _controller.revertDomain(row.entry);
+    } on DomainPausedException {
+      messenger.showSnackBar(
+        SnackBar(content: Text('activity.domainPaused'.tr())),
+      );
+    } catch (e, stack) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            getIt<UserErrors>().message(e, 'activity.revertError'.tr(), stack),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _controller,
     builder: (context, _) {
-      final entries = _controller.entries;
-      final empty = entries.isEmpty && !_controller.hasMore;
+      final rows = _controller.rows;
+      final empty = rows.isEmpty && !_controller.hasMore;
       return RetryScaffold(
         appBar: AppBar(
           title: Text('activity.title'.tr()),
@@ -102,14 +131,25 @@ class _ActivityViewState extends State<ActivityView> {
                     maxWidth: AdaptiveLayout.pageMaxWidth,
                     child: Column(
                       children: [
-                        for (final entry in entries)
-                          ActivityTile(
-                            key: ValueKey(entry.id),
-                            entry: entry,
-                            onRevert: _controller.reverting == null
-                                ? () => _revert(entry)
-                                : null,
-                          ),
+                        for (final row in rows)
+                          switch (row) {
+                            final LegacyActivityRow row => ActivityTile(
+                              key: ValueKey(row.key),
+                              entry: row.entry,
+                              onRevert: _controller.reverting == null
+                                  ? () => _revert(row.entry)
+                                  : null,
+                            ),
+                            final DomainActivityRow row => DomainActivityTile(
+                              key: ValueKey(row.key),
+                              entry: row.entry,
+                              reverted: row.reverted,
+                              onRevert:
+                                  row.canRevert && _controller.reverting == null
+                                  ? () => _revertDomain(row)
+                                  : null,
+                            ),
+                          },
                         if (_controller.hasMore)
                           TextButton(
                             onPressed: () => _guard(

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../constants/product_categories.dart';
+import '../../contracts/ids.dart';
+import '../../domains/insights/api.dart';
 import '../../interfaces/i_inventory_event_repository.dart';
 import '../../models/inventory_command.dart';
 import '../../models/waste_insight.dart';
@@ -16,14 +18,121 @@ class WasteInsightGenerator implements InsightGenerator<WasteInsight> {
 
   final IInventoryEventRepository _events;
 
+  /// The insights domain's read of `owners/{ownerId}/history`; null keeps
+  /// the legacy inbox computation, and an empty domain history falls back
+  /// to it too, so the migration never blanks the card.
+  final InsightsApi? insightsApi;
+
   @visibleForTesting
   DateTime Function() clock = DateTime.now;
 
-  WasteInsightGenerator(this._events);
+  WasteInsightGenerator(this._events, [this.insightsApi]);
 
   @override
   Future<WasteInsight> generate(String userId) async {
     final now = clock();
+    final domain = await _fromDomain(userId, now);
+    if (domain != null) return domain;
+    return _fromInbox(userId, now);
+  }
+
+  /// The insight from the domain's history, or null when the domain read is
+  /// unavailable or still empty. Nothing is logged on a failure: the owner's
+  /// data never enters a log line, and the legacy path answers instead.
+  Future<WasteInsight?> _fromDomain(String userId, DateTime now) async {
+    final api = insightsApi;
+    if (api == null) return null;
+    final owner = OwnerId(userId);
+    try {
+      // No domain event at all means the history has not been backfilled
+      // yet: the inbox still holds the truth.
+      final newest = await api.getActivityFeed(owner, limit: 1);
+      if (newest.isEmpty) return null;
+
+      // The weeks and the previous period come from one feed read over the
+      // whole 60-day window, so every week boundary follows the same clock.
+      final previousStart = now.subtract(_period * 2);
+      final usage = await api.getActivityFeed(
+        owner,
+        since: previousStart,
+        kinds: const {ActivityKind.consumed, ActivityKind.discarded},
+      );
+      // The current period and the top discarded products come from the
+      // domain's own waste projection, which knows each product's category.
+      final projection = await api.getWasteProjection(
+        owner,
+        since: now.subtract(_period),
+      );
+
+      final currentStart = now.subtract(_period);
+      UsageTotals totalsOf(bool Function(DateTime at) inPeriod) {
+        var used = 0;
+        var discarded = 0;
+        for (final entry in usage) {
+          if (!inPeriod(entry.occurredAt)) continue;
+          if (entry.kind == ActivityKind.consumed) {
+            used += entry.quantity;
+          } else {
+            discarded += entry.quantity;
+          }
+        }
+        return UsageTotals(used: used, discarded: discarded);
+      }
+
+      // The newest week stays open-ended, so an event stamped by a device
+      // with a fast clock still counts.
+      final weeks = [
+        for (var age = weekCount - 1; age >= 0; age--)
+          (
+            start: now.subtract(_week * (age + 1)),
+            totals: totalsOf(
+              (at) =>
+                  at.isAfter(now.subtract(_week * (age + 1))) &&
+                  (age == 0 || !at.isAfter(now.subtract(_week * age))),
+            ),
+          ),
+      ];
+
+      return WasteInsight(
+        current: UsageTotals(
+          used: projection.consumedUnits,
+          discarded: projection.discardedUnits,
+        ),
+        previous: totalsOf(
+          (at) => at.isAfter(previousStart) && !at.isAfter(currentStart),
+        ),
+        topDiscarded: _topDiscardedOfDomain(projection.topDiscardedProducts),
+        weeks: weeks,
+      );
+    } catch (_) {
+      // The domain read is fail-soft: the inbox answers instead.
+      return null;
+    }
+  }
+
+  /// The top discarded categories of the domain's projection, largest first.
+  List<CategoryWaste> _topDiscardedOfDomain(List<ProductWasteCount> products) {
+    final quantities = <String?, int>{};
+    for (final product in products) {
+      final category = ProductCategory.normalize(product.product.category);
+      quantities[category] =
+          (quantities[category] ?? 0) + product.discardedUnits;
+    }
+    final sorted = quantities.entries.toList()
+      ..sort((a, b) {
+        final byQuantity = b.value.compareTo(a.value);
+        return byQuantity != 0
+            ? byQuantity
+            : (a.key ?? '').compareTo(b.key ?? '');
+      });
+    return [
+      for (final entry in sorted.take(topCategoryCount))
+        (category: entry.key, quantity: entry.value),
+    ];
+  }
+
+  /// The insight from the legacy event inbox.
+  Future<WasteInsight> _fromInbox(String userId, DateTime now) async {
     final currentStart = now.subtract(_period);
     final previousStart = currentStart.subtract(_period);
     // The two periods also cover the weeks of the detail screen.

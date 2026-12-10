@@ -8,6 +8,7 @@ import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 import '../controllers/dashboard_controller.dart';
 import '../app/route_intents.dart';
+import '../domains/suggestions/api.dart';
 import '../service_locator.dart';
 import '../features/third_party_integration/oauth_controller.dart';
 import '../services/camera_capability.dart';
@@ -131,6 +132,10 @@ class DashboardView extends WatchingWidget {
                 camera: getIt<CameraCapability>(),
                 insights: insights,
                 waste: controller.waste,
+                suggestionsApi: getIt.isRegistered<SuggestionsApi>()
+                    ? getIt<SuggestionsApi>()
+                    : null,
+                userId: getIt<IAuthService>().getUserId(),
                 onChanged: reload,
               ),
               gap,

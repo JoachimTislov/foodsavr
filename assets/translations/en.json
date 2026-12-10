@@ -25,7 +25,8 @@
     "revertImportTitle": "Revert this import?",
     "revertImportBody": "The {count} items it added are removed, including changes made to them since.",
     "revertError": "Could not revert. It may already be reverted, or the product is gone.",
-    "loadMore": "Show more"
+    "loadMore": "Show more",
+    "domainPaused": "The inventory is paused, so nothing was reverted. Resume it in Settings."
   },
   "auth": {
     "error": {
@@ -331,7 +332,8 @@
       "zero": "{count} items in the last {days} days",
       "one": "{count} item in the last {days} days",
       "other": "{count} items in the last {days} days"
-    }
+    },
+    "suggestionsTitle": "Suggested for your shopping list"
   },
   "kickstart": {
     "inventory": {
@@ -755,6 +757,16 @@
       "inventory": "Inventory",
       "barcodeScan": "Barcode scanning",
       "receiptScan": "Receipt scanning"
+    },
+    "domains": {
+      "title": "Domain activity",
+      "inventory": "Inventory",
+      "history": "History",
+      "suggestions": "Suggestions",
+      "insights": "Insights",
+      "modeActive": "Active",
+      "modePaused": "Paused",
+      "inventoryNote": "While paused, items you check off your shopping lists queue safely and are added to your inventory when it resumes."
     }
   },
   "shopping": {
