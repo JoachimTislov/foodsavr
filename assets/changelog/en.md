@@ -11,7 +11,7 @@
 - The card-mode button on the inventory page now shares the header line with the sort control instead of sitting alone on its own line.
 - On a wide window the dashboard places your inventory and shopping list side by side, and Add Product sits with the inventory. The count of items with estimated dates now sits inside Insights.
 - Settings is now the single place for your profile, how the app works, and import and export. On a wide window, language, theme and sign-out sit on the task bar.
-- Purchase history lists what you bought from a receipt or a connected store, including the price when the receipt has one, and it does not suggest what to buy next.
+- Purchase history lists what you bought from a scanned receipt, and it does not suggest what to buy next.
 
 ## 2026-12-08
 

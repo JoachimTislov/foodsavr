@@ -86,7 +86,26 @@ class _PurchaseHistoryViewState extends State<PurchaseHistoryView> {
     final userId = _userId;
     if (userId == null || !mounted) return;
     final ingested = await ReceiptScanView.show(context, userId: userId);
-    if (ingested == true) await _load();
+    if (ingested != true || !mounted) return;
+    // Keep the successful scan even if the follow-up read fails; surface
+    // the load error without bypassing RetryScaffold's pull-to-refresh path.
+    try {
+      final lines = await _read();
+      if (mounted) setState(() => _lines = lines);
+    } catch (error, stack) {
+      if (getIt.isRegistered<Logger>()) {
+        getIt<Logger>().w(
+          'Could not reload purchase history after scan',
+          error: error,
+          stackTrace: stack,
+        );
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('purchaseHistory.loadError'.tr())),
+        );
+      }
+    }
   }
 
   @override
