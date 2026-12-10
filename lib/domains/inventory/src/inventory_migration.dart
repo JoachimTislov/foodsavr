@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../contracts/ids.dart';
-import 'firestore_inventory_api.dart';
 
 /// What one owner's legacy-to-entries migration did (#712, D14).
 final class InventoryMigrationReport {
@@ -30,6 +29,11 @@ final class InventoryMigrationReport {
       'InventoryMigrationReport(products: $products, written: '
       '$entriesWritten, skipped: $entriesSkipped, collections: $collections)';
 }
+
+/// The schema version the adapter's entry documents carry; mirrored here so
+/// the migration does not import the adapter and the two files stay
+/// cycle-free (the adapter reaches the migration, never the reverse).
+const int _schemaVersion = 1;
 
 /// The idempotent client migration of #712 (ADR 0013 D14).
 ///
@@ -185,7 +189,7 @@ class InventoryLegacyMigration {
       'ownerId': ownerId.value,
       'name': product['name'] as String? ?? productId,
       'quantity': quantity,
-      'schemaVersion': FirestoreInventoryApi.schemaVersion,
+      'schemaVersion': _schemaVersion,
       'catalogueId': productId,
       'legacyProductId': productId,
       'barcode': ?(product['barcode'] as String?),

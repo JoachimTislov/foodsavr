@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../contracts/ids.dart';
-import 'firestore_shopping_lists_api.dart';
 
 /// What one owner's legacy shopping-list migration did (#712, D14).
 final class ShoppingMigrationReport {
@@ -30,6 +29,11 @@ final class ShoppingMigrationReport {
       'ShoppingMigrationReport(collections: $collections, written: '
       '$entriesWritten, skipped: $entriesSkipped, text: $textEntries)';
 }
+
+/// The schema version the adapter's entry documents carry; mirrored here so
+/// the migration does not import the adapter and the two files stay
+/// cycle-free (the adapter reaches the migration, never the reverse).
+const int _schemaVersion = 1;
 
 /// The idempotent client migration of #712 (ADR 0013 D14).
 ///
@@ -173,7 +177,7 @@ class ShoppingLegacyMigration {
       'name': name,
       'checked': false,
       'quantity': quantity < 1 ? 1 : quantity,
-      'schemaVersion': FirestoreShoppingListsApi.schemaVersion,
+      'schemaVersion': _schemaVersion,
       if (productId != null) ...{
         'catalogueId': productId,
         'legacyProductId': productId,

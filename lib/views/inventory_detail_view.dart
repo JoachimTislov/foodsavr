@@ -1,6 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../contracts/contracts.dart';
+import '../domains/inventory/api.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/camera_capability.dart';
@@ -36,6 +38,78 @@ class InventoryDetailView extends CollectionDetailScaffold {
 
 class _InventoryDetailViewState
     extends CollectionDetailState<InventoryDetailView> {
+  /// The owner's independent entries in this collection (#712): loaded from
+  /// the inventory domain only while its plugin is registered; empty and
+  /// hidden otherwise, so the legacy view is unchanged.
+  List<InventoryEntry> domainEntries = const [];
+
+  @override
+  Future<void> afterContentsLoaded() async {
+    final api = inventoryEntries;
+    if (api == null) return;
+    try {
+      final entries = await api.listEntries(OwnerId(currentCollection.userId));
+      if (!mounted) return;
+      setState(() {
+        domainEntries =
+            [
+              for (final entry in entries)
+                if (entry.locationId == null ||
+                    entry.locationId == currentCollection.id)
+                  entry,
+            ]..sort((a, b) {
+              final byName = a.product.name.compareTo(b.product.name);
+              return byName != 0 ? byName : a.id.value.compareTo(b.id.value);
+            });
+      });
+    } on Object {
+      // A read failure keeps the legacy view; the entries return next load.
+      if (mounted) setState(() => domainEntries = const []);
+    }
+  }
+
+  /// One entry's subtitle: its units and, when dated, when it expires.
+  String _entrySubtitle(InventoryEntry entry) {
+    final expiry = entry.expiryDate;
+    final locale = context.locale.toString();
+    return [
+      'inventory.entries.quantity'.tr(
+        namedArgs: {'quantity': '${entry.quantity}'},
+      ),
+      if (expiry != null) DateFormat.yMMMd(locale).format(expiry),
+    ].join(' · ');
+  }
+
+  /// Confirms discarding one entry, with copy that spells out the entry-only
+  /// effect: the registration and the same product's other entries remain
+  /// (#712 ACs 1-3).
+  Future<void> _confirmDiscard(InventoryEntry entry) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('inventory.entries.discardTitle'.tr()),
+        content: Text(
+          'inventory.entries.discardMessage'.tr(
+            namedArgs: {'name': entry.product.name},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('common.cancel'.tr()),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('inventory.entries.discardConfirm'.tr()),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await changeInventoryEntry(entry, discard: true);
+    }
+  }
+
   @override
   Future<bool?> openAddProducts() async {
     final result = await getIt<ProductAddHelper>().startAddProductFlow(
@@ -107,6 +181,61 @@ class _InventoryDetailViewState
                 showExpiryFilters: true,
               ),
             ),
+            if (domainEntries.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'inventory.entries.title'.tr(),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'inventory.entries.subtitle'.tr(),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      for (final entry in domainEntries)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(entry.product.name),
+                          subtitle: Text(_entrySubtitle(entry)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'inventory.entries.consumeTooltip'
+                                    .tr(),
+                                icon: const Icon(Icons.remove_circle_outline),
+                                onPressed:
+                                    busyProductIds.contains(entry.id.value)
+                                    ? null
+                                    : () => changeInventoryEntry(
+                                        entry,
+                                        discard: false,
+                                      ),
+                              ),
+                              IconButton(
+                                tooltip: 'inventory.entries.discardTooltip'
+                                    .tr(),
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed:
+                                    busyProductIds.contains(entry.id.value)
+                                    ? null
+                                    : () => _confirmDiscard(entry),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             if (shown.isNotEmpty)
               SliverPadding(
                 padding: const EdgeInsets.only(bottom: 16),

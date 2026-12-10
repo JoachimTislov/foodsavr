@@ -46,6 +46,16 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
   /// Every event this fake published, in order, bus or not.
   final List<DomainEvent> publishedEvents = [];
 
+  /// Every owner whose legacy data this fake was asked to migrate, in call
+  /// order; a fake holds no legacy documents, so each run writes none.
+  final List<OwnerId> migratedOwners = [];
+
+  @override
+  Future<int> migrateLegacyOwner(OwnerId ownerId) async {
+    migratedOwners.add(ownerId);
+    return 0;
+  }
+
   /// The quantity of [productId] currently in stock.
   num stockOf(ProductId productId) => _entries.values
       .where((entry) => entry.product.productId == productId)

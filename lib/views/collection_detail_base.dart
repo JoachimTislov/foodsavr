@@ -13,6 +13,7 @@ import '../models/product_model.dart';
 import '../constants/product_categories.dart';
 import '../app/route_intents.dart';
 import '../contracts/contracts.dart';
+import '../domains/inventory/api.dart';
 import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
@@ -65,6 +66,16 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   late Collection currentCollection;
   late final ListQueryState query;
   final ItemSelectionController selection = ItemSelectionController();
+
+  /// The inventory domain's entry surface during the cutover (#712):
+  /// resolved only when the domain's plugin is registered, so the legacy
+  /// view keeps working — and its tests keep passing — without it. Its
+  /// adapters implement both interfaces on one object, exactly as the
+  /// inventory module's own binding casts them.
+  late final InventoryEntryApi? inventoryEntries =
+      getIt.isRegistered<InventoryApi>()
+      ? getIt<InventoryApi>() as InventoryEntryApi
+      : null;
 
   /// Products with a change that is still being saved.
   final Set<String> busyProductIds = {};
@@ -355,6 +366,45 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
 
   /// Clears the type-specific tick of an item that left the list.
   Future<void> clearTick(String id) async {}
+
+  /// Applies one entry-level stock change to a single independent entry
+  /// (#712 ACs 1-3): discarding or consuming touches only [entry] — the
+  /// product registration and the same product's other entries stay
+  /// exactly as they were.
+  Future<void> changeInventoryEntry(
+    InventoryEntry entry, {
+    required bool discard,
+  }) {
+    final api = inventoryEntries;
+    if (api == null) return Future<void>.value();
+    return changeItem(entry.id.value, () async {
+      final operationId = OperationId(
+        'ui-${discard ? 'discard' : 'consume'}-'
+        '${entry.id.value}-${DateTime.now().microsecondsSinceEpoch}',
+      );
+      try {
+        if (discard) {
+          await api.discardEntry(
+            entry.ownerId,
+            entry.id,
+            quantity: 1,
+            operationId: operationId,
+          );
+        } else {
+          await api.consumeEntry(
+            entry.ownerId,
+            entry.id,
+            quantity: 1,
+            operationId: operationId,
+          );
+        }
+      } on Object {
+        showMessage('common.somethingWentWrong'.tr());
+        return;
+      }
+      if (mounted) await refreshCollectionAndProducts();
+    });
+  }
 
   /// Embedded views and windows with breadcrumbs need no back button.
   bool hasBackButton(BuildContext context) =>

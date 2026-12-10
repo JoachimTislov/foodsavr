@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
+import '../../contracts/ids.dart';
+import '../../domains/catalogue/api.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../services/open_food_facts_client.dart';
 import '../../services/product_service.dart';
@@ -33,6 +35,12 @@ class ProductLookupPanel extends StatefulWidget {
   final ProductService productService;
   final IAuthService authService;
 
+  /// The catalogue domain's registries during the cutover (#712 AC 5):
+  /// when given, a barcode resolves closest first — the personal registry,
+  /// then the FoodSavr global registry, then the external providers — and
+  /// only an unknown barcode falls back to the legacy lookup.
+  final CatalogueApi? catalogue;
+
   const ProductLookupPanel({
     super.key,
     this.initialQuery,
@@ -44,6 +52,7 @@ class ProductLookupPanel extends StatefulWidget {
     this.barcodeActionLabel,
     this.onBarcodeMatched,
     this.focusNode,
+    this.catalogue,
   });
 
   @override
@@ -151,13 +160,37 @@ class _ProductLookupPanelState extends State<ProductLookupPanel>
       if (barcode == null) {
         return await service.searchCatalog(query, languageCode: languageCode);
       }
+      final catalogue = widget.catalogue;
+      if (catalogue != null) {
+        final userId = widget.authService.getUserId();
+        final outcome = await catalogue.lookupBarcode(
+          barcode,
+          ownerId: userId == null ? null : OwnerId(userId),
+        );
+        if (outcome is CatalogueLookupFound) {
+          final entry = outcome.entry;
+          return ProductLookupResult(
+            candidates: [
+              OffProductData(
+                name: entry.name,
+                brand: entry.brand,
+                barcode: entry.barcode,
+                imageUrl: entry.imageUrl,
+                tags: entry.tags,
+              ),
+            ],
+            exact: true,
+            owned: entry.ownerId.value == userId,
+          );
+        }
+      }
       return await service.lookupByBarcode(
         userId: widget.authService.getUserId(),
         barcode: barcode,
         languageCode: languageCode,
       );
     } catch (error) {
-      debugPrint('Product lookup failed: $error');
+      debugPrint('Product lookup failed: ${error.runtimeType}');
       return null;
     }
   }

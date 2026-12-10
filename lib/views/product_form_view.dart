@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:core/core.dart' show IngestionSource, ShelfLifeInferer;
 
 import '../controllers/collection_preferences_controller.dart';
+import '../contracts/ids.dart';
+import '../domains/catalogue/api.dart';
 import '../models/product_model.dart';
 import '../service_locator.dart';
 import '../services/feature_module_registry.dart';
@@ -109,6 +111,13 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   late final IAuthService _authService;
   late final String? _userId;
 
+  /// The catalogue domain's registries during the cutover (#712 AC 5-6):
+  /// resolved only while its plugin is registered, so the form keeps
+  /// working — and its tests keep passing — without it.
+  late final CatalogueApi? _catalogue = getIt.isRegistered<CatalogueApi>()
+      ? getIt<CatalogueApi>()
+      : null;
+
   late TextEditingController _nameController;
   late TextEditingController _descriptionController;
   String? _selectedCategory;
@@ -125,6 +134,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
 
   bool _isSaving = false;
   final _saveGuard = InFlightGuard();
+  final _suggestGuard = InFlightGuard();
   bool _browsingEssentials = false;
   Product? _selectedEssential;
   String? _barcode;
@@ -174,6 +184,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     _nameController.dispose();
     _descriptionController.dispose();
     _saveGuard.dispose();
+    _suggestGuard.dispose();
     super.dispose();
   }
 
@@ -337,6 +348,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
 
       if (_isEditing) {
         await _productService.updateProduct(product);
+        await _mirrorToCatalogue(product);
       } else {
         final collectionId = widget.initialCollectionId;
         final created = _created ??= await _productService.createProduct(
@@ -354,6 +366,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
             );
           }
         }
+        await _mirrorToCatalogue(created);
       }
 
       if (mounted) {
@@ -374,6 +387,71 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         setState(() => _isSaving = false);
       }
     }
+  });
+
+  /// Mirrors the saved product into the owner's personal catalogue registry
+  /// when the catalogue domain is registered (#712 AC 5): the private
+  /// registration survives independent entry actions, and later edits
+  /// refresh it. Best effort — the product already saved, so a catalogue
+  /// hiccup never fails the save; the next save mirrors it again.
+  Future<void> _mirrorToCatalogue(Product product) async {
+    final catalogue = _catalogue;
+    final userId = _userId;
+    if (catalogue == null || userId == null) return;
+    try {
+      await catalogue.savePersonal(
+        CatalogueEntry(
+          id: product.id,
+          ownerId: OwnerId(userId),
+          name: product.name,
+          barcode: product.barcode,
+          category: product.category,
+          imageUrl: product.imageUrl,
+          source: product.source?.name,
+          notes: product.description,
+          tags: product.tags,
+        ),
+      );
+    } on Object catch (error) {
+      debugPrint('Personal catalogue save failed: ${error.runtimeType}');
+    }
+  }
+
+  /// Proposes the form's current draft for the FoodSavr global registry
+  /// (#712 AC 6) and reports the quality gate's verdict locally.
+  Future<void> _suggestGlobal() => _suggestGuard.run(() async {
+    final catalogue = _catalogue;
+    final userId = _userId;
+    if (catalogue == null || userId == null) return;
+    final outcome = await catalogue.submitGlobalCandidate(
+      CatalogueEntry(
+        id: '',
+        ownerId: OwnerId(userId),
+        name: _nameController.text,
+        barcode: _barcode,
+        category: _selectedCategory,
+        imageUrl: _imageUrl,
+        tags: _tags,
+        notes: _descriptionController.text,
+      ),
+    );
+    if (!mounted) return;
+    final message = switch (outcome) {
+      GlobalPublicationApproved(:final published) =>
+        'product.suggestGlobal.approved'.tr(
+          namedArgs: {'name': published.name},
+        ),
+      GlobalPublicationDuplicateFound(:final providerId) =>
+        'product.suggestGlobal.duplicate'.tr(
+          namedArgs: {'provider': providerId},
+        ),
+      GlobalPublicationVerificationUnavailable() =>
+        'product.suggestGlobal.verificationUnavailable'.tr(),
+      GlobalPublicationRejected() => 'product.suggestGlobal.rejected'.tr(),
+    };
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   });
 
   @override
@@ -464,6 +542,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                   ProductLookupPanel(
                     productService: _productService,
                     authService: getIt<IAuthService>(),
+                    catalogue: _catalogue,
                     keepBarcodeLabel: 'product.lookup.keepBarcode'.tr(),
                     onCandidate: (candidate) =>
                         setState(() => _fillFrom(candidate)),
@@ -567,18 +646,43 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         const Divider(height: 1),
         Padding(
           padding: const EdgeInsets.only(top: 16),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _isSaving ? null : _save,
-              child: _isSaving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(_isEditing ? 'common.save'.tr() : 'product.add'.tr()),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_catalogue != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _suggestGuard.busy,
+                    builder: (context, suggesting, _) => OutlinedButton.icon(
+                      onPressed: suggesting ? null : _suggestGlobal,
+                      icon: suggesting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.public),
+                      label: Text('product.suggestGlobal.action'.tr()),
+                    ),
+                  ),
+                ),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _isSaving ? null : _save,
+                  child: _isSaving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(
+                          _isEditing ? 'common.save'.tr() : 'product.add'.tr(),
+                        ),
+                ),
+              ),
+            ],
           ),
         ),
       ],

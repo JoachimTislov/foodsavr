@@ -1,0 +1,330 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/product_snapshot.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/utils/shelf_life.dart';
+import 'package:foodsavr/validation/validators/product_model_validator.dart';
+import 'package:foodsavr/views/product_form_view.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/test_translation_loader.dart';
+import '../support/fake_product_repository.dart';
+
+class _MockAuthService extends Mock implements IAuthService {}
+
+class _MockCollectionService extends Mock implements CollectionService {}
+
+class _MockPreferencesController extends Mock
+    implements CollectionPreferencesController {}
+
+/// A catalogue whose publication gate the test scripts (#712 AC 6).
+class _ScriptedCatalogue extends FakeCatalogueApi {
+  GlobalPublicationOutcome? outcome;
+  final submittedCandidates = <CatalogueEntry>[];
+
+  @override
+  Future<GlobalPublicationOutcome> submitGlobalCandidate(
+    CatalogueEntry candidate,
+  ) async {
+    submittedCandidates.add(candidate);
+    final scripted = outcome;
+    if (scripted != null) return scripted;
+    return super.submitGlobalCandidate(candidate);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  EasyLocalization.logger.enableBuildModes = [];
+  EasyLocalization.logger.enableLevels = [];
+
+  const userId = 'user-1';
+  const barcode = '5449000000996';
+
+  late TestTranslationLoader translations;
+  late FakeProductRepository repository;
+  late _ScriptedCatalogue catalogue;
+  late FakeInventoryApi domainInventory;
+  late _MockCollectionService collectionService;
+  late ProductService productService;
+
+  setUp(() async {
+    await getIt.reset();
+    SharedPreferences.setMockInitialValues({});
+    translations = TestTranslationLoader();
+    await EasyLocalization.ensureInitialized();
+
+    repository = FakeProductRepository();
+    catalogue = _ScriptedCatalogue();
+    domainInventory = FakeInventoryApi();
+    productService = ProductService(
+      repository,
+      ProductModelValidator(),
+      ShelfLifeService(),
+      Logger(level: Level.off),
+    );
+    final auth = _MockAuthService();
+    when(auth.getUserId).thenReturn(userId);
+    collectionService = _MockCollectionService();
+    when(() => collectionService.getCollection('inv')).thenAnswer(
+      (_) async => const Collection(
+        id: 'inv',
+        name: 'Fridge',
+        productIds: [],
+        userId: userId,
+      ),
+    );
+    when(
+      () => collectionService.addProductToCollection(any(), any()),
+    ).thenAnswer((_) async {});
+
+    getIt
+      ..registerSingleton<ProductService>(productService)
+      ..registerSingleton<CollectionService>(collectionService)
+      ..registerSingleton<IAuthService>(auth);
+    final preferences = _MockPreferencesController();
+    when(
+      () => preferences.resolveDefaultInventoryId(),
+    ).thenAnswer((_) async => null);
+    when(() => preferences.expiringSoonDays).thenReturn(6);
+    getIt.registerSingleton<CollectionPreferencesController>(preferences);
+  });
+
+  setUpAll(() {
+    registerFallbackValue(
+      const Product(id: 'x', name: 'x', description: '', userId: 'u'),
+    );
+  });
+
+  // The test font is wider than the real one and overflows the expiry row;
+  // layout overflow is not what these tests cover.
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    tester.takeException();
+  }
+
+  Future<void> openForm(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        startLocale: const Locale('en'),
+        saveLocale: false,
+        path: 'assets/translations',
+        assetLoader: translations,
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () =>
+                      ProductFormView.show(context, collectionId: 'inv'),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text('open'));
+    await settle(tester);
+  }
+
+  Future<void> suggest(WidgetTester tester, String name) async {
+    await tester.enterText(find.byType(TextFormField).first, name);
+    await tester.tap(find.text('Suggest for global registry'));
+    await settle(tester);
+  }
+
+  testWidgets('without the catalogue the form offers no suggestion', (
+    tester,
+  ) async {
+    await openForm(tester);
+
+    expect(find.text('Suggest for global registry'), findsNothing);
+  });
+
+  testWidgets('approved: the candidate reaches the global registry', (
+    tester,
+  ) async {
+    getIt.registerSingleton<CatalogueApi>(catalogue);
+    await openForm(tester);
+
+    await suggest(tester, 'Oat drink');
+
+    expect(
+      find.text('"Oat drink" was published to the FoodSavr global registry.'),
+      findsOneWidget,
+    );
+    expect(catalogue.submittedCandidates.single.name, 'Oat drink');
+  });
+
+  testWidgets('duplicate: an Open Food Facts match stays private only', (
+    tester,
+  ) async {
+    getIt.registerSingleton<CatalogueApi>(catalogue);
+    catalogue.outcome = GlobalPublicationDuplicateFound(
+      'openfoodfacts',
+      const CatalogueEntry(
+        id: 'off-1',
+        ownerId: OwnerId('global'),
+        name: 'Oat drink',
+        barcode: barcode,
+      ),
+    );
+    await openForm(tester);
+
+    await suggest(tester, 'Oat drink');
+
+    expect(
+      find.text(
+        'A product with this barcode already exists in openfoodfacts. '
+        'It stays private to you only.',
+      ),
+      findsOneWidget,
+    );
+    // Nothing was published and nothing was added to the global registry.
+    expect(
+      catalogue.globalEntries.where((entry) => entry.barcode == barcode),
+      isEmpty,
+    );
+  });
+
+  testWidgets('verification unavailable: the candidate stays unpublished', (
+    tester,
+  ) async {
+    getIt.registerSingleton<CatalogueApi>(catalogue);
+    catalogue.outcome = const GlobalPublicationVerificationUnavailable(
+      'openfoodfacts',
+    );
+    await openForm(tester);
+
+    await suggest(tester, 'Oat drink');
+
+    expect(
+      find.text(
+        'The duplicate check is unavailable right now. '
+        'Your product stays unpublished until it can be checked.',
+      ),
+      findsOneWidget,
+    );
+    // Unverified: the global registry gains nothing.
+    expect(catalogue.globalEntries, isEmpty);
+    expect(catalogue.submittedCandidates, hasLength(1));
+  });
+
+  testWidgets('rejected: invalid feedback names the fields', (tester) async {
+    getIt.registerSingleton<CatalogueApi>(catalogue);
+    await openForm(tester);
+
+    // A blank name is the gate's plainest rejection.
+    await suggest(tester, '');
+
+    expect(
+      find.text(
+        'The suggestion was not sent. Check the name and barcode, then try again.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'a private save registers the product and survives entry actions',
+    (tester) async {
+      getIt
+        ..registerSingleton<CatalogueApi>(catalogue)
+        ..registerSingleton<InventoryApi>(domainInventory);
+      await openForm(tester);
+
+      await tester.enterText(find.byType(TextFormField).first, 'Oat drink');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add Product'));
+      await settle(tester);
+
+      // The personal catalogue holds the saved customization (#712 AC 5).
+      // The save also creates the personal-template registry product.
+      final saved = repository.added
+          .where((product) => product.registryType == 'current')
+          .single;
+      final personal = catalogue.personal[userId]!;
+      expect(personal[saved.id]?.name, 'Oat drink');
+
+      // An independent entry action on the product's stock leaves the
+      // private registration intact (#712 ACs 1-3).
+      const owner = OwnerId(userId);
+      final entry = await domainInventory.addEntry(
+        owner,
+        product: ProductSnapshot(
+          productId: ProductId(saved.id),
+          name: saved.name,
+        ),
+        quantity: 2,
+        operationId: const OperationId('seed-op'),
+      );
+      await domainInventory.discardEntry(
+        owner,
+        entry.id,
+        quantity: 1,
+        operationId: const OperationId('discard-op'),
+      );
+
+      expect(catalogue.personal[userId]?[saved.id]?.name, 'Oat drink');
+      expect(domainInventory.entryById(entry.id.value)?.quantity, 1);
+      // The saved registration itself is still intact.
+      expect(
+        repository.products.any((product) => product.id == saved.id),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('a barcode lookup checks the personal catalogue first', (
+    tester,
+  ) async {
+    catalogue.personal[userId] = {
+      'cat-1': const CatalogueEntry(
+        id: 'cat-1',
+        ownerId: OwnerId(userId),
+        name: 'Oat drink',
+        barcode: barcode,
+      ),
+    };
+    getIt.registerSingleton<CatalogueApi>(catalogue);
+    await openForm(tester);
+
+    // The lookup field sits above the name field in the form.
+    final lookup = find.byType(TextField).first;
+    await tester.enterText(lookup, barcode);
+    // A pump lets the field rebuild its submit button as enabled.
+    await tester.pump();
+    await tester.tap(find.byTooltip('Search'));
+    await settle(tester);
+
+    expect(
+      find.text('You already have a product with this barcode.'),
+      findsOneWidget,
+    );
+    // The catalogue's match is offered as the candidate (#712 AC 5).
+    expect(find.text('Oat drink'), findsOneWidget);
+  });
+}

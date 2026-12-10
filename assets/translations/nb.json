@@ -335,6 +335,18 @@
     },
     "suggestionsTitle": "Foreslått til handlelisten din"
   },
+  "inventory": {
+    "entries": {
+      "title": "Uavhengige oppføringer",
+      "subtitle": "Hver oppføring er sin egen vare. Å kassere en utløpt oppføring sletter aldri produktregistreringen eller de andre oppføringene.",
+      "quantity": "{quantity} enheter",
+      "consumeTooltip": "Bruk bare én enhet av denne oppføringen",
+      "discardTooltip": "Kasser bare denne oppføringen — produktregistreringen blir værende",
+      "discardTitle": "Kassere denne oppføringen?",
+      "discardMessage": "Dette kasserer bare denne oppføringen av \"{name}\". Produktregistreringen og de andre oppføringene av samme produkt blir værende.",
+      "discardConfirm": "Kasser oppføringen"
+    }
+  },
   "kickstart": {
     "inventory": {
       "title": "Du har ingen beholdning ennå",
@@ -551,7 +563,14 @@
       }
     },
     "addExpiry": "Legg til utløpsdato",
-    "expiryAdded": "Utløpsdato lagt til."
+    "expiryAdded": "Utløpsdato lagt til.",
+    "suggestGlobal": {
+      "action": "Foreslå for det globale registeret",
+      "approved": "\"{name}\" ble publisert i FoodSavrs globale register.",
+      "duplicate": "Et produkt med denne strekkoden finnes allerede i {provider}. Det forblir bare privat for deg.",
+      "verificationUnavailable": "Duplikatkontrollen er ikke tilgjengelig akkurat nå. Produktet ditt forblir upublisert til det kan kontrolleres.",
+      "rejected": "Forslaget ble ikke sendt. Kontrollér navnet og strekkoden, og prøv igjen."
+    }
   },
   "profile": {
     "account_settings": "Kontoinnstillinger",
@@ -779,7 +798,14 @@
     "done": "Ferdig å handle",
     "moveImmediately": "Flytt til lageret så snart varen er krysset av",
     "noInventory": "Opprett et lager først, og flytt deretter kjøpte varer dit.",
-    "moveError": "Kunne ikke flytte varen til lageret. Prøv igjen."
+    "moveError": "Kunne ikke flytte varen til lageret. Prøv igjen.",
+    "pending": {
+      "queued": "{count} kjøpte vare(r) venter på å flyttes til lageret.",
+      "pausedHint": "Lageret er satt på pause akkurat nå.",
+      "replay": "Kjør nå",
+      "replayed": "{count} kjøpte vare(r) ble flyttet til lageret.",
+      "replayError": "Kunne ikke flytte de ventende kjøpene til lageret. Prøv igjen."
+    }
   },
   "transfer": {
     "fromLocation": "Fra sted",
