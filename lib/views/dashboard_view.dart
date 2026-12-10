@@ -22,6 +22,8 @@ import '../widgets/common/retry_scaffold.dart';
 import '../widgets/dashboard/dashboard_collections_section.dart';
 import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../widgets/dashboard/dashboard_insights_section.dart';
+import '../widgets/dashboard/dashboard_section_grid.dart';
+import '../widgets/dashboard/estimated_count_banner.dart';
 import '../widgets/dashboard/expired_items_section.dart';
 import '../widgets/dashboard/expiring_soon_section.dart';
 import '../utils/dashboard_actions.dart';
@@ -36,8 +38,8 @@ import '../controllers/pwa_install_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../services/data_export_service.dart';
 
-/// The dashboard: one compact column at every width, so widgets never share a
-/// row and cannot collide.
+/// The dashboard. Compact windows keep one column. From the medium window
+/// size up, expiry and collection sections share rows.
 class DashboardView extends WatchingWidget {
   const DashboardView({super.key});
 
@@ -88,10 +90,95 @@ class DashboardView extends WatchingWidget {
       }
     }
 
-    final padding = WindowSize.of(context).isExpanded
+    final window = WindowSize.of(context);
+    final padding = window.isExpanded
         ? Material3Config.spacing32
         : Material3Config.spacing24;
     const gap = SizedBox(height: Material3Config.spacing24);
+    final estimated = controller.estimatedProducts;
+    final insightsSection = DashboardInsightsSection(
+      actions: getIt<DashboardActions>(),
+      camera: getIt<CameraCapability>(),
+      insights: insights,
+      waste: controller.waste,
+      suggestionsApi: getIt.isRegistered<SuggestionsApi>()
+          ? getIt<SuggestionsApi>()
+          : null,
+      userId: getIt<IAuthService>().getUserId(),
+      onChanged: reload,
+      banner: estimated.isEmpty
+          ? null
+          : EstimatedCountBanner(
+              count: estimated.length,
+              onReview: () async {
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => ExpiryReviewView(
+                      products: controller.estimatedProducts,
+                      service: getIt<ProductService>(),
+                      capture: getIt<ExpiryCapture>(),
+                    ),
+                  ),
+                );
+                await reload();
+              },
+            ),
+    );
+    final registerOwnedCard =
+        !controller.isEmptyAccount &&
+            insights.recentReceiptItemCount > 0 &&
+            insights.productCount <= 20
+        ? Card(
+            child: ListTile(
+              leading: const Icon(Icons.qr_code_scanner),
+              title: Text('batchExpiry.registerOwned'.tr()),
+              onTap: registerOwned,
+            ),
+          )
+        : null;
+    final expiredSection = controller.expired.isEmpty
+        ? null
+        : ExpiredItemsSection(
+            stockActions: StockActions(
+              getIt<ProductService>(),
+              getIt<UserErrors>(),
+            ),
+            products: controller.expired,
+            onChanged: reload,
+            routes: getIt<IntentRoutes>(),
+          );
+    final expiringSection = controller.expiringSoon.isEmpty
+        ? null
+        : ExpiringSoonSection(
+            stockActions: StockActions(
+              getIt<ProductService>(),
+              getIt<UserErrors>(),
+            ),
+            products: controller.expiringSoon,
+            onChanged: reload,
+            routes: getIt<IntentRoutes>(),
+          );
+    final inventorySection = DashboardCollectionsSection(
+      createFlow: getIt<CollectionCreateFlow>(),
+      productAdd: getIt<ProductAddHelper>(),
+      quickImport: getIt<QuickImportShopping>(),
+      routes: getIt<IntentRoutes>(),
+      type: CollectionType.inventory,
+      offerRegistration: !controller.isEmptyAccount,
+      collections: controller.inventories,
+      productCounts: controller.productCounts,
+      onChanged: reload,
+    );
+    final shoppingLists = DashboardCollectionsSection(
+      createFlow: getIt<CollectionCreateFlow>(),
+      productAdd: getIt<ProductAddHelper>(),
+      quickImport: getIt<QuickImportShopping>(),
+      routes: getIt<IntentRoutes>(),
+      type: CollectionType.shoppingList,
+      collections: controller.shoppingLists,
+      productCounts: controller.productCounts,
+      onChanged: reload,
+    );
     final scaffold = RetryScaffold(
       fetchOnInit: true,
       onRefresh: _refreshDashboard,
@@ -154,99 +241,23 @@ class DashboardView extends WatchingWidget {
                 AccountKickstartCard(onRegisterOwned: registerOwned),
                 gap,
               ],
-              DashboardInsightsSection(
-                actions: getIt<DashboardActions>(),
-                camera: getIt<CameraCapability>(),
-                insights: insights,
-                waste: controller.waste,
-                suggestionsApi: getIt.isRegistered<SuggestionsApi>()
-                    ? getIt<SuggestionsApi>()
-                    : null,
-                userId: getIt<IAuthService>().getUserId(),
-                onChanged: reload,
-              ),
+              insightsSection,
               gap,
-              if (!controller.isEmptyAccount &&
-                  insights.recentReceiptItemCount > 0 &&
-                  insights.productCount <= 20)
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.qr_code_scanner),
-                    title: Text('batchExpiry.registerOwned'.tr()),
-                    onTap: registerOwned,
-                  ),
-                ),
-              if (controller.estimatedProducts.isNotEmpty)
-                Card(
-                  child: ListTile(
-                    title: Text(
-                      'batchExpiry.estimatedCount'.tr(
-                        namedArgs: {
-                          'count': controller.estimatedProducts.length
-                              .toString(),
-                        },
-                      ),
-                    ),
-                    onTap: () async {
-                      await Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => ExpiryReviewView(
-                            products: controller.estimatedProducts,
-                            service: getIt<ProductService>(),
-                            capture: getIt<ExpiryCapture>(),
-                          ),
-                        ),
-                      );
-                      await reload();
-                    },
-                  ),
-                ),
-              if (controller.expired.isNotEmpty) ...[
-                ExpiredItemsSection(
-                  stockActions: StockActions(
-                    getIt<ProductService>(),
-                    getIt<UserErrors>(),
-                  ),
-                  products: controller.expired,
-                  onChanged: reload,
-                  routes: getIt<IntentRoutes>(),
-                ),
+              if (registerOwnedCard != null) ...[registerOwnedCard, gap],
+              if (window.isCompact) ...[
+                if (expiredSection != null) ...[expiredSection, gap],
+                if (expiringSection != null) ...[expiringSection, gap],
+                inventorySection,
                 gap,
-              ],
-              if (controller.expiringSoon.isNotEmpty) ...[
-                ExpiringSoonSection(
-                  stockActions: StockActions(
-                    getIt<ProductService>(),
-                    getIt<UserErrors>(),
-                  ),
-                  products: controller.expiringSoon,
-                  onChanged: reload,
-                  routes: getIt<IntentRoutes>(),
+                shoppingLists,
+              ] else
+                DashboardSectionGrid(
+                  rows: [
+                    if (expiredSection != null || expiringSection != null)
+                      [?expiredSection, ?expiringSection],
+                    [inventorySection, shoppingLists],
+                  ],
                 ),
-                gap,
-              ],
-              DashboardCollectionsSection(
-                createFlow: getIt<CollectionCreateFlow>(),
-                productAdd: getIt<ProductAddHelper>(),
-                quickImport: getIt<QuickImportShopping>(),
-                routes: getIt<IntentRoutes>(),
-                type: CollectionType.inventory,
-                offerRegistration: !controller.isEmptyAccount,
-                collections: inventories,
-                productCounts: controller.productCounts,
-                onChanged: reload,
-              ),
-              gap,
-              DashboardCollectionsSection(
-                createFlow: getIt<CollectionCreateFlow>(),
-                productAdd: getIt<ProductAddHelper>(),
-                quickImport: getIt<QuickImportShopping>(),
-                routes: getIt<IntentRoutes>(),
-                type: CollectionType.shoppingList,
-                collections: controller.shoppingLists,
-                productCounts: controller.productCounts,
-                onChanged: reload,
-              ),
               PwaInstallBanner(
                 controller: getIt.isRegistered<PwaInstallController>()
                     ? getIt<PwaInstallController>()

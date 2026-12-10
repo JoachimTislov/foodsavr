@@ -37,6 +37,10 @@ class DashboardInsightsSection extends StatefulWidget {
   final DashboardActions actions;
   final CameraCapability camera;
 
+  /// A notice that belongs to this section, such as the estimated-date count.
+  /// Null leaves the section as statistics only.
+  final Widget? banner;
+
   const DashboardInsightsSection({
     super.key,
     required this.actions,
@@ -46,6 +50,7 @@ class DashboardInsightsSection extends StatefulWidget {
     this.suggestionsApi,
     this.userId,
     required this.onChanged,
+    this.banner,
   });
 
   @override
@@ -118,6 +123,10 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
               ),
             ),
           ),
+          if (widget.banner case final banner?) ...[
+            const SizedBox(height: Material3Config.spacing8),
+            banner,
+          ],
           const SizedBox(height: Material3Config.spacing8),
           _TileGrid(
             children: [

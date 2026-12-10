@@ -13,9 +13,11 @@ import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/widgets/common/content_constraint.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_action_button.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_collections_section.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 import 'package:foodsavr/widgets/dashboard/insight_tile.dart';
@@ -154,21 +156,102 @@ void main() {
       )
       .first;
 
+  Finder section(CollectionType type) => find.byWidgetPredicate(
+    (widget) => widget is DashboardCollectionsSection && widget.type == type,
+  );
+
   for (final width in [400.0, 700.0, 1600.0]) {
-    testWidgets('one column capped at the page width at $width px', (
+    testWidgets(
+      'column below the medium breakpoint and a section grid above it at $width px',
+      (tester) async {
+        await pump(tester, width);
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Quick Actions').hitTestable(), findsOneWidget);
+        final column = tester.getRect(contentColumn);
+        expect(column.width, lessThanOrEqualTo(AdaptiveLayout.pageMaxWidth));
+        // Actions sit above insights so the first screen keeps them reachable.
+        final insights = tester.getRect(find.byType(DashboardInsightsSection));
+        final actions = tester.getRect(find.byType(DashboardEntryPoints));
+        expect(actions.bottom, lessThanOrEqualTo(insights.top));
+        expect(insights.left, closeTo(actions.left, 1));
+        expect(actions.overlaps(insights), isFalse);
+
+        final inventory = tester.getRect(section(CollectionType.inventory));
+        final shopping = tester.getRect(section(CollectionType.shoppingList));
+        expect(inventory.overlaps(shopping), isFalse);
+        expect(inventory.overlaps(insights), isFalse);
+        expect(shopping.overlaps(insights), isFalse);
+        expect(inventory.left, greaterThanOrEqualTo(0));
+        expect(shopping.right, lessThanOrEqualTo(width));
+
+        final grid = width >= AdaptiveLayout.mediumBreakpoint;
+        if (grid) {
+          expect(shopping.left, greaterThanOrEqualTo(inventory.right - 1));
+          expect(inventory.top, closeTo(shopping.top, 1));
+        } else {
+          expect(shopping.top, greaterThanOrEqualTo(inventory.bottom - 1));
+          expect(inventory.left, closeTo(shopping.left, 1));
+        }
+
+        final addWithInventory = find.descendant(
+          of: section(CollectionType.inventory),
+          matching: find.text('Add Product'),
+        );
+        expect(
+          addWithInventory,
+          width >= AdaptiveLayout.expandedBreakpoint
+              ? findsOneWidget
+              : findsNothing,
+        );
+      },
+    );
+  }
+
+  for (final width in [400.0, 1000.0]) {
+    testWidgets('estimated-count banner sits inside Insights at $width px', (
       tester,
     ) async {
+      final products = getIt<ProductService>() as _Products;
+      when(() => products.getProducts('user')).thenAnswer(
+        (_) async => [
+          Product(
+            id: 'p',
+            name: 'Rice',
+            description: '',
+            userId: 'user',
+            expiries: [
+              ExpiryEntry(
+                quantity: 1,
+                expirationDate: DateTime(2030, 1, 1),
+                estimated: true,
+              ),
+            ],
+          ),
+        ],
+      );
       await pump(tester, width);
 
-      expect(tester.takeException(), isNull);
-      expect(find.text('Quick Actions').hitTestable(), findsOneWidget);
-      final column = tester.getRect(contentColumn);
-      expect(column.width, lessThanOrEqualTo(AdaptiveLayout.pageMaxWidth));
-      // Actions sit above insights so the first screen keeps them reachable.
-      final insights = tester.getRect(find.byType(DashboardInsightsSection));
-      final actions = tester.getRect(find.byType(DashboardEntryPoints));
-      expect(actions.bottom, lessThanOrEqualTo(insights.top));
-      expect(insights.left, actions.left);
+      const banner = '1 items have estimated dates';
+      final bannerText = find.text(banner);
+      expect(
+        find.descendant(
+          of: find.byType(DashboardInsightsSection),
+          matching: bannerText,
+        ),
+        findsOneWidget,
+      );
+      final card = find
+          .ancestor(of: bannerText, matching: find.byType(Card))
+          .first;
+      final column = tester.widget<Column>(contentColumn);
+      expect(column.children.contains(tester.widget(card)), isFalse);
+      expect(
+        tester
+            .getRect(find.byType(DashboardInsightsSection))
+            .contains(tester.getCenter(bannerText)),
+        isTrue,
+      );
     });
   }
 
