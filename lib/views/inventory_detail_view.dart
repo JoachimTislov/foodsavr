@@ -161,10 +161,15 @@ class _InventoryDetailViewState
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ListSortMenu(
-                      state: query,
-                      showExpiry: true,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    // Bound the sort label so it can ellipsize; otherwise a
+                    // long locale + large text pushes the view-mode toggle
+                    // out of hit-test range (#812 review).
+                    Flexible(
+                      child: ListSortMenu(
+                        state: query,
+                        showExpiry: true,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
                     ),
                     const SizedBox(width: Material3Config.spacing8),
                     ViewModeToggle(

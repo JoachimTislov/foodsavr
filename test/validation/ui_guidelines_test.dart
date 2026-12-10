@@ -70,19 +70,68 @@ void main() {
 
   test('tooltips do not duplicate a visible chip label', () {
     // A tooltip on a control whose own label already shows the same text is
-    // redundant (#803, rule 1).
-    final offenders = [
-      for (final file in sources)
-        for (final match in RegExp(
-          r"tooltip:\s*'([\w.]+)'\.tr\(",
-        ).allMatches(file.readAsStringSync()))
-          if (RegExp(
-            'label:\\s*Text\\([^;]{0,300}?' // A visible chip label nearby.
-            "'${RegExp.escape(match[1]!)}'\\.tr\\(",
-          ).hasMatch(file.readAsStringSync()))
-            '${file.path}: ${match[0]}',
-    ];
+    // redundant (#803, rule 1). Search only inside that control so an
+    // icon-only button with the same key as a separate labeled button is
+    // not reported.
+    final offenders = <String>[];
+    for (final file in sources) {
+      final source = file.readAsStringSync();
+      for (final match in RegExp(
+        r"tooltip:\s*'([\w.]+)'\.tr\(",
+      ).allMatches(source)) {
+        final control = _enclosingControl(source, match.start);
+        if (control == null) continue;
+        final key = match[1]!;
+        if (RegExp(
+          "label:\\s*Text\\([^;]{0,300}?'${RegExp.escape(key)}'\\.tr\\(",
+        ).hasMatch(control)) {
+          offenders.add('${file.path}: ${match[0]}');
+        }
+      }
+    }
     expect(offenders, isEmpty);
+  });
+
+  test('tooltip rule ignores a same-key label on a different control', () {
+    // Use an existing localization key so locale-check does not treat the
+    // fixture as a new UI string.
+    const fixture = '''
+IconButton(tooltip: 'listQuery.category'.tr(), icon: Icon(Icons.category));
+TextButton.icon(onPressed: () {}, icon: Icon(Icons.category),
+  label: Text('listQuery.category'.tr()));
+''';
+    final control = _enclosingControl(
+      fixture,
+      fixture.indexOf("tooltip: 'listQuery.category'"),
+    );
+    expect(control, isNotNull);
+    expect(
+      RegExp(
+        r"label:\s*Text\([^;]{0,300}?'listQuery\.category'\.tr\(",
+      ).hasMatch(control!),
+      isFalse,
+    );
+  });
+
+  test('tooltip rule rejects a control that repeats its own label', () {
+    const fixture = '''
+PopupMenuButton<String>(
+  tooltip: 'listQuery.category'.tr(),
+  itemBuilder: (_) => [],
+  child: Chip(label: Text('listQuery.category'.tr())),
+);
+''';
+    final control = _enclosingControl(
+      fixture,
+      fixture.indexOf("tooltip: 'listQuery.category'"),
+    );
+    expect(control, isNotNull);
+    expect(
+      RegExp(
+        r"label:\s*Text\([^;]{0,300}?'listQuery\.category'\.tr\(",
+      ).hasMatch(control!),
+      isTrue,
+    );
   });
 
   test('hover and focus state never feeds a layout property', () {
@@ -108,4 +157,24 @@ void main() {
       expect(translations.contains('Estimated: {'), isFalse);
     }
   });
+}
+
+/// The widget constructor that owns [index], by walking back to its name and
+/// forward until parentheses balance. Returns null when no constructor is found.
+String? _enclosingControl(String source, int index) {
+  final before = source.substring(0, index);
+  final open = RegExp(
+    r'(PopupMenuButton(?:<[^>]+>)?|IconButton|Tooltip|TextButton\.icon|FilledButton\.icon|OutlinedButton\.icon)\s*\(',
+  ).allMatches(before).lastOrNull;
+  if (open == null) return null;
+  var depth = 0;
+  for (var i = open.end - 1; i < source.length; i++) {
+    final ch = source[i];
+    if (ch == '(') depth++;
+    if (ch == ')') {
+      depth--;
+      if (depth == 0) return source.substring(open.start, i + 1);
+    }
+  }
+  return null;
 }
