@@ -377,5 +377,70 @@ void main() {
         expect(assessment.matchedPrior, same(prior));
       },
     );
+
+    test(
+      'reserves exact matches before fuzzy allocation regardless of token order',
+      () {
+        final prior = PurchaseFingerprint(
+          itemCount: 2,
+          storeChain: 'rema 1000',
+          purchasedDay: '2026-12-10',
+          totalCents: 10000,
+          itemTokens: const {'tine helmelk': 2},
+        );
+        final noisyFirst = PurchaseFingerprint(
+          itemCount: 3,
+          storeChain: 'rema 1000',
+          purchasedDay: '2026-12-10',
+          totalCents: 10000,
+          itemTokens: const {'tine helme1k': 1, 'tine helmelk': 2},
+        );
+        final exactFirst = PurchaseFingerprint(
+          itemCount: 3,
+          storeChain: 'rema 1000',
+          purchasedDay: '2026-12-10',
+          totalCents: 10000,
+          itemTokens: const {'tine helmelk': 2, 'tine helme1k': 1},
+        );
+
+        final simNoisyFirst = matcher.itemSimilarity(noisyFirst, prior);
+        final simExactFirst = matcher.itemSimilarity(exactFirst, prior);
+        expect(simNoisyFirst, closeTo(2 / 3, 1e-9));
+        expect(simExactFirst, closeTo(2 / 3, 1e-9));
+        expect(
+          matcher.assess(noisyFirst, [prior]).match.kind,
+          DuplicateMatchKind.possibleDuplicate,
+        );
+      },
+    );
+
+    test(
+      'matches unused candidate quantity against additional compatible prior tokens symmetrically',
+      () {
+        final split = PurchaseFingerprint(
+          itemCount: 2,
+          storeChain: 'rema 1000',
+          purchasedDay: '2026-12-10',
+          totalCents: 10000,
+          itemTokens: const {'tine helmelk': 1, 'tine helme1k': 1},
+        );
+        final combined = PurchaseFingerprint(
+          itemCount: 2,
+          storeChain: 'rema 1000',
+          purchasedDay: '2026-12-10',
+          totalCents: 10000,
+          itemTokens: const {'tine helmelk': 2},
+        );
+
+        final forward = matcher.itemSimilarity(combined, split);
+        final reverse = matcher.itemSimilarity(split, combined);
+        expect(forward, closeTo(reverse, 1e-9));
+        expect(forward, greaterThan(0.9));
+        expect(
+          matcher.assess(combined, [split]).match.kind,
+          DuplicateMatchKind.possibleDuplicate,
+        );
+      },
+    );
   });
 }
