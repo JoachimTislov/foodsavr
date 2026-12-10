@@ -18,6 +18,10 @@ The best contributions are small, focused, and solve one problem at a time.
 4.  **Write Code & Make Small Commits:** Do your thing!
 5.  **Submit a Pull Request:** Link it to the issue you're solving.
 
+## Local web
+
+Run the app in Chrome against the emulators with `make dev-chrome`. You need the CI-pinned Flutter SDK, the Firebase CLI, and Chrome. See [doc/local-web.md](doc/local-web.md).
+
 ## A Note on AI-Assisted Contributions
 
 It's 2026, we know a lot of code is written with help from AI. That's awesome! We just ask that you stay in the driver's seat. To help us understand the context of your changes, please include the following in your Pull Request description:

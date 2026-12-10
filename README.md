@@ -38,6 +38,14 @@ what you have and what you need.
 
 Clone the repository and ask an agent to run `make setup`, or run it yourself. [For humans](doc/humans.md) lists the few steps that need you.
 
+## Local web
+
+```bash
+make dev-chrome
+```
+
+Prerequisites: the CI-pinned Flutter SDK, the Firebase CLI, and Chrome. That command fetches packages, generates missing code, and starts the emulators. Occupied ports, the library-path note, and the empty-emulator first run: [Local web](doc/local-web.md).
+
 ## How to Contribute
 
 Agents start with the [source-of-truth index](specs/INDEX.md).

@@ -1,15 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# scripts/link_local_files.sh <target-dir> [source-dir] [--bisect]
+# scripts/link_local_files.sh <target-dir> [source-dir] [--bisect] [--quiet]
 # In bisect mode, include untracked paths at older commits and emit created paths
 # on stdout so the caller can remove the links before the next checkout.
 # Symlinks ignored, local-only files (env, Firebase config) from the main checkout into a worktree.
-# Shared by scripts/create_worktree.sh and scripts/git_bisect.py.
+# Shared by scripts/create_worktree.sh, scripts/git_bisect.py, and make start-firebase-emulators.
+# --quiet suppresses "Skipped" lines for files the main checkout does not have.
 
-TARGET_DIR="${1:?Usage: $0 <target-dir> [source-dir]}"
-SOURCE_DIR="${2:-$(git rev-parse --show-toplevel)}"
-MODE="${3:-}"
+QUIET=0
+POSITIONAL=()
+for arg in "$@"; do
+    case "$arg" in
+        --quiet) QUIET=1 ;;
+        *) POSITIONAL+=("$arg") ;;
+    esac
+done
+if [[ ${#POSITIONAL[@]} -lt 1 ]]; then
+    echo "Usage: $0 <target-dir> [source-dir] [--bisect] [--quiet]" >&2
+    exit 1
+fi
+TARGET_DIR="${POSITIONAL[0]}"
+SOURCE_DIR="${POSITIONAL[1]:-$(git rev-parse --show-toplevel)}"
+MODE="${POSITIONAL[2]:-}"
 MAIN_DIR=$(git -C "$SOURCE_DIR" worktree list --porcelain | sed -n '1s/^worktree //p')
 
 LINK_MAP=(
@@ -52,7 +65,7 @@ for entry in "${LINK_MAP[@]}"; do
         else
             echo "  Symlinked: $DEST_REL"
         fi
-    elif [[ "$MODE" != "--bisect" ]]; then
+    elif [[ "$MODE" != "--bisect" && "$QUIET" -eq 0 ]]; then
         echo "  Skipped: $DEST_REL (not found)"
     fi
 done
