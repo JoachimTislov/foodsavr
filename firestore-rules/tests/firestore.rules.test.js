@@ -1061,3 +1061,118 @@ describe('_migrations and unknown paths', () => {
     await assertFails(aliceDb().doc('whatever/x').get());
   });
 });
+
+describe('Chunked >500-doc personal account erasure (ADR 0013 D7/B1)', () => {
+  const OWNER_COLLECTIONS = [
+    'inventory', 'effects', 'shopping', 'pending', 'catalogue', 'history',
+    'rawEvents',
+  ];
+
+  // Seeds ALICE's 587 documents (80 in each of her seven owner-scoped
+  // collections, 20 products, 5 collections, her settings and user
+  // document), a global product, BOB's history event, and a shared group's
+  // history document, with security rules disabled.
+  async function seedErasureFixture() {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      const writes = [];
+      const add = (ref, data) => writes.push([ref, data]);
+      for (const name of OWNER_COLLECTIONS) {
+        const collection = db.collection(`owners/${ALICE}/${name}`);
+        for (let i = 0; i < 80; i++) {
+          add(collection.doc(`${name}-${i}`), { id: `${name}-${i}`, ownerId: ALICE });
+        }
+      }
+      for (let i = 0; i < 20; i++) {
+        add(db.doc(`products/alice-p-${i}`), ownedProduct(ALICE));
+      }
+      for (let i = 0; i < 5; i++) {
+        add(db.doc(`collections/alice-c-${i}`), ownedCollection(ALICE, `alice-c-${i}`));
+      }
+      add(db.doc(`users/${ALICE}/settings/preferences`), { theme: 'dark' });
+      add(db.doc(`users/${ALICE}`), { displayName: 'Alice' });
+      add(db.doc('products/global-1'), { userId: 'global', isGlobal: true, name: 'Global' });
+      add(db.doc(`owners/${BOB}/history/bob-1`), {
+        eventId: 'bob-1', ownerId: BOB, type: 'stock.added',
+        schemaVersion: 1, occurredAt: '2026-01-02T03:04:05.678Z',
+      });
+      add(db.doc('owners/group-1/history/group-1'), {
+        eventId: 'group-1', ownerId: 'group-1', type: 'stock.added',
+        schemaVersion: 1, occurredAt: '2026-01-02T03:04:05.678Z',
+      });
+      for (let start = 0; start < writes.length; start += 250) {
+        const batch = db.batch();
+        for (const [ref, data] of writes.slice(start, start + 250)) {
+          batch.set(ref, data);
+        }
+        await batch.commit();
+      }
+    });
+  }
+
+  test(
+    'ALICE erases her 587 documents in <=250-op batches; foreign and shared data survive',
+    async () => {
+      await seedErasureFixture();
+      const db = aliceDb();
+
+      // Collect every reference as ALICE, through paths the rules let her
+      // read: her owner-scoped collections, her products, her collections.
+      const refs = [];
+      for (const name of OWNER_COLLECTIONS) {
+        const snap = await assertSucceeds(
+          db.collection(`owners/${ALICE}/${name}`).get(),
+        );
+        for (const doc of snap.docs) refs.push(doc.ref);
+      }
+      const products = await assertSucceeds(
+        db.collection('products').where('userId', '==', ALICE).get(),
+      );
+      for (const doc of products.docs) refs.push(doc.ref);
+      const collections = await assertSucceeds(
+        db.collection('collections').where('userId', '==', ALICE).get(),
+      );
+      for (const doc of collections.docs) refs.push(doc.ref);
+      refs.push(db.doc(`users/${ALICE}/settings/preferences`));
+      refs.push(db.doc(`users/${ALICE}`));
+      expect(refs.length).toBe(587);
+
+      // 587 deletes never fit one 500-op WriteBatch: erase in chunks of at
+      // most 250 operations, each committed before the next is built.
+      for (let start = 0; start < refs.length; start += 250) {
+        const batch = db.batch();
+        for (const ref of refs.slice(start, start + 250)) {
+          batch.delete(ref);
+        }
+        await assertSucceeds(batch.commit());
+      }
+
+      // Every ALICE collection is empty.
+      for (const name of OWNER_COLLECTIONS) {
+        const snap = await db.collection(`owners/${ALICE}/${name}`).get();
+        expect(snap.size).toBe(0);
+      }
+      expect(
+        (await db.collection('products').where('userId', '==', ALICE).get()).size,
+      ).toBe(0);
+      expect(
+        (await db.collection('collections').where('userId', '==', ALICE).get()).size,
+      ).toBe(0);
+      expect((await db.doc(`users/${ALICE}`).get()).exists).toBe(false);
+
+      // The global product, BOB's history and the shared group's document
+      // are untouched.
+      expect((await readDoc('products/global-1')).isGlobal).toBe(true);
+      expect((await readDoc(`owners/${BOB}/history/bob-1`)).ownerId).toBe(BOB);
+      expect(
+        (await readDoc('owners/group-1/history/group-1')).ownerId,
+      ).toBe('group-1');
+
+      // Erasure is a personal right (D7 / B1): isPersonalOwner(ownerId)
+      // never grants another user's or a shared group's documents.
+      await assertFails(db.doc(`owners/${BOB}/history/bob-1`).delete());
+      await assertFails(db.doc('owners/group-1/history/group-1').delete());
+    },
+    30000,
+  );
+});

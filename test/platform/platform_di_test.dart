@@ -7,6 +7,8 @@ import 'package:foodsavr/contracts/stock_line.dart';
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/platform/events/domain_event_bus.dart';
 import 'package:foodsavr/platform/lifecycle/app_tasks.dart';
+import 'package:foodsavr/platform/portability/account_erasure_runner.dart';
+import 'package:foodsavr/platform/portability/data_export_runner.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 import 'package:foodsavr/services/offline_sync.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -81,6 +83,20 @@ void main() {
       final store = getIt<LocalKeyValueStore>();
       await store.setString('k', 'v');
       expect(await store.getString('k'), 'v');
+    },
+  );
+
+  test(
+    'resolves the portability runners without a Firebase app (D7 / B1)',
+    () async {
+      // The runners resolve handlers and Firestore lazily, so neither the
+      // domain plugins nor FirebaseFirestore.instance are touched here;
+      // this test runs with no Firebase.initializeApp() at all.
+      final erasure = getIt<AccountErasureRunner>();
+      final export = getIt<DataExportRunner>();
+
+      expect(erasure, isA<AccountErasureRunner>());
+      expect(export, isA<DataExportRunner>());
     },
   );
 

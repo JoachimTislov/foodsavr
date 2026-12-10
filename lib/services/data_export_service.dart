@@ -3,9 +3,11 @@ import 'dart:typed_data';
 
 import 'package:injectable/injectable.dart';
 
+import '../contracts/ids.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
 import '../models/shopping_text_item.dart';
+import '../platform/portability/data_export_runner.dart';
 import '../utils/collection_types.dart';
 import 'collection_service.dart';
 import 'data_export_service_stub.dart'
@@ -69,8 +71,10 @@ class DataExportService {
     this._productService, {
     @ignoreParam ExportSink? sink,
     @ignoreParam DateTime Function()? clock,
+    DataExportRunner? domainExportRunner,
   }) : _sink = sink ?? _downloadSink,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _domainExportRunner = domainExportRunner;
 
   static const csvColumns = [
     'section',
@@ -91,6 +95,7 @@ class DataExportService {
   final ProductService _productService;
   final ExportSink _sink;
   final DateTime Function() _clock;
+  final DataExportRunner? _domainExportRunner;
 
   /// The inventories and shopping lists of [userId] that can be exported.
   Future<List<Collection>> loadCollections(String userId) =>
@@ -149,6 +154,15 @@ class DataExportService {
     ];
     final includeProducts = selection?.includeProducts ?? true;
     final now = _clock();
+    // A full-account export carries every domain's data (D7 / B1, ADR 0013);
+    // a partial selection stays the caller's choice of collections.
+    Map<String, Map<String, dynamic>>? domains;
+    final domainRunner = _domainExportRunner;
+    if (format == ExportFormat.json &&
+        selection == null &&
+        domainRunner != null) {
+      domains = (await domainRunner.exportOwner(OwnerId(userId))).sections;
+    }
 
     return ExportFile(
       fileName: 'foodsavr-export-${_date(now)}.${format.extension}',
@@ -164,6 +178,7 @@ class DataExportService {
           members,
           includeProducts ? current : null,
           includeProducts ? saved : null,
+          domains: domains,
         ),
       },
     );
@@ -273,8 +288,9 @@ class DataExportService {
     DateTime exportedAt,
     List<({Collection collection, List<Product> products})> members,
     List<Product>? current,
-    List<Product>? saved,
-  ) {
+    List<Product>? saved, {
+    Map<String, Map<String, dynamic>>? domains,
+  }) {
     Map<String, Object?> product(Product value) =>
         value.toJson()..remove('userId');
     return const JsonEncoder.withIndent('  ').convert({
@@ -296,6 +312,7 @@ class DataExportService {
       ],
       if (current != null) 'products': current.map(product).toList(),
       if (saved != null) 'savedProducts': saved.map(product).toList(),
+      'domains': ?domains,
     });
   }
 

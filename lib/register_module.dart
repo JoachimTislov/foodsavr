@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:foodsavr/constants/preferences_config.dart';
+import 'package:foodsavr/contracts/portability.dart';
 import 'package:foodsavr/controllers/pwa_install_controller.dart';
 import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
@@ -15,6 +16,8 @@ import 'package:foodsavr/features/third_party_integration/services/source_adapte
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/platform/events/domain_event_bus.dart';
 import 'package:foodsavr/platform/lifecycle/app_tasks.dart';
+import 'package:foodsavr/platform/portability/account_erasure_runner.dart';
+import 'package:foodsavr/platform/portability/data_export_runner.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
@@ -148,6 +151,30 @@ abstract class RegisterModule {
   @lazySingleton
   LocalKeyValueStore get localKeyValueStore =>
       SharedPreferencesLocalKeyValueStore(SharedPreferencesAsync());
+
+  /// Erases a personal account completely (D7 / B1, ADR 0013): every
+  /// registered [ErasureHandler], the legacy raw events and account
+  /// documents, and the owner-scoped local store. The handlers and the
+  /// Firestore handle resolve lazily, so building the runner — and with it
+  /// every Firebase-free test that resolves the graph — never opens
+  /// Firestore or instantiates the domain plugins; that happens only once
+  /// erasure actually runs.
+  @lazySingleton
+  AccountErasureRunner get accountErasureRunner => AccountErasureRunner(
+    handlers: () => _registeredPlugins<ErasureHandler>(),
+    firestore: () => getIt<FirebaseFirestore>(),
+    localStore: getIt<LocalKeyValueStore>(),
+    logger: getIt<Logger>(),
+  );
+
+  /// Builds an owner's export from every registered [ExportContributor]
+  /// (D7 / B1, ADR 0013). The contributors resolve lazily, like the erasure
+  /// runner's handlers.
+  @lazySingleton
+  DataExportRunner get dataExportRunner => DataExportRunner(
+    contributors: () => _registeredPlugins<ExportContributor>(),
+    clock: getIt<Clock>(),
+  );
 
   /// Every registered [StartupTask], in deterministic (priority, id) order.
   @lazySingleton

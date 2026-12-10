@@ -1,9 +1,13 @@
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/portability.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/shopping_text_item.dart';
+import 'package:foodsavr/platform/portability/data_export_runner.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/data_export_service.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -13,6 +17,17 @@ import 'package:mocktail/mocktail.dart';
 class _Collections extends Mock implements CollectionService {}
 
 class _Products extends Mock implements ProductService {}
+
+class _Section implements ExportContributor {
+  const _Section(this.domain, this.data);
+
+  final String domain;
+  final Map<String, dynamic> data;
+
+  @override
+  Future<ExportSection> export(OwnerId ownerId) async =>
+      ExportSection(domain: domain, data: data);
+}
 
 const _userId = 'user-1';
 
@@ -229,6 +244,74 @@ void main() {
     expect(data.containsKey('products'), isFalse);
     expect(data.containsKey('savedProducts'), isFalse);
     expect(data['collections'], hasLength(1));
+  });
+
+  test('a full JSON export carries every domain section (D7 / B1)', () async {
+    final withDomains = DataExportService(
+      collections,
+      products,
+      domainExportRunner: DataExportRunner(
+        contributors: () => [
+          const _Section('inventory', {'entries': 1}),
+          const _Section('catalogue', {'entries': 2}),
+        ],
+        clock: Clock(() => DateTime.utc(2026, 11, 28, 12)),
+      ),
+      sink: (_) async => true,
+    );
+
+    final file = await withDomains.build(
+      userId: _userId,
+      format: ExportFormat.json,
+    );
+
+    final data = jsonDecode(file.content) as Map<String, dynamic>;
+    // The existing JSON payload stays intact, with the domains added.
+    expect(data['collections'], hasLength(3));
+    expect(data['products'], hasLength(3));
+    expect(data['savedProducts'], hasLength(1));
+    expect((data['domains'] as Map).keys.toList(), ['catalogue', 'inventory']);
+    expect(data['domains']['inventory'], {'entries': 1});
+  });
+
+  test('a partial JSON export leaves the domain sections out', () async {
+    final withDomains = DataExportService(
+      collections,
+      products,
+      domainExportRunner: DataExportRunner(
+        contributors: () => [
+          const _Section('inventory', {'entries': 1}),
+        ],
+      ),
+      sink: (_) async => true,
+    );
+
+    final file = await withDomains.build(
+      userId: _userId,
+      selection: const ExportSelection(collectionIds: {'empty'}),
+      format: ExportFormat.json,
+    );
+
+    final data = jsonDecode(file.content) as Map<String, dynamic>;
+    expect(data.containsKey('domains'), isFalse);
+  });
+
+  test('a CSV export carries no domain sections', () async {
+    final withDomains = DataExportService(
+      collections,
+      products,
+      domainExportRunner: DataExportRunner(
+        contributors: () => [
+          const _Section('inventory', {'entries': 1}),
+        ],
+      ),
+      sink: (_) async => true,
+    );
+
+    final file = await withDomains.build(userId: _userId);
+
+    expect(file.format, ExportFormat.csv);
+    expect(file.content, isNot(contains('domains')));
   });
 
   test('fails when a selected collection no longer exists', () async {
