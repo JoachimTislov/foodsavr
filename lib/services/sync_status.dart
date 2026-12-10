@@ -31,7 +31,8 @@ class SyncStatus extends ChangeNotifier {
   /// timeout is rethrown; a later rejection is logged, and Firestore rolls the
   /// write back in its local cache, and [onRejected] is called so the caller
   /// can undo what it derived from the write. It is not called after an app
-  /// restart.
+  /// restart; shopping-list purchases persist that gap as a pending removal
+  /// and reconcile it from a settled membership snapshot.
   Future<void> queue(
     Future<void> Function() write, {
     void Function()? onRejected,

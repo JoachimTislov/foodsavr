@@ -12,6 +12,7 @@ import '../service_locator.dart';
 import '../services/bought_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/feature_module_registry.dart';
+import '../services/pending_purchase_removal_reconciler.dart';
 import '../services/purchase_history_service.dart';
 import '../utils/product_add_helper.dart';
 import '../utils/shopping_list_parser.dart';
@@ -49,6 +50,10 @@ class _ShoppingListDetailViewState
     extends CollectionDetailState<ShoppingListDetailView> {
   late final PurchaseHistoryService _history = getIt<PurchaseHistoryService>();
   late final BoughtItemsService _boughtItems = getIt<BoughtItemsService>();
+  late final PendingPurchaseRemovalReconciler? _pendingRemovals =
+      getIt.isRegistered<PendingPurchaseRemovalReconciler>()
+      ? getIt<PendingPurchaseRemovalReconciler>()
+      : null;
   List<Map<String, dynamic>> _purchaseHistory = const [];
 
   /// The paused-inventory outbox during the cutover (#712, D8): resolved
@@ -79,6 +84,11 @@ class _ShoppingListDetailViewState
 
   @override
   Future<void> afterContentsLoaded() async {
+    try {
+      await _pendingRemovals?.reconcile();
+    } on Object {
+      // Fail-soft: the list still loads; offline sync retries.
+    }
     await _loadPurchaseHistory();
     await _loadPendingBuys();
     final changes = _tickChanges;
@@ -300,9 +310,20 @@ class _ShoppingListDetailViewState
         // The row goes at once, so a failed refresh cannot offer it again.
         _dropRow(product.id);
         await clearTick(product.id);
-        purchase.complete(
-          await _recordPurchases([product], PurchaseSource.manual),
-        );
+        final entry = await _recordPurchases([product], PurchaseSource.manual);
+        // Persist before completing [purchase], so a waiting onRejected
+        // withdraws an entry that is already on disk if it races us.
+        if (entry != null) {
+          await _history.trackPendingRemoval(
+            PendingPurchaseRemoval(
+              userId: currentCollection.userId,
+              collectionId: currentCollection.id,
+              productId: product.id,
+              entry: entry,
+            ),
+          );
+        }
+        purchase.complete(entry);
         // A failed reload must not stop the remaining moves.
         try {
           if (mounted) await refreshCollectionAndProducts();

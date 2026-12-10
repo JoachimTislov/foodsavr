@@ -57,10 +57,13 @@ void main() {
   test(
     'resolves platform runners cleanly when zero plugins are registered',
     () async {
-      // The graph ships one StartupTask (the domain-lifecycle load); a graph
-      // without it still resolves, like the offline runner below.
+      // The graph ships StartupTasks whose construction can reach Firestore;
+      // a graph without them still resolves, like the offline runner below.
       await getIt.unregister<StartupTask>(
         instanceName: 'domain_lifecycle_load',
+      );
+      await getIt.unregister<StartupTask>(
+        instanceName: 'pending_purchase_removals',
       );
       final startup = getIt<StartupTaskRunner>();
       expect(startup.ordered, isEmpty);
@@ -120,6 +123,17 @@ void main() {
           instanceName: 'test-subscriber',
         );
 
+      // Construction of the purchase-removal startup task reaches Firestore.
+      expect(
+        getIt.isRegistered<StartupTask>(
+          instanceName: 'pending_purchase_removals',
+        ),
+        isTrue,
+      );
+      await getIt.unregister<StartupTask>(
+        instanceName: 'pending_purchase_removals',
+      );
+
       await getIt<StartupTaskRunner>().runAll();
       expect(task.ran, isTrue);
 
@@ -138,8 +152,9 @@ void main() {
       await getIt<DomainEventBus>().publish(event);
       expect(subscriber.received, [event]);
 
-      // BarcodeLookupOfflineSyncTask and PendingOutboxSyncTask are
-      // registered by injectable auto-discovery.
+      // BarcodeLookupOfflineSyncTask, PendingOutboxSyncTask and
+      // PendingPurchaseRemovalSyncTask are registered by injectable
+      // auto-discovery.
       expect(
         getIt.isRegistered<OfflineSyncTask>(instanceName: 'barcodeLookup'),
         isTrue,
@@ -147,6 +162,12 @@ void main() {
       expect(
         getIt.isRegistered<OfflineSyncTask>(
           instanceName: 'shopping_lists_pending',
+        ),
+        isTrue,
+      );
+      expect(
+        getIt.isRegistered<OfflineSyncTask>(
+          instanceName: 'pending_purchase_removals',
         ),
         isTrue,
       );
@@ -161,6 +182,9 @@ void main() {
       await getIt.unregister<OfflineSyncTask>(instanceName: 'barcodeLookup');
       await getIt.unregister<OfflineSyncTask>(
         instanceName: 'shopping_lists_pending',
+      );
+      await getIt.unregister<OfflineSyncTask>(
+        instanceName: 'pending_purchase_removals',
       );
       await getIt<OfflineSyncRunner>().replayAll();
       expect(OfflineSync.retryInterval, const Duration(seconds: 30));

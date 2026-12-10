@@ -249,6 +249,20 @@ class CollectionRepository implements ICollectionRepository {
   }
 
   @override
+  Future<({Collection? collection, bool settled})> getSettled(String id) async {
+    final doc = await _firestore.collection(_collectionName).doc(id).get();
+    // Invariant: only a server snapshot with no pending writes is settled.
+    // `hasPendingWrites` covers a queued removal that has not flushed yet;
+    // `isFromCache` covers an offline restart where the local cache still
+    // reflects that optimistic write, or last-known membership the server
+    // has not confirmed since. Either way, callers must not confirm or
+    // withdraw a purchase from this snapshot.
+    final settled = !doc.metadata.hasPendingWrites && !doc.metadata.isFromCache;
+    if (!doc.exists) return (collection: null, settled: settled);
+    return (collection: Collection.fromJson(doc.data()!), settled: settled);
+  }
+
+  @override
   Future<void> update(
     Collection collection, {
     bool metadataOnly = false,

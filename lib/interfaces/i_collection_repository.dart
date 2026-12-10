@@ -12,6 +12,15 @@ abstract class ICollectionRepository extends IRepository<Collection, String> {
     bool serverOnly = false,
   });
 
+  /// The collection at [id], plus whether its membership snapshot is settled.
+  ///
+  /// Settled means the snapshot is not from cache and has no local writes
+  /// still waiting for the server. Presence or absence of an item must not be
+  /// treated as the server's decision until [settled] is true: an offline
+  /// restart still shows the optimistic removal (or last cache) and is not a
+  /// confirmation or a rejection.
+  Future<({Collection? collection, bool settled})> getSettled(String id);
+
   /// Metadata-only edits preserve the membership read in the transaction.
   @override
   Future<void> update(Collection collection, {bool metadataOnly = false});
