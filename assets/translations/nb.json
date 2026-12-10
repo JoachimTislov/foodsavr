@@ -191,6 +191,21 @@
       }
     }
   },
+  "catalogue": {
+    "review": {
+      "title": "Gjennomgang av det globale registeret",
+      "empty": "Ingen produkter venter på gjennomgang.",
+      "pending": "Venter på gjennomgang.",
+      "unverified": "Duplikatkontrollen kunne ikke kjøres. Publisering prøver igjen.",
+      "approve": "Publiser",
+      "reject": "Avvis",
+      "approved": "\"{name}\" ble publisert i det globale registeret.",
+      "rejected": "\"{name}\" ble avvist og forblir upublisert.",
+      "duplicate": "Et produkt med denne strekkoden finnes allerede i {provider}. Det forblir upublisert.",
+      "verificationUnavailable": "Duplikatkontrollen er fortsatt utilgjengelig. Kandidaten forblir upublisert.",
+      "pendingKept": "Kandidaten blir i gjennomgangskøen."
+    }
+  },
   "changelog": {
     "title": "Nyheter"
   },
@@ -566,10 +581,16 @@
     "expiryAdded": "Utløpsdato lagt til.",
     "suggestGlobal": {
       "action": "Foreslå for det globale registeret",
+      "pending": "\"{name}\" er sendt til administrativ gjennomgang. Det forblir upublisert til det er godkjent.",
       "approved": "\"{name}\" ble publisert i FoodSavrs globale register.",
       "duplicate": "Et produkt med denne strekkoden finnes allerede i {provider}. Det forblir bare privat for deg.",
       "verificationUnavailable": "Duplikatkontrollen er ikke tilgjengelig akkurat nå. Produktet ditt forblir upublisert til det kan kontrolleres.",
       "rejected": "Forslaget ble ikke sendt. Kontrollér navnet og strekkoden, og prøv igjen."
+    },
+    "suggestOff": {
+      "action": "Send inn hos Open Food Facts",
+      "hint": "Åpner Open Food Facts slik at du kan sende inn produktet der selv.",
+      "copied": "Lenke til Open Food Facts kopiert: {url}"
     }
   },
   "profile": {
@@ -775,6 +796,11 @@
       "firstInventory": "Første lager",
       "noInventories": "Ingen lagre ennå",
       "syncError": "Lagret bare på denne enheten; synkronisering mislyktes."
+    },
+    "catalogueReview": {
+      "section": "Katalog",
+      "title": "Gjennomgå globale kandidater",
+      "subtitle": "Publiser eller avvis produkter som er foreslått til det globale registeret."
     },
     "modules": {
       "title": "Funksjoner",

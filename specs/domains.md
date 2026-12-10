@@ -75,7 +75,7 @@ A change to the persistence backend must require no change to a contract or to a
 - **Collection paths are private.** A Firestore path belongs only to the `src/` adapter of the domain that owns it, behind its `api.dart`. The paths are declared once, in [registries/domains.yaml](registries/domains.yaml), and appear in no other domain.
 - **Contracts carry no storage types.** `lib/contracts/` holds pure Dart only: no database or Firestore types, and no collection path.
 
-New owner-scoped collections use one lowercase word each, directly under the owner: `owners/{ownerId}/inventory`, `owners/{ownerId}/effects`, `owners/{ownerId}/shopping`, `owners/{ownerId}/pending`, `owners/{ownerId}/catalogue`, and `owners/{ownerId}/history`.
+New owner-scoped collections use one lowercase word each, directly under the owner: `owners/{ownerId}/inventory`, `owners/{ownerId}/effects`, `owners/{ownerId}/shopping`, `owners/{ownerId}/pending`, `owners/{ownerId}/catalogue`, `owners/{ownerId}/candidates`, and `owners/{ownerId}/history`.
 
 The legacy collection `owners/{ownerId}/rawEvents` keeps its name. It is the one place the qualifier `raw` remains, and only because the collection already exists.
 

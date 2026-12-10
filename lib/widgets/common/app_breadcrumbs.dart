@@ -65,6 +65,7 @@ class AppBreadcrumbs extends StatelessWidget {
     'transfer': 'transfer.title',
     'transfers': 'transfer.title',
     'settings': 'settings.title',
+    'catalogue-review': 'catalogue.review.title',
     'profile': 'profile.title',
     'web-view': 'settings.integrations.title',
     'barcode-scan': 'product.scanBarcode',

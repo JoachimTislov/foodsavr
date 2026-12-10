@@ -37,6 +37,7 @@ void main() {
     expect(entries.map((e) => e['id']), ['e-1', 'e-2']);
     expect(entries.first['name'], 'Milk');
     expect(entries.first['schemaVersion'], 1);
+    expect(section.data['candidates'], isEmpty);
   });
 
   test('erases more than 500 documents in bounded chunks', () async {
@@ -65,5 +66,22 @@ void main() {
         .collection('catalogue')
         .get();
     expect(otherOwner.docs, hasLength(1));
+  });
+
+  test('erases queued candidates with the personal catalogue', () async {
+    await api.savePersonal(entry('e-1'));
+    await api.submitGlobalCandidate(entry('cand-1'));
+
+    await eraser.erase(owner);
+
+    expect(
+      (await firestore
+              .collection('owners')
+              .doc(owner.value)
+              .collection('candidates')
+              .get())
+          .docs,
+      isEmpty,
+    );
   });
 }

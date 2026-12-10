@@ -352,6 +352,47 @@ service cloud.firestore {
       allow delete: if isOwner(ownerId);
     }
 
+    // ---- owners/{uid}/candidates: unpublished global-registry queue ------
+    // Users submit pending or unverified candidates. Admins review them
+    // and are the only writers of the published `products` global docs.
+
+    function validCatalogueCandidate(candidateId, ownerId, data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'schemaVersion',
+                                 'status', 'submittedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'name', 'barcode', 'brand',
+                             'category', 'defaultShelfLifeDays', 'unit',
+                             'imageUrl', 'source', 'notes', 'tags',
+                             'globalProductId', 'createdAt', 'updatedAt',
+                             'legacyProductId', 'schemaVersion', 'status',
+                             'submittedAt', 'reviewedAt', 'reviewedBy',
+                             'reviewNote']) &&
+        data.id == candidateId &&
+        data.ownerId == ownerId &&
+        data.name is string && data.name.size() <= 200 &&
+        data.schemaVersion is int && data.schemaVersion >= 1 &&
+        data.status in ['pending', 'unverified', 'approved', 'rejected'];
+    }
+
+    match /owners/{ownerId}/candidates/{candidateId} {
+      allow get, list: if isOwner(ownerId) || isAdmin();
+      allow create: if isOwner(ownerId) &&
+        validCatalogueCandidate(candidateId, ownerId, request.resource.data) &&
+        request.resource.data.status in ['pending', 'unverified'] &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt',
+                                              'reviewNote']);
+      allow update: if isAdmin() &&
+        validCatalogueCandidate(candidateId, ownerId, request.resource.data) &&
+        resource.data.id == request.resource.data.id &&
+        resource.data.ownerId == request.resource.data.ownerId &&
+        request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if isPersonalOwner(ownerId) || isAdmin();
+    }
+
+    // Collection-group list of the review queue (admin only).
+    match /{path=**}/candidates/{candidateId} {
+      allow list: if isAdmin();
+    }
+
     // ---- owners/{uid}/history: append-only event log (D7 / B1) --------
     // The passive record of every DomainEvent (ADR 0013). Appended by the
     // history domain through the bus, never changed, and erased only by the

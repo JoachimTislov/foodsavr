@@ -252,6 +252,93 @@ final class GlobalPublicationRejected extends GlobalPublicationOutcome {
   final String reason;
 }
 
+/// The candidate passed the duplicate gate and waits for an admin to
+/// publish it (#758).
+final class GlobalPublicationPendingReview extends GlobalPublicationOutcome {
+  const GlobalPublicationPendingReview(this.candidate);
+
+  final CatalogueCandidate candidate;
+}
+
+/// The quality-review state of a submitted global-registry candidate.
+enum CatalogueCandidateStatus { pending, unverified, approved, rejected }
+
+/// A submitted candidate for the global registry, unpublished until an
+/// admin publishes it.
+final class CatalogueCandidate {
+  const CatalogueCandidate({
+    required this.id,
+    required this.entry,
+    required this.status,
+    required this.submittedAt,
+    this.reviewedAt,
+    this.reviewedBy,
+    this.reviewNote,
+  });
+
+  final String id;
+  final CatalogueEntry entry;
+  final CatalogueCandidateStatus status;
+  final DateTime submittedAt;
+  final DateTime? reviewedAt;
+  final String? reviewedBy;
+  final String? reviewNote;
+
+  CatalogueCandidate copyWith({
+    String? id,
+    CatalogueEntry? entry,
+    CatalogueCandidateStatus? status,
+    DateTime? submittedAt,
+    DateTime? reviewedAt,
+    String? reviewedBy,
+    String? reviewNote,
+  }) => CatalogueCandidate(
+    id: id ?? this.id,
+    entry: entry ?? this.entry,
+    status: status ?? this.status,
+    submittedAt: submittedAt ?? this.submittedAt,
+    reviewedAt: reviewedAt ?? this.reviewedAt,
+    reviewedBy: reviewedBy ?? this.reviewedBy,
+    reviewNote: reviewNote ?? this.reviewNote,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is CatalogueCandidate &&
+      other.id == id &&
+      other.entry == entry &&
+      other.status == status &&
+      other.submittedAt.toUtc() == submittedAt.toUtc() &&
+      other.reviewedAt?.toUtc() == reviewedAt?.toUtc() &&
+      other.reviewedBy == reviewedBy &&
+      other.reviewNote == reviewNote;
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    entry,
+    status,
+    submittedAt.toUtc(),
+    reviewedAt?.toUtc(),
+    reviewedBy,
+    reviewNote,
+  );
+
+  @override
+  String toString() => 'CatalogueCandidate($id, $status, ${entry.name})';
+}
+
+/// The Open Food Facts product-add page so the user can submit there
+/// themselves. Never posts on their behalf (#758).
+Uri openFoodFactsContributeUri({String? barcode}) {
+  final code = barcode?.trim();
+  return Uri.https('world.openfoodfacts.org', '/cgi/product.pl', {
+    'type': 'add',
+    if (code != null && code.isNotEmpty) 'code': code,
+  });
+}
+
 /// Reads and writes the product registries for an owner.
 abstract interface class CatalogueApi {
   /// Every personal entry of [ownerId].
@@ -277,13 +364,33 @@ abstract interface class CatalogueApi {
     OwnerId? ownerId,
   });
 
-  /// Proposes [candidate] for the global registry (#712).
+  /// Proposes [candidate] for the global registry (#758).
   ///
-  /// The gate validates the candidate, then checks every registered external
-  /// provider for a duplicate barcode. A duplicate rejects the candidate, an
-  /// unreachable provider keeps it unpublished, and only a clean candidate is
-  /// published and returned in a [GlobalPublicationApproved].
+  /// The gate validates the candidate, then checks the global registry and
+  /// every registered external provider for a duplicate barcode. A duplicate
+  /// is not queued; an unreachable provider stores the candidate unpublished
+  /// as [CatalogueCandidateStatus.unverified]; a clean candidate is queued
+  /// for admin review as [GlobalPublicationPendingReview] and is not
+  /// published until [reviewCandidate] approves it.
   Future<GlobalPublicationOutcome> submitGlobalCandidate(
     CatalogueEntry candidate,
   );
+
+  /// Unpublished candidates waiting for an admin, oldest first.
+  Future<List<CatalogueCandidate>> listReviewQueue();
+
+  /// Whether [viewer] is listed in `roles/admins` and may review candidates.
+  Future<bool> canReviewGlobalCandidates(OwnerId viewer);
+
+  /// Admin publishes or rejects [candidateId] of [ownerId] (#758).
+  ///
+  /// Approval re-runs the duplicate gate. A duplicate or an unreachable
+  /// check leaves the candidate unpublished; only a clean candidate is
+  /// written to the global registry.
+  Future<GlobalPublicationOutcome> reviewCandidate(
+    OwnerId ownerId,
+    String candidateId, {
+    required bool approve,
+    required OwnerId reviewer,
+  });
 }
