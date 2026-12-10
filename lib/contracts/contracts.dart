@@ -7,6 +7,7 @@
 library;
 
 export 'domain_event.dart';
+export 'domain_lifecycle.dart';
 export 'ids.dart';
 export 'portability.dart';
 export 'product_snapshot.dart';

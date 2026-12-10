@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../contracts/domain_event.dart';
+import '../../../contracts/domain_lifecycle.dart';
 import '../../../contracts/ids.dart';
 import '../../../contracts/product_snapshot.dart';
 import '../../../contracts/stock_command.dart';
@@ -11,6 +12,7 @@ import '../../../contracts/stock_outcome.dart';
 import '../../../platform/events/domain_event_bus.dart';
 import '../../inventory/api.dart';
 import '../api.dart';
+import 'pending_outbox.dart';
 
 /// The [ShoppingListsApi] adapter over Firestore (#712).
 ///
@@ -26,24 +28,34 @@ import '../api.dart';
 /// reuses the id, is answered `duplicate: true`, and creates exactly one
 /// inventory entry (#712). The matching [ItemBought] is published after
 /// the command applied, never on a duplicate; a rejection publishes
-/// [ItemBuyRejected] and rethrows. [revertBuy] reverts that effect and
-/// provisions the next buy's operation id, so buying again after a revert
-/// adds fresh stock instead of colliding with the reverted ledger entry.
+/// [ItemBuyRejected] and rethrows. A paused inventory queues the buy in the
+/// `owners/{ownerId}/pending` outbox instead (D8): create-only, applied
+/// once by [PendingOutboxApi.replayPending] when inventory resumes, and
+/// cancelled by [revertBuy] deleting it before that. [revertBuy] reverts an
+/// applied effect and provisions the next buy's operation id, so buying
+/// again after a revert adds fresh stock instead of colliding with the
+/// reverted ledger entry.
 ///
 /// Calls for one owner serialize in-process (#731).
 @LazySingleton(as: ShoppingListsApi)
-class FirestoreShoppingListsApi implements ShoppingListsApi {
+class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
   FirestoreShoppingListsApi(
     this._firestore,
     this._inventory, {
     DomainEventBus? eventBus,
+    DomainLifecycle? lifecycle,
+    PendingOutboxTracker? outboxTracker,
     Clock? clock,
   }) : _bus = eventBus,
+       _lifecycle = lifecycle,
+       _outboxTracker = outboxTracker,
        _clock = clock ?? const Clock();
 
   final FirebaseFirestore _firestore;
   final InventoryApi _inventory;
   final DomainEventBus? _bus;
+  final DomainLifecycle? _lifecycle;
+  final PendingOutboxTracker? _outboxTracker;
   final Clock _clock;
 
   /// Version of the shopping entry document shape.
@@ -181,6 +193,15 @@ class FirestoreShoppingListsApi implements ShoppingListsApi {
         'updatedAt': _nowIso(),
       });
     }
+    final lines = [
+      StockLine(product: entry.product, quantity: entry.quantity.toDouble()),
+    ];
+
+    // A paused inventory answers nothing: the buy queues in the outbox
+    // instead, either by its own mode or by the inventory's rejection (D8).
+    if (_lifecycle?.isPaused('inventory') ?? false) {
+      return _queuePausedBuy(ownerId, entryId, ref, entry, operation, lines);
+    }
 
     final StockOutcome outcome;
     try {
@@ -188,15 +209,12 @@ class FirestoreShoppingListsApi implements ShoppingListsApi {
         AddStockCommand(
           operationId: operation,
           ownerId: ownerId,
-          lines: [
-            StockLine(
-              product: entry.product,
-              quantity: entry.quantity.toDouble(),
-            ),
-          ],
+          lines: lines,
           occurredAt: _clock.now(),
         ),
       );
+    } on DomainPausedException {
+      return _queuePausedBuy(ownerId, entryId, ref, entry, operation, lines);
     } on Object {
       await _publish(
         () => ItemBuyRejected(
@@ -204,10 +222,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi {
           ownerId: ownerId,
           occurredAt: _clock.now(),
           listEntryId: entryId,
-          line: StockLine(
-            product: entry.product,
-            quantity: entry.quantity.toDouble(),
-          ),
+          line: lines.single,
         ),
       );
       rethrow;
@@ -232,10 +247,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi {
           ownerId: ownerId,
           occurredAt: _clock.now(),
           listEntryId: entryId,
-          line: StockLine(
-            product: entry.product,
-            quantity: entry.quantity.toDouble(),
-          ),
+          line: lines.single,
         ),
       );
     }
@@ -261,6 +273,23 @@ class FirestoreShoppingListsApi implements ShoppingListsApi {
         final operation =
             entry.pendingOperationId ??
             OperationId('$_buyPrefix${entryId.value}');
+        final pendingRef = _pendingRef(ownerId, operation);
+        if (await pendingRef.get().then((doc) => doc.exists)) {
+          // The buy never reached inventory: the cancel is the delete of
+          // its queued operation, and no stock effect is reverted (D8).
+          await pendingRef.delete();
+          await ref.update({
+            'checked': false,
+            'boughtAt': FieldValue.delete(),
+            'pendingOperationId': _nextOperationId(operation).value,
+            'updatedAt': _nowIso(),
+          });
+          return RevertOutcome(
+            operationId: operation,
+            ownerId: ownerId,
+            reverted: true,
+          );
+        }
         final outcome = await _inventory.revertEffect(ownerId, operation);
         if (entry.checked || outcome.reverted) {
           // The entry goes back to its list, and the next buy starts a
@@ -274,6 +303,111 @@ class FirestoreShoppingListsApi implements ShoppingListsApi {
         }
         return outcome;
       });
+
+  @override
+  Future<List<PendingBuyOperation>> listPending(OwnerId ownerId) async {
+    final snap = await _pendingCollection(ownerId).orderBy('createdAt').get();
+    return [for (final doc in snap.docs) pendingOperationOf(ownerId, doc)];
+  }
+
+  @override
+  Future<int> replayPending(OwnerId ownerId) =>
+      _serialized(ownerId.value, () async {
+        var replayed = 0;
+        for (final operation in await listPending(ownerId)) {
+          final StockOutcome outcome;
+          try {
+            outcome = await _inventory.applyStock(
+              AddStockCommand(
+                operationId: operation.operationId,
+                ownerId: ownerId,
+                lines: operation.lines,
+                occurredAt: _clock.now(),
+              ),
+            );
+          } on DomainPausedException {
+            // Still paused: the rest stays queued for the next replay.
+            return replayed;
+          }
+          // Applied or already applied before the pause: either way the
+          // document is consumed, exactly once.
+          await _pendingRef(ownerId, operation.operationId).delete();
+          replayed++;
+          if (!outcome.duplicate) {
+            await _completeReplayedBuy(ownerId, operation);
+            for (var i = 0; i < operation.lines.length; i++) {
+              await _publish(
+                () => ItemBought(
+                  eventId: i == 0
+                      ? operation.operationId.value
+                      : '${operation.operationId.value}:$i',
+                  ownerId: ownerId,
+                  occurredAt: _clock.now(),
+                  listEntryId: operation.listEntryId,
+                  line: operation.lines[i],
+                ),
+              );
+            }
+          }
+        }
+        return replayed;
+      });
+
+  /// Queues [operation] for [entryId] in the outbox: create-only, so a
+  /// retry finds its document and queues nothing again; the entry is
+  /// checked off under the operation that will apply it (D8).
+  Future<BuyEntryOutcome> _queuePausedBuy(
+    OwnerId ownerId,
+    ListEntryId entryId,
+    DocumentReference<Map<String, dynamic>> ref,
+    ShoppingListEntry entry,
+    OperationId operation,
+    List<StockLine> lines,
+  ) async {
+    final pendingRef = _pendingRef(ownerId, operation);
+    final alreadyQueued = (await pendingRef.get()).exists;
+    if (!alreadyQueued) {
+      await pendingRef.set(
+        pendingOperationDoc(
+          operationId: operation,
+          ownerId: ownerId,
+          listEntryId: entryId,
+          lines: lines,
+        ),
+      );
+    }
+    _outboxTracker?.track(ownerId);
+    if (!entry.checked || entry.pendingOperationId != operation) {
+      await ref.update({
+        'checked': true,
+        'pendingOperationId': operation.value,
+        'updatedAt': _nowIso(),
+      });
+      entry = _entryOf(ownerId, await ref.get());
+    }
+    return BuyEntryOutcome(
+      entry: entry,
+      stockOutcome: null,
+      duplicate: alreadyQueued,
+      queued: true,
+    );
+  }
+
+  /// Marks the entry of a replayed buy as bought, when it still carries
+  /// the replayed operation.
+  Future<void> _completeReplayedBuy(
+    OwnerId ownerId,
+    PendingBuyOperation operation,
+  ) async {
+    final ref = _entryRef(ownerId, operation.listEntryId);
+    final snap = await ref.get();
+    if (!snap.exists) return;
+    if (_entryOf(ownerId, snap).pendingOperationId != operation.operationId) {
+      return;
+    }
+    final now = _nowIso();
+    await ref.update({'boughtAt': now, 'updatedAt': now});
+  }
 
   /// Creates the entry document and returns the stored entry.
   Future<ShoppingListEntry> _create(
@@ -417,6 +551,17 @@ class FirestoreShoppingListsApi implements ShoppingListsApi {
     OwnerId ownerId,
     ListEntryId entryId,
   ) => _collection(ownerId).doc(entryId.value);
+
+  /// The paused-inventory outbox of [ownerId] (D8): one create-only
+  /// document per queued operation.
+  CollectionReference<Map<String, dynamic>> _pendingCollection(
+    OwnerId ownerId,
+  ) => _firestore.collection('owners').doc(ownerId.value).collection('pending');
+
+  DocumentReference<Map<String, dynamic>> _pendingRef(
+    OwnerId ownerId,
+    OperationId operationId,
+  ) => _pendingCollection(ownerId).doc(operationId.value);
 
   String _nowIso() => _clock.now().toUtc().toIso8601String();
 }

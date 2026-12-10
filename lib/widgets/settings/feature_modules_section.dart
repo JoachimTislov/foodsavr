@@ -18,6 +18,10 @@ class FeatureModulesSection extends StatelessWidget {
   /// The label and icon of a hideable module; null for one without a label,
   /// which is then not offered.
   static (String, IconData)? labelOf(String moduleId) => switch (moduleId) {
+    FeatureModuleIds.inventory => (
+      'settings.modules.inventory'.tr(),
+      Icons.inventory_2_outlined,
+    ),
     FeatureModuleIds.barcodeScan => (
       'settings.modules.barcodeScan'.tr(),
       Icons.qr_code_scanner,

@@ -57,6 +57,11 @@ void main() {
   test(
     'resolves platform runners cleanly when zero plugins are registered',
     () async {
+      // The graph ships one StartupTask (the domain-lifecycle load); a graph
+      // without it still resolves, like the offline runner below.
+      await getIt.unregister<StartupTask>(
+        instanceName: 'domain_lifecycle_load',
+      );
       final startup = getIt<StartupTaskRunner>();
       expect(startup.ordered, isEmpty);
       await startup.runAll();
@@ -133,13 +138,30 @@ void main() {
       await getIt<DomainEventBus>().publish(event);
       expect(subscriber.received, [event]);
 
-      // BarcodeLookupOfflineSyncTask is registered by injectable auto-discovery.
+      // BarcodeLookupOfflineSyncTask and PendingOutboxSyncTask are
+      // registered by injectable auto-discovery.
       expect(
         getIt.isRegistered<OfflineSyncTask>(instanceName: 'barcodeLookup'),
         isTrue,
       );
-      // Removing the shipped task still leaves OfflineSyncRunner resolvable.
+      expect(
+        getIt.isRegistered<OfflineSyncTask>(
+          instanceName: 'shopping_lists_pending',
+        ),
+        isTrue,
+      );
+      // The domain-lifecycle load task is registered as a StartupTask.
+      expect(
+        getIt.isRegistered<StartupTask>(instanceName: 'domain_lifecycle_load'),
+        isTrue,
+      );
+      // Removing the shipped tasks still leaves OfflineSyncRunner resolvable:
+      // their construction reaches Firestore, which this Firebase-free graph
+      // never initializes.
       await getIt.unregister<OfflineSyncTask>(instanceName: 'barcodeLookup');
+      await getIt.unregister<OfflineSyncTask>(
+        instanceName: 'shopping_lists_pending',
+      );
       await getIt<OfflineSyncRunner>().replayAll();
       expect(OfflineSync.retryInterval, const Duration(seconds: 30));
     },

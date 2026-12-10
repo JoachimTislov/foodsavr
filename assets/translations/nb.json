@@ -752,6 +752,7 @@
     },
     "modules": {
       "title": "Funksjoner",
+      "inventory": "Beholdning",
       "barcodeScan": "Strekkodeskanning",
       "receiptScan": "Kvitteringsskanning"
     }

@@ -127,7 +127,7 @@ void main() {
     );
   });
 
-  test('the remote step never disables export, delete or inventory', () {
+  test('the remote step never disables inventoryData, export, or delete', () {
     final asked = <String>[];
     final registry = FeatureModuleRegistry.parse(
       catalog,
@@ -137,15 +137,49 @@ void main() {
       },
     );
 
-    for (final id in ['dataPortability', 'inventory']) {
+    for (final id in ['inventoryData', 'dataPortability']) {
+      expect(registry.module(id).killSwitchable, isFalse, reason: id);
       expect(registry.module(id).remoteConfigKey, isNull, reason: id);
     }
-    // spec-ahead: the build does not support it, so the skipped remote step
-    // does not leave it enabled.
+    // Built and not kill-switchable: still enabled with every remote
+    // switch off. dataPortability stays spec-ahead, so the build step
+    // keeps it off until it ships.
+    expect(registry.isEnabled('inventoryData'), isTrue);
     expect(registry.isEnabled('dataPortability'), isFalse);
-    expect(registry.isEnabled('inventory'), isTrue);
     expect(asked, isEmpty);
   });
+
+  test('inventory may be switched off remotely; inventoryData never', () {
+    final registry = FeatureModuleRegistry.parse(catalog);
+
+    final inventory = registry.module(FeatureModuleIds.inventory);
+    expect(inventory.killSwitchable, isTrue);
+    expect(inventory.remoteConfigKey, 'module_inventory');
+    expect(inventory.dependencies, [FeatureModuleIds.inventoryData]);
+    expect(
+      registry.module(FeatureModuleIds.inventoryData).dependencies,
+      isEmpty,
+    );
+  });
+
+  test(
+    'switching module_inventory off disables it and its dependents only',
+    () {
+      final registry = FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_inventory',
+      );
+
+      expect(registry.isEnabled(FeatureModuleIds.inventory), isFalse);
+      // The dependents follow the switched-off module.
+      expect(registry.isEnabled(FeatureModuleIds.barcodeScan), isFalse);
+      expect(registry.isEnabled(FeatureModuleIds.receiptScan), isFalse);
+      expect(registry.isEnabled(FeatureModuleIds.expiryTracking), isFalse);
+      // Access to one's own data and to export and delete stay on.
+      expect(registry.isEnabled(FeatureModuleIds.inventoryData), isTrue);
+      expect(registry.module('dataPortability').killSwitchable, isFalse);
+    },
+  );
 
   test('the barcode scan route redirects while the module is off', () async {
     addTearDown(getIt.reset);

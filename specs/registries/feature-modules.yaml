@@ -6,7 +6,7 @@
 # Prices are store and RevenueCat configuration, not app data (ADR 0008).
 # Paid plans are unlimited (limit null); a hidden fair-use limit against abuse is
 # not part of this catalog (ADR 0008). Picks swap monthly (pickSwapCadence).
-# Viewing your own data (inventory) and export/delete (dataPortability) are
+# Viewing your own data (inventoryData) and export/delete (dataPortability) are
 # never kill-switchable. Outside-household sharing on Pro and Family uses the
 # free values until the owner decides otherwise (ADR 0008 open questions).
 
@@ -15,14 +15,25 @@ trialDays: 14
 
 modules:
   # Free for everyone (standard).
-  - id: inventory
-    description: Inventories, products, expiry dates, transfers
+  - id: inventoryData
+    description: Read-only access to your own inventory data; never plan-gated and never kill-switchable
     dependencies: []
     costClass: onDevice
     entitlement: standard
     userHideable: false
     trialable: false
     killSwitchable: false
+    status: built
+    anchor: lib/domains/inventory/api.dart
+  - id: inventory
+    description: Inventories, products, expiry dates, transfers
+    dependencies: [inventoryData]
+    costClass: onDevice
+    entitlement: standard
+    userHideable: true
+    trialable: false
+    killSwitchable: true
+    remoteConfigKey: module_inventory
     status: built
     anchor: lib/services/product_service.dart
   - id: barcodeScan

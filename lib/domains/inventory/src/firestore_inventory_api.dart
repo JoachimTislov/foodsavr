@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../contracts/domain_event.dart';
+import '../../../contracts/domain_lifecycle.dart';
 import '../../../contracts/ids.dart';
 import '../../../contracts/product_snapshot.dart';
 import '../../../contracts/stock_command.dart';
@@ -41,12 +42,15 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
   FirestoreInventoryApi(
     this._firestore, {
     DomainEventBus? eventBus,
+    DomainLifecycle? lifecycle,
     Clock? clock,
   }) : _bus = eventBus,
+       _lifecycle = lifecycle,
        _clock = clock ?? const Clock();
 
   final FirebaseFirestore _firestore;
   final DomainEventBus? _bus;
+  final DomainLifecycle? _lifecycle;
   final Clock _clock;
 
   /// Version of the inventory entry document shape.
@@ -62,14 +66,18 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
   final Map<String, Future<void>> _running = {};
 
   @override
-  Future<StockOutcome> applyStock(StockCommand command) =>
-      _serialized(command.ownerId.value, () => _apply(command));
+  Future<StockOutcome> applyStock(StockCommand command) {
+    // A paused or disabled inventory rejects writes; reads keep working
+    // (ADR 0008's inventoryData).
+    _lifecycle?.requireActive('inventory');
+    return _serialized(command.ownerId.value, () => _apply(command));
+  }
 
   @override
-  Future<RevertOutcome> revertEffect(
-    OwnerId ownerId,
-    OperationId operationId,
-  ) => _serialized(ownerId.value, () => _revert(ownerId, operationId));
+  Future<RevertOutcome> revertEffect(OwnerId ownerId, OperationId operationId) {
+    _lifecycle?.requireActive('inventory');
+    return _serialized(ownerId.value, () => _revert(ownerId, operationId));
+  }
 
   @override
   Future<List<InventoryEntry>> listEntries(OwnerId ownerId) async {
@@ -101,83 +109,86 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     String? locationId,
     String? notes,
     List<String> tags = const [],
-  }) => _serialized(ownerId.value, () async {
-    _requirePositive(quantity);
-    final effectRef = _effectRef(ownerId, operationId);
-    final entryId = InventoryEntryId(_inventoryCollection(ownerId).doc().id);
-    final created = await _firestore.runTransaction((tx) async {
-      final effectSnap = await tx.get(effectRef);
-      if (effectSnap.exists) {
-        final existingId = _firstEntryId(effectSnap.data()?['lines']);
-        return (duplicate: true, id: existingId);
+  }) {
+    _lifecycle?.requireActive('inventory');
+    return _serialized(ownerId.value, () async {
+      _requirePositive(quantity);
+      final effectRef = _effectRef(ownerId, operationId);
+      final entryId = InventoryEntryId(_inventoryCollection(ownerId).doc().id);
+      final created = await _firestore.runTransaction((tx) async {
+        final effectSnap = await tx.get(effectRef);
+        if (effectSnap.exists) {
+          final existingId = _firstEntryId(effectSnap.data()?['lines']);
+          return (duplicate: true, id: existingId);
+        }
+        final now = _nowIso();
+        final doc = <String, dynamic>{
+          'id': entryId.value,
+          'ownerId': ownerId.value,
+          'name': product.name,
+          'quantity': quantity,
+          'schemaVersion': schemaVersion,
+          'catalogueId': product.productId.value,
+          'barcode': ?product.barcode,
+          'category': ?product.category,
+          'unit': ?product.unit,
+          'expiryDate': ?(expiryDate == null ? null : _dateIso(expiryDate)),
+          'locationId': ?locationId,
+          'notes': ?notes,
+          if (tags.isNotEmpty) 'tags': List<String>.of(tags),
+          'createdAt': now,
+          'updatedAt': now,
+        };
+        tx.set(_entryRef(ownerId, entryId), doc);
+        tx.set(
+          effectRef,
+          _effectDoc(
+            ownerId: ownerId,
+            operationId: operationId,
+            kind: 'add',
+            quantity: quantity,
+            lines: [_ledgerLine(entryId.value, product, quantity)],
+          ),
+        );
+        return (duplicate: false, id: entryId.value);
+      });
+
+      if (created.duplicate) {
+        // The first application owns the entry; report what it created. If
+        // the entry was deleted since, it is reported empty, not recreated.
+        final id = InventoryEntryId(created.id ?? entryId.value);
+        final existing = await getEntry(ownerId, id);
+        return existing ??
+            InventoryEntry(
+              id: id,
+              ownerId: ownerId,
+              product: product,
+              quantity: 0,
+            );
       }
-      final now = _nowIso();
-      final doc = <String, dynamic>{
-        'id': entryId.value,
-        'ownerId': ownerId.value,
-        'name': product.name,
-        'quantity': quantity,
-        'schemaVersion': schemaVersion,
-        'catalogueId': product.productId.value,
-        'barcode': ?product.barcode,
-        'category': ?product.category,
-        'unit': ?product.unit,
-        'expiryDate': ?(expiryDate == null ? null : _dateIso(expiryDate)),
-        'locationId': ?locationId,
-        'notes': ?notes,
-        if (tags.isNotEmpty) 'tags': List<String>.of(tags),
-        'createdAt': now,
-        'updatedAt': now,
-      };
-      tx.set(_entryRef(ownerId, entryId), doc);
-      tx.set(
-        effectRef,
-        _effectDoc(
+      await _publish(
+        () => StockAdded(
+          eventId: operationId.value,
           ownerId: ownerId,
+          occurredAt: _clock.now(),
           operationId: operationId,
-          kind: 'add',
-          quantity: quantity,
-          lines: [_ledgerLine(entryId.value, product, quantity)],
+          lines: [StockLine(product: product, quantity: quantity.toDouble())],
         ),
       );
-      return (duplicate: false, id: entryId.value);
-    });
-
-    if (created.duplicate) {
-      // The first application owns the entry; report what it created. If
-      // the entry was deleted since, it is reported empty, not recreated.
-      final id = InventoryEntryId(created.id ?? entryId.value);
-      final existing = await getEntry(ownerId, id);
-      return existing ??
-          InventoryEntry(
-            id: id,
-            ownerId: ownerId,
-            product: product,
-            quantity: 0,
-          );
-    }
-    await _publish(
-      () => StockAdded(
-        eventId: operationId.value,
+      return InventoryEntry(
+        id: entryId,
         ownerId: ownerId,
-        occurredAt: _clock.now(),
-        operationId: operationId,
-        lines: [StockLine(product: product, quantity: quantity.toDouble())],
-      ),
-    );
-    return InventoryEntry(
-      id: entryId,
-      ownerId: ownerId,
-      product: product,
-      quantity: quantity,
-      expiryDate: expiryDate?.toUtc(),
-      locationId: locationId,
-      notes: notes,
-      tags: List<String>.of(tags),
-      createdAt: _clock.now().toUtc(),
-      updatedAt: _clock.now().toUtc(),
-    );
-  });
+        product: product,
+        quantity: quantity,
+        expiryDate: expiryDate?.toUtc(),
+        locationId: locationId,
+        notes: notes,
+        tags: List<String>.of(tags),
+        createdAt: _clock.now().toUtc(),
+        updatedAt: _clock.now().toUtc(),
+      );
+    });
+  }
 
   @override
   Future<StockOutcome> consumeEntry(
@@ -185,13 +196,16 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     InventoryEntryId entryId, {
     required int quantity,
     required OperationId operationId,
-  }) => _changeEntry(
-    ownerId,
-    entryId,
-    quantity: quantity,
-    operationId: operationId,
-    discard: false,
-  );
+  }) {
+    _lifecycle?.requireActive('inventory');
+    return _changeEntry(
+      ownerId,
+      entryId,
+      quantity: quantity,
+      operationId: operationId,
+      discard: false,
+    );
+  }
 
   @override
   Future<StockOutcome> discardEntry(
@@ -199,17 +213,25 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     InventoryEntryId entryId, {
     required int quantity,
     required OperationId operationId,
-  }) => _changeEntry(
-    ownerId,
-    entryId,
-    quantity: quantity,
-    operationId: operationId,
-    discard: true,
-  );
+  }) {
+    _lifecycle?.requireActive('inventory');
+    return _changeEntry(
+      ownerId,
+      entryId,
+      quantity: quantity,
+      operationId: operationId,
+      discard: true,
+    );
+  }
 
   @override
-  Future<void> deleteEntry(OwnerId ownerId, InventoryEntryId entryId) =>
-      _serialized(ownerId.value, () => _entryRef(ownerId, entryId).delete());
+  Future<void> deleteEntry(OwnerId ownerId, InventoryEntryId entryId) {
+    _lifecycle?.requireActive('inventory');
+    return _serialized(
+      ownerId.value,
+      () => _entryRef(ownerId, entryId).delete(),
+    );
+  }
 
   /// Consumes or discards up to [quantity] units of the one entry [entryId].
   Future<StockOutcome> _changeEntry(
