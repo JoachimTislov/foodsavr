@@ -254,6 +254,42 @@ class OwnerMergeRulesTest(unittest.TestCase):
         self.assertEqual(self.matches(labels=["risk/security"]), ["risk/security"])
         self.assertEqual(self.matches(files=["firestore.rules"]), ["security-paths"])
 
+    def test_overlapping_rules_keep_declaration_order_and_bypass_flags(self):
+        # A lifted path hold and a kept signature hold can match together. Order stays
+        # the file order, and risk_bypass lift/keep is unchanged.
+        res = pr_review.classify_pr(
+            number=1,
+            head_sha="abc1234",
+            author="owner",
+            author_association="OWNER",
+            title="feat: cutover",
+            body="**Door:** one-way\n**Blast Radius:** high - every consumer\n",
+            labels=["risk/security"],
+            files=["firestore.rules", "specs/data-model.md"],
+            history=[],
+        )
+        matched = res.owner_merge
+        self.assertEqual(
+            [rule.id for rule in matched],
+            [
+                "one-way-door",
+                "risk/security",
+                "security-paths",
+                "blast-radius-high",
+                "schema-data-model",
+                "human-tier",
+            ],
+        )
+        self.assertEqual(
+            [rule.id for rule in matched if rule.lift],
+            ["one-way-door", "risk/security", "security-paths"],
+        )
+        self.assertEqual(
+            [rule.id for rule in matched if not rule.lift],
+            ["blast-radius-high", "schema-data-model", "human-tier"],
+        )
+        self.assertNotIn("security-secrets", [rule.id for rule in matched])
+
     def test_rules_are_validated(self):
         bad = (
             [{"id": "x", "reason": "r", "risk_bypass": "keep"}],
@@ -541,13 +577,15 @@ class QuotaDegradationTest(unittest.TestCase):
                 "claude", "ok", (agentctl.hu.UsageWindow("5h", "5h", 100, resets_at=reset),),
             )
 
-        for reset, expected in (("2999-01-01T00:00:00Z", "2999-01-01T00:00:00Z"), (None, None)):
-            with self.subTest(reset=reset), tempfile.TemporaryDirectory() as tmp:
-                plan = self._prepare(
-                    Path(tmp), ["claude"], AssertionError("must not run"), {"claude": snapshot(reset)},
-                )
-                self.assertEqual(plan["reason"], "quota-exhausted")
-                self.assertEqual(plan.get("resets_at"), expected)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for reset, expected in (("2999-01-01T00:00:00Z", "2999-01-01T00:00:00Z"), (None, None)):
+                with self.subTest(reset=reset):
+                    plan = self._prepare(
+                        root, ["claude"], AssertionError("must not run"), {"claude": snapshot(reset)},
+                    )
+                    self.assertEqual(plan["reason"], "quota-exhausted")
+                    self.assertEqual(plan.get("resets_at"), expected)
         self.assertIsNone(pr_review.normalized_reset("soon\nrun_model=true"))
 
     def test_hard_failure_is_not_reported_as_a_quota_pause(self):
@@ -569,15 +607,16 @@ class QuotaDegradationTest(unittest.TestCase):
             ({"status": "unavailable", "reason": "quota-exhausted"}, "quota-exhausted", "usage limit"),
             ({"status": "failed"}, None, "workflow failed"),
         ]
-        for result, reason, text in cases:
-            with self.subTest(result=result), tempfile.TemporaryDirectory() as tmp:
-                root = Path(tmp)
-                (root / "result.json").write_text(json.dumps(result))
-                recorded, review = self._record(root, "--workflow-result", str(root / "result.json"))
-                self.assertEqual(recorded["record"]["status"], "skipped")
-                self.assertEqual(recorded["record"].get("reason"), reason)
-                self.assertIn(text, recorded["record"]["summary"])
-                self.assertEqual(review["comments"], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for result, reason, text in cases:
+                with self.subTest(result=result):
+                    (root / "result.json").write_text(json.dumps(result))
+                    recorded, review = self._record(root, "--workflow-result", str(root / "result.json"))
+                    self.assertEqual(recorded["record"]["status"], "skipped")
+                    self.assertEqual(recorded["record"].get("reason"), reason)
+                    self.assertIn(text, recorded["record"]["summary"])
+                    self.assertEqual(review["comments"], [])
 
     def test_claude_to_antigravity_fallback_caps_the_prompt_and_cannot_approve(self):
         import agentctl
@@ -593,68 +632,69 @@ class QuotaDegradationTest(unittest.TestCase):
             number=460, title="fix: x", author="owner", author_association="OWNER",
             head_sha="abc1234", files=["lib/a.dart"], additions=1, deletions=0,
         )
-        for order in (["claude", "antigravity"], ["antigravity", "claude"]):
-            with self.subTest(order=order), tempfile.TemporaryDirectory() as tmp:
-                root = Path(tmp)
-                staged = root / "staged.json"
-                pr_review.stage_pr_context(
-                    pr_meta={"title": "fix: x", "body": "short"}, classification=classification,
-                    diff_text=diff, state_dir=root, stage_workflow_out=staged,
-                )
-                snapshot = root / "pr-460.json"
-                self.assertFalse(json.loads(snapshot.read_text())["diff_truncated"])
-                seen = {}
-
-                def outcome(path, provider):
-                    prepared = json.loads(path.read_text())
-                    verify = prepared["steps"][-1]
-                    truncated = json.loads(snapshot.read_text())["diff_truncated"]
-                    if provider == "antigravity":
-                        self.assertEqual(agentctl.validate_workflow_file(path), [])
-                        prompt = agentctl.workflow_prompt(
-                            prepared, verify, f"{prepared['id']}-0123456789ab",
-                            agentctl.resolve_workflow_context(prepared, root / "knowledge.sqlite3"),
-                        )
-                        command, stdin = agentctl.provider_command(provider, spec, prompt)
-                        self.assertIsNone(stdin)
-                        self.assertEqual(command[-1], prompt)
-                        # Truncation fills the cap, less at most one split multibyte character.
-                        self.assertTrue(cap - 3 <= len(prompt.encode("utf-8")) <= cap)
-                        self.assertIn("truncated to fit the antigravity 131071-byte prompt limit", prompt)
-                        self.assertNotIn("END-OF-DIFF", prompt)
-                        self.assertNotIn("\ufffd", prompt)
-                        self.assertIn("VERDICT: CHANGES_REQUESTED when it fails.", prompt)
-                    else:
-                        self.assertIn("END-OF-DIFF", verify["prompt"])
-                        self.assertNotIn("byte prompt limit", verify["prompt"])
-                    seen[provider] = truncated
-                    if provider == order[0]:
-                        return {"status": "unavailable", "reason": "quota-exhausted"}
-                    (root / "verify-gate.attempt-1.json").write_text(json.dumps(
-                        {"review_verdict": "APPROVE", "review_output": "VERDICT: APPROVE"},
-                    ))
-                    return {"status": "succeeded", "artifacts": ["verify-gate.attempt-1.json"],
-                            "steps": [{"id": "verify-gate", "provider": provider}]}
-
-                # The shared quota ranking picks the order under test.
-                snapshots = {
-                    name: agentctl.hu.HarnessUsageSnapshot(
-                        name, "ok", (agentctl.hu.UsageWindow("5h", "5h", used),),
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for order in (["claude", "antigravity"], ["antigravity", "claude"]):
+                with self.subTest(order=order):
+                    staged = root / "staged.json"
+                    pr_review.stage_pr_context(
+                        pr_meta={"title": "fix: x", "body": "short"}, classification=classification,
+                        diff_text=diff, state_dir=root, stage_workflow_out=staged,
                     )
-                    for name, used in zip(order, (10, 50))
-                }
-                plan = self._prepare(root, order, outcome, snapshots, workflow=staged)
-                self.assertTrue(plan["run_model"])
-                self.assertEqual(list(seen), order)
-                self.assertEqual(seen, {"claude": False, "antigravity": True})
+                    snapshot = root / "pr-460.json"
+                    self.assertFalse(json.loads(snapshot.read_text())["diff_truncated"])
+                    seen = {}
 
-                recorded, _ = self._record(root, "--workflow-result", str(root / "result.json"))
-                final_is_cut = order[-1] == "antigravity"
-                self.assertEqual(recorded["record"]["status"], "commented" if final_is_cut else "approved")
-                self.assertEqual(bool(recorded["record"].get("diff_truncated")), final_is_cut)
-                self.assertEqual(bool(recorded["attestation_marker"].get("diff_truncated")), final_is_cut)
-                if final_is_cut:
-                    self.assertEqual(recorded["record"]["reason"], "diff-truncated")
+                    def outcome(path, provider, order=order, snapshot=snapshot, seen=seen):
+                        prepared = json.loads(path.read_text())
+                        verify = prepared["steps"][-1]
+                        truncated = json.loads(snapshot.read_text())["diff_truncated"]
+                        if provider == "antigravity":
+                            self.assertEqual(agentctl.validate_workflow_file(path), [])
+                            prompt = agentctl.workflow_prompt(
+                                prepared, verify, f"{prepared['id']}-0123456789ab",
+                                agentctl.resolve_workflow_context(prepared, root / "knowledge.sqlite3"),
+                            )
+                            command, stdin = agentctl.provider_command(provider, spec, prompt)
+                            self.assertIsNone(stdin)
+                            self.assertEqual(command[-1], prompt)
+                            # Truncation fills the cap, less at most one split multibyte character.
+                            self.assertTrue(cap - 3 <= len(prompt.encode("utf-8")) <= cap)
+                            self.assertIn("truncated to fit the antigravity 131071-byte prompt limit", prompt)
+                            self.assertNotIn("END-OF-DIFF", prompt)
+                            self.assertNotIn("\ufffd", prompt)
+                            self.assertIn("VERDICT: CHANGES_REQUESTED when it fails.", prompt)
+                        else:
+                            self.assertIn("END-OF-DIFF", verify["prompt"])
+                            self.assertNotIn("byte prompt limit", verify["prompt"])
+                        seen[provider] = truncated
+                        if provider == order[0]:
+                            return {"status": "unavailable", "reason": "quota-exhausted"}
+                        (root / "verify-gate.attempt-1.json").write_text(json.dumps(
+                            {"review_verdict": "APPROVE", "review_output": "VERDICT: APPROVE"},
+                        ))
+                        return {"status": "succeeded", "artifacts": ["verify-gate.attempt-1.json"],
+                                "steps": [{"id": "verify-gate", "provider": provider}]}
+
+                    # The shared quota ranking picks the order under test.
+                    snapshots = {
+                        name: agentctl.hu.HarnessUsageSnapshot(
+                            name, "ok", (agentctl.hu.UsageWindow("5h", "5h", used),),
+                        )
+                        for name, used in zip(order, (10, 50))
+                    }
+                    plan = self._prepare(root, order, outcome, snapshots, workflow=staged)
+                    self.assertTrue(plan["run_model"])
+                    self.assertEqual(list(seen), order)
+                    self.assertEqual(seen, {"claude": False, "antigravity": True})
+
+                    recorded, _ = self._record(root, "--workflow-result", str(root / "result.json"))
+                    final_is_cut = order[-1] == "antigravity"
+                    self.assertEqual(recorded["record"]["status"], "commented" if final_is_cut else "approved")
+                    self.assertEqual(bool(recorded["record"].get("diff_truncated")), final_is_cut)
+                    self.assertEqual(bool(recorded["attestation_marker"].get("diff_truncated")), final_is_cut)
+                    if final_is_cut:
+                        self.assertEqual(recorded["record"]["reason"], "diff-truncated")
 
 
 class AttestationAndHistoryStoreTest(unittest.TestCase):

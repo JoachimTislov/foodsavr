@@ -483,36 +483,73 @@ class OwnerMergeRule:
         return any(path == prefix or path.startswith(prefix) for prefix in self.paths)
 
 
+def _rule_declares_a_match(rule: OwnerMergeRule) -> bool:
+    return bool(rule.body or rule.labels or rule.paths or rule.signature or rule.tier)
+
+
+def _compile_owner_merge_rule(raw: dict[str, Any], path: Path, seen: set[str]) -> OwnerMergeRule:
+    """Validate one owner-merge rule and reject an empty, repeated, or matchless declaration."""
+    rule_id = str(raw.get("id") or "")
+    if not rule_id or rule_id in seen:
+        raise ValueError(f"{path}: rule id {rule_id!r} is empty or repeated")
+    if raw.get("risk_bypass") not in {"lift", "keep"}:
+        raise ValueError(f"{path}: rule {rule_id}: risk_bypass must be lift or keep")
+    tier = raw.get("tier")
+    if tier is not None and tier not in TIER_RANK:
+        raise ValueError(f"{path}: rule {rule_id}: unknown tier {tier!r}")
+    rule = OwnerMergeRule(
+        id=rule_id,
+        reason=str(raw.get("reason") or rule_id),
+        lift=raw["risk_bypass"] == "lift",
+        body=re.compile(raw["body"], re.IGNORECASE) if raw.get("body") else None,
+        labels=frozenset(str(label).lower() for label in raw.get("labels", [])),
+        paths=tuple(raw.get("paths", [])),
+        signature=raw.get("signature"),
+        tier=tier,
+    )
+    if not _rule_declares_a_match(rule):
+        raise ValueError(f"{path}: rule {rule_id} matches nothing")
+    return rule
+
+
 def load_owner_merge_rules(path: Path = DEFAULT_OWNER_MERGE) -> tuple[OwnerMergeRule, ...]:
     """Read and validate the owner-merge rules; the gate and manual merge use them through classify_pr."""
     data = json.loads(path.read_text(encoding="utf-8"))
     rules: list[OwnerMergeRule] = []
+    seen: set[str] = set()
     for raw in data["rules"]:
-        rule_id = str(raw.get("id") or "")
-        if not rule_id or rule_id in {rule.id for rule in rules}:
-            raise ValueError(f"{path}: rule id {rule_id!r} is empty or repeated")
-        if raw.get("risk_bypass") not in {"lift", "keep"}:
-            raise ValueError(f"{path}: rule {rule_id}: risk_bypass must be lift or keep")
-        tier = raw.get("tier")
-        if tier is not None and tier not in TIER_RANK:
-            raise ValueError(f"{path}: rule {rule_id}: unknown tier {tier!r}")
-        rule = OwnerMergeRule(
-            id=rule_id,
-            reason=str(raw.get("reason") or rule_id),
-            lift=raw["risk_bypass"] == "lift",
-            body=re.compile(raw["body"], re.IGNORECASE) if raw.get("body") else None,
-            labels=frozenset(str(label).lower() for label in raw.get("labels", [])),
-            paths=tuple(raw.get("paths", [])),
-            signature=raw.get("signature"),
-            tier=tier,
-        )
-        if not (rule.body or rule.labels or rule.paths or rule.signature or rule.tier):
-            raise ValueError(f"{path}: rule {rule_id} matches nothing")
+        rule = _compile_owner_merge_rule(raw, path, seen)
+        seen.add(rule.id)
         rules.append(rule)
     return tuple(rules)
 
 
 OWNER_MERGE_RULES = load_owner_merge_rules()
+
+
+def _owner_merge_rule_matches(
+    rule: OwnerMergeRule,
+    *,
+    body: str,
+    labels: set[str],
+    files: list[str],
+    signatures: set[str],
+    required_tier: str,
+) -> bool:
+    """True when any field the rule names hits this PR.
+
+    Checks run in declaration order (body, labels, paths, signature, tier). A hit on
+    an earlier field is enough; later fields do not add another copy of the same rule.
+    """
+    if rule.body is not None and rule.body.search(body or ""):
+        return True
+    if rule.labels & labels:
+        return True
+    if any(rule.covers_path(path) for path in files):
+        return True
+    if rule.signature is not None and rule.signature in signatures:
+        return True
+    return rule.tier is not None and rule.tier == required_tier
 
 
 def match_owner_merge(
@@ -527,11 +564,9 @@ def match_owner_merge(
     """The owner-merge rules a PR matches, in declaration order."""
     return [
         rule for rule in rules
-        if (rule.body is not None and rule.body.search(body or ""))
-        or rule.labels & labels
-        or any(rule.covers_path(f) for f in files)
-        or (rule.signature is not None and rule.signature in signatures)
-        or (rule.tier is not None and rule.tier == required_tier)
+        if _owner_merge_rule_matches(
+            rule, body=body, labels=labels, files=files, signatures=signatures, required_tier=required_tier,
+        )
     ]
 
 
@@ -594,6 +629,229 @@ def _models_for_tier(tier: str, router: dict[str, Any] | None = None) -> list[st
     return list(TIER_DEFAULT_MODELS.get(tier, TIER_DEFAULT_MODELS["balanced"]))
 
 
+_HUMAN_BASE_SIGNATURES = frozenset({
+    "one-way-door", "fork-pr", "untrusted-author", "files-truncated", "human-label",
+})
+_DEEP_BASE_SIGNATURES = frozenset({
+    "workflow-ci", "agent-control-plane", "security-secrets",
+    "schema-data-model", "dependabot-major", "multi-area", "large-diff",
+})
+_NON_ESCALATING_SIGNATURES = frozenset({"localized-docs-or-tests", "dependabot-minor-patch"})
+
+
+def _human_base_reasons(sig_set: set[str], author: str) -> list[str]:
+    reasons: list[str] = []
+    if "one-way-door" in sig_set:
+        reasons.append("PR declares a one-way door")
+    if "fork-pr" in sig_set:
+        reasons.append("cross-repository fork PR requires human review")
+    if "untrusted-author" in sig_set:
+        reasons.append(f"author {author or 'unknown'} is not trusted for autonomous review")
+    if "files-truncated" in sig_set:
+        reasons.append("changed file list exceeds 100-file inspection bound")
+    if "human-label" in sig_set:
+        reasons.append("PR carries a label requiring human approval")
+    return reasons
+
+
+def _deep_base_reasons(
+    sig_set: set[str],
+    *,
+    areas: list[str],
+    additions: int,
+    deletions: int,
+    changed_files: int,
+    file_count: int,
+) -> list[str]:
+    reasons: list[str] = []
+    if "workflow-ci" in sig_set:
+        reasons.append("touches CI workflows, actions, or hooks")
+    if "agent-control-plane" in sig_set:
+        reasons.append("touches agent policies, runners, or GitHub automation scripts")
+    if "security-secrets" in sig_set:
+        reasons.append("touches secrets, auth, security rules, or human setup wizards")
+    if "schema-data-model" in sig_set:
+        reasons.append("touches infrastructure, architecture/ADRs, or data-model schemas")
+    if "dependabot-major" in sig_set:
+        reasons.append("Dependabot major version bump requires deep review")
+    if "multi-area" in sig_set:
+        reasons.append(f"spans multiple functional areas ({', '.join(areas)})")
+    if "large-diff" in sig_set:
+        reasons.append(
+            f"large diff ({additions + deletions} lines across {max(changed_files, file_count)} file(s))"
+        )
+    return reasons
+
+
+def _base_tier_and_reasons(
+    sig_set: set[str],
+    *,
+    author: str,
+    is_dep: bool,
+    trusted: bool,
+    bump: str | None,
+    rollup: str | None,
+    areas: list[str],
+    additions: int,
+    deletions: int,
+    changed_files: int,
+    file_count: int,
+) -> tuple[str, list[str]]:
+    """The tier before incident history, and the reasons that selected it."""
+    if sig_set & _HUMAN_BASE_SIGNATURES:
+        return "human", _human_base_reasons(sig_set, author)
+    if sig_set & _DEEP_BASE_SIGNATURES:
+        return "deep", _deep_base_reasons(
+            sig_set,
+            areas=areas,
+            additions=additions,
+            deletions=deletions,
+            changed_files=changed_files,
+            file_count=file_count,
+        )
+    if is_dep and trusted and bump in {"patch", "minor"} and rollup != "FAILURE":
+        return "exempt", [f"trusted Dependabot {bump} bump with no critical path changes"]
+    if "localized-docs-or-tests" in sig_set:
+        return "fast", ["small, localized low-risk change (docs, tests, or narrow non-critical file)"]
+    return "balanced", ["moderate single-area change"]
+
+
+def _incident_overlap(
+    record: dict[str, Any],
+    file_set: set[str],
+    area_set: set[str],
+    matchable_sigs: set[str],
+) -> tuple[list[str], list[str], list[str]] | None:
+    """File overlap, or an area overlap together with a signature overlap. A lone area or signature does not count."""
+    inc_files = {str(f).strip() for f in record.get("files", []) if str(f).strip()}
+    inc_areas = {str(a).strip() for a in record.get("areas", []) if str(a).strip()}
+    inc_sigs = {
+        str(s).strip()
+        for s in record.get("risk_signatures", [])
+        if str(s).strip() and str(s).strip() not in _NON_ESCALATING_SIGNATURES
+    }
+    matched_files = sorted(file_set & inc_files)
+    matched_areas = sorted(area_set & inc_areas)
+    matched_sigs = sorted(matchable_sigs & inc_sigs)
+    # A lone broad area or a lone shared signature must not escalate unrelated PRs:
+    # require a file overlap, or an area and a signature overlap together.
+    if not (matched_files or (matched_areas and matched_sigs)):
+        return None
+    return matched_files, matched_areas, matched_sigs
+
+
+def _recommended_incident_tier(record: dict[str, Any]) -> tuple[str, str]:
+    """The tier an incident forces, and the tier that missed it."""
+    orig_tier = str(record.get("original_review_tier") or "fast")
+    rec_tier = str(record.get("recommended_tier") or "")
+    if rec_tier not in TIER_RANK:
+        rec_tier = "human" if orig_tier in {"deep", "human"} else "deep"
+    if orig_tier in {"exempt", "fast", "balanced"} and TIER_RANK[rec_tier] < TIER_RANK["deep"]:
+        rec_tier = "deep"
+    elif orig_tier == "deep" and TIER_RANK[rec_tier] < TIER_RANK["human"]:
+        rec_tier = "human"
+    return rec_tier, orig_tier
+
+
+def _overlap_description(matched_files: list[str], matched_areas: list[str], matched_sigs: list[str]) -> str:
+    return (
+        f"files {matched_files}" if matched_files
+        else f"areas {matched_areas}" if matched_areas
+        else f"signatures {matched_sigs}"
+    )
+
+
+def _collect_static_checks(record: dict[str, Any], static_checks: list[str]) -> None:
+    for chk in record.get("recommended_static_checks", []):
+        if isinstance(chk, str) and chk.strip() and chk.strip() not in static_checks:
+            static_checks.append(chk.strip())
+
+
+def _escalate_from_history(
+    history: list[dict[str, Any]],
+    *,
+    base_tier: str,
+    file_list: list[str],
+    areas: list[str],
+    sig_set: set[str],
+) -> tuple[str, list[str], list[str], list[str]]:
+    """Raise the tier from matching incidents. Returns tier, reasons, incident ids, and static checks."""
+    required_tier = base_tier
+    escalation_reasons: list[str] = []
+    matching_incidents: list[str] = []
+    static_checks: list[str] = []
+    file_set = set(file_list)
+    area_set = set(areas)
+    matchable_sigs = sig_set - _NON_ESCALATING_SIGNATURES
+    for record in history:
+        if not isinstance(record, dict) or record.get("type") != "incident":
+            continue
+        overlap = _incident_overlap(record, file_set, area_set, matchable_sigs)
+        if overlap is None:
+            continue
+        matched_files, matched_areas, matched_sigs = overlap
+        rec_tier, orig_tier = _recommended_incident_tier(record)
+        inc_id = str(record.get("incident_id") or "incident")
+        inc_pr = record.get("pr")
+        culprit = str(record.get("culprit_commit") or "")[:7]
+        matching_incidents.append(inc_id)
+        _collect_static_checks(record, static_checks)
+        if TIER_RANK[rec_tier] > TIER_RANK[required_tier]:
+            required_tier = rec_tier
+        escalation_reasons.append(
+            f"{inc_id} (PR #{inc_pr if inc_pr is not None else '?'}, commit {culprit or '?'}, "
+            f"missed by {orig_tier} review on {_overlap_description(matched_files, matched_areas, matched_sigs)}) "
+            f"-> requires >={rec_tier}"
+        )
+    return required_tier, escalation_reasons, matching_incidents, static_checks
+
+
+def _work_type_for_tier(required_tier: str) -> str:
+    if required_tier in {"exempt", "fast"}:
+        return "triage"
+    if required_tier == "human":
+        return "security"
+    return "review"
+
+
+def _owner_merge_for_classification(
+    *,
+    owner_merge_rules: tuple[OwnerMergeRule, ...] | None,
+    body: str,
+    labels: set[str] | list[str],
+    file_list: list[str],
+    title: str,
+    author: str,
+    bot: bool,
+    author_association: str,
+    fork: bool,
+    additions: int,
+    deletions: int,
+    owner: str,
+    trusted_bots: frozenset[str],
+    required_tier: str,
+) -> list[OwnerMergeRule]:
+    """Rules this PR matches, in declaration order.
+
+    Signatures for the rules come from the files outside every path rule and never from
+    labels, so a hold ADR 0012 lifts (a label or path rule) never reappears as a kept one.
+    """
+    rules = OWNER_MERGE_RULES if owner_merge_rules is None else owner_merge_rules
+    rule_files = [f for f in file_list if not any(rule.covers_path(_norm_path(f)) for rule in rules)]
+    rule_signatures = set(infer_risk_signatures(
+        title=title, author=author, bot=bot, author_association=author_association, fork=fork,
+        files=rule_files, additions=additions, deletions=deletions, owner=owner, trusted_bots=trusted_bots,
+    ))
+    return match_owner_merge(
+        rules,
+        body=body,
+        labels={str(label).strip().lower() for label in labels},
+        files=[_norm_path(f) for f in file_list],
+        signatures=rule_signatures,
+        required_tier=required_tier,
+    )
+
+
 def classify_pr(
     *,
     number: int = 0,
@@ -639,151 +897,48 @@ def classify_pr(
         trusted_bots=trusted_bots,
     )
     sig_set = set(signatures)
-    reasons: list[str] = []
-
     is_dep = (bot or author.strip().lower().endswith("[bot]")) and normalize_bot(author) == DEPENDABOT
-    bump = bump_kind(title)
     trusted = is_trusted_actor(
         author, bot=bot, author_association=author_association, fork=fork, owner=owner, trusted_bots=trusted_bots,
     )
-
-    if sig_set & {"one-way-door", "fork-pr", "untrusted-author", "files-truncated", "human-label"}:
-        base_tier = "human"
-        if "one-way-door" in sig_set:
-            reasons.append("PR declares a one-way door")
-        if "fork-pr" in sig_set:
-            reasons.append("cross-repository fork PR requires human review")
-        if "untrusted-author" in sig_set:
-            reasons.append(f"author {author or 'unknown'} is not trusted for autonomous review")
-        if "files-truncated" in sig_set:
-            reasons.append("changed file list exceeds 100-file inspection bound")
-        if "human-label" in sig_set:
-            reasons.append("PR carries a label requiring human approval")
-    elif sig_set & {
-        "workflow-ci", "agent-control-plane", "security-secrets",
-        "schema-data-model", "dependabot-major", "multi-area", "large-diff",
-    }:
-        base_tier = "deep"
-        if "workflow-ci" in sig_set:
-            reasons.append("touches CI workflows, actions, or hooks")
-        if "agent-control-plane" in sig_set:
-            reasons.append("touches agent policies, runners, or GitHub automation scripts")
-        if "security-secrets" in sig_set:
-            reasons.append("touches secrets, auth, security rules, or human setup wizards")
-        if "schema-data-model" in sig_set:
-            reasons.append("touches infrastructure, architecture/ADRs, or data-model schemas")
-        if "dependabot-major" in sig_set:
-            reasons.append("Dependabot major version bump requires deep review")
-        if "multi-area" in sig_set:
-            reasons.append(f"spans multiple functional areas ({', '.join(areas)})")
-        if "large-diff" in sig_set:
-            reasons.append(f"large diff ({additions + deletions} lines across {max(changed_files, len(file_list))} file(s))")
-    elif (
-        is_dep
-        and trusted
-        and bump in {"patch", "minor"}
-        and rollup != "FAILURE"
-    ):
-        base_tier = "exempt"
-        reasons.append(f"trusted Dependabot {bump} bump with no critical path changes")
-    elif "localized-docs-or-tests" in sig_set:
-        base_tier = "fast"
-        reasons.append("small, localized low-risk change (docs, tests, or narrow non-critical file)")
-    else:
-        base_tier = "balanced"
-        reasons.append("moderate single-area change")
-
+    base_tier, reasons = _base_tier_and_reasons(
+        sig_set,
+        author=author,
+        is_dep=is_dep,
+        trusted=trusted,
+        bump=bump_kind(title),
+        rollup=rollup,
+        areas=areas,
+        additions=additions,
+        deletions=deletions,
+        changed_files=changed_files,
+        file_count=len(file_list),
+    )
     if history is None:
         history = load_history(history_path) if history_path and history_path.exists() else []
-
-    required_tier = base_tier
-    escalation_reasons: list[str] = []
-    matching_incidents: list[str] = []
-    static_checks: list[str] = []
-
-    file_set = set(file_list)
-    area_set = set(areas)
-    matchable_sigs = sig_set - {"localized-docs-or-tests", "dependabot-minor-patch"}
-
-    for record in history:
-        if not isinstance(record, dict) or record.get("type") != "incident":
-            continue
-        inc_files = {str(f).strip() for f in record.get("files", []) if str(f).strip()}
-        inc_areas = {str(a).strip() for a in record.get("areas", []) if str(a).strip()}
-        inc_sigs = {
-            str(s).strip()
-            for s in record.get("risk_signatures", [])
-            if str(s).strip() and str(s).strip() not in {"localized-docs-or-tests", "dependabot-minor-patch"}
-        }
-
-        matched_files = sorted(file_set & inc_files)
-        matched_areas = sorted(area_set & inc_areas)
-        matched_sigs = sorted(matchable_sigs & inc_sigs)
-        # A lone broad area or a lone shared signature must not escalate unrelated PRs:
-        # require a file overlap, or an area and a signature overlap together.
-        if not (matched_files or (matched_areas and matched_sigs)):
-            continue
-
-        inc_id = str(record.get("incident_id") or "incident")
-        inc_pr = record.get("pr")
-        culprit = str(record.get("culprit_commit") or "")[:7]
-        orig_tier = str(record.get("original_review_tier") or "fast")
-        rec_tier = str(record.get("recommended_tier") or "")
-
-        if rec_tier not in TIER_RANK:
-            rec_tier = "human" if orig_tier in {"deep", "human"} else "deep"
-        if orig_tier in {"exempt", "fast", "balanced"} and TIER_RANK[rec_tier] < TIER_RANK["deep"]:
-            rec_tier = "deep"
-        elif orig_tier == "deep" and TIER_RANK[rec_tier] < TIER_RANK["human"]:
-            rec_tier = "human"
-
-        matching_incidents.append(inc_id)
-        for chk in record.get("recommended_static_checks", []):
-            if isinstance(chk, str) and chk.strip() and chk.strip() not in static_checks:
-                static_checks.append(chk.strip())
-
-        overlap_desc = (
-            f"files {matched_files}" if matched_files
-            else f"areas {matched_areas}" if matched_areas
-            else f"signatures {matched_sigs}"
-        )
-        if TIER_RANK[rec_tier] > TIER_RANK[required_tier]:
-            required_tier = rec_tier
-        escalation_reasons.append(
-            f"{inc_id} (PR #{inc_pr if inc_pr is not None else '?'}, commit {culprit or '?'}, "
-            f"missed by {orig_tier} review on {overlap_desc}) -> requires >={rec_tier}"
-        )
-
+    required_tier, escalation_reasons, matching_incidents, static_checks = _escalate_from_history(
+        history, base_tier=base_tier, file_list=file_list, areas=areas, sig_set=sig_set,
+    )
     escalated = TIER_RANK[required_tier] > TIER_RANK[base_tier]
     for chk in recommend_static_checks_for_files(file_list):
         if chk not in static_checks:
             static_checks.append(chk)
-
-    work_type = (
-        "triage" if required_tier in {"exempt", "fast"}
-        else "security" if required_tier == "human"
-        else "review"
-    )
-    models = _models_for_tier(required_tier, router)
-    axes = list(TIER_AXES[required_tier])
-    rules = OWNER_MERGE_RULES if owner_merge_rules is None else owner_merge_rules
-    # Signatures for the rules come from the files outside every path rule and never from
-    # labels, so a hold ADR 0012 lifts (a label or path rule) never reappears as a kept one.
-    rule_files = [f for f in file_list if not any(rule.covers_path(_norm_path(f)) for rule in rules)]
-    rule_signatures = set(infer_risk_signatures(
-        title=title, author=author, bot=bot, author_association=author_association, fork=fork,
-        files=rule_files, additions=additions, deletions=deletions, owner=owner, trusted_bots=trusted_bots,
-    ))
-    owner_merge = match_owner_merge(
-        rules,
+    owner_merge = _owner_merge_for_classification(
+        owner_merge_rules=owner_merge_rules,
         body=body,
-        labels={str(label).strip().lower() for label in labels},
-        files=[_norm_path(f) for f in file_list],
-        signatures=rule_signatures,
+        labels=labels,
+        file_list=file_list,
+        title=title,
+        author=author,
+        bot=bot,
+        author_association=author_association,
+        fork=fork,
+        additions=additions,
+        deletions=deletions,
+        owner=owner,
+        trusted_bots=trusted_bots,
         required_tier=required_tier,
     )
-    auto_merge_eligible = not draft and not fork and trusted and not owner_merge
-
     return Classification(
         pr=number,
         head_sha=head_sha,
@@ -796,11 +951,11 @@ def classify_pr(
         risk_signatures=signatures,
         areas=areas,
         files=file_list,
-        axes=axes,
-        work_type=work_type,
-        recommended_models=models,
+        axes=list(TIER_AXES[required_tier]),
+        work_type=_work_type_for_tier(required_tier),
+        recommended_models=_models_for_tier(required_tier, router),
         recommended_static_checks=static_checks,
-        auto_merge_eligible=auto_merge_eligible,
+        auto_merge_eligible=not draft and not fork and trusted and not owner_merge,
         matching_incidents=list(dict.fromkeys(matching_incidents)),
         owner_merge=owner_merge,
     )
@@ -1229,6 +1384,196 @@ def find_patch_equivalent_attestation(
     return best_candidate
 
 
+@dataclass
+class _AttestationScan:
+    """Trusted attestations collected for one head, including stale and quota-skipped context."""
+
+    head_sha: str
+    patch_key: str
+    best_head_tier: str | None = None
+    best_patch_tier: str | None = None
+    stale_shas: list[str] = field(default_factory=list)
+    # A review skipped for quota at this head (#744): named apart from a stale or missing one.
+    quota_skipped: bool = False
+    approved_capacity_cap: bool = False
+
+    def record_candidate(
+        self,
+        *,
+        sha: str,
+        tier: str,
+        status: str,
+        is_trusted: bool,
+        att_patch_id: str = "",
+        att_truncated: bool = False,
+        att_reason: str = "",
+    ) -> None:
+        if not is_trusted:
+            return
+        if status == "skipped" and att_reason == QUOTA_REASON and sha == self.head_sha:
+            self.quota_skipped = True
+        if status not in {"approved", "APPROVED"}:
+            return
+        if tier not in TIER_RANK:
+            return
+        if not sha:
+            return
+        if sha != self.head_sha:
+            self.stale_shas.append(sha)
+            if self.patch_key and att_patch_id == self.patch_key and not att_truncated:
+                if self.best_patch_tier is None or TIER_RANK[tier] > TIER_RANK[self.best_patch_tier]:
+                    self.best_patch_tier = tier
+            return
+        if self.best_head_tier is None or TIER_RANK[tier] > TIER_RANK[self.best_head_tier]:
+            self.best_head_tier = tier
+
+
+def _reviewer_trust(
+    author: str,
+    *,
+    bot: bool,
+    assoc: str,
+    owner: str,
+    trusted_bots: frozenset[str],
+) -> tuple[bool, bool]:
+    """Whether the actor is a human maintainer, and whether a human or trusted bot may attest."""
+    human = is_human_maintainer(author, bot=bot, author_association=assoc, owner=owner)
+    trusted = human or is_trusted_actor(
+        author, bot=bot, author_association=assoc, owner=owner, trusted_bots=trusted_bots,
+    )
+    return human, trusted
+
+
+def _note_capacity_cap(
+    scan: _AttestationScan,
+    attested: dict[str, Any],
+    *,
+    pr_number: int,
+    required_tier: str,
+    author: str,
+    bot: bool,
+    trusted: bool,
+    bound_to_head: bool,
+) -> None:
+    if bound_to_head and _is_valid_capacity_cap(
+        attested=attested, pr_number=pr_number, required_tier=required_tier,
+        author=author, bot=bot, trusted=trusted,
+    ):
+        scan.approved_capacity_cap = True
+
+
+def _absorb_review(
+    scan: _AttestationScan,
+    rev: Any,
+    *,
+    pr_number: int,
+    head_sha: str,
+    required_tier: str,
+    author_key: str,
+    owner: str,
+    trusted_bots: frozenset[str],
+) -> None:
+    state, body, author, bot, assoc, commit_oid, explicit_tier = _extract_review_fields(rev)
+    human, trusted = _reviewer_trust(
+        author, bot=bot, assoc=assoc, owner=owner, trusted_bots=trusted_bots,
+    )
+    if author_key and normalize_bot(author) == author_key:
+        return  # the PR author never attests its own change
+    attested = parse_attestation(body)
+    if attested is not None:
+        att_sha = str(attested.get("head_sha") or "")
+        # If the review object also binds to a commit OID, both must match the attested sha.
+        if attested.get("pr") not in {None, pr_number} or (commit_oid and commit_oid != att_sha):
+            return
+        _note_capacity_cap(
+            scan, attested, pr_number=pr_number, required_tier=required_tier,
+            author=author, bot=bot, trusted=trusted, bound_to_head=att_sha == head_sha,
+        )
+        scan.record_candidate(
+            sha=att_sha,
+            tier=str(attested.get("tier")),
+            status=str(attested.get("status") or ""),
+            is_trusted=trusted,
+            att_patch_id=str(attested.get("patch_id") or "").strip(),
+            att_truncated=bool(attested.get("diff_truncated")),
+            att_reason=str(attested.get("reason") or ""),
+        )
+        return
+    if state == "APPROVED" and not human:
+        # A trusted bot's native approval counts; an owner APPROVED review never does (#625).
+        tier = str(explicit_tier) if explicit_tier in TIER_RANK else "deep"
+        scan.record_candidate(sha=commit_oid, tier=tier, status="APPROVED", is_trusted=trusted)
+
+
+def _absorb_comment(
+    scan: _AttestationScan,
+    comment: Any,
+    *,
+    pr_number: int,
+    head_sha: str,
+    required_tier: str,
+    author_key: str,
+    owner: str,
+    trusted_bots: frozenset[str],
+) -> None:
+    body, author, bot, assoc = _extract_comment_fields(comment)
+    if author_key and normalize_bot(author) == author_key:
+        return  # the PR author never attests its own change
+    attested = parse_attestation(body)
+    if attested is None or attested.get("pr") not in {None, pr_number}:
+        return
+    _human, trusted = _reviewer_trust(
+        author, bot=bot, assoc=assoc, owner=owner, trusted_bots=trusted_bots,
+    )
+    _note_capacity_cap(
+        scan, attested, pr_number=pr_number, required_tier=required_tier,
+        author=author, bot=bot, trusted=trusted, bound_to_head=attested.get("head_sha") == head_sha,
+    )
+    scan.record_candidate(
+        sha=str(attested.get("head_sha") or ""),
+        tier=str(attested.get("tier") or ""),
+        status=str(attested.get("status") or ""),
+        is_trusted=trusted,
+        att_patch_id=str(attested.get("patch_id") or "").strip(),
+        att_truncated=bool(attested.get("diff_truncated")),
+        att_reason=str(attested.get("reason") or ""),
+    )
+
+
+def _attestation_blocker(
+    scan: _AttestationScan,
+    *,
+    head_sha: str,
+    required_tier: str,
+    req_rank: int,
+    escalated: bool,
+) -> tuple[bool, str | None]:
+    escalation_suffix = " (escalated by incident history)" if escalated else ""
+    skipped_prefix = (
+        f"review skipped at {head_sha[:7]} ({QUOTA_REASON}), waiting for a re-run; "
+        if scan.quota_skipped else ""
+    )
+    if scan.best_head_tier is not None:
+        return (
+            False,
+            f"insufficient review tier ({scan.best_head_tier} < required {required_tier}{escalation_suffix} at {head_sha[:7]})",
+        )
+    if scan.best_patch_tier is not None and TIER_RANK[scan.best_patch_tier] < req_rank:
+        return (
+            False,
+            f"insufficient review tier ({scan.best_patch_tier} < required {required_tier}{escalation_suffix} at {head_sha[:7]})",
+        )
+    if scan.stale_shas:
+        return (
+            False,
+            f"{skipped_prefix}stale review (attested for {scan.stale_shas[-1][:7]}, head is {head_sha[:7]}); "
+            f"requires {required_tier} review{escalation_suffix} at {head_sha[:7]}",
+        )
+    return False, (
+        f"{skipped_prefix}missing required {required_tier} review attestation{escalation_suffix} at {head_sha[:7]}"
+    )
+
+
 def evaluate_review_attestation(
     *,
     pr_number: int,
@@ -1252,138 +1597,35 @@ def evaluate_review_attestation(
         raise ValueError(f"unknown required_tier: {required_tier!r}")
     if required_tier == "exempt":
         return True, None
-
     if required_tier == "human":
         # The human tier is owner merge (#625): the owner merges directly, so no review satisfies it.
         return False, f"owner merge: required tier human at {head_sha[:7]}"
 
-    req_rank = TIER_RANK[required_tier]
-    author_key = normalize_bot(pr_author) if pr_author else ""
-    patch_key = (current_patch_id or "").strip()
-    best_head_tier: str | None = None
-    approved_capacity_cap = False
-    best_patch_tier: str | None = None
-    stale_shas: list[str] = []
-    # A review skipped for quota at this head (#744): named apart from a stale or missing one.
-    quota_skipped = False
-
-    def _record_candidate(
-        *,
-        sha: str,
-        tier: str,
-        status: str,
-        is_trusted: bool,
-        att_patch_id: str = "",
-        att_truncated: bool = False,
-        att_reason: str = "",
-    ) -> None:
-        nonlocal best_head_tier, best_patch_tier, quota_skipped
-        if not is_trusted:
-            return
-        if status == "skipped" and att_reason == QUOTA_REASON and sha == head_sha:
-            quota_skipped = True
-        if status not in {"approved", "APPROVED"}:
-            return
-        if tier not in TIER_RANK:
-            return
-        if not sha:
-            return
-        if sha != head_sha:
-            stale_shas.append(sha)
-            if patch_key and att_patch_id == patch_key and not att_truncated:
-                if best_patch_tier is None or TIER_RANK[tier] > TIER_RANK[best_patch_tier]:
-                    best_patch_tier = tier
-            return
-        if best_head_tier is None or TIER_RANK[tier] > TIER_RANK[best_head_tier]:
-            best_head_tier = tier
-
-    # 1. Inspect PR reviews
-    for rev in reviews:
-        state, body, author, bot, assoc, commit_oid, explicit_tier = _extract_review_fields(rev)
-
-        human = is_human_maintainer(author, bot=bot, author_association=assoc, owner=owner)
-        trusted = human or is_trusted_actor(author, bot=bot, author_association=assoc, owner=owner, trusted_bots=trusted_bots)
-        if author_key and normalize_bot(author) == author_key:
-            continue  # the PR author never attests its own change
-        attested = parse_attestation(body)
-
-        if attested is not None:
-            att_sha = str(attested.get("head_sha") or "")
-            # If the review object also binds to a commit OID, both must match head_sha.
-            if attested.get("pr") not in {None, pr_number} or (commit_oid and commit_oid != att_sha):
-                continue
-            effective_sha = att_sha
-            if att_sha == head_sha and _is_valid_capacity_cap(
-                attested=attested, pr_number=pr_number, required_tier=required_tier,
-                author=author, bot=bot, trusted=trusted,
-            ):
-                approved_capacity_cap = True
-            _record_candidate(
-                sha=effective_sha,
-                tier=str(attested.get("tier")),
-                status=str(attested.get("status") or ""),
-                is_trusted=trusted,
-                att_patch_id=str(attested.get("patch_id") or "").strip(),
-                att_truncated=bool(attested.get("diff_truncated")),
-                att_reason=str(attested.get("reason") or ""),
-            )
-        elif state == "APPROVED" and not human:
-            # A trusted bot's native approval counts; an owner APPROVED review never does (#625).
-            tier = str(explicit_tier) if explicit_tier in TIER_RANK else "deep"
-            _record_candidate(
-                sha=commit_oid,
-                tier=tier,
-                status="APPROVED",
-                is_trusted=trusted,
-            )
-
-    # 2. Inspect PR comments for structured head-bound agent-review markers
-    for comment in comments:
-        body, author, bot, assoc = _extract_comment_fields(comment)
-
-        if author_key and normalize_bot(author) == author_key:
-            continue  # the PR author never attests its own change
-        attested = parse_attestation(body)
-        if attested is None:
-            continue
-        if attested.get("pr") not in {None, pr_number}:
-            continue
-        human = is_human_maintainer(author, bot=bot, author_association=assoc, owner=owner)
-        trusted = human or is_trusted_actor(author, bot=bot, author_association=assoc, owner=owner, trusted_bots=trusted_bots)
-        if (
-            attested.get("head_sha") == head_sha
-            and _is_valid_capacity_cap(
-                attested=attested,
-                pr_number=pr_number,
-                required_tier=required_tier,
-                author=author,
-                bot=bot,
-                trusted=trusted,
-            )
-        ):
-            approved_capacity_cap = True
-        _record_candidate(
-            sha=str(attested.get("head_sha") or ""),
-            tier=str(attested.get("tier") or ""),
-            status=str(attested.get("status") or ""),
-            is_trusted=trusted,
-            att_patch_id=str(attested.get("patch_id") or "").strip(),
-            att_truncated=bool(attested.get("diff_truncated")),
-            att_reason=str(attested.get("reason") or ""),
-        )
-
     # Recorded history is outcome data for tier learning, never an attestation source:
     # CI writes it and PRs can edit it, so the gate does not trust it here.
-
-    if approved_capacity_cap or (best_head_tier is not None and TIER_RANK[best_head_tier] >= req_rank):
+    req_rank = TIER_RANK[required_tier]
+    author_key = normalize_bot(pr_author) if pr_author else ""
+    scan = _AttestationScan(head_sha=head_sha, patch_key=(current_patch_id or "").strip())
+    for rev in reviews:
+        _absorb_review(
+            scan, rev, pr_number=pr_number, head_sha=head_sha, required_tier=required_tier,
+            author_key=author_key, owner=owner, trusted_bots=trusted_bots,
+        )
+    for comment in comments:
+        _absorb_comment(
+            scan, comment, pr_number=pr_number, head_sha=head_sha, required_tier=required_tier,
+            author_key=author_key, owner=owner, trusted_bots=trusted_bots,
+        )
+    if scan.approved_capacity_cap or (
+        scan.best_head_tier is not None and TIER_RANK[scan.best_head_tier] >= req_rank
+    ):
         return True, None
-
-    if patch_key:
+    if scan.patch_key:
         carried = find_patch_equivalent_attestation(
             pr_number=pr_number,
             head_sha=head_sha,
             required_tier=required_tier,
-            current_patch_id=patch_key,
+            current_patch_id=scan.patch_key,
             reviews=reviews,
             comments=comments,
             owner=owner,
@@ -1392,26 +1634,9 @@ def evaluate_review_attestation(
         )
         if carried is not None:
             return True, None
-
-    escalation_suffix = " (escalated by incident history)" if escalated else ""
-    skipped_prefix = f"review skipped at {head_sha[:7]} ({QUOTA_REASON}), waiting for a re-run; " if quota_skipped else ""
-    if best_head_tier is not None:
-        return (
-            False,
-            f"insufficient review tier ({best_head_tier} < required {required_tier}{escalation_suffix} at {head_sha[:7]})",
-        )
-    if best_patch_tier is not None and TIER_RANK[best_patch_tier] < req_rank:
-        return (
-            False,
-            f"insufficient review tier ({best_patch_tier} < required {required_tier}{escalation_suffix} at {head_sha[:7]})",
-        )
-    if stale_shas:
-        return (
-            False,
-            f"{skipped_prefix}stale review (attested for {stale_shas[-1][:7]}, head is {head_sha[:7]}); "
-            f"requires {required_tier} review{escalation_suffix} at {head_sha[:7]}",
-        )
-    return False, f"{skipped_prefix}missing required {required_tier} review attestation{escalation_suffix} at {head_sha[:7]}"
+    return _attestation_blocker(
+        scan, head_sha=head_sha, required_tier=required_tier, req_rank=req_rank, escalated=escalated,
+    )
 
 
 def parse_pr_json_payload(data: dict[str, Any]) -> dict[str, Any]:
@@ -2735,8 +2960,12 @@ def cmd_verdict_status(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_record_review(args: argparse.Namespace) -> int:
-    raw_data = json.loads(Path(args.pr_json).read_text(encoding="utf-8")) if args.pr_json and Path(args.pr_json).exists() else {}
+def _record_review_meta(args: argparse.Namespace) -> dict[str, Any]:
+    """PR metadata for record-review: the JSON file when it exists, otherwise the CLI flags."""
+    raw_data = (
+        json.loads(Path(args.pr_json).read_text(encoding="utf-8"))
+        if args.pr_json and Path(args.pr_json).exists() else {}
+    )
     meta = parse_pr_json_payload(raw_data) if raw_data else {
         "number": args.pr,
         "title": args.title or "",
@@ -2761,99 +2990,143 @@ def cmd_record_review(args: argparse.Namespace) -> int:
     if args.file:
         meta["files"] = list(dict.fromkeys([*meta.get("files", []), *args.file]))
         meta["changed_files"] = max(meta.get("changed_files", 0), len(meta["files"]))
+    return meta
 
-    history_path = Path(args.history)
-    classification = classify_pr(
-        **meta,
-        owner=args.owner or "",
-        history_path=history_path,
-    )
 
-    provider = args.provider
-    model = args.model
-    session_id = args.session_id
-    review_output = ""
-    status = args.status
-    summary = args.summary
-    reason: str | None = args.reason or None
-    carried_from_sha: str | None = args.carried_from_sha or None
-    standards_findings: str | None = args.standards_findings or None
-    spec_findings: str | None = args.spec_findings or None
+@dataclass
+class _ReviewCapture:
+    """Fields record-review fills from CLI flags, then from a workflow result when one is present."""
 
-    patch_id: str | None = (args.patch_id or "").strip() or None
-    if not patch_id and args.diff_file and Path(args.diff_file).exists():
-        patch_id = compute_patch_id(Path(args.diff_file).read_text(encoding="utf-8", errors="replace"))
-
+    provider: Any = None
+    model: Any = None
+    session_id: Any = None
+    review_output: str = ""
+    status: Any = None
+    summary: Any = None
+    reason: str | None = None
+    carried_from_sha: str | None = None
+    standards_findings: str | None = None
+    spec_findings: str | None = None
+    patch_id: str | None = None
     wf_res: dict[str, Any] | None = None
-    if args.workflow_result and Path(args.workflow_result).exists():
+
+    @classmethod
+    def from_args(cls, args: argparse.Namespace) -> _ReviewCapture:
+        patch_id = (args.patch_id or "").strip() or None
+        if not patch_id and args.diff_file and Path(args.diff_file).exists():
+            patch_id = compute_patch_id(Path(args.diff_file).read_text(encoding="utf-8", errors="replace"))
+        return cls(
+            provider=args.provider,
+            model=args.model,
+            session_id=args.session_id,
+            status=args.status,
+            summary=args.summary,
+            reason=args.reason or None,
+            carried_from_sha=args.carried_from_sha or None,
+            standards_findings=args.standards_findings or None,
+            spec_findings=args.spec_findings or None,
+            patch_id=patch_id,
+        )
+
+    def absorb_workflow(self, args: argparse.Namespace) -> None:
+        if not (args.workflow_result and Path(args.workflow_result).exists()):
+            return
         wf_path = Path(args.workflow_result)
         wf_res = json.loads(wf_path.read_text(encoding="utf-8"))
+        self.wf_res = wf_res
         verify = next((step for step in wf_res.get("steps", []) if step.get("id") == "verify-gate"), {})
         last_attempt = (verify.get("attempts") or [{}])[-1]
-        provider = provider or verify.get("provider")
-        model = model or verify.get("selected_model")
-        session_id = session_id or last_attempt.get("session_id")
+        self.provider = self.provider or verify.get("provider")
+        self.model = self.model or verify.get("selected_model")
+        self.session_id = self.session_id or last_attempt.get("session_id")
         wf_status = wf_res.get("status")
         if wf_status == "succeeded":
-            # A succeeded run only proves the agent finished; verdict and findings come from its output.
-            verdict, review_output = extract_review_outcome(wf_res, [wf_path.resolve().parent, ROOT])
-            if not review_output:
-                if not status:
-                    status = "skipped"
-                reason = "no-review-output"
-                summary = summary or "Model review skipped (no-review-output). The review step produced no output."
-            else:
-                if not status:
-                    status = {"APPROVE": "approved", "CHANGES_REQUESTED": "blocked"}.get(verdict or "", "commented")
-                parsed_standards, parsed_spec = split_review_sections(review_output)
-                if not standards_findings:
-                    standards_findings = parsed_standards
-                if spec_findings is None:
-                    spec_findings = parsed_spec
-                evidence = (args.standards_findings or args.spec_findings
-                            or standards_findings or spec_findings or "").strip()
-                if not summary and evidence:
-                    summary = evidence.splitlines()[0][:500]
+            self._apply_succeeded(args, wf_path, wf_res)
         elif wf_status == "planned":
-            if not status:
-                status = "commented"
+            if not self.status:
+                self.status = "commented"
         elif is_quota_pause(wf_res):
-            if not status:
-                status = "skipped"
-            reason = reason or QUOTA_REASON
-            reset = normalized_reset(wf_res.get("resets_at"))
-            summary = summary or (
-                f"Model review skipped ({QUOTA_REASON}). The provider reached its usage limit."
-                + (f" Earliest reset: {reset}." if reset else "")
-            )
+            self._apply_quota_pause(wf_res)
         else:
-            if not status:
-                status = "skipped"
-            failed_step = verify or next(
-                (step for step in wf_res.get("steps", []) if step.get("status") == "failed"), {},
-            )
-            provider = provider or failed_step.get("provider")
-            model = model or failed_step.get("selected_model")
-            summary = summary or "Model review skipped. The workflow failed before completing verification."
+            self._apply_failed(wf_res, verify)
 
-    required_tier = args.required_tier or classification.required_tier
-    if status == "skipped":
-        review_tier = "fast"
-    elif args.tier:
-        review_tier = args.tier
-    elif provider == "deterministic-gate":
-        review_tier = "fast"  # no model ran; record the tier that actually reviewed
-    else:
-        review_tier = (
-            "exempt" if required_tier == "exempt"
-            else ("deep" if required_tier == "human" and args.bot else required_tier)
+    def _apply_succeeded(self, args: argparse.Namespace, wf_path: Path, wf_res: dict[str, Any]) -> None:
+        # A succeeded run only proves the agent finished; verdict and findings come from its output.
+        verdict, self.review_output = extract_review_outcome(wf_res, [wf_path.resolve().parent, ROOT])
+        if not self.review_output:
+            if not self.status:
+                self.status = "skipped"
+            self.reason = "no-review-output"
+            self.summary = self.summary or (
+                "Model review skipped (no-review-output). The review step produced no output."
+            )
+            return
+        if not self.status:
+            self.status = {"APPROVE": "approved", "CHANGES_REQUESTED": "blocked"}.get(verdict or "", "commented")
+        parsed_standards, parsed_spec = split_review_sections(self.review_output)
+        if not self.standards_findings:
+            self.standards_findings = parsed_standards
+        if self.spec_findings is None:
+            self.spec_findings = parsed_spec
+        evidence = (
+            args.standards_findings or args.spec_findings or self.standards_findings or self.spec_findings or ""
+        ).strip()
+        if not self.summary and evidence:
+            self.summary = evidence.splitlines()[0][:500]
+
+    def _apply_quota_pause(self, wf_res: dict[str, Any]) -> None:
+        if not self.status:
+            self.status = "skipped"
+        self.reason = self.reason or QUOTA_REASON
+        reset = normalized_reset(wf_res.get("resets_at"))
+        self.summary = self.summary or (
+            f"Model review skipped ({QUOTA_REASON}). The provider reached its usage limit."
+            + (f" Earliest reset: {reset}." if reset else "")
         )
+
+    def _apply_failed(self, wf_res: dict[str, Any], verify: Any) -> None:
+        if not self.status:
+            self.status = "skipped"
+        failed_step = verify or next(
+            (step for step in wf_res.get("steps", []) if step.get("status") == "failed"), {},
+        )
+        self.provider = self.provider or failed_step.get("provider")
+        self.model = self.model or failed_step.get("selected_model")
+        self.summary = self.summary or "Model review skipped. The workflow failed before completing verification."
+
+
+def _review_tier_for_record(
+    args: argparse.Namespace, required_tier: str, provider: Any, status: Any,
+) -> str:
+    if status == "skipped":
+        return "fast"
+    if args.tier:
+        return args.tier
+    if provider == "deterministic-gate":
+        return "fast"  # no model ran; record the tier that actually reviewed
+    if required_tier == "exempt":
+        return "exempt"
+    if required_tier == "human" and args.bot:
+        return "deep"
+    return required_tier
+
+
+def _cap_reason_for_record(args: argparse.Namespace, required_tier: str, review_tier: str) -> str | None:
     capped = (
         args.capacity_cap and required_tier in {"balanced", "deep"}
         and review_tier in {"fast", "balanced"}
         and TIER_RANK[review_tier] < TIER_RANK[required_tier]
     )
-    cap_reason = PROVIDER_CAP if capped else None
+    return PROVIDER_CAP if capped else None
+
+
+def _finalize_record_status(
+    args: argparse.Namespace,
+    meta: dict[str, Any],
+    status: Any,
+    reason: str | None,
+    required_tier: str,
+) -> tuple[str, str | None, bool]:
     effective_status = (status or ("commented" if args.workflow_result else "approved")).lower()
     diff_truncated = bool(
         args.workflow_result
@@ -2866,8 +3139,30 @@ def cmd_record_review(args: argparse.Namespace) -> int:
     if required_tier == "human" and args.bot and effective_status == "approved":
         # A bot review on a human-tier PR is advisory only: the tier is owner merge (#625).
         effective_status = "commented"
+    return effective_status, reason, diff_truncated
 
-    record = {
+
+def _quota_reset_for_record(reason: str | None, wf_res: dict[str, Any] | None, summary: Any) -> str | None:
+    if str(reason or "") != QUOTA_REASON:
+        return None
+    resets_at = normalized_reset(wf_res.get("resets_at")) if wf_res else None
+    if resets_at:
+        return resets_at
+    match = RESET_IN_TEXT.search(summary or "")
+    return normalized_reset(match.group(1).rstrip(".,")) if match else None
+
+
+def _history_review_record(
+    args: argparse.Namespace,
+    meta: dict[str, Any],
+    classification: Classification,
+    capture: _ReviewCapture,
+    *,
+    required_tier: str,
+    review_tier: str,
+    effective_status: str,
+) -> dict[str, Any]:
+    return {
         "type": "review",
         "timestamp": now_iso(),
         "pr": int(meta["number"]),
@@ -2879,62 +3174,58 @@ def cmd_record_review(args: argparse.Namespace) -> int:
         "review_tier": review_tier,
         "escalated": classification.escalated,
         "status": effective_status,
-        "provider": provider,
-        "model": model,
-        "session_id": session_id,
+        "provider": capture.provider,
+        "model": capture.model,
+        "session_id": capture.session_id,
         "files": classification.files,
         "areas": classification.areas,
         "risk_signatures": classification.risk_signatures,
-        "summary": summary or f"Adaptive {review_tier} review ({effective_status}) for PR #{meta['number']} at {str(meta['head_sha'])[:7]}.",
+        "summary": capture.summary or (
+            f"Adaptive {review_tier} review ({effective_status}) for PR #{meta['number']} "
+            f"at {str(meta['head_sha'])[:7]}."
+        ),
     }
-    resets_at: str | None = None
-    if str(reason or "") == QUOTA_REASON:
-        if wf_res:
-            resets_at = normalized_reset(wf_res.get("resets_at"))
-        if not resets_at:
-            match = RESET_IN_TEXT.search(summary or "")
-            resets_at = normalized_reset(match.group(1).rstrip(".,")) if match else None
 
+
+def _attach_review_extras(
+    record: dict[str, Any],
+    capture: _ReviewCapture,
+    *,
+    cap_reason: str | None,
+    reason: str | None,
+    resets_at: str | None,
+    diff_truncated: bool,
+) -> None:
     if cap_reason:
         record["cap_reason"] = cap_reason
     if reason:
         record["reason"] = reason
     if resets_at:
         record["resets_at"] = resets_at
-    if patch_id:
-        record["patch_id"] = patch_id
-    if carried_from_sha:
-        record["carried_from_sha"] = carried_from_sha
+    if capture.patch_id:
+        record["patch_id"] = capture.patch_id
+    if capture.carried_from_sha:
+        record["carried_from_sha"] = capture.carried_from_sha
     if diff_truncated:
         record["diff_truncated"] = True
-    if not args.no_record:
-        append_history_record(record, history_path)
 
-    markdown = format_review_markdown(
-        classification=classification,
-        status=effective_status,
-        review_tier=review_tier,
-        required_tier=required_tier,
-        cap_reason=cap_reason,
-        reason=reason,
-        provider=provider,
-        model=model,
-        session_id=session_id,
-        patch_id=patch_id,
-        carried_from_sha=carried_from_sha,
-        diff_truncated=diff_truncated,
-        summary=record["summary"],
-        standards_findings=standards_findings,
-        spec_findings=spec_findings,
-        resets_at=resets_at,
-    )
+
+def _emit_recorded_review(
+    args: argparse.Namespace,
+    record: dict[str, Any],
+    markdown: str,
+    *,
+    capture: _ReviewCapture,
+    effective_status: str,
+    reason: str | None,
+) -> None:
     if args.output_review:
         diff = (
             Path(args.diff_file).read_text(encoding="utf-8", errors="replace")
             if args.diff_file and Path(args.diff_file).exists() else ""
         )
         payload = github_review_payload(
-            record["head_sha"], effective_status, review_output or summary or reason or "",
+            record["head_sha"], effective_status, capture.review_output or capture.summary or reason or "",
             diff, markdown.rstrip().splitlines()[-1],
         )
         Path(args.output_review).write_text(json.dumps(payload), encoding="utf-8")
@@ -2942,8 +3233,52 @@ def cmd_record_review(args: argparse.Namespace) -> int:
         out_md = Path(args.output_markdown)
         out_md.parent.mkdir(parents=True, exist_ok=True)
         out_md.write_text(markdown, encoding="utf-8")
-
     print(json.dumps({"record": record, "attestation_marker": parse_attestation(markdown)}, indent=2, sort_keys=True))
+
+
+def cmd_record_review(args: argparse.Namespace) -> int:
+    meta = _record_review_meta(args)
+    history_path = Path(args.history)
+    classification = classify_pr(**meta, owner=args.owner or "", history_path=history_path)
+    capture = _ReviewCapture.from_args(args)
+    capture.absorb_workflow(args)
+    required_tier = args.required_tier or classification.required_tier
+    review_tier = _review_tier_for_record(args, required_tier, capture.provider, capture.status)
+    cap_reason = _cap_reason_for_record(args, required_tier, review_tier)
+    effective_status, reason, diff_truncated = _finalize_record_status(
+        args, meta, capture.status, capture.reason, required_tier,
+    )
+    record = _history_review_record(
+        args, meta, classification, capture,
+        required_tier=required_tier, review_tier=review_tier, effective_status=effective_status,
+    )
+    resets_at = _quota_reset_for_record(reason, capture.wf_res, capture.summary)
+    _attach_review_extras(
+        record, capture, cap_reason=cap_reason, reason=reason, resets_at=resets_at, diff_truncated=diff_truncated,
+    )
+    if not args.no_record:
+        append_history_record(record, history_path)
+    markdown = format_review_markdown(
+        classification=classification,
+        status=effective_status,
+        review_tier=review_tier,
+        required_tier=required_tier,
+        cap_reason=cap_reason,
+        reason=reason,
+        provider=capture.provider,
+        model=capture.model,
+        session_id=capture.session_id,
+        patch_id=capture.patch_id,
+        carried_from_sha=capture.carried_from_sha,
+        diff_truncated=diff_truncated,
+        summary=record["summary"],
+        standards_findings=capture.standards_findings,
+        spec_findings=capture.spec_findings,
+        resets_at=resets_at,
+    )
+    _emit_recorded_review(
+        args, record, markdown, capture=capture, effective_status=effective_status, reason=reason,
+    )
     return 0
 
 
