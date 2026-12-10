@@ -51,11 +51,3 @@ extension ProductStatusText on Product {
     ).getMessage();
   }
 }
-
-/// Display text for an [ExpiryEntry].
-extension ExpiryEntryLabel on ExpiryEntry {
-  /// [dateText], marked as an estimate when the date was estimated.
-  String label(String dateText) => estimated
-      ? 'batchExpiry.estimatedDate'.tr(namedArgs: {'date': dateText})
-      : dateText;
-}

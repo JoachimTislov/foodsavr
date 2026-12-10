@@ -9,9 +9,20 @@ void main() {
       .whereType<File>()
       .where((file) => file.path.endsWith('.dart'))
       .toList();
+  final sources = Directory('lib')
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((file) => file.path.endsWith('.dart'))
+      .toList();
 
   List<String> matches(RegExp pattern) => [
     for (final file in widgets)
+      for (final match in pattern.allMatches(file.readAsStringSync()))
+        '${file.path}: ${match[0]}',
+  ];
+
+  List<String> matchesIn(RegExp pattern, List<File> files) => [
+    for (final file in files)
       for (final match in pattern.allMatches(file.readAsStringSync()))
         '${file.path}: ${match[0]}',
   ];
@@ -53,5 +64,48 @@ void main() {
       RegExp(r'suffixIcon\s*:[^;]{0,200}?Icons\.add\b'),
     ).where((match) => !match.contains('inline_submit_field.dart'));
     expect(offenders, isEmpty);
+  });
+
+  // Layout and interaction rules (#803).
+
+  test('tooltips do not duplicate a visible chip label', () {
+    // A tooltip on a control whose own label already shows the same text is
+    // redundant (#803, rule 1).
+    final offenders = [
+      for (final file in sources)
+        for (final match in RegExp(
+          r"tooltip:\s*'([\w.]+)'\.tr\(",
+        ).allMatches(file.readAsStringSync()))
+          if (RegExp(
+            'label:\\s*Text\\([^;]{0,300}?' // A visible chip label nearby.
+            "'${RegExp.escape(match[1]!)}'\\.tr\\(",
+          ).hasMatch(file.readAsStringSync()))
+            '${file.path}: ${match[0]}',
+    ];
+    expect(offenders, isEmpty);
+  });
+
+  test('hover and focus state never feeds a layout property', () {
+    // Interaction may recolor, not move: no hover state in a size, padding or
+    // margin expression (#803, rule 4).
+    expect(
+      matchesIn(
+        RegExp(r'\b(padding|margin|width|height|dimension)\s*:[^;\n]*[Hh]over'),
+        sources,
+      ),
+      isEmpty,
+    );
+  });
+
+  test('expiry labels carry no redundant estimate prefix', () {
+    // The date alone is the label; the "Anslått:"/"Estimated:" prefix is
+    // redundant (#803, rule 12).
+    for (final locale in ['en', 'nb']) {
+      final translations = File(
+        'assets/translations/$locale.json',
+      ).readAsStringSync();
+      expect(translations.contains('Anslått: {'), isFalse);
+      expect(translations.contains('Estimated: {'), isFalse);
+    }
   });
 }

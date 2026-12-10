@@ -86,13 +86,9 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             Text(
-              'batchExpiry.estimatedDate'.tr(
-                namedArgs: {
-                  'date': DateFormat.yMMMd(
-                    context.locale.toString(),
-                  ).format(batch.entry.expirationDate),
-                },
-              ),
+              DateFormat.yMMMd(
+                context.locale.toString(),
+              ).format(batch.entry.expirationDate),
             ),
             AbsorbPointer(
               absorbing: _saving,

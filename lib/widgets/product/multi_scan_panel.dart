@@ -25,15 +25,7 @@ class MultiScanPanel extends StatelessWidget {
                   title: Text(b.name ?? b.barcode),
                   subtitle: b.date == null
                       ? null
-                      : Text(
-                          b.estimated
-                              ? 'batchExpiry.estimatedDate'.tr(
-                                  namedArgs: {
-                                    'date': DateFormat.yMMMd().format(b.date!),
-                                  },
-                                )
-                              : DateFormat.yMMMd().format(b.date!),
-                        ),
+                      : Text(DateFormat.yMMMd().format(b.date!)),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

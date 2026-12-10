@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../contracts/contracts.dart';
+import '../constants/material3_config.dart';
 import '../domains/inventory/api.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
@@ -157,20 +158,21 @@ class _InventoryDetailViewState
             SliverToBoxAdapter(
               child: buildHeader(
                 shown,
-                trailing: ListSortMenu(
-                  state: query,
-                  showExpiry: true,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: ViewModeToggle(
-                  viewMode: query.viewMode,
-                  onModeChanged: (mode) =>
-                      query.update(() => query.viewMode = mode),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListSortMenu(
+                      state: query,
+                      showExpiry: true,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
+                    const SizedBox(width: Material3Config.spacing8),
+                    ViewModeToggle(
+                      viewMode: query.viewMode,
+                      onModeChanged: (mode) =>
+                          query.update(() => query.viewMode = mode),
+                    ),
+                  ],
                 ),
               ),
             ),

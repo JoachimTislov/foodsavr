@@ -111,6 +111,23 @@ Every view follows these rules (#599).
 - **Fewer boxes.** A widget earns its place only by showing something actionable or non-trivial.
 - **Quick actions.** Tap does the default; long-press (right-click on desktop) lists the actions for that object. Item rows, collection widgets and add buttons share `QuickActions`; an add button lists the ways to register products (#608). Item menus also offer Select, which enters selection mode: select all or by expiry status, then move to an inventory or delete, each with Undo (#350).
 
+### Layout and interaction rules
+
+Hard constraints from the owner ruleset (#803). They bind every view, and the rework tracked in #532 and #611 implements against them; the examples are evidence, not the rule. Rules 1, 4 and 12 are checked mechanically in `test/validation/ui_guidelines_test.dart`.
+
+1. **Tooltips add, never repeat.** A tooltip must not duplicate the label its control already shows; tooltips belong on icon-only controls and carry supplementary detail only.
+2. **Actions dock to one edge.** Buttons that act on a view group on one edge — trailing by default, leading when the user's preference setting asks for it — and never scatter inline between content.
+3. **Lists batch.** Every list surface must support multi-selection with batch actions; the products list alone is not enough.
+4. **Interaction never moves elements.** Hover, focus and press change color and elevation only; no interaction state may shift, resize or reflow any element.
+5. **Identical elements act identically.** The same visual element triggers the same action everywhere it appears; a badge that looks the same must not behave differently per view.
+6. **Banners carry exactly what is needed.** A banner or header shows the information and actions the user needs and nothing more; a large decorative banner is an anti-pattern even when it fits the theme.
+7. **No control is alone on a line.** The card-mode toggle and its sibling actions share their line with the controls they belong to.
+8. **Settings has a single entry point**, with sub-sections for profile, functionality, import/export and more; no parallel settings surfaces.
+9. **Layouts differ per form factor.** Mobile and desktop get distinct layouts; a column stretched to desktop width is wrong. The desktop dashboard is a grid, and the add action sits with the content on large screens, not only as a floating mobile action.
+10. **Users choose their actions.** A view must not show every available action by default; the user toggles which actions display.
+11. **Info banners are integrated.** A banner never floats alone between sections; it belongs to the section it summarizes.
+12. **No redundant prefixes.** A label must not state what its context already states; expiry dates show the date alone, without an "Anslått:"/"Estimated:" prefix.
+
 ## Test data and web configuration
 
 - As a developer, I want the test environment seeded with global products that have valid barcodes, so that scan and search flows are verifiable.

@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/product_model.dart';
-import 'product_status_style.dart';
 
 class ExpiriesSection extends StatelessWidget {
   final List<ExpiryEntry> expiries;
@@ -52,9 +51,7 @@ class ExpiriesSection extends StatelessWidget {
           final idx = entry.key;
           final expiry = entry.value;
           return ListTile(
-            title: Text(
-              expiry.label(DateFormat.yMMMd().format(expiry.expirationDate)),
-            ),
+            title: Text(DateFormat.yMMMd().format(expiry.expirationDate)),
             subtitle: Text(
               'product.quantity_units'.tr(args: [expiry.quantity.toString()]),
             ),

@@ -89,15 +89,7 @@ class ExpiringItemCard extends StatelessWidget {
               Flexible(
                 flex: 2,
                 child: Text(
-                  product.expiries
-                          .where(
-                            (entry) =>
-                                entry.daysUntilExpiration ==
-                                product.daysUntilFirstExpiry(expired: expired),
-                          )
-                          .firstOrNull
-                          ?.label(statusText) ??
-                      statusText,
+                  statusText,
                   textAlign: TextAlign.end,
                   style: TextStyle(
                     color: timeColor,

@@ -99,7 +99,6 @@
     "back_to_start": "Tilbake til start"
   },
   "batchExpiry": {
-    "estimatedDate": "Anslått: {date}",
     "estimatedCount": "{count} varer har anslått dato",
     "includeLongLife": "Ta med varer med lang holdbarhet",
     "noneToConfirm": "Ingen flere datoer å bekrefte",
