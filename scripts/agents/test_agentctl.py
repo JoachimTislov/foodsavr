@@ -2574,19 +2574,22 @@ class TraceabilityTest(unittest.TestCase):
         self.assertLess(text.index("Agent-Session"), text.index("# Please enter"))
         self.assertFalse(self.tr.prepare_commit_msg(self.repo, str(message), "", {"CLAUDE_CODE_SESSION_ID": "s1"}))
         self.assertEqual(text.count("Agent-Session"), message.read_text().count("Agent-Session"))
-        self.assertFalse(self.tr.prepare_commit_msg(self.repo, str(self.dir / "missing"), "", {"CLAUDE_CODE_SESSION_ID": "s1"}))
+        with self.assertRaises(self.tr.SessionTrailerError):
+            self.tr.prepare_commit_msg(self.repo, str(self.dir / "missing"), "", {"CLAUDE_CODE_SESSION_ID": "s1"})
 
-    def test_prepare_commit_msg_merges_sessions_into_one_block_per_harness(self) -> None:
+    def test_prepare_commit_msg_writes_one_git_trailer_per_session(self) -> None:
         message = self.dir / "msg"
         message.write_text("feat: x\n\nbody\n\nAgent-Session: claude-code:a\n\n# Please enter\n")
         for env in ({"CLAUDE_CODE_SESSION_ID": "b"}, {"CODEX_THREAD_ID": "c"}):
             self.assertTrue(self.tr.prepare_commit_msg(self.repo, str(message), "", env))
         text = message.read_text()
-        self.assertEqual(text.count("Agent-Session"), 1)
-        self.assertIn("  - claude-code: a, b\n  - codex: c\n", text)
+        self.assertEqual(text.count("Agent-Session"), 3)
+        self.assertLess(text.index("Agent-Session:"), text.index("# Please enter"))
+        parsed = self.tr.commit_session_trailers(text)
+        self.assertEqual(parsed.sessions, ["claude-code:a", "claude-code:b", "codex:c"])
+        self.assertEqual(parsed.invalid, [])
         self.assertEqual(self.tr.declared_sessions(text), ["claude-code:a", "claude-code:b", "codex:c"])
         self.assertNotIn("Agent-Session", self.tr.strip_trailers(text))
-        self.assertNotIn("claude-code: a", self.tr.strip_trailers(text))
 
     def test_tracked_hook_adds_trailer_and_never_blocks_humans(self) -> None:
         (self.repo / "scripts").mkdir()
@@ -2731,6 +2734,26 @@ class TraceabilityTest(unittest.TestCase):
         env = {"PR_BODY": body, "PR_AUTHOR": author}
         return self.cli(*args, env=env, check=False)
 
+    def check_push(self, stdin: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        merged = clean_env(AGENT_SESSION_INDEX=str(self.index), AGENT_LEDGER_FILE=str(self.ledger),
+                           AGENT_KNOWLEDGE_DB=str(self.dir / "k.sqlite3"))
+        merged.update(env or {})
+        return subprocess.run([str(CLI), "check-push", "--root", str(self.repo)], cwd=ROOT, env=merged,
+                              input=stdin, capture_output=True, text=True)
+
+    def install_hooks(self) -> None:
+        (self.repo / "scripts").mkdir(exist_ok=True)
+        agents = self.repo / "scripts/agents"
+        if not agents.exists():
+            agents.symlink_to(ROOT / "scripts/agents")
+        hooks = self.repo / ".githooks"
+        hooks.mkdir(exist_ok=True)
+        for name in ("prepare-commit-msg", "pre-push"):
+            hook = hooks / name
+            hook.write_text((ROOT / ".githooks" / name).read_text(encoding="utf-8"), encoding="utf-8")
+            hook.chmod(0o755)
+        self.git("config", "core.hooksPath", ".githooks")
+
     def test_check_pr_requires_trailer_or_body_declaration_with_exemptions(self) -> None:
         self.commit("chore: base")
         self.git("checkout", "-q", "-b", "topic")
@@ -2771,6 +2794,134 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(json.loads(filled.stdout)["model_used"], "grok-4.6")
         template = "*   **Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6 -->"
         self.assertEqual(self.tr.declared_model(template), "")
+
+    def test_check_pr_parses_trailers_with_git_not_free_text(self) -> None:
+        """Mid-body text is not a trailer; a broken trailer fails; duplicate trailers both count."""
+        self.commit("chore: base")
+        self.git("checkout", "-q", "-b", "topic")
+        self.commit(
+            "feat: mid\n\nAgent-Session: claude-code:midbody\n\nThis line keeps the id out of the trailer block.\n",
+            name="mid",
+        )
+        mid = self.check_pr("**Model-Used:** grok-4.7\n")
+        self.assertEqual(mid.returncode, 1)
+        mid_payload = json.loads(mid.stdout)
+        self.assertEqual(mid_payload["commits"][0]["sessions"], [])
+        self.assertNotIn("claude-code:midbody", json.dumps(mid_payload["commits"]))
+
+        self.git("commit", "-q", "--amend", "-m", "feat: broken\n\nAgent-Session: not a valid session")
+        broken = self.check_pr("**Model-Used:** grok-4.7\n")
+        self.assertEqual(broken.returncode, 1)
+        self.assertIn("not a valid session", broken.stderr)
+
+        self.git(
+            "commit", "-q", "--amend", "-m",
+            "feat: duplicates\n\nAgent-Session: claude-code:one\nAgent-Session: codex:two\n",
+        )
+        duplicated = self.check_pr("**Model-Used:** grok-4.7\n")
+        self.assertEqual(duplicated.returncode, 0)
+        sessions = json.loads(duplicated.stdout)["commits"][0]["sessions"]
+        self.assertEqual(sessions, ["claude-code:one", "codex:two"])
+
+        legacy = (
+            "feat: legacy block\n\nAgent-Session:\n"
+            "  - t3-code: thread:delegated-task:command:mcp:13606030-3bab-41f7-8fd4-4a1f204f74bb:delegate-task:wave2, c41e1a26-3e70-4da0-b8cc-21e3e8f69531\n"
+        )
+        self.git("commit", "-q", "--amend", "-m", legacy)
+        folded = self.check_pr("**Model-Used:** grok-4.7\n")
+        self.assertEqual(folded.returncode, 0, folded.stderr)
+        self.assertEqual(
+            json.loads(folded.stdout)["commits"][0]["sessions"],
+            [
+                "t3-code:thread:delegated-task:command:mcp:13606030-3bab-41f7-8fd4-4a1f204f74bb:delegate-task:wave2",
+                "t3-code:c41e1a26-3e70-4da0-b8cc-21e3e8f69531",
+            ],
+        )
+
+    def test_check_push_rejects_an_agent_tip_without_a_trailer(self) -> None:
+        self.commit("chore: base")
+        base = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", "-b", "topic")
+        tip = self.commit("feat: no trailer", name="a")
+        pushed = f"refs/heads/topic {tip} refs/heads/topic {base}\n"
+        session = {"CLAUDE_CODE_SESSION_ID": "s1"}
+        rejected = self.check_push(pushed, env=session)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn(tip[:9], rejected.stderr)
+        self.assertNotIn(base[:9], rejected.stderr)
+        new_branch = self.check_push(f"refs/heads/topic {tip} refs/heads/topic {'0' * 40}\n", env=session)
+        self.assertEqual(new_branch.returncode, 1)
+        self.assertIn(tip[:9], new_branch.stderr)
+        self.assertNotIn(base[:9], new_branch.stderr)
+        self.assertEqual(self.check_push(pushed).returncode, 0)  # human shell: no session, no block
+        self.git("commit", "-q", "--amend", "-m", "feat: stamped\n\nAgent-Session: claude-code:s1")
+        stamped = self.git("rev-parse", "HEAD")
+        accepted = self.check_push(f"refs/heads/topic {stamped} refs/heads/topic {base}\n", env=session)
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.git(
+            "commit", "-q", "--amend",
+            "--author", "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+            "-m", "chore: bump",
+        )
+        bot = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.check_push(f"refs/heads/topic {bot} refs/heads/topic {base}\n", env=session).returncode, 0)
+
+    def test_amend_in_an_agent_session_gets_a_trailer_or_the_push_rejects_it(self) -> None:
+        self.install_hooks()
+        self.commit("feat: agent work", env=clean_env(CLAUDE_CODE_SESSION_ID="s1"), name="a")
+        self.git("commit", "-q", "--amend", "-m", "feat: reworded", env=clean_env(CLAUDE_CODE_SESSION_ID="s1"))
+        amended = self.git("log", "-1", "--format=%B")
+        self.assertIn("Agent-Session: claude-code:s1", amended)
+        self.assertEqual(self.tr.commit_session_trailers(amended).sessions, ["claude-code:s1"])
+        env = clean_env(CLAUDE_CODE_SESSION_ID="s1", GIT_EDITOR="true")
+        self.git("commit", "-q", "--amend", env=env)
+        edited = self.git("log", "-1", "--format=%B")
+        self.assertEqual(self.tr.commit_session_trailers(edited).sessions, ["claude-code:s1"])
+
+        self.git("config", "--unset", "core.hooksPath")
+        bare = self.commit("feat: no hooks", env=clean_env(CLAUDE_CODE_SESSION_ID="s1"), name="b")
+        self.assertEqual(self.tr.commit_session_trailers(self.git("log", "-1", "--format=%B")).sessions, [])
+        base = self.git("rev-parse", "HEAD~1")
+        rejected = self.check_push(f"refs/heads/main {bare} refs/heads/main {base}\n", env={"CLAUDE_CODE_SESSION_ID": "s1"})
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn(bare[:9], rejected.stderr)
+
+    def test_pull_request_workflow_runs_the_base_branch_checker(self) -> None:
+        text = (ROOT / ".github/workflows/pull-request.yml").read_text(encoding="utf-8")
+        step = text.split('name: "Preflight: agent session declared"', 1)[1].split("- name:", 1)[0]
+        self.assertIn('git archive "$BASE_SHA"', step)
+        self.assertIn('"$trusted/scripts/agents/agentctl" check-pr', step)
+        self.assertIn('--root "$GITHUB_WORKSPACE"', step)
+        self.assertNotIn("\n        run: scripts/agents/agentctl check-pr", step)
+        hook = (ROOT / ".githooks/pre-push").read_text(encoding="utf-8")
+        self.assertLess(hook.index("check-push"), hook.index("local_ci.py"))
+        prepare = (ROOT / ".githooks/prepare-commit-msg").read_text(encoding="utf-8")
+        self.assertNotIn("|| true", prepare)
+        push = (ROOT / "make/repo.mk").read_text(encoding="utf-8")
+        self.assertIn("agentctl check-push", push)
+
+    def test_base_archive_checker_ignores_a_weakened_worktree(self) -> None:
+        repo = self.dir / "trusted-repo"
+        repo.mkdir()
+        env = clean_env()
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True, env=env)
+        for key, value in (("user.email", "dev@example.com"), ("user.name", "Dev"), ("commit.gpgsign", "false")):
+            subprocess.run(["git", "config", key, value], cwd=repo, check=True, env=env)
+        script = repo / "scripts/agents/agentctl"
+        script.parent.mkdir(parents=True)
+        script.write_text("#!/bin/sh\necho BASE\nexit 3\n", encoding="utf-8")
+        script.chmod(0o755)
+        subprocess.run(["git", "add", "scripts/agents/agentctl"], cwd=repo, check=True, env=env)
+        subprocess.run(["git", "commit", "-q", "-m", "base checker"], cwd=repo, check=True, env=env)
+        base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True, env=env).stdout.strip()
+        script.write_text("#!/bin/sh\necho WEAK\nexit 0\n", encoding="utf-8")
+        trusted = self.dir / "trusted-out"
+        trusted.mkdir()
+        archive = subprocess.run(["git", "archive", base], cwd=repo, check=True, capture_output=True, env=env)
+        subprocess.run(["tar", "-x", "-C", str(trusted)], input=archive.stdout, check=True)
+        proc = subprocess.run([str(trusted / "scripts/agents/agentctl"), "check-pr"], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 3)
+        self.assertEqual(proc.stdout.strip(), "BASE")
 
     def test_register_session_records_model_outside_the_frozen_index(self) -> None:
         identity = self.tr.detect_session({"CLAUDE_CODE_SESSION_ID": "abc-1", "AGENT_MODEL": "grok-4.6"})

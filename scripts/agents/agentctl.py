@@ -1291,10 +1291,25 @@ def trace_command(args: argparse.Namespace) -> int:
 
 
 def hook_command(args: argparse.Namespace) -> int:
-    """Internal: invoked by .githooks; must never block a commit."""
+    """prepare-commit-msg. Humans pass. An agent session without a trailer fails the commit."""
     if args.hook == "prepare-commit-msg":
-        tr.prepare_commit_msg(Path(args.root).expanduser(), args.message_file, args.source or "")
+        try:
+            tr.prepare_commit_msg(Path(args.root).expanduser(), args.message_file, args.source or "")
+        except tr.SessionTrailerError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
     return 0
+
+
+def check_push_command(args: argparse.Namespace) -> int:
+    """Reject an agent-session push whose new commits lack a valid Agent-Session trailer."""
+    data = "" if sys.stdin.isatty() else sys.stdin.read()
+    result = tr.check_push(Path(args.root).expanduser(), data)
+    if result["ok"]:
+        return 0
+    for message in result["errors"]:
+        print(message, file=sys.stderr)
+    return 1
 
 
 def check_pr_command(args: argparse.Namespace) -> int:
@@ -5220,7 +5235,13 @@ def build_parser() -> argparse.ArgumentParser:
     hook.add_argument("hook", choices=["prepare-commit-msg"])
     hook.add_argument("message_file")
     hook.add_argument("source", nargs="?")
+    hook.add_argument("commit", nargs="?", help="prior commit SHA from git commit --amend / -C")
     hook.add_argument("--root", default=".")
+    check_push = commands.add_parser(
+        "check-push",
+        help="reject an agent-session push whose commits lack Agent-Session trailers (humans and bots pass)",
+    )
+    check_push.add_argument("--root", default=".")
     check_pr = commands.add_parser("check-pr", help="enforce Agent-Session trailers on PR commits with human and bot exemptions")
     check_pr.add_argument("--base", required=True)
     check_pr.add_argument("--head", required=True)
@@ -5302,6 +5323,8 @@ def main(argv: list[str] | None = None) -> int:
         return trace_command(args)
     if args.command == "hook":
         return hook_command(args)
+    if args.command == "check-push":
+        return check_push_command(args)
     if args.command == "check-pr":
         return check_pr_command(args)
     if args.command == "provenance":
