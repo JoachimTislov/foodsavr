@@ -1,0 +1,1 @@
+../../../.agents/skills/spec/ADR-FORMAT.md
