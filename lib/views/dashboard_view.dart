@@ -123,24 +123,9 @@ class DashboardView extends WatchingWidget {
                 ),
               ),
               gap,
-              if (controller.isEmptyAccount) ...[
-                AccountKickstartCard(onRegisterOwned: registerOwned),
-                gap,
-              ],
-              DashboardInsightsSection(
-                actions: getIt<DashboardActions>(),
-                camera: getIt<CameraCapability>(),
-                insights: insights,
-                waste: controller.waste,
-                suggestionsApi: getIt.isRegistered<SuggestionsApi>()
-                    ? getIt<SuggestionsApi>()
-                    : null,
-                userId: getIt<IAuthService>().getUserId(),
-                onChanged: reload,
-              ),
-              gap,
               Semantics(
                 header: true,
+                identifier: 'dashboard-quick-actions',
                 child: Text(
                   'dashboard.actions'.tr(),
                   style: textTheme.titleMedium?.copyWith(
@@ -163,6 +148,22 @@ class DashboardView extends WatchingWidget {
                 onChanged: reload,
                 hidden: insights.emptyActions,
                 canTransfer: inventories.length > 1,
+              ),
+              gap,
+              if (controller.isEmptyAccount) ...[
+                AccountKickstartCard(onRegisterOwned: registerOwned),
+                gap,
+              ],
+              DashboardInsightsSection(
+                actions: getIt<DashboardActions>(),
+                camera: getIt<CameraCapability>(),
+                insights: insights,
+                waste: controller.waste,
+                suggestionsApi: getIt.isRegistered<SuggestionsApi>()
+                    ? getIt<SuggestionsApi>()
+                    : null,
+                userId: getIt<IAuthService>().getUserId(),
+                onChanged: reload,
               ),
               gap,
               if (!controller.isEmptyAccount &&

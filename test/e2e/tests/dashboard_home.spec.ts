@@ -30,8 +30,10 @@ const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true });
 
 async function openDashboard(page: Page, width: number) {
-  // Tall enough to keep every section in the semantics tree and clickable.
-  await page.setViewportSize({ width, height: 2200 });
+  // Wide + 2200px drops the dashboard body from Flutter web's semantics tree
+  // next to the navigation rail, so Playwright never sees Quick Actions.
+  // Compact still needs height for kickstarts below the actions.
+  await page.setViewportSize({ width, height: width >= 600 ? 900 : 1400 });
   await openApp(page);
   await waitForDashboard(page);
   await expect(page.getByText('Quick Actions', { exact: true })).toBeVisible();

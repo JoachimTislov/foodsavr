@@ -20,7 +20,13 @@ export default defineConfig({
   projects: [
     { name: 'smoke', testMatch: /.*\.smoke\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
     { name: 'chromium', testMatch: /.*(?<!\.smoke)\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile-chrome', testMatch: /.*(?<!\.smoke)\.spec\.ts/, use: { ...devices['Pixel 7'] } },
+    {
+      name: 'mobile-chrome',
+      testMatch: /.*(?<!\.smoke)\.spec\.ts/,
+      // Pixel 7's 2.625 DPR on Flutter canvaskit overflows typical CI GPU
+      // texture limits and drops the dashboard body from the semantics tree.
+      use: { ...devices['Pixel 7'], deviceScaleFactor: 1 },
+    },
     // Opt-in: CI installs only Chromium. Fake camera stream, permission prompt off.
     ...(process.env.E2E_FIREFOX
       ? [

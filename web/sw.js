@@ -36,6 +36,31 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function shouldCache(request, response) {
+  if (!response || response.status !== 200 || response.type !== 'basic') {
+    return false;
+  }
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  const path = new URL(request.url).pathname;
+  const isScript =
+    request.destination === 'script' ||
+    request.destination === 'worker' ||
+    /\.(m?js|wasm)$/i.test(path);
+  // Hosting rewrites unknown paths to index.html with HTTP 200. Caching that
+  // HTML as a script leaves the next visit with no Flutter root (#705).
+  if (isScript) {
+    return (
+      !contentType.includes('text/html') &&
+      (contentType.includes('javascript') ||
+        contentType.includes('ecmascript') ||
+        contentType.includes('wasm') ||
+        contentType.includes('octet-stream') ||
+        contentType === '')
+    );
+  }
+  return true;
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -46,7 +71,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
+        if (shouldCache(request, response)) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
