@@ -291,7 +291,9 @@ void main() {
 
     expect(find.text('No purchases yet'), findsOneWidget);
     expect(
-      find.text('Scan a receipt or connect a store to see what you bought.'),
+      find.text(
+        'Scan a receipt to see what you bought. Connecting a store is available in Settings; store purchases appear here once they are recorded.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Scan Receipt'), findsOneWidget);
