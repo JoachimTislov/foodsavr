@@ -89,8 +89,8 @@ GROUPS: dict[str, Group] = {
              "scripts/monitoring/verify_and_close.py", "scripts/monitoring/check_healing_patch.py",
              "scripts/monitoring/poll_firebase_telemetry.py", "scripts/github/merge_gate.py", "scripts/github/pr_review.py"],
             ["python3", "scripts/agents/check_logs.py"],
-            ["python3", "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"],
-            *[["python3", "-m", "unittest", "discover", "-s", f"scripts/{d}", "-p", "test_*.py"]
+            ["python3", "-m", "unittest", "discover", "-b", "-s", "scripts", "-p", "test_*.py"],
+            *[["python3", "-m", "unittest", "discover", "-b", "-s", f"scripts/{d}", "-p", "test_*.py"]
               for d in PYTHON_TEST_DIRS],
             ["scripts/agents/agentctl", "skills", "check"],
             ["scripts/agents/agentctl", "heal"],
@@ -141,7 +141,7 @@ GROUPS: dict[str, Group] = {
         paths=["scripts/release/**", ".github/workflows/release.yml", ".github/workflows/manual-tools.yml"],
         commands=[
             ["node", "--test", "scripts/release/release_gate.test.cjs"],
-            ["python3", "-m", "unittest", "discover", "-s", "scripts/release", "-p", "*_test.py"],
+            ["python3", "-m", "unittest", "discover", "-b", "-s", "scripts/release", "-p", "*_test.py"],
         ],
     ),
     "infra": Group(
@@ -153,7 +153,7 @@ GROUPS: dict[str, Group] = {
         local_paths=("scripts/setup/setupctl.py", "scripts/github/promote_release.py",
                      "scripts/github/release_topology.py", "scripts/github/checks.py"),
         commands=[
-            ["python3", "-m", "unittest", "discover", "-s", "scripts/infra", "-p", "test_*.py"],
+            ["python3", "-m", "unittest", "discover", "-b", "-s", "scripts/infra", "-p", "test_*.py"],
         ],
     ),
     "workflows": Group(paths=[".github/workflows/**", ".github/actions/**"], commands=[["actionlint"]]),
