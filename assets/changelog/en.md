@@ -4,6 +4,9 @@
 - You can suggest a private product for the global registry (an admin reviews it before it is published) or open Open Food Facts to submit it there yourself.
 - Quick Actions now sit at the top of the dashboard, so they stay on the first screen on phones.
 - The web app is less likely to get stuck on a blank screen after a previous visit, because it waits for the first screen to paint before turning on offline caching.
+- Expiry dates now show as plain dates, without the redundant "Estimated:" label.
+- Hovering the category and collection filter chips no longer pops up a tooltip that repeats their own label.
+- The card-mode button on the inventory page now shares the header line with the sort control instead of sitting alone on its own line.
 
 ## 2026-12-08
 

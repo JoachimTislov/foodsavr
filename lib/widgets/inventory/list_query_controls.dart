@@ -61,7 +61,6 @@ class ListQueryControls extends StatelessWidget {
                   ),
               if (categories.isNotEmpty || state.category != null)
                 PopupMenuButton<String>(
-                  tooltip: 'listQuery.category'.tr(),
                   onSelected: (value) => state.update(
                     () => state.category = value.isEmpty ? null : value,
                   ),
@@ -87,7 +86,6 @@ class ListQueryControls extends StatelessWidget {
                 ),
               if (collections.isNotEmpty || state.collectionId != null)
                 PopupMenuButton<String>(
-                  tooltip: 'listQuery.collection'.tr(),
                   onSelected: (value) => state.update(
                     () => state.collectionId = value.isEmpty ? null : value,
                   ),

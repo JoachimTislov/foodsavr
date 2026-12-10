@@ -5,7 +5,6 @@ import '../../constants/product_categories.dart';
 import '../../models/product_model.dart';
 import 'product_detail_item.dart';
 import 'product_icon.dart';
-import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
 
 /// Card widget displaying detailed product information
@@ -72,13 +71,7 @@ class ProductDetailsCard extends StatelessWidget {
             ProductDetailItem(
               icon: Icons.calendar_today,
               label: 'product.soonest_expiration'.tr(),
-              value: product.expiries
-                  .firstWhere(
-                    (e) => e.expirationDate == product.soonestExpirationDate,
-                  )
-                  .label(
-                    DateFormat.yMMMMd().format(product.soonestExpirationDate!),
-                  ),
+              value: DateFormat.yMMMMd().format(product.soonestExpirationDate!),
             ),
             const SizedBox(height: 20),
             ProductDetailItem(
@@ -153,9 +146,7 @@ class ProductDetailsCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      entry.label(
-                        DateFormat.yMMMd().format(entry.expirationDate),
-                      ),
+                      DateFormat.yMMMd().format(entry.expirationDate),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: statusColor,
                         fontWeight: FontWeight.bold,

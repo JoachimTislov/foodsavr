@@ -99,7 +99,6 @@
     "back_to_start": "Back to start"
   },
   "batchExpiry": {
-    "estimatedDate": "Estimated: {date}",
     "estimatedCount": "{count} items have estimated dates",
     "includeLongLife": "Include long-life items",
     "noneToConfirm": "No dates left to confirm",
