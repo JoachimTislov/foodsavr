@@ -234,6 +234,9 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
     required int quantity,
     required OperationId operationId,
     DateTime? expiryDate,
+    bool estimated = false,
+    bool? estimatedFromHistory,
+    DateTime? registeredAt,
     String? locationId,
     String? notes,
     List<String> tags = const [],
@@ -245,6 +248,9 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
       quantity: quantity,
       operationId: operationId,
       expiryDate: expiryDate,
+      estimated: estimated,
+      estimatedFromHistory: estimatedFromHistory,
+      registeredAt: registeredAt,
       locationId: locationId,
       notes: notes,
       tags: tags,
@@ -257,6 +263,9 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
     required int quantity,
     required OperationId operationId,
     DateTime? expiryDate,
+    bool estimated = false,
+    bool? estimatedFromHistory,
+    DateTime? registeredAt,
     String? locationId,
     String? notes,
     List<String> tags = const [],
@@ -281,6 +290,11 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
       product: product,
       quantity: quantity,
       expiryDate: expiryDate?.toUtc(),
+      estimated: estimated && expiryDate != null,
+      estimatedFromHistory: estimated && estimatedFromHistory == true
+          ? true
+          : null,
+      registeredAt: registeredAt?.toUtc(),
       locationId: locationId,
       notes: notes,
       tags: List<String>.of(tags),
@@ -428,6 +442,49 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
     _entries.remove(entryId.value);
   }
 
+  @override
+  Future<InventoryEntry> setEntryExpiry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required DateTime? expiryDate,
+    required bool estimated,
+    bool? estimatedFromHistory,
+    DateTime? registeredAt,
+  }) async {
+    _lifecycle?.requireActive('inventory');
+    final entry = _entries[entryId.value];
+    if (entry == null) {
+      throw StateError(
+        'No inventory entry ${entryId.value} for ${ownerId.value}',
+      );
+    }
+    entry
+      ..expiryDate = expiryDate?.toUtc()
+      ..estimated = estimated && expiryDate != null
+      ..estimatedFromHistory = estimated && estimatedFromHistory == true
+          ? true
+          : null;
+    if (registeredAt != null) entry.registeredAt = registeredAt.toUtc();
+    return entry.asInventoryEntry();
+  }
+
+  @override
+  Future<InventoryEntry> moveEntry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required String? locationId,
+  }) async {
+    _lifecycle?.requireActive('inventory');
+    final entry = _entries[entryId.value];
+    if (entry == null) {
+      throw StateError(
+        'No inventory entry ${entryId.value} for ${ownerId.value}',
+      );
+    }
+    entry.locationId = locationId;
+    return entry.asInventoryEntry();
+  }
+
   /// Puts [units] of [product] into its undated entry, creating the entry
   /// with the same deterministic id the Firestore adapter uses, and
   /// records each touched entry in [ledger], when it is not null.
@@ -571,6 +628,9 @@ class _FakeEntry {
     required this.product,
     required this.quantity,
     this.expiryDate,
+    this.estimated = false,
+    this.estimatedFromHistory,
+    this.registeredAt,
     this.locationId,
     this.notes,
     this.tags = const [],
@@ -580,8 +640,11 @@ class _FakeEntry {
   final OwnerId ownerId;
   final ProductSnapshot product;
   int quantity;
-  final DateTime? expiryDate;
-  final String? locationId;
+  DateTime? expiryDate;
+  bool estimated;
+  bool? estimatedFromHistory;
+  DateTime? registeredAt;
+  String? locationId;
   final String? notes;
   final List<String> tags;
 
@@ -591,6 +654,9 @@ class _FakeEntry {
     product: product,
     quantity: quantity,
     expiryDate: expiryDate,
+    estimated: estimated,
+    estimatedFromHistory: estimatedFromHistory,
+    registeredAt: registeredAt,
     locationId: locationId,
     notes: notes,
     tags: tags,
