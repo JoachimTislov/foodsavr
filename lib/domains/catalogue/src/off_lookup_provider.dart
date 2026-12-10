@@ -21,14 +21,12 @@ import '../../../contracts/ids.dart';
 
 /// One fetch against Open Food Facts, injectable so unit tests never touch
 /// the network.
-typedef OffFetch = Future<off.ProductResultV3> Function(
-  off.ProductQueryConfiguration,
-);
+typedef OffFetch =
+    Future<off.ProductResultV3> Function(off.ProductQueryConfiguration);
 
 /// One search against Open Food Facts.
-typedef OffSearchFetch = Future<off.SearchResult> Function(
-  off.ProductSearchQueryConfiguration,
-);
+typedef OffSearchFetch =
+    Future<off.SearchResult> Function(off.ProductSearchQueryConfiguration);
 
 /// The global-registry owner: entries a provider returns belong to everyone.
 const _globalOwner = OwnerId('global');

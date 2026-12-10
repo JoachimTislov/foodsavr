@@ -458,8 +458,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         'product.suggestGlobal.verificationUnavailable'.tr(),
       GlobalPublicationRejected() => 'product.suggestGlobal.rejected'.tr(),
     };
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   });
 
   Future<void> _suggestOff() async {

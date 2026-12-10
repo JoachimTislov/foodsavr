@@ -88,16 +88,18 @@ void main() {
         userId: userId,
       ),
     );
-    when(() => collectionService.addProductToCollection(any(), any()))
-        .thenAnswer((_) async {});
+    when(
+      () => collectionService.addProductToCollection(any(), any()),
+    ).thenAnswer((_) async {});
 
     getIt
       ..registerSingleton<ProductService>(productService)
       ..registerSingleton<CollectionService>(collectionService)
       ..registerSingleton<IAuthService>(auth);
     final preferences = _MockPreferencesController();
-    when(() => preferences.resolveDefaultInventoryId())
-        .thenAnswer((_) async => null);
+    when(
+      () => preferences.resolveDefaultInventoryId(),
+    ).thenAnswer((_) async => null);
     when(() => preferences.expiringSoonDays).thenReturn(6);
     getIt.registerSingleton<CollectionPreferencesController>(preferences);
   });
