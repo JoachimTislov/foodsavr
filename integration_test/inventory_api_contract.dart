@@ -144,4 +144,78 @@ void runInventoryApiContractTests(
       expect(consumed.entries.single.quantity, 0);
     });
   });
+
+  group('InventoryEntryApi contract ($name)', () {
+    // Every adapter this suite runs against owns its stock, so it also
+    // implements the entry-scoped surface on the same object.
+    late InventoryEntryApi api;
+
+    setUp(() async {
+      api = (await factory()) as InventoryEntryApi;
+    });
+
+    test('setEntryExpiry confirms an estimate on its own entry only', () async {
+      final registeredAt = DateTime.utc(2026, 12, 9, 8);
+      final entry = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('add-est'),
+        expiryDate: DateTime.utc(2026, 12, 15),
+        estimated: true,
+        registeredAt: registeredAt,
+      );
+      final other = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 1,
+        operationId: const OperationId('add-other'),
+        expiryDate: DateTime.utc(2026, 12, 15),
+        estimated: true,
+        registeredAt: registeredAt,
+      );
+
+      final confirmed = await api.setEntryExpiry(
+        owner,
+        entry.id,
+        expiryDate: DateTime.utc(2026, 12, 20),
+        estimated: false,
+      );
+
+      expect(confirmed.expiryDate, DateTime.utc(2026, 12, 20));
+      expect(confirmed.estimated, false);
+      expect(confirmed.estimatedFromHistory, isNull);
+      expect(confirmed.registeredAt, registeredAt);
+
+      final untouched = await api.getEntry(owner, other.id);
+      expect(untouched!.estimated, true);
+      expect(untouched.expiryDate, DateTime.utc(2026, 12, 15));
+    });
+
+    test('moveEntry relocates only its own entry', () async {
+      final entry = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('add-1'),
+        locationId: 'fridge',
+      );
+      await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 1,
+        operationId: const OperationId('add-2'),
+        locationId: 'fridge',
+      );
+
+      final moved = await api.moveEntry(owner, entry.id, locationId: 'freezer');
+
+      expect(moved.locationId, 'freezer');
+      final listed = await api.listEntries(owner);
+      expect(listed.where((e) => e.locationId == 'fridge'), hasLength(1));
+
+      final unassigned = await api.moveEntry(owner, entry.id, locationId: null);
+      expect(unassigned.locationId, isNull);
+    });
+  });
 }

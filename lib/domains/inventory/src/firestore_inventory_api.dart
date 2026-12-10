@@ -118,6 +118,9 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     required int quantity,
     required OperationId operationId,
     DateTime? expiryDate,
+    bool estimated = false,
+    bool? estimatedFromHistory,
+    DateTime? registeredAt,
     String? locationId,
     String? notes,
     List<String> tags = const [],
@@ -145,6 +148,10 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
           'category': ?product.category,
           'unit': ?product.unit,
           'expiryDate': ?(expiryDate == null ? null : _dateIso(expiryDate)),
+          if (estimated && expiryDate != null) 'estimated': true,
+          if (estimated && estimatedFromHistory == true && expiryDate != null)
+            'estimatedFromHistory': true,
+          if (registeredAt != null) 'registeredAt': _dateIso(registeredAt),
           'locationId': ?locationId,
           'notes': ?notes,
           if (tags.isNotEmpty) 'tags': List<String>.of(tags),
@@ -193,6 +200,11 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
         product: product,
         quantity: quantity,
         expiryDate: expiryDate?.toUtc(),
+        estimated: estimated && expiryDate != null,
+        estimatedFromHistory: estimated && estimatedFromHistory == true
+            ? true
+            : null,
+        registeredAt: registeredAt?.toUtc(),
         locationId: locationId,
         notes: notes,
         tags: List<String>.of(tags),
@@ -243,6 +255,84 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
       ownerId.value,
       () => _entryRef(ownerId, entryId).delete(),
     );
+  }
+
+  @override
+  Future<InventoryEntry> setEntryExpiry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required DateTime? expiryDate,
+    required bool estimated,
+    bool? estimatedFromHistory,
+    DateTime? registeredAt,
+  }) {
+    _lifecycle?.requireActive('inventory');
+    return _serialized(ownerId.value, () async {
+      final ref = _entryRef(ownerId, entryId);
+      return _firestore.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final data = snap.data();
+        if (!snap.exists || data == null) {
+          throw StateError(
+            'No inventory entry ${entryId.value} for ${ownerId.value}',
+          );
+        }
+        final doc = Map<String, dynamic>.of(data);
+        if (expiryDate == null) {
+          doc.remove('expiryDate');
+        } else {
+          doc['expiryDate'] = _dateIso(expiryDate);
+        }
+        // An undated batch and a confirmed one carry no estimate markers.
+        if (estimated && expiryDate != null) {
+          doc['estimated'] = true;
+          if (estimatedFromHistory == true) {
+            doc['estimatedFromHistory'] = true;
+          } else {
+            doc.remove('estimatedFromHistory');
+          }
+        } else {
+          doc.remove('estimated');
+          doc.remove('estimatedFromHistory');
+        }
+        if (registeredAt != null) {
+          doc['registeredAt'] = _dateIso(registeredAt);
+        }
+        doc['updatedAt'] = _nowIso();
+        tx.set(ref, doc);
+        return _entryOfDoc(ownerId, entryId.value, doc);
+      });
+    });
+  }
+
+  @override
+  Future<InventoryEntry> moveEntry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required String? locationId,
+  }) {
+    _lifecycle?.requireActive('inventory');
+    return _serialized(ownerId.value, () async {
+      final ref = _entryRef(ownerId, entryId);
+      return _firestore.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final data = snap.data();
+        if (!snap.exists || data == null) {
+          throw StateError(
+            'No inventory entry ${entryId.value} for ${ownerId.value}',
+          );
+        }
+        final doc = Map<String, dynamic>.of(data);
+        if (locationId == null) {
+          doc.remove('locationId');
+        } else {
+          doc['locationId'] = locationId;
+        }
+        doc['updatedAt'] = _nowIso();
+        tx.set(ref, doc);
+        return _entryOfDoc(ownerId, entryId.value, doc);
+      });
+    });
   }
 
   /// Consumes or discards up to [quantity] units of the one entry [entryId].
@@ -697,14 +787,23 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
   InventoryEntry _entryOf(
     OwnerId ownerId,
     DocumentSnapshot<Map<String, dynamic>> snap,
+  ) => _entryOfDoc(ownerId, snap.id, snap.data()!);
+
+  /// The entry one stored document holds, defensively parsed.
+  InventoryEntry _entryOfDoc(
+    OwnerId ownerId,
+    String entryId,
+    Map<String, dynamic> data,
   ) {
-    final data = snap.data()!;
     return InventoryEntry(
-      id: InventoryEntryId(snap.id),
+      id: InventoryEntryId(entryId),
       ownerId: ownerId,
-      product: _productOf(snap.id, data),
+      product: _productOf(entryId, data),
       quantity: (data['quantity'] as num?)?.toInt() ?? 0,
       expiryDate: _parseDate(data['expiryDate']),
+      estimated: data['estimated'] == true,
+      estimatedFromHistory: data['estimatedFromHistory'] == true ? true : null,
+      registeredAt: _parseDate(data['registeredAt']),
       locationId: data['locationId'] as String?,
       notes: data['notes'] as String?,
       tags: [

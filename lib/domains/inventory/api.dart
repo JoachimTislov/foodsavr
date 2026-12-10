@@ -35,6 +35,9 @@ final class InventoryEntry {
     required this.product,
     required this.quantity,
     this.expiryDate,
+    this.estimated = false,
+    this.estimatedFromHistory,
+    this.registeredAt,
     this.locationId,
     this.notes,
     this.tags = const [],
@@ -56,6 +59,19 @@ final class InventoryEntry {
   /// When this batch expires, when it is dated.
   final DateTime? expiryDate;
 
+  /// True when [expiryDate] was estimated rather than read from the pack.
+  /// A document written before the field exists reads as false.
+  final bool estimated;
+
+  /// Set when [estimated] came from the owner's earlier confirmed shelf
+  /// life rather than a typical value. Null when [estimated] is false.
+  final bool? estimatedFromHistory;
+
+  /// When this batch was registered: the scan or entry time a confirmed
+  /// expiry samples the owner's observed shelf life from. Older documents
+  /// omit it.
+  final DateTime? registeredAt;
+
   /// Where the entry is kept, for example a storage location id.
   final String? locationId;
   final String? notes;
@@ -75,6 +91,9 @@ final class InventoryEntry {
       other.product == product &&
       other.quantity == quantity &&
       other.expiryDate == expiryDate &&
+      other.estimated == estimated &&
+      other.estimatedFromHistory == estimatedFromHistory &&
+      other.registeredAt?.toUtc() == registeredAt?.toUtc() &&
       other.locationId == locationId &&
       other.notes == notes &&
       other.legacyProductId == legacyProductId &&
@@ -88,6 +107,9 @@ final class InventoryEntry {
     product,
     quantity,
     expiryDate,
+    estimated,
+    estimatedFromHistory,
+    registeredAt?.toUtc(),
     locationId,
     notes,
     legacyProductId,
@@ -149,13 +171,19 @@ abstract class InventoryEntryApi {
   /// The [operationId] makes the add idempotent: calling again with the same
   /// id reports the entry the first call created and writes nothing. An
   /// entry of the same product may already exist; the new entry coexists
-  /// with it (#712 AC 1).
+  /// with it (#712 AC 1). [estimated] marks [expiryDate] as an estimate,
+  /// [estimatedFromHistory] records that the estimate came from the owner's
+  /// earlier confirmed shelf life, and [registeredAt] keeps when the batch
+  /// was registered.
   Future<InventoryEntry> addEntry(
     OwnerId ownerId, {
     required ProductSnapshot product,
     required int quantity,
     required OperationId operationId,
     DateTime? expiryDate,
+    bool estimated = false,
+    bool? estimatedFromHistory,
+    DateTime? registeredAt,
     String? locationId,
     String? notes,
     List<String> tags = const [],
@@ -182,4 +210,31 @@ abstract class InventoryEntryApi {
 
   /// Deletes the entry [entryId] outright; its units stop counting.
   Future<void> deleteEntry(OwnerId ownerId, InventoryEntryId entryId);
+
+  /// Sets the one entry's expiry state: its date, whether the date is an
+  /// estimate, and — optionally — when the batch was registered.
+  ///
+  /// Confirming an estimate passes the confirmed [expiryDate] with
+  /// [estimated] false and [estimatedFromHistory] null, keeping the stored
+  /// [registeredAt]; a date the pack prints replaces an estimate the same
+  /// way. Passing `null` as [expiryDate] clears the date and makes the batch
+  /// undated. A [registeredAt] that is absent keeps the stored one. Only
+  /// this entry changes: every other entry of the same product keeps its
+  /// own expiry state (#712 AC 1).
+  Future<InventoryEntry> setEntryExpiry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required DateTime? expiryDate,
+    required bool estimated,
+    bool? estimatedFromHistory,
+    DateTime? registeredAt,
+  });
+
+  /// Moves the entry to [locationId], or out of every location when null.
+  /// Only this entry changes.
+  Future<InventoryEntry> moveEntry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required String? locationId,
+  });
 }

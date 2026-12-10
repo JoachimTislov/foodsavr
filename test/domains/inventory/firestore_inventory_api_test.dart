@@ -438,6 +438,164 @@ void main() {
       expect(listed.single.quantity, 3);
     });
 
+    test('addEntry keeps the estimate state of a dated batch', () async {
+      final api = buildApi();
+      final registeredAt = DateTime.utc(2026, 12, 9, 8);
+      final entry = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 1,
+        operationId: const OperationId('add-est'),
+        expiryDate: expirySoon,
+        estimated: true,
+        estimatedFromHistory: true,
+        registeredAt: registeredAt,
+      );
+      expect(entry.estimated, true);
+      expect(entry.estimatedFromHistory, true);
+      expect(entry.registeredAt, registeredAt);
+
+      final read = await api.getEntry(owner, entry.id);
+      expect(read!.estimated, true);
+      expect(read.estimatedFromHistory, true);
+      expect(read.registeredAt, registeredAt);
+
+      // A confirmed or undated batch carries no estimate markers.
+      final confirmed = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 1,
+        operationId: const OperationId('add-ok'),
+        expiryDate: expiryLate,
+      );
+      expect(confirmed.estimated, false);
+      expect(confirmed.estimatedFromHistory, isNull);
+    });
+
+    test('setEntryExpiry confirms an estimate on its own entry only', () async {
+      final api = buildApi();
+      final registeredAt = DateTime.utc(2026, 12, 9, 8);
+      final entry = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('add-1'),
+        expiryDate: expirySoon,
+        estimated: true,
+        registeredAt: registeredAt,
+      );
+      final other = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 1,
+        operationId: const OperationId('add-2'),
+        expiryDate: expirySoon,
+        estimated: true,
+        registeredAt: registeredAt,
+      );
+
+      final confirmed = await api.setEntryExpiry(
+        owner,
+        entry.id,
+        expiryDate: expiryLate,
+        estimated: false,
+      );
+
+      expect(confirmed.expiryDate, expiryLate);
+      expect(confirmed.estimated, false);
+      expect(confirmed.estimatedFromHistory, isNull);
+      // The stored registration time survives a confirmation.
+      expect(confirmed.registeredAt, registeredAt);
+
+      // Only the one entry changed (#712 AC 1).
+      final untouched = await api.getEntry(owner, other.id);
+      expect(untouched!.estimated, true);
+      expect(untouched.expiryDate, expirySoon);
+
+      // A stored document read back keeps the confirmed state.
+      final read = await api.getEntry(owner, entry.id);
+      expect(read!.estimated, false);
+      expect(read.expiryDate, expiryLate);
+      expect(read.registeredAt, registeredAt);
+    });
+
+    test('setEntryExpiry clears the date into an undated batch', () async {
+      final api = buildApi();
+      final entry = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('add-1'),
+        expiryDate: expirySoon,
+        estimated: true,
+        estimatedFromHistory: true,
+      );
+
+      final undated = await api.setEntryExpiry(
+        owner,
+        entry.id,
+        expiryDate: null,
+        estimated: false,
+      );
+
+      expect(undated.expiryDate, isNull);
+      expect(undated.estimated, false);
+      expect(undated.estimatedFromHistory, isNull);
+      final read = await api.getEntry(owner, entry.id);
+      expect(read!.expiryDate, isNull);
+    });
+
+    test('setEntryExpiry on a missing entry throws', () async {
+      await expectLater(
+        buildApi().setEntryExpiry(
+          owner,
+          const InventoryEntryId('nope'),
+          expiryDate: expirySoon,
+          estimated: false,
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('moveEntry relocates only its own entry', () async {
+      final api = buildApi();
+      final entry = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('add-1'),
+        locationId: 'fridge',
+      );
+      final other = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 1,
+        operationId: const OperationId('add-2'),
+        locationId: 'fridge',
+      );
+
+      final moved = await api.moveEntry(owner, entry.id, locationId: 'freezer');
+      expect(moved.locationId, 'freezer');
+      expect((await api.getEntry(owner, other.id))!.locationId, 'fridge');
+
+      // A null location takes the entry out of every location.
+      final unassigned = await api.moveEntry(owner, entry.id, locationId: null);
+      expect(unassigned.locationId, isNull);
+      final read = await api.getEntry(owner, entry.id);
+      expect(read!.locationId, isNull);
+    });
+
+    test('moveEntry on a missing entry throws', () async {
+      await expectLater(
+        buildApi().moveEntry(
+          owner,
+          const InventoryEntryId('nope'),
+          locationId: 'fridge',
+        ),
+        throwsStateError,
+      );
+    });
+
     test(
       'entries survive the underlying product disappearing (#712 AC 2)',
       () async {
