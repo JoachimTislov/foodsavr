@@ -14,9 +14,30 @@ void main() {
   });
 
   test('a registry that breaks the schema is reported', () {
-    final broken = registry.replaceFirst('status: spec-ahead', 'status: x');
+    final broken = registry.replaceFirst('status: built', 'status: x');
+    expect(broken, isNot(registry));
 
     expect(domainsRegistryErrors(broken, schema, labels), isNotEmpty);
+  });
+
+  test('every declared domain and layer directory exists on disk', () {
+    expect(registry, isNot(contains('status: spec-ahead')));
+    for (final path in const [
+      'lib/domains/intake',
+      'lib/domains/catalogue',
+      'lib/domains/inventory',
+      'lib/domains/shopping_lists',
+      'lib/domains/history',
+      'lib/domains/suggestions',
+      'lib/domains/insights',
+      'lib/contracts',
+      'lib/platform',
+      'lib/ui',
+      'lib/app',
+      'packages/core',
+    ]) {
+      expect(Directory(path).existsSync(), isTrue, reason: '$path must exist');
+    }
   });
 
   test('a collection path outside an owner is reported', () {
@@ -30,8 +51,8 @@ void main() {
 
   test('a cyclic domain dependency graph is reported', () {
     final cyclic = registry.replaceFirst(
-      'dependencies: []\n    status: spec-ahead\n  - id: inventory',
-      'dependencies: [inventory]\n    status: spec-ahead\n  - id: inventory',
+      'dependencies: []\n    status: built\n  - id: inventory',
+      'dependencies: [inventory]\n    status: built\n  - id: inventory',
     );
     expect(cyclic, isNot(registry));
 

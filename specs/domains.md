@@ -37,7 +37,7 @@ The layers below serve every domain. They carry no `domain/*` label.
 
 The pure-Dart package `packages/core/` sits beside the layers. It holds the intake, matching, and shelf-life algorithms (`LineItem`, `Normalizer`, `Matcher`, `ShelfLife`, `ConfidenceGate`), has no Flutter or Firebase imports, and never imports the app or a domain.
 
-Today `lib/platform/`, `lib/ui/`, and `lib/app/` do not exist yet. The code moves there slice by slice under Epic #766, and the four layers and the `lib/domains/` folders are created when their first real slice lands. Until then, do not create an empty folder for a layer or a domain.
+All seven business domains under `lib/domains/` and all four non-domain layers (`lib/contracts/`, `lib/platform/`, `lib/ui/`, and `lib/app/`) are built under Epic #766, and `scripts/ci/check_domain_imports.dart` enforces every boundary with zero legacy baseline entries.
 
 A domain folder contains an `api.dart` and a `src/` folder. Add `routes.dart` only when the domain owns screens, and `testing.dart` only when another domain needs a shared fake. A domain has no per-domain `DOMAIN.md` file; this spec and the ADR are the documentation.
 
