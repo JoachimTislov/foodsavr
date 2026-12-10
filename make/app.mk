@@ -1,4 +1,4 @@
-.PHONY: run-dev run-prod build-apk-debug build-apk-release install-dev install-prod dev-chrome-prod dev-chrome build-web serve-web watch build bump-version
+.PHONY: run-dev run-prod build-apk-debug build-apk-release install-dev install-prod dev-chrome-prod dev-chrome build-web serve-web watch build bump-version deps
 DOTENV_FLAGS := $(shell [ -f .env ] && echo "--dart-define-from-file=.env") $(shell python3 scripts/firebase_options.py flags)
 FLUTTER_INSTALL := flutter install
 FLUTTER_RUN_CMD := flutter run --no-pub $(DOTENV_FLAGS)
@@ -29,6 +29,7 @@ dev-chrome-prod: deps
 	@$(FLUTTER_RUN_CMD) -d chrome --flavor production
 
 dev-chrome: deps start-firebase-emulators ## Run the app in Chrome with emulators
+	@echo "First launch on an empty emulator can stay on the loading screen. Reload the tab once; see doc/local-web.md."
 	@$(FLUTTER_RUN_CMD) -d chrome
 
 BASE_HREF ?= /
@@ -42,12 +43,69 @@ serve-web: build-web ## Serve the web app
 	@echo "Serving build/web at http://localhost:8080 ..."
 	@cd build/web && python3 -m http.server 8080
 
-deps:
+# CI pin is the first flutter-version in _reusable-dart-checks.yml (same source as local-ci).
+define DEPS_FLUTTER_CHECK
+import json, re, shutil, subprocess, sys
+from pathlib import Path
+pin = Path('.github/workflows/_reusable-dart-checks.yml')
+text = pin.read_text(encoding='utf-8')
+match = re.search(r'flutter-version:\s*([\d.]+)', text)
+pinned = match.group(1) if match else ''
+if not pinned:
+    sys.exit('make deps: could not read the CI Flutter pin from .github/workflows/_reusable-dart-checks.yml')
+flutter = shutil.which('flutter')
+if not flutter:
+    sys.exit('make deps: flutter is not on PATH. CI pins Flutter %s (%s). Install that SDK and put its bin directory first on PATH.' % (pinned, pin))
+actual = ''
+try:
+    out = subprocess.run([flutter, '--version', '--machine'], capture_output=True, text=True, timeout=180)
+    raw = out.stdout or ''
+    start = raw.find('{')
+    actual = json.loads(raw[start:]).get('frameworkVersion', '') if start >= 0 else ''
+except (OSError, json.JSONDecodeError, subprocess.TimeoutExpired):
+    actual = ''
+if actual != pinned:
+    sys.exit('make deps: Flutter %s (%s) does not match the CI pin %s (%s).\nInstall that SDK and put it first on PATH. python3 scripts/ci/local_ci.py --flutter-bin prints a matching binary when one is installed.' % (actual or 'unknown', flutter, pinned, pin))
+endef
+export DEPS_FLUTTER_CHECK
+
+define DEPS_MISSING_CODE
+import re
+from pathlib import Path
+pat = re.compile('part\\s+[' + chr(39) + chr(34) + ']([^' + chr(39) + chr(34) + ']+\\.(?:g|freezed)\\.dart)[' + chr(39) + chr(34) + ']')
+missing = []
+for root in (Path('lib'), Path('packages')):
+    if not root.is_dir():
+        continue
+    for path in root.rglob('*.dart'):
+        if '.dart_tool' in path.parts or path.name.endswith(('.g.dart', '.freezed.dart')):
+            continue
+        text = path.read_text(encoding='utf-8', errors='replace')
+        for name in pat.findall(text):
+            target = path.parent / name
+            if not target.exists():
+                missing.append(str(target))
+if missing:
+    print('\n'.join(missing))
+endef
+export DEPS_MISSING_CODE
+
+deps: ## Check the CI Flutter pin, fetch packages, and generate missing code
+	@printenv DEPS_FLUTTER_CHECK | python3
+	@$(MAKE) -s .deps-stamp
+	@set -e; \
+	missing=$$(printenv DEPS_MISSING_CODE | python3); \
+	if [ -n "$$missing" ]; then \
+		echo "Generated files are missing; running build_runner..."; \
+		printf '%s\n' "$$missing"; \
+		dart=$$(dirname "$$(command -v flutter)")/dart; \
+		"$$dart" run build_runner build --delete-conflicting-outputs; \
+	fi
 
 .deps-stamp: pubspec.yaml pubspec.lock
 	@echo "Getting dependencies..."
 	@flutter pub get > /dev/null
-	@touch
+	@touch $@
 
 watch:
 	@dart run build_runner watch -d

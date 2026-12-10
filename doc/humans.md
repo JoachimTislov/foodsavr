@@ -6,6 +6,10 @@ Start your MCP client from the repository root and approve its project configura
 
 CI runners skip Repowise installation and indexing. Existing CI checks and unattended workflows can run without its index. If a CI workflow starts using Repowise, add it to that workflow's setup explicitly.
 
+## Local web
+
+`make dev-chrome` runs the web app in Chrome against the local emulators. Prerequisites are the CI-pinned Flutter SDK, the Firebase CLI, and Chrome. The empty-emulator first run and occupied ports are in [local-web.md](local-web.md).
+
 ## Approvals and intent
 
 - [ADR 0003](../specs/decisions/0003-autonomous-execution-boundary.md): agents stop and ask before deployments, publishing, production configuration, migrations, secrets, rulesets, protected-branch writes, paid jobs, and customer-visible notifications.

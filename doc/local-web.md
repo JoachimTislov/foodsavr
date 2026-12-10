@@ -1,0 +1,50 @@
+# Local web
+
+Run the app in Chrome against the local Firebase emulators with one command.
+
+## Prerequisites
+
+- Flutter **3.47.6**, the version CI pins in [`.github/workflows/_reusable-dart-checks.yml`](../.github/workflows/_reusable-dart-checks.yml). `make deps` checks `flutter` on `PATH` and stops when it does not match. `python3 scripts/ci/local_ci.py --flutter-bin` prints a matching binary when local-ci has installed one.
+- The [Firebase CLI](https://firebase.google.com/docs/cli) (`firebase` on `PATH`). CI uses `firebase-tools@15`.
+- Google Chrome.
+- Node.js, which the Firebase CLI uses, and `lsof`, which the port check uses.
+
+No manual `flutter pub get`, `dart run build_runner`, or `scripts/link_local_files.sh`.
+
+## One command
+
+From a checkout or a fresh worktree:
+
+```bash
+make dev-chrome
+```
+
+What it does:
+
+1. `make deps` checks the Flutter pin, runs `flutter pub get`, and runs `dart run build_runner build` when a `part` file (`*.g.dart` or `*.freezed.dart`) is missing.
+2. `make start-firebase-emulators` links `firebase.json` from the main worktree when that file exists. Otherwise it writes the same emulator config CI uses: Auth **9099**, Firestore **8080**, UI **4000**, rules from `firestore.rules`.
+3. Starts the emulators when those ports are free, then runs `flutter run -d chrome`.
+
+The app always uses Auth on 9099 and Firestore on 8080 (`lib/service_locator.dart`, `lib/main.dart`). `make dev-chrome` does not move the emulators to another port. Only the host is overridable (`--dart-define=EMULATOR_HOST=...`). Web defaults to `localhost`.
+
+## Occupied ports
+
+If 8080, 9099, or the emulator UI port 4000 is already taken, startup names the port and stops. When this user can see the listener, it also names the process and pid. A listener in another network namespace (for example `docker-proxy` on 8080 while 9099 is free) is still reported, without a process name. Free the port, or stop a previous suite with `make kill-firebase-emulators`, and run `make dev-chrome` again.
+
+When both 8080 and 9099 are already the Firebase emulators (Java or Node), startup leaves them running.
+
+## Harness library path
+
+Some agent shells set `LD_LIBRARY_PATH` to a toolchain that makes the Firebase CLI's Node fail with a `GLIBCXX` error. `make start-firebase-emulators` clears `LD_LIBRARY_PATH` for the `firebase` process only. To start the CLI yourself:
+
+```bash
+env -u LD_LIBRARY_PATH firebase emulators:start --project demo-project
+```
+
+## First run on an empty emulator
+
+The first launch can stay on the loading screen. That is not a hang.
+
+Development auto-login signs in `bob@example.com` / `password123`. On an empty Auth emulator that user does not exist yet (`user-not-found`). Seeding then creates the user and stops when `firestore.rules` denies the `roles/admins` write (the comment in `lib/service_locator.dart`). Inventory seeding and the sign-in of that new user run only after that write, so they do not run. Nothing is signed in, and the shell stays on the splash.
+
+Reload the Chrome tab. The test user now exists, auto-login succeeds, and seeding is skipped. Inventory from that first attempt is not filled, because seeding stopped before it. Sign in by hand with `bob@example.com` / `password123` if a reload is not enough.
