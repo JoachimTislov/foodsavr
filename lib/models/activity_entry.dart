@@ -107,6 +107,7 @@ final class CommandEntry extends ActivityEntry {
         payload['expirationDate'] as String? ?? '',
       )?.toLocal(),
       estimated: payload['estimated'] == true,
+      unmatched: payload['unmatched'] == true,
       registeredAt: DateTime.tryParse(
         payload['registeredAt'] as String? ?? '',
       )?.toLocal(),

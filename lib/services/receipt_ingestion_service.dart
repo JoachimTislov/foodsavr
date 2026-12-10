@@ -382,6 +382,7 @@ class ReceiptIngestionService {
       expiry.expirationDate,
       quantity: expiry.quantity,
       estimated: true,
+      unmatched: true,
       registeredAt: expiry.registeredAt,
     );
   }

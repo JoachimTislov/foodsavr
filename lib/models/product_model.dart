@@ -19,8 +19,9 @@ enum ProductStatus { fresh, expiringSoon, expired }
 
 /// Entry for a specific quantity expiring on a specific date.
 ///
-/// [estimated] and [registeredAt] stay optional so a document written before
-/// they existed still reads: confirmed, and with no registration time.
+/// [estimated], [unmatched] and [registeredAt] stay optional so a document
+/// written before they existed still reads: confirmed, already matched, and
+/// with no registration time.
 @freezed
 abstract class ExpiryEntry with _$ExpiryEntry {
   const ExpiryEntry._();
@@ -31,6 +32,10 @@ abstract class ExpiryEntry with _$ExpiryEntry {
     /// True when [expirationDate] was estimated. Older documents omit it.
     @Default(false) bool estimated,
     @JsonKey(includeIfNull: false) bool? estimatedFromHistory,
+
+    /// True while these units still wait for a barcode match. Distinct from
+    /// [estimated]: confirming a date does not close the receipt line.
+    @Default(false) bool unmatched,
 
     /// When this unit was registered. Older documents omit it.
     DateTime? registeredAt,
@@ -48,6 +53,7 @@ abstract class ExpiryEntry with _$ExpiryEntry {
           'estimated': {'booleanValue': estimated},
           if (estimatedFromHistory == true)
             'estimatedFromHistory': {'booleanValue': true},
+          if (unmatched) 'unmatched': {'booleanValue': true},
           if (registeredAt case final registered?)
             'registeredAt': {'stringValue': registered.toIso8601String()},
         },
@@ -271,6 +277,7 @@ abstract class Product with _$Product {
         quantity: taken,
         estimated: expiries[index].estimated,
         registeredAt: expiries[index].registeredAt,
+        unmatched: expiries[index].unmatched,
       ));
     }
     final undated = math.min(remaining, nonExpiringQuantity);
@@ -280,6 +287,7 @@ abstract class Product with _$Product {
         quantity: undated,
         estimated: false,
         registeredAt: null,
+        unmatched: false,
       ));
     }
     return (
@@ -305,24 +313,39 @@ abstract class Product with _$Product {
             quantity: take.quantity,
             estimated: take.estimated,
             registeredAt: take.registeredAt,
+            unmatched: take.unmatched,
           );
   }
 
   /// A copy with [quantity] more expiring on [date]. It joins the entry of the
-  /// same calendar day, if there is one, and is appended otherwise.
+  /// same calendar day, estimated status, unmatched status and registration
+  /// time, if there is one, and is appended otherwise.
   ///
-  /// Merging a confirmed entry and an estimated one keeps the day confirmed.
-  /// [estimated] remains set only when both sides are estimates.
+  /// Estimated and confirmed units on the same day stay separate, as do
+  /// unmatched receipt units and already matched ones, and batches with
+  /// different [registeredAt].
   Product withExpiry(
     DateTime date, {
     int quantity = 1,
     bool estimated = false,
     bool fromHistory = false,
+    bool unmatched = false,
     DateTime? registeredAt,
   }) {
     bool sameDay(DateTime a) =>
         a.year == date.year && a.month == date.month && a.day == date.day;
-    final index = expiries.indexWhere((e) => sameDay(e.expirationDate));
+    bool sameRegistration(DateTime? existing, DateTime? incoming) {
+      if (existing == null || incoming == null) return true;
+      return existing.isAtSameMomentAs(incoming);
+    }
+
+    final index = expiries.indexWhere(
+      (e) =>
+          sameDay(e.expirationDate) &&
+          e.estimated == estimated &&
+          e.unmatched == unmatched &&
+          sameRegistration(e.registeredAt, registeredAt),
+    );
     if (index < 0) {
       return copyWith(
         expiries: [
@@ -332,29 +355,19 @@ abstract class Product with _$Product {
             expirationDate: date,
             estimated: estimated,
             estimatedFromHistory: estimated && fromHistory ? true : null,
+            unmatched: unmatched,
             registeredAt: registeredAt,
           ),
         ],
       );
     }
     final existing = expiries[index];
-    // The confirmed side keeps its registration time. Two estimates, or two
-    // confirmed dates, keep the one already stored.
-    final mergedRegisteredAt = !existing.estimated && estimated
-        ? existing.registeredAt
-        : existing.estimated && !estimated
-        ? registeredAt
-        : existing.registeredAt ?? registeredAt;
     return copyWith(
       expiries: [
         for (final (i, entry) in expiries.indexed)
           if (i == index)
             entry.copyWith(
               quantity: entry.quantity + quantity,
-              expirationDate: existing.estimated && !estimated
-                  ? date
-                  : entry.expirationDate,
-              estimated: existing.estimated && estimated,
               estimatedFromHistory:
                   existing.estimated &&
                       estimated &&
@@ -362,7 +375,7 @@ abstract class Product with _$Product {
                       existing.estimatedFromHistory == true
                   ? true
                   : null,
-              registeredAt: mergedRegisteredAt,
+              registeredAt: existing.registeredAt ?? registeredAt,
             )
           else
             entry,

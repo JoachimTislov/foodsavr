@@ -102,6 +102,7 @@ class ProductRepository implements IProductRepository {
             'quantity': command.quantity,
             'expirationDate': command.expirationDate?.toUtc().toIso8601String(),
             if (command.estimated) 'estimated': true,
+            if (command.unmatched) 'unmatched': true,
             'registeredAt': ?command.registeredAt?.toUtc().toIso8601String(),
             'productName': command.productName,
             'barcode': command.barcode,
