@@ -49,6 +49,8 @@ CI runs `repository-health.json` without `--execute`, which normally reports `pl
 
 Run `make agent-status` for service health, one recovery action per degraded component, quotas, and recent activity. Use `scripts/agents/agentctl status -o json` for automation or `--offline` to skip remote probes.
 
+Each remediation declares an action class: `revertable`, `billing`, `secret`, `deploy`, `one-way`, or `protected-write`. `revertable` maps to `[agent]`; every other class maps to `[owner]` ([ADR 0003](decisions/0003-autonomous-execution-boundary.md)). The mapping is a single table in `scripts/agents/system_status.py` (`ACTION_CLASS_OWNER`), not per-component `owner=` arguments. A component whose steps mix agent and owner work lists the next agent step as `[agent]`. Once only owner steps remain, it lists one short owner command (for example `make session-archive` when `observability/transcript-archive` is only missing the billing link). Orphaned-workflow cleanup is `scripts/agents/agentctl workflow disable-orphaned --apply`.
+
 ### 2.3 Local Verification & Pre-Push Gate
 
 - Install the pre-push hook once per clone with `make hooks`. It runs only fast, change-scoped static checks ([ci-workflows.md](ci-workflows.md)); the suites run in PR CI. Run affected tests with `python3 scripts/ci/relevant_tests.py --run`, or the full changed-area mirror with `make ci-local`.
