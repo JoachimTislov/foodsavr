@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/pending_items_controller.dart';
+import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -63,6 +64,7 @@ const _owned = [
 void main() {
   late _Products products;
   late _Receipts receipts;
+  late SessionReceiptLineTracker receiptLines;
   late PendingItemsController controller;
   late List<Product> written;
   late Set<String> failing;
@@ -75,6 +77,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
     products = _Products();
     receipts = _Receipts();
+    receiptLines = SessionReceiptLineTracker();
     written = [];
     failing = {};
     final collections = _Collections();
@@ -84,7 +87,7 @@ void main() {
     ).thenAnswer((_) async => List.of(_owned));
     when(() => products.addProduct(any())).thenAnswer((invocation) async {
       final product = invocation.positionalArguments.first as Product;
-      if (failing.contains(product.receiptLineName)) {
+      if (failing.contains(product.name)) {
         throw StateError('write failed');
       }
       final saved = product.copyWith(id: 'p${written.length}');
@@ -105,6 +108,7 @@ void main() {
         preferences,
         receipts,
         logger,
+        receiptLines: receiptLines,
       ),
       products,
       receipts,
@@ -122,7 +126,7 @@ void main() {
   });
 
   List<String?> writtenLines() =>
-      written.map((p) => p.receiptLineName).toList();
+      written.map((p) => receiptLines.entryFor(p.id)?.lineName).toList();
 
   test('an ingest adds accepted lines and queues the uncertain ones', () async {
     final (:result, :review) = await controller.ingestReceipt(receipt, 'user');
@@ -158,7 +162,9 @@ void main() {
 
     expect(outcome.done, isTrue);
     expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL']);
-    expect(saved.map((p) => p.receiptLineName), ['GROVBRØD HEL']);
+    expect(saved.map((p) => receiptLines.entryFor(p.id)?.lineName), [
+      'GROVBRØD HEL',
+    ]);
     expect(controller.reviewsFor('user'), isEmpty);
 
     // The receipt is complete: scanning it again adds nothing.

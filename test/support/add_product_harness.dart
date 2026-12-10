@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/domains/intake/api.dart';
+import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/service_locator.dart';
@@ -36,6 +38,10 @@ class AddProductHarness {
   final openFoodFacts = FakeOpenFoodFacts();
   final camera = FakeCameraAccess();
   final preference = CameraPreferenceService();
+
+  /// The session's open receipt lines (S4): shared by the product service
+  /// and the controllers the flows construct, so a scan can match a line.
+  final receiptLines = SessionReceiptLineTracker();
 
   /// Calls the camera plugin received.
   final List<String> cameraCalls = [];
@@ -82,6 +88,7 @@ class AddProductHarness {
         CameraPermissionService.withPlatform(preference, camera),
       )
       ..registerSingleton<ExpiryScannerService>(scanner)
+      ..registerSingleton<IntakeReceiptLineTracker>(receiptLines)
       ..registerSingleton<ProductService>(
         ProductService(
           repository,
@@ -89,6 +96,7 @@ class AddProductHarness {
           ShelfLifeService(),
           Logger(level: Level.off),
           offClient: openFoodFacts.client,
+          receiptLines: receiptLines,
         ),
       );
     registerAppFlows();

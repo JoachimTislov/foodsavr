@@ -3,6 +3,7 @@ import 'package:foodsavr/features/third_party_integration/interfaces/source_adap
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
@@ -18,6 +19,7 @@ class ImportService implements IImportService {
   final StoreCredentials? _credentials;
   final SourceAdapterRegistry _sources;
   final IngestionPipeline _pipeline;
+  final IntakeReceiptLineTracker? _receiptLines;
 
   /// Only [sources], [storage], [credentials] and [pipeline] are read beyond
   /// auth and logging; [client] stays for existing callers. Without a registry
@@ -30,9 +32,11 @@ class ImportService implements IImportService {
     StoreCredentials? credentials,
     SourceAdapterRegistry? sources,
     IngestionPipeline? pipeline,
+    IntakeReceiptLineTracker? receiptLines,
   }) : _credentials = credentials,
        _sources = sources ?? SourceAdapterRegistry(const []),
-       _pipeline = pipeline ?? IngestionPipeline();
+       _pipeline = pipeline ?? IngestionPipeline(),
+       _receiptLines = receiptLines;
 
   /// Lines being written, per shared `seenTransactions` set, so overlapping
   /// imports that share the set write each line once.
@@ -264,8 +268,23 @@ class ImportService implements IImportService {
               continue;
             }
             try {
-              products.add(await saveProduct(product));
+              final savedProduct = await saveProduct(product);
+              products.add(savedProduct);
               seenTransactions?.add(lineKey);
+              // A saved loyalty line is an open receipt line of this session
+              // (S4): the tracker holds it for a later scan to match, never
+              // the stored product.
+              final lineName =
+                  evaluated.input.metadata.rawLineName ??
+                  evaluated.input.rawName.trim();
+              if (lineName.isNotEmpty) {
+                _receiptLines?.track(
+                  productId: savedProduct.id,
+                  lineName: lineName,
+                  units: evaluated.inventoryQuantity,
+                  chain: evaluated.input.metadata.storeChain,
+                );
+              }
             } catch (e) {
               failedItems++;
               txFailed++;

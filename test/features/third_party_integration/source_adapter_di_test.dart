@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_import_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
@@ -115,6 +116,30 @@ void main() {
       ],
       ['coop', 'fake-market', 'rema', 'trumf'],
     );
+  });
+
+  test('the intake registry bridges every registered adapter, without '
+      'Firebase', () {
+    // Every registered SourceAdapter (Rema, Coop, Trumf, and the one
+    // registered only in this test) is exposed through the intake domain's
+    // ExternalSourceRegistry, alphabetically, with no hardcoded provider
+    // list anywhere.
+    final sources = getIt<ExternalSourceRegistry>();
+
+    expect(sources.sources.map((source) => source.id), [
+      'coop',
+      'fake-market',
+      'rema',
+      'trumf',
+    ]);
+    expect(sources.byId('rema')?.displayName, 'Rema');
+    // Coop and Trumf are registered sources without purchase history yet.
+    expect(sources.withPurchaseHistory.map((source) => source.id), [
+      'fake-market',
+      'rema',
+    ]);
+    // No Firebase app was initialized anywhere: the registry and its
+    // adapters resolve from the real container alone.
   });
 
   test('the connection list shows it', () async {

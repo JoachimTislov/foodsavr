@@ -37,6 +37,8 @@ import 'package:foodsavr/utils/collection_create_flow.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
+import 'package:foodsavr/domains/intake/api.dart';
+import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 
 import '../../support/app_flows.dart';
 
@@ -82,6 +84,9 @@ void main() {
           InMemoryPreferencesRepository(),
           Logger(level: Level.off),
         ),
+      )
+      ..registerSingleton<IntakeReceiptLineTracker>(
+        SessionReceiptLineTracker(),
       );
     registerAppFlows();
   });

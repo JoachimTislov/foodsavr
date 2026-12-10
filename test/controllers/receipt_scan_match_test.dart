@@ -7,6 +7,16 @@ import 'package:foodsavr/service_locator.dart';
 
 import '../support/add_product_harness.dart';
 
+/// The controller of [harness], sharing its session receipt-line tracker.
+BatchExpiryController controllerOf(AddProductHarness harness) =>
+    BatchExpiryController(
+      products: getIt(),
+      collections: getIt(),
+      preferences: getIt(),
+      auth: getIt(),
+      receiptLines: harness.receiptLines,
+    );
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -21,25 +31,29 @@ void main() {
         description: '',
         userId: 'user',
         barcode: '036000291452',
-        receiptChain: 'Store B',
-        receiptLineName: 'Milk',
         nonExpiringQuantity: 1,
       );
       harness.repository.products.addAll([
-        line.copyWith(
-          id: 'closed',
-          receiptChain: 'Store A',
-          receiptMatched: true,
-        ),
+        // Matched in an earlier session of this store's receipt flow: it
+        // carries no open line anymore.
+        line.copyWith(id: 'closed', barcode: '0036000291452'),
         line.copyWith(id: 'suggestion', barcode: null),
         line,
       ]);
-      final controller = BatchExpiryController(
-        products: getIt(),
-        collections: getIt(),
-        preferences: getIt(),
-        auth: getIt(),
-      );
+      harness.receiptLines
+        ..track(
+          productId: 'suggestion',
+          lineName: 'Milk',
+          units: 1,
+          chain: 'Store B',
+        )
+        ..track(
+          productId: 'line',
+          lineName: 'Milk',
+          units: 1,
+          chain: 'Store B',
+        );
+      final controller = controllerOf(harness);
       addTearDown(controller.dispose);
       await controller.load();
 
@@ -71,18 +85,19 @@ void main() {
             name: name,
             description: '',
             userId: 'user',
-            receiptChain: 'Store A',
-            receiptLineName: name,
             nonExpiringQuantity: 1,
           ),
       ];
+      for (final line in lines) {
+        harness.receiptLines.track(
+          productId: line.id,
+          lineName: line.name,
+          units: 1,
+          chain: 'Store A',
+        );
+      }
       harness.repository.products.addAll([product, ...lines]);
-      final controller = BatchExpiryController(
-        products: getIt(),
-        collections: getIt(),
-        preferences: getIt(),
-        auth: getIt(),
-      );
+      final controller = controllerOf(harness);
       addTearDown(controller.dispose);
       await controller.load();
 
@@ -97,7 +112,7 @@ void main() {
       await controller.save();
 
       expect(harness.repository.updated.single.id, lines.last.id);
-      expect(harness.repository.updated.single.openReceiptUnits, 0);
+      expect(harness.receiptLines.openUnitsFor(lines.last.id), 0);
       await controller.handleScan(product.barcode!, 'en');
       expect(
         controller.receiptCandidates.map((line) => line.id),
@@ -116,17 +131,16 @@ void main() {
         name: 'Milk',
         description: '',
         userId: 'user',
-        receiptChain: 'Store A',
-        receiptLineName: 'Milk',
         nonExpiringQuantity: 1,
       );
-      harness.repository.products.add(line);
-      final controller = BatchExpiryController(
-        products: getIt(),
-        collections: getIt(),
-        preferences: getIt(),
-        auth: getIt(),
+      harness.receiptLines.track(
+        productId: line.id,
+        lineName: 'Milk',
+        units: 1,
+        chain: 'Store A',
       );
+      harness.repository.products.add(line);
+      final controller = controllerOf(harness);
       addTearDown(controller.dispose);
       await controller.load();
       await controller.handleScan(']Q3010703801000006517271231', 'en');
@@ -149,23 +163,21 @@ void main() {
       description: '',
       userId: 'user',
       barcode: code,
-      receiptChain: 'Store A',
-      receiptLineName: 'APL',
       nonExpiringQuantity: 1,
     );
-    final second = first.copyWith(
+    const second = Product(
       id: 'pears',
       name: 'Loose pears',
-      receiptChain: 'Store B',
-      receiptLineName: 'PR',
+      description: '',
+      userId: 'user',
+      barcode: code,
+      nonExpiringQuantity: 1,
     );
+    harness.receiptLines
+      ..track(productId: first.id, lineName: 'APL', units: 1, chain: 'Store A')
+      ..track(productId: second.id, lineName: 'PR', units: 1, chain: 'Store B');
     harness.repository.products.addAll([first, second]);
-    final controller = BatchExpiryController(
-      products: getIt(),
-      collections: getIt(),
-      preferences: getIt(),
-      auth: getIt(),
-    );
+    final controller = controllerOf(harness);
     addTearDown(controller.dispose);
     await controller.load();
 
@@ -191,17 +203,16 @@ void main() {
         name: 'Loose apples',
         description: '',
         userId: 'user',
-        receiptChain: 'Store A',
-        receiptLineName: 'APL',
         nonExpiringQuantity: 3,
       );
-      harness.repository.products.add(line);
-      final controller = BatchExpiryController(
-        products: getIt(),
-        collections: getIt(),
-        preferences: getIt(),
-        auth: getIt(),
+      harness.receiptLines.track(
+        productId: line.id,
+        lineName: 'APL',
+        units: 3,
+        chain: 'Store A',
       );
+      harness.repository.products.add(line);
+      final controller = controllerOf(harness);
       await controller.load();
       addTearDown(controller.dispose);
       const code = '2098765432101';
@@ -219,25 +230,21 @@ void main() {
       controller.setDate(DateTime(2027, 1, 1));
       await controller.save();
       expect(harness.repository.updated.single.name, 'Loose apples');
-      expect(harness.repository.updated.single.openReceiptUnits, 2);
+      expect(harness.receiptLines.openUnitsFor(line.id), 2);
       await controller.handleScan(code, 'en');
       expect(controller.quantity, 2);
       controller.setDate(DateTime(2027, 1, 3));
       await controller.save();
       final matched = harness.repository.updated.last;
       expect(matched.expiries.map((e) => e.quantity), [1, 2]);
-      expect(matched.receiptMatched, true);
+      expect(harness.receiptLines.openUnitsFor(line.id), 0);
+      expect(harness.receiptLines.entryFor(line.id), isNull);
       expect(matched.quantity, 3);
       expect(matched.name, 'Loose apples');
       expect(harness.openFoodFacts.lookups, isEmpty);
       expect(harness.openFoodFacts.searches, isEmpty);
       expect(harness.repository.added, isEmpty);
-      final resumed = BatchExpiryController(
-        products: getIt(),
-        collections: getIt(),
-        preferences: getIt(),
-        auth: getIt(),
-      );
+      final resumed = controllerOf(harness);
       await resumed.load();
       expect(resumed.registered.map((item) => item.quantity), [2, 1]);
       await resumed.completeSession();

@@ -3,6 +3,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:foodsavr/services/receipt_barcode_mapping.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/receipt_record.dart';
@@ -111,6 +112,7 @@ void main() {
   late _MockCollectionService collectionService;
   late _MockPreferences preferences;
   late _InMemoryReceiptRepository receipts;
+  late SessionReceiptLineTracker receiptLines;
   late ReceiptIngestionService service;
   late List<Product> created;
   var nextId = 0;
@@ -128,12 +130,14 @@ void main() {
     collectionService = _MockCollectionService();
     preferences = _MockPreferences();
     receipts = _InMemoryReceiptRepository();
+    receiptLines = SessionReceiptLineTracker();
     service = ReceiptIngestionService(
       productService,
       collectionService,
       preferences,
       receipts,
       Logger(),
+      receiptLines: receiptLines,
     );
     // Mirrors ProductRepository: an empty id is replaced by a generated one.
     when(() => productService.addProduct(any())).thenAnswer((invocation) async {
@@ -441,9 +445,12 @@ void main() {
       // Confirming writes every valid line not yet saved.
       final confirmed = await service.ingestReceiptDetailed(receipt, 'user-1');
 
-      expect(confirmed.savedProducts.map((p) => p.receiptLineName), [
-        'Helmelk',
-      ]);
+      expect(
+        confirmed.savedProducts.map(
+          (p) => receiptLines.entryFor(p.id)?.lineName,
+        ),
+        ['Helmelk'],
+      );
       expect(created, hasLength(2));
       final completed =
           receipts.records['user-1/${ReceiptRecord.idFor(receipt)}'];

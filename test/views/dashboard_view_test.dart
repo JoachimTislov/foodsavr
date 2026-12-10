@@ -24,6 +24,8 @@ import 'package:foodsavr/widgets/dashboard/dashboard_collections_section.dart';
 import 'package:foodsavr/widgets/dashboard/expired_items_section.dart';
 import 'package:foodsavr/widgets/dashboard/expiring_item_card.dart';
 import 'package:foodsavr/widgets/dashboard/expiring_soon_section.dart';
+import 'package:foodsavr/domains/intake/api.dart';
+import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -131,6 +133,9 @@ void main() {
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),
         ),
+      )
+      ..registerSingleton<IntakeReceiptLineTracker>(
+        SessionReceiptLineTracker(),
       );
     registerAppFlows();
   });
