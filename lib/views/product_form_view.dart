@@ -22,6 +22,7 @@ import '../widgets/common/adaptive_sheet.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../utils/expiry_date_picker.dart';
 import '../utils/in_flight_guard.dart';
+import '../utils/open_external_url.dart';
 import '../utils/user_error.dart';
 
 class ProductFormView extends StatelessWidget {
@@ -55,6 +56,7 @@ class ProductFormView extends StatelessWidget {
     Product? prefill,
     OffProductData? candidate,
     String? collectionId,
+    Future<bool> Function(Uri uri)? openUrl,
   }) async {
     assert(product == null || (prefill == null && candidate == null));
     // A new product without a target goes to the default inventory.
@@ -73,6 +75,7 @@ class ProductFormView extends StatelessWidget {
           prefill: prefill,
           candidate: candidate,
           initialCollectionId: collectionId,
+          openUrl: openUrl,
         );
         return scope == null
             ? content
@@ -92,12 +95,14 @@ class _ProductFormContent extends StatefulWidget {
   final Product? prefill;
   final OffProductData? candidate;
   final String? initialCollectionId;
+  final Future<bool> Function(Uri uri)? openUrl;
 
   const _ProductFormContent({
     this.product,
     this.prefill,
     this.candidate,
     this.initialCollectionId,
+    this.openUrl,
   });
 
   @override
@@ -437,6 +442,10 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     );
     if (!mounted) return;
     final message = switch (outcome) {
+      GlobalPublicationPendingReview(:final candidate) =>
+        'product.suggestGlobal.pending'.tr(
+          namedArgs: {'name': candidate.entry.name},
+        ),
       GlobalPublicationApproved(:final published) =>
         'product.suggestGlobal.approved'.tr(
           namedArgs: {'name': published.name},
@@ -449,10 +458,23 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         'product.suggestGlobal.verificationUnavailable'.tr(),
       GlobalPublicationRejected() => 'product.suggestGlobal.rejected'.tr(),
     };
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   });
+
+  Future<void> _suggestOff() async {
+    final uri = openFoodFactsContributeUri(barcode: _barcode);
+    final opener = widget.openUrl ?? openExternalUrl;
+    final opened = await opener(uri);
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'product.suggestOff.copied'.tr(namedArgs: {'url': uri.toString()}),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -667,6 +689,21 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                     ),
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton.icon(
+                  onPressed: _suggestOff,
+                  icon: const Icon(Icons.open_in_new),
+                  label: Text('product.suggestOff.action'.tr()),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'product.suggestOff.hint'.tr(),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(

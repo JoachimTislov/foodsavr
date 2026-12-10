@@ -88,18 +88,16 @@ void main() {
         userId: userId,
       ),
     );
-    when(
-      () => collectionService.addProductToCollection(any(), any()),
-    ).thenAnswer((_) async {});
+    when(() => collectionService.addProductToCollection(any(), any()))
+        .thenAnswer((_) async {});
 
     getIt
       ..registerSingleton<ProductService>(productService)
       ..registerSingleton<CollectionService>(collectionService)
       ..registerSingleton<IAuthService>(auth);
     final preferences = _MockPreferencesController();
-    when(
-      () => preferences.resolveDefaultInventoryId(),
-    ).thenAnswer((_) async => null);
+    when(() => preferences.resolveDefaultInventoryId())
+        .thenAnswer((_) async => null);
     when(() => preferences.expiringSoonDays).thenReturn(6);
     getIt.registerSingleton<CollectionPreferencesController>(preferences);
   });
@@ -165,19 +163,77 @@ void main() {
     expect(find.text('Suggest for global registry'), findsNothing);
   });
 
-  testWidgets('approved: the candidate reaches the global registry', (
-    tester,
-  ) async {
+  testWidgets('pending: the candidate waits for admin review', (tester) async {
     getIt.registerSingleton<CatalogueApi>(catalogue);
     await openForm(tester);
 
     await suggest(tester, 'Oat drink');
 
     expect(
-      find.text('"Oat drink" was published to the FoodSavr global registry.'),
+      find.text(
+        '"Oat drink" was sent for admin review. '
+        'It stays unpublished until it is approved.',
+      ),
       findsOneWidget,
     );
     expect(catalogue.submittedCandidates.single.name, 'Oat drink');
+    expect(catalogue.globalEntries, isEmpty);
+  });
+
+  testWidgets('the Open Food Facts action is a transparent link-out', (
+    tester,
+  ) async {
+    final opened = <Uri>[];
+    getIt.registerSingleton<CatalogueApi>(catalogue);
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        startLocale: const Locale('en'),
+        saveLocale: false,
+        path: 'assets/translations',
+        assetLoader: translations,
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => ProductFormView.show(
+                    context,
+                    collectionId: 'inv',
+                    openUrl: (uri) async {
+                      opened.add(uri);
+                      return true;
+                    },
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text('open'));
+    await settle(tester);
+
+    expect(find.text('Submit on Open Food Facts'), findsOneWidget);
+    expect(
+      find.text(
+        'Opens Open Food Facts so you can submit the product there yourself.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Submit on Open Food Facts'));
+    await settle(tester);
+
+    expect(opened, [openFoodFactsContributeUri()]);
   });
 
   testWidgets('duplicate: an Open Food Facts match stays private only', (

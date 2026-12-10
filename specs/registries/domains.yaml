@@ -23,6 +23,7 @@ domains:
     responsibility: Global and personal product registry, enrichment, and regional lookup providers
     collections:
       - owners/{ownerId}/catalogue
+      - owners/{ownerId}/candidates
     dependencies: []
     status: built
   - id: inventory

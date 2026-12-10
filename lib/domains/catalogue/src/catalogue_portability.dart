@@ -36,10 +36,25 @@ class CatalogueExportContributor implements ExportContributor {
       }
       entries.add(FirestoreCatalogueApi.personalJson(entry));
     }
+    final candidates = <Map<String, dynamic>>[];
+    for (final doc in (await _candidates(ownerId).get()).docs) {
+      final candidate = FirestoreCatalogueApi.parseCandidate(
+        doc,
+        logger: _logger,
+      );
+      if (candidate == null) {
+        malformed++;
+        continue;
+      }
+      candidates.add(FirestoreCatalogueApi.candidateJson(candidate));
+    }
     if (malformed > 0) {
       _logger?.w('Skipped $malformed malformed catalogue documents');
     }
-    return ExportSection(domain: 'catalogue', data: {'entries': entries});
+    return ExportSection(
+      domain: 'catalogue',
+      data: {'entries': entries, 'candidates': candidates},
+    );
   }
 
   CollectionReference<Map<String, dynamic>> _personal(OwnerId ownerId) =>
@@ -47,6 +62,12 @@ class CatalogueExportContributor implements ExportContributor {
           .collection('owners')
           .doc(ownerId.value)
           .collection('catalogue');
+
+  CollectionReference<Map<String, dynamic>> _candidates(OwnerId ownerId) =>
+      _firestore
+          .collection('owners')
+          .doc(ownerId.value)
+          .collection('candidates');
 }
 
 /// Erases an owner's personal catalogue, completely and repeatable.
@@ -60,10 +81,15 @@ class CatalogueErasureHandler implements ErasureHandler {
 
   @override
   Future<void> erase(OwnerId ownerId) async {
+    await _eraseCollection(ownerId, 'catalogue');
+    await _eraseCollection(ownerId, 'candidates');
+  }
+
+  Future<void> _eraseCollection(OwnerId ownerId, String name) async {
     final collection = _firestore
         .collection('owners')
         .doc(ownerId.value)
-        .collection('catalogue');
+        .collection(name);
     // Deleting each chunk makes the next query return the next one, so the
     // loop erases any number of documents in <=500-operation batches, and a
     // rerun after a failure simply continues where it stopped.
@@ -75,7 +101,7 @@ class CatalogueErasureHandler implements ErasureHandler {
         batch.delete(doc.reference);
       }
       await batch.commit();
-      _logger?.d('Erased ${snapshot.docs.length} catalogue documents');
+      _logger?.d('Erased ${snapshot.docs.length} catalogue $name documents');
     }
   }
 }

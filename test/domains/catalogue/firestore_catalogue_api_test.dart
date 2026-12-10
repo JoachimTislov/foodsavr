@@ -8,6 +8,22 @@ import 'package:foodsavr/domains/catalogue/src/firestore_catalogue_api.dart';
 import 'helpers.dart';
 
 void main() {
+  group('openFoodFactsContributeUri', () {
+    test('includes the barcode on the public add page', () {
+      expect(
+        openFoodFactsContributeUri(barcode: '4006381333931').toString(),
+        'https://world.openfoodfacts.org/cgi/product.pl?type=add&code=4006381333931',
+      );
+    });
+
+    test('omits code when there is no barcode', () {
+      expect(
+        openFoodFactsContributeUri().toString(),
+        'https://world.openfoodfacts.org/cgi/product.pl?type=add',
+      );
+    });
+  });
+
   late FakeFirebaseFirestore firestore;
   late FirestoreCatalogueApi api;
 
@@ -241,23 +257,31 @@ void main() {
   });
 
   group('the global publication gate', () {
-    test('a valid unique candidate publishes to the global registry', () async {
+    test('a valid unique candidate queues for admin review', () async {
       final outcome = await api.submitGlobalCandidate(
         entry('cand-1', barcode: '4006381333931'),
       );
 
-      expect(outcome, isA<GlobalPublicationApproved>());
-      final approved = outcome as GlobalPublicationApproved;
-      expect(approved.published.ownerId, const OwnerId('global'));
+      expect(outcome, isA<GlobalPublicationPendingReview>());
+      final pending = outcome as GlobalPublicationPendingReview;
+      expect(pending.candidate.status, CatalogueCandidateStatus.pending);
+      expect(pending.candidate.entry.ownerId, owner);
 
-      final doc = await firestore.collection('products').doc('cand-1').get();
-      expect(doc.exists, true);
-      final data = doc.data()!;
-      expect(data['isGlobal'], true);
-      expect(data['userId'], 'global');
-      expect(data['name'], 'Milk');
-      expect(data['barcode'], '4006381333931');
-      expect(data['schemaVersion'], 1);
+      final queued = await firestore
+          .collection('owners')
+          .doc(owner.value)
+          .collection('candidates')
+          .doc('cand-1')
+          .get();
+      expect(queued.exists, true);
+      expect(queued.data()!['status'], 'pending');
+      expect(queued.data()!['name'], 'Milk');
+
+      final published = await firestore
+          .collection('products')
+          .doc('cand-1')
+          .get();
+      expect(published.exists, isFalse);
     });
 
     test('a duplicate barcode is rejected and never written', () async {
@@ -307,6 +331,13 @@ void main() {
           (await firestore.collection('products').doc('cand-1').get()).exists,
           isFalse,
         );
+        final queued = await firestore
+            .collection('owners')
+            .doc(owner.value)
+            .collection('candidates')
+            .doc('cand-1')
+            .get();
+        expect(queued.data()!['status'], 'unverified');
       },
     );
 
@@ -374,7 +405,170 @@ void main() {
         entry('c-1', barcode: null),
       );
 
+      expect(outcome, isA<GlobalPublicationPendingReview>());
+      expect(
+        (await firestore.collection('products').doc('c-1').get()).exists,
+        isFalse,
+      );
+    });
+
+    test('a barcode already in the global registry is a duplicate', () async {
+      await firestore.collection('products').doc('global-1').set({
+        'id': 'global-1',
+        'userId': 'global',
+        'isGlobal': true,
+        'name': 'Global milk',
+        'barcode': '4006381333931',
+      });
+
+      final outcome = await api.submitGlobalCandidate(
+        entry('cand-1', barcode: '4006381333931'),
+      );
+
+      expect(outcome, isA<GlobalPublicationDuplicateFound>());
+      expect((outcome as GlobalPublicationDuplicateFound).providerId, 'global');
+      expect(
+        (await firestore
+                .collection('owners')
+                .doc(owner.value)
+                .collection('candidates')
+                .doc('cand-1')
+                .get())
+            .exists,
+        isFalse,
+      );
+    });
+  });
+
+  group('admin review of global candidates', () {
+    const reviewer = OwnerId('admin-user');
+
+    test('an admin publishes a queued candidate', () async {
+      await api.submitGlobalCandidate(entry('cand-1'));
+
+      final outcome = await api.reviewCandidate(
+        owner,
+        'cand-1',
+        approve: true,
+        reviewer: reviewer,
+      );
+
       expect(outcome, isA<GlobalPublicationApproved>());
+      final published = (outcome as GlobalPublicationApproved).published;
+      expect(published.ownerId, const OwnerId('global'));
+
+      final doc = await firestore.collection('products').doc('cand-1').get();
+      expect(doc.data()!['isGlobal'], true);
+      expect(doc.data()!['userId'], 'global');
+
+      final queued = await firestore
+          .collection('owners')
+          .doc(owner.value)
+          .collection('candidates')
+          .doc('cand-1')
+          .get();
+      expect(queued.data()!['status'], 'approved');
+      expect(queued.data()!['reviewedBy'], reviewer.value);
+    });
+
+    test('an admin rejection stays unpublished', () async {
+      await api.submitGlobalCandidate(entry('cand-1'));
+
+      final outcome = await api.reviewCandidate(
+        owner,
+        'cand-1',
+        approve: false,
+        reviewer: reviewer,
+      );
+
+      expect(outcome, isA<GlobalPublicationRejected>());
+      expect(
+        (await firestore.collection('products').doc('cand-1').get()).exists,
+        isFalse,
+      );
+      expect(
+        (await firestore
+                .collection('owners')
+                .doc(owner.value)
+                .collection('candidates')
+                .doc('cand-1')
+                .get())
+            .data()!['status'],
+        'rejected',
+      );
+    });
+
+    test('approval re-runs the duplicate gate', () async {
+      await api.submitGlobalCandidate(entry('cand-1'));
+      api = FirestoreCatalogueApi.withRegistry(
+        firestore,
+        CatalogueLookupRegistry([
+          provider(
+            found: {'4006381333931': entry('known-1', name: 'Known milk')},
+          ),
+        ]),
+        clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
+      );
+
+      final outcome = await api.reviewCandidate(
+        owner,
+        'cand-1',
+        approve: true,
+        reviewer: reviewer,
+      );
+
+      expect(outcome, isA<GlobalPublicationDuplicateFound>());
+      expect(
+        (await firestore.collection('products').doc('cand-1').get()).exists,
+        isFalse,
+      );
+    });
+
+    test('an unreachable check on approval stays unpublished', () async {
+      await api.submitGlobalCandidate(entry('cand-1'));
+      api = FirestoreCatalogueApi.withRegistry(
+        firestore,
+        CatalogueLookupRegistry([provider(unavailable: true)]),
+        clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
+      );
+
+      final outcome = await api.reviewCandidate(
+        owner,
+        'cand-1',
+        approve: true,
+        reviewer: reviewer,
+      );
+
+      expect(outcome, isA<GlobalPublicationVerificationUnavailable>());
+      expect(
+        (await firestore.collection('products').doc('cand-1').get()).exists,
+        isFalse,
+      );
+    });
+
+    test('the review queue lists pending and unverified only', () async {
+      await firestore.doc('roles/admins').set({reviewer.value: true});
+      await api.submitGlobalCandidate(entry('cand-1'));
+      api = FirestoreCatalogueApi.withRegistry(
+        firestore,
+        CatalogueLookupRegistry([provider(unavailable: true)]),
+        clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
+      );
+      await api.submitGlobalCandidate(
+        entry('cand-2', barcode: '4006381333932'),
+      );
+      await FirestoreCatalogueApi.withRegistry(
+        firestore,
+        CatalogueLookupRegistry([]),
+        clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
+      ).reviewCandidate(owner, 'cand-1', approve: false, reviewer: reviewer);
+
+      final queued = await api.listReviewQueue();
+
+      expect(queued.map((c) => c.id), ['cand-2']);
+      expect(queued.single.status, CatalogueCandidateStatus.unverified);
+      expect(await api.canReviewGlobalCandidates(reviewer), isTrue);
+      expect(await api.canReviewGlobalCandidates(owner), isFalse);
     });
   });
 }

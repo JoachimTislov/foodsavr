@@ -191,6 +191,21 @@
       }
     }
   },
+  "catalogue": {
+    "review": {
+      "title": "Global registry review",
+      "empty": "No products are waiting for review.",
+      "pending": "Waiting for review.",
+      "unverified": "The duplicate check could not run. Approving will try again.",
+      "approve": "Publish",
+      "reject": "Reject",
+      "approved": "\"{name}\" was published to the global registry.",
+      "rejected": "\"{name}\" was rejected and stays unpublished.",
+      "duplicate": "A product with this barcode already exists in {provider}. It stays unpublished.",
+      "verificationUnavailable": "The duplicate check is still unavailable. The candidate stays unpublished.",
+      "pendingKept": "The candidate stays in the review queue."
+    }
+  },
   "changelog": {
     "title": "What's new"
   },
@@ -566,10 +581,16 @@
     "expiryAdded": "Expiry date added.",
     "suggestGlobal": {
       "action": "Suggest for global registry",
+      "pending": "\"{name}\" was sent for admin review. It stays unpublished until it is approved.",
       "approved": "\"{name}\" was published to the FoodSavr global registry.",
       "duplicate": "A product with this barcode already exists in {provider}. It stays private to you only.",
       "verificationUnavailable": "The duplicate check is unavailable right now. Your product stays unpublished until it can be checked.",
       "rejected": "The suggestion was not sent. Check the name and barcode, then try again."
+    },
+    "suggestOff": {
+      "action": "Submit on Open Food Facts",
+      "hint": "Opens Open Food Facts so you can submit the product there yourself.",
+      "copied": "Open Food Facts link copied: {url}"
     }
   },
   "profile": {
@@ -775,6 +796,11 @@
       "firstInventory": "First inventory",
       "noInventories": "No inventories yet",
       "syncError": "Saved on this device only; syncing failed."
+    },
+    "catalogueReview": {
+      "section": "Catalogue",
+      "title": "Review global candidates",
+      "subtitle": "Publish or reject products suggested for the global registry."
     },
     "modules": {
       "title": "Features",

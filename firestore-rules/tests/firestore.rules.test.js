@@ -939,6 +939,76 @@ describe('owners/{uid}/catalogue', () => {
   });
 });
 
+describe('owners/{uid}/candidates', () {
+  function candidate(id, ownerId, extra = {}) {
+    return {
+      id,
+      ownerId,
+      name: 'Milk',
+      schemaVersion: 1,
+      status: 'pending',
+      submittedAt: '2026-12-10T08:00:00.000Z',
+      ...extra,
+    };
+  }
+
+  test('owner creates and reads a pending candidate', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/candidates/c1`);
+    await assertSucceeds(ref.set(candidate('c1', ALICE)));
+    await assertSucceeds(ref.get());
+    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/candidates`).get());
+  });
+
+  test('owner cannot create an already-approved candidate', async () => {
+    await assertFails(
+      aliceDb().doc(`owners/${ALICE}/candidates/c1`).set(
+        candidate('c1', ALICE, { status: 'approved' }),
+      ),
+    );
+  });
+
+  test('owner cannot review or write reviewedBy', async () => {
+    await seedDoc(`owners/${ALICE}/candidates/c1`, candidate('c1', ALICE));
+    await assertFails(
+      aliceDb().doc(`owners/${ALICE}/candidates/c1`).set(
+        candidate('c1', ALICE, { status: 'approved', reviewedBy: ALICE }),
+      ),
+    );
+  });
+
+  test('foreign owners cannot read another owner candidates', async () => {
+    await seedDoc(`owners/${ALICE}/candidates/c1`, candidate('c1', ALICE));
+    await assertFails(bobDb().doc(`owners/${ALICE}/candidates/c1`).get());
+    await assertFails(bobDb().collection(`owners/${ALICE}/candidates`).get());
+  });
+
+  test('admin lists the collection group and publishes', async () => {
+    await seedAdmin();
+    await seedDoc(`owners/${ALICE}/candidates/c1`, candidate('c1', ALICE));
+    await assertSucceeds(adminDb().collectionGroup('candidates').get());
+    await assertFails(aliceDb().collectionGroup('candidates').get());
+    await assertSucceeds(
+      adminDb().doc(`owners/${ALICE}/candidates/c1`).set(
+        candidate('c1', ALICE, {
+          status: 'approved',
+          reviewedBy: ADMIN,
+          reviewedAt: '2026-12-10T09:00:00.000Z',
+        }),
+      ),
+    );
+    await assertSucceeds(
+      adminDb().collection('products').doc('c1').set(
+        ownedProduct('global', { isGlobal: true, name: 'Milk' }),
+      ),
+    );
+  });
+
+  test('personal owner can delete a candidate for erasure', async () => {
+    await seedDoc(`owners/${ALICE}/candidates/c1`, candidate('c1', ALICE));
+    await assertSucceeds(aliceDb().doc(`owners/${ALICE}/candidates/c1`).delete());
+  });
+});
+
 describe('owners/{uid}/history', () => {
   function historyEvent(eventId, ownerId, extra = {}) {
     return {
@@ -1064,11 +1134,11 @@ describe('_migrations and unknown paths', () => {
 
 describe('Chunked >500-doc personal account erasure (ADR 0013 D7/B1)', () => {
   const OWNER_COLLECTIONS = [
-    'inventory', 'effects', 'shopping', 'pending', 'catalogue', 'history',
-    'rawEvents',
+    'inventory', 'effects', 'shopping', 'pending', 'catalogue', 'candidates',
+    'history', 'rawEvents',
   ];
 
-  // Seeds ALICE's 587 documents (80 in each of her seven owner-scoped
+  // Seeds ALICE's 667 documents (80 in each of her eight owner-scoped
   // collections, 20 products, 5 collections, her settings and user
   // document), a global product, BOB's history event, and a shared group's
   // history document, with security rules disabled.
@@ -1111,7 +1181,7 @@ describe('Chunked >500-doc personal account erasure (ADR 0013 D7/B1)', () => {
   }
 
   test(
-    'ALICE erases her 587 documents in <=250-op batches; foreign and shared data survive',
+    'ALICE erases her 667 documents in <=250-op batches; foreign and shared data survive',
     async () => {
       await seedErasureFixture();
       const db = aliceDb();
@@ -1135,9 +1205,9 @@ describe('Chunked >500-doc personal account erasure (ADR 0013 D7/B1)', () => {
       for (const doc of collections.docs) refs.push(doc.ref);
       refs.push(db.doc(`users/${ALICE}/settings/preferences`));
       refs.push(db.doc(`users/${ALICE}`));
-      expect(refs.length).toBe(587);
+      expect(refs.length).toBe(667);
 
-      // 587 deletes never fit one 500-op WriteBatch: erase in chunks of at
+      // 667 deletes never fit one 500-op WriteBatch: erase in chunks of at
       // most 250 operations, each committed before the next is built.
       for (let start = 0; start < refs.length; start += 250) {
         const batch = db.batch();

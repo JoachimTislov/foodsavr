@@ -63,6 +63,12 @@ class FirestoreCatalogueApi implements CatalogueApi {
           .doc(ownerId.value)
           .collection('catalogue');
 
+  CollectionReference<Map<String, dynamic>> _candidates(OwnerId ownerId) =>
+      _firestore
+          .collection('owners')
+          .doc(ownerId.value)
+          .collection('candidates');
+
   @override
   Future<List<CatalogueEntry>> listPersonal(OwnerId ownerId) async {
     final snapshot = await _personal(ownerId).get();
@@ -154,6 +160,124 @@ class FirestoreCatalogueApi implements CatalogueApi {
   Future<GlobalPublicationOutcome> submitGlobalCandidate(
     CatalogueEntry candidate,
   ) async {
+    final gate = await _publicationGate(candidate);
+    switch (gate) {
+      case final GlobalPublicationRejected rejected:
+        return rejected;
+      case final GlobalPublicationDuplicateFound duplicate:
+        return duplicate;
+      case final GlobalPublicationVerificationUnavailable unavailable:
+        await _queueCandidate(candidate, CatalogueCandidateStatus.unverified);
+        return unavailable;
+      case GlobalPublicationApproved() ||
+          GlobalPublicationPendingReview() ||
+          null:
+        final queued = await _queueCandidate(
+          candidate,
+          CatalogueCandidateStatus.pending,
+        );
+        return GlobalPublicationPendingReview(queued);
+    }
+  }
+
+  @override
+  Future<List<CatalogueCandidate>> listReviewQueue() async {
+    try {
+      final queued = <CatalogueCandidate>[];
+      for (final status in [
+        CatalogueCandidateStatus.pending,
+        CatalogueCandidateStatus.unverified,
+      ]) {
+        final snapshot = await _firestore
+            .collectionGroup('candidates')
+            .where('status', isEqualTo: status.name)
+            .get();
+        for (final doc in snapshot.docs) {
+          final candidate = parseCandidate(doc, logger: _logger);
+          if (candidate != null) queued.add(candidate);
+        }
+      }
+      queued.sort((a, b) => a.submittedAt.compareTo(b.submittedAt));
+      return queued;
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') return const [];
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> canReviewGlobalCandidates(OwnerId viewer) async {
+    try {
+      final doc = await _firestore.doc('roles/admins').get();
+      return doc.data()?[viewer.value] == true;
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') return false;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<GlobalPublicationOutcome> reviewCandidate(
+    OwnerId ownerId,
+    String candidateId, {
+    required bool approve,
+    required OwnerId reviewer,
+  }) async {
+    final doc = await _candidates(ownerId).doc(candidateId).get();
+    final stored = parseCandidate(doc, logger: _logger);
+    if (stored == null) {
+      return const GlobalPublicationRejected('missing candidate');
+    }
+    if (!approve) {
+      await _writeCandidate(
+        stored.copyWith(
+          status: CatalogueCandidateStatus.rejected,
+          reviewedAt: _clock.now().toUtc(),
+          reviewedBy: reviewer.value,
+        ),
+      );
+      return const GlobalPublicationRejected('rejected by reviewer');
+    }
+
+    final gate = await _publicationGate(stored.entry);
+    switch (gate) {
+      case final GlobalPublicationDuplicateFound duplicate:
+        await _writeCandidate(
+          stored.copyWith(
+            status: CatalogueCandidateStatus.rejected,
+            reviewedAt: _clock.now().toUtc(),
+            reviewedBy: reviewer.value,
+            reviewNote: 'duplicate',
+          ),
+        );
+        return duplicate;
+      case final GlobalPublicationVerificationUnavailable unavailable:
+        return unavailable;
+      case final GlobalPublicationRejected rejected:
+        return rejected;
+      case GlobalPublicationApproved() ||
+          GlobalPublicationPendingReview() ||
+          null:
+        break;
+    }
+
+    final published = await _publishGlobal(stored.entry);
+    await _writeCandidate(
+      stored.copyWith(
+        status: CatalogueCandidateStatus.approved,
+        reviewedAt: _clock.now().toUtc(),
+        reviewedBy: reviewer.value,
+      ),
+    );
+    return GlobalPublicationApproved(published);
+  }
+
+  /// Validates [candidate] and checks the global registry plus every
+  /// registered provider for a duplicate barcode. Null means the candidate
+  /// may be queued or published.
+  Future<GlobalPublicationOutcome?> _publicationGate(
+    CatalogueEntry candidate,
+  ) async {
     final name = candidate.name.trim();
     if (name.isEmpty) {
       return const GlobalPublicationRejected('blank name');
@@ -165,28 +289,80 @@ class FirestoreCatalogueApi implements CatalogueApi {
     if (barcode != null && !_barcodePattern.hasMatch(barcode)) {
       return const GlobalPublicationRejected('invalid barcode');
     }
+    if (barcode == null) return null;
 
-    // The duplicate gate (#712 AC 5): every registered provider must answer
-    // before a barcode candidate may join the global registry.
-    if (barcode != null) {
-      String? unavailableProvider;
-      for (final provider in _registry.providers) {
-        switch (await provider.lookupBarcode(barcode)) {
-          case final CatalogueLookupFound found:
-            return GlobalPublicationDuplicateFound(provider.id, found.entry);
-          case CatalogueLookupUnavailable():
-            unavailableProvider ??= provider.id;
-          case CatalogueLookupNotFound():
-            break;
-        }
-      }
-      if (unavailableProvider != null) {
-        // An unverified candidate stays unpublished: publishing it anyway
-        // could add a duplicate to the global registry.
-        return GlobalPublicationVerificationUnavailable(unavailableProvider);
-      }
+    final existing = await _globalByBarcode(barcode);
+    if (existing != null) {
+      return GlobalPublicationDuplicateFound('global', existing);
     }
 
+    String? unavailableProvider;
+    for (final provider in _registry.providers) {
+      switch (await provider.lookupBarcode(barcode)) {
+        case final CatalogueLookupFound found:
+          return GlobalPublicationDuplicateFound(provider.id, found.entry);
+        case CatalogueLookupUnavailable():
+          unavailableProvider ??= provider.id;
+        case CatalogueLookupNotFound():
+          break;
+      }
+    }
+    if (unavailableProvider != null) {
+      return GlobalPublicationVerificationUnavailable(unavailableProvider);
+    }
+    return null;
+  }
+
+  Future<CatalogueEntry?> _globalByBarcode(String barcode) async {
+    final global = await _firestore
+        .collection('products')
+        .where('isGlobal', isEqualTo: true)
+        .where('barcode', isEqualTo: barcode)
+        .limit(1)
+        .get();
+    if (global.docs.isEmpty) return null;
+    return _globalEntry(global.docs.first);
+  }
+
+  Future<CatalogueCandidate> _queueCandidate(
+    CatalogueEntry candidate,
+    CatalogueCandidateStatus status,
+  ) async {
+    final now = _clock.now().toUtc();
+    final id = candidate.id.trim().isEmpty
+        ? _candidates(candidate.ownerId).doc().id
+        : candidate.id.trim();
+    final queued = CatalogueCandidate(
+      id: id,
+      entry: CatalogueEntry(
+        id: id,
+        ownerId: candidate.ownerId,
+        name: candidate.name.trim(),
+        barcode: candidate.barcode?.trim(),
+        brand: candidate.brand,
+        category: candidate.category,
+        defaultShelfLifeDays: candidate.defaultShelfLifeDays,
+        unit: candidate.unit,
+        imageUrl: candidate.imageUrl,
+        source: candidate.source,
+        notes: candidate.notes,
+        tags: candidate.tags,
+        globalProductId: candidate.globalProductId,
+        createdAt: candidate.createdAt ?? now,
+        updatedAt: now,
+      ),
+      status: status,
+      submittedAt: now,
+    );
+    await _writeCandidate(queued);
+    return queued;
+  }
+
+  Future<void> _writeCandidate(CatalogueCandidate candidate) => _candidates(
+    candidate.entry.ownerId,
+  ).doc(candidate.id).set(candidateJson(candidate));
+
+  Future<CatalogueEntry> _publishGlobal(CatalogueEntry candidate) async {
     final now = _clock.now().toUtc();
     final id = candidate.id.trim().isEmpty
         ? _firestore.collection('products').doc().id
@@ -194,8 +370,8 @@ class FirestoreCatalogueApi implements CatalogueApi {
     final published = CatalogueEntry(
       id: id,
       ownerId: _globalOwner,
-      name: name,
-      barcode: barcode,
+      name: candidate.name.trim(),
+      barcode: candidate.barcode?.trim(),
       brand: candidate.brand,
       category: candidate.category,
       defaultShelfLifeDays: candidate.defaultShelfLifeDays,
@@ -212,7 +388,48 @@ class FirestoreCatalogueApi implements CatalogueApi {
       ..._globalJson(published),
       'isGlobal': true,
     });
-    return GlobalPublicationApproved(published);
+    return published;
+  }
+
+  /// The candidate document, exactly the bounded field set of
+  /// `validCatalogueCandidate` in `firestore.rules`.
+  static Map<String, dynamic> candidateJson(CatalogueCandidate candidate) => {
+    ...personalJson(candidate.entry),
+    'id': candidate.id,
+    'status': candidate.status.name,
+    'submittedAt': candidate.submittedAt.toUtc().toIso8601String(),
+    if (candidate.reviewedAt != null)
+      'reviewedAt': candidate.reviewedAt!.toUtc().toIso8601String(),
+    if (candidate.reviewedBy != null) 'reviewedBy': candidate.reviewedBy,
+    if (candidate.reviewNote != null) 'reviewNote': candidate.reviewNote,
+  };
+
+  /// Rebuilds a queued candidate from a document, defensively.
+  static CatalogueCandidate? parseCandidate(
+    DocumentSnapshot<Map<String, dynamic>> doc, {
+    Logger? logger,
+  }) {
+    final data = doc.data();
+    if (data == null) return null;
+    final entry = parseEntry(doc, logger: logger);
+    if (entry == null) return null;
+    final status = CatalogueCandidateStatus.values
+        .where((value) => value.name == data['status'])
+        .firstOrNull;
+    final submittedAt = _date(data['submittedAt']);
+    if (status == null || submittedAt == null) {
+      logger?.w('Skipped a malformed catalogue candidate: FormatException');
+      return null;
+    }
+    return CatalogueCandidate(
+      id: data['id'] as String? ?? doc.id,
+      entry: entry,
+      status: status,
+      submittedAt: submittedAt,
+      reviewedAt: _date(data['reviewedAt']),
+      reviewedBy: data['reviewedBy'] as String?,
+      reviewNote: data['reviewNote'] as String?,
+    );
   }
 
   /// The personal document, exactly the bounded field set of
