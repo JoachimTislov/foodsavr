@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
+import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../controllers/select_products_controller.dart';
 import '../widgets/product/product_select_item.dart';
@@ -53,10 +54,9 @@ class _SelectProductsViewState extends State<SelectProductsView> {
 
   Future<void> _refreshProducts() async {
     final userId = _authService.getUserId();
-    final products = await _productService.getProducts(
-      userId,
-      forceRefresh: true,
-    );
+    final products = getIt.isRegistered<OwnedStock>()
+        ? await getIt<OwnedStock>().list(userId, forceRefresh: true)
+        : await _productService.getProducts(userId, forceRefresh: true);
     if (!mounted) return;
     _controller.loadProducts(products);
   }

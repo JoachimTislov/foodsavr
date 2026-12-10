@@ -1,5 +1,6 @@
 ## 2026-12-10
 
+- Lagerlisten og oversikten viser enhetene som ligger i beholdningen, også et produkt du nettopp skannet. Når du sletter noe, forsvinner det fra listen med en gang, og å slette det igjen gir ikke en feil.
 - Å registrere eller skanne et produkt lagrer det i katalogen din og legger enhetene i beholdningen, også en dato som er lest fra koden.
 - Når du kobler en strekkode til en kvitteringslinje, blir resterende enheter stående åpne, og å bekrefte en anslått dato lukker ikke linjen før du matcher den. Du kan velge en kvitteringslinje utenom de tre forslagene.
 - Du kan foreslå et privat produkt til det globale registeret (en administrator går gjennom det før det publiseres) eller åpne Open Food Facts for å sende det inn der selv.
