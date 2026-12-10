@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/domains/catalogue/testing.dart';
@@ -26,10 +27,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../helpers/in_memory_preferences_repository.dart';
+import 'app_flows.dart';
 import 'fake_camera_access.dart';
 import 'fake_open_food_facts.dart';
 import 'fake_product_repository.dart';
-import 'app_flows.dart';
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -114,6 +116,7 @@ class AddProductHarness {
 
     final auth = _Auth();
     when(auth.getUserId).thenReturn('user');
+    when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
     final collections = _Collections();
     when(() => collections.getCollection('inv')).thenAnswer(
       (_) async => const Collection(
@@ -141,10 +144,18 @@ class AddProductHarness {
     final off = HarnessOffProvider(openFoodFacts);
     catalogue = FakeCatalogueApi(registry: CatalogueLookupRegistry([off]));
     inventory = FakeInventoryApi();
+    final layoutPreferences = PreferencesController(
+      auth,
+      InMemoryPreferencesRepository(),
+      Logger(level: Level.off),
+    );
+    addTearDown(layoutPreferences.dispose);
+
     getIt
       ..registerSingleton<Logger>(Logger(level: Level.off))
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<CollectionService>(collections)
+      ..registerSingleton<PreferencesController>(layoutPreferences)
       ..registerSingleton<CollectionPreferencesController>(preferences)
       ..registerSingleton<CameraPreferenceService>(preference)
       ..registerSingleton<CameraPermissionService>(

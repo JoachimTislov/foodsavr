@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/widgets/collection/collection_card.dart';
@@ -99,6 +100,25 @@ void main() {
         trailing.top,
         greaterThan(tester.getRect(find.text('Pantry')).bottom),
       );
+    });
+
+    testWidgets('leading preference docks the actions on the left', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        CollectionHeader(
+          collection: _collection,
+          productCount: 3,
+          actionEdge: ActionEdge.leading,
+          trailing: const Text('Soonest expiry'),
+        ),
+      );
+
+      final actions = tester.getRect(find.text('Soonest expiry'));
+      final count = tester.getRect(find.text('3 items'));
+      expect(actions.left, closeTo(16, 1));
+      expect(count.left, greaterThan(actions.right));
     });
 
     testWidgets('tapping the title edits it and Enter saves', (tester) async {

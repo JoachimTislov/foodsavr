@@ -18,6 +18,7 @@ import '../utils/product_add_helper.dart';
 import '../utils/shopping_list_parser.dart';
 import '../utils/user_error.dart';
 import '../widgets/collection/add_text_item_field.dart';
+import '../widgets/common/action_dock.dart';
 import '../widgets/collection/quick_import_shopping_dialog.dart';
 import '../widgets/collection/rename_text_item_dialog.dart';
 import '../widgets/collection/shopping_list_item_card.dart';
@@ -619,12 +620,9 @@ class _ShoppingListDetailViewState
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
+                child: ActionDock.wrap(
+                  edge: actionEdge,
+                  actions: [
                     FilledButton.tonalIcon(
                       onPressed: _openQuickImport,
                       icon: const Icon(Icons.playlist_add),

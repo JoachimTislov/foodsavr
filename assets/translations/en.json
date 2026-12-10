@@ -826,7 +826,12 @@
       "defaultInventoryHelp": "New products are added here when no inventory is chosen.",
       "firstInventory": "First inventory",
       "noInventories": "No inventories yet",
-      "syncError": "Saved on this device only; syncing failed."
+      "syncError": "Saved on this device only; syncing failed.",
+      "actionsTitle": "Actions",
+      "actionEdge": "Action side",
+      "actionEdgeHelp": "Buttons that act on a list or view group on this edge.",
+      "actionEdgeTrailing": "Trailing",
+      "actionEdgeLeading": "Leading"
     },
     "catalogueReview": {
       "section": "Catalogue",

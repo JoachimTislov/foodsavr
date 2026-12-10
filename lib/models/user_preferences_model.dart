@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../constants/preferences_config.dart';
+import 'action_edge.dart';
 import 'collection_model.dart';
 
 part 'user_preferences_model.freezed.dart';
@@ -33,6 +34,12 @@ abstract class UserPreferences with _$UserPreferences {
     /// Ids of the feature modules the user hid (ADR 0008). Only modules
     /// marked `userHideable` in the catalog are affected.
     @Default(<String>{}) Set<String> hiddenModules,
+
+    /// Edge where list and view action groups dock (#804). An unknown value
+    /// from a newer client falls back to trailing so this client still loads.
+    @JsonKey(unknownEnumValue: ActionEdge.trailing)
+    @Default(ActionEdge.trailing)
+    ActionEdge actionEdge,
   }) = _UserPreferences;
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>

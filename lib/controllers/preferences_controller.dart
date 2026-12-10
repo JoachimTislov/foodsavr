@@ -6,6 +6,7 @@ import 'package:logger/logger.dart';
 
 import '../interfaces/i_auth_service.dart';
 import '../interfaces/i_preferences_repository.dart';
+import '../models/action_edge.dart';
 import '../models/user_preferences_model.dart';
 
 /// Holds the signed-in user's [UserPreferences] and keeps them in sync with
@@ -42,6 +43,13 @@ class PreferencesController extends ChangeNotifier {
 
   /// Ids of the feature modules the user hid.
   Set<String> get hiddenModules => _preferences.hiddenModules;
+
+  /// Edge where list and view action groups dock. Trailing until the user
+  /// chooses otherwise.
+  ActionEdge get actionEdge => _preferences.actionEdge;
+
+  Future<void> setActionEdge(ActionEdge edge) =>
+      update((current) => current.copyWith(actionEdge: edge));
 
   Future<void> setModuleHidden(String moduleId, bool hidden) async {
     final pendingLoad = _initialLoad;

@@ -7,6 +7,8 @@ import '../controllers/item_selection_controller.dart';
 import '../controllers/list_query.dart';
 import '../controllers/list_query_state.dart';
 import '../controllers/collection_preferences_controller.dart';
+import '../controllers/preferences_controller.dart';
+import '../models/action_edge.dart';
 import '../controllers/product_list_controller.dart';
 import '../widgets/inventory/bulk_actions.dart';
 import '../widgets/inventory/list_query_controls.dart';
@@ -22,6 +24,7 @@ import '../services/feature_module_registry.dart';
 import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../widgets/product/product_card_compact.dart';
+import '../widgets/common/action_dock.dart';
 import '../widgets/common/empty_state_widget.dart';
 import '../widgets/common/master_detail_layout.dart';
 import '../widgets/common/retry_scaffold.dart';
@@ -65,6 +68,7 @@ class _ProductListViewState extends State<ProductListView> {
   late final ProductListController _controller;
   late final ListQueryState _query;
   late final CollectionPreferencesController _preferences;
+  late final PreferencesController? _layoutPreferences;
   Product? _selected;
   final _selection = ItemSelectionController();
   bool _canScan = false;
@@ -84,6 +88,9 @@ class _ProductListViewState extends State<ProductListView> {
       showGlobalProducts: widget.showGlobalProducts,
     );
     _preferences = getIt<CollectionPreferencesController>();
+    _layoutPreferences = getIt.isRegistered<PreferencesController>()
+        ? getIt<PreferencesController>()
+        : null;
     _query = ListQueryState(
       widget.showGlobalProducts ? 'global' : 'products.${_controller.userId}',
       linkSort: widget.initialSort,
@@ -220,6 +227,7 @@ class _ProductListViewState extends State<ProductListView> {
           _query,
           _preferences,
           _selection,
+          ?_layoutPreferences,
         ]),
         builder: (context, _) => _buildBody(context, theme, colorScheme, title),
       ),
@@ -294,24 +302,28 @@ class _ProductListViewState extends State<ProductListView> {
                   const SizedBox(width: 8),
                 ],
                 Expanded(
-                  flex: 3,
-                  child: Text(
-                    title,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
+                  child: ActionDock(
+                    edge: _layoutPreferences?.actionEdge ?? ActionEdge.trailing,
+                    content: Text(
+                      title,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    actions: [
+                      ListSortMenu(state: _query),
+                      ViewModeToggle(
+                        viewMode: viewMode,
+                        onModeChanged: (mode) {
+                          _query.update(() => _query.viewMode = mode);
+                          _controller.setViewMode(mode);
+                        },
+                      ),
+                    ],
                   ),
-                ),
-                Flexible(flex: 2, child: ListSortMenu(state: _query)),
-                ViewModeToggle(
-                  viewMode: viewMode,
-                  onModeChanged: (mode) {
-                    _query.update(() => _query.viewMode = mode);
-                    _controller.setViewMode(mode);
-                  },
                 ),
               ],
             ),
