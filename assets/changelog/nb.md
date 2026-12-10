@@ -1,5 +1,6 @@
 ## 2026-12-10
 
+- Knapper for lister og visninger samles nå på én kant. Under Innstillinger og Funksjonalitet kan du la dem ligge etter innholdet, eller flytte dem til før innholdet.
 - Lagerlisten og oversikten viser enhetene som ligger i beholdningen, også et produkt du nettopp skannet. Når du sletter noe, forsvinner det fra listen med en gang, og å slette det igjen gir ikke en feil.
 - Å registrere eller skanne et produkt lagrer det i katalogen din og legger enhetene i beholdningen, også en dato som er lest fra koden.
 - Når du kobler en strekkode til en kvitteringslinje, blir resterende enheter stående åpne, og å bekrefte en anslått dato lukker ikke linjen før du matcher den. Du kan velge en kvitteringslinje utenom de tre forslagene.

@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import '../../constants/adaptive_layout.dart';
 import '../../constants/collection_config.dart';
 import '../../constants/material3_config.dart';
+import '../../models/action_edge.dart';
 import '../../models/collection_model.dart';
 import '../../utils/collection_types.dart';
+import '../common/action_dock.dart';
 
 /// Header widget for collection detail view. The title is edited in place:
 /// tapping it opens a text field that saves on Enter or blur and cancels on
@@ -25,8 +27,11 @@ class CollectionHeader extends StatefulWidget {
   /// Shows a back button, for a pushed page without breadcrumbs.
   final VoidCallback? onBack;
 
-  /// Right-aligned on a line below the title, opposite the product count.
+  /// Docked on [actionEdge] on a line below the title, opposite the count.
   final Widget? trailing;
+
+  /// Which edge [trailing] docks to. Trailing unless the user prefers leading.
+  final ActionEdge actionEdge;
 
   const CollectionHeader({
     super.key,
@@ -37,6 +42,7 @@ class CollectionHeader extends StatefulWidget {
     this.onDelete,
     this.onBack,
     this.trailing,
+    this.actionEdge = ActionEdge.trailing,
   });
 
   @override
@@ -235,17 +241,16 @@ class _CollectionHeaderState extends State<CollectionHeader> {
               padding: EdgeInsets.only(
                 left: widget.onBack == null ? 0 : kMinInteractiveDimension,
               ),
-              child: Row(
-                children: [
-                  count,
-                  const SizedBox(width: Material3Config.spacing12),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: trailing,
-                    ),
-                  ),
-                ],
+              child: ActionDock(
+                edge: widget.actionEdge,
+                spacing: Material3Config.spacing12,
+                content: Align(
+                  alignment: widget.actionEdge == ActionEdge.leading
+                      ? AlignmentDirectional.centerEnd
+                      : AlignmentDirectional.centerStart,
+                  child: count,
+                ),
+                actions: [trailing],
               ),
             ),
           if (description != null && description.isNotEmpty)
