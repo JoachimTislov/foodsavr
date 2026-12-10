@@ -14,6 +14,7 @@ import '../features/third_party_integration/widgets/connections_list.dart';
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
 import '../services/camera_preference_service.dart';
+import '../services/collection_service.dart';
 import '../services/data_export_service.dart';
 import '../services/feature_module_resolver.dart';
 import '../utils/theme_notifier.dart';
@@ -155,6 +156,8 @@ class _SettingsViewState extends State<SettingsView> {
       SettingsSectionId.functionality => FunctionalitySection(
         camera: getIt<CameraPreferenceService>(),
         logger: getIt<Logger>(),
+        collections: getIt<CollectionService>(),
+        auth: _authService,
         modules: getIt.isRegistered<FeatureModuleResolver>()
             ? getIt<FeatureModuleResolver>()
             : null,

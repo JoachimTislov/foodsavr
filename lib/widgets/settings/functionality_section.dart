@@ -8,7 +8,6 @@ import '../../contracts/domain_lifecycle.dart';
 import '../../controllers/collection_preferences_controller.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../models/collection_model.dart';
-import '../../service_locator.dart';
 import '../../services/camera_preference_service.dart';
 import '../../services/collection_service.dart';
 import '../../services/feature_module_resolver.dart';
@@ -26,6 +25,8 @@ import 'settings_tile.dart';
 class FunctionalitySection extends StatelessWidget {
   final CameraPreferenceService camera;
   final Logger logger;
+  final CollectionService collections;
+  final IAuthService auth;
   final FeatureModuleResolver? modules;
   final DomainLifecycle? lifecycle;
 
@@ -33,6 +34,8 @@ class FunctionalitySection extends StatelessWidget {
     super.key,
     required this.camera,
     required this.logger,
+    required this.collections,
+    required this.auth,
     this.modules,
     this.lifecycle,
   });
@@ -45,7 +48,7 @@ class FunctionalitySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const BehaviorSettings(),
+        BehaviorSettings(collections: collections, auth: auth, logger: logger),
         gap,
         if (modules != null) ...[FeatureModulesSection(resolver: modules), gap],
         if (lifecycle != null) ...[
@@ -63,7 +66,16 @@ class FunctionalitySection extends StatelessWidget {
 
 /// Account-synced behavior preferences (see [CollectionPreferencesController]).
 class BehaviorSettings extends WatchingStatefulWidget {
-  const BehaviorSettings({super.key});
+  final CollectionService collections;
+  final IAuthService auth;
+  final Logger logger;
+
+  const BehaviorSettings({
+    super.key,
+    required this.collections,
+    required this.auth,
+    required this.logger,
+  });
 
   @override
   State<BehaviorSettings> createState() => _BehaviorSettingsState();
@@ -80,15 +92,14 @@ class _BehaviorSettingsState extends State<BehaviorSettings> {
 
   Future<void> _loadInventories() async {
     try {
-      final inventories = await getIt<CollectionService>()
-          .getCollectionsForUser(
-            getIt<IAuthService>().getUserId(),
-            type: CollectionType.inventory,
-          );
+      final inventories = await widget.collections.getCollectionsForUser(
+        widget.auth.getUserId(),
+        type: CollectionType.inventory,
+      );
       if (mounted) setState(() => _inventories = inventories);
     } catch (e) {
       // The default inventory then shows as the first-inventory fallback.
-      getIt<Logger>().w('Failed to load inventories for settings: $e');
+      widget.logger.w('Failed to load inventories for settings: $e');
     }
   }
 
