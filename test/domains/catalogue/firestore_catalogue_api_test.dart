@@ -180,6 +180,29 @@ void main() {
       expect((outcome).entry.ownerId, const OwnerId('global'));
     });
 
+    test('listGlobal lists the shared registry, name first', () async {
+      Future<void> seedGlobal(String id, String name, {String? description}) =>
+          firestore.collection('products').doc(id).set({
+            'id': id,
+            'userId': 'global',
+            'isGlobal': true,
+            'name': name,
+            'description': ?description,
+          });
+
+      await seedGlobal('z-1', 'Zucchini');
+      await seedGlobal('a-1', 'Apples', description: 'Fresh and crisp');
+      // A personal entry of the same owner never leaks into the listing.
+      await api.savePersonal(entry('mine', name: 'My private milk'));
+
+      final listed = await api.listGlobal();
+
+      expect(listed.map((e) => e.id), ['a-1', 'z-1']);
+      expect(listed.first.ownerId, const OwnerId('global'));
+      // A legacy global document's descriptive text reads as notes.
+      expect(listed.first.notes, 'Fresh and crisp');
+    });
+
     test('an external provider answers when the registries do not', () async {
       final external = provider(
         found: {'4006381333931': entry('ext-1', name: 'External milk')},
