@@ -344,6 +344,12 @@ abstract interface class CatalogueApi {
   /// Every personal entry of [ownerId].
   Future<List<CatalogueEntry>> listPersonal(OwnerId ownerId);
 
+  /// Every entry of the shared global registry, name first.
+  ///
+  /// The registry is read-only for owners: a new entry joins it only through
+  /// the publication gate of [submitGlobalCandidate].
+  Future<List<CatalogueEntry>> listGlobal();
+
   /// The personal entry [entryId] of [ownerId], or null when missing.
   Future<CatalogueEntry?> getPersonal(OwnerId ownerId, String entryId);
 

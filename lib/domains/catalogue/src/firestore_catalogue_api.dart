@@ -81,6 +81,24 @@ class FirestoreCatalogueApi implements CatalogueApi {
   }
 
   @override
+  Future<List<CatalogueEntry>> listGlobal() async {
+    final snapshot = await _firestore
+        .collection('products')
+        .where('isGlobal', isEqualTo: true)
+        .get();
+    final entries = <CatalogueEntry>[];
+    for (final doc in snapshot.docs) {
+      final entry = _globalEntry(doc);
+      if (entry != null) entries.add(entry);
+    }
+    entries.sort((a, b) {
+      final byName = a.name.compareTo(b.name);
+      return byName != 0 ? byName : a.id.compareTo(b.id);
+    });
+    return entries;
+  }
+
+  @override
   Future<CatalogueEntry?> getPersonal(OwnerId ownerId, String entryId) async {
     final doc = await _personal(ownerId).doc(entryId).get();
     return _entryOf(doc);
@@ -499,7 +517,9 @@ class FirestoreCatalogueApi implements CatalogueApi {
         unit: data['unit'] as String?,
         imageUrl: data['imageUrl'] as String?,
         source: data['source'] as String?,
-        notes: data['notes'] as String?,
+        // A global-registry document written before the catalogue domain
+        // keeps its descriptive text under `description`.
+        notes: data['notes'] as String? ?? data['description'] as String?,
         tags: tags == null
             ? const []
             : [for (final tag in tags as List) tag as String],
