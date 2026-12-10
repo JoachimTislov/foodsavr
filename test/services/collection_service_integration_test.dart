@@ -145,6 +145,18 @@ void main() {
     });
   });
 
+  group('getSettledCollection', () {
+    test('forwards the settled membership snapshot', () async {
+      when(
+        () => repository.getSettled('shop-1'),
+      ).thenAnswer((_) async => (collection: shoppingList, settled: true));
+      expect(await service.getSettledCollection('shop-1'), (
+        collection: shoppingList,
+        settled: true,
+      ));
+    });
+  });
+
   group('addCollection', () {
     test('throws FormatException for invalid collection', () async {
       const invalid = Collection(

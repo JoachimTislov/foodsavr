@@ -123,6 +123,13 @@ class CollectionService {
     }
   }
 
+  /// The collection at [id] together with whether its membership is settled.
+  ///
+  /// See [ICollectionRepository.getSettled].
+  Future<({Collection? collection, bool settled})> getSettledCollection(
+    String id,
+  ) => _collectionRepository.getSettled(id);
+
   Future<Collection> addCollection(Collection collection) async {
     _logger.i('Adding collection: ${collection.name}');
     final validationResult = _collectionValidator.validate(collection);

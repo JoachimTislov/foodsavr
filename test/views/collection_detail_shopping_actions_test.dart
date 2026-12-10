@@ -313,6 +313,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await history.load(userId), isEmpty);
+    expect(await history.loadAllPendingRemovals(), isEmpty);
     expect(find.byType(Checkbox), findsOneWidget);
     expect(find.textContaining('Added by hand'), findsNothing);
   });
