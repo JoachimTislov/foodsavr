@@ -803,7 +803,7 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertEqual(payload["apiVersion"], ss.API_VERSION)
         self.assertEqual(payload["kind"], ss.KIND)
         self.assertTrue(payload["status"]["offline"])
-        self.assertEqual(len(payload["status"]["components"]), 13)
+        self.assertEqual(len(payload["status"]["components"]), 14)
 
         strict_bad = copy.deepcopy(_load_repo_manifest())
         strict_bad["spec"]["router"]["mode"] = "remote"

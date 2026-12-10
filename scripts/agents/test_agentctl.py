@@ -219,6 +219,50 @@ class AgentctlTest(unittest.TestCase):
         self.assertEqual((summary["runs"], summary["exhausted_5h"]), (1, 0))
         self.assertEqual(summary["top_operation"]["operation"], "local_verify")
 
+    def test_status_counts_summary_less_and_stale_sessions_with_agent_remediations(self) -> None:
+        module = load_agentctl_module()
+        now = datetime.now(timezone.utc)
+        old = (now - timedelta(hours=72)).isoformat()
+        fresh = (now - timedelta(hours=1)).isoformat()
+        placeholder = "(auto-registered; no summary yet)"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root / "knowledge.sqlite3"
+            index = root / "index.jsonl"
+            events = root / "events"
+            events.mkdir()
+            index.write_text("".join(json.dumps(row) + "\n" for row in (
+                {"session_id": "t3-code:idle", "status": "active", "summary": placeholder, "started_at": old, "commits": [], "prs": []},
+                {"session_id": "t3-code:fresh", "status": "active", "summary": placeholder, "started_at": fresh, "commits": [], "prs": []},
+                {"session_id": "t3-code:described", "status": "active", "summary": "Operator wrote this", "started_at": old, "commits": [], "prs": []},
+                {"session_id": "t3-code:fine", "status": "active", "summary": "Current work", "started_at": fresh, "commits": [], "prs": []},
+            )))
+            report = {"metadata": {"name": "test"}, "status": {"offline": True, "components": [], "conditions": [], "reconcile": {"owner": [], "agent": []}}}
+            output = io.StringIO()
+            env = {"AGENTCTL_ONLINE": "0", "AGENT_EVENTS_DIR": str(events), "AGENT_LEDGER_FILE": str(root / "ledger.jsonl"),
+                   "AGENT_SESSION_HYGIENE": str(root / "hygiene.jsonl")}
+            with patch.object(module.ss, "validate_system_manifest", return_value=[]), \
+                    patch.object(module, "_local_system_snapshot", return_value=None), \
+                    patch.object(module.ss, "observe_agent_system", return_value=report), \
+                    patch.object(module, "INDEX", index), \
+                    patch.dict(os.environ, env), \
+                    contextlib.redirect_stdout(output):
+                code = module.main(["--database", str(database), "status", "--offline", "-o", "json"])
+            payload = json.loads(output.getvalue())
+        self.assertEqual(code, 0)
+        status = payload["status"]
+        component = next(row for row in status["components"] if row["name"] == "sessions")
+        self.assertEqual((component["namespace"], component["summary_less"], component["stale"], component["owner"]),
+                         ("observability", 2, 2, "agent"))
+        self.assertEqual([item["action"] for item in component["remediations"]], [
+            "scripts/agents/agentctl sessions list",
+            "scripts/agents/agentctl sessions maintain --close-stale",
+        ])
+        self.assertTrue(all(item["owner"] == "agent" for item in component["remediations"]))
+        rendered = module.ss.render_table({"kind": "AgentSystem", "metadata": {"name": "test"}, "status": status})
+        self.assertIn("[agent] observability/sessions: scripts/agents/agentctl sessions list", rendered)
+        self.assertIn("[agent] observability/sessions: scripts/agents/agentctl sessions maintain --close-stale", rendered)
+
     def test_knowledge_rebuild_indexes_workflow_runs_and_events(self) -> None:
         module = load_agentctl_module()
         with tempfile.TemporaryDirectory() as directory:
@@ -2927,6 +2971,149 @@ class TraceabilityTest(unittest.TestCase):
             self.assertEqual(self.index.read_text(), before)
             module.maintain(args)
         self.assertEqual(self.index.read_text(), before)
+
+    def test_ensure_session_derives_pr_title_then_commit_subject_and_keeps_explicit_summary(self) -> None:
+        module = load_agentctl_module()
+        record = {"session_id": "t3-code:s", "summary": "(auto-registered; no summary yet)", "prs": ["#621"], "commits": ["abc"]}
+        from_pr = module.ensure_session(record, pr_title="Fix session summaries", commit_subject="fix(agents): close stale sessions")
+        self.assertEqual((from_pr["summary"], from_pr["summary_source"], from_pr["derived_from"]),
+                         ("Fix session summaries", "derived", "pr"))
+        from_commit = module.ensure_session(record, commit_subject="fix(agents): close stale sessions")
+        self.assertEqual((from_commit["summary"], from_commit["derived_from"]), ("fix(agents): close stale sessions", "commit"))
+        explicit = module.ensure_session(record, summary="Operator wrote this", pr_title="Fix session summaries",
+                                         commit_subject="fix(agents): close stale sessions")
+        self.assertEqual((explicit["summary"], explicit["summary_source"]), ("Operator wrote this", "explicit"))
+        self.assertNotIn("derived_from", explicit)
+        self.assertEqual(record["summary"], "(auto-registered; no summary yet)")
+
+    def test_sessions_list_replaces_placeholder_summaries_that_have_a_commit_or_pr(self) -> None:
+        sha = self.commit("fix(agents): close stale sessions")
+        placeholder = "(auto-registered; no summary yet)"
+        self.write_jsonl(self.index, [
+            {"session_id": "t3-code:commit", "status": "active", "summary": placeholder, "commits": [sha], "prs": [], "started_at": "2026-11-22T00:00:00+00:00"},
+            {"session_id": "t3-code:pr", "status": "active", "summary": placeholder, "commits": [], "prs": ["#621"], "started_at": "2026-11-22T00:00:00+00:00"},
+            {"session_id": "t3-code:written", "status": "active", "summary": "Operator wrote this", "commits": [sha], "prs": [], "started_at": "2026-11-22T00:00:00+00:00"},
+            {"session_id": "t3-code:empty", "status": "active", "summary": placeholder, "commits": [], "prs": [], "started_at": "2026-11-22T00:00:00+00:00"},
+        ])
+        listed = {row["session_id"]: row for row in json.loads(self.cli(
+            "sessions", "--root", str(self.repo), "list", env=self._session_env(),
+        ).stdout)}
+        self.assertEqual((listed["t3-code:commit"]["summary"], listed["t3-code:commit"]["derived_from"]),
+                         ("fix(agents): close stale sessions", "commit"))
+        self.assertEqual((listed["t3-code:pr"]["summary"], listed["t3-code:pr"]["summary_source"]), ("PR #621", "derived"))
+        self.assertEqual(listed["t3-code:written"]["summary"], "Operator wrote this")
+        self.assertNotIn("summary_source", listed["t3-code:written"])
+        self.assertEqual(listed["t3-code:empty"]["summary"], placeholder)
+        self.assertNotIn(placeholder, listed["t3-code:commit"]["summary"] + listed["t3-code:pr"]["summary"])
+
+    def test_sessions_list_prefers_a_pull_request_title_over_the_commit_subject(self) -> None:
+        sha = self.commit("fix(agents): subject that must not win")
+        bindir = self.dir / "bin"
+        bindir.mkdir()
+        gh = bindir / "gh"
+        gh.write_text("#!/bin/sh\nprintf '%s\\n' '{\"title\":\"Fix session summaries\"}'\n")
+        gh.chmod(0o755)
+        self.write_jsonl(self.index, [{
+            "session_id": "t3-code:pr", "status": "active", "summary": "(auto-registered; no summary yet)",
+            "commits": [sha], "prs": ["#621"], "started_at": "2026-11-22T00:00:00+00:00",
+        }])
+        listed = json.loads(self.cli(
+            "sessions", "--root", str(self.repo), "list",
+            env=self._session_env(AGENTCTL_ONLINE="1", PATH=f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}"),
+        ).stdout)
+        self.assertEqual((listed[0]["summary"], listed[0]["derived_from"]), ("Fix session summaries", "pr"))
+
+    def test_explicit_summary_wins_over_a_derived_commit_subject(self) -> None:
+        sha = self.commit("fix(agents): close stale sessions")
+        self.write_jsonl(self.index, [{
+            "session_id": "t3-code:s", "status": "active", "summary": "(auto-registered; no summary yet)",
+            "commits": [sha], "prs": ["#621"], "started_at": "2026-11-22T00:00:00+00:00",
+        }])
+        env = self._session_env()
+        self.cli("sessions", "--root", str(self.repo), "maintain", "--session", "t3-code:s", "--summary", "Operator wrote this", env=env)
+        listed = json.loads(self.cli("sessions", "--root", str(self.repo), "list", env=env).stdout)
+        self.assertEqual((listed[0]["summary"], listed[0]["summary_source"]), ("Operator wrote this", "explicit"))
+
+    def test_close_stale_completes_idle_sessions_without_rewriting_the_index(self) -> None:
+        now = datetime.now(timezone.utc)
+        old = (now - timedelta(hours=72)).isoformat()
+        fresh = (now - timedelta(hours=1)).isoformat()
+        placeholder = "(auto-registered; no summary yet)"
+        self.write_jsonl(self.index, [
+            {"session_id": "t3-code:stale", "status": "active", "summary": placeholder, "started_at": old, "commits": [], "prs": []},
+            {"session_id": "t3-code:fresh", "status": "active", "summary": placeholder, "started_at": fresh, "commits": [], "prs": []},
+            {"session_id": "t3-code:ledger", "status": "active", "summary": placeholder, "started_at": old, "commits": [], "prs": []},
+            {"session_id": "t3-code:event", "status": "active", "summary": placeholder, "started_at": old, "commits": [], "prs": []},
+        ])
+        self.write_jsonl(self.ledger, [{"timestamp": fresh, "session_id": "t3-code:ledger", "event": "still working"}])
+        events = self.dir / "events"
+        events.mkdir()
+        event_name = now.strftime("%Y%m%dT%H%M%S") + "000000Z-t3-code-event-aaaaaa.jsonl"
+        event_path = events / event_name
+        event_path.write_text(json.dumps({
+            "stream": "sessions", "session_id": "t3-code:event", "status": "active", "summary": placeholder, "started_at": old,
+        }) + "\n")
+        before_index, before_event = self.index.read_bytes(), event_path.read_bytes()
+        env = self._session_env(AGENT_EVENTS_DIR=str(events))
+        result = json.loads(self.cli("sessions", "--root", str(self.repo), "maintain", "--close-stale", env=env).stdout)
+        listed = {row["session_id"]: row for row in json.loads(self.cli("sessions", "--root", str(self.repo), "list", env=env).stdout)}
+        self.assertEqual(result["still_active_stale"], [])
+        self.assertEqual(listed["t3-code:stale"]["status"], "completed")
+        self.assertEqual(listed["t3-code:stale"]["closed_reason"], "stale")
+        self.assertEqual(listed["t3-code:fresh"]["status"], "active")
+        self.assertEqual(listed["t3-code:ledger"]["status"], "active")
+        self.assertEqual(listed["t3-code:event"]["status"], "active")
+        self.assertEqual(self.index.read_bytes(), before_index)
+        self.assertEqual(event_path.read_bytes(), before_event)
+
+    def test_close_stale_archives_archivable_sessions_and_still_closes_when_archive_fails(self) -> None:
+        module = load_agentctl_module()
+        old = (datetime.now(timezone.utc) - timedelta(hours=72)).isoformat()
+        self.write_jsonl(self.index, [
+            {"session_id": "claude-code:old", "harness": "claude-code", "status": "active", "summary": "done", "started_at": old, "commits": [], "prs": []},
+            {"session_id": "t3-code:old", "harness": "t3-code", "status": "active", "summary": "done", "started_at": old, "commits": [], "prs": []},
+        ])
+        args = argparse.Namespace(index=str(self.index), root=str(self.repo), close_stale=True, summary=None, session=None, offline=True)
+        env = {"AGENT_LEDGER_FILE": str(self.ledger), "AGENT_EVENTS_DIR": str(self.dir / "no-events"),
+               "AGENT_SESSION_HYGIENE": str(self.dir / "hygiene.jsonl"), "AGENTCTL_ONLINE": "0"}
+        calls: list[str] = []
+
+        def fake_archive(session_id: str, config: dict, redactor: object) -> dict:
+            calls.append(session_id)
+            if session_id.startswith("claude-code:fail"):
+                raise module.sa.ArchiveError("bucket missing")
+            return {"status": "archived", "session_id": session_id}
+
+        with patch.dict(os.environ, env), patch.object(module, "archive_config", return_value={"project": "p", "bucket": "b", "prefix": "sessions/"}), \
+                patch.object(module.sa, "archive", side_effect=fake_archive), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(module.session_maintain(args), 0)
+        payload = json.loads(out.getvalue())
+        self.assertEqual(calls, ["claude-code:old"])
+        self.assertEqual(payload["closed"], ["claude-code:old", "t3-code:old"])
+        self.assertEqual(payload["still_active_stale"], [])
+        self.assertEqual(payload["archived"], [{"status": "archived", "session_id": "claude-code:old"}])
+        self.assertEqual(self.index.read_text().count("\"status\": \"active\""), 2)
+
+        self.write_jsonl(self.index, [
+            {"session_id": "claude-code:fail", "harness": "claude-code", "status": "active", "summary": "done", "started_at": old, "commits": [], "prs": []},
+        ])
+        failed_hygiene = self.dir / "hygiene-fail.jsonl"
+        env["AGENT_SESSION_HYGIENE"] = str(failed_hygiene)
+        with patch.dict(os.environ, env), patch.object(module, "archive_config", return_value={"project": "p", "bucket": "b", "prefix": "sessions/"}), \
+                patch.object(module.sa, "archive", side_effect=fake_archive), contextlib.redirect_stdout(io.StringIO()) as failed_out:
+            self.assertEqual(module.session_maintain(args), 0)
+        failed = json.loads(failed_out.getvalue())
+        self.assertEqual(failed["closed"], ["claude-code:fail"])
+        self.assertEqual(failed["archived"][0]["status"], "skipped")
+        self.assertIn("bucket missing", failed["archived"][0]["reason"])
+        self.assertEqual(failed["still_active_stale"], [])
+
+    def _session_env(self, **extra: str) -> dict[str, str]:
+        events = self.dir / "empty-events"
+        events.mkdir(exist_ok=True)
+        env = {"AGENTCTL_ONLINE": "0", "AGENT_EVENTS_DIR": str(events), "AGENT_SESSION_HYGIENE": str(self.dir / "hygiene.jsonl")}
+        env.update(extra)
+        return env
 
     def test_trace_infer_is_opt_in_labelled_and_not_coverage(self) -> None:
         module = load_agentctl_module()
