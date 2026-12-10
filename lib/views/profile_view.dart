@@ -1,26 +1,27 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:logger/logger.dart';
 import 'package:watch_it/watch_it.dart';
 
 import '../constants/material3_config.dart';
 import '../constants/public_routes.dart';
 import '../controllers/user_controller.dart';
+import '../interfaces/i_auth_service.dart';
+import '../service_locator.dart';
+import '../utils/sign_out_flow.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/settings/password_action_tile.dart';
-import '../utils/sign_out_flow.dart';
 import '../widgets/settings/settings_section.dart';
-import '../widgets/settings/social_connections_section.dart';
-import '../service_locator.dart';
-
-import 'package:logger/logger.dart';
-
-import '../interfaces/i_auth_service.dart';
 
 /// The signed-in account: who it is, how it signs in, sign out and removal.
-/// App preferences live in Settings.
+///
+/// Shown as a sub-section of Settings. [embedded] omits the scaffold so the
+/// settings page owns the app bar. Social sign-in is its own settings section.
 class ProfileView extends WatchingStatefulWidget {
-  const ProfileView({super.key});
+  final bool embedded;
+
+  const ProfileView({super.key, this.embedded = false});
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -39,6 +40,88 @@ class _ProfileViewState extends State<ProfileView> {
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
 
+    final body = CustomScrollView(
+      slivers: [
+        SliverContentConstraint(
+          maxWidth: SettingsSection.maxContentWidth,
+          slivers: [
+            SliverToBoxAdapter(
+              child: _ProfileHeader(
+                name: authController.displayName,
+                email: authController.email,
+                avatarUrl: authController.photoUrl,
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.all(16),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  const SizedBox(height: 16),
+                  Text(
+                    'profile.account_settings'.tr(),
+                    style: textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.2,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _SettingsGroup(
+                    items: [
+                      if (authController.isAnonymous)
+                        _SettingsItem(
+                          icon: Icons.person_add_alt_1_outlined,
+                          label: 'profile.create_account'.tr(),
+                          onTap: () => context.go('/auth?mode=signup'),
+                        ),
+                      if (PasswordActionTile.appliesTo(authController.user))
+                        PasswordActionTile(
+                          authService: getIt<IAuthService>(),
+                          logger: getIt<Logger>(),
+                          onChanged: _refresh,
+                        ),
+                      _SettingsItem(
+                        icon: Icons.mail_outline,
+                        label: 'profile.change_email'.tr(),
+                        onTap: () =>
+                            _showChangeEmailSheet(context, authController),
+                      ),
+                      _SettingsItem(
+                        icon: Icons.logout,
+                        label: 'profile.log_out'.tr(),
+                        isDestructive: true,
+                        onTap: () => getIt<SignOutFlow>().run(context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'profile.danger_zone'.tr(),
+                    style: textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.2,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _SettingsGroup(
+                    items: [
+                      _SettingsItem(
+                        icon: Icons.delete_outline,
+                        label: 'profile.delete_account'.tr(),
+                        isDestructive: true,
+                        onTap: () => context.push(PublicRoutes.deleteAccount),
+                      ),
+                    ],
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    if (widget.embedded) return body;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -47,93 +130,7 @@ class _ProfileViewState extends State<ProfileView> {
         ),
         centerTitle: true,
       ),
-      body: CustomScrollView(
-        slivers: [
-          SliverContentConstraint(
-            maxWidth: SettingsSection.maxContentWidth,
-            slivers: [
-              SliverToBoxAdapter(
-                child: _ProfileHeader(
-                  name: authController.displayName,
-                  email: authController.email,
-                  avatarUrl: authController.photoUrl,
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.all(16),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    const SizedBox(height: 16),
-                    Text(
-                      'profile.account_settings'.tr(),
-                      style: textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _SettingsGroup(
-                      items: [
-                        if (authController.isAnonymous)
-                          _SettingsItem(
-                            icon: Icons.person_add_alt_1_outlined,
-                            label: 'profile.create_account'.tr(),
-                            onTap: () => context.go('/auth?mode=signup'),
-                          ),
-                        if (PasswordActionTile.appliesTo(authController.user))
-                          PasswordActionTile(
-                            authService: getIt<IAuthService>(),
-                            logger: getIt<Logger>(),
-                            onChanged: _refresh,
-                          ),
-                        _SettingsItem(
-                          icon: Icons.mail_outline,
-                          label: 'profile.change_email'.tr(),
-                          onTap: () =>
-                              _showChangeEmailSheet(context, authController),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.logout,
-                          label: 'profile.log_out'.tr(),
-                          isDestructive: true,
-                          onTap: () => getIt<SignOutFlow>().run(context),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    SocialConnectionsSection(
-                      authService: getIt<IAuthService>(),
-                      logger: getIt<Logger>(),
-                      onChanged: _refresh,
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'profile.danger_zone'.tr(),
-                      style: textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _SettingsGroup(
-                      items: [
-                        _SettingsItem(
-                          icon: Icons.delete_outline,
-                          label: 'profile.delete_account'.tr(),
-                          isDestructive: true,
-                          onTap: () => context.push(PublicRoutes.deleteAccount),
-                        ),
-                      ],
-                    ),
-                  ]),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      body: body,
     );
   }
 

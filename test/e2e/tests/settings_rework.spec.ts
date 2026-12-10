@@ -13,6 +13,7 @@ async function openSettings(page: Page, width: number) {
   await openApp(page);
   await waitForDashboard(page);
   await goToSettings(page);
+  await page.getByRole('button', { name: 'Import and export', exact: true }).click();
   await expect(page.getByText('DATA EXPORT', { exact: true })).toBeVisible({
     timeout: 15_000,
   });
@@ -35,23 +36,20 @@ test.describe('Settings rework', () => {
   test('wide windows keep a centered column of preferences', async ({ page }) => {
     await openSettings(page, 1280);
 
-    for (const title of ['PERMISSIONS', 'DATA EXPORT', 'ABOUT']) {
-      await expect(page.getByText(title, { exact: true })).toBeVisible();
-    }
+    await page.getByRole('button', { name: 'Functionality', exact: true }).click();
+    await expect(page.getByText('PERMISSIONS', { exact: true })).toBeVisible();
     const header = await page.getByText('PERMISSIONS', { exact: true }).boundingBox();
     expect(header, 'section header should have a bounding box').not.toBeNull();
-    // A 680px column centered in a wide window starts far from the left edge.
+    // The section sits in the detail pane, past the hub.
     expect(header!.x).toBeGreaterThan(250);
 
     await expect(
       page.getByRole('switch', { name: /Camera access/ }),
     ).toBeChecked();
 
-    // Account management lives on the profile page.
-    await expect(page.getByText('ACCOUNT', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('CONNECTIONS', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('bob@example.com')).toHaveCount(0);
     await expect(page.getByText('Delete Account')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Profile', exact: true }).click();
+    await expect(page.getByText('bob@example.com')).toBeVisible();
   });
 
   test('the profile page holds the account, connections and removal', async ({
@@ -72,27 +70,29 @@ test.describe('Settings rework', () => {
     await expect(page.getByText('Add password')).toHaveCount(0);
     await expect(page.getByText('Change Email', { exact: true })).toBeVisible();
     await expect(page.getByText('Log Out', { exact: true })).toBeVisible();
+    await expect(page.getByText('Delete Account')).toBeVisible();
+    await page.getByRole('button', { name: 'Social connections', exact: true }).click();
     for (const provider of ['Google', 'Facebook']) {
       await expect(
         page.getByRole('button', { name: `Connect ${provider}` }),
       ).toBeVisible();
     }
-    await expect(page.getByText('Delete Account')).toBeVisible();
   });
 
   test('the language pill switches the language in place', async ({ page }) => {
     await openSettings(page, 1280);
 
+    await page.getByRole('button', { name: 'Language', exact: true }).click();
     await page
       .getByRole('button', { name: 'Norwegian', exact: true })
       .dispatchEvent('click');
-    await expect(page.getByText('TILLATELSER', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Funksjonalitet', exact: true })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await page
       .getByRole('button', { name: 'Engelsk', exact: true })
       .dispatchEvent('click');
-    await expect(page.getByText('PERMISSIONS', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Functionality', exact: true })).toBeVisible();
   });
 
   test('wide export downloads CSV by default and JSON on request', async ({

@@ -140,7 +140,7 @@ test.describe('URL-backed legal and delete-account modals', () => {
     await deleteDialog
       .getByRole('button', { name: 'Close' })
       .dispatchEvent('click');
-    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page).toHaveURL(/\/settings\/profile$/);
     await goToSettings(page);
 
     // Runtime hashchange bridge resolves Facebook-style # URLs in place.
