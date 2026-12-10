@@ -348,5 +348,169 @@ void main() {
         expect(otherTx.duplicateCheck?.isUnique, isTrue);
       },
     );
+
+    test(
+      'partial apply records only applied items so rejected items do not false-positive',
+      () async {
+        final inventory = FakeInventoryApi();
+        final sessionGuard = SessionDuplicateGuard(
+          const CoreIntakeDuplicateDetector(),
+        );
+        final intake = SessionIntakeApi(
+          inventory,
+          duplicateGuard: sessionGuard,
+        );
+        const owner = OwnerId('u1');
+        final at = DateTime.utc(2026, 12, 10, 16, 45);
+
+        final first = await intake.review(
+          IntakeSubmission.camera(
+            ownerId: owner,
+            sourceId: 'scan-partial',
+            items: intakeItems(_basket),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 24900,
+          ),
+        );
+        await intake.applyKept(first, only: const {0, 1});
+
+        // Rescanning only the unapplied items is unique.
+        final unapplied = await intake.review(
+          IntakeSubmission.camera(
+            ownerId: owner,
+            sourceId: 'scan-rest',
+            items: intakeItems(_basket.sublist(2)),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+          ),
+        );
+        expect(unapplied.duplicateCheck?.isUnique, isTrue);
+
+        // Rescanning the actually applied subset flags possibleDuplicate.
+        final appliedAgain = await intake.review(
+          IntakeSubmission.camera(
+            ownerId: owner,
+            sourceId: 'scan-applied',
+            items: intakeItems(_basket.sublist(0, 2)),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+          ),
+        );
+        expect(appliedAgain.duplicateCheck?.needsConfirmation, isTrue);
+      },
+    );
+
+    test(
+      'reverting a loyalty pass unrecords its external key so re-submitting is unique',
+      () async {
+        final inventory = FakeInventoryApi();
+        final sessionGuard = SessionDuplicateGuard(
+          const CoreIntakeDuplicateDetector(),
+        );
+        final intake = SessionIntakeApi(
+          inventory,
+          duplicateGuard: sessionGuard,
+        );
+        const owner = OwnerId('u1');
+        final at = DateTime.utc(2026, 12, 10, 16, 45);
+
+        final first = await intake.review(
+          IntakeSubmission.external(
+            ownerId: owner,
+            sourceId: 'rema-ae',
+            externalId: 'tx-revert',
+            items: intakeItems(_basket),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 24900,
+          ),
+        );
+        final applied = await intake.applyKept(first);
+        expect(applied, isNotNull);
+
+        // Before revert: confirmed duplicate.
+        final beforeRevert = await intake.review(
+          IntakeSubmission.external(
+            ownerId: owner,
+            sourceId: 'rema-ae',
+            externalId: 'tx-revert',
+            items: intakeItems(_basket),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 24900,
+          ),
+        );
+        expect(beforeRevert.duplicateCheck?.isConfirmedDuplicate, isTrue);
+
+        // Revert the pass: key and fingerprint are unrecorded.
+        final revert = await intake.revertPass(first, applied!.pass);
+        expect(revert.reverted, isTrue);
+
+        final afterRevert = await intake.review(
+          IntakeSubmission.external(
+            ownerId: owner,
+            sourceId: 'rema-ae',
+            externalId: 'tx-revert',
+            items: intakeItems(_basket),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 24900,
+          ),
+        );
+        expect(afterRevert.duplicateCheck?.isUnique, isTrue);
+      },
+    );
+
+    test(
+      'derives purchase total from IntakeItem.price so different totals stay unique',
+      () async {
+        final inventory = FakeInventoryApi();
+        final sessionGuard = SessionDuplicateGuard(
+          const CoreIntakeDuplicateDetector(),
+        );
+        final intake = SessionIntakeApi(
+          inventory,
+          duplicateGuard: sessionGuard,
+        );
+        const owner = OwnerId('u1');
+        final at = DateTime.utc(2026, 12, 10, 16, 45);
+
+        List<IntakeItem> priced(double unitPrice) => [
+          for (final (i, name) in _basket.indexed)
+            IntakeItem(
+              product: ProductSnapshot(
+                productId: ProductId('p-$i'),
+                name: name,
+              ),
+              quantity: 1,
+              price: unitPrice,
+            ),
+        ];
+
+        final first = await intake.review(
+          IntakeSubmission.camera(
+            ownerId: owner,
+            sourceId: 'scan-cheap',
+            items: priced(20),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+          ),
+        );
+        await intake.applyKept(first);
+
+        // Same basket, same store and day, but wildly different derived total.
+        final differentTotal = await intake.review(
+          IntakeSubmission.camera(
+            ownerId: owner,
+            sourceId: 'scan-expensive',
+            items: priced(80),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+          ),
+        );
+        expect(differentTotal.duplicateCheck?.isUnique, isTrue);
+      },
+    );
   });
 }

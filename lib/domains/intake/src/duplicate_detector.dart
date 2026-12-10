@@ -150,6 +150,35 @@ class SessionDuplicateGuard {
     }
   }
 
+  /// Removes a previously recorded [fingerprint] for [ownerId], for example
+  /// when an applied pass is reverted so re-submitting the same transaction is
+  /// no longer flagged as a confirmed duplicate.
+  void unrecord(OwnerId ownerId, PurchaseFingerprint fingerprint) {
+    final recent = _recent[ownerId.value];
+    if (recent != null) {
+      final index = recent.lastIndexOf(fingerprint);
+      if (index >= 0) recent.removeAt(index);
+      if (recent.isEmpty) _recent.remove(ownerId.value);
+    }
+    if (fingerprint.hasExternalKey) {
+      final stillHasKey =
+          _recent[ownerId.value]?.any(
+            (entry) =>
+                entry.sourceId == fingerprint.sourceId &&
+                entry.externalTransactionId ==
+                    fingerprint.externalTransactionId,
+          ) ??
+          false;
+      if (!stillHasKey) {
+        final keys = _externalKeys[ownerId.value];
+        keys?.remove((fingerprint.sourceId, fingerprint.externalTransactionId));
+        if (keys != null && keys.isEmpty) {
+          _externalKeys.remove(ownerId.value);
+        }
+      }
+    }
+  }
+
   /// Drops everything tracked for [ownerId], for example on sign-out.
   void clearOwner(OwnerId ownerId) {
     _recent.remove(ownerId.value);

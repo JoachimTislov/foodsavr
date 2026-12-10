@@ -31,7 +31,12 @@ enum IntakeChannel {
 /// One item an external submit offered, already matched to a product
 /// (#739), kept or discarded by the user for the next apply.
 class IntakeItem {
-  IntakeItem({required this.product, required this.quantity, this.keep = true});
+  IntakeItem({
+    required this.product,
+    required this.quantity,
+    this.keep = true,
+    this.price,
+  });
 
   /// The product the item is applied to.
   final ProductSnapshot product;
@@ -42,15 +47,20 @@ class IntakeItem {
   /// Whether the next apply adds this item; false discards it.
   bool keep;
 
+  /// Optional unit price in major currency units, used to derive the purchase
+  /// total for duplicate detection when the submission carries no explicit total.
+  final double? price;
+
   @override
   bool operator ==(Object other) =>
       other is IntakeItem &&
       other.product == product &&
       other.quantity == quantity &&
-      other.keep == keep;
+      other.keep == keep &&
+      other.price == price;
 
   @override
-  int get hashCode => Object.hash(runtimeType, product, quantity, keep);
+  int get hashCode => Object.hash(runtimeType, product, quantity, keep, price);
 
   @override
   String toString() => 'IntakeItem($product, $quantity, keep: $keep)';
