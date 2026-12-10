@@ -43,6 +43,10 @@ class SessionIntakeApi implements IntakeApi {
   /// Tails of the running applies and reverts, keyed by owner and source.
   final Map<String, Future<void>> _running = {};
 
+  /// Fingerprints recorded in [_duplicateGuard] per applied pass, keyed by
+  /// owner and operation id, so [_revertPass] can unrecord them cleanly.
+  final Map<String, PurchaseFingerprint> _recordedPassFingerprints = {};
+
   static final _random = Random.secure();
 
   @override
@@ -116,41 +120,55 @@ class SessionIntakeApi implements IntakeApi {
         occurredAt: DateTime.now(),
       ),
     );
-    final firstActivePass = review.passes.every((pass) => pass.reverted);
     final pass = IntakePass(
       operationId: operationId,
       itemIndexes: appliedIndexes,
     );
     review.applied(pass);
-    if (firstActivePass && !outcome.duplicate) {
-      _duplicateGuard?.record(
-        review.submission.ownerId,
-        _fingerprintOf(review.submission),
+    final guard = _duplicateGuard;
+    if (guard != null && !outcome.duplicate) {
+      final fingerprint = _fingerprintOf(
+        review.submission,
+        itemIndexes: appliedIndexes,
       );
+      guard.record(review.submission.ownerId, fingerprint);
+      _recordedPassFingerprints[_passKey(
+            review.submission.ownerId,
+            operationId,
+          )] =
+          fingerprint;
     }
     return IntakeApply(review: review, pass: pass, outcome: outcome);
   }
 
-  PurchaseFingerprint _fingerprintOf(IntakeSubmission submission) {
+  PurchaseFingerprint _fingerprintOf(
+    IntakeSubmission submission, {
+    Set<int>? itemIndexes,
+  }) {
     final isExternal = submission.channel == IntakeChannel.external;
     final registeredAt = submission.purchasedAt ?? DateTime.utc(1970);
+    final includedIndexes = itemIndexes == null
+        ? [for (var i = 0; i < submission.items.length; i++) i]
+        : (itemIndexes.toList()..sort());
+    final isFullSubmission = includedIndexes.length == submission.items.length;
     return PurchaseFingerprint.fromLineItems(
       items: [
-        for (final (index, item) in submission.items.indexed)
+        for (final index in includedIndexes)
           LineItem(
             id: '${submission.sourceId}:$index',
-            rawName: item.product.name,
+            rawName: submission.items[index].product.name,
             source: isExternal
                 ? IngestionSource.loyaltyApi
                 : IngestionSource.receipt,
-            quantity: item.quantity,
-            barcode: item.product.barcode,
+            quantity: submission.items[index].quantity,
+            barcode: submission.items[index].product.barcode,
+            price: submission.items[index].price,
             purchasedAt: submission.purchasedAt,
             registeredAt: registeredAt,
           ),
       ],
       storeChain: submission.storeChain,
-      totalCents: submission.totalCents,
+      totalCents: isFullSubmission ? submission.totalCents : null,
       purchasedAt: submission.purchasedAt,
       sourceId: isExternal ? submission.sourceId : null,
       externalTransactionId: isExternal ? submission.externalId : null,
@@ -165,9 +183,20 @@ class SessionIntakeApi implements IntakeApi {
       review.submission.ownerId,
       pass.operationId,
     );
-    if (outcome.reverted) review.reverted(pass);
+    if (outcome.reverted) {
+      review.reverted(pass);
+      final recorded = _recordedPassFingerprints.remove(
+        _passKey(review.submission.ownerId, pass.operationId),
+      );
+      if (recorded != null) {
+        _duplicateGuard?.unrecord(review.submission.ownerId, recorded);
+      }
+    }
     return outcome;
   }
+
+  String _passKey(OwnerId ownerId, OperationId operationId) =>
+      '${ownerId.value}/${operationId.value}';
 
   /// A fresh operation id for one camera-OCR pass.
   OperationId _cameraPassId() => OperationId(
