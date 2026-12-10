@@ -11,6 +11,9 @@ import 'package:foodsavr/controllers/pwa_install_controller.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/injection.dart';
+import 'package:foodsavr/platform/events/domain_event_bus.dart';
+import 'package:foodsavr/platform/lifecycle/app_tasks.dart';
+import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
@@ -119,6 +122,31 @@ abstract class RegisterModule {
   @lazySingleton
   SourceAdapterRegistry get sourceAdapters =>
       SourceAdapterRegistry.alphabetical(getIt.getAll<SourceAdapter>());
+
+  /// The awaitable, fail-soft bus domains publish events to (D11, ADR 0013).
+  /// Every registered [DomainEventSubscriber] is notified, then any handler
+  /// subscribed at runtime.
+  @lazySingleton
+  DomainEventBus get domainEventBus => InMemoryDomainEventBus(
+    subscribers: getIt.getAll<DomainEventSubscriber>(),
+    logger: getIt<Logger>(),
+  );
+
+  /// One prefix-scoped local store (D10, ADR 0013), so domains and the
+  /// erasure runner work with dynamic keys without a static allow-list.
+  @lazySingleton
+  LocalKeyValueStore get localKeyValueStore =>
+      SharedPreferencesLocalKeyValueStore(SharedPreferencesAsync());
+
+  /// Every registered [StartupTask], in deterministic (priority, id) order.
+  @lazySingleton
+  StartupTaskRunner get startupTaskRunner =>
+      StartupTaskRunner(getIt.getAll<StartupTask>(), getIt<Logger>());
+
+  /// Every registered [OfflineSyncTask], replayed by `OfflineSync`.
+  @lazySingleton
+  OfflineSyncRunner get offlineSyncRunner =>
+      OfflineSyncRunner(getIt.getAll<OfflineSyncTask>(), getIt<Logger>());
 }
 
 /// Firestore settings with offline persistence enabled.

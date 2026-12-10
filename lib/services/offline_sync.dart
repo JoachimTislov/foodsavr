@@ -4,22 +4,42 @@ import 'package:flutter/widgets.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
+import '../platform/lifecycle/app_tasks.dart';
 import 'barcode_lookup_queue.dart';
 import 'product_service.dart';
 
 /// Replays barcode lookups queued while offline: at start, whenever the app
 /// resumes, and periodically while the queue is not empty.
+@Named('barcodeLookup')
+@LazySingleton(as: OfflineSyncTask)
+class BarcodeLookupOfflineSyncTask implements OfflineSyncTask {
+  BarcodeLookupOfflineSyncTask(this._productService, this._queue);
+
+  final ProductService _productService;
+  final BarcodeLookupQueue _queue;
+
+  @override
+  String get id => 'barcodeLookup';
+
+  @override
+  bool get hasPendingWork => _queue.length > 0;
+
+  @override
+  Future<void> sync() => _productService.replayQueuedLookups();
+}
+
+/// Triggers the registered [OfflineSyncTask] plugins: at start, whenever the
+/// app resumes, and periodically while a task has pending work.
 @lazySingleton
 class OfflineSync {
   static const retryInterval = Duration(seconds: 30);
 
-  final ProductService _productService;
-  final BarcodeLookupQueue _queue;
+  final OfflineSyncRunner _runner;
   final Logger _logger;
   Timer? _timer;
   AppLifecycleListener? _lifecycle;
 
-  OfflineSync(this._productService, this._queue, this._logger);
+  OfflineSync(this._runner, this._logger);
 
   void start() {
     if (_timer != null) return;
@@ -28,15 +48,14 @@ class OfflineSync {
     replay();
   }
 
-  /// Replays the queue unless it is empty; failures are logged and retried on
+  /// Replays every task with pending work; failures are logged and retried on
   /// the next trigger.
   void replay() {
-    if (_queue.length == 0) return;
     unawaited(
-      _productService.replayQueuedLookups().then<void>(
+      _runner.replayAll().then<void>(
         (_) {},
         onError: (Object e) =>
-            _logger.w('Queued barcode lookup replay failed: ${e.runtimeType}'),
+            _logger.w('Offline sync replay failed: ${e.runtimeType}'),
       ),
     );
   }
