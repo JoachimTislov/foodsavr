@@ -1,23 +1,29 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/multi_scan_controller.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
-import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/services/scan_stock_service.dart';
 
 import '../support/add_product_harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  MultiScanController buildController() => MultiScanController(
+    getIt<CatalogueApi>(),
+    getIt<InventoryApi>(),
+    getIt<ScanStockService>(),
+    'user',
+    BarcodeScannerService(),
+  );
+
   test('a stationary package counts once across barcode formats', () async {
     final harness = AddProductHarness();
     await harness.register();
-    final controller = MultiScanController(
-      getIt(),
-      getIt(),
-      'user',
-      BarcodeScannerService(),
-    );
+    final controller = buildController();
     addTearDown(controller.dispose);
 
     await controller.accept('036000291452', 'en', at: DateTime(2027));
@@ -30,38 +36,35 @@ void main() {
   test('retrying Done after a partial form save does not add twice', () async {
     final harness = AddProductHarness();
     await harness.register();
-    final controller = MultiScanController(
-      getIt(),
-      getIt(),
-      'user',
-      BarcodeScannerService(),
-    );
+    final controller = buildController();
     addTearDown(controller.dispose);
     await controller.accept('2098765432101', 'en');
 
     final done = await controller.finish(null, (draft) async {
-      harness.repository.products.add(draft.copyWith(id: 'created'));
-      getIt<ProductService>().invalidateCache();
+      // The form registered the barcode under the owner, then failed.
+      harness.catalogue.personal.putIfAbsent('user', () => {});
+      harness.catalogue.personal['user']![draft.barcode!] = CatalogueEntry(
+        id: draft.barcode!,
+        ownerId: const OwnerId('user'),
+        name: draft.barcode!,
+        barcode: draft.barcode,
+      );
       return false;
     });
     expect(done, isFalse);
     expect(controller.batches.single.saved, isTrue);
 
     expect(await controller.finish(null, (_) async => false), isTrue);
-    expect(harness.repository.updated, isEmpty);
+    // No stock was ever written for the manual registration.
+    expect(harness.inventory.entryById('p_02098765432101'), isNull);
   });
 
-  test('a scan the pipeline does not accept is left for the review form, '
-      'an accepted one is saved without it', () async {
+  test('a barcode no registry knows is left for the registration form, '
+      'a resolved one is saved without it', () async {
     final harness = AddProductHarness();
     await harness.register();
     harness.openFoodFacts.known['7038010000737'] = 'Tine Helmelk';
-    final controller = MultiScanController(
-      getIt(),
-      getIt(),
-      'user',
-      BarcodeScannerService(),
-    );
+    final controller = buildController();
     addTearDown(controller.dispose);
 
     await controller.accept('7038010000737', 'en', at: DateTime(2027));
@@ -81,6 +84,11 @@ void main() {
 
     expect(done, isTrue);
     expect(reviewed, ['2098765432101']);
-    expect(harness.repository.added.map((p) => p.name), ['Tine Helmelk']);
+    // The resolved scan became a dated entry of its registration.
+    expect(harness.inventory.stockOf(const ProductId('7038010000737')), 1);
+    final entries = await harness.inventory.listEntries(const OwnerId('user'));
+    final dated = entries.where((e) => e.expiryDate != null).single;
+    expect(dated.estimated, isTrue);
+    expect(dated.product.name, 'Tine Helmelk');
   });
 }

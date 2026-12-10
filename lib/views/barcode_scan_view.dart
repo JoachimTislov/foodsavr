@@ -12,13 +12,14 @@ import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart
 import '../constants/material3_config.dart';
 import '../controllers/multi_scan_controller.dart';
 import '../controllers/collection_preferences_controller.dart';
-import '../services/collection_service.dart';
+import '../domains/catalogue/api.dart';
+import '../domains/inventory/api.dart';
+import '../services/scan_stock_service.dart';
 import '../widgets/product/multi_scan_panel.dart';
 import 'product_form_view.dart';
 import '../service_locator.dart';
 import '../services/barcode_scanner_service.dart';
 import '../services/camera_permission_service.dart';
-import '../services/open_food_facts_client.dart';
 import '../utils/barcode_validator.dart';
 import '../utils/barcode_scan_action.dart';
 import '../utils/product_add_helper.dart';
@@ -28,7 +29,6 @@ import '../widgets/product/product_lookup_panel.dart';
 import '../widgets/product/web_barcode_scanner.dart';
 import '../controllers/pwa_install_controller.dart';
 import '../interfaces/i_auth_service.dart';
-import '../services/product_service.dart';
 
 class BarcodeScanView extends StatefulWidget {
   const BarcodeScanView({
@@ -339,7 +339,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
   /// nobody knows keeps the user here to try again.
   ProductLookupPanel _lookupPanel(String? scanned) => ProductLookupPanel(
     key: ValueKey(scanned),
-    productService: getIt<ProductService>(),
+    catalogue: getIt<CatalogueApi>(),
     authService: getIt<IAuthService>(),
     initialQuery: scanned,
     focusNode: scanned == null ? _lookupFocus : null,
@@ -347,7 +347,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     keepBarcodeLabel: 'product.lookup.addWithBarcode'.tr(),
     onBarcodeMatched: _submit,
     onCandidate: _submit,
-    onKeepBarcode: (barcode) => _submit(OffProductData(barcode: barcode)),
+    onKeepBarcode: _submit,
   );
 
   @override
@@ -366,8 +366,9 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                 if (userId != null) {
                   setState(
                     () => _multi = MultiScanController(
-                      getIt<ProductService>(),
-                      getIt<CollectionService>(),
+                      getIt<CatalogueApi>(),
+                      getIt<InventoryApi>(),
+                      getIt<ScanStockService>(),
                       userId,
                       _barcodeScannerService ??= getIt<BarcodeScannerService>(),
                     ),

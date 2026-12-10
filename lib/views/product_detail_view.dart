@@ -6,7 +6,9 @@ import 'package:watch_it/watch_it.dart';
 import 'product_form_view.dart';
 import '../constants/adaptive_layout.dart';
 import '../constants/product_categories.dart';
+import '../contracts/ids.dart';
 import '../controllers/collection_preferences_controller.dart';
+import '../domains/catalogue/api.dart';
 import '../models/product_model.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/expiry/add_expiry_sheet.dart';
@@ -16,6 +18,7 @@ import '../widgets/product/stock_actions.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
 import '../services/product_service.dart';
+import '../utils/registration_mirror.dart';
 import '../interfaces/i_auth_service.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/app_breadcrumbs.dart';
@@ -92,10 +95,20 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   }
 
   Future<void> _edit() async {
-    final result = await ProductFormView.show(
-      context,
-      product: _currentProduct,
+    final product = _currentProduct;
+    final userId = _authService.getUserId();
+    if (userId == null) return;
+    final catalogue = getIt.isRegistered<CatalogueApi>()
+        ? getIt<CatalogueApi>()
+        : null;
+    if (catalogue == null) return;
+    final registration = await registrationOfLegacyProduct(
+      catalogue: catalogue,
+      ownerId: OwnerId(userId),
+      product: product,
     );
+    if (!mounted) return;
+    final result = await ProductFormView.show(context, product: registration);
     if (result == true && mounted) await _refresh();
   }
 

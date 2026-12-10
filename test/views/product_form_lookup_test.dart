@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/views/product_form_view.dart';
 
@@ -21,7 +22,7 @@ void main() {
   final addButton = find.widgetWithText(FilledButton, 'Add Product');
   final nameField = find.widgetWithText(TextFormField, 'Product Name');
 
-  Future<void> open(WidgetTester tester, {Product? product}) async {
+  Future<void> open(WidgetTester tester, {CatalogueEntry? product}) async {
     harness.useTallWindow(tester);
     await pumpLocalized(
       tester,
@@ -62,8 +63,11 @@ void main() {
     await tester.tap(addButton);
     await tester.pumpAndSettle();
 
-    // Stored as a scan stores it, so a later scan finds the product.
-    expect(harness.repository.added.single.barcode, '0000096385074');
+    // Stored on the personal registration, so a later scan finds it.
+    expect(
+      harness.catalogue.personal['user']!.values.single.barcode,
+      '0000096385074',
+    );
   });
 
   testWidgets('a removed barcode is not saved', (tester) async {
@@ -78,7 +82,7 @@ void main() {
     await tester.tap(addButton);
     await tester.pumpAndSettle();
 
-    expect(harness.repository.added.single.barcode, isNull);
+    expect(harness.catalogue.personal['user']!.values.single.barcode, isNull);
   });
 
   testWidgets('a partial search prefills name, category, barcode, expiry', (
@@ -97,13 +101,18 @@ void main() {
     await tester.tap(addButton);
     await tester.pumpAndSettle();
 
-    final saved = harness.repository.added.single;
+    final saved = harness.catalogue.personal['user']!.values.single;
     expect(saved.name, 'Grovbrød');
     expect(saved.category, 'bakery');
     expect(saved.barcode, '7040000000000');
     expect(saved.tags, ['en:breads']);
-    expect(saved.expiries.single.daysUntilExpiration, 5);
-    expect(saved.quantity, 1);
+    final stock = await harness.inventory.listEntries(const OwnerId('user'));
+    final dated = stock.where((entry) => entry.expiryDate != null).single;
+    expect(dated.quantity, 1);
+    expect(
+      dated.expiryDate!.difference(DateUtils.dateOnly(DateTime.now())).inDays,
+      5,
+    );
   });
 
   testWidgets('being offline is said plainly', (tester) async {
@@ -118,11 +127,10 @@ void main() {
   testWidgets('editing a product offers no lookup', (tester) async {
     await open(
       tester,
-      product: const Product(
+      product: const CatalogueEntry(
         id: 'p1',
+        ownerId: OwnerId('user'),
         name: 'Milk',
-        description: '',
-        userId: 'user',
       ),
     );
 

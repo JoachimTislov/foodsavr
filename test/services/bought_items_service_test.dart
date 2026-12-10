@@ -77,7 +77,6 @@ void main() {
       ProductService(
         repository,
         ProductModelValidator(),
-        ShelfLifeService(),
         Logger(level: Level.off),
       ),
       ShelfLifeService(),

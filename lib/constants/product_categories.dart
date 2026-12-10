@@ -65,6 +65,38 @@ class ProductCategory {
     return _find(category)?.key ?? category;
   }
 
+  /// The app category Open Food Facts [tags] point to, or null.
+  static String? forOffTags(List<String> tags) {
+    const markers = {
+      'dairy': ['dairies', 'milks', 'cheeses', 'yogurts', 'eggs'],
+      'bakery': ['breads', 'pastries', 'bakery'],
+      'vegetables': ['vegetables', 'salads'],
+      'fruits': ['fruits'],
+      'pantry': [
+        'canned-foods',
+        'pastas',
+        'rices',
+        'cereals',
+        'condiments',
+        'sauces',
+        'dried-products',
+      ],
+    };
+    // Open Food Facts lists tags from broad to specific, and broad ones such
+    // as "fruits-and-vegetables-based-foods" name more than one category.
+    for (final tag in tags.reversed) {
+      final name = tag.split(':').last.toLowerCase();
+      for (final entry in markers.entries) {
+        if (entry.value.any(
+          (marker) => name == marker || name.endsWith('-$marker'),
+        )) {
+          return entry.key;
+        }
+      }
+    }
+    return null;
+  }
+
   /// Get icon for a category key or legacy name.
   static IconData getIcon(String? category) =>
       _find(category)?.icon ?? Icons.shopping_bag;

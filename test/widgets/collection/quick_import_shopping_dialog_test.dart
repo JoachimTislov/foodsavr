@@ -8,7 +8,6 @@ import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
@@ -23,8 +22,6 @@ import '../../support/fake_product_repository.dart';
 class _MockAuthService extends Mock implements IAuthService {}
 
 class _MockCollectionService extends Mock implements CollectionService {}
-
-class _MockShelfLifeService extends Mock implements ShelfLifeService {}
 
 void main() {
   late TestTranslationLoader translations;
@@ -48,12 +45,9 @@ void main() {
   setUp(() async {
     await getIt.reset();
     repository = FakeProductRepository();
-    final shelfLife = _MockShelfLifeService();
-    when(() => shelfLife.estimateExpiration(any())).thenReturn(null);
     final productService = ProductService(
       repository,
       ProductModelValidator(),
-      shelfLife,
       Logger(level: Level.off),
     );
     final auth = _MockAuthService();

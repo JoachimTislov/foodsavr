@@ -11,7 +11,6 @@ import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/purchase_history_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
@@ -30,8 +29,6 @@ import '../support/app_flows.dart';
 class _MockAuthService extends Mock implements IAuthService {}
 
 class _MockCollectionService extends Mock implements CollectionService {}
-
-class _MockShelfLifeService extends Mock implements ShelfLifeService {}
 
 class _FakeCollection extends Fake implements Collection {}
 
@@ -88,12 +85,9 @@ void main() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     repository = FakeProductRepository();
-    final shelfLife = _MockShelfLifeService();
-    when(() => shelfLife.estimateExpiration(any())).thenReturn(null);
     final productService = ProductService(
       repository,
       ProductModelValidator(),
-      shelfLife,
       Logger(level: Level.off),
     );
     final auth = _MockAuthService();

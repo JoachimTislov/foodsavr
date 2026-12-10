@@ -38,6 +38,10 @@ import '../widgets/common/app_breadcrumbs.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../widgets/collection/quick_import_shopping_dialog.dart';
 import '../widgets/product/add_product_quick_actions.dart';
+import '../constants/stock_status.dart';
+import '../domains/catalogue/api.dart';
+import '../utils/registration_mirror.dart';
+import '../contracts/ids.dart';
 
 class ProductListView extends StatefulWidget {
   final bool showGlobalProducts;
@@ -431,9 +435,20 @@ class _ProductListViewState extends State<ProductListView> {
           onTap: () => _navigateToProductDetail(product),
           inventoryNames: _controller.productInventories[product.id],
           onEdit: () async {
+            final userId = _controller.userId;
+            final catalogue = getIt.isRegistered<CatalogueApi>()
+                ? getIt<CatalogueApi>()
+                : null;
+            if (userId == null || catalogue == null) return;
+            final registration = await registrationOfLegacyProduct(
+              catalogue: catalogue,
+              ownerId: OwnerId(userId),
+              product: product,
+            );
+            if (!mounted) return;
             final result = await ProductFormView.show(
               context,
-              product: product,
+              product: registration,
             );
             if (!mounted) return;
             if (result == true) {

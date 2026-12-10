@@ -1,16 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/models/product_model.dart';
-import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalogue/testing.dart';
 import 'package:foodsavr/widgets/product/global_essentials_picker.dart';
 import 'package:foodsavr/widgets/product/product_icon.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_translation_loader.dart';
-
-class _MockProductService extends Mock implements ProductService {}
 
 void main() {
   late TestTranslationLoader translations;
@@ -25,31 +23,28 @@ void main() {
   });
 
   const essentials = [
-    Product(
+    CatalogueEntry(
       id: 'global-milk',
+      ownerId: OwnerId('global'),
       name: 'Whole Milk',
-      description: 'Fresh whole milk, 1 l',
-      userId: 'system',
+      notes: 'Fresh whole milk, 1 l',
       category: 'dairy',
       barcode: '7090000000011',
-      isGlobal: true,
     ),
-    Product(
+    CatalogueEntry(
       id: 'global-apples',
+      ownerId: OwnerId('global'),
       name: 'Apples',
-      description: 'Fresh apples, 1 kg',
-      userId: 'system',
+      notes: 'Fresh apples, 1 kg',
       category: 'fruits',
       barcode: '7090000000103',
-      isGlobal: true,
     ),
-    Product(
+    CatalogueEntry(
       id: 'global-bread',
+      ownerId: OwnerId('global'),
       name: 'Wholegrain Bread',
-      description: 'Sliced loaf',
-      userId: 'system',
+      notes: 'Sliced loaf',
       category: 'bakery',
-      isGlobal: true,
     ),
   ];
 
@@ -77,17 +72,14 @@ void main() {
   }
 
   testWidgets(
-    'loads essentials via ProductService and renders icons & barcodes',
+    'loads essentials via CatalogueApi and renders icons & barcodes',
     (tester) async {
-      final service = _MockProductService();
-      when(service.getAllProducts).thenAnswer((_) async => essentials);
-
-      Product? picked;
+      CatalogueEntry? picked;
       await pumpPicker(
         tester,
         GlobalEssentialsPicker(
-          productService: service,
-          onSelect: (p) => picked = p,
+          catalogue: FakeCatalogueApi(globalEntries: essentials),
+          onSelect: (entry) => picked = entry,
         ),
       );
 
@@ -131,13 +123,13 @@ void main() {
   });
 
   testWidgets('supports quick-add action button per essential', (tester) async {
-    Product? quickAdded;
+    CatalogueEntry? quickAdded;
     await pumpPicker(
       tester,
       GlobalEssentialsPicker(
         products: [essentials.first],
         onSelect: (_) {},
-        onQuickAdd: (p) => quickAdded = p,
+        onQuickAdd: (entry) => quickAdded = entry,
       ),
     );
 

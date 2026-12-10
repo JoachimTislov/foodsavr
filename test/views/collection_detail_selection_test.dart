@@ -10,7 +10,6 @@ import 'package:foodsavr/services/bulk_items_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
 import 'package:logger/logger.dart';
@@ -126,7 +125,6 @@ void main() {
     final productService = ProductService(
       FakeProductRepository(products),
       ProductModelValidator(),
-      ShelfLifeService(),
       Logger(level: Level.off),
     );
     getIt.registerSingleton<ProductService>(productService);

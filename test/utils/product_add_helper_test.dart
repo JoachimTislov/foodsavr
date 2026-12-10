@@ -4,11 +4,12 @@ import 'dart:io';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
-import 'package:foodsavr/services/open_food_facts_client.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
@@ -291,7 +292,9 @@ void main() {
       tester,
       (context) => helper.finishAddProductFlow(
         context,
-        const OffProductData(
+        const CatalogueEntry(
+          id: '7038010009457',
+          ownerId: OwnerId('global'),
           name: 'Lettmelk',
           barcode: '7038010009457',
           tags: ['en:dairies', 'en:milks'],
@@ -303,12 +306,17 @@ void main() {
     await tester.tap(addButton);
     await tester.pumpAndSettle();
 
-    final saved = harness.repository.added.single;
+    final saved = harness.catalogue.personal['user']!.values.single;
     expect(saved.name, 'Lettmelk');
     expect(saved.barcode, '7038010009457');
     expect(saved.category, 'dairy');
-    expect(saved.expiries.single.daysUntilExpiration, 10);
-    expect(saved.quantity, 1);
+    final stock = await harness.inventory.listEntries(const OwnerId('user'));
+    final dated = stock.where((entry) => entry.expiryDate != null).single;
+    expect(dated.quantity, 1);
+    expect(
+      dated.expiryDate!.difference(DateUtils.dateOnly(DateTime.now())).inDays,
+      10,
+    );
   });
 
   testWidgets('startExpiryFirstFlow opens the batch expiry session', (

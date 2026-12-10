@@ -1,18 +1,24 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalogue/testing.dart';
 import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/expiry_scanner_service.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
+import 'package:foodsavr/services/scan_stock_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -32,6 +38,54 @@ class _Preferences extends Mock implements CollectionPreferencesController {}
 
 class _ExpiryScanner extends Mock implements ExpiryScannerService {}
 
+/// The catalogue domain's Open Food Facts provider over the scripted
+/// [FakeOpenFoodFacts] catalog.
+class HarnessOffProvider implements CatalogueLookupProvider {
+  HarnessOffProvider(this.facts);
+
+  final FakeOpenFoodFacts facts;
+
+  @override
+  String get id => 'openfoodfacts';
+
+  @override
+  Future<CatalogueLookupOutcome> lookupBarcode(String barcode) async {
+    if (facts.offline) return const CatalogueLookupUnavailable();
+    facts.lookups.add(barcode);
+    final name = facts.known[barcode];
+    if (name == null) return const CatalogueLookupNotFound();
+    return CatalogueLookupFound(
+      CatalogueEntry(
+        id: barcode,
+        ownerId: const OwnerId('global'),
+        name: name,
+        barcode: barcode,
+        tags: facts.tags,
+        source: id,
+      ),
+    );
+  }
+
+  @override
+  Future<CatalogueSearchOutcome> search(String query) async {
+    if (facts.offline) return const CatalogueSearchUnavailable();
+    facts.searches.add(query);
+    if (facts.searchable.isEmpty) return const CatalogueSearchEmpty();
+    return CatalogueSearchFound([
+      for (final (index, name) in facts.searchable.indexed)
+        CatalogueEntry(
+          id: '704000000000$index',
+          ownerId: const OwnerId('global'),
+          name: name,
+          barcode: '704000000000$index',
+          brand: 'Brand $index',
+          tags: facts.tags,
+          source: id,
+        ),
+    ]);
+  }
+}
+
 /// The services behind the add-product flows, over in-memory fakes.
 class AddProductHarness {
   final repository = FakeProductRepository();
@@ -39,7 +93,12 @@ class AddProductHarness {
   final camera = FakeCameraAccess();
   final preference = CameraPreferenceService();
 
-  /// The session's open receipt lines (S4): shared by the product service
+  /// The owner's catalogue and inventory domains, behind their shared fakes.
+  /// Assigned by [register], which wires the catalogue's provider.
+  late final FakeCatalogueApi catalogue;
+  late final FakeInventoryApi inventory;
+
+  /// The session's open receipt lines (S4): shared by the services
   /// and the controllers the flows construct, so a scan can match a line.
   final receiptLines = SessionReceiptLineTracker();
 
@@ -78,6 +137,9 @@ class AddProductHarness {
     final scanner = _ExpiryScanner();
     when(scanner.close).thenAnswer((_) async {});
 
+    final off = HarnessOffProvider(openFoodFacts);
+    catalogue = FakeCatalogueApi(registry: CatalogueLookupRegistry([off]));
+    inventory = FakeInventoryApi();
     getIt
       ..registerSingleton<Logger>(Logger(level: Level.off))
       ..registerSingleton<IAuthService>(auth)
@@ -93,10 +155,19 @@ class AddProductHarness {
         ProductService(
           repository,
           ProductModelValidator(),
-          ShelfLifeService(),
           Logger(level: Level.off),
-          offClient: openFoodFacts.client,
           receiptLines: receiptLines,
+        ),
+      )
+      ..registerSingleton<CatalogueApi>(catalogue)
+      ..registerSingleton<InventoryApi>(inventory)
+      ..registerSingleton<InventoryEntryApi>(inventory)
+      ..registerSingleton<ScanStockService>(
+        ScanStockService(
+          catalogue,
+          inventory,
+          inventory,
+          BarcodeLookupQueue.memory(),
         ),
       );
     registerAppFlows();

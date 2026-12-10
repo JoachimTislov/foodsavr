@@ -13,6 +13,7 @@ import '../models/product_model.dart';
 import '../constants/product_categories.dart';
 import '../app/route_intents.dart';
 import '../contracts/contracts.dart';
+import '../domains/catalogue/api.dart';
 import '../domains/inventory/api.dart';
 import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
@@ -20,6 +21,7 @@ import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
 import '../services/product_service.dart';
 import '../utils/collection_types.dart';
+import '../utils/registration_mirror.dart';
 import '../utils/user_error.dart';
 import '../widgets/collection/collection_header.dart';
 import '../widgets/collection/delete_collection_sheet.dart';
@@ -259,7 +261,17 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   }
 
   Future<void> editProduct(Product product) async {
-    final result = await ProductFormView.show(context, product: product);
+    final catalogue = getIt.isRegistered<CatalogueApi>()
+        ? getIt<CatalogueApi>()
+        : null;
+    if (catalogue == null) return;
+    final registration = await registrationOfLegacyProduct(
+      catalogue: catalogue,
+      ownerId: OwnerId(currentCollection.userId),
+      product: product,
+    );
+    if (!mounted) return;
+    final result = await ProductFormView.show(context, product: registration);
     if (result == true && mounted) await refreshCollectionAndProducts();
   }
 

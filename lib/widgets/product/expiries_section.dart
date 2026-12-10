@@ -1,17 +1,18 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../models/product_model.dart';
+import '../../models/registration_draft.dart';
 
+/// The dated stock batches of a registration draft, each removable.
 class ExpiriesSection extends StatelessWidget {
-  final List<ExpiryEntry> expiries;
+  final List<DraftBatch> batches;
   final VoidCallback onAdd;
   final VoidCallback? onScan;
   final ValueChanged<int> onRemove;
 
   const ExpiriesSection({
     super.key,
-    required this.expiries,
+    required this.batches,
     required this.onAdd,
     this.onScan,
     required this.onRemove,
@@ -47,13 +48,14 @@ class ExpiriesSection extends StatelessWidget {
             ),
           ],
         ),
-        ...expiries.asMap().entries.map((entry) {
+        ...batches.asMap().entries.map((entry) {
           final idx = entry.key;
-          final expiry = entry.value;
+          final batch = entry.value;
+          final dateText = DateFormat.yMMMd().format(batch.expiryDate);
           return ListTile(
-            title: Text(DateFormat.yMMMd().format(expiry.expirationDate)),
+            title: Text(dateText),
             subtitle: Text(
-              'product.quantity_units'.tr(args: [expiry.quantity.toString()]),
+              'product.quantity_units'.tr(args: [batch.quantity.toString()]),
             ),
             trailing: IconButton(
               icon: const Icon(Icons.delete_outline),

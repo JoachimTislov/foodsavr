@@ -1,9 +1,15 @@
 import 'package:foodsavr/app/route_intents.dart';
 import 'package:foodsavr/app/shell_intent_routes.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/bought_items_service.dart';
 import 'package:foodsavr/services/camera_capability.dart';
+import 'package:foodsavr/services/scan_stock_service.dart';
 import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/data_export_service.dart';
@@ -28,6 +34,28 @@ void registerAppFlows() {
   }
 
   ensure<Logger>(() => Logger(level: Level.off));
+  // The catalogue is resolved by registration screens. Inventory is created
+  // only when a scan actually writes stock, so a test can still register the
+  // inventory it wants to exercise.
+  ensure<CatalogueApi>(FakeCatalogueApi.new);
+  ensure<ScanStockService>(() {
+    if (!getIt.isRegistered<InventoryApi>()) {
+      final inventory = FakeInventoryApi();
+      getIt.registerSingleton<InventoryApi>(inventory);
+      getIt.registerSingleton<InventoryEntryApi>(inventory);
+    } else if (!getIt.isRegistered<InventoryEntryApi>()) {
+      final inventory = getIt<InventoryApi>();
+      if (inventory is InventoryEntryApi) {
+        getIt.registerSingleton<InventoryEntryApi>(
+          inventory as InventoryEntryApi,
+        );
+      }
+    }
+    if (!getIt.isRegistered<BarcodeLookupQueue>()) {
+      getIt.registerSingleton<BarcodeLookupQueue>(BarcodeLookupQueue.memory());
+    }
+    return ScanStockService(getIt(), getIt(), getIt(), getIt());
+  });
   ensure(() => CollectionPreferencesController(getIt(), getIt(), getIt()));
   ensure(() => ExpiryCapture(getIt(), getIt()));
   ensure(CameraPreferenceService.new);
@@ -41,7 +69,6 @@ void registerAppFlows() {
   ensure(() => CollectionCreateFlow(getIt(), getIt(), getIt(), getIt()));
   ensure(
     () => ProductAddHelper(
-      getIt(),
       getIt(),
       getIt(),
       getIt(),
