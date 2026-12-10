@@ -38,6 +38,8 @@ import 'package:foodsavr/views/not_found_view.dart';
 import 'package:foodsavr/views/web_access_view.dart';
 import 'package:foodsavr/services/collection_service.dart'; // Import CollectionService
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/sync_status.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
@@ -275,6 +277,7 @@ void main() {
           Logger(level: Level.off),
         ),
       );
+      getIt.registerSingleton<OwnedStock>(OwnedStock(FakeInventoryApi()));
       final collections = _FakeCollectionRepository();
       when(() => collections.getCollections(any())).thenAnswer((_) async => []);
       getIt.registerLazySingleton<CollectionService>(
