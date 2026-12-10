@@ -241,13 +241,19 @@ service cloud.firestore {
                                  'schemaVersion']) &&
         data.keys().hasOnly(['id', 'ownerId', 'name', 'quantity',
                              'catalogueId', 'barcode', 'category', 'unit',
-                             'locationId', 'batches', 'expiryDate', 'notes',
+                             'locationId', 'batches', 'expiryDate',
+                             'estimated', 'estimatedFromHistory',
+                             'registeredAt', 'notes',
                              'tags', 'createdAt', 'updatedAt',
                              'legacyProductId', 'schemaVersion']) &&
         data.id == entryId &&
         data.ownerId == ownerId &&
         data.name is string && data.name.size() <= 200 &&
         data.quantity is int && data.quantity >= 0 &&
+        (!('estimated' in data.keys()) || data.estimated is bool) &&
+        (!('estimatedFromHistory' in data.keys())
+             || data.estimatedFromHistory is bool) &&
+        (!('registeredAt' in data.keys()) || data.registeredAt is string) &&
         data.schemaVersion is int && data.schemaVersion >= 1;
     }
 
