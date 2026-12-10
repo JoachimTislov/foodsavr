@@ -1,16 +1,26 @@
+import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/domain_event.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/contracts/stock_command.dart';
 import 'package:foodsavr/contracts/stock_line.dart';
 import 'package:foodsavr/domains/inventory/src/firestore_inventory_api.dart';
-import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/platform/events/domain_event_bus.dart';
 
 const owner = OwnerId('owner-1');
-const milk = ProductSnapshot(productId: ProductId('milk'), name: 'Milk');
+const milk = ProductSnapshot(
+  productId: ProductId('milk'),
+  name: 'Milk',
+  barcode: '1234',
+  category: 'Dairy',
+  unit: 'l',
+);
 final occurredAt = DateTime.utc(2026, 12, 9);
+final expirySoon = DateTime.utc(2026, 12, 15);
+final expiryLate = DateTime.utc(2026, 12, 20);
 
 AddStockCommand addStock(String operation, double quantity) => AddStockCommand(
   operationId: OperationId(operation),
@@ -19,24 +29,58 @@ AddStockCommand addStock(String operation, double quantity) => AddStockCommand(
   occurredAt: occurredAt,
 );
 
+/// A bus that records everything published to it.
+class RecordingBus implements DomainEventBus {
+  final events = <DomainEvent>[];
+
+  @override
+  Future<void> publish(DomainEvent event) async => events.add(event);
+
+  @override
+  void Function() subscribe(DomainEventHandler handler, {String? name}) =>
+      () {};
+}
+
 void main() {
   late FakeFirebaseFirestore firestore;
-  late FirestoreInventoryApi api;
+  late RecordingBus bus;
 
   setUp(() {
     firestore = FakeFirebaseFirestore();
-    api = FirestoreInventoryApi(firestore);
+    bus = RecordingBus();
   });
 
-  test('records the effect in the owner ledger with its lines', () async {
-    await api.applyStock(addStock('op-1', 4));
+  FirestoreInventoryApi buildApi() => FirestoreInventoryApi(
+    firestore,
+    eventBus: bus,
+    clock: Clock.fixed(DateTime.utc(2026, 12, 9, 12)),
+  );
 
-    final effect = await firestore
-        .collection('owners')
-        .doc(owner.value)
-        .collection('effects')
-        .doc('op-1')
-        .get();
+  CollectionReference<Map<String, dynamic>> inventoryOf(String ownerId) =>
+      firestore.collection('owners').doc(ownerId).collection('inventory');
+
+  CollectionReference<Map<String, dynamic>> effectsOf() =>
+      firestore.collection('owners').doc(owner.value).collection('effects');
+
+  test('applyStock creates one undated entry per product', () async {
+    await buildApi().applyStock(addStock('op-1', 4));
+
+    final docs = await inventoryOf(owner.value).get();
+    expect(docs.docs, hasLength(1));
+    final data = docs.docs.single.data();
+    expect(data['id'], 'p_milk');
+    expect(data['ownerId'], owner.value);
+    expect(data['name'], 'Milk');
+    expect(data['quantity'], 4);
+    expect(data['schemaVersion'], 1);
+    expect(data['catalogueId'], 'milk');
+    expect(data['createdAt'], isA<Timestamp>());
+  });
+
+  test('records the effect in the owner ledger with its entry lines', () async {
+    await buildApi().applyStock(addStock('op-1', 4));
+
+    final effect = await effectsOf().doc('op-1').get();
     expect(effect.exists, true);
     expect(effect.data()!['id'], 'op-1');
     expect(effect.data()!['ownerId'], owner.value);
@@ -45,146 +89,108 @@ void main() {
     expect(effect.data()!['quantity'], 4);
     expect(effect.data()!['appliedAt'], isA<Timestamp>());
     expect(effect.data()!['lines'], [
-      {'productId': 'milk', 'quantity': 4},
+      {'entryId': 'p_milk', 'productId': 'milk', 'name': 'Milk', 'quantity': 4},
     ]);
     expect(effect.data()!['revertedAt'], isNull);
   });
 
-  test(
-    'creates and updates a legacy Product.fromJson-compatible document',
-    () async {
-      await api.applyStock(addStock('op-1', 4));
+  test('a second add of the same product fills the same entry', () async {
+    final api = buildApi();
+    await api.applyStock(addStock('op-1', 4));
+    await api.applyStock(addStock('op-2', 3));
 
-      final createdSnap = await firestore
-          .collection('products')
-          .doc('milk')
-          .get();
-      expect(createdSnap.exists, true);
-      final createdData = createdSnap.data()!;
-      expect(createdData['createdAt'], isA<String>());
-      expect(createdData['updatedAt'], isA<String>());
+    final docs = await inventoryOf(owner.value).get();
+    expect(docs.docs, hasLength(1));
+    expect(docs.docs.single.data()['quantity'], 7);
+  });
 
-      final createdProduct = Product.fromJson(createdData);
-      expect(createdProduct.id, 'milk');
-      expect(createdProduct.name, 'Milk');
-      expect(createdProduct.userId, owner.value);
-      expect(createdProduct.description, '');
-      expect(createdProduct.nonExpiringQuantity, 4);
-      expect(createdProduct.expiries, isEmpty);
-      expect(createdProduct.isGlobal, false);
-      expect(createdProduct.registryType, 'current');
-      expect(createdProduct.tags, isEmpty);
-      expect(createdProduct.createdAt, isNotNull);
-      expect(createdProduct.updatedAt, isNotNull);
+  test('rejects fractional quantities before writing', () async {
+    await expectLater(
+      buildApi().applyStock(addStock('frac-1', 1.5)),
+      throwsArgumentError,
+    );
 
-      // Update branch must also keep timestamps in ISO-8601 string format.
-      await api.applyStock(addStock('op-2', 3));
-      final updatedSnap = await firestore
-          .collection('products')
-          .doc('milk')
-          .get();
-      expect(updatedSnap.data()!['updatedAt'], isA<String>());
-      final updatedProduct = Product.fromJson(updatedSnap.data()!);
-      expect(updatedProduct.nonExpiringQuantity, 7);
-      expect(updatedProduct.updatedAt, isNotNull);
-    },
-  );
-
-  test(
-    'rejects fractional quantities before writing to integer-only legacy products',
-    () async {
-      await expectLater(
-        api.applyStock(addStock('frac-1', 1.5)),
-        throwsArgumentError,
-      );
-
-      final product = await firestore.collection('products').doc('milk').get();
-      expect(product.exists, false);
-      final effect = await firestore
-          .collection('owners')
-          .doc(owner.value)
-          .collection('effects')
-          .doc('frac-1')
-          .get();
-      expect(effect.exists, false);
-    },
-  );
+    expect((await inventoryOf(owner.value).get()).docs, isEmpty);
+    expect((await effectsOf().doc('frac-1').get()).exists, false);
+  });
 
   test('consume takes the undated pool and then the latest expiries', () async {
-    await firestore.collection('products').doc('milk').set({
-      'id': 'milk',
-      'name': 'Milk',
-      'userId': owner.value,
-      'nonExpiringQuantity': 1,
-      'expiries': [
-        {
-          'quantity': 2,
-          'expirationDate': DateTime(2026, 12, 15).toUtc().toIso8601String(),
-          'estimated': false,
-        },
-        {
-          'quantity': 3,
-          'expirationDate': DateTime(2026, 12, 20).toUtc().toIso8601String(),
-          'estimated': true,
-        },
-      ],
-    });
+    final api = buildApi();
+    await api.addEntry(
+      owner,
+      product: milk,
+      quantity: 1,
+      operationId: const OperationId('add-undated'),
+    );
+    await api.addEntry(
+      owner,
+      product: milk,
+      quantity: 2,
+      operationId: const OperationId('add-soon'),
+      expiryDate: expirySoon,
+    );
+    await api.addEntry(
+      owner,
+      product: milk,
+      quantity: 3,
+      operationId: const OperationId('add-late'),
+      expiryDate: expiryLate,
+    );
 
     final consumed = await api.applyStock(
       ConsumeStockCommand(
-        operationId: OperationId('take'),
+        operationId: const OperationId('take'),
         ownerId: owner,
-        lines: [const StockLine(product: milk, quantity: 4)],
+        lines: const [StockLine(product: milk, quantity: 4)],
         occurredAt: occurredAt,
       ),
     );
     expect(consumed.entries.single.quantity, 2);
 
-    final product = (await firestore.collection('products').doc('milk').get())
-        .data()!;
-    expect(product['nonExpiringQuantity'], 0);
-    // The undated unit and the latest-expiring entry are gone; the entry
-    // that expires first keeps its units.
-    expect(product['expiries'], [
-      {
-        'quantity': 2,
-        'expirationDate': DateTime(2026, 12, 15).toUtc().toIso8601String(),
-        'estimated': false,
-      },
-    ]);
+    final docs = await inventoryOf(owner.value).get();
+    final byId = {for (final doc in docs.docs) doc.id: doc.data()};
+    expect(byId.length, 3);
+    final undated = byId.values.singleWhere((d) => d['expiryDate'] == null);
+    expect(undated['quantity'], 0);
+    // The latest-expiring batch gave its units; the soonest keeps them all.
+    final soon = byId.values.singleWhere(
+      (d) => d['expiryDate'] == expirySoon.toIso8601String(),
+    );
+    final late = byId.values.singleWhere(
+      (d) => d['expiryDate'] == expiryLate.toIso8601String(),
+    );
+    expect(soon['quantity'], 2);
+    expect(late['quantity'], 0);
   });
 
   test(
     'revert marks the effect reverted once and keeps its core fields',
     () async {
+      final api = buildApi();
       await api.applyStock(addStock('op-1', 4));
 
-      final reverted = await api.revertEffect(owner, OperationId('op-1'));
+      final reverted = await api.revertEffect(owner, const OperationId('op-1'));
       expect(reverted.reverted, true);
       expect(reverted.shortfall, 0);
 
-      final effect = await firestore
-          .collection('owners')
-          .doc(owner.value)
-          .collection('effects')
-          .doc('op-1')
-          .get();
+      final effect = await effectsOf().doc('op-1').get();
       expect(effect.data()!['revertedAt'], isA<Timestamp>());
       expect(effect.data()!['revertShortfall'], 0);
-      // The core fields of the effect never change.
       expect(effect.data()!['kind'], 'add');
       expect(effect.data()!['quantity'], 4);
       expect(effect.data()!['lines'], [
-        {'productId': 'milk', 'quantity': 4},
+        {
+          'entryId': 'p_milk',
+          'productId': 'milk',
+          'name': 'Milk',
+          'quantity': 4,
+        },
       ]);
 
-      expect(
-        (await firestore.collection('products').doc('milk').get())
-            .data()!['nonExpiringQuantity'],
-        0,
-      );
+      final docs = await inventoryOf(owner.value).get();
+      expect(docs.docs.single.data()['quantity'], 0);
 
-      final again = await api.revertEffect(owner, OperationId('op-1'));
+      final again = await api.revertEffect(owner, const OperationId('op-1'));
       expect(again.reverted, false);
     },
   );
@@ -192,12 +198,9 @@ void main() {
   test(
     'revert rejects malformed ledger lines without marking the effect reverted',
     () async {
+      final api = buildApi();
       await api.applyStock(addStock('seed', 4));
-      final effectRef = firestore
-          .collection('owners')
-          .doc(owner.value)
-          .collection('effects')
-          .doc('bad-effect');
+      final effectRef = effectsOf().doc('bad-effect');
       await effectRef.set({
         'id': 'bad-effect',
         'ownerId': owner.value,
@@ -218,10 +221,257 @@ void main() {
       final effect = await effectRef.get();
       expect(effect.data()!['revertedAt'], isNull);
       expect(
-        (await firestore.collection('products').doc('milk').get())
-            .data()!['nonExpiringQuantity'],
+        (await inventoryOf(owner.value).get()).docs.single.data()['quantity'],
         4,
       );
     },
   );
+
+  group('events', () {
+    test(
+      'applyStock publishes add, consume, and discard, never duplicates',
+      () async {
+        final api = buildApi();
+        await api.applyStock(addStock('evt-add', 4));
+        expect(bus.events.single, isA<StockAdded>());
+        expect((bus.events.single as StockAdded).operationId.value, 'evt-add');
+        bus.events.clear();
+
+        await api.applyStock(addStock('evt-add', 4));
+        expect(bus.events, isEmpty);
+
+        await api.applyStock(
+          ConsumeStockCommand(
+            operationId: const OperationId('evt-take'),
+            ownerId: owner,
+            lines: const [StockLine(product: milk, quantity: 2)],
+            occurredAt: occurredAt,
+          ),
+        );
+        expect(bus.events.single, isA<StockConsumed>());
+        expect((bus.events.single as StockConsumed).lines.single.quantity, 2);
+        bus.events.clear();
+
+        await api.applyStock(
+          DiscardStockCommand(
+            operationId: const OperationId('evt-toss'),
+            ownerId: owner,
+            lines: const [StockLine(product: milk, quantity: 5)],
+            occurredAt: occurredAt,
+          ),
+        );
+        // Only the two available units could be discarded.
+        expect(bus.events.single, isA<StockDiscarded>());
+        expect((bus.events.single as StockDiscarded).lines.single.quantity, 2);
+      },
+    );
+
+    test(
+      'revert publishes the revert once, nothing when nothing reverted',
+      () async {
+        final api = buildApi();
+        await api.applyStock(addStock('revert-evt', 4));
+        bus.events.clear();
+
+        expect(
+          (await api.revertEffect(
+            owner,
+            const OperationId('missing'),
+          )).reverted,
+          false,
+        );
+        expect(bus.events, isEmpty);
+
+        await api.revertEffect(owner, const OperationId('revert-evt'));
+        expect(bus.events.single, isA<StockEffectReverted>());
+        final event = bus.events.single as StockEffectReverted;
+        expect(event.operationId.value, 'revert-evt');
+        expect(event.effect, StockEffectKind.add);
+        expect(event.shortfall, 0);
+        bus.events.clear();
+
+        await api.revertEffect(owner, const OperationId('revert-evt'));
+        expect(bus.events, isEmpty);
+      },
+    );
+  });
+
+  group('entry methods', () {
+    test('addEntry creates an independent entry and is idempotent', () async {
+      final api = buildApi();
+      final entry = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('add-1'),
+        expiryDate: expirySoon,
+        locationId: 'fridge',
+        notes: 'opened',
+        tags: const ['dairy'],
+      );
+      expect(entry.quantity, 2);
+      expect(entry.expiryDate, expirySoon);
+      expect(entry.locationId, 'fridge');
+      expect(entry.notes, 'opened');
+      expect(entry.tags, ['dairy']);
+
+      // A second entry of the same product coexists (#712 AC 1).
+      final second = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 3,
+        operationId: const OperationId('add-2'),
+        expiryDate: expiryLate,
+      );
+      expect(second.id, isNot(equals(entry.id)));
+
+      final listed = await api.listEntries(owner);
+      expect(listed, hasLength(2));
+
+      // The same operation id again reports the first entry and writes
+      // nothing.
+      final duplicate = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 9,
+        operationId: const OperationId('add-1'),
+      );
+      expect(duplicate.id, entry.id);
+      expect(duplicate.quantity, 2);
+      expect((await inventoryOf(owner.value).get()).docs, hasLength(2));
+      expect(bus.events.whereType<StockAdded>().length, 2);
+    });
+
+    test('discardEntry changes only its own entry (#712 AC 1)', () async {
+      final api = buildApi();
+      final expired = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('add-expired'),
+        expiryDate: expirySoon,
+      );
+      final fresh = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 3,
+        operationId: const OperationId('add-fresh'),
+        expiryDate: expiryLate,
+      );
+
+      final outcome = await api.discardEntry(
+        owner,
+        expired.id,
+        quantity: 2,
+        operationId: const OperationId('discard-expired'),
+      );
+      expect(outcome.duplicate, false);
+      expect(outcome.entries.single.quantity, 0);
+      expect(outcome.entries.single.entryId, expired.id);
+
+      expect((await api.getEntry(owner, expired.id))!.quantity, 0);
+      expect((await api.getEntry(owner, fresh.id))!.quantity, 3);
+
+      // The other entry stays operable afterwards.
+      final consumed = await api.consumeEntry(
+        owner,
+        fresh.id,
+        quantity: 1,
+        operationId: const OperationId('consume-fresh'),
+      );
+      expect(consumed.entries.single.quantity, 2);
+    });
+
+    test(
+      'consumeEntry caps at what the entry holds and never goes negative',
+      () async {
+        final api = buildApi();
+        final entry = await api.addEntry(
+          owner,
+          product: milk,
+          quantity: 2,
+          operationId: const OperationId('add-1'),
+        );
+
+        final consumed = await api.consumeEntry(
+          owner,
+          entry.id,
+          quantity: 5,
+          operationId: const OperationId('consume-1'),
+        );
+        expect(consumed.entries.single.quantity, 0);
+        expect((await api.getEntry(owner, entry.id))!.quantity, 0);
+      },
+    );
+
+    test('consumeEntry on a missing entry throws', () async {
+      await expectLater(
+        buildApi().consumeEntry(
+          owner,
+          const InventoryEntryId('nope'),
+          quantity: 1,
+          operationId: const OperationId('op'),
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('deleteEntry removes only that entry', () async {
+      final api = buildApi();
+      final entry = await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('add-1'),
+      );
+      await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 3,
+        operationId: const OperationId('add-2'),
+      );
+
+      await api.deleteEntry(owner, entry.id);
+
+      final listed = await api.listEntries(owner);
+      expect(listed, hasLength(1));
+      expect(listed.single.quantity, 3);
+    });
+
+    test(
+      'entries survive the underlying product disappearing (#712 AC 2)',
+      () async {
+        // A legacy catalogue document the entry does not depend on.
+        await firestore.collection('products').doc('milk').set({
+          'id': 'milk',
+          'name': 'Milk',
+          'userId': owner.value,
+        });
+
+        final api = buildApi();
+        final entry = await api.addEntry(
+          owner,
+          product: milk,
+          quantity: 2,
+          operationId: const OperationId('add-1'),
+          expiryDate: expirySoon,
+        );
+
+        await firestore.collection('products').doc('milk').delete();
+
+        final read = await api.getEntry(owner, entry.id);
+        expect(read, isNotNull);
+        expect(read!.product.name, 'Milk');
+        expect(read.product.barcode, '1234');
+        expect(read.quantity, 2);
+        final consumed = await api.consumeEntry(
+          owner,
+          entry.id,
+          quantity: 1,
+          operationId: const OperationId('consume-1'),
+        );
+        expect(consumed.entries.single.quantity, 1);
+      },
+    );
+  });
 }

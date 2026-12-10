@@ -1,15 +1,102 @@
-/// The inventory domain's public boundary (ADR 0013, #771).
+/// The inventory domain's public boundary (ADR 0013, #771, #712).
 ///
 /// Everything behind this interface is the domain's own: the caller names a
 /// change with a [StockCommand] and learns its result through
 /// [StockOutcome] and [RevertOutcome], without knowing where or how the
 /// stock is kept. A backend swap inside `src/` changes neither a contract
 /// nor a caller.
+///
+/// Since #712 the domain keeps one independent [InventoryEntry] per owned
+/// batch: several entries of the same product (for example, with different
+/// expiry dates) coexist, and a change to one entry never touches another.
+/// The entry-scoped operations live on [InventoryEntryApi]: an adapter that
+/// only forwards stock commands — such as `intake`'s test double — keeps
+/// implementing [InventoryApi] alone and compiling unchanged, while every
+/// real inventory adapter (the Firestore one and the shared fake)
+/// implements both interfaces on the same object.
 library;
 
 import '../../contracts/ids.dart';
+import '../../contracts/product_snapshot.dart';
+import '../../contracts/src/list_equality.dart';
 import '../../contracts/stock_command.dart';
 import '../../contracts/stock_outcome.dart';
+
+/// One owned batch of one product: quantity, expiry, and its own identity.
+///
+/// An entry embeds the [ProductSnapshot] it was created with, so it stays
+/// readable and operable after the product leaves the catalogue (#712 AC 2).
+/// The same product can have several entries, each with a distinct
+/// [InventoryEntryId] (#712 AC 1).
+final class InventoryEntry {
+  const InventoryEntry({
+    required this.id,
+    required this.ownerId,
+    required this.product,
+    required this.quantity,
+    this.expiryDate,
+    this.locationId,
+    this.notes,
+    this.tags = const [],
+    this.legacyProductId,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  /// The entry's own identity, unique within the owner's inventory.
+  final InventoryEntryId id;
+  final OwnerId ownerId;
+
+  /// The product facts the entry was created with; never re-read.
+  final ProductSnapshot product;
+
+  /// How many units the entry holds; never negative.
+  final int quantity;
+
+  /// When this batch expires, when it is dated.
+  final DateTime? expiryDate;
+
+  /// Where the entry is kept, for example a storage location id.
+  final String? locationId;
+  final String? notes;
+  final List<String> tags;
+
+  /// The legacy `products` document this entry was migrated from (#712):
+  /// the id outlives the document.
+  final String? legacyProductId;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is InventoryEntry &&
+      other.id == id &&
+      other.ownerId == ownerId &&
+      other.product == product &&
+      other.quantity == quantity &&
+      other.expiryDate == expiryDate &&
+      other.locationId == locationId &&
+      other.notes == notes &&
+      other.legacyProductId == legacyProductId &&
+      sameList(other.tags, tags);
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    ownerId,
+    product,
+    quantity,
+    expiryDate,
+    locationId,
+    notes,
+    legacyProductId,
+  );
+
+  @override
+  String toString() =>
+      'InventoryEntry($id, $product, $quantity, expiry: $expiryDate)';
+}
 
 /// Applies and reverts stock effects for an owner.
 abstract class InventoryApi {
@@ -18,7 +105,7 @@ abstract class InventoryApi {
   /// Applying the same `operationId` twice is a no-op the second time: the
   /// outcome reports `duplicate: true` and the state that operation left
   /// behind, and stock is not mutated again. A revert of the effect is also
-  /// a later `revertEffect` call away.
+  /// a later [revertEffect] call away.
   Future<StockOutcome> applyStock(StockCommand command);
 
   /// Reverts the effect [operationId] applied for [ownerId], once.
@@ -29,4 +116,60 @@ abstract class InventoryApi {
   /// Reverting a missing or already-reverted operation reports
   /// `reverted: false` and changes nothing.
   Future<RevertOutcome> revertEffect(OwnerId ownerId, OperationId operationId);
+}
+
+/// The entry-scoped operations of the inventory domain (#712).
+///
+/// An implementation of [InventoryApi] that owns the stock itself — the
+/// Firestore adapter and the shared fake — implements this beside it on the
+/// same object, so a caller that holds one object can do both. The members
+/// live here and not on [InventoryApi] because Dart's `implements` is
+/// nominal: extending [InventoryApi] would force every existing
+/// implementer, including command-forwarding doubles owned by other
+/// domains, to grow entry methods it has no use for.
+abstract class InventoryEntryApi {
+  /// Every entry the owner holds, name first.
+  Future<List<InventoryEntry>> listEntries(OwnerId ownerId);
+
+  /// The owner's entry [entryId], or null when no such entry exists.
+  Future<InventoryEntry?> getEntry(OwnerId ownerId, InventoryEntryId entryId);
+
+  /// Adds one new independent entry under [operationId] (#712).
+  ///
+  /// The [operationId] makes the add idempotent: calling again with the same
+  /// id reports the entry the first call created and writes nothing. An
+  /// entry of the same product may already exist; the new entry coexists
+  /// with it (#712 AC 1).
+  Future<InventoryEntry> addEntry(
+    OwnerId ownerId, {
+    required ProductSnapshot product,
+    required int quantity,
+    required OperationId operationId,
+    DateTime? expiryDate,
+    String? locationId,
+    String? notes,
+    List<String> tags = const [],
+  });
+
+  /// Consumes up to [quantity] units of the one entry [entryId].
+  ///
+  /// Only that entry changes: every other entry of the same product keeps
+  /// its units (#712 AC 1).
+  Future<StockOutcome> consumeEntry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required int quantity,
+    required OperationId operationId,
+  });
+
+  /// Discards up to [quantity] units of the one entry [entryId].
+  Future<StockOutcome> discardEntry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required int quantity,
+    required OperationId operationId,
+  });
+
+  /// Deletes the entry [entryId] outright; its units stop counting.
+  Future<void> deleteEntry(OwnerId ownerId, InventoryEntryId entryId);
 }

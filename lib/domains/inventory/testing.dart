@@ -1,20 +1,33 @@
-/// A shared in-memory [InventoryApi] fake for the tests of other domains.
+/// A shared in-memory [InventoryApi] for the tests of other domains.
 ///
-/// It mirrors the Firestore adapter's semantics exactly: idempotent
-/// `applyStock` per `operationId`, revert-once `revertEffect`, and the
-/// partial-consumption shortfall of D6, so a caller's tests run against the
-/// same behavior as production without Firestore.
+/// It mirrors the Firestore adapter's semantics exactly: independent
+/// entries by [InventoryEntryId] (#712), idempotent `applyStock` per
+/// `operationId`, revert-once `revertEffect`, the partial-consumption
+/// shortfall of D6, and the same [DomainEvent]s published to the same
+/// optional bus, so a caller's tests run against the same behavior as
+/// production without Firestore.
 library;
 
+import 'package:clock/clock.dart';
+
+import '../../contracts/domain_event.dart';
 import '../../contracts/ids.dart';
+import '../../contracts/product_snapshot.dart';
 import '../../contracts/stock_command.dart';
+import '../../contracts/stock_line.dart';
 import '../../contracts/stock_outcome.dart';
+import '../../platform/events/domain_event_bus.dart';
 import 'api.dart';
 
-/// An [InventoryApi] that keeps stock in memory and records every call.
-class FakeInventoryApi implements InventoryApi {
-  final Map<String, int> _stock = {};
+/// An [InventoryApi] that keeps entries in memory and records every call.
+class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
+  FakeInventoryApi({DomainEventBus? eventBus}) : _bus = eventBus;
+
+  final DomainEventBus? _bus;
+
+  final Map<String, _FakeEntry> _entries = {};
   final Map<(String, String), _FakeEffect> _effects = {};
+  var _nextEntryId = 0;
 
   /// Every command this fake applied, in call order.
   final List<StockCommand> appliedCommands = [];
@@ -22,8 +35,17 @@ class FakeInventoryApi implements InventoryApi {
   /// Every revert this fake was asked to perform, in call order.
   final List<(OwnerId, OperationId)> revertCalls = [];
 
+  /// Every event this fake published, in order, bus or not.
+  final List<DomainEvent> publishedEvents = [];
+
   /// The quantity of [productId] currently in stock.
-  num stockOf(ProductId productId) => _stock[productId.value] ?? 0;
+  num stockOf(ProductId productId) => _entries.values
+      .where((entry) => entry.product.productId == productId)
+      .fold<int>(0, (total, entry) => total + entry.quantity);
+
+  /// The entry [entryId] holds, or null when the fake has none.
+  InventoryEntry? entryById(String entryId) =>
+      _entries[entryId]?.asInventoryEntry();
 
   /// Whether [operationId] for [ownerId] was applied and not reverted since.
   bool hasEffect(OwnerId ownerId, OperationId operationId) =>
@@ -53,26 +75,19 @@ class FakeInventoryApi implements InventoryApi {
     }
 
     appliedCommands.add(command);
-    final lines = <(ProductId, int)>[];
+    final lines = <(String?, String, String, int)>[];
     final entries = <StockEntry>[];
     for (var i = 0; i < command.lines.length; i++) {
       final line = command.lines[i];
-      final quantity = quantities[i];
-      final productId = line.product.productId.value;
-      final current = _stock[productId] ?? 0;
-      final applied = command is AddStockCommand
-          ? quantity
-          : quantity < current
-          ? quantity
-          : current;
-      _stock[productId] = command is AddStockCommand
-          ? current + applied
-          : current - applied;
-      lines.add((line.product.productId, applied));
+      if (command is AddStockCommand) {
+        _add(command.ownerId, line.product, quantities[i], lines);
+      } else {
+        _remove(command.ownerId, line.product, quantities[i], lines);
+      }
       entries.add(
         StockEntry(
           product: line.product,
-          quantity: _stock[productId]!.toDouble(),
+          quantity: stockOf(line.product.productId).toDouble(),
         ),
       );
     }
@@ -81,6 +96,7 @@ class FakeInventoryApi implements InventoryApi {
       kind: command.type,
       lines: lines,
     );
+    await _publishStockEvent(command, lines);
     return StockOutcome(
       operationId: command.operationId,
       ownerId: command.ownerId,
@@ -105,24 +121,361 @@ class FakeInventoryApi implements InventoryApi {
     }
 
     var shortfall = 0;
-    for (final (productId, quantity) in effect.lines) {
-      final key = productId.value;
-      final current = _stock[key] ?? 0;
+    for (final (entryId, productId, name, quantity) in effect.lines) {
       if (effect.kind == 'add') {
-        final removed = quantity < current ? quantity : current;
-        _stock[key] = current - removed;
-        shortfall += quantity - removed;
+        if (entryId == null) {
+          final removed = _remove(
+            ownerId,
+            ProductSnapshot(productId: ProductId(productId), name: name),
+            quantity,
+            null,
+          );
+          shortfall += quantity - removed;
+        } else {
+          final entry = _entries[entryId];
+          if (entry == null) {
+            shortfall += quantity;
+          } else {
+            final taken = entry.quantity < quantity ? entry.quantity : quantity;
+            entry.quantity -= taken;
+            shortfall += quantity - taken;
+          }
+        }
       } else {
-        _stock[key] = current + quantity;
+        if (entryId == null) {
+          _add(
+            ownerId,
+            ProductSnapshot(productId: ProductId(productId), name: name),
+            quantity,
+            null,
+          );
+        } else {
+          final entry = _entries[entryId];
+          if (entry == null) {
+            shortfall += quantity;
+          } else {
+            entry.quantity += quantity;
+          }
+        }
       }
     }
     effect.reverted = true;
+    await _publish(
+      () => StockEffectReverted(
+        eventId: 'revert-${operationId.value}',
+        ownerId: ownerId,
+        occurredAt: clock.now(),
+        operationId: operationId,
+        effect: StockEffectKind.values.byName(effect.kind),
+        shortfall: shortfall,
+      ),
+    );
     return RevertOutcome(
       operationId: operationId,
       ownerId: ownerId,
       reverted: true,
       shortfall: shortfall,
     );
+  }
+
+  @override
+  Future<List<InventoryEntry>> listEntries(OwnerId ownerId) async {
+    final entries =
+        [
+          for (final entry in _entries.values.where(
+            (e) => e.ownerId == ownerId,
+          ))
+            entry.asInventoryEntry(),
+        ]..sort((a, b) {
+          final byName = a.product.name.compareTo(b.product.name);
+          return byName != 0 ? byName : a.id.value.compareTo(b.id.value);
+        });
+    return entries;
+  }
+
+  @override
+  Future<InventoryEntry?> getEntry(
+    OwnerId ownerId,
+    InventoryEntryId entryId,
+  ) async => _entries[entryId.value]?.asInventoryEntry();
+
+  @override
+  Future<InventoryEntry> addEntry(
+    OwnerId ownerId, {
+    required ProductSnapshot product,
+    required int quantity,
+    required OperationId operationId,
+    DateTime? expiryDate,
+    String? locationId,
+    String? notes,
+    List<String> tags = const [],
+  }) async {
+    _requirePositive(quantity);
+    final key = (ownerId.value, operationId.value);
+    final existing = _effects[key];
+    if (existing != null) {
+      final entryId = existing.lines.first.$1;
+      final entry = entryId == null ? null : _entries[entryId];
+      return entry?.asInventoryEntry() ??
+          InventoryEntry(
+            id: InventoryEntryId(entryId ?? 'unknown'),
+            ownerId: ownerId,
+            product: product,
+            quantity: 0,
+          );
+    }
+    final entry = _FakeEntry(
+      id: 'e${_nextEntryId++}',
+      ownerId: ownerId,
+      product: product,
+      quantity: quantity,
+      expiryDate: expiryDate?.toUtc(),
+      locationId: locationId,
+      notes: notes,
+      tags: List<String>.of(tags),
+    );
+    _entries[entry.id] = entry;
+    _effects[key] = _FakeEffect(
+      ownerId: ownerId.value,
+      kind: 'add',
+      lines: [(entry.id, product.productId.value, product.name, quantity)],
+    );
+    await _publish(
+      () => StockAdded(
+        eventId: operationId.value,
+        ownerId: ownerId,
+        occurredAt: clock.now(),
+        operationId: operationId,
+        lines: [StockLine(product: product, quantity: quantity.toDouble())],
+      ),
+    );
+    return entry.asInventoryEntry();
+  }
+
+  @override
+  Future<StockOutcome> consumeEntry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required int quantity,
+    required OperationId operationId,
+  }) => _changeEntry(
+    ownerId,
+    entryId,
+    quantity: quantity,
+    operationId: operationId,
+    discard: false,
+  );
+
+  @override
+  Future<StockOutcome> discardEntry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required int quantity,
+    required OperationId operationId,
+  }) => _changeEntry(
+    ownerId,
+    entryId,
+    quantity: quantity,
+    operationId: operationId,
+    discard: true,
+  );
+
+  Future<StockOutcome> _changeEntry(
+    OwnerId ownerId,
+    InventoryEntryId entryId, {
+    required int quantity,
+    required OperationId operationId,
+    required bool discard,
+  }) async {
+    _requirePositive(quantity);
+    final key = (ownerId.value, operationId.value);
+    if (_effects.containsKey(key)) {
+      final entry = _entries[entryId.value];
+      return StockOutcome(
+        operationId: operationId,
+        ownerId: ownerId,
+        entries: [
+          StockEntry(
+            product:
+                entry?.product ??
+                const ProductSnapshot(
+                  productId: ProductId('unknown'),
+                  name: '',
+                ),
+            quantity: (entry?.quantity ?? 0).toDouble(),
+            entryId: entryId,
+          ),
+        ],
+        duplicate: true,
+      );
+    }
+    final entry = _entries[entryId.value];
+    if (entry == null) {
+      throw StateError(
+        'No inventory entry ${entryId.value} for ${ownerId.value}',
+      );
+    }
+    final taken = entry.quantity < quantity ? entry.quantity : quantity;
+    entry.quantity -= taken;
+    _effects[key] = _FakeEffect(
+      ownerId: ownerId.value,
+      kind: discard ? 'discard' : 'consume',
+      lines: [
+        (
+          entryId.value,
+          entry.product.productId.value,
+          entry.product.name,
+          taken,
+        ),
+      ],
+    );
+    final line = StockLine(product: entry.product, quantity: taken.toDouble());
+    await _publish(
+      () => discard
+          ? StockDiscarded(
+              eventId: operationId.value,
+              ownerId: ownerId,
+              occurredAt: clock.now(),
+              operationId: operationId,
+              lines: [line],
+            )
+          : StockConsumed(
+              eventId: operationId.value,
+              ownerId: ownerId,
+              occurredAt: clock.now(),
+              operationId: operationId,
+              lines: [line],
+            ),
+    );
+    return StockOutcome(
+      operationId: operationId,
+      ownerId: ownerId,
+      entries: [
+        StockEntry(
+          product: entry.product,
+          quantity: entry.quantity.toDouble(),
+          entryId: entryId,
+        ),
+      ],
+      duplicate: false,
+    );
+  }
+
+  @override
+  Future<void> deleteEntry(OwnerId ownerId, InventoryEntryId entryId) async {
+    _entries.remove(entryId.value);
+  }
+
+  /// Puts [units] of [product] into its undated entry, creating the entry
+  /// with the same deterministic id the Firestore adapter uses, and
+  /// records each touched entry in [ledger], when it is not null.
+  int _add(
+    OwnerId ownerId,
+    ProductSnapshot product,
+    int units,
+    List<(String?, String, String, int)>? ledger,
+  ) {
+    var undated = _entriesOf(
+      ownerId,
+      product.productId,
+    ).where((entry) => entry.expiryDate == null).firstOrNull;
+    if (undated == null) {
+      undated = _FakeEntry(
+        id: 'p_${product.productId.value}',
+        ownerId: ownerId,
+        product: product,
+        quantity: 0,
+      );
+      _entries[undated.id] = undated;
+    }
+    undated.quantity += units;
+    ledger?.add((undated.id, product.productId.value, product.name, units));
+    return units;
+  }
+
+  /// Takes up to [units] of [product] out, undated pool first and then the
+  /// latest-expiring entries, and records each touched entry in [ledger],
+  /// when it is not null. Returns how much was taken.
+  int _remove(
+    OwnerId ownerId,
+    ProductSnapshot product,
+    int units,
+    List<(String?, String, String, int)>? ledger,
+  ) {
+    final available = _entriesOf(ownerId, product.productId).toList();
+    var remaining = units;
+    var taken = 0;
+    final ordered = [...available]
+      ..sort((a, b) {
+        if (a.expiryDate == null && b.expiryDate == null) return 0;
+        if (a.expiryDate == null) return -1;
+        if (b.expiryDate == null) return 1;
+        return b.expiryDate!.compareTo(a.expiryDate!);
+      });
+    for (final entry in ordered) {
+      if (remaining <= 0) break;
+      final take = entry.quantity < remaining ? entry.quantity : remaining;
+      entry.quantity -= take;
+      remaining -= take;
+      taken += take;
+      if (take > 0) {
+        ledger?.add((entry.id, product.productId.value, product.name, take));
+      }
+    }
+    return taken;
+  }
+
+  List<_FakeEntry> _entriesOf(OwnerId ownerId, ProductId productId) => [
+    for (final entry in _entries.values)
+      if (entry.ownerId == ownerId && entry.product.productId == productId)
+        entry,
+  ];
+
+  Future<void> _publishStockEvent(
+    StockCommand command,
+    List<(String?, String, String, int)> lines,
+  ) async {
+    final stockLines = <StockLine>[];
+    for (final line in command.lines) {
+      final applied = lines
+          .where((l) => l.$2 == line.product.productId.value)
+          .fold<int>(0, (total, l) => total + l.$4);
+      stockLines.add(
+        StockLine(product: line.product, quantity: applied.toDouble()),
+      );
+    }
+    await _publish(
+      () => switch (command) {
+        AddStockCommand() => StockAdded(
+          eventId: command.operationId.value,
+          ownerId: command.ownerId,
+          occurredAt: command.occurredAt,
+          operationId: command.operationId,
+          lines: stockLines,
+        ),
+        ConsumeStockCommand() => StockConsumed(
+          eventId: command.operationId.value,
+          ownerId: command.ownerId,
+          occurredAt: command.occurredAt,
+          operationId: command.operationId,
+          lines: stockLines,
+        ),
+        DiscardStockCommand() => StockDiscarded(
+          eventId: command.operationId.value,
+          ownerId: command.ownerId,
+          occurredAt: command.occurredAt,
+          operationId: command.operationId,
+          lines: stockLines,
+        ),
+      },
+    );
+  }
+
+  Future<void> _publish(DomainEvent Function() event) async {
+    final published = event();
+    publishedEvents.add(published);
+    final bus = _bus;
+    if (bus != null) await bus.publish(published);
   }
 }
 
@@ -139,11 +492,54 @@ int _requireWholePositive(double quantity) {
   return quantity.toInt();
 }
 
+void _requirePositive(int quantity) {
+  if (quantity <= 0) {
+    throw ArgumentError.value(
+      quantity,
+      'quantity',
+      'Stock quantities must be positive whole units',
+    );
+  }
+}
+
+class _FakeEntry {
+  _FakeEntry({
+    required this.id,
+    required this.ownerId,
+    required this.product,
+    required this.quantity,
+    this.expiryDate,
+    this.locationId,
+    this.notes,
+    this.tags = const [],
+  });
+
+  final String id;
+  final OwnerId ownerId;
+  final ProductSnapshot product;
+  int quantity;
+  final DateTime? expiryDate;
+  final String? locationId;
+  final String? notes;
+  final List<String> tags;
+
+  InventoryEntry asInventoryEntry() => InventoryEntry(
+    id: InventoryEntryId(id),
+    ownerId: ownerId,
+    product: product,
+    quantity: quantity,
+    expiryDate: expiryDate,
+    locationId: locationId,
+    notes: notes,
+    tags: tags,
+  );
+}
+
 class _FakeEffect {
   _FakeEffect({required this.ownerId, required this.kind, required this.lines});
 
   final String ownerId;
   final String kind;
-  final List<(ProductId, int)> lines;
+  final List<(String?, String, String, int)> lines;
   bool reverted = false;
 }
