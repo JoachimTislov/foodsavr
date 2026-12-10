@@ -15,6 +15,7 @@ Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is ch
 | [align](align/SKILL.md) | Align intent, goal, and expected outcome between agents or between an agent and the owner, in one short exchange. Use at the start of work, at a phase boundary, before an irreversible step, or whenever the work may have drifted from what was asked. | ¤ `feedback`, `pr-merge`, `implement`, `integration-flow` |  |
 | [bias](bias/SKILL.md) | Keep a reviewer, evaluator, or subagent unbiased by sending it evidence and the question, never your conclusions. Use when dispatching a subagent to review, judge, evaluate, or verify, and when relaying feedback between parties. | ◇ ¤ `eval`, `feedback`, `pr-quality`, `onboard` |  |
 | [card](card/SKILL.md) | Show the work as a visual card instead of text: a diagram, table, chart, or timeline. Use when state, flow, structure, comparison, or progress would read faster as a picture. | ◇ ¤ `align`, `onboard`, `feedback`, `pr` |  |
+| [cleanse](cleanse/SKILL.md) | Remove bad tests, stale context, outdated or misaligned docs, and noisy text that weakens repo coherence. Use when the user asks to cleanse, prune noise, delete bad tests, scrub outdated comments/docs, or runs /cleanse. | ◇ |  |
 | [codebase-design](codebase-design/SKILL.md) | Shared vocabulary for designing deep modules. Use when the user wants to design or improve a module's interface, find deepening opportunities, decide where a seam goes, make code more testable or AI-navigable, or when another skill needs the deep-module vocabulary. | ◇ ¤ `tdd`, `improve-codebase-architecture`, `queue-planner` |  |
 | [commit](commit/SKILL.md) | Commit repository changes with FoodSavr conventions. Use whenever you create a git commit. | ◇ ¤ `pr`, `pr-resolve`, `implement` |  |
 | [conflict](conflict/SKILL.md) | Resolve a disagreement between agents, or between an agent and a human, by agreeing on shared terms and facts before positions. Use when two parties disagree, review feedback contradicts the author, or two agents' outputs conflict. | ¤ `align`, `pr-resolve` |  |
@@ -50,7 +51,7 @@ Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is ch
 | [tdd](tdd/SKILL.md) | Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests. | ¤ `implement`, `diagnosing-bugs` |  |
 | [triage](triage/SKILL.md) | Triage issues: verify the claim, pick a category and state, and write the agent brief or the questions that move it on. Use when issues need a state, a verdict, or a brief, or when asked what needs attention. | ¤ `feedback`, `integration-flow` |  |
 | [wizard](wizard/SKILL.md) | Generate an interactive bash wizard that walks a human through steps only they can perform. Use when provisioning infrastructure, setting up credentials or CI secrets, walking an unfamiliar third-party dashboard, or running a one-off migration or cutover. Don't invoke this for steps the agent can perform itself. | ◇ |  |
-| [writing-for-agents](writing-for-agents/SKILL.md) | Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md or CLAUDE.md. | ◇ ¤ `retro`, `introspect`, `docs-writer` |  |
+| [writing-for-agents](writing-for-agents/SKILL.md) | Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md. | ◇ ¤ `retro`, `introspect`, `docs-writer` |  |
 
 ## Human skills
 
@@ -167,10 +168,13 @@ graph LR
 
 | Harness | Discovers | Human skills |
 |---|---|---|
-| Codex, Vibe | `.agents/skills/` | `agents/openai.yaml` policy |
+| Codex | `.agents/skills/` | `agents/openai.yaml` policy |
+| Vibe | `.agents/skills/`, `.vibe/skills/` (symlinks) | `agents/openai.yaml` policy |
 | Claude Code, OpenCode | `.claude/skills/` (symlinks) | `disable-model-invocation` |
+| Grok | `.grok/skills/` (symlinks) | `disable-model-invocation` |
 | Copilot | `.agents/skills/`, `.claude/skills/` | `disable-model-invocation` |
 | Gemini | `.gemini/skills/` (agent skills) | `.gemini/commands/<name>.toml` |
 | Copilot code review | `.github/instructions/<name>.instructions.md` for skills with `metadata.paths` | not projected |
 
 Always-loaded context is `AGENTS.md` only; `CLAUDE.md` and `GEMINI.md` are symlinks to it, and `.github/copilot-instructions.md` is a generated pointer.
+Author skills only under `.agents/skills/` and agent instructions only in `AGENTS.md`; harness trees are generated projections, never a second source.

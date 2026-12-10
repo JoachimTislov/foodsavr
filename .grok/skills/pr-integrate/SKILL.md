@@ -1,0 +1,1 @@
+../../../.agents/skills/pr-integrate/SKILL.md

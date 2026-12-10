@@ -2,6 +2,13 @@
 
 The skill-specific branch of [`writing-for-agents`](SKILL.md): what changes when the document is a skill (frontmatter, the invocation choice, and router skills). Everything else about writing it is the universal reference in `SKILL.md`.
 
+## Authoring location
+
+One standard, not per harness:
+
+- **Skills** live only under `.agents/skills/<name>/SKILL.md`. After editing, run `scripts/agents/agentctl skills sync` so `.claude/skills/`, `.grok/skills/`, `.vibe/skills/`, and Gemini projections update. `skills check` fails hand-written skills or instruction files in those trees.
+- **Always-loaded instructions** live only in `AGENTS.md`. `CLAUDE.md` and `GEMINI.md` are required symlinks to it; optional aliases such as `GROK.md` must be the same symlink or absent.
+
 ## Invocation
 
 Two choices, trading the two loads:

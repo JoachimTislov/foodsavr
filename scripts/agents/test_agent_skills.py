@@ -53,6 +53,10 @@ class SkillCatalogTest(unittest.TestCase):
         self.assertTrue(claude.is_symlink())
         self.assertEqual("Notes.\n", claude.read_text(encoding="utf-8"))
         self.assertTrue((self.root / ".claude/skills/retro/SKILL.md").is_symlink())
+        self.assertTrue((self.root / ".grok/skills/build/refs/notes.md").is_symlink())
+        self.assertTrue((self.root / ".grok/skills/retro/SKILL.md").is_symlink())
+        self.assertTrue((self.root / ".vibe/skills/build/SKILL.md").is_symlink())
+        self.assertTrue((self.root / ".vibe/skills/retro/SKILL.md").is_symlink())
         self.assertFalse((self.root / ".gemini/skills/retro").exists())
         self.assertIn(".agents/skills/retro/SKILL.md", (self.root / ".gemini/commands/retro.toml").read_text(encoding="utf-8"))
         self.assertIn("allow_implicit_invocation: false", (self.root / ".agents/skills/retro/agents/openai.yaml").read_text(encoding="utf-8"))
@@ -60,6 +64,8 @@ class SkillCatalogTest(unittest.TestCase):
         readme = (self.root / ".agents/skills/README.md").read_text(encoding="utf-8")
         self.assertLess(readme.index("[build]"), readme.index("## Human skills"))
         self.assertGreater(readme.index("`/retro`"), readme.index("## Human skills"))
+        self.assertIn("| Grok |", readme)
+        self.assertIn("`.vibe/skills/`", readme)
 
     def test_chain_and_variant_render_and_validate(self) -> None:
         write(self.root / ".agents/skills/plan/SKILL.md", skill("plan", "agent", '  chain: "build"\n'))
@@ -128,6 +134,25 @@ class SkillCatalogTest(unittest.TestCase):
         (self.root / "GEMINI.md").unlink()
         write(self.root / "GEMINI.md", "Divergent copy.\n")
         self.assertIn("GEMINI.md: must be a symlink to AGENTS.md", agent_skills.context_errors(self.root))
+
+    def test_optional_entrypoint_aliases_must_symlink_agents(self) -> None:
+        write(self.root / "GROK.md", "Harness-specific instructions.\n")
+        errors = "\n".join(agent_skills.context_errors(self.root))
+        self.assertIn("GROK.md: must be a symlink to AGENTS.md", errors)
+
+    def test_harness_local_skills_and_rules_are_forbidden(self) -> None:
+        write(self.root / ".grok/rules/extra.md", "Do not.\n")
+        write(self.root / ".cursor/skills/local/SKILL.md", skill("local", "agent"))
+        write(self.root / ".claude/notes.md", "Harness note.\n")
+        errors = "\n".join(agent_skills.harness_layout_errors(self.root))
+        self.assertIn(".grok/rules: forbidden", errors)
+        self.assertIn(".cursor/skills: forbidden skill root", errors)
+        self.assertIn(".claude/notes.md: harness-local agent config is forbidden", errors)
+
+    def test_gemini_runtime_configs_are_allowed(self) -> None:
+        write(self.root / ".gemini/config.yaml", "have_fun: false\n")
+        write(self.root / ".gemini/settings.json", "{}\n")
+        self.assertEqual([], agent_skills.harness_layout_errors(self.root))
 
     def test_repository_catalog_is_valid_and_synced(self) -> None:
         skills = agent_skills.discover(ROOT)

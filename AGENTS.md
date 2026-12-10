@@ -1,6 +1,6 @@
 # Agent Instructions
 
-The one always-loaded context file for every harness (`CLAUDE.md` and `GEMINI.md` are symlinks to it). Everything task-specific lives in skills, loaded on demand.
+The one always-loaded context file for every harness (`CLAUDE.md` and `GEMINI.md` are symlinks to it). Do not add harness-specific instruction files or skills; edit this file and `.agents/skills/` only. Everything task-specific lives in skills, loaded on demand.
 
 Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and follow its sync process.
 
@@ -23,7 +23,8 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 ## Skills
 
 - Catalog: [.agents/skills/README.md](.agents/skills/README.md), split into agent skills (model-invoked) and human skills (user-invoked; start with `/skills-guide`).
-- `.agents/skills/` is the only source. `.claude/skills/`, `.gemini/skills/`, and `.gemini/commands/` are generated: edit the source, then run `scripts/agents/agentctl skills sync`; CI runs `skills check`.
+- One standard: author skills only under `.agents/skills/` and agent instructions only in `AGENTS.md`. Never add or edit skills under `.claude/`, `.grok/`, `.vibe/`, `.gemini/`, or `.cursor/`.
+- `.claude/skills/`, `.grok/skills/`, `.vibe/skills/`, `.gemini/skills/`, and `.gemini/commands/` are generated projections: edit the source, then run `scripts/agents/agentctl skills sync`; CI runs `skills check` and rejects harness-local copies.
 - Dart/Flutter work loads `flutter-standards`. Tracker and label configuration: [.agents/tracker.md](.agents/tracker.md).
 
 ## Workflow
