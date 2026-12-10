@@ -166,7 +166,7 @@ class HistoryInsightsApi implements InsightsApi {
   }) async {
     final now = _clock.now().toUtc();
     final startOfToday = DateTime.utc(now.year, now.month, now.day);
-    final windowEnd = startOfToday.add(Duration(days: windowDays));
+    final windowEndExclusive = startOfToday.add(Duration(days: windowDays + 1));
 
     final entries = await _inventory.listEntries(ownerId);
     final dated =
@@ -188,7 +188,8 @@ class HistoryInsightsApi implements InsightsApi {
     ];
     final expiringSoon = [
       for (final (entry, at) in dated)
-        if (!at.isBefore(startOfToday) && !at.isAfter(windowEnd)) entry,
+        if (!at.isBefore(startOfToday) && at.isBefore(windowEndExclusive))
+          entry,
     ];
     final unitsAtRisk = [
       ...expired,
