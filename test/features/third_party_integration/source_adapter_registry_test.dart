@@ -392,12 +392,11 @@ void main() {
       ).getProducts();
 
       expect(
-        {for (final p in products) p.id: p.receiptChain},
-        {'apple': 'Fake Market', 'p1': 'Rema 1000'},
+        {for (final p in products) p.id: p.name},
+        {'apple': 'Apple', 'p1': 'Lettmelk'},
       );
       final apple = products.singleWhere((p) => p.id == 'apple');
       expect(apple.name, 'Apple');
-      expect(apple.receiptLineName, 'Apple');
       expect(apple.barcode, '123');
       expect(apple.userId, 'user');
       expect(apple.expiries.single.quantity, 3);

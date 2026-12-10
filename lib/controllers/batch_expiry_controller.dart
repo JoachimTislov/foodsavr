@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:core/core.dart';
 
+import '../domains/intake/api.dart';
 import '../interfaces/i_auth_service.dart';
 import '../models/product_model.dart';
 import '../services/collection_service.dart';
@@ -44,6 +45,10 @@ class BatchExpiryController extends ChangeNotifier {
   final CollectionService _collections;
   final CollectionPreferencesController _preferences;
   final IAuthService _auth;
+
+  /// The session's open receipt lines (S4): what a scanned barcode can
+  /// still match. Null only where a caller wired no receipt flow at all.
+  final IntakeReceiptLineTracker? receiptLines;
   final String? collectionId;
 
   BatchExpiryController({
@@ -51,11 +56,21 @@ class BatchExpiryController extends ChangeNotifier {
     required CollectionService collections,
     required CollectionPreferencesController preferences,
     required IAuthService auth,
+    this.receiptLines,
     this.collectionId,
   }) : _products = products,
        _collections = collections,
        _preferences = preferences,
        _auth = auth;
+
+  /// Units of [product] its open receipt line still holds; 0 when the
+  /// product is not a tracked line of this session.
+  int openReceiptUnitsOf(Product product) =>
+      receiptLines?.openUnitsFor(product.id) ?? 0;
+
+  /// The chain [product]'s receipt line was bought at, when it is tracked.
+  String? receiptChainOf(Product product) =>
+      receiptLines?.entryFor(product.id)?.chain;
 
   List<Product> owned = [];
   Product? selected;
@@ -277,7 +292,7 @@ class BatchExpiryController extends ChangeNotifier {
 
   void setQuantity(int value) {
     if (value < 1 ||
-        (receiptBarcode != null && value > selected!.openReceiptUnits)) {
+        (receiptBarcode != null && value > openReceiptUnitsOf(selected!))) {
       return;
     }
     quantity = value;
@@ -329,7 +344,7 @@ class BatchExpiryController extends ChangeNotifier {
     date = scannedDate;
     scannedAt = at ?? scannedAt;
     receiptBarcode = barcode;
-    quantity = product.openReceiptUnits;
+    quantity = openReceiptUnitsOf(product);
     notifyListeners();
   }
 
@@ -341,7 +356,7 @@ class BatchExpiryController extends ChangeNotifier {
   }) async {
     final normalized = ProductService.normalizeBarcode(barcode);
     final storeCode = ProductService.isStoreBarcode(normalized);
-    final open = owned.where((p) => p.openReceiptUnits > 0);
+    final open = owned.where((p) => openReceiptUnitsOf(p) > 0);
     final exact = open.where(
       (p) =>
           p.barcode != null &&
@@ -389,9 +404,16 @@ class BatchExpiryController extends ChangeNotifier {
       rawName: resolved ?? '',
       normalizedName: (resolved ?? '').toLowerCase(),
     );
-    double score(Product p) => matcher.match(query, [
-      CatalogProduct(id: p.id, name: p.receiptLineName!),
-    ]).confidence;
+    // A suggested line is scored by the label this session's tracker holds
+    // for it; a product with no tracked label cannot be suggested.
+    double score(Product p) {
+      final lineName = receiptLines?.entryFor(p.id)?.lineName;
+      if (lineName == null || lineName.trim().isEmpty) return 0;
+      return matcher.match(query, [
+        CatalogProduct(id: p.id, name: lineName),
+      ]).confidence;
+    }
+
     final suggestions = open.where((p) => p.barcode == null).toList()
       ..sort((a, b) => score(b).compareTo(score(a)));
     receiptCandidates = suggestions.take(3).toList();

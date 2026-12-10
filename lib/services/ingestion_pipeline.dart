@@ -11,6 +11,7 @@ import 'package:core/core.dart'
         MatchResult;
 import 'package:injectable/injectable.dart';
 
+import '../domains/intake/api.dart';
 import '../models/product_model.dart';
 
 export 'package:core/core.dart'
@@ -518,12 +519,9 @@ class IngestionPipeline {
                 core.ShelfLifeInferer.defaultDays[FoodCategory.other]!,
           ),
         );
-    // Receipt fields mark a product as an open receipt line
-    // (Product.openReceiptUnits); only receipt-backed sources set them.
-    final receiptBacked =
-        evaluated.input.source == IngestionSource.receipt ||
-        evaluated.input.source == IngestionSource.loyaltyApi;
-
+    // Receipt provenance stays on the input's metadata (IngestionMetadata
+    // .storeChain/.rawLineName) and in the session-only
+    // IntakeReceiptLineTracker; it never reaches the stored Product.
     return Product(
       id: id,
       name: productName,
@@ -532,10 +530,6 @@ class IngestionPipeline {
       category: evaluated.inferredCategory?.name ?? metadata.category,
       imageUrl: metadata.imageUrl,
       barcode: lineItem.barcode ?? matched?.barcode,
-      receiptChain: receiptBacked ? metadata.storeChain : null,
-      receiptLineName: receiptBacked
-          ? metadata.rawLineName ?? (rawName.isEmpty ? null : rawName)
-          : null,
       mappedFromProductId: matched?.id,
       tags: metadata.tags,
       expiries: [
@@ -549,8 +543,14 @@ class IngestionPipeline {
     );
   }
 
-  /// Adapts app [Product] models into `core` [CatalogProduct]s.
-  static List<CatalogProduct> catalogFromProducts(Iterable<Product> products) {
+  /// Adapts app [Product] models into `core` [CatalogProduct]s. A receipt
+  /// line tracked for [receiptLines] (this session only) contributes its
+  /// printed label as a keyword, so an OCR line can match the product its
+  /// earlier purchase already matched.
+  static List<CatalogProduct> catalogFromProducts(
+    Iterable<Product> products, {
+    IntakeReceiptLineTracker? receiptLines,
+  }) {
     return [
       for (final product in products)
         CatalogProduct(
@@ -558,11 +558,11 @@ class IngestionPipeline {
           name: product.name,
           barcode: _normalizeOptionalBarcode(product.barcode),
           keywords: [
-            if (product.receiptLineName case final lineName?
-                when lineName.trim().isNotEmpty &&
-                    lineName.trim().toLowerCase() !=
+            if (receiptLines?.entryFor(product.id) case final entry?
+                when entry.lineName.trim().isNotEmpty &&
+                    entry.lineName.trim().toLowerCase() !=
                         product.name.trim().toLowerCase())
-              lineName.trim(),
+              entry.lineName.trim(),
           ],
         ),
     ];

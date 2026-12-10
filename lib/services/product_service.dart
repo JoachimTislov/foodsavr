@@ -8,6 +8,7 @@ import 'package:foodsavr/interfaces/i_validator.dart';
 import 'package:foodsavr/validation/validation_error.dart';
 
 import '../constants/preferences_config.dart';
+import '../domains/intake/api.dart';
 import '../models/collection_model.dart';
 import '../models/inventory_command.dart';
 import '../models/product_model.dart';
@@ -50,10 +51,17 @@ class ProductService {
     BarcodeLookupQueue? lookupQueue,
     Clock? clock,
     IngestionPipeline? pipeline,
+    IntakeReceiptLineTracker? receiptLines,
   }) : _offClient = offClient ?? OpenFoodFactsClient(_logger),
        _lookupQueue = lookupQueue ?? BarcodeLookupQueue.memory(),
        _clock = clock ?? const Clock(),
-       _pipeline = pipeline ?? IngestionPipeline();
+       _pipeline = pipeline ?? IngestionPipeline(),
+       _receiptLines = receiptLines;
+
+  /// The session-only open receipt lines (S4): the tracker the batch expiry
+  /// flow matches a scanned barcode against. Null only where a caller wired
+  /// no tracking at all.
+  final IntakeReceiptLineTracker? _receiptLines;
 
   /// Call after writing products past this service.
   void invalidateCache() {
@@ -182,7 +190,10 @@ class ProductService {
     final owned = await _productRepository.getProducts(userId);
     final scan = _pipeline.ingestBarcode(
       barcode: trimmedBarcode,
-      catalog: IngestionPipeline.catalogFromProducts(owned),
+      catalog: IngestionPipeline.catalogFromProducts(
+        owned,
+        receiptLines: _receiptLines,
+      ),
       registeredAt: registeredAt,
     );
     final matchedId = scan.isAccepted ? scan.match.product?.id : null;
@@ -641,6 +652,9 @@ class ProductService {
     }
   }
 
+  /// Matches the open receipt line [line] to [barcode]: moves its quantity to
+  /// a real expiry, consumes the line's open units in the session tracker,
+  /// and remembers the chain's line-to-barcode choice locally.
   Future<Product> matchReceiptLine(
     Product line,
     String barcode,
@@ -650,11 +664,10 @@ class ProductService {
     required DateTime registeredAt,
     bool fromHistory = false,
   }) => _serialized(() async {
+    final tracker = _receiptLines;
+    final open = tracker?.openUnitsFor(line.id) ?? 0;
     final stored = await _productRepository.get(line.id);
-    if (stored == null ||
-        stored != line ||
-        quantity < 1 ||
-        quantity > stored.openReceiptUnits) {
+    if (stored == null || stored != line || quantity < 1 || quantity > open) {
       throw ReceiptLineChanged();
     }
     final undated = min(quantity, stored.nonExpiringQuantity);
@@ -667,12 +680,10 @@ class ProductService {
         entries.add(entry.copyWith(quantity: entry.quantity - take));
       }
     }
-    final open = stored.openReceiptUnits - quantity;
+    final consumed = tracker?.consume(line.id, quantity);
     final updated = stored
         .copyWith(
           barcode: barcode,
-          receiptMatched: open == 0,
-          receiptRemaining: open,
           nonExpiringQuantity: stored.nonExpiringQuantity - undated,
           expiries: entries,
         )
@@ -684,13 +695,13 @@ class ProductService {
           fromHistory: fromHistory,
         );
     await updateProduct(updated);
-    final chain = stored.receiptChain;
-    if (chain != null) {
+    final chain = consumed?.chain;
+    if (chain != null && consumed?.lineName != null) {
       try {
         await ReceiptBarcodeMapping().remember(
           stored.userId,
           chain,
-          stored.receiptLineName!,
+          consumed!.lineName,
           barcode,
         );
       } catch (error) {

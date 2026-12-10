@@ -3,6 +3,7 @@ import 'package:logger/logger.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
 
 import '../controllers/collection_preferences_controller.dart';
+import '../domains/intake/api.dart';
 import '../interfaces/i_receipt_repository.dart';
 import '../models/product_model.dart';
 import '../models/receipt_record.dart';
@@ -27,6 +28,7 @@ class ReceiptIngestionService {
   final IReceiptRepository _receipts;
   final Logger _logger;
   final IngestionPipeline _pipeline;
+  final IntakeReceiptLineTracker? _receiptLines;
 
   ReceiptIngestionService(
     this._productService,
@@ -35,7 +37,9 @@ class ReceiptIngestionService {
     this._receipts,
     this._logger, {
     IngestionPipeline? pipeline,
-  }) : _pipeline = pipeline ?? IngestionPipeline();
+    IntakeReceiptLineTracker? receiptLines,
+  }) : _pipeline = pipeline ?? IngestionPipeline(),
+       _receiptLines = receiptLines;
 
   /// Adds recognized line items as products for [userId].
   /// Returns the created products (empty when the receipt was already
@@ -226,8 +230,22 @@ class ReceiptIngestionService {
       }
       final product = _pipeline.toProduct(evaluated, userId: userId, now: now);
       try {
-        saved.add(await _productService.addProduct(product));
+        final savedProduct = await _productService.addProduct(product);
+        saved.add(savedProduct);
         newLines.add(inputLines[index]);
+        // The saved product is an open receipt line of this session (S4):
+        // the tracker holds what a later scan can match, never the product.
+        final lineName =
+            evaluated.input.metadata.rawLineName ??
+            evaluated.input.rawName.trim();
+        if (lineName.isNotEmpty) {
+          _receiptLines?.track(
+            productId: savedProduct.id,
+            lineName: lineName,
+            units: evaluated.inventoryQuantity,
+            chain: evaluated.input.metadata.storeChain,
+          );
+        }
       } catch (e) {
         failed++;
         outstanding++;
