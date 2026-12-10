@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:watch_it/watch_it.dart';
 
 import '../constants/preferences_config.dart';
+import '../contracts/domain_lifecycle.dart';
 import '../controllers/collection_preferences_controller.dart';
 import '../controllers/pwa_install_controller.dart';
 import '../features/third_party_integration/widgets/connections_list.dart';
@@ -21,6 +22,7 @@ import '../widgets/settings/about_section.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/camera_access_tile.dart';
 import '../widgets/settings/data_export_section.dart';
+import '../widgets/settings/domain_lifecycle_section.dart';
 import '../widgets/settings/feature_modules_section.dart';
 import '../widgets/settings/settings_section.dart';
 import '../widgets/settings/settings_tile.dart';
@@ -92,6 +94,12 @@ class _SettingsViewState extends State<SettingsView> {
                     if (getIt.isRegistered<FeatureModuleResolver>()) ...[
                       FeatureModulesSection(
                         resolver: getIt<FeatureModuleResolver>(),
+                      ),
+                      gap,
+                    ],
+                    if (getIt.isRegistered<DomainLifecycle>()) ...[
+                      DomainLifecycleSection(
+                        lifecycle: getIt<DomainLifecycle>(),
                       ),
                       gap,
                     ],

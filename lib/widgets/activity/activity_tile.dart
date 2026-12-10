@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../domains/insights/api.dart';
 import '../../models/activity_entry.dart';
 import '../../models/inventory_command.dart';
 
@@ -54,6 +55,70 @@ class ActivityTile extends StatelessWidget {
               ImportEntry(:final productIds) => productIds.isEmpty,
               CommandEntry(:final productRemoved) => productRemoved,
             }
+          ? null
+          : TextButton(
+              onPressed: onRevert,
+              child: Text('activity.revert'.tr()),
+            ),
+    );
+  }
+}
+
+/// One feed row for a domain history event, with its domain revert action.
+class DomainActivityTile extends StatelessWidget {
+  const DomainActivityTile({
+    super.key,
+    required this.entry,
+    required this.reverted,
+    required this.onRevert,
+  });
+
+  final ActivityFeedEntry entry;
+
+  /// Whether a revert already undid the entry's effect.
+  final bool reverted;
+
+  /// Null while another entry is being reverted, or when the inventory
+  /// domain cannot revert this event.
+  final VoidCallback? onRevert;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, title) = switch (entry.kind) {
+      ActivityKind.added => (
+        Icons.add_shopping_cart_outlined,
+        'receipt.added'.tr(namedArgs: {'count': '${entry.quantity}'}),
+      ),
+      ActivityKind.consumed => (
+        Icons.restaurant,
+        'consumption.usedMessage'.tr(
+          namedArgs: {
+            'name': entry.summaryName ?? '',
+            'quantity': '${entry.quantity}',
+          },
+        ),
+      ),
+      ActivityKind.discarded => (
+        Icons.delete_sweep_outlined,
+        'consumption.thrownAwayMessage'.tr(
+          namedArgs: {
+            'name': entry.summaryName ?? '',
+            'quantity': '${entry.quantity}',
+          },
+        ),
+      ),
+      _ => (Icons.history, entry.summaryName ?? ''),
+    };
+    final time = DateFormat.yMMMd(
+      context.locale.toString(),
+    ).add_Hm().format(entry.occurredAt);
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text('${'activity.actorYou'.tr()} · $time'),
+      trailing: reverted
+          ? Text('activity.reverted'.tr())
+          : onRevert == null
           ? null
           : TextButton(
               onPressed: onRevert,

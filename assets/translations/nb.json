@@ -25,7 +25,8 @@
     "revertImportTitle": "Angre denne importen?",
     "revertImportBody": "De {count} varene den la til fjernes, også endringer gjort på dem etterpå.",
     "revertError": "Kunne ikke angre. Det kan allerede være angret, eller produktet er borte.",
-    "loadMore": "Vis mer"
+    "loadMore": "Vis mer",
+    "domainPaused": "Beholdningen er satt på pause, så ingenting ble angret. Slå den på igjen i innstillingene."
   },
   "auth": {
     "error": {
@@ -331,7 +332,8 @@
       "zero": "{count} varer siste {days} dager",
       "one": "{count} vare siste {days} dager",
       "other": "{count} varer siste {days} dager"
-    }
+    },
+    "suggestionsTitle": "Foreslått til handlelisten din"
   },
   "kickstart": {
     "inventory": {
@@ -755,6 +757,16 @@
       "inventory": "Beholdning",
       "barcodeScan": "Strekkodeskanning",
       "receiptScan": "Kvitteringsskanning"
+    },
+    "domains": {
+      "title": "Domeneaktivitet",
+      "inventory": "Beholdning",
+      "history": "Historikk",
+      "suggestions": "Forslag",
+      "insights": "Innsikt",
+      "modeActive": "Aktiv",
+      "modePaused": "Satt på pause",
+      "inventoryNote": "Mens beholdningen er satt på pause, legges avkryssede varer trygt i kø og føres inn i beholdningen når den aktiveres igjen."
     }
   },
   "shopping": {
