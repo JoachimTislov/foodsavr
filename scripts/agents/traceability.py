@@ -301,13 +301,101 @@ def declared_sessions(text: str) -> list[str]:
     return unique(result)
 
 
-def render_session_block(session_ids: list[str]) -> str:
-    """One `Agent-Session:` block naming each harness once: `  - <harness>: <id>, <id>`."""
-    groups: dict[str, list[str]] = {}
-    for session_id in session_ids:
-        harness, _, native = session_id.partition(":")
-        groups.setdefault(harness, []).append(native)
-    return "\n".join([f"{TRAILER}:", *(f"  - {h}: {', '.join(unique(n))}" for h, n in groups.items())])
+# Legacy hook output is one trailer whose value git folds from the indented block
+# (`Agent-Session:` / `  - harness: id, id`). New commits use one canonical line each.
+_LEGACY_BLOCK_ITEM = re.compile(
+    r"(?:^|\s)-\s+([a-z][a-z0-9-]*)\s*:\s*([A-Za-z0-9._/@+:=-]+(?:\s*,\s*[A-Za-z0-9._/@+:=-]+)*)"
+)
+
+
+class SessionTrailerError(RuntimeError):
+    """An agent session is active and the commit message has no valid Agent-Session trailer."""
+
+
+class TrailerParse:
+    def __init__(self, sessions: list[str], invalid: list[str], error: str | None = None) -> None:
+        self.sessions, self.invalid, self.error = sessions, invalid, error
+
+
+def _git_subprocess_env() -> dict[str, str]:
+    env = os.environ.copy()
+    for key in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX"):
+        env.pop(key, None)
+    return env
+
+
+def sessions_from_trailer_value(value: str) -> tuple[list[str], str | None]:
+    """Split one interpret-trailers value into session ids.
+
+    The second item is the raw value when it is not a session id, the human
+    marker, or the legacy indented block. None means the value was valid.
+    """
+    raw = value.strip()
+    if not raw:
+        return [], "empty"
+    if HUMAN_RE.match(raw):
+        return [HUMAN], None
+    if SESSION_RE.match(raw):
+        return [raw], None
+    found: list[str] = []
+    spans: list[tuple[int, int]] = []
+    for match in _LEGACY_BLOCK_ITEM.finditer(raw):
+        spans.append(match.span())
+        harness = match.group(1)
+        for native in match.group(2).split(","):
+            session_id = f"{harness}:{native.strip()}"
+            if not SESSION_RE.match(session_id):
+                return [], raw
+            found.append(session_id)
+    if not found:
+        return [], raw
+    pos = 0
+    for start, end in spans:
+        if raw[pos:start].strip():
+            return [], raw
+        pos = end
+    if raw[pos:].strip():
+        return [], raw
+    return found, None
+
+
+def interpret_trailer_lines(message: str) -> list[tuple[str, str]] | None:
+    """`git interpret-trailers --parse` pairs, or None when git cannot parse."""
+    text = message if (message or "").endswith("\n") else f"{message or ''}\n"
+    try:
+        result = subprocess.run(
+            ["git", "interpret-trailers", "--parse"],
+            input=text, text=True, capture_output=True, timeout=10, check=False,
+            env=_git_subprocess_env(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    pairs = []
+    for line in result.stdout.splitlines():
+        key, sep, value = line.partition(":")
+        if sep:
+            pairs.append((key.strip(), value.strip()))
+    return pairs
+
+
+def commit_session_trailers(message: str) -> TrailerParse:
+    """Agent-Session values git recognizes as trailers. Mid-body lines are ignored."""
+    lines = interpret_trailer_lines(message)
+    if lines is None:
+        return TrailerParse([], [], "git interpret-trailers failed")
+    sessions: list[str] = []
+    invalid: list[str] = []
+    for key, value in lines:
+        if key.lower() != TRAILER.lower():
+            continue
+        found, bad = sessions_from_trailer_value(value)
+        if bad is not None:
+            invalid.append(bad)
+        else:
+            sessions.extend(found)
+    return TrailerParse(unique(sessions), unique(invalid), None)
 
 
 REFS = ["--branches", "--remotes", "--tags"]
@@ -361,30 +449,42 @@ def commits_mentioning(root: Path, number: str) -> list[str]:
 # ------------------------------------------------------------------- hooks
 
 def prepare_commit_msg(root: Path, message_file: str, source: str = "", env: Mapping[str, str] | None = None) -> bool:
-    """Append the Agent-Session trailer when a session is detected. Never raises."""
-    try:
-        identity = detect_session(env)
-        if identity is None or source in {"merge"}:
-            return False
-        try:
-            register_session(root, identity, env)
-        except OSError:
-            pass
-        path = Path(message_file)
-        text = path.read_text(encoding="utf-8", errors="replace")
-        declared = [v for v in declared_sessions(text) if v != HUMAN]
-        if identity.session_id in declared:
-            return False
-        lines = strip_trailers(text, keep_rest=True).split("\n")
-        cut = next((i for i, line in enumerate(lines) if line.startswith("#")), len(lines))
-        body, rest = "\n".join(lines[:cut]).rstrip("\n"), "\n".join(lines[cut:])
-        last = body.rsplit("\n\n", 1)[-1]
-        in_trailers = bool(re.match(r"^[A-Za-z][A-Za-z-]*:", last)) and "\n\n" in body
-        block = render_session_block([*declared, identity.session_id])
-        path.write_text(f"{body}{chr(10) if in_trailers else chr(10) * 2}{block}\n" + (f"\n{rest}" if rest else ""), encoding="utf-8")
-        return True
-    except Exception:  # a hook must never block a commit
+    """Append `Agent-Session: <harness>:<id>` when a session is detected.
+
+    Returns True when a trailer was added. Humans and merge/squash commits return
+    False. An agent session whose trailer cannot be written raises
+    SessionTrailerError, including `git commit --amend -m`.
+    """
+    identity = detect_session(env)
+    if identity is None or source in {"merge", "squash"}:
         return False
+    try:
+        register_session(root, identity, env)
+    except OSError:
+        pass
+    path = Path(message_file)
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise SessionTrailerError(f"agent commit requires {TRAILER}: {identity.session_id} ({exc})") from exc
+    if identity.session_id in commit_session_trailers(text).sessions:
+        return False
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "interpret-trailers", "--in-place", "--if-exists", "addIfDifferent",
+             "--trailer", f"{TRAILER}: {identity.session_id}", str(path.resolve())],
+            capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL, check=False,
+            env=_git_subprocess_env(),
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise SessionTrailerError(f"agent commit requires {TRAILER}: {identity.session_id} ({exc})") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "git interpret-trailers failed").strip()
+        raise SessionTrailerError(f"agent commit requires {TRAILER}: {identity.session_id} ({detail})")
+    stamped = commit_session_trailers(path.read_text(encoding="utf-8", errors="replace"))
+    if identity.session_id not in stamped.sessions:
+        raise SessionTrailerError(f"agent commit requires {TRAILER}: {identity.session_id}")
+    return True
 
 
 def hooks_status(root: Path) -> dict[str, Any]:
@@ -943,34 +1043,124 @@ def is_bot(name: str, email: str = "") -> bool:
     return "[bot]" in text or name.lower() in {"dependabot", "github-actions", "github-actions[bot]"}
 
 
+def _zero_sha(value: str) -> bool:
+    return bool(value) and set(value) == {"0"}
+
+
+def _rev_list(root: Path, *args: str) -> list[str]:
+    out = run_git(root, "rev-list", "--no-merges", *args)
+    return out.split() if out else []
+
+
+def _new_branch_commits(root: Path, local_sha: str) -> list[str]:
+    """Commits on a new branch, excluding history already on a remote or the default branch."""
+    if (run_git(root, "rev-parse", "--remotes") or "").strip():
+        listed = run_git(root, "rev-list", "--no-merges", local_sha, "--not", "--remotes")
+        if listed is not None:
+            return listed.split()
+    for cand in ("origin/develop", "develop", "origin/main", "main"):
+        if run_git(root, "rev-parse", "--verify", "--quiet", f"{cand}^{{commit}}"):
+            return _rev_list(root, f"{cand}..{local_sha}")
+    return [local_sha]
+
+
+def commits_on_push(root: Path, stdin: str) -> list[str]:
+    """Commits a pre-push hook or `make push` is about to publish."""
+    lines = [line for line in (stdin or "").splitlines() if line.strip()]
+    if lines:
+        shas: list[str] = []
+        for line in lines:
+            parts = line.split()
+            if len(parts) < 4:
+                continue
+            _local_ref, local_sha, _remote_ref, remote_sha = parts[:4]
+            if _zero_sha(local_sha):
+                continue
+            if _zero_sha(remote_sha):
+                shas.extend(_new_branch_commits(root, local_sha))
+            else:
+                shas.extend(_rev_list(root, f"{remote_sha}..{local_sha}"))
+        return unique(shas)
+    upstream = run_git(root, "rev-parse", "--verify", "--quiet", "@{upstream}")
+    if upstream:
+        return _rev_list(root, f"{upstream.strip()}..HEAD")
+    for cand in ("origin/develop", "develop", "origin/main", "main"):
+        if run_git(root, "rev-parse", "--verify", "--quiet", f"{cand}^{{commit}}"):
+            return _rev_list(root, f"{cand}..HEAD")
+    return []
+
+
+def check_push(root: Path, stdin: str = "", env: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """Fail closed when an agent session pushes a commit with no valid session trailer.
+
+    Humans (no detected session) are not blocked. Bot commits stay exempt.
+    `none (human)` on the commit does not satisfy an agent session.
+    """
+    if detect_session(env) is None:
+        return {"ok": True, "enforced": False, "errors": [], "missing": []}
+    missing: list[str] = []
+    errors: list[str] = []
+    for sha in commits_on_push(root, stdin):
+        info = commit_info(root, sha)
+        if info is None or is_bot(info["author"], info["email"]):
+            continue
+        parsed = commit_session_trailers(info["message"])
+        agent = [value for value in parsed.sessions if value != HUMAN]
+        if parsed.error:
+            errors.append(f"{sha[:9]}: {parsed.error}")
+            missing.append(sha)
+        elif parsed.invalid or not agent:
+            detail = ", ".join(parsed.invalid) if parsed.invalid else f"no '{TRAILER}: <harness>:<id>' trailer"
+            errors.append(f"{sha[:9]} {detail}")
+            missing.append(sha)
+    if missing:
+        errors.append(
+            "Agent commits need a git trailer "
+            f"'{TRAILER}: <harness>:<id>' (`make hooks`, then amend). "
+            "A clone without hooks still fails this check before push.")
+    return {"ok": not missing, "enforced": True, "errors": errors, "missing": missing}
+
+
 def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "") -> dict[str, Any]:
     """Rebase merges drop the PR body, so ownership must live in the commits.
 
-    Every non-bot commit needs an `Agent-Session:` trailer. The PR body may only
-    declare `none (human)`, which exempts trailer-less (human) commits. Session
-    IDs in the body are informational.
+    Every non-bot commit needs an `Agent-Session:` trailer parsed with
+    `git interpret-trailers --parse` (a mid-body mention does not count). The
+    value must be `<harness>:<id>` or the legacy indented block the hook used
+    to write. The PR body may only declare `none (human)`, which exempts
+    trailer-less human commits. Session IDs in the body are informational.
     """
     body_values = declared_sessions(body)
     human_body = HUMAN in body_values
     shas = (run_git(root, "rev-list", "--no-merges", f"{base}..{head}") or "").split()
     if run_git(root, "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}") is None:
         raise ValueError(f"cannot resolve head {head!r}")
-    commits, missing, warnings = [], [], []
+    commits, missing, invalid_rows, unparsed, warnings = [], [], [], [], []
     for sha in shas:
         info = commit_info(root, sha)
         if info is None:
             continue
-        found = declared_sessions(info["message"])
+        parsed = commit_session_trailers(info["message"])
+        found = parsed.sessions
         agent = [value for value in found if value != HUMAN]
-        if is_bot(info["author"], info["email"]) or is_bot(author):
+        if parsed.error:
+            status = "unparsed"
+        elif is_bot(info["author"], info["email"]) or is_bot(author):
             status = "exempt-bot"
+        elif parsed.invalid:
+            status = "invalid"
         elif found:
             status = "session" if agent else "human"
         else:
             status = "human-declared" if human_body else "missing"
-        commits.append({"sha": sha, "subject": info["subject"], "sessions": found, "status": status})
+        row = {"sha": sha, "subject": info["subject"], "sessions": found, "invalid": parsed.invalid, "status": status}
+        commits.append(row)
         if status == "missing":
-            missing.append(commits[-1])
+            missing.append(row)
+        elif status == "invalid":
+            invalid_rows.append(row)
+        elif status == "unparsed":
+            unparsed.append(row)
     errors = []
     if missing:
         errors.append(
@@ -978,6 +1168,11 @@ def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "")
             + ", ".join(c["sha"][:9] for c in missing[:5])
             + f". Agent commits get it from the hook (`make hooks`; amend/rebase to add it). "
             f"Human-only PRs: put '{TRAILER}: none (human)' in the PR body.")
+    if invalid_rows:
+        detail = ", ".join(f"{c['sha'][:9]} ({'; '.join(c['invalid'])})" for c in invalid_rows[:5])
+        errors.append(f"Agent-Session trailer is not '<harness>:<id>': {detail}")
+    if unparsed:
+        errors.append("could not parse git trailers for: " + ", ".join(c["sha"][:9] for c in unparsed[:5]))
     if human_body and any(c["status"] == "session" for c in commits):
         warnings.append("PR body declares 'none (human)' but some commits name agent sessions (mixed authorship)")
     if re.search(rf"(?im)^[ \t]*{TRAILER}:\s*<", body or "") and not body_values:
