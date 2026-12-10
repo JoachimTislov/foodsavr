@@ -6,6 +6,7 @@ import '../interfaces/i_auth_service.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
 import '../services/collection_service.dart';
+import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../utils/collection_types.dart';
 import '../utils/view_mode_helper.dart';
@@ -18,19 +19,24 @@ import '../utils/view_mode_helper.dart';
 /// one rebuild of the watching widgets instead of several sequential ones.
 class ProductListController extends ChangeNotifier {
   final ProductService _productService;
+  final OwnedStock _stock;
   final CollectionService _collectionService;
   final IAuthService _authService;
   final bool _showGlobalProducts;
 
   ProductListController({
     required ProductService productService,
+    required OwnedStock stock,
     required CollectionService collectionService,
     required IAuthService authService,
     bool showGlobalProducts = false,
   }) : _productService = productService,
+       _stock = stock,
        _collectionService = collectionService,
        _authService = authService,
-       _showGlobalProducts = showGlobalProducts;
+       _showGlobalProducts = showGlobalProducts {
+    _stock.addListener(_onStockChanged);
+  }
 
   List<Collection> collections = const [];
   Map<String, Set<String>> _collectionProductIds = const {};
@@ -84,7 +90,7 @@ class ProductListController extends ChangeNotifier {
 
     final productsFuture = _showGlobalProducts
         ? _productService.getAllProducts()
-        : _productService.getProducts(userId, forceRefresh: forceRefresh);
+        : _stock.list(userId, forceRefresh: forceRefresh);
 
     Object? inventoryError;
     final collectionsFuture = _showGlobalProducts || userId == null
@@ -126,9 +132,27 @@ class ProductListController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A local delete already updated [OwnedStock]; publish that list without
+  /// waiting for another fetch.
+  void _onStockChanged() {
+    if (_disposed || _showGlobalProducts) return;
+    final userId = _authService.getUserId();
+    if (userId == null) return;
+    final next = _stock.peek(userId);
+    if (next == null) return;
+    _products = next;
+    final ids = next.map((product) => product.id).toSet();
+    _productInventories = {
+      for (final entry in _productInventories.entries)
+        if (ids.contains(entry.key)) entry.key: entry.value,
+    };
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    _stock.removeListener(_onStockChanged);
     super.dispose();
   }
 }

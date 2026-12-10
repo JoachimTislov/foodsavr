@@ -31,6 +31,7 @@ class ProductService {
   final Map<String, (DateTime, List<Product>)> _productsCache = {};
   final Map<String, int> _fetchSequence = {};
   final Map<String, Future<List<Product>>> _pendingFetches = {};
+  final Set<String> _removedIds = {};
   int _cacheGeneration = 0;
 
   ProductService(
@@ -70,7 +71,7 @@ class ProductService {
       final (fetchedAt, products) = cached;
       if (_clock.now().difference(fetchedAt) < _cacheTtl) {
         _logger.i('Returning cached products for user: $userId');
-        return List.of(products);
+        return List.of(_withoutRemoved(products));
       }
       _productsCache.remove(userId);
     }
@@ -100,10 +101,14 @@ class ProductService {
     _logger.i('Fetching products for user: $userId');
     final generation = _cacheGeneration;
     try {
-      var products = await _productRepository.getProducts(userId);
+      var products = _withoutRemoved(
+        await _productRepository.getProducts(userId),
+      );
       if (generation != _cacheGeneration) {
         _logger.i('Cache invalidated during fetch, retrying for user: $userId');
-        products = await _productRepository.getProducts(userId);
+        products = _withoutRemoved(
+          await _productRepository.getProducts(userId),
+        );
       }
       if (sequence == _fetchSequence[userId]) {
         _productsCache[userId] = (_clock.now(), List.of(products));
@@ -561,6 +566,7 @@ class ProductService {
     _logger.i('Deleting product: $id');
     try {
       await _productRepository.delete(id);
+      _removedIds.add(id);
       invalidateCache();
       _logger.i('Successfully deleted product: $id');
     } catch (e) {
@@ -568,6 +574,11 @@ class ProductService {
       rethrow;
     }
   }
+
+  List<Product> _withoutRemoved(List<Product> products) => [
+    for (final product in products)
+      if (!_removedIds.contains(product.id)) product,
+  ];
 
   Future<void> deleteCollection(
     Collection source, {
