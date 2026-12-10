@@ -1,794 +1,17 @@
 {
-	"a11y": {
-		"removeExpiry": "Remove expiry",
-		"decreaseQuantity": "Decrease quantity",
-		"increaseQuantity": "Increase quantity",
-		"editProduct": "Edit product",
-		"deleteProduct": "Delete product",
-		"editCollection": "Edit collection",
-		"deleteCollection": "Delete collection",
-		"decreaseDays": "Decrease days",
-		"increaseDays": "Increase days",
-		"showPassword": "Show password",
-		"hidePassword": "Hide password",
-		"clearSearch": "Clear search"
-	},
-	"auth": {
-		"error": {
-			"facebook_unavailable": "Facebook sign-in is unavailable. You can sign in with email instead.",
-			"facebook_failed": "Facebook sign-in failed. Try again or sign in with email.",
-			"email_already_in_use": "The account already exists for that email.",
-			"invalid_email": "The email address is not valid.",
-			"requires_recent_login": "This action requires a recent sign-in. Please sign in again and retry.",
-			"operation_not_allowed": "Operation not allowed.",
-			"unknown": "An undefined Error happened.",
-			"user_disabled": "The user account has been disabled.",
-			"user_not_found": "No user found for that email.",
-			"weak_password": "The password provided is too weak.",
-			"wrong_password": "Wrong password provided for that user.",
-			"google_unavailable": "Google sign-in is unavailable. You can sign in with email instead.",
-			"google_failed": "Google sign-in failed. Try again or sign in with email.",
-			"guest_unavailable": "Guest access is not available here yet. Create an account or sign in instead.",
-			"guest_failed": "Could not continue as guest. Try again or sign in with email.",
-			"popup_blocked": "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.",
-			"web_storage_unsupported": "Your browser is blocking site storage. Allow cookies and site data, then try again.",
-			"network": "Could not reach the sign-in service. Check your connection and try again.",
-			"account_exists": "An account with this email already uses another sign-in method. Sign in with that method instead.",
-			"app_check": "We could not verify this app or browser, so sign-in was blocked. Reload and try again, or try another browser."
-		},
-		"form": {
-			"email": {
-				"hint": "name@example.com",
-				"label": "Email Address",
-				"required": "Please enter your email"
-			},
-			"forgot_password": "Forgot Password?",
-			"password": {
-				"hint": "Enter your password",
-				"label": "Password",
-				"required": "Please enter your password"
-			},
-			"remember_me": "Remember me"
-		},
-		"header": {
-			"create_account": "Create Account",
-			"sign_in_subtitle": "Sign in to LettMat to manage your inventory.",
-			"sign_up_subtitle": "Join LettMat and start saving food and money.",
-			"welcome_back": "Welcome Back"
-		},
-		"reset": {
-			"email_prompt": "Please enter your email to reset password.",
-			"email_sent": "Password reset email sent. Check your inbox."
-		},
-		"social": {
-			"continue_google": "Continue with Google",
-			"continue_facebook": "Continue with Facebook",
-			"continue_guest": "Continue as guest"
-		},
-		"submit": {
-			"register": "Register"
-		},
-		"toggle": {
-			"already_have_account": "Already have an account?",
-			"login": "Login",
-			"no_account": "Don't have an account?",
-			"sign_up": "Sign up"
-		},
-		"brand": "LettMat",
-		"legal": {
-			"sign_in_prefix": "By signing in, you agree to our ",
-			"sign_up_prefix": "By creating an account, you agree to our ",
-			"terms": "Terms of Service",
-			"privacy": "Privacy Policy"
-		},
-		"back_to_start": "Back to start"
-	},
-	"camera": {
-		"allow": "Allow camera",
-		"enable": "Enable camera",
-		"prompt": {
-			"title": "Camera access",
-			"message": "Allow the camera to scan with it. Your browser or device asks you to confirm."
-		},
-		"disabled": {
-			"title": "Camera access is off",
-			"message": "You turned the camera off in Settings. Turn it on to scan."
-		},
-		"denied": {
-			"title": "Camera permission denied",
-			"message": "Your browser or device blocked the camera. Allow it in the site or system settings, then try again."
-		},
-		"noCamera": {
-			"title": "No camera found",
-			"message": "This device has no camera we can use. Connect one and try again."
-		},
-		"insecureContext": {
-			"title": "Secure connection required",
-			"message": "Browsers only allow the camera over HTTPS. Open the app with an https:// address."
-		},
-		"inUse": {
-			"title": "The camera could not start",
-			"message": "Another app or browser tab may be using it. Close it, then try again."
-		},
-		"unsupported": {
-			"title": "Camera scanning is not available",
-			"message": "Live scanning is not supported in this browser or on this device yet. The Android and iOS apps can scan."
-		},
-		"guide": {
-			"title": "How to allow the camera",
-			"native": {
-				"step1": "Open your device Settings and find this app.",
-				"step2": "Open Permissions and set Camera to Allow."
-			},
-			"firefoxAndroid": {
-				"step1": "In Firefox, open the menu, then Settings > Site permissions > Camera, and allow this site.",
-				"step2": "Open Android Settings > Apps > Firefox > Permissions > Camera and choose Allow."
-			},
-			"androidChrome": {
-				"step1": "Tap the lock or tune icon next to the address, open Permissions or Site settings, and set Camera to Allow.",
-				"step2": "Open Android Settings > Apps > Chrome (or your browser) > Permissions > Camera and choose Allow."
-			},
-			"ios": {
-				"step1": "Open Settings > Safari (or your browser) > Camera and choose Allow or Ask.",
-				"step2": "In Safari, you can also tap aA in the address bar > Website Settings > Camera > Allow."
-			},
-			"macosSafari": {
-				"step1": "Open Safari > Settings > Websites > Camera and set this site to Allow."
-			},
-			"firefoxDesktop": {
-				"step1": "Click the camera icon in the address bar, remove the blocked setting for this site, and reload the page."
-			},
-			"desktop": {
-				"step1": "Click the lock icon in the address bar, set Camera to Allow for this site, and reload the page."
-			}
-		}
-	},
-	"collection": {
-		"removeItem": "Remove from list",
-		"itemRemoved": "{name} removed from the list",
-		"textItem": {
-			"hint": "Add item, e.g. 2x milk",
-			"add": "Add item",
-			"edit": "Edit item"
-		},
-		"saveError": "Could not save the collection. Try again.",
-		"deleteTitle": "Delete {name}?",
-		"deleteUnsharedProductsExplanation": "Deleting with items removes only products that appear in no other collection.",
-		"deleteOnly": "Delete collection only",
-		"moveDestination": "Destination inventory",
-		"moveAndDelete": "Move products and delete collection",
-		"deleteWithProducts": "Delete collection and products",
-		"deleteError": "Could not delete the collection. Refresh and try again.",
-		"add_inventory": "Add Inventory",
-		"add_shopping_list": "Add Shopping List",
-		"create_inventory": "Create Inventory",
-		"create_shopping_list": "Create Shopping List",
-		"errorLoadingProducts": "Error loading products",
-		"items_count": "{count} items",
-		"loadError": "Error loading collections",
-		"noProducts": "No products",
-		"type_inventory": "Inventory",
-		"type_shopping": "Shopping",
-		"quickImport": {
-			"action": "Quick import",
-			"title": "Quick import items",
-			"subtitle": "Paste or type items separated by lines or commas. Quantities like 2x Milk are detected automatically.",
-			"placeholder": "Milk\n2x Bread, Eggs\n- Apples",
-			"targetList": "Shopping list",
-			"noShoppingLists": "Create a shopping list first to import items.",
-			"previewCount": {
-				"zero": "No items detected yet",
-				"one": "{count} item ready to import",
-				"other": "{count} items ready to import"
-			},
-			"removeItem": "Remove item",
-			"importButton": {
-				"zero": "Import items",
-				"one": "Import {count} item",
-				"other": "Import {count} items"
-			},
-			"imported": {
-				"zero": "No items imported",
-				"one": "Imported {count} item",
-				"other": "Imported {count} items"
-			},
-			"importError": "Could not import items. Try again."
-		},
-		"move": "Move",
-		"duplicate": "Duplicate",
-		"purchaseHistory": "Purchase history",
-		"reAdd": "Re-add",
-		"scanReceipt": "Scan receipt",
-		"moveError": "Could not move the product. Try again.",
-		"purchaseHistoryError": "Could not save the purchase history.",
-		"purchaseSourceManual": "Added by hand",
-		"purchaseSourceReceipt": "Receipt",
-		"duplicateError": "Could not duplicate the product. Try again.",
-		"recreateTitle": "Product no longer exists",
-		"recreateMessage": "Create {name} again with quantity {quantity}?",
-		"defaultInventoryName": "Inventory",
-		"defaultShoppingListName": "Shopping list"
-	},
-	"changelog": {
-		"title": "What's new"
-	},
-	"selection": {
-		"action": "Select",
-		"count": "{count} selected",
-		"all": "Select all",
-		"byStatus": "Select by status",
-		"move": "Move to…",
-		"moved": "Moved {count} to {name}",
-		"deleted": "Deleted {count}",
-		"noDestination": "There is no other inventory to move to.",
-		"error": "Could not complete the change. Try again."
-	},
-	"common": {
-		"undo": "Undo",
-		"add": "Add",
-		"and": " and ",
-		"attemptOf": "Attempt {current} of {total}",
-		"cancel": "Cancel",
-		"checkConnection": "Please check your connection and try again later.",
-		"close": "Close",
-		"create": "Create",
-		"delete": "Delete",
-		"error_loading_data": "Error loading data",
-		"from": "From",
-		"maximumRetriesReached": "Maximum retries reached",
-		"pendingChanges": {
-			"zero": "{count} changes waiting to sync",
-			"one": "{count} change waiting to sync",
-			"other": "{count} changes waiting to sync"
-		},
-		"privacy_notice": "Privacy Notice",
-		"save": "Save",
-		"selectItem": "Select an item to see its details",
-		"somethingWentWrong": "Something went wrong",
-		"terms_of_service": "Terms of Service",
-		"to": "To",
-		"tryAgain": "Try Again",
-		"unknown": "Unknown"
-	},
-	"consumption": {
-		"used": "Used",
-		"thrownAway": "Thrown away",
-		"howMany": "How many?",
-		"usedMessage": "Used {quantity} × {name}",
-		"thrownAwayMessage": "Threw away {quantity} × {name}",
-		"undo": "Undo",
-		"outOfStock": "Out of stock",
-		"error": "Could not update the stock"
-	},
-	"waste": {
-		"title": "Used and thrown away",
-		"period": "Last {days} days",
-		"used": "Used",
-		"thrownAway": "Thrown away",
-		"ratio": "Waste ratio",
-		"trendUp": {
-			"zero": "Up {count} points from the previous {days} days",
-			"one": "Up {count} point from the previous {days} days",
-			"other": "Up {count} points from the previous {days} days"
-		},
-		"trendDown": {
-			"zero": "Down {count} points from the previous {days} days",
-			"one": "Down {count} point from the previous {days} days",
-			"other": "Down {count} points from the previous {days} days"
-		},
-		"trendSame": "Unchanged from the previous {days} days",
-		"topCategories": "Most thrown away",
-		"uncategorized": "Uncategorized",
-		"weekly": "Week by week",
-		"weekFrom": "From {date}",
-		"emptyTitle": "Nothing recorded yet",
-		"emptyBody": "Tap Used or Thrown away on a product. LettMat counts those taps to show what you use and what you waste."
-	},
-	"dashboard": {
-		"actions": "Quick Actions",
-		"createInventory": "New Inventory",
-		"createProduct": "Add Product",
-		"createShoppingList": "New Shopping List",
-		"expired": "Expired",
-		"expiredCount": {
-			"zero": "{count} expired items",
-			"one": "{count} expired item",
-			"other": "{count} expired items"
-		},
-		"expiredDaysAgo": {
-			"zero": "Expired {days} days ago",
-			"one": "Expired {days} day ago",
-			"other": "Expired {days} days ago"
-		},
-		"expiringSoon": "Expiring Soon",
-		"export": "Export",
-		"globalProducts": "Product registry",
-		"import": "Import",
-		"integrations": "Integrations",
-		"myInventory": "My Inventory",
-		"noCamera": "No camera available",
-		"noCameraHint": "Receipt scanning needs a connected camera that is allowed in Settings.",
-		"shoppingList": "Shopping List",
-		"title": "Dashboard",
-		"transfer": "Transfer",
-		"insights": "Insights",
-		"insightProducts": "Products tracked",
-		"insightShoppingItems": "On shopping lists",
-		"insightReceipts": "Receipts registered",
-		"insightReceiptsRecent": {
-			"zero": "{count} items in the last {days} days",
-			"one": "{count} item in the last {days} days",
-			"other": "{count} items in the last {days} days"
-		}
-	},
-	"listQuery": {
-		"search": "Search products",
-		"category": "Category",
-		"anyCategory": "All categories",
-		"collection": "Collection",
-		"anyCollection": "All collections",
-		"sort": "Sort products",
-		"original": "Default order",
-		"expiry": "Soonest expiry",
-		"name": "Name",
-		"noMatches": "No matching products"
-	},
-	"product": {
-		"categories": {
-			"fruits": "Fruits",
-			"vegetables": "Vegetables",
-			"dairy": "Dairy",
-			"bakery": "Bakery",
-			"pantry": "Pantry"
-		},
-		"add": "Add Product",
-		"addWithoutBarcode": "Add without barcode",
-		"addFirst": "Add your first product to get started",
-		"add_expiry": "Add Expiry",
-		"all_products": "My products",
-		"availableIn": "Available in: {inventories}",
-		"available_stock": "AVAILABLE STOCK",
-		"addToInventoryError": "Saved the product, but could not add it to the inventory: {error}",
-		"barcodeAddError": "Could not add the product by barcode. Try again.",
-		"barcodeAssumedExpiry": ". Assumes expiry in {days} days. Tap to edit.",
-		"barcodeCreated": "Created new product \"{name}\"",
-		"barcodeMatched": "Updated existing product \"{name}\"",
-		"barcodeNotFound": "Product not found. Be the first to add it!",
-		"barcodeOffline": "You are offline: the barcode is saved and will be looked up later",
-		"category": "Category",
-		"compact": "Compact",
-		"daysRemaining": "{days} days remaining",
-		"days_until_soonest_expiry": "Days Until Soonest Expiry",
-		"delete": "Delete Product",
-		"deleteConfirmMessage": "Are you sure you want to delete \"{name}\"?",
-		"deleteError": "Could not delete the product. Try again.",
-		"deleted": "{name} deleted",
-		"description": "Description",
-		"details": "Product Details",
-		"edit": "Edit Product",
-		"enterBarcodeManually": "Enter barcode manually",
-		"expiryFirst": "Start with the expiry date",
-		"expiryDateHelp": "Select the expiry date",
-		"notProductBarcode": "That code is not a product barcode. Keep scanning.",
-		"lookup": {
-			"field": "Barcode or product name",
-			"search": "Search",
-			"validStandard": "Valid product barcode",
-			"invalidCheckDigit": "The check digit does not match. Check the number; you can still use it.",
-			"validCustom": "Store or custom barcode",
-			"invalidFormat": "A barcode has 4 to 32 digits.",
-			"offline": "Open Food Facts could not be reached. Check your connection and try again.",
-			"owned": "You already have a product with this barcode.",
-			"noBarcodeMatch": "No product found for {barcode}. Try another barcode, or add it yourself.",
-			"noResults": "No matching products. Try other words.",
-			"results": "Matches from Open Food Facts",
-			"addWithBarcode": "Add product with this barcode",
-			"keepBarcode": "Use this barcode",
-			"attachedBarcode": "Barcode: {barcode}",
-			"removeBarcode": "Remove barcode"
-		},
-		"errorLoading": "Error loading products",
-		"expiration_breakdown": "Expiration Breakdown",
-		"expirations": "Expirations",
-		"expiredDaysAgo": "Expired {days} days ago",
-		"expiries": "Expiries",
-		"global_product": "Global Product",
-		"inventory": "Inventory",
-		"inventoryLoadError": "Failed to load inventory info: {error}",
-		"locations": "Locations",
-		"na": "N/A",
-		"name": "Product Name",
-		"name_required": "Please enter product name",
-		"noProductsFound": "No products found",
-		"non_expiring_quantity": "Non-expiring Quantity",
-		"normal": "Normal",
-		"personal_product": "Personal Product",
-		"quantity_units": "{} units",
-		"saveError": "Could not save the product. Try again.",
-		"scanBarcode": "Scan Barcode",
-		"scanSeveral": "Scan several",
-		"scan_expiry": "Scan Expiry",
-		"scanExpiryHint": "Hold the printed expiry date steady inside the frame",
-		"enterExpiryManually": "Enter expiry manually",
-		"scanBarcodeHint": "Align the barcode inside the frame",
-		"scanSingleBarcodeHint": "Multiple barcodes detected. Focus on one barcode.",
-		"toggleScannerFlash": "Toggle flashlight",
-		"expiryScanUnavailable": "The expiry date could not be read. Try again or enter it manually.",
-		"search_hint": "Search your pantry...",
-		"select": "Select Products",
-		"soonest_expiration": "Soonest Expiration",
-		"status": "Status",
-		"status_compact_exp": "Exp",
-		"status_days": "{days} days",
-		"status_days_left": "{days}d left",
-		"status_days_remaining": "{days}d remaining",
-		"status_expired": "Expired",
-		"status_expired_days_ago": "Expired {days} days ago",
-		"status_expires_soon": "Expires Soon",
-		"status_expires_today": "Expires today",
-		"status_fresh": "Fresh",
-		"status_today": "Today",
-		"total_quantity": "Total Quantity",
-		"type": "Type",
-		"useBarcode": "Use barcode",
-		"units": "units",
-		"essentials": {
-			"title": "Essentials",
-			"browse": "Browse essentials",
-			"manualEntry": "Back to form",
-			"searchHint": "Search essentials...",
-			"empty": "No matching essentials",
-			"yourProducts": "Your products",
-			"allSources": "All",
-			"quickAdd": "Quick add",
-			"addSelected": {
-				"zero": "Add",
-				"one": "Add {count} item",
-				"other": "Add {count} items"
-			}
-		},
-		"addExpiry": "Add expiry",
-		"expiryAdded": "Expiry date added."
-	},
-	"profile": {
-		"account_settings": "Account Settings",
-		"change_email": "Change Email",
-		"change_email_federated": "Email change is only supported for accounts with a password. Sign in with email and password to change your email.",
-		"change_email_sent": "Verification email sent. Check your inbox to confirm the change.",
-		"new_email_prompt": "Please enter the new email address.",
-		"create_account": "Create account",
-		"danger_zone": "Danger Zone",
-		"deleteAccountConfirmation": "Yes, Delete Account",
-		"delete_account": "Delete Account",
-		"delete_account_description": "Delete your account, inventories, collections and preferences. This action cannot be undone.",
-		"account_deleted": "Your account was deleted.",
-		"back_to_foodsavr": "Back to FoodSavr",
-		"sign_in_to_delete": "Sign in to the account you want to delete.",
-		"sign_in_to_delete_button": "Sign in",
-		"verify_and_delete": "Verify and delete",
-		"error_delete_account": "Failed to delete account. Please try again.",
-		"error_sign_out": "Failed to sign out. Please try again.",
-		"forgot_password": "Forgot Password",
-		"new_email": "New Email Address",
-		"log_out": "Log Out",
-		"title": "Profile"
-	},
-	"settings": {
-		"about": "About",
-		"guestLogout": {
-			"title": "Sign out of the guest account?",
-			"message": "Signing out deletes this guest account and everything saved in it."
-		},
-		"logout": "Sign Out",
-		"password": {
-			"title": "Password",
-			"resetHint": "Get an email with a link to choose a new one.",
-			"missingHint": "Not set for email sign-in yet.",
-			"add": "Add password",
-			"addDescription": "You can then also sign in with your email and this password.",
-			"newPassword": "New password",
-			"confirm": "Confirm password",
-			"tooShort": "Use at least {count} characters.",
-			"mismatch": "The passwords do not match.",
-			"added": "Password added. You can now sign in with email.",
-			"sendLink": "Send reset link"
-		},
-		"connections": {
-			"title": "Connections",
-			"connected": "Connected",
-			"connect": "Connect",
-			"connectProvider": "Connect {provider}",
-			"notLinked": "Not linked to this account",
-			"signInEnabled": "Used for sign-in",
-			"guestTitle": "Guest session",
-			"guestHint": "Linking Google or Facebook needs an account.",
-			"linkSuccess": "{provider} is now linked to your account.",
-			"alreadyInUse": "This {provider} account already belongs to another user."
-		},
-		"permissions": "Permissions",
-		"camera": {
-			"title": "Camera access",
-			"enabledHint": "On. Your browser or device also asks for permission. If you blocked it, allow the camera in the site or system settings.",
-			"disabledHint": "Off. Turn on to scan barcodes, receipts and expiry dates with the camera.",
-			"saveError": "Could not save the camera setting."
-		},
-		"export": {
-			"title": "Data export",
-			"description": "Download everything, or pick inventories, shopping lists and products.",
-			"exportAll": "Export all ({format})",
-			"exportOne": "Or tap one to export only that:",
-			"format": "File format",
-			"everything": "Everything",
-			"products": "Products",
-			"productsHint": "Your stocked and saved products",
-			"selected": "{selected} of {total} selected",
-			"download": "Download",
-			"success": "Downloaded {file}",
-			"unsupported": "File downloads are only available in the web app.",
-			"error": "The export failed. Try again.",
-			"loadError": "Could not load your lists."
-		},
-		"integrations": {
-			"connectionFailed": "Could not connect to the grocery provider.",
-			"actions": {
-				"connect": "Connect",
-				"connecting": "Connecting to",
-				"disconnect": "Disconnect",
-				"reconnect": "Reconnect"
-			},
-			"title": "Grocery integrations",
-			"status": {
-				"connected": "Connected",
-				"notConnected": "Not connected",
-				"reconnectRequired": "Sign-in expired",
-				"unavailable": "Temporarily unavailable"
-			},
-			"reconnectHint": "Your {provider} sign-in has expired or was revoked. Reconnect to keep it working.",
-			"unavailableHint": "{provider} could not be reached. Your connection is kept; try again later.",
-			"noConnections": "No grocery integrations are available on this device.",
-			"disconnectDialog": {
-				"title": "Disconnect {provider}?",
-				"description": "FoodSavr stops using your {provider} account. You can reconnect at any time. Your lists and products stay as they are."
-			}
-		},
-		"app_installed": "App Installed",
-		"app_version": "App Version",
-		"appearance": "Appearance",
-		"guest_user": "Guest User",
-		"install_app": "Install App",
-		"install_app_subtitle": "Add FoodSavr to your home screen or desktop",
-		"language": "Language",
-		"languages": {
-			"en": "English",
-			"nb": "Norwegian"
-		},
-		"privacy_policy": "Privacy Notice",
-		"terms_of_service": "Terms of Service",
-		"theme_mode": "Theme Mode",
-		"themes": {
-			"dark": "Dark",
-			"light": "Light",
-			"system": "System"
-		},
-		"title": "Settings",
-		"behavior": {
-			"title": "Behavior",
-			"expiringSoonWindow": "Expiring soon window",
-			"expiringSoonWindowHelp": "Products expiring within this many days are shown as expiring soon.",
-			"defaultInventory": "Default inventory",
-			"defaultInventoryHelp": "New products are added here when no inventory is chosen.",
-			"firstInventory": "First inventory",
-			"noInventories": "No inventories yet",
-			"syncError": "Saved on this device only; syncing failed."
-		},
-		"modules": {
-			"title": "Features",
-			"barcodeScan": "Barcode scanning",
-			"receiptScan": "Receipt scanning"
-		}
-	},
-	"transfer": {
-		"fromLocation": "From Location",
-		"selectProducts": "Select products",
-		"title": "Transfer Inventory",
-		"toLocation": "To Location",
-		"transfer_items": "Transfer {count} items"
-	},
-	"receipt": {
-		"importNotice": "We use product names and available barcodes to identify items, plus quantity and purchase date when available. We keep the store and receipt reference to prevent duplicate imports.",
-		"photo": {
-			"hint": "Photograph the whole receipt, flat and well lit. The photo is read on your device.",
-			"take": "Take photo",
-			"retake": "Take a new photo",
-			"choose": "Choose a picture",
-			"reading": "Reading the receipt. The first time also downloads the reader.",
-			"check": "Check the items before adding them",
-			"totals": "Items listed: {items}. Receipt total: {total}.",
-			"removeItem": "Leave out this item",
-			"noItems": "No items were found. Try a sharper photo of the whole receipt.",
-			"failed": "The receipt could not be read. Check your connection and try again."
-		},
-		"scanTitle": "Scan Receipt",
-		"scanShort": "Scan Receipt",
-		"scanHint": "Hold the receipt steady inside the frame",
-		"progress": "Recognized: {percent}% · {items} items",
-		"addItems": "Add items to inventory",
-		"ingestError": "Failed to add receipt items: {error}",
-		"addManually": "Add product manually",
-		"targetInventory": "Add to inventory",
-		"added": "Added {count} items",
-		"alreadyAdded": "This receipt was already added",
-		"listTitle": "Receipts",
-		"unknownStore": "Unknown store",
-		"items": "{count} items",
-		"emptyTitle": "No receipts yet",
-		"emptySubtitle": "Scanned receipts show up here."
-	},
-	"pendingItems": {
-		"title": "Review items",
-		"intro": "These receipt lines did not match your products closely enough to add on their own. They are added as printed on the receipt. Keep the ones you bought and clear the rest.",
-		"count": {
-			"zero": "{count} items to review",
-			"one": "{count} item to review",
-			"other": "{count} items to review"
-		},
-		"suggestion": "Similar to {name} in your products ({percent}% match)",
-		"noSuggestion": "No close match among your products",
-		"quantity": "Quantity {count}",
-		"shelfLife": {
-			"zero": "keeps {days} days",
-			"one": "keeps about {days} day",
-			"other": "keeps about {days} days"
-		},
-		"selectAll": "Keep all",
-		"deselectAll": "Clear all",
-		"add": {
-			"zero": "Add",
-			"one": "Add {count} item",
-			"other": "Add {count} items"
-		},
-		"discardAll": "Discard these items",
-		"discarded": "Items discarded",
-		"partlyFailed": {
-			"zero": "Some items could not be added. Try again.",
-			"one": "{count} item could not be added. Try again.",
-			"other": "{count} items could not be added. Try again."
-		},
-		"saveFailed": "The items could not be saved. Check your connection and try again.",
-		"added": {
-			"zero": "Added {count} items.",
-			"one": "Added {count} item.",
-			"other": "Added {count} items."
-		},
-		"needCheck": {
-			"zero": "{count} items need a check.",
-			"one": "{count} item needs a check.",
-			"other": "{count} items need a check."
-		},
-		"emptyTitle": "Nothing to review",
-		"emptySubtitle": "Receipt lines that need a check show up here."
-	},
-	"brand": {
-		"name": "LettMat",
-		"tagline": "Less waste, easier meals.",
-		"loading": "Preparing your dashboard…"
-	},
-	"pwa": {
-		"banner": {
-			"install": "Install",
-			"subtitle": "Add to your home screen or desktop for quick access.",
-			"title": "Install LettMat"
-		},
-		"guide": {
-			"ios_step1": "Tap the Share button in your browser toolbar.",
-			"ios_step2": "Select \"Add to Home Screen\" and tap Add.",
-			"safari_step1": "Click the Share button in Safari (or File in the menu bar).",
-			"safari_step2": "Choose \"Add to Dock\" and confirm.",
-			"firefox_android_step1": "Tap the menu button (three dots) in Firefox.",
-			"firefox_android_step2": "Choose \"Install\" or \"Add to Home screen\" and confirm.",
-			"firefox_desktop_step1": "Open the Firefox menu, or click the install icon in the address bar.",
-			"firefox_desktop_step2": "Choose \"Add app to taskbar\" or \"Install\" and confirm.",
-			"standard_step1": "Click the install icon in the address bar or open the browser menu.",
-			"standard_step2": "Choose \"Install LettMat\" or \"Add to Home screen\".",
-			"subtitle": "Install LettMat as an app for a full-screen experience and instant access.",
-			"title": "Install LettMat",
-			"android_step1": "Tap the menu button (three dots) in your browser.",
-			"android_step2": "Choose \"Install app\" or \"Add to Home screen\" and confirm."
-		},
-		"installed_snackbar": "LettMat installed successfully."
-	},
-	"validation": {
-		"productNameEmpty": "Enter a product name.",
-		"nonExpiringQuantityNegative": "The quantity cannot be negative.",
-		"expiryQuantityNotPositive": "Each expiry needs a quantity of at least 1.",
-		"collectionNameEmpty": "Enter a collection name."
-	},
-	"webAccess": {
-		"code": "Access code",
-		"invalid": "That code is incorrect.",
-		"continue": "Continue"
-	},
-	"legal": {
-		"load_error": "This document could not be loaded."
-	},
-	"kickstart": {
-		"inventory": {
-			"title": "You don't have an inventory yet",
-			"message": "An inventory keeps track of the food you have and when it expires. Name it after where you keep it, for example Fridge, Pantry or Freezer."
-		},
-		"shoppingList": {
-			"title": "You don't have a shopping list yet",
-			"message": "A shopping list keeps what you need to buy in one place. Create one and give it your own name."
-		},
-		"account": {
-			"title": "Let's get you started",
-			"message": "Nothing is set up in advance. Create your first inventory or shopping list, and name it your way."
-		},
-		"browseProducts": "Browse common products"
-	},
-	"not_found": {
-		"title": "Page not found",
-		"message": "The link may be mistyped or out of date.",
-		"home": "Go to the home page"
-	},
-	"landing": {
-		"subtitle": "Keep track of the food you have, see what expires soon, and shop only for what you need.",
-		"get_started": "Get started",
-		"sign_in": "I already have an account",
-		"pantry": {
-			"title": "Pantry overview",
-			"description": "Know what is in your fridge and cupboards."
-		},
-		"expiry": {
-			"title": "Expiry reminders",
-			"description": "Use food before it goes bad."
-		},
-		"shopping": {
-			"title": "Smart shopping lists",
-			"description": "Buy what is missing, nothing more."
-		}
-	},
-	"batchExpiry": {
-		"estimatedDate": "Estimated: {date}",
-		"estimatedCount": "{count} items have estimated dates",
-		"includeLongLife": "Include long-life items",
-		"noneToConfirm": "No dates left to confirm",
-		"registerOwned": "Register what you already have",
-		"scanHint": "A barcode and a date are all you need.",
-		"title": "Add expiry dates",
-		"done": "Done",
-		"scanProduct": "Scan product",
-		"search": "Search your products or type a new name",
-		"createNew": "New product «{name}»",
-		"noProducts": "Scan a product or type its name to begin.",
-		"newProduct": "New product",
-		"change": "Choose another product",
-		"setDate": "Set expiry date",
-		"estimate": "No date? Estimate it",
-		"estimatedFromHistory": "Estimated from this household's history",
-		"estimatedFromTypical": "Estimated from typical shelf life",
-		"quantity": "Quantity",
-		"increase": "Increase quantity",
-		"decrease": "Decrease quantity",
-		"save": "Save and add next",
-		"registered": "Registered this session",
-		"registeredItem": "{quantity} × until {date}",
-		"saveError": "Could not save the expiry date.",
-		"lookupError": "Could not look up the product."
-	},
-  "shopping": {
-    "done": "Done shopping",
-    "moveImmediately": "Move to inventory as soon as checked",
-    "noInventory": "Create an inventory first, then move bought items into it.",
-    "moveError": "Could not move the item to the inventory. Try again."
-  },
-  "quickActions": {
-    "open": "Open",
-    "manual": "Add manually",
-    "barcode": "Scan barcode",
-    "expiry": "Register expiry dates",
-    "receipt": "Scan receipt",
-    "import": "Import shopping list"
+  "a11y": {
+    "removeExpiry": "Remove expiry",
+    "decreaseQuantity": "Decrease quantity",
+    "increaseQuantity": "Increase quantity",
+    "editProduct": "Edit product",
+    "deleteProduct": "Delete product",
+    "editCollection": "Edit collection",
+    "deleteCollection": "Delete collection",
+    "decreaseDays": "Decrease days",
+    "increaseDays": "Increase days",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "clearSearch": "Clear search"
   },
   "activity": {
     "title": "Activity",
@@ -803,5 +26,782 @@
     "revertImportBody": "The {count} items it added are removed, including changes made to them since.",
     "revertError": "Could not revert. It may already be reverted, or the product is gone.",
     "loadMore": "Show more"
+  },
+  "auth": {
+    "error": {
+      "facebook_unavailable": "Facebook sign-in is unavailable. You can sign in with email instead.",
+      "facebook_failed": "Facebook sign-in failed. Try again or sign in with email.",
+      "email_already_in_use": "The account already exists for that email.",
+      "invalid_email": "The email address is not valid.",
+      "requires_recent_login": "This action requires a recent sign-in. Please sign in again and retry.",
+      "operation_not_allowed": "Operation not allowed.",
+      "unknown": "An undefined Error happened.",
+      "user_disabled": "The user account has been disabled.",
+      "user_not_found": "No user found for that email.",
+      "weak_password": "The password provided is too weak.",
+      "wrong_password": "Wrong password provided for that user.",
+      "google_unavailable": "Google sign-in is unavailable. You can sign in with email instead.",
+      "google_failed": "Google sign-in failed. Try again or sign in with email.",
+      "guest_unavailable": "Guest access is not available here yet. Create an account or sign in instead.",
+      "guest_failed": "Could not continue as guest. Try again or sign in with email.",
+      "popup_blocked": "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.",
+      "web_storage_unsupported": "Your browser is blocking site storage. Allow cookies and site data, then try again.",
+      "network": "Could not reach the sign-in service. Check your connection and try again.",
+      "account_exists": "An account with this email already uses another sign-in method. Sign in with that method instead.",
+      "app_check": "We could not verify this app or browser, so sign-in was blocked. Reload and try again, or try another browser."
+    },
+    "form": {
+      "email": {
+        "hint": "name@example.com",
+        "label": "Email Address",
+        "required": "Please enter your email"
+      },
+      "forgot_password": "Forgot Password?",
+      "password": {
+        "hint": "Enter your password",
+        "label": "Password",
+        "required": "Please enter your password"
+      },
+      "remember_me": "Remember me"
+    },
+    "header": {
+      "create_account": "Create Account",
+      "sign_in_subtitle": "Sign in to LettMat to manage your inventory.",
+      "sign_up_subtitle": "Join LettMat and start saving food and money.",
+      "welcome_back": "Welcome Back"
+    },
+    "reset": {
+      "email_prompt": "Please enter your email to reset password.",
+      "email_sent": "Password reset email sent. Check your inbox."
+    },
+    "social": {
+      "continue_google": "Continue with Google",
+      "continue_facebook": "Continue with Facebook",
+      "continue_guest": "Continue as guest"
+    },
+    "submit": {
+      "register": "Register"
+    },
+    "toggle": {
+      "already_have_account": "Already have an account?",
+      "login": "Login",
+      "no_account": "Don't have an account?",
+      "sign_up": "Sign up"
+    },
+    "brand": "LettMat",
+    "legal": {
+      "sign_in_prefix": "By signing in, you agree to our ",
+      "sign_up_prefix": "By creating an account, you agree to our ",
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy"
+    },
+    "back_to_start": "Back to start"
+  },
+  "batchExpiry": {
+    "estimatedDate": "Estimated: {date}",
+    "estimatedCount": "{count} items have estimated dates",
+    "includeLongLife": "Include long-life items",
+    "noneToConfirm": "No dates left to confirm",
+    "registerOwned": "Register what you already have",
+    "scanHint": "A barcode and a date are all you need.",
+    "title": "Add expiry dates",
+    "done": "Done",
+    "scanProduct": "Scan product",
+    "search": "Search your products or type a new name",
+    "createNew": "New product «{name}»",
+    "noProducts": "Scan a product or type its name to begin.",
+    "newProduct": "New product",
+    "change": "Choose another product",
+    "setDate": "Set expiry date",
+    "estimate": "No date? Estimate it",
+    "estimatedFromHistory": "Estimated from this household's history",
+    "estimatedFromTypical": "Estimated from typical shelf life",
+    "quantity": "Quantity",
+    "increase": "Increase quantity",
+    "decrease": "Decrease quantity",
+    "save": "Save and add next",
+    "registered": "Registered this session",
+    "registeredItem": "{quantity} × until {date}",
+    "saveError": "Could not save the expiry date.",
+    "lookupError": "Could not look up the product."
+  },
+  "brand": {
+    "name": "LettMat",
+    "tagline": "Less waste, easier meals.",
+    "loading": "Preparing your dashboard…"
+  },
+  "camera": {
+    "allow": "Allow camera",
+    "enable": "Enable camera",
+    "prompt": {
+      "title": "Camera access",
+      "message": "Allow the camera to scan with it. Your browser or device asks you to confirm."
+    },
+    "disabled": {
+      "title": "Camera access is off",
+      "message": "You turned the camera off in Settings. Turn it on to scan."
+    },
+    "denied": {
+      "title": "Camera permission denied",
+      "message": "Your browser or device blocked the camera. Allow it in the site or system settings, then try again."
+    },
+    "noCamera": {
+      "title": "No camera found",
+      "message": "This device has no camera we can use. Connect one and try again."
+    },
+    "insecureContext": {
+      "title": "Secure connection required",
+      "message": "Browsers only allow the camera over HTTPS. Open the app with an https:// address."
+    },
+    "inUse": {
+      "title": "The camera could not start",
+      "message": "Another app or browser tab may be using it. Close it, then try again."
+    },
+    "unsupported": {
+      "title": "Camera scanning is not available",
+      "message": "Live scanning is not supported in this browser or on this device yet. The Android and iOS apps can scan."
+    },
+    "guide": {
+      "title": "How to allow the camera",
+      "native": {
+        "step1": "Open your device Settings and find this app.",
+        "step2": "Open Permissions and set Camera to Allow."
+      },
+      "firefoxAndroid": {
+        "step1": "In Firefox, open the menu, then Settings > Site permissions > Camera, and allow this site.",
+        "step2": "Open Android Settings > Apps > Firefox > Permissions > Camera and choose Allow."
+      },
+      "androidChrome": {
+        "step1": "Tap the lock or tune icon next to the address, open Permissions or Site settings, and set Camera to Allow.",
+        "step2": "Open Android Settings > Apps > Chrome (or your browser) > Permissions > Camera and choose Allow."
+      },
+      "ios": {
+        "step1": "Open Settings > Safari (or your browser) > Camera and choose Allow or Ask.",
+        "step2": "In Safari, you can also tap aA in the address bar > Website Settings > Camera > Allow."
+      },
+      "macosSafari": {
+        "step1": "Open Safari > Settings > Websites > Camera and set this site to Allow."
+      },
+      "firefoxDesktop": {
+        "step1": "Click the camera icon in the address bar, remove the blocked setting for this site, and reload the page."
+      },
+      "desktop": {
+        "step1": "Click the lock icon in the address bar, set Camera to Allow for this site, and reload the page."
+      }
+    }
+  },
+  "changelog": {
+    "title": "What's new"
+  },
+  "collection": {
+    "removeItem": "Remove from list",
+    "itemRemoved": "{name} removed from the list",
+    "textItem": {
+      "hint": "Add item, e.g. 2x milk",
+      "add": "Add item",
+      "edit": "Edit item"
+    },
+    "saveError": "Could not save the collection. Try again.",
+    "deleteTitle": "Delete {name}?",
+    "deleteUnsharedProductsExplanation": "Deleting with items removes only products that appear in no other collection.",
+    "deleteOnly": "Delete collection only",
+    "moveDestination": "Destination inventory",
+    "moveAndDelete": "Move products and delete collection",
+    "deleteWithProducts": "Delete collection and products",
+    "deleteError": "Could not delete the collection. Refresh and try again.",
+    "add_inventory": "Add Inventory",
+    "add_shopping_list": "Add Shopping List",
+    "create_inventory": "Create Inventory",
+    "create_shopping_list": "Create Shopping List",
+    "errorLoadingProducts": "Error loading products",
+    "items_count": "{count} items",
+    "loadError": "Error loading collections",
+    "noProducts": "No products",
+    "type_inventory": "Inventory",
+    "type_shopping": "Shopping",
+    "quickImport": {
+      "action": "Quick import",
+      "title": "Quick import items",
+      "subtitle": "Paste or type items separated by lines or commas. Quantities like 2x Milk are detected automatically.",
+      "placeholder": "Milk\n2x Bread, Eggs\n- Apples",
+      "targetList": "Shopping list",
+      "noShoppingLists": "Create a shopping list first to import items.",
+      "previewCount": {
+        "zero": "No items detected yet",
+        "one": "{count} item ready to import",
+        "other": "{count} items ready to import"
+      },
+      "removeItem": "Remove item",
+      "importButton": {
+        "zero": "Import items",
+        "one": "Import {count} item",
+        "other": "Import {count} items"
+      },
+      "imported": {
+        "zero": "No items imported",
+        "one": "Imported {count} item",
+        "other": "Imported {count} items"
+      },
+      "importError": "Could not import items. Try again."
+    },
+    "move": "Move",
+    "duplicate": "Duplicate",
+    "purchaseHistory": "Purchase history",
+    "reAdd": "Re-add",
+    "scanReceipt": "Scan receipt",
+    "moveError": "Could not move the product. Try again.",
+    "purchaseHistoryError": "Could not save the purchase history.",
+    "purchaseSourceManual": "Added by hand",
+    "purchaseSourceReceipt": "Receipt",
+    "duplicateError": "Could not duplicate the product. Try again.",
+    "recreateTitle": "Product no longer exists",
+    "recreateMessage": "Create {name} again with quantity {quantity}?",
+    "defaultInventoryName": "Inventory",
+    "defaultShoppingListName": "Shopping list"
+  },
+  "common": {
+    "undo": "Undo",
+    "add": "Add",
+    "and": " and ",
+    "attemptOf": "Attempt {current} of {total}",
+    "cancel": "Cancel",
+    "checkConnection": "Please check your connection and try again later.",
+    "close": "Close",
+    "create": "Create",
+    "delete": "Delete",
+    "error_loading_data": "Error loading data",
+    "from": "From",
+    "maximumRetriesReached": "Maximum retries reached",
+    "pendingChanges": {
+      "zero": "{count} changes waiting to sync",
+      "one": "{count} change waiting to sync",
+      "other": "{count} changes waiting to sync"
+    },
+    "privacy_notice": "Privacy Notice",
+    "save": "Save",
+    "selectItem": "Select an item to see its details",
+    "somethingWentWrong": "Something went wrong",
+    "terms_of_service": "Terms of Service",
+    "to": "To",
+    "tryAgain": "Try Again",
+    "unknown": "Unknown"
+  },
+  "consumption": {
+    "used": "Used",
+    "thrownAway": "Thrown away",
+    "howMany": "How many?",
+    "usedMessage": "Used {quantity} × {name}",
+    "thrownAwayMessage": "Threw away {quantity} × {name}",
+    "undo": "Undo",
+    "outOfStock": "Out of stock",
+    "error": "Could not update the stock"
+  },
+  "dashboard": {
+    "actions": "Quick Actions",
+    "createInventory": "New Inventory",
+    "createProduct": "Add Product",
+    "createShoppingList": "New Shopping List",
+    "expired": "Expired",
+    "expiredCount": {
+      "zero": "{count} expired items",
+      "one": "{count} expired item",
+      "other": "{count} expired items"
+    },
+    "expiredDaysAgo": {
+      "zero": "Expired {days} days ago",
+      "one": "Expired {days} day ago",
+      "other": "Expired {days} days ago"
+    },
+    "expiringSoon": "Expiring Soon",
+    "export": "Export",
+    "globalProducts": "Product registry",
+    "import": "Import",
+    "integrations": "Integrations",
+    "myInventory": "My Inventory",
+    "noCamera": "No camera available",
+    "noCameraHint": "Receipt scanning needs a connected camera that is allowed in Settings.",
+    "shoppingList": "Shopping List",
+    "title": "Dashboard",
+    "transfer": "Transfer",
+    "insights": "Insights",
+    "insightProducts": "Products tracked",
+    "insightShoppingItems": "On shopping lists",
+    "insightReceipts": "Receipts registered",
+    "insightReceiptsRecent": {
+      "zero": "{count} items in the last {days} days",
+      "one": "{count} item in the last {days} days",
+      "other": "{count} items in the last {days} days"
+    }
+  },
+  "kickstart": {
+    "inventory": {
+      "title": "You don't have an inventory yet",
+      "message": "An inventory keeps track of the food you have and when it expires. Name it after where you keep it, for example Fridge, Pantry or Freezer."
+    },
+    "shoppingList": {
+      "title": "You don't have a shopping list yet",
+      "message": "A shopping list keeps what you need to buy in one place. Create one and give it your own name."
+    },
+    "account": {
+      "title": "Let's get you started",
+      "message": "Nothing is set up in advance. Create your first inventory or shopping list, and name it your way."
+    },
+    "browseProducts": "Browse common products"
+  },
+  "landing": {
+    "subtitle": "Keep track of the food you have, see what expires soon, and shop only for what you need.",
+    "get_started": "Get started",
+    "sign_in": "I already have an account",
+    "pantry": {
+      "title": "Pantry overview",
+      "description": "Know what is in your fridge and cupboards."
+    },
+    "expiry": {
+      "title": "Expiry reminders",
+      "description": "Use food before it goes bad."
+    },
+    "shopping": {
+      "title": "Smart shopping lists",
+      "description": "Buy what is missing, nothing more."
+    }
+  },
+  "legal": {
+    "load_error": "This document could not be loaded."
+  },
+  "listQuery": {
+    "search": "Search products",
+    "category": "Category",
+    "anyCategory": "All categories",
+    "collection": "Collection",
+    "anyCollection": "All collections",
+    "sort": "Sort products",
+    "original": "Default order",
+    "expiry": "Soonest expiry",
+    "name": "Name",
+    "noMatches": "No matching products"
+  },
+  "not_found": {
+    "title": "Page not found",
+    "message": "The link may be mistyped or out of date.",
+    "home": "Go to the home page"
+  },
+  "pendingItems": {
+    "title": "Review items",
+    "intro": "These receipt lines did not match your products closely enough to add on their own. They are added as printed on the receipt. Keep the ones you bought and clear the rest.",
+    "count": {
+      "zero": "{count} items to review",
+      "one": "{count} item to review",
+      "other": "{count} items to review"
+    },
+    "suggestion": "Similar to {name} in your products ({percent}% match)",
+    "noSuggestion": "No close match among your products",
+    "quantity": "Quantity {count}",
+    "shelfLife": {
+      "zero": "keeps {days} days",
+      "one": "keeps about {days} day",
+      "other": "keeps about {days} days"
+    },
+    "selectAll": "Keep all",
+    "deselectAll": "Clear all",
+    "add": {
+      "zero": "Add",
+      "one": "Add {count} item",
+      "other": "Add {count} items"
+    },
+    "discardAll": "Discard these items",
+    "discarded": "Items discarded",
+    "partlyFailed": {
+      "zero": "Some items could not be added. Try again.",
+      "one": "{count} item could not be added. Try again.",
+      "other": "{count} items could not be added. Try again."
+    },
+    "saveFailed": "The items could not be saved. Check your connection and try again.",
+    "added": {
+      "zero": "Added {count} items.",
+      "one": "Added {count} item.",
+      "other": "Added {count} items."
+    },
+    "needCheck": {
+      "zero": "{count} items need a check.",
+      "one": "{count} item needs a check.",
+      "other": "{count} items need a check."
+    },
+    "emptyTitle": "Nothing to review",
+    "emptySubtitle": "Receipt lines that need a check show up here."
+  },
+  "product": {
+    "categories": {
+      "fruits": "Fruits",
+      "vegetables": "Vegetables",
+      "dairy": "Dairy",
+      "bakery": "Bakery",
+      "pantry": "Pantry"
+    },
+    "add": "Add Product",
+    "addWithoutBarcode": "Add without barcode",
+    "addFirst": "Add your first product to get started",
+    "add_expiry": "Add Expiry",
+    "all_products": "My products",
+    "availableIn": "Available in: {inventories}",
+    "available_stock": "AVAILABLE STOCK",
+    "addToInventoryError": "Saved the product, but could not add it to the inventory: {error}",
+    "barcodeAddError": "Could not add the product by barcode. Try again.",
+    "barcodeAssumedExpiry": ". Assumes expiry in {days} days. Tap to edit.",
+    "barcodeCreated": "Created new product \"{name}\"",
+    "barcodeMatched": "Updated existing product \"{name}\"",
+    "barcodeNotFound": "Product not found. Be the first to add it!",
+    "barcodeOffline": "You are offline: the barcode is saved and will be looked up later",
+    "category": "Category",
+    "compact": "Compact",
+    "daysRemaining": "{days} days remaining",
+    "days_until_soonest_expiry": "Days Until Soonest Expiry",
+    "delete": "Delete Product",
+    "deleteConfirmMessage": "Are you sure you want to delete \"{name}\"?",
+    "deleteError": "Could not delete the product. Try again.",
+    "deleted": "{name} deleted",
+    "description": "Description",
+    "details": "Product Details",
+    "edit": "Edit Product",
+    "enterBarcodeManually": "Enter barcode manually",
+    "expiryFirst": "Start with the expiry date",
+    "expiryDateHelp": "Select the expiry date",
+    "notProductBarcode": "That code is not a product barcode. Keep scanning.",
+    "lookup": {
+      "field": "Barcode or product name",
+      "search": "Search",
+      "validStandard": "Valid product barcode",
+      "invalidCheckDigit": "The check digit does not match. Check the number; you can still use it.",
+      "validCustom": "Store or custom barcode",
+      "invalidFormat": "A barcode has 4 to 32 digits.",
+      "offline": "Open Food Facts could not be reached. Check your connection and try again.",
+      "owned": "You already have a product with this barcode.",
+      "noBarcodeMatch": "No product found for {barcode}. Try another barcode, or add it yourself.",
+      "noResults": "No matching products. Try other words.",
+      "results": "Matches from Open Food Facts",
+      "addWithBarcode": "Add product with this barcode",
+      "keepBarcode": "Use this barcode",
+      "attachedBarcode": "Barcode: {barcode}",
+      "removeBarcode": "Remove barcode"
+    },
+    "errorLoading": "Error loading products",
+    "expiration_breakdown": "Expiration Breakdown",
+    "expirations": "Expirations",
+    "expiredDaysAgo": "Expired {days} days ago",
+    "expiries": "Expiries",
+    "global_product": "Global Product",
+    "inventory": "Inventory",
+    "inventoryLoadError": "Failed to load inventory info: {error}",
+    "locations": "Locations",
+    "na": "N/A",
+    "name": "Product Name",
+    "name_required": "Please enter product name",
+    "noProductsFound": "No products found",
+    "non_expiring_quantity": "Non-expiring Quantity",
+    "normal": "Normal",
+    "personal_product": "Personal Product",
+    "quantity_units": "{} units",
+    "saveError": "Could not save the product. Try again.",
+    "scanBarcode": "Scan Barcode",
+    "scanSeveral": "Scan several",
+    "scan_expiry": "Scan Expiry",
+    "scanExpiryHint": "Hold the printed expiry date steady inside the frame",
+    "enterExpiryManually": "Enter expiry manually",
+    "scanBarcodeHint": "Align the barcode inside the frame",
+    "scanSingleBarcodeHint": "Multiple barcodes detected. Focus on one barcode.",
+    "toggleScannerFlash": "Toggle flashlight",
+    "expiryScanUnavailable": "The expiry date could not be read. Try again or enter it manually.",
+    "search_hint": "Search your pantry...",
+    "select": "Select Products",
+    "soonest_expiration": "Soonest Expiration",
+    "status": "Status",
+    "status_compact_exp": "Exp",
+    "status_days": "{days} days",
+    "status_days_left": "{days}d left",
+    "status_days_remaining": "{days}d remaining",
+    "status_expired": "Expired",
+    "status_expired_days_ago": "Expired {days} days ago",
+    "status_expires_soon": "Expires Soon",
+    "status_expires_today": "Expires today",
+    "status_fresh": "Fresh",
+    "status_today": "Today",
+    "total_quantity": "Total Quantity",
+    "type": "Type",
+    "useBarcode": "Use barcode",
+    "units": "units",
+    "essentials": {
+      "title": "Essentials",
+      "browse": "Browse essentials",
+      "manualEntry": "Back to form",
+      "searchHint": "Search essentials...",
+      "empty": "No matching essentials",
+      "yourProducts": "Your products",
+      "allSources": "All",
+      "quickAdd": "Quick add",
+      "addSelected": {
+        "zero": "Add",
+        "one": "Add {count} item",
+        "other": "Add {count} items"
+      }
+    },
+    "addExpiry": "Add expiry",
+    "expiryAdded": "Expiry date added."
+  },
+  "profile": {
+    "account_settings": "Account Settings",
+    "change_email": "Change Email",
+    "change_email_federated": "Email change is only supported for accounts with a password. Sign in with email and password to change your email.",
+    "change_email_sent": "Verification email sent. Check your inbox to confirm the change.",
+    "new_email_prompt": "Please enter the new email address.",
+    "create_account": "Create account",
+    "danger_zone": "Danger Zone",
+    "deleteAccountConfirmation": "Yes, Delete Account",
+    "delete_account": "Delete Account",
+    "delete_account_description": "Delete your account, inventories, collections and preferences. This action cannot be undone.",
+    "account_deleted": "Your account was deleted.",
+    "back_to_foodsavr": "Back to FoodSavr",
+    "sign_in_to_delete": "Sign in to the account you want to delete.",
+    "sign_in_to_delete_button": "Sign in",
+    "verify_and_delete": "Verify and delete",
+    "error_delete_account": "Failed to delete account. Please try again.",
+    "error_sign_out": "Failed to sign out. Please try again.",
+    "forgot_password": "Forgot Password",
+    "new_email": "New Email Address",
+    "log_out": "Log Out",
+    "title": "Profile"
+  },
+  "pwa": {
+    "banner": {
+      "install": "Install",
+      "subtitle": "Add to your home screen or desktop for quick access.",
+      "title": "Install LettMat"
+    },
+    "guide": {
+      "ios_step1": "Tap the Share button in your browser toolbar.",
+      "ios_step2": "Select \"Add to Home Screen\" and tap Add.",
+      "safari_step1": "Click the Share button in Safari (or File in the menu bar).",
+      "safari_step2": "Choose \"Add to Dock\" and confirm.",
+      "firefox_android_step1": "Tap the menu button (three dots) in Firefox.",
+      "firefox_android_step2": "Choose \"Install\" or \"Add to Home screen\" and confirm.",
+      "firefox_desktop_step1": "Open the Firefox menu, or click the install icon in the address bar.",
+      "firefox_desktop_step2": "Choose \"Add app to taskbar\" or \"Install\" and confirm.",
+      "standard_step1": "Click the install icon in the address bar or open the browser menu.",
+      "standard_step2": "Choose \"Install LettMat\" or \"Add to Home screen\".",
+      "subtitle": "Install LettMat as an app for a full-screen experience and instant access.",
+      "title": "Install LettMat",
+      "android_step1": "Tap the menu button (three dots) in your browser.",
+      "android_step2": "Choose \"Install app\" or \"Add to Home screen\" and confirm."
+    },
+    "installed_snackbar": "LettMat installed successfully."
+  },
+  "quickActions": {
+    "open": "Open",
+    "manual": "Add manually",
+    "barcode": "Scan barcode",
+    "expiry": "Register expiry dates",
+    "receipt": "Scan receipt",
+    "import": "Import shopping list"
+  },
+  "receipt": {
+    "importNotice": "We use product names and available barcodes to identify items, plus quantity and purchase date when available. We keep the store and receipt reference to prevent duplicate imports.",
+    "photo": {
+      "hint": "Photograph the whole receipt, flat and well lit. The photo is read on your device.",
+      "take": "Take photo",
+      "retake": "Take a new photo",
+      "choose": "Choose a picture",
+      "reading": "Reading the receipt. The first time also downloads the reader.",
+      "check": "Check the items before adding them",
+      "totals": "Items listed: {items}. Receipt total: {total}.",
+      "removeItem": "Leave out this item",
+      "noItems": "No items were found. Try a sharper photo of the whole receipt.",
+      "failed": "The receipt could not be read. Check your connection and try again."
+    },
+    "scanTitle": "Scan Receipt",
+    "scanShort": "Scan Receipt",
+    "scanHint": "Hold the receipt steady inside the frame",
+    "progress": "Recognized: {percent}% · {items} items",
+    "addItems": "Add items to inventory",
+    "ingestError": "Failed to add receipt items: {error}",
+    "addManually": "Add product manually",
+    "targetInventory": "Add to inventory",
+    "added": "Added {count} items",
+    "alreadyAdded": "This receipt was already added",
+    "listTitle": "Receipts",
+    "unknownStore": "Unknown store",
+    "items": "{count} items",
+    "emptyTitle": "No receipts yet",
+    "emptySubtitle": "Scanned receipts show up here."
+  },
+  "selection": {
+    "action": "Select",
+    "count": "{count} selected",
+    "all": "Select all",
+    "byStatus": "Select by status",
+    "move": "Move to…",
+    "moved": "Moved {count} to {name}",
+    "deleted": "Deleted {count}",
+    "noDestination": "There is no other inventory to move to.",
+    "error": "Could not complete the change. Try again."
+  },
+  "settings": {
+    "about": "About",
+    "guestLogout": {
+      "title": "Sign out of the guest account?",
+      "message": "Signing out deletes this guest account and everything saved in it."
+    },
+    "logout": "Sign Out",
+    "password": {
+      "title": "Password",
+      "resetHint": "Get an email with a link to choose a new one.",
+      "missingHint": "Not set for email sign-in yet.",
+      "add": "Add password",
+      "addDescription": "You can then also sign in with your email and this password.",
+      "newPassword": "New password",
+      "confirm": "Confirm password",
+      "tooShort": "Use at least {count} characters.",
+      "mismatch": "The passwords do not match.",
+      "added": "Password added. You can now sign in with email.",
+      "sendLink": "Send reset link"
+    },
+    "connections": {
+      "title": "Connections",
+      "connected": "Connected",
+      "connect": "Connect",
+      "connectProvider": "Connect {provider}",
+      "notLinked": "Not linked to this account",
+      "signInEnabled": "Used for sign-in",
+      "guestTitle": "Guest session",
+      "guestHint": "Linking Google or Facebook needs an account.",
+      "linkSuccess": "{provider} is now linked to your account.",
+      "alreadyInUse": "This {provider} account already belongs to another user."
+    },
+    "permissions": "Permissions",
+    "camera": {
+      "title": "Camera access",
+      "enabledHint": "On. Your browser or device also asks for permission. If you blocked it, allow the camera in the site or system settings.",
+      "disabledHint": "Off. Turn on to scan barcodes, receipts and expiry dates with the camera.",
+      "saveError": "Could not save the camera setting."
+    },
+    "export": {
+      "title": "Data export",
+      "description": "Download everything, or pick inventories, shopping lists and products.",
+      "exportAll": "Export all ({format})",
+      "exportOne": "Or tap one to export only that:",
+      "format": "File format",
+      "everything": "Everything",
+      "products": "Products",
+      "productsHint": "Your stocked and saved products",
+      "selected": "{selected} of {total} selected",
+      "download": "Download",
+      "success": "Downloaded {file}",
+      "unsupported": "File downloads are only available in the web app.",
+      "error": "The export failed. Try again.",
+      "loadError": "Could not load your lists."
+    },
+    "integrations": {
+      "connectionFailed": "Could not connect to the grocery provider.",
+      "actions": {
+        "connect": "Connect",
+        "connecting": "Connecting to",
+        "disconnect": "Disconnect",
+        "reconnect": "Reconnect"
+      },
+      "title": "Grocery integrations",
+      "status": {
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "reconnectRequired": "Sign-in expired",
+        "unavailable": "Temporarily unavailable"
+      },
+      "reconnectHint": "Your {provider} sign-in has expired or was revoked. Reconnect to keep it working.",
+      "unavailableHint": "{provider} could not be reached. Your connection is kept; try again later.",
+      "noConnections": "No grocery integrations are available on this device.",
+      "disconnectDialog": {
+        "title": "Disconnect {provider}?",
+        "description": "FoodSavr stops using your {provider} account. You can reconnect at any time. Your lists and products stay as they are."
+      }
+    },
+    "app_installed": "App Installed",
+    "app_version": "App Version",
+    "appearance": "Appearance",
+    "guest_user": "Guest User",
+    "install_app": "Install App",
+    "install_app_subtitle": "Add FoodSavr to your home screen or desktop",
+    "language": "Language",
+    "languages": {
+      "en": "English",
+      "nb": "Norwegian"
+    },
+    "privacy_policy": "Privacy Notice",
+    "terms_of_service": "Terms of Service",
+    "theme_mode": "Theme Mode",
+    "themes": {
+      "dark": "Dark",
+      "light": "Light",
+      "system": "System"
+    },
+    "title": "Settings",
+    "behavior": {
+      "title": "Behavior",
+      "expiringSoonWindow": "Expiring soon window",
+      "expiringSoonWindowHelp": "Products expiring within this many days are shown as expiring soon.",
+      "defaultInventory": "Default inventory",
+      "defaultInventoryHelp": "New products are added here when no inventory is chosen.",
+      "firstInventory": "First inventory",
+      "noInventories": "No inventories yet",
+      "syncError": "Saved on this device only; syncing failed."
+    },
+    "modules": {
+      "title": "Features",
+      "barcodeScan": "Barcode scanning",
+      "receiptScan": "Receipt scanning"
+    }
+  },
+  "shopping": {
+    "done": "Done shopping",
+    "moveImmediately": "Move to inventory as soon as checked",
+    "noInventory": "Create an inventory first, then move bought items into it.",
+    "moveError": "Could not move the item to the inventory. Try again."
+  },
+  "transfer": {
+    "fromLocation": "From Location",
+    "selectProducts": "Select products",
+    "title": "Transfer Inventory",
+    "toLocation": "To Location",
+    "transfer_items": "Transfer {count} items"
+  },
+  "validation": {
+    "productNameEmpty": "Enter a product name.",
+    "nonExpiringQuantityNegative": "The quantity cannot be negative.",
+    "expiryQuantityNotPositive": "Each expiry needs a quantity of at least 1.",
+    "collectionNameEmpty": "Enter a collection name."
+  },
+  "waste": {
+    "title": "Used and thrown away",
+    "period": "Last {days} days",
+    "used": "Used",
+    "thrownAway": "Thrown away",
+    "ratio": "Waste ratio",
+    "trendUp": {
+      "zero": "Up {count} points from the previous {days} days",
+      "one": "Up {count} point from the previous {days} days",
+      "other": "Up {count} points from the previous {days} days"
+    },
+    "trendDown": {
+      "zero": "Down {count} points from the previous {days} days",
+      "one": "Down {count} point from the previous {days} days",
+      "other": "Down {count} points from the previous {days} days"
+    },
+    "trendSame": "Unchanged from the previous {days} days",
+    "topCategories": "Most thrown away",
+    "uncategorized": "Uncategorized",
+    "weekly": "Week by week",
+    "weekFrom": "From {date}",
+    "emptyTitle": "Nothing recorded yet",
+    "emptyBody": "Tap Used or Thrown away on a product. LettMat counts those taps to show what you use and what you waste."
+  },
+  "webAccess": {
+    "code": "Access code",
+    "invalid": "That code is incorrect.",
+    "continue": "Continue"
   }
 }
