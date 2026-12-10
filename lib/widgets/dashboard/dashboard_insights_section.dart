@@ -2,7 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../contracts/ids.dart';
 import '../../constants/material3_config.dart';
+import '../../domains/suggestions/api.dart';
 import '../../models/dashboard_insights.dart';
 import '../../models/waste_insight.dart';
 import '../../services/camera_capability.dart';
@@ -22,6 +24,13 @@ class DashboardInsightsSection extends StatefulWidget {
   /// Null leaves the waste card out.
   final WasteInsight? waste;
 
+  /// The suggestions domain's read; when it is missing, or has no user, the
+  /// suggestions strip stays out and the layout is unchanged.
+  final SuggestionsApi? suggestionsApi;
+
+  /// The owner the suggestions and the insights belong to.
+  final String? userId;
+
   /// Reloads the dashboard after an action changed the user's data.
   final Future<void> Function() onChanged;
 
@@ -34,6 +43,8 @@ class DashboardInsightsSection extends StatefulWidget {
     required this.camera,
     required this.insights,
     this.waste,
+    this.suggestionsApi,
+    this.userId,
     required this.onChanged,
   });
 
@@ -46,16 +57,34 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
   /// Null while the camera is still being detected.
   bool? _hasCamera;
 
+  /// The suggestions shown in the strip; null or empty hides the strip.
+  List<ShoppingSuggestion>? _suggestions;
+
   @override
   void initState() {
     super.initState();
     _detectCamera();
+    _loadSuggestions();
   }
 
   Future<void> _detectCamera() async {
     final hasCamera = await widget.camera.canScanReceipts();
     if (mounted && hasCamera != _hasCamera) {
       setState(() => _hasCamera = hasCamera);
+    }
+  }
+
+  /// Loads the shopping suggestions; every failure keeps the strip hidden, so
+  /// the dashboard never breaks on the derived cache.
+  Future<void> _loadSuggestions() async {
+    final api = widget.suggestionsApi;
+    final userId = widget.userId;
+    if (api == null || userId == null) return;
+    try {
+      final suggestions = await api.getShoppingSuggestions(OwnerId(userId));
+      if (mounted) setState(() => _suggestions = suggestions);
+    } catch (_) {
+      if (mounted) setState(() => _suggestions = null);
     }
   }
 
@@ -70,9 +99,13 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
     final insights = widget.insights;
     final textTheme = Theme.of(context).textTheme;
     final waste = widget.waste;
+    final suggestions = _suggestions;
 
     return RefreshOnReturn(
-      onReturn: _detectCamera,
+      onReturn: () async {
+        await _detectCamera();
+        await _loadSuggestions();
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -181,7 +214,64 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
               onTap: () => context.go('/dashboard/waste'),
             ),
           ],
+          if (suggestions != null && suggestions.isNotEmpty) ...[
+            const SizedBox(height: Material3Config.spacing8),
+            _SuggestionsCard(suggestions: suggestions),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// A compact strip of the products the owner is nudged to buy next.
+class _SuggestionsCard extends StatelessWidget {
+  const _SuggestionsCard({required this.suggestions});
+
+  final List<ShoppingSuggestion> suggestions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final radius = BorderRadius.circular(Material3Config.radiusLarge);
+
+    return Material(
+      color: colorScheme.surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(Material3Config.spacing12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'dashboard.suggestionsTitle'.tr(),
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: Material3Config.spacing4),
+            Wrap(
+              spacing: Material3Config.spacing8,
+              runSpacing: Material3Config.spacing8,
+              children: [
+                for (final suggestion in suggestions)
+                  Chip(
+                    avatar: const Icon(
+                      Icons.shopping_basket_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      '${suggestion.product.name} ×${suggestion.suggestedQuantity}', // l10n-ignore
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
