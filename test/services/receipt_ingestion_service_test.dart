@@ -940,4 +940,156 @@ void main() {
       },
     );
   });
+
+  group('line overrides (#739)', () {
+    /// The (product id, date, quantity, estimated) of every stock write to an
+    /// existing product.
+    final stockWrites = <(String, DateTime, int, bool)>[];
+
+    setUp(() {
+      stockWrites.clear();
+      when(
+        () => productService.addExpiry(
+          any(),
+          any(),
+          quantity: any(named: 'quantity'),
+          estimated: any(named: 'estimated'),
+          fromHistory: any(named: 'fromHistory'),
+          registeredAt: any(named: 'registeredAt'),
+        ),
+      ).thenAnswer((invocation) async {
+        final productId = invocation.positionalArguments[0] as String;
+        final date = invocation.positionalArguments[1] as DateTime;
+        stockWrites.add((
+          productId,
+          date,
+          invocation.namedArguments[#quantity]! as int,
+          invocation.namedArguments[#estimated]! as bool,
+        ));
+        return Product(
+          id: productId,
+          name: 'Existing $productId',
+          description: '',
+          userId: 'user-1',
+        );
+      });
+    });
+
+    test(
+      'a target override adds stock to the existing product instead of a new one',
+      () async {
+        final receipt = _receipt([_position('Helmelk')]);
+
+        final result = await service.ingestReceiptDetailed(
+          receipt,
+          'user-1',
+          lineOverrides: {
+            0: const PendingLineOverride(targetProductId: 'existing-1'),
+          },
+        );
+
+        expect(result.failedItems, 0);
+        expect(stockWrites, hasLength(1));
+        expect(stockWrites.single.$1, 'existing-1');
+        expect(stockWrites.single.$3, 1);
+        expect(stockWrites.single.$4, isTrue);
+        verifyNever(() => productService.addProduct(any()));
+        expect(result.savedProducts.single.id, 'existing-1');
+        // The line is saved, but the pre-existing target is never listed as
+        // the receipt's product: a revert deletes the recorded ids.
+        final record =
+            receipts.records['user-1/${ReceiptRecord.idFor(receipt)}'];
+        expect(record!.productIds, isEmpty);
+        expect(record.lines, [0]);
+        verifyNever(
+          () => collectionService.addProductsToCollection(any(), any()),
+        );
+        // The line stays matchable for a later scan under the target.
+        expect(receiptLines.entryFor('existing-1')?.lineName, 'Helmelk');
+      },
+    );
+
+    test('a quantity override sets the count of the created product', () async {
+      final result = await service.ingestReceiptDetailed(
+        _receipt([_position('Helmelk'), _position('Yoghurt')]),
+        'user-1',
+        lineOverrides: {1: const PendingLineOverride(quantity: 3)},
+      );
+
+      expect(result.savedProducts, hasLength(2));
+      expect(result.savedProducts.last.expiries.single.quantity, 3);
+      expect(result.savedProducts.first.expiries.single.quantity, isNot(3));
+    });
+
+    test(
+      'a target and quantity override combine into one stock write',
+      () async {
+        await service.ingestReceiptDetailed(
+          _receipt([_position('Helmelk')]),
+          'user-1',
+          lineOverrides: {
+            0: const PendingLineOverride(
+              targetProductId: 'existing-2',
+              quantity: 4,
+            ),
+          },
+        );
+
+        expect(stockWrites, hasLength(1));
+        expect(stockWrites.single.$1, 'existing-2');
+        expect(stockWrites.single.$3, 4);
+        verifyNever(() => productService.addProduct(any()));
+      },
+    );
+
+    test(
+      'a missing target product fails that line and records the rest',
+      () async {
+        when(
+          () => productService.addExpiry(
+            any(),
+            any(),
+            quantity: any(named: 'quantity'),
+            estimated: any(named: 'estimated'),
+            fromHistory: any(named: 'fromHistory'),
+            registeredAt: any(named: 'registeredAt'),
+          ),
+        ).thenThrow(Exception('product missing'));
+
+        final result = await service.ingestReceiptDetailed(
+          _receipt([_position('Helmelk'), _position('Yoghurt')]),
+          'user-1',
+          lineOverrides: {
+            0: const PendingLineOverride(targetProductId: 'gone'),
+          },
+        );
+
+        expect(result.failedItems, 1);
+        expect(result.savedProducts.single.name, 'Yoghurt');
+        // The unsaved line keeps the receipt open as a part.
+        final record = receipts.records.values.single;
+        expect(record.isPart, isTrue);
+        expect(record.lines, [1]);
+      },
+    );
+
+    test('overrides leave calls without them unchanged', () async {
+      final receipt = _receipt([_position('Helmelk')]);
+      final without = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        excluded: {receipt.positions.first},
+      );
+
+      expect(without.savedProducts, isEmpty);
+      expect(stockWrites, isEmpty);
+      final rescan = await service.ingestReceiptDetailed(
+        receipt,
+        'user-1',
+        catalog: const [CatalogProduct(id: 'c', name: 'Tine')],
+      );
+      expect(rescan.alreadyAdded, isTrue);
+      expect(rescan.pendingItems, isEmpty);
+    });
+  });
 }

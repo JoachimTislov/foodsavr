@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
 import '../../controllers/pending_items_controller.dart';
+import '../../models/product_model.dart';
 import 'pending_item_tile.dart';
 
 /// The withheld lines of one receipt with its store and date, a line
@@ -11,14 +12,28 @@ class PendingReviewCard extends StatelessWidget {
   const PendingReviewCard({
     super.key,
     required this.review,
+    required this.products,
     required this.onKeep,
     required this.onKeepAll,
+    required this.onTargetPicked,
+    required this.onQuantityChanged,
     required this.onSave,
   });
 
   final PendingReview review;
+
+  /// The user's products, offered as targets for each kept line (#739).
+  final List<Product> products;
+
   final void Function(PendingItem item, bool keep) onKeep;
   final ValueChanged<bool> onKeepAll;
+
+  /// Receives the line and the picked product id, or null to create a new
+  /// product (#739).
+  final void Function(PendingItem item, String? productId) onTargetPicked;
+
+  /// Receives the line and its edited count (#739).
+  final void Function(PendingItem item, int quantity) onQuantityChanged;
   final VoidCallback onSave;
 
   @override
@@ -75,7 +90,14 @@ class PendingReviewCard extends StatelessWidget {
             for (final item in review.items)
               PendingItemTile(
                 item: item,
+                products: products,
                 onChanged: saving ? null : (keep) => onKeep(item, keep),
+                onTargetPicked: saving
+                    ? null
+                    : (productId) => onTargetPicked(item, productId),
+                onQuantityChanged: saving
+                    ? null
+                    : (quantity) => onQuantityChanged(item, quantity),
               ),
             if (error != null)
               Padding(
