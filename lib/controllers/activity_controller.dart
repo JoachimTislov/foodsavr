@@ -99,14 +99,17 @@ class ActivityController extends ChangeNotifier {
 
   List<DomainActivityRow> get _domainRows => [
     for (final entry in _domainFeed)
-      if (domainKinds.contains(entry.kind))
-        DomainActivityRow(
-          entry: entry,
-          reverted: _revertedOperationIds.contains(
-            _operationIdOf(entry)?.value,
-          ),
-          canRevert: inventoryApi != null && _operationIdOf(entry) != null,
-        ),
+      if (domainKinds.contains(entry.kind)) ...[
+        () {
+          final operationId = _operationIdOf(entry);
+          final reverted = _revertedOperationIds.contains(operationId?.value);
+          return DomainActivityRow(
+            entry: entry,
+            reverted: reverted,
+            canRevert: !reverted && inventoryApi != null && operationId != null,
+          );
+        }(),
+      ],
   ];
 
   /// The operation a domain event's effect lives under, when it has one.
@@ -135,14 +138,20 @@ class ActivityController extends ChangeNotifier {
     if (generation != _generation) return;
     if (cursor == null) _events.clear();
     _events.addAll(page.events);
-    if (domain != null) _domainFeed = domain;
+    if (domain != null) {
+      _domainFeed = domain.feed;
+      _revertedOperationIds
+        ..clear()
+        ..addAll(domain.revertedOperationIds);
+    }
     _next = page.next;
     _notify();
   }
 
   /// The domain's newest events, newest first; a failing read keeps the
   /// previous list, so the legacy feed stays usable.
-  Future<List<ActivityFeedEntry>?> _loadDomainFeed(String userId) async {
+  Future<({List<ActivityFeedEntry> feed, Set<String> revertedOperationIds})?>
+  _loadDomainFeed(String userId) async {
     final api = insightsApi;
     if (api == null) return null;
     try {
@@ -153,15 +162,16 @@ class ActivityController extends ChangeNotifier {
       final seen = <String>{};
       final reverted = {
         for (final entry in feed)
-          if (entry.kind == ActivityKind.reverted) _operationIdOf(entry)?.value,
+          if (entry.kind == ActivityKind.reverted)
+            ?_operationIdOf(entry)?.value,
       };
-      _revertedOperationIds
-        ..clear()
-        ..addAll(reverted.whereType<String>());
-      return [
-        for (final entry in feed)
-          if (seen.add(entry.eventId)) entry,
-      ];
+      return (
+        feed: [
+          for (final entry in feed)
+            if (seen.add(entry.eventId)) entry,
+        ],
+        revertedOperationIds: reverted,
+      );
     } catch (_) {
       return null;
     }

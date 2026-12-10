@@ -69,13 +69,17 @@ class _DomainLifecycleSectionState extends State<DomainLifecycleSection> {
   };
 
   /// The mode's translated name.
-  static String _modeLabel(bool paused) => paused
-      ? 'settings.domains.modePaused'.tr()
-      : 'settings.domains.modeActive'.tr();
+  static String _modeLabel(DomainMode mode) => switch (mode) {
+    DomainMode.active => 'settings.domains.modeActive'.tr(),
+    DomainMode.paused => 'settings.domains.modePaused'.tr(),
+    DomainMode.disabled => 'settings.domains.modeDisabled'.tr(),
+  };
 
   Widget _domainTile(String domainId, IconData icon) {
     final lifecycle = widget.lifecycle;
-    final paused = lifecycle.isPaused(domainId);
+    final mode = lifecycle.modeOf(domainId);
+    final isActive = mode == DomainMode.active;
+    final isDisabled = mode == DomainMode.disabled;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -86,16 +90,16 @@ class _DomainLifecycleSectionState extends State<DomainLifecycleSection> {
           ),
           secondary: SettingsIcon(icon),
           title: SettingsRowTitle(_labelOf(domainId)),
-          subtitle: SettingsRowSubtitle(_modeLabel(paused)),
-          value: !paused,
-          onChanged: _busy
+          subtitle: SettingsRowSubtitle(_modeLabel(mode)),
+          value: isActive,
+          onChanged: _busy || isDisabled
               ? null
               : (active) => _setMode(
                   domainId,
                   active ? DomainMode.active : DomainMode.paused,
                 ),
         ),
-        if (domainId == 'inventory')
+        if (domainId == 'inventory' && !isDisabled)
           Padding(
             padding: const EdgeInsets.only(left: 72, right: 16, bottom: 8),
             child: SettingsRowSubtitle('settings.domains.inventoryNote'.tr()),

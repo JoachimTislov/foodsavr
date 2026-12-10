@@ -766,6 +766,7 @@
       "insights": "Insights",
       "modeActive": "Active",
       "modePaused": "Paused",
+      "modeDisabled": "Disabled",
       "inventoryNote": "While paused, items you check off your shopping lists queue safely and are added to your inventory when it resumes."
     }
   },

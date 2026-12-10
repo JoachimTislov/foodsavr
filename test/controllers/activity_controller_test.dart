@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/domain_event.dart';
 import 'package:foodsavr/contracts/domain_lifecycle.dart';
@@ -147,7 +149,7 @@ FakeInsightsApi _api(List<ActivityFeedEntry> feed) =>
     FakeInsightsApi()..feedByOwner['user'] = feed;
 
 ActivityController _controller(
-  FakeInsightsApi? api,
+  InsightsApi? api,
   _Inventory? inventory, {
   List<List<InboxEvent>> pages = const [[]],
 }) => ActivityController(
@@ -270,4 +272,69 @@ void main() {
     expect(controller.rows.map((row) => row.key), ['userCommand:app:legacy']);
     expect(controller.rows.single, isA<LegacyActivityRow>());
   });
+
+  test(
+    'a stale overlapping refresh does not overwrite newer revert state',
+    () async {
+      final firstFeed = Completer<List<ActivityFeedEntry>>();
+      final secondFeed = Completer<List<ActivityFeedEntry>>();
+      var calls = 0;
+      final insights = _ControlledInsightsApi(() {
+        calls++;
+        return calls == 1 ? firstFeed.future : secondFeed.future;
+      });
+      final controller = _controller(insights, _Inventory());
+
+      final staleRefresh = controller.refresh();
+      final newerRefresh = controller.refresh();
+
+      // Newer refresh resolves first with op-1 already reverted.
+      secondFeed.complete([_domainEntry('op-1'), _revertedMarker('op-1', _at)]);
+      await newerRefresh;
+      expect((controller.rows.single as DomainActivityRow).reverted, isTrue);
+
+      // Stale refresh resolves afterwards without the revert marker.
+      firstFeed.complete([_domainEntry('op-1')]);
+      await staleRefresh;
+
+      final row = controller.rows.single as DomainActivityRow;
+      expect(row.reverted, isTrue);
+      expect(row.canRevert, isFalse);
+    },
+  );
+}
+
+class _ControlledInsightsApi implements InsightsApi {
+  _ControlledInsightsApi(this._onFeed);
+
+  final Future<List<ActivityFeedEntry>> Function() _onFeed;
+
+  @override
+  Future<List<ActivityFeedEntry>> getActivityFeed(
+    OwnerId ownerId, {
+    DateTime? since,
+    DateTime? until,
+    Set<ActivityKind>? kinds,
+    int? limit,
+  }) => _onFeed();
+
+  @override
+  Future<ExpiringSnapshot> getExpiringSnapshot(
+    OwnerId ownerId, {
+    int windowDays = 7,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<WasteProjection> getWasteProjection(
+    OwnerId ownerId, {
+    required DateTime since,
+    DateTime? until,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<SpendProjection> getSpendProjection(
+    OwnerId ownerId, {
+    required DateTime since,
+    DateTime? until,
+  }) => throw UnimplementedError();
 }

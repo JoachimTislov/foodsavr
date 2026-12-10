@@ -766,6 +766,7 @@
       "insights": "Innsikt",
       "modeActive": "Aktiv",
       "modePaused": "Satt på pause",
+      "modeDisabled": "Deaktivert",
       "inventoryNote": "Mens beholdningen er satt på pause, legges avkryssede varer trygt i kø og føres inn i beholdningen når den aktiveres igjen."
     }
   },

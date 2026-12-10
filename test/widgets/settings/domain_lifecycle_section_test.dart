@@ -96,4 +96,21 @@ void main() {
     expect(find.text('Paused'), findsOneWidget);
     expect(find.text('Active'), findsNWidgets(3));
   });
+
+  testWidgets(
+    'a disabled domain shows Disabled with switch off and hides the paused-outbox note',
+    (tester) async {
+      lifecycle.modes['inventory'] = DomainMode.disabled;
+      await pump(tester);
+
+      final tile = tester.widget<SwitchListTile>(
+        find.byKey(const ValueKey('domain-inventory')),
+      );
+      expect(tile.value, isFalse);
+      expect(tile.onChanged, isNull);
+      expect(find.text('Disabled'), findsOneWidget);
+      expect(find.text('Active'), findsNWidgets(3));
+      expect(find.textContaining('queue safely'), findsNothing);
+    },
+  );
 }

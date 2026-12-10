@@ -218,4 +218,52 @@ void main() {
     expect(insight.current.used, 2);
     expect(events.requestedSince, _now.subtract(const Duration(days: 60)));
   });
+
+  test(
+    'falls back to the inbox when domain history only has add/revert events',
+    () async {
+      final api = _FilteringFakeInsightsApi()
+        ..feedByOwner['user'] = [
+          _entry('added-1', ActivityKind.added, age: const Duration(days: 1)),
+          _entry(
+            'reverted-1',
+            ActivityKind.reverted,
+            age: const Duration(days: 1),
+          ),
+        ];
+      final events = _Events([
+        _legacyEvent('a', InventoryCommandType.consumed, quantity: 4),
+      ]);
+      final generator = WasteInsightGenerator(events, api)..clock = () => _now;
+
+      final insight = await generator.generate('user');
+
+      expect(api.feedCalls.first.$4, const {
+        ActivityKind.consumed,
+        ActivityKind.discarded,
+      });
+      expect(events.requestedSince, _now.subtract(const Duration(days: 60)));
+      expect(insight.current.used, 4);
+    },
+  );
+}
+
+class _FilteringFakeInsightsApi extends FakeInsightsApi {
+  @override
+  Future<List<ActivityFeedEntry>> getActivityFeed(
+    OwnerId ownerId, {
+    DateTime? since,
+    DateTime? until,
+    Set<ActivityKind>? kinds,
+    int? limit,
+  }) async {
+    feedCalls.add((ownerId, since, until, kinds, limit));
+    final entries = (feedByOwner[ownerId.value] ?? const []).where((entry) {
+      if (kinds != null && !kinds.contains(entry.kind)) return false;
+      if (since != null && entry.occurredAt.isBefore(since)) return false;
+      if (until != null && entry.occurredAt.isAfter(until)) return false;
+      return true;
+    }).toList();
+    return entries.take(limit ?? entries.length).toList();
+  }
 }
