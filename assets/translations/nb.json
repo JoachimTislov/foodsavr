@@ -1,807 +1,807 @@
 {
-	"a11y": {
-		"removeExpiry": "Fjern utløpsdato",
-		"decreaseQuantity": "Reduser antall",
-		"increaseQuantity": "Øk antall",
-		"editProduct": "Rediger produkt",
-		"deleteProduct": "Slett produkt",
-		"editCollection": "Rediger samling",
-		"deleteCollection": "Slett samling",
-		"decreaseDays": "Færre dager",
-		"increaseDays": "Flere dager",
-		"showPassword": "Vis passord",
-		"hidePassword": "Skjul passord",
-		"clearSearch": "Tøm søk"
-	},
-	"auth": {
-		"error": {
-			"facebook_unavailable": "Innlogging med Facebook er utilgjengelig. Du kan logge inn med e-post i stedet.",
-			"facebook_failed": "Innlogging med Facebook mislyktes. Prøv igjen eller logg inn med e-post.",
-			"email_already_in_use": "Kontoen finnes allerede for denne e-posten.",
-			"invalid_email": "E-postadressen er ikke gyldig.",
-			"operation_not_allowed": "Operasjonen er ikke tillatt.",
-			"requires_recent_login": "Denne handlingen krever nylig innlogging. Logg inn på nytt og prøv igjen.",
-			"unknown": "En udefinert feil oppstod.",
-			"user_disabled": "Brukerkontoen er deaktivert.",
-			"user_not_found": "Ingen bruker funnet for denne e-posten.",
-			"weak_password": "Passordet er for svakt.",
-			"wrong_password": "Feil passord oppgitt for denne brukeren.",
-			"google_unavailable": "Innlogging med Google er utilgjengelig. Du kan logge inn med e-post i stedet.",
-			"google_failed": "Innlogging med Google mislyktes. Prøv igjen eller logg inn med e-post.",
-			"guest_unavailable": "Gjestetilgang er ikke tilgjengelig her ennå. Opprett en konto eller logg inn i stedet.",
-			"guest_failed": "Kunne ikke fortsette som gjest. Prøv igjen eller logg inn med e-post.",
-			"popup_blocked": "Nettleseren blokkerte innloggingsvinduet. Tillat popup-vinduer for dette nettstedet og prøv igjen.",
-			"web_storage_unsupported": "Nettleseren blokkerer lagring for nettstedet. Tillat informasjonskapsler og nettstedsdata, og prøv igjen.",
-			"network": "Kunne ikke nå innloggingstjenesten. Sjekk tilkoblingen og prøv igjen.",
-			"account_exists": "En konto med denne e-posten bruker allerede en annen innloggingsmetode. Logg inn med den i stedet.",
-			"app_check": "Vi kunne ikke bekrefte denne appen eller nettleseren, så innloggingen ble blokkert. Last inn på nytt og prøv igjen, eller prøv en annen nettleser."
-		},
-		"form": {
-			"email": {
-				"hint": "navn@eksempel.no",
-				"label": "E-postadresse",
-				"required": "Vennligst skriv inn e-postadressen din"
-			},
-			"forgot_password": "Glemt passord?",
-			"password": {
-				"hint": "Skriv inn passordet ditt",
-				"label": "Passord",
-				"required": "Vennligst skriv inn passordet ditt"
-			},
-			"remember_me": "Husk meg"
-		},
-		"header": {
-			"create_account": "Opprett konto",
-			"sign_in_subtitle": "Logg inn på LettMat for å administrere lageret ditt.",
-			"sign_up_subtitle": "Bli med i LettMat, og begynn å spare mat og penger.",
-			"welcome_back": "Velkommen tilbake"
-		},
-		"reset": {
-			"email_prompt": "Vennligst skriv inn e-postadressen din for å tilbakestille passordet.",
-			"email_sent": "E-post for tilbakestilling av passord sendt. Sjekk innboksen din."
-		},
-		"social": {
-			"continue_google": "Fortsett med Google",
-			"continue_facebook": "Fortsett med Facebook",
-			"continue_guest": "Fortsett som gjest"
-		},
-		"submit": {
-			"register": "Registrer"
-		},
-		"toggle": {
-			"already_have_account": "Har du allerede en konto?",
-			"login": "Logg inn",
-			"no_account": "Har du ikke en konto?",
-			"sign_up": "Registrer deg"
-		},
-		"brand": "LettMat",
-		"legal": {
-			"sign_in_prefix": "Ved å logge inn godtar du ",
-			"sign_up_prefix": "Ved å opprette en konto godtar du ",
-			"terms": "vilkårene for bruk",
-			"privacy": "personvernerklæringen"
-		},
-		"back_to_start": "Tilbake til start"
-	},
-	"camera": {
-		"allow": "Tillat kamera",
-		"enable": "Slå på kamera",
-		"prompt": {
-			"title": "Kameratilgang",
-			"message": "Tillat kameraet for å skanne med det. Nettleseren eller enheten ber deg bekrefte."
-		},
-		"disabled": {
-			"title": "Kameratilgang er av",
-			"message": "Du har slått av kameraet i Innstillinger. Slå det på for å skanne."
-		},
-		"denied": {
-			"title": "Kameratilgang avslått",
-			"message": "Nettleseren eller enheten blokkerte kameraet. Tillat det i innstillingene for nettstedet eller systemet, og prøv igjen."
-		},
-		"noCamera": {
-			"title": "Fant ikke noe kamera",
-			"message": "Denne enheten har ikke noe kamera vi kan bruke. Koble til et og prøv igjen."
-		},
-		"insecureContext": {
-			"title": "Sikker tilkobling kreves",
-			"message": "Nettlesere tillater bare kameraet over HTTPS. Åpne appen med en https://-adresse."
-		},
-		"inUse": {
-			"title": "Kameraet kunne ikke starte",
-			"message": "En annen app eller nettleserfane kan bruke det. Lukk den, og prøv igjen."
-		},
-		"unsupported": {
-			"title": "Kameraskanning er ikke tilgjengelig",
-			"message": "Direkteskanning støttes ikke ennå i denne nettleseren eller på denne enheten. Appene for Android og iOS kan skanne."
-		},
-		"guide": {
-			"title": "Slik tillater du kameraet",
-			"native": {
-				"step1": "Åpne innstillingene på enheten og finn denne appen.",
-				"step2": "Åpne tillatelser og sett Kamera til Tillat."
-			},
-			"firefoxAndroid": {
-				"step1": "Åpne menyen i Firefox, velg Innstillinger > Nettstedtillatelser > Kamera, og tillat dette nettstedet.",
-				"step2": "Åpne Android-innstillinger > Apper > Firefox > Tillatelser > Kamera og velg Tillat."
-			},
-			"androidChrome": {
-				"step1": "Trykk på lås- eller justeringsikonet ved adressen, åpne tillatelser eller nettstedinnstillinger, og sett Kamera til Tillat.",
-				"step2": "Åpne Android-innstillinger > Apper > Chrome (eller nettleseren din) > Tillatelser > Kamera og velg Tillat."
-			},
-			"ios": {
-				"step1": "Åpne Innstillinger > Safari (eller nettleseren din) > Kamera og velg Tillat eller Spør.",
-				"step2": "I Safari kan du også trykke aA i adressefeltet > Nettstedinnstillinger > Kamera > Tillat."
-			},
-			"macosSafari": {
-				"step1": "Åpne Safari > Innstillinger > Nettsteder > Kamera og sett dette nettstedet til Tillat."
-			},
-			"firefoxDesktop": {
-				"step1": "Klikk på kameraikonet i adressefeltet, fjern blokkeringen for dette nettstedet, og last siden på nytt."
-			},
-			"desktop": {
-				"step1": "Klikk på låsikonet i adressefeltet, sett Kamera til Tillat for dette nettstedet, og last siden på nytt."
-			}
-		}
-	},
-	"collection": {
-		"removeItem": "Fjern fra listen",
-		"itemRemoved": "{name} ble fjernet fra listen",
-		"textItem": {
-			"hint": "Legg til vare, f.eks. 2x melk",
-			"add": "Legg til vare",
-			"edit": "Rediger vare"
-		},
-		"saveError": "Kunne ikke lagre samlingen. Prøv igjen.",
-		"deleteTitle": "Vil du slette {name}?",
-		"deleteUnsharedProductsExplanation": "Sletting med produkter fjerner bare produkter som ikke finnes i andre samlinger.",
-		"deleteOnly": "Slett bare samlingen",
-		"moveDestination": "Flytt til varelager",
-		"moveAndDelete": "Flytt produktene og slett samlingen",
-		"deleteWithProducts": "Slett samlingen og produktene",
-		"deleteError": "Kunne ikke slette samlingen. Oppdater og prøv igjen.",
-		"add_inventory": "Legg til lager",
-		"add_shopping_list": "Legg til handleliste",
-		"create_inventory": "Opprett beholdning",
-		"create_shopping_list": "Opprett handleliste",
-		"errorLoadingProducts": "Feil ved lasting av produkter",
-		"items_count": "{count} varer",
-		"loadError": "Feil ved lasting av lister",
-		"noProducts": "Ingen produkter",
-		"type_inventory": "Beholdning",
-		"type_shopping": "Handleliste",
-		"quickImport": {
-			"action": "Hurtigimport",
-			"title": "Hurtigimporter varer",
-			"subtitle": "Lim inn eller skriv varer atskilt med linjeskift eller komma. Mengder som 2x Melk gjenkjennes automatisk.",
-			"placeholder": "Melk\n2x Brød, Egg\n- Epler",
-			"targetList": "Handleliste",
-			"noShoppingLists": "Opprett en handleliste først for å importere varer.",
-			"previewCount": {
-				"zero": "Ingen varer gjenkjent ennå",
-				"one": "{count} vare klar til import",
-				"other": "{count} varer klare til import"
-			},
-			"removeItem": "Fjern vare",
-			"importButton": {
-				"zero": "Importer varer",
-				"one": "Importer {count} vare",
-				"other": "Importer {count} varer"
-			},
-			"imported": {
-				"zero": "Ingen varer importert",
-				"one": "Importerte {count} vare",
-				"other": "Importerte {count} varer"
-			},
-			"importError": "Kunne ikke importere varer. Prøv igjen."
-		},
-		"move": "Flytt",
-		"duplicate": "Dupliser",
-		"purchaseHistory": "Kjøpshistorikk",
-		"reAdd": "Legg til igjen",
-		"scanReceipt": "Skann kvittering",
-		"moveError": "Kunne ikke flytte produktet. Prøv igjen.",
-		"purchaseHistoryError": "Kunne ikke lagre kjøpshistorikken.",
-		"purchaseSourceManual": "Lagt til manuelt",
-		"purchaseSourceReceipt": "Kvittering",
-		"duplicateError": "Kunne ikke duplisere produktet. Prøv igjen.",
-		"recreateTitle": "Produktet finnes ikke lenger",
-		"recreateMessage": "Vil du opprette {name} på nytt med antall {quantity}?",
-		"defaultInventoryName": "Lager",
-		"defaultShoppingListName": "Handleliste"
-	},
-	"changelog": {
-		"title": "Nyheter"
-	},
-	"selection": {
-		"action": "Velg",
-		"count": "{count} valgt",
-		"all": "Velg alle",
-		"byStatus": "Velg etter status",
-		"move": "Flytt til…",
-		"moved": "Flyttet {count} til {name}",
-		"deleted": "Slettet {count}",
-		"noDestination": "Det finnes ingen annen beholdning å flytte til.",
-		"error": "Kunne ikke fullføre endringen. Prøv igjen."
-	},
-	"common": {
-		"undo": "Angre",
-		"add": "Legg til",
-		"and": " og ",
-		"attemptOf": "Forsøk {current} av {total}",
-		"cancel": "Avbryt",
-		"checkConnection": "Vennligst sjekk tilkoblingen din og prøv igjen senere.",
-		"close": "Lukk",
-		"create": "Opprett",
-		"delete": "Slett",
-		"error_loading_data": "Feil ved lasting av data",
-		"from": "Fra",
-		"maximumRetriesReached": "Maksimalt antall forsøk nådd",
-		"pendingChanges": {
-			"zero": "{count} endringer venter på synkronisering",
-			"one": "{count} endring venter på synkronisering",
-			"other": "{count} endringer venter på synkronisering"
-		},
-		"privacy_notice": "Personvernerklæring",
-		"save": "Lagre",
-		"selectItem": "Velg et element for å se detaljene",
-		"somethingWentWrong": "Noe gikk galt",
-		"terms_of_service": "Vilkår for bruk",
-		"to": "Til",
-		"tryAgain": "Prøv igjen",
-		"unknown": "Ukjent"
-	},
-	"consumption": {
-		"used": "Brukt",
-		"thrownAway": "Kastet",
-		"howMany": "Hvor mange?",
-		"usedMessage": "Brukte {quantity} × {name}",
-		"thrownAwayMessage": "Kastet {quantity} × {name}",
-		"undo": "Angre",
-		"outOfStock": "Tomt på lager",
-		"error": "Kunne ikke oppdatere beholdningen"
-	},
-	"waste": {
-		"title": "Brukt og kastet",
-		"period": "Siste {days} dager",
-		"used": "Brukt",
-		"thrownAway": "Kastet",
-		"ratio": "Svinnandel",
-		"trendUp": {
-			"zero": "Opp {count} poeng fra de forrige {days} dagene",
-			"one": "Opp {count} poeng fra de forrige {days} dagene",
-			"other": "Opp {count} poeng fra de forrige {days} dagene"
-		},
-		"trendDown": {
-			"zero": "Ned {count} poeng fra de forrige {days} dagene",
-			"one": "Ned {count} poeng fra de forrige {days} dagene",
-			"other": "Ned {count} poeng fra de forrige {days} dagene"
-		},
-		"trendSame": "Uendret fra de forrige {days} dagene",
-		"topCategories": "Mest kastet",
-		"uncategorized": "Uten kategori",
-		"weekly": "Uke for uke",
-		"weekFrom": "Fra {date}",
-		"emptyTitle": "Ingenting registrert ennå",
-		"emptyBody": "Trykk Brukt eller Kastet på et produkt. LettMat teller disse trykkene for å vise hva du bruker og hva du kaster."
-	},
-	"dashboard": {
-		"actions": "Hurtighandlinger",
-		"createInventory": "Nytt lager",
-		"createProduct": "Legg til produkt",
-		"createShoppingList": "Ny Handleliste",
-		"expired": "Utgått",
-		"expiredCount": {
-			"zero": "{count} utgåtte produkter",
-			"one": "{count} utgått produkt",
-			"other": "{count} utgåtte produkter"
-		},
-		"expiredDaysAgo": {
-			"zero": "Utgått for {days} dager siden",
-			"one": "Utgått for {days} dag siden",
-			"other": "Utgått for {days} dager siden"
-		},
-		"expiringSoon": "Utløper snart",
-		"export": "Eksporter",
-		"globalProducts": "Produktregister",
-		"import": "Importer",
-		"integrations": "Integrasjoner",
-		"myInventory": "Mitt lager",
-		"noCamera": "Ingen kamera tilgjengelig",
-		"noCameraHint": "Kvitteringsskanning krever et tilkoblet kamera som er tillatt i innstillingene.",
-		"shoppingList": "Handleliste",
-		"title": "Dashbord",
-		"transfer": "Overføring",
-		"insights": "Innsikt",
-		"insightProducts": "Produkter i oversikten",
-		"insightShoppingItems": "På handlelister",
-		"insightReceipts": "Registrerte kvitteringer",
-		"insightReceiptsRecent": {
-			"zero": "{count} varer siste {days} dager",
-			"one": "{count} vare siste {days} dager",
-			"other": "{count} varer siste {days} dager"
-		}
-	},
-	"listQuery": {
-		"search": "Søk etter produkter",
-		"category": "Kategori",
-		"anyCategory": "Alle kategorier",
-		"collection": "Samling",
-		"anyCollection": "Alle samlinger",
-		"sort": "Sorter produkter",
-		"original": "Standardrekkefølge",
-		"expiry": "Tidligste utløp",
-		"name": "Navn",
-		"noMatches": "Ingen produkter samsvarer"
-	},
-	"product": {
-		"categories": {
-			"fruits": "Frukt",
-			"vegetables": "Grønnsaker",
-			"dairy": "Meieri",
-			"bakery": "Bakevarer",
-			"pantry": "Spiskammer"
-		},
-		"add": "Legg til produkt",
-		"addWithoutBarcode": "Legg til uten strekkode",
-		"addFirst": "Legg til ditt første produkt for å komme i gang",
-		"add_expiry": "Legg til utløpsdato",
-		"all_products": "Mine produkter",
-		"availableIn": "Tilgjengelig i {inventories}",
-		"available_stock": "TILGJENGELIG LAGER",
-		"addToInventoryError": "Varen ble lagret, men kunne ikke legges til i lageret: {error}",
-		"barcodeAddError": "Kunne ikke legge til produktet med strekkode. Prøv igjen.",
-		"barcodeAssumedExpiry": ". Antar utløp om {days} dager. Trykk for å endre.",
-		"barcodeCreated": "Opprettet nytt produkt \"{name}\"",
-		"barcodeMatched": "Oppdaterte eksisterende produkt \"{name}\"",
-		"barcodeNotFound": "Produktet ble ikke funnet. Vær den første til å legge det til!",
-		"barcodeOffline": "Du er frakoblet: strekkoden er lagret og slås opp senere",
-		"category": "Kategori",
-		"compact": "Kompakt",
-		"daysRemaining": "{days} dager igjen",
-		"days_until_soonest_expiry": "Dager til nærmeste utløp",
-		"delete": "Slett produkt",
-		"deleteConfirmMessage": "Er du sikker på at du vil slette \"{name}\"?",
-		"deleteError": "Kunne ikke slette produktet. Prøv igjen.",
-		"deleted": "{name} slettet",
-		"description": "Beskrivelse",
-		"details": "Produktdetaljer",
-		"edit": "Rediger produkt",
-		"enterBarcodeManually": "Skriv inn strekkode manuelt",
-		"expiryFirst": "Start med utløpsdatoen",
-		"expiryDateHelp": "Velg utløpsdato",
-		"notProductBarcode": "Koden er ikke en produktstrekkode. Fortsett å skanne.",
-		"lookup": {
-			"field": "Strekkode eller produktnavn",
-			"search": "Søk",
-			"validStandard": "Gyldig produktstrekkode",
-			"invalidCheckDigit": "Kontrollsifferet stemmer ikke. Sjekk nummeret; du kan fortsatt bruke det.",
-			"validCustom": "Butikkens eller egen strekkode",
-			"invalidFormat": "En strekkode har 4 til 32 sifre.",
-			"offline": "Fikk ikke kontakt med Open Food Facts. Sjekk tilkoblingen og prøv igjen.",
-			"owned": "Du har allerede et produkt med denne strekkoden.",
-			"noBarcodeMatch": "Fant ikke noe produkt for {barcode}. Prøv en annen strekkode, eller legg det til selv.",
-			"noResults": "Ingen produkter passer. Prøv andre ord.",
-			"results": "Treff fra Open Food Facts",
-			"addWithBarcode": "Legg til produkt med denne strekkoden",
-			"keepBarcode": "Bruk denne strekkoden",
-			"attachedBarcode": "Strekkode: {barcode}",
-			"removeBarcode": "Fjern strekkoden"
-		},
-		"errorLoading": "Feil ved lasting av produkter",
-		"expiration_breakdown": "Utløpsoversikt",
-		"expirations": "Utløpsdatoer",
-		"expiredDaysAgo": "Utløpt for {days} dager siden",
-		"expiries": "Utløpsdatoer",
-		"global_product": "Globalt produkt",
-		"inventory": "Lager",
-		"inventoryLoadError": "Feil ved lasting av inventarinfo: {error}",
-		"locations": "Plasseringer",
-		"na": "N/A",
-		"name": "Produktnavn",
-		"name_required": "Vennligst oppgi produktnavn",
-		"noProductsFound": "Ingen produkter funnet",
-		"non_expiring_quantity": "Mengde uten utløpsdato",
-		"normal": "Normal",
-		"personal_product": "Personlig produkt",
-		"quantity_units": "{} enheter",
-		"saveError": "Kunne ikke lagre produktet. Prøv igjen.",
-		"scanBarcode": "Skann strekkode",
-		"scanSeveral": "Skann flere",
-		"scan_expiry": "Skann utløpsdato",
-		"scanExpiryHint": "Hold den trykte utløpsdatoen stille inne i rammen",
-		"enterExpiryManually": "Skriv inn utløpsdato manuelt",
-		"scanBarcodeHint": "Juster strekkoden innenfor rammen",
-		"scanSingleBarcodeHint": "Flere strekkoder oppdaget. Fokuser på én strekkode.",
-		"toggleScannerFlash": "Slå lommelykten av eller på",
-		"expiryScanUnavailable": "Utløpsdatoen kunne ikke leses. Prøv igjen eller skriv den inn manuelt.",
-		"search_hint": "Søk i matskapet ditt...",
-		"select": "Velg produkter",
-		"soonest_expiration": "Nærmeste utløpsdato",
-		"status": "Status",
-		"status_compact_exp": "Utgått",
-		"status_days": "{days} dager",
-		"status_days_left": "{days}d igjen",
-		"status_days_remaining": "{days}d igjen",
-		"status_expired": "Utgått",
-		"status_expired_days_ago": "Utgått for {days} dager siden",
-		"status_expires_soon": "Utløper snart",
-		"status_expires_today": "Utløper i dag",
-		"status_fresh": "Frisk",
-		"status_today": "I dag",
-		"total_quantity": "Totalt antall",
-		"type": "Type",
-		"useBarcode": "Bruk strekkode",
-		"units": "enheter",
-		"essentials": {
-			"title": "Basisvarer",
-			"browse": "Bla gjennom basisvarer",
-			"manualEntry": "Tilbake til skjema",
-			"searchHint": "Søk i basisvarer...",
-			"empty": "Ingen matchende basisvarer",
-			"yourProducts": "Dine produkter",
-			"allSources": "Alle",
-			"quickAdd": "Hurtiglegg til",
-			"addSelected": {
-				"zero": "Legg til",
-				"one": "Legg til {count} vare",
-				"other": "Legg til {count} varer"
-			}
-		},
-		"addExpiry": "Legg til utløpsdato",
-		"expiryAdded": "Utløpsdato lagt til."
-	},
-	"profile": {
-		"account_settings": "Kontoinnstillinger",
-		"change_email": "Endre e-post",
-		"change_email_federated": "Endring av e-post støttes kun for kontoer med passord. Logg inn med e-post og passord for å endre e-posten din.",
-		"change_email_sent": "Verifikasjons-e-post sendt. Sjekk innboksen din for å bekrefte endringen.",
-		"new_email_prompt": "Vennligst skriv inn den nye e-postadressen.",
-		"create_account": "Opprett konto",
-		"danger_zone": "Faresone",
-		"deleteAccountConfirmation": "Ja, slett konto",
-		"delete_account": "Slett konto",
-		"delete_account_description": "Slett kontoen din, varelagrene, samlingene og innstillingene dine. Handlingen kan ikke angres.",
-		"account_deleted": "Kontoen din er slettet.",
-		"back_to_foodsavr": "Tilbake til FoodSavr",
-		"sign_in_to_delete": "Logg inn på kontoen du vil slette.",
-		"sign_in_to_delete_button": "Logg inn",
-		"verify_and_delete": "Bekreft og slett",
-		"error_delete_account": "Klarte ikke å slette konto. Vennligst prøv igjen.",
-		"error_sign_out": "Klarte ikke å logge ut. Vennligst prøv igjen.",
-		"forgot_password": "Glemt passord",
-		"new_email": "Ny e-postadresse",
-		"log_out": "Logg ut",
-		"title": "Profil"
-	},
-	"settings": {
-		"about": "Om",
-		"guestLogout": {
-			"title": "Logge ut av gjestekontoen?",
-			"message": "Når du logger ut, slettes denne gjestekontoen og alt som er lagret i den."
-		},
-		"logout": "Logg ut",
-		"password": {
-			"title": "Passord",
-			"resetHint": "Få en e-post med lenke for å velge et nytt.",
-			"missingHint": "Ikke satt opp for innlogging med e-post ennå.",
-			"add": "Legg til passord",
-			"addDescription": "Da kan du også logge inn med e-posten din og dette passordet.",
-			"newPassword": "Nytt passord",
-			"confirm": "Bekreft passord",
-			"tooShort": "Bruk minst {count} tegn.",
-			"mismatch": "Passordene er ikke like.",
-			"added": "Passordet er lagt til. Du kan nå logge inn med e-post.",
-			"sendLink": "Send tilbakestillingslenke"
-		},
-		"connections": {
-			"title": "Tilkoblinger",
-			"connected": "Tilkoblet",
-			"connect": "Koble til",
-			"connectProvider": "Koble til {provider}",
-			"notLinked": "Ikke knyttet til denne kontoen",
-			"signInEnabled": "Brukes til innlogging",
-			"guestTitle": "Gjesteøkt",
-			"guestHint": "Du trenger en konto for å knytte til Google eller Facebook.",
-			"linkSuccess": "{provider} er nå knyttet til kontoen din.",
-			"alreadyInUse": "Denne {provider}-kontoen tilhører allerede en annen bruker."
-		},
-		"permissions": "Tillatelser",
-		"camera": {
-			"title": "Kameratilgang",
-			"enabledHint": "På. Nettleseren eller enheten spør også om tillatelse. Har du blokkert den, må du tillate kameraet i innstillingene for nettstedet eller systemet.",
-			"disabledHint": "Av. Slå på for å skanne strekkoder, kvitteringer og utløpsdatoer med kameraet.",
-			"saveError": "Kunne ikke lagre kamerainnstillingen."
-		},
-		"export": {
-			"title": "Dataeksport",
-			"description": "Last ned alt, eller velg lagre, handlelister og produkter.",
-			"exportAll": "Eksporter alt ({format})",
-			"exportOne": "Eller trykk på én for å eksportere bare den:",
-			"format": "Filformat",
-			"everything": "Alt",
-			"products": "Produkter",
-			"productsHint": "Produktene du har på lager og har lagret",
-			"selected": "{selected} av {total} valgt",
-			"download": "Last ned",
-			"success": "Lastet ned {file}",
-			"unsupported": "Nedlasting av filer er bare tilgjengelig i nettappen.",
-			"error": "Eksporten mislyktes. Prøv igjen.",
-			"loadError": "Kunne ikke laste listene dine."
-		},
-		"integrations": {
-			"connectionFailed": "Kunne ikke koble til dagligvareleverandøren.",
-			"actions": {
-				"connect": "Koble til",
-				"connecting": "Kobler til",
-				"disconnect": "Koble fra",
-				"reconnect": "Koble til på nytt"
-			},
-			"title": "Dagligvareintegrasjoner",
-			"status": {
-				"connected": "Tilkoblet",
-				"notConnected": "Ikke tilkoblet",
-				"reconnectRequired": "Innloggingen er utløpt",
-				"unavailable": "Midlertidig utilgjengelig"
-			},
-			"reconnectHint": "Innloggingen hos {provider} er utløpt eller trukket tilbake. Koble til på nytt for at den skal fortsette å virke.",
-			"unavailableHint": "Fikk ikke kontakt med {provider}. Tilkoblingen beholdes; prøv igjen senere.",
-			"noConnections": "Ingen dagligvareintegrasjoner er tilgjengelige på denne enheten.",
-			"disconnectDialog": {
-				"title": "Koble fra {provider}?",
-				"description": "FoodSavr slutter å bruke {provider}-kontoen din. Du kan koble til igjen når som helst. Listene og produktene dine forblir som de er."
-			}
-		},
-		"app_installed": "Appen er installert",
-		"app_version": "App-versjon",
-		"appearance": "Utseende",
-		"guest_user": "Gjestebruker",
-		"install_app": "Installer app",
-		"install_app_subtitle": "Legg til FoodSavr på hjemskjermen eller skrivebordet",
-		"language": "Språk",
-		"languages": {
-			"en": "Engelsk",
-			"nb": "Norsk"
-		},
-		"privacy_policy": "Personvernerklæring",
-		"terms_of_service": "Vilkår for bruk",
-		"theme_mode": "Temamodus",
-		"themes": {
-			"dark": "Mørk",
-			"light": "Lys",
-			"system": "System"
-		},
-		"title": "Innstillinger",
-		"behavior": {
-			"title": "Atferd",
-			"expiringSoonWindow": "Utløper snart-vindu",
-			"expiringSoonWindowHelp": "Varer som utløper innen så mange dager vises som at de utløper snart.",
-			"defaultInventory": "Standardlager",
-			"defaultInventoryHelp": "Nye varer legges til her når ingen lager er valgt.",
-			"firstInventory": "Første lager",
-			"noInventories": "Ingen lagre ennå",
-			"syncError": "Lagret bare på denne enheten; synkronisering mislyktes."
-		},
-		"modules": {
-			"title": "Funksjoner",
-			"barcodeScan": "Strekkodeskanning",
-			"receiptScan": "Kvitteringsskanning"
-		}
-	},
-	"transfer": {
-		"fromLocation": "Fra sted",
-		"selectProducts": "Velg produkter",
-		"title": "Overfør lager",
-		"toLocation": "Til sted",
-		"transfer_items": "Overfør {count} varer"
-	},
-	"receipt": {
-		"importNotice": "Vi bruker produktnavn og tilgjengelige strekkoder for å identifisere varer, samt antall og kjøpsdato når de er tilgjengelige. Butikk og kvitteringsreferanse lagres for å unngå dobbeltimport.",
-		"photo": {
-			"hint": "Ta bilde av hele kvitteringen, flatt og i godt lys. Bildet leses på enheten din.",
-			"take": "Ta bilde",
-			"retake": "Ta et nytt bilde",
-			"choose": "Velg et bilde",
-			"reading": "Leser kvitteringen. Første gang lastes også leseren ned.",
-			"check": "Sjekk varene før du legger dem til",
-			"totals": "Varer i listen: {items}. Sum på kvitteringen: {total}.",
-			"removeItem": "Utelat denne varen",
-			"noItems": "Fant ingen varer. Prøv et skarpere bilde av hele kvitteringen.",
-			"failed": "Kvitteringen kunne ikke leses. Sjekk nettforbindelsen og prøv igjen."
-		},
-		"scanTitle": "Skann kvittering",
-		"scanShort": "Skann kvittering",
-		"scanHint": "Hold kvitteringen stille inne i rammen",
-		"progress": "Gjenkjent: {percent}% · {items} varer",
-		"addItems": "Legg varer til lageret",
-		"ingestError": "Kunne ikke legge til kvitteringsvarer: {error}",
-		"addManually": "Legg til produkt manuelt",
-		"targetInventory": "Legg til i lager",
-		"added": "La til {count} varer",
-		"alreadyAdded": "Denne kvitteringen er allerede lagt til",
-		"listTitle": "Kvitteringer",
-		"unknownStore": "Ukjent butikk",
-		"items": "{count} varer",
-		"emptyTitle": "Ingen kvitteringer ennå",
-		"emptySubtitle": "Skannede kvitteringer vises her."
-	},
-	"pendingItems": {
-		"title": "Gå gjennom varer",
-		"intro": "Disse kvitteringslinjene lignet ikke nok på produktene dine til å legges til automatisk. De legges til slik de står på kvitteringen. Behold dem du kjøpte, og fjern resten.",
-		"count": {
-			"zero": "{count} varer å gå gjennom",
-			"one": "{count} vare å gå gjennom",
-			"other": "{count} varer å gå gjennom"
-		},
-		"suggestion": "Ligner på {name} blant produktene dine ({percent} % treff)",
-		"noSuggestion": "Ingen nære treff blant produktene dine",
-		"quantity": "Antall {count}",
-		"shelfLife": {
-			"zero": "holder {days} dager",
-			"one": "holder omtrent {days} dag",
-			"other": "holder omtrent {days} dager"
-		},
-		"selectAll": "Behold alle",
-		"deselectAll": "Fjern alle",
-		"add": {
-			"zero": "Legg til",
-			"one": "Legg til {count} vare",
-			"other": "Legg til {count} varer"
-		},
-		"discardAll": "Forkast disse varene",
-		"discarded": "Varene ble forkastet",
-		"partlyFailed": {
-			"zero": "Noen varer kunne ikke legges til. Prøv igjen.",
-			"one": "{count} vare kunne ikke legges til. Prøv igjen.",
-			"other": "{count} varer kunne ikke legges til. Prøv igjen."
-		},
-		"saveFailed": "Varene kunne ikke lagres. Sjekk tilkoblingen og prøv igjen.",
-		"added": {
-			"zero": "La til {count} varer.",
-			"one": "La til {count} vare.",
-			"other": "La til {count} varer."
-		},
-		"needCheck": {
-			"zero": "{count} varer må sjekkes.",
-			"one": "{count} vare må sjekkes.",
-			"other": "{count} varer må sjekkes."
-		},
-		"emptyTitle": "Ingenting å gå gjennom",
-		"emptySubtitle": "Kvitteringslinjer som må sjekkes, vises her."
-	},
-	"brand": {
-		"name": "LettMat",
-		"tagline": "Mindre matsvinn, enklere måltider.",
-		"loading": "Klargjør dashbordet…"
-	},
-	"pwa": {
-		"banner": {
-			"install": "Installer",
-			"subtitle": "Legg til på hjemskjermen eller skrivebordet for rask tilgang.",
-			"title": "Installer LettMat"
-		},
-		"guide": {
-			"ios_step1": "Trykk på Del-knappen i nettleserens verktøylinje.",
-			"ios_step2": "Velg «Legg til på Hjem-skjerm» og trykk på Legg til.",
-			"safari_step1": "Klikk på Del-knappen i Safari (eller Arkiv i menylinjen).",
-			"safari_step2": "Velg «Legg til i Dock» og bekreft.",
-			"firefox_android_step1": "Trykk på menyknappen (tre prikker) i Firefox.",
-			"firefox_android_step2": "Velg «Installer» eller «Legg til på startskjermen» og bekreft.",
-			"firefox_desktop_step1": "Åpne Firefox-menyen, eller klikk på installeringsikonet i adressefeltet.",
-			"firefox_desktop_step2": "Velg «Legg til app i oppgavelinjen» eller «Installer», og bekreft.",
-			"standard_step1": "Klikk på installeringsikonet i adressefeltet eller åpne nettlesermenyen.",
-			"standard_step2": "Velg «Installer LettMat» eller «Legg til på startskjermen».",
-			"subtitle": "Installer LettMat som en app for fullskjermsopplevelse og rask tilgang.",
-			"title": "Installer LettMat",
-			"android_step1": "Trykk på menyknappen (tre prikker) i nettleseren.",
-			"android_step2": "Velg «Installer app» eller «Legg til på startskjermen», og bekreft."
-		},
-		"installed_snackbar": "LettMat ble installert."
-	},
-	"validation": {
-		"productNameEmpty": "Skriv inn et produktnavn.",
-		"nonExpiringQuantityNegative": "Antallet kan ikke være negativt.",
-		"expiryQuantityNotPositive": "Hver utløpsdato trenger et antall på minst 1.",
-		"collectionNameEmpty": "Skriv inn et navn på samlingen."
-	},
-	"webAccess": {
-		"code": "Tilgangskode",
-		"invalid": "Koden er feil.",
-		"continue": "Fortsett"
-	},
-	"legal": {
-		"load_error": "Dokumentet kunne ikke lastes inn."
-	},
-	"kickstart": {
-		"inventory": {
-			"title": "Du har ingen beholdning ennå",
-			"message": "En beholdning holder oversikt over maten du har og når den går ut på dato. Gi den navn etter hvor du oppbevarer maten, for eksempel Kjøleskap, Spiskammer eller Fryser."
-		},
-		"shoppingList": {
-			"title": "Du har ingen handleliste ennå",
-			"message": "En handleliste samler det du trenger å kjøpe på ett sted. Opprett en og gi den ditt eget navn."
-		},
-		"account": {
-			"title": "La oss komme i gang",
-			"message": "Ingenting er satt opp på forhånd. Opprett din første beholdning eller handleliste, og gi den navnet du vil."
-		},
-		"browseProducts": "Bla gjennom vanlige varer"
-	},
-	"not_found": {
-		"title": "Fant ikke siden",
-		"message": "Lenken kan være feilskrevet eller utdatert.",
-		"home": "Gå til startsiden"
-	},
-	"landing": {
-		"subtitle": "Hold oversikt over maten du har, se hva som snart går ut på dato, og handle bare det du trenger.",
-		"get_started": "Kom i gang",
-		"sign_in": "Jeg har allerede en konto",
-		"pantry": {
-			"title": "Matoversikt",
-			"description": "Vit hva du har i kjøleskapet og skapene."
-		},
-		"expiry": {
-			"title": "Varsler om utløpsdato",
-			"description": "Bruk maten før den blir dårlig."
-		},
-		"shopping": {
-			"title": "Smarte handlelister",
-			"description": "Kjøp det som mangler, ikke mer."
-		}
-	},
-	"batchExpiry": {
-		"estimatedDate": "Anslått: {date}",
-		"estimatedCount": "{count} varer har anslått dato",
-		"includeLongLife": "Ta med varer med lang holdbarhet",
-		"noneToConfirm": "Ingen flere datoer å bekrefte",
-		"registerOwned": "Registrer det du allerede har",
-		"scanHint": "En strekkode og en dato er alt du trenger.",
-		"title": "Legg til utløpsdatoer",
-		"done": "Ferdig",
-		"scanProduct": "Skann produkt",
-		"search": "Søk i produktene dine eller skriv et nytt navn",
-		"createNew": "Nytt produkt «{name}»",
-		"noProducts": "Skann et produkt eller skriv navnet for å begynne.",
-		"newProduct": "Nytt produkt",
-		"change": "Velg et annet produkt",
-		"setDate": "Sett utløpsdato",
-		"estimate": "Ingen dato? Estimer den",
-		"estimatedFromHistory": "Estimert fra denne husholdningens historikk",
-		"estimatedFromTypical": "Estimert fra vanlig holdbarhet",
-		"quantity": "Antall",
-		"increase": "Øk antall",
-		"decrease": "Reduser antall",
-		"save": "Lagre og legg til neste",
-		"registered": "Registrert i denne økten",
-		"registeredItem": "{quantity} × til {date}",
-		"saveError": "Kunne ikke lagre utløpsdatoen.",
-		"lookupError": "Kunne ikke slå opp produktet."
-	},
-	"shopping": {
-		"done": "Ferdig å handle",
-		"moveImmediately": "Flytt til lageret så snart varen er krysset av",
-		"noInventory": "Opprett et lager først, og flytt deretter kjøpte varer dit.",
-		"moveError": "Kunne ikke flytte varen til lageret. Prøv igjen."
-	},
-	"quickActions": {
-		"open": "Åpne",
-		"manual": "Legg til manuelt",
-		"barcode": "Skann strekkode",
-		"expiry": "Registrer utløpsdatoer",
-		"receipt": "Skann kvittering",
-		"import": "Importer handleliste"
-	},
-	"activity": {
-		"title": "Aktivitet",
-		"emptyTitle": "Ingen aktivitet ennå",
-		"emptySubtitle": "Kvitteringer du legger til og mat du bruker eller kaster vises her.",
-		"import": "{source}: {count} varer",
-		"receipt": "Kvittering",
-		"actorYou": "Du",
-		"revert": "Angre",
-		"reverted": "Angret",
-		"revertImportTitle": "Angre denne importen?",
-		"revertImportBody": "De {count} varene den la til fjernes, også endringer gjort på dem etterpå.",
-		"revertError": "Kunne ikke angre. Det kan allerede være angret, eller produktet er borte.",
-		"loadMore": "Vis mer"
-	}
+  "a11y": {
+    "removeExpiry": "Fjern utløpsdato",
+    "decreaseQuantity": "Reduser antall",
+    "increaseQuantity": "Øk antall",
+    "editProduct": "Rediger produkt",
+    "deleteProduct": "Slett produkt",
+    "editCollection": "Rediger samling",
+    "deleteCollection": "Slett samling",
+    "decreaseDays": "Færre dager",
+    "increaseDays": "Flere dager",
+    "showPassword": "Vis passord",
+    "hidePassword": "Skjul passord",
+    "clearSearch": "Tøm søk"
+  },
+  "activity": {
+    "title": "Aktivitet",
+    "emptyTitle": "Ingen aktivitet ennå",
+    "emptySubtitle": "Kvitteringer du legger til og mat du bruker eller kaster vises her.",
+    "import": "{source}: {count} varer",
+    "receipt": "Kvittering",
+    "actorYou": "Du",
+    "revert": "Angre",
+    "reverted": "Angret",
+    "revertImportTitle": "Angre denne importen?",
+    "revertImportBody": "De {count} varene den la til fjernes, også endringer gjort på dem etterpå.",
+    "revertError": "Kunne ikke angre. Det kan allerede være angret, eller produktet er borte.",
+    "loadMore": "Vis mer"
+  },
+  "auth": {
+    "error": {
+      "facebook_unavailable": "Innlogging med Facebook er utilgjengelig. Du kan logge inn med e-post i stedet.",
+      "facebook_failed": "Innlogging med Facebook mislyktes. Prøv igjen eller logg inn med e-post.",
+      "email_already_in_use": "Kontoen finnes allerede for denne e-posten.",
+      "invalid_email": "E-postadressen er ikke gyldig.",
+      "operation_not_allowed": "Operasjonen er ikke tillatt.",
+      "requires_recent_login": "Denne handlingen krever nylig innlogging. Logg inn på nytt og prøv igjen.",
+      "unknown": "En udefinert feil oppstod.",
+      "user_disabled": "Brukerkontoen er deaktivert.",
+      "user_not_found": "Ingen bruker funnet for denne e-posten.",
+      "weak_password": "Passordet er for svakt.",
+      "wrong_password": "Feil passord oppgitt for denne brukeren.",
+      "google_unavailable": "Innlogging med Google er utilgjengelig. Du kan logge inn med e-post i stedet.",
+      "google_failed": "Innlogging med Google mislyktes. Prøv igjen eller logg inn med e-post.",
+      "guest_unavailable": "Gjestetilgang er ikke tilgjengelig her ennå. Opprett en konto eller logg inn i stedet.",
+      "guest_failed": "Kunne ikke fortsette som gjest. Prøv igjen eller logg inn med e-post.",
+      "popup_blocked": "Nettleseren blokkerte innloggingsvinduet. Tillat popup-vinduer for dette nettstedet og prøv igjen.",
+      "web_storage_unsupported": "Nettleseren blokkerer lagring for nettstedet. Tillat informasjonskapsler og nettstedsdata, og prøv igjen.",
+      "network": "Kunne ikke nå innloggingstjenesten. Sjekk tilkoblingen og prøv igjen.",
+      "account_exists": "En konto med denne e-posten bruker allerede en annen innloggingsmetode. Logg inn med den i stedet.",
+      "app_check": "Vi kunne ikke bekrefte denne appen eller nettleseren, så innloggingen ble blokkert. Last inn på nytt og prøv igjen, eller prøv en annen nettleser."
+    },
+    "form": {
+      "email": {
+        "hint": "navn@eksempel.no",
+        "label": "E-postadresse",
+        "required": "Vennligst skriv inn e-postadressen din"
+      },
+      "forgot_password": "Glemt passord?",
+      "password": {
+        "hint": "Skriv inn passordet ditt",
+        "label": "Passord",
+        "required": "Vennligst skriv inn passordet ditt"
+      },
+      "remember_me": "Husk meg"
+    },
+    "header": {
+      "create_account": "Opprett konto",
+      "sign_in_subtitle": "Logg inn på LettMat for å administrere lageret ditt.",
+      "sign_up_subtitle": "Bli med i LettMat, og begynn å spare mat og penger.",
+      "welcome_back": "Velkommen tilbake"
+    },
+    "reset": {
+      "email_prompt": "Vennligst skriv inn e-postadressen din for å tilbakestille passordet.",
+      "email_sent": "E-post for tilbakestilling av passord sendt. Sjekk innboksen din."
+    },
+    "social": {
+      "continue_google": "Fortsett med Google",
+      "continue_facebook": "Fortsett med Facebook",
+      "continue_guest": "Fortsett som gjest"
+    },
+    "submit": {
+      "register": "Registrer"
+    },
+    "toggle": {
+      "already_have_account": "Har du allerede en konto?",
+      "login": "Logg inn",
+      "no_account": "Har du ikke en konto?",
+      "sign_up": "Registrer deg"
+    },
+    "brand": "LettMat",
+    "legal": {
+      "sign_in_prefix": "Ved å logge inn godtar du ",
+      "sign_up_prefix": "Ved å opprette en konto godtar du ",
+      "terms": "vilkårene for bruk",
+      "privacy": "personvernerklæringen"
+    },
+    "back_to_start": "Tilbake til start"
+  },
+  "batchExpiry": {
+    "estimatedDate": "Anslått: {date}",
+    "estimatedCount": "{count} varer har anslått dato",
+    "includeLongLife": "Ta med varer med lang holdbarhet",
+    "noneToConfirm": "Ingen flere datoer å bekrefte",
+    "registerOwned": "Registrer det du allerede har",
+    "scanHint": "En strekkode og en dato er alt du trenger.",
+    "title": "Legg til utløpsdatoer",
+    "done": "Ferdig",
+    "scanProduct": "Skann produkt",
+    "search": "Søk i produktene dine eller skriv et nytt navn",
+    "createNew": "Nytt produkt «{name}»",
+    "noProducts": "Skann et produkt eller skriv navnet for å begynne.",
+    "newProduct": "Nytt produkt",
+    "change": "Velg et annet produkt",
+    "setDate": "Sett utløpsdato",
+    "estimate": "Ingen dato? Estimer den",
+    "estimatedFromHistory": "Estimert fra denne husholdningens historikk",
+    "estimatedFromTypical": "Estimert fra vanlig holdbarhet",
+    "quantity": "Antall",
+    "increase": "Øk antall",
+    "decrease": "Reduser antall",
+    "save": "Lagre og legg til neste",
+    "registered": "Registrert i denne økten",
+    "registeredItem": "{quantity} × til {date}",
+    "saveError": "Kunne ikke lagre utløpsdatoen.",
+    "lookupError": "Kunne ikke slå opp produktet."
+  },
+  "brand": {
+    "name": "LettMat",
+    "tagline": "Mindre matsvinn, enklere måltider.",
+    "loading": "Klargjør dashbordet…"
+  },
+  "camera": {
+    "allow": "Tillat kamera",
+    "enable": "Slå på kamera",
+    "prompt": {
+      "title": "Kameratilgang",
+      "message": "Tillat kameraet for å skanne med det. Nettleseren eller enheten ber deg bekrefte."
+    },
+    "disabled": {
+      "title": "Kameratilgang er av",
+      "message": "Du har slått av kameraet i Innstillinger. Slå det på for å skanne."
+    },
+    "denied": {
+      "title": "Kameratilgang avslått",
+      "message": "Nettleseren eller enheten blokkerte kameraet. Tillat det i innstillingene for nettstedet eller systemet, og prøv igjen."
+    },
+    "noCamera": {
+      "title": "Fant ikke noe kamera",
+      "message": "Denne enheten har ikke noe kamera vi kan bruke. Koble til et og prøv igjen."
+    },
+    "insecureContext": {
+      "title": "Sikker tilkobling kreves",
+      "message": "Nettlesere tillater bare kameraet over HTTPS. Åpne appen med en https://-adresse."
+    },
+    "inUse": {
+      "title": "Kameraet kunne ikke starte",
+      "message": "En annen app eller nettleserfane kan bruke det. Lukk den, og prøv igjen."
+    },
+    "unsupported": {
+      "title": "Kameraskanning er ikke tilgjengelig",
+      "message": "Direkteskanning støttes ikke ennå i denne nettleseren eller på denne enheten. Appene for Android og iOS kan skanne."
+    },
+    "guide": {
+      "title": "Slik tillater du kameraet",
+      "native": {
+        "step1": "Åpne innstillingene på enheten og finn denne appen.",
+        "step2": "Åpne tillatelser og sett Kamera til Tillat."
+      },
+      "firefoxAndroid": {
+        "step1": "Åpne menyen i Firefox, velg Innstillinger > Nettstedtillatelser > Kamera, og tillat dette nettstedet.",
+        "step2": "Åpne Android-innstillinger > Apper > Firefox > Tillatelser > Kamera og velg Tillat."
+      },
+      "androidChrome": {
+        "step1": "Trykk på lås- eller justeringsikonet ved adressen, åpne tillatelser eller nettstedinnstillinger, og sett Kamera til Tillat.",
+        "step2": "Åpne Android-innstillinger > Apper > Chrome (eller nettleseren din) > Tillatelser > Kamera og velg Tillat."
+      },
+      "ios": {
+        "step1": "Åpne Innstillinger > Safari (eller nettleseren din) > Kamera og velg Tillat eller Spør.",
+        "step2": "I Safari kan du også trykke aA i adressefeltet > Nettstedinnstillinger > Kamera > Tillat."
+      },
+      "macosSafari": {
+        "step1": "Åpne Safari > Innstillinger > Nettsteder > Kamera og sett dette nettstedet til Tillat."
+      },
+      "firefoxDesktop": {
+        "step1": "Klikk på kameraikonet i adressefeltet, fjern blokkeringen for dette nettstedet, og last siden på nytt."
+      },
+      "desktop": {
+        "step1": "Klikk på låsikonet i adressefeltet, sett Kamera til Tillat for dette nettstedet, og last siden på nytt."
+      }
+    }
+  },
+  "changelog": {
+    "title": "Nyheter"
+  },
+  "collection": {
+    "removeItem": "Fjern fra listen",
+    "itemRemoved": "{name} ble fjernet fra listen",
+    "textItem": {
+      "hint": "Legg til vare, f.eks. 2x melk",
+      "add": "Legg til vare",
+      "edit": "Rediger vare"
+    },
+    "saveError": "Kunne ikke lagre samlingen. Prøv igjen.",
+    "deleteTitle": "Vil du slette {name}?",
+    "deleteUnsharedProductsExplanation": "Sletting med produkter fjerner bare produkter som ikke finnes i andre samlinger.",
+    "deleteOnly": "Slett bare samlingen",
+    "moveDestination": "Flytt til varelager",
+    "moveAndDelete": "Flytt produktene og slett samlingen",
+    "deleteWithProducts": "Slett samlingen og produktene",
+    "deleteError": "Kunne ikke slette samlingen. Oppdater og prøv igjen.",
+    "add_inventory": "Legg til lager",
+    "add_shopping_list": "Legg til handleliste",
+    "create_inventory": "Opprett beholdning",
+    "create_shopping_list": "Opprett handleliste",
+    "errorLoadingProducts": "Feil ved lasting av produkter",
+    "items_count": "{count} varer",
+    "loadError": "Feil ved lasting av lister",
+    "noProducts": "Ingen produkter",
+    "type_inventory": "Beholdning",
+    "type_shopping": "Handleliste",
+    "quickImport": {
+      "action": "Hurtigimport",
+      "title": "Hurtigimporter varer",
+      "subtitle": "Lim inn eller skriv varer atskilt med linjeskift eller komma. Mengder som 2x Melk gjenkjennes automatisk.",
+      "placeholder": "Melk\n2x Brød, Egg\n- Epler",
+      "targetList": "Handleliste",
+      "noShoppingLists": "Opprett en handleliste først for å importere varer.",
+      "previewCount": {
+        "zero": "Ingen varer gjenkjent ennå",
+        "one": "{count} vare klar til import",
+        "other": "{count} varer klare til import"
+      },
+      "removeItem": "Fjern vare",
+      "importButton": {
+        "zero": "Importer varer",
+        "one": "Importer {count} vare",
+        "other": "Importer {count} varer"
+      },
+      "imported": {
+        "zero": "Ingen varer importert",
+        "one": "Importerte {count} vare",
+        "other": "Importerte {count} varer"
+      },
+      "importError": "Kunne ikke importere varer. Prøv igjen."
+    },
+    "move": "Flytt",
+    "duplicate": "Dupliser",
+    "purchaseHistory": "Kjøpshistorikk",
+    "reAdd": "Legg til igjen",
+    "scanReceipt": "Skann kvittering",
+    "moveError": "Kunne ikke flytte produktet. Prøv igjen.",
+    "purchaseHistoryError": "Kunne ikke lagre kjøpshistorikken.",
+    "purchaseSourceManual": "Lagt til manuelt",
+    "purchaseSourceReceipt": "Kvittering",
+    "duplicateError": "Kunne ikke duplisere produktet. Prøv igjen.",
+    "recreateTitle": "Produktet finnes ikke lenger",
+    "recreateMessage": "Vil du opprette {name} på nytt med antall {quantity}?",
+    "defaultInventoryName": "Lager",
+    "defaultShoppingListName": "Handleliste"
+  },
+  "common": {
+    "undo": "Angre",
+    "add": "Legg til",
+    "and": " og ",
+    "attemptOf": "Forsøk {current} av {total}",
+    "cancel": "Avbryt",
+    "checkConnection": "Vennligst sjekk tilkoblingen din og prøv igjen senere.",
+    "close": "Lukk",
+    "create": "Opprett",
+    "delete": "Slett",
+    "error_loading_data": "Feil ved lasting av data",
+    "from": "Fra",
+    "maximumRetriesReached": "Maksimalt antall forsøk nådd",
+    "pendingChanges": {
+      "zero": "{count} endringer venter på synkronisering",
+      "one": "{count} endring venter på synkronisering",
+      "other": "{count} endringer venter på synkronisering"
+    },
+    "privacy_notice": "Personvernerklæring",
+    "save": "Lagre",
+    "selectItem": "Velg et element for å se detaljene",
+    "somethingWentWrong": "Noe gikk galt",
+    "terms_of_service": "Vilkår for bruk",
+    "to": "Til",
+    "tryAgain": "Prøv igjen",
+    "unknown": "Ukjent"
+  },
+  "consumption": {
+    "used": "Brukt",
+    "thrownAway": "Kastet",
+    "howMany": "Hvor mange?",
+    "usedMessage": "Brukte {quantity} × {name}",
+    "thrownAwayMessage": "Kastet {quantity} × {name}",
+    "undo": "Angre",
+    "outOfStock": "Tomt på lager",
+    "error": "Kunne ikke oppdatere beholdningen"
+  },
+  "dashboard": {
+    "actions": "Hurtighandlinger",
+    "createInventory": "Nytt lager",
+    "createProduct": "Legg til produkt",
+    "createShoppingList": "Ny Handleliste",
+    "expired": "Utgått",
+    "expiredCount": {
+      "zero": "{count} utgåtte produkter",
+      "one": "{count} utgått produkt",
+      "other": "{count} utgåtte produkter"
+    },
+    "expiredDaysAgo": {
+      "zero": "Utgått for {days} dager siden",
+      "one": "Utgått for {days} dag siden",
+      "other": "Utgått for {days} dager siden"
+    },
+    "expiringSoon": "Utløper snart",
+    "export": "Eksporter",
+    "globalProducts": "Produktregister",
+    "import": "Importer",
+    "integrations": "Integrasjoner",
+    "myInventory": "Mitt lager",
+    "noCamera": "Ingen kamera tilgjengelig",
+    "noCameraHint": "Kvitteringsskanning krever et tilkoblet kamera som er tillatt i innstillingene.",
+    "shoppingList": "Handleliste",
+    "title": "Dashbord",
+    "transfer": "Overføring",
+    "insights": "Innsikt",
+    "insightProducts": "Produkter i oversikten",
+    "insightShoppingItems": "På handlelister",
+    "insightReceipts": "Registrerte kvitteringer",
+    "insightReceiptsRecent": {
+      "zero": "{count} varer siste {days} dager",
+      "one": "{count} vare siste {days} dager",
+      "other": "{count} varer siste {days} dager"
+    }
+  },
+  "kickstart": {
+    "inventory": {
+      "title": "Du har ingen beholdning ennå",
+      "message": "En beholdning holder oversikt over maten du har og når den går ut på dato. Gi den navn etter hvor du oppbevarer maten, for eksempel Kjøleskap, Spiskammer eller Fryser."
+    },
+    "shoppingList": {
+      "title": "Du har ingen handleliste ennå",
+      "message": "En handleliste samler det du trenger å kjøpe på ett sted. Opprett en og gi den ditt eget navn."
+    },
+    "account": {
+      "title": "La oss komme i gang",
+      "message": "Ingenting er satt opp på forhånd. Opprett din første beholdning eller handleliste, og gi den navnet du vil."
+    },
+    "browseProducts": "Bla gjennom vanlige varer"
+  },
+  "landing": {
+    "subtitle": "Hold oversikt over maten du har, se hva som snart går ut på dato, og handle bare det du trenger.",
+    "get_started": "Kom i gang",
+    "sign_in": "Jeg har allerede en konto",
+    "pantry": {
+      "title": "Matoversikt",
+      "description": "Vit hva du har i kjøleskapet og skapene."
+    },
+    "expiry": {
+      "title": "Varsler om utløpsdato",
+      "description": "Bruk maten før den blir dårlig."
+    },
+    "shopping": {
+      "title": "Smarte handlelister",
+      "description": "Kjøp det som mangler, ikke mer."
+    }
+  },
+  "legal": {
+    "load_error": "Dokumentet kunne ikke lastes inn."
+  },
+  "listQuery": {
+    "search": "Søk etter produkter",
+    "category": "Kategori",
+    "anyCategory": "Alle kategorier",
+    "collection": "Samling",
+    "anyCollection": "Alle samlinger",
+    "sort": "Sorter produkter",
+    "original": "Standardrekkefølge",
+    "expiry": "Tidligste utløp",
+    "name": "Navn",
+    "noMatches": "Ingen produkter samsvarer"
+  },
+  "not_found": {
+    "title": "Fant ikke siden",
+    "message": "Lenken kan være feilskrevet eller utdatert.",
+    "home": "Gå til startsiden"
+  },
+  "pendingItems": {
+    "title": "Gå gjennom varer",
+    "intro": "Disse kvitteringslinjene lignet ikke nok på produktene dine til å legges til automatisk. De legges til slik de står på kvitteringen. Behold dem du kjøpte, og fjern resten.",
+    "count": {
+      "zero": "{count} varer å gå gjennom",
+      "one": "{count} vare å gå gjennom",
+      "other": "{count} varer å gå gjennom"
+    },
+    "suggestion": "Ligner på {name} blant produktene dine ({percent} % treff)",
+    "noSuggestion": "Ingen nære treff blant produktene dine",
+    "quantity": "Antall {count}",
+    "shelfLife": {
+      "zero": "holder {days} dager",
+      "one": "holder omtrent {days} dag",
+      "other": "holder omtrent {days} dager"
+    },
+    "selectAll": "Behold alle",
+    "deselectAll": "Fjern alle",
+    "add": {
+      "zero": "Legg til",
+      "one": "Legg til {count} vare",
+      "other": "Legg til {count} varer"
+    },
+    "discardAll": "Forkast disse varene",
+    "discarded": "Varene ble forkastet",
+    "partlyFailed": {
+      "zero": "Noen varer kunne ikke legges til. Prøv igjen.",
+      "one": "{count} vare kunne ikke legges til. Prøv igjen.",
+      "other": "{count} varer kunne ikke legges til. Prøv igjen."
+    },
+    "saveFailed": "Varene kunne ikke lagres. Sjekk tilkoblingen og prøv igjen.",
+    "added": {
+      "zero": "La til {count} varer.",
+      "one": "La til {count} vare.",
+      "other": "La til {count} varer."
+    },
+    "needCheck": {
+      "zero": "{count} varer må sjekkes.",
+      "one": "{count} vare må sjekkes.",
+      "other": "{count} varer må sjekkes."
+    },
+    "emptyTitle": "Ingenting å gå gjennom",
+    "emptySubtitle": "Kvitteringslinjer som må sjekkes, vises her."
+  },
+  "product": {
+    "categories": {
+      "fruits": "Frukt",
+      "vegetables": "Grønnsaker",
+      "dairy": "Meieri",
+      "bakery": "Bakevarer",
+      "pantry": "Spiskammer"
+    },
+    "add": "Legg til produkt",
+    "addWithoutBarcode": "Legg til uten strekkode",
+    "addFirst": "Legg til ditt første produkt for å komme i gang",
+    "add_expiry": "Legg til utløpsdato",
+    "all_products": "Mine produkter",
+    "availableIn": "Tilgjengelig i {inventories}",
+    "available_stock": "TILGJENGELIG LAGER",
+    "addToInventoryError": "Varen ble lagret, men kunne ikke legges til i lageret: {error}",
+    "barcodeAddError": "Kunne ikke legge til produktet med strekkode. Prøv igjen.",
+    "barcodeAssumedExpiry": ". Antar utløp om {days} dager. Trykk for å endre.",
+    "barcodeCreated": "Opprettet nytt produkt \"{name}\"",
+    "barcodeMatched": "Oppdaterte eksisterende produkt \"{name}\"",
+    "barcodeNotFound": "Produktet ble ikke funnet. Vær den første til å legge det til!",
+    "barcodeOffline": "Du er frakoblet: strekkoden er lagret og slås opp senere",
+    "category": "Kategori",
+    "compact": "Kompakt",
+    "daysRemaining": "{days} dager igjen",
+    "days_until_soonest_expiry": "Dager til nærmeste utløp",
+    "delete": "Slett produkt",
+    "deleteConfirmMessage": "Er du sikker på at du vil slette \"{name}\"?",
+    "deleteError": "Kunne ikke slette produktet. Prøv igjen.",
+    "deleted": "{name} slettet",
+    "description": "Beskrivelse",
+    "details": "Produktdetaljer",
+    "edit": "Rediger produkt",
+    "enterBarcodeManually": "Skriv inn strekkode manuelt",
+    "expiryFirst": "Start med utløpsdatoen",
+    "expiryDateHelp": "Velg utløpsdato",
+    "notProductBarcode": "Koden er ikke en produktstrekkode. Fortsett å skanne.",
+    "lookup": {
+      "field": "Strekkode eller produktnavn",
+      "search": "Søk",
+      "validStandard": "Gyldig produktstrekkode",
+      "invalidCheckDigit": "Kontrollsifferet stemmer ikke. Sjekk nummeret; du kan fortsatt bruke det.",
+      "validCustom": "Butikkens eller egen strekkode",
+      "invalidFormat": "En strekkode har 4 til 32 sifre.",
+      "offline": "Fikk ikke kontakt med Open Food Facts. Sjekk tilkoblingen og prøv igjen.",
+      "owned": "Du har allerede et produkt med denne strekkoden.",
+      "noBarcodeMatch": "Fant ikke noe produkt for {barcode}. Prøv en annen strekkode, eller legg det til selv.",
+      "noResults": "Ingen produkter passer. Prøv andre ord.",
+      "results": "Treff fra Open Food Facts",
+      "addWithBarcode": "Legg til produkt med denne strekkoden",
+      "keepBarcode": "Bruk denne strekkoden",
+      "attachedBarcode": "Strekkode: {barcode}",
+      "removeBarcode": "Fjern strekkoden"
+    },
+    "errorLoading": "Feil ved lasting av produkter",
+    "expiration_breakdown": "Utløpsoversikt",
+    "expirations": "Utløpsdatoer",
+    "expiredDaysAgo": "Utløpt for {days} dager siden",
+    "expiries": "Utløpsdatoer",
+    "global_product": "Globalt produkt",
+    "inventory": "Lager",
+    "inventoryLoadError": "Feil ved lasting av inventarinfo: {error}",
+    "locations": "Plasseringer",
+    "na": "N/A",
+    "name": "Produktnavn",
+    "name_required": "Vennligst oppgi produktnavn",
+    "noProductsFound": "Ingen produkter funnet",
+    "non_expiring_quantity": "Mengde uten utløpsdato",
+    "normal": "Normal",
+    "personal_product": "Personlig produkt",
+    "quantity_units": "{} enheter",
+    "saveError": "Kunne ikke lagre produktet. Prøv igjen.",
+    "scanBarcode": "Skann strekkode",
+    "scanSeveral": "Skann flere",
+    "scan_expiry": "Skann utløpsdato",
+    "scanExpiryHint": "Hold den trykte utløpsdatoen stille inne i rammen",
+    "enterExpiryManually": "Skriv inn utløpsdato manuelt",
+    "scanBarcodeHint": "Juster strekkoden innenfor rammen",
+    "scanSingleBarcodeHint": "Flere strekkoder oppdaget. Fokuser på én strekkode.",
+    "toggleScannerFlash": "Slå lommelykten av eller på",
+    "expiryScanUnavailable": "Utløpsdatoen kunne ikke leses. Prøv igjen eller skriv den inn manuelt.",
+    "search_hint": "Søk i matskapet ditt...",
+    "select": "Velg produkter",
+    "soonest_expiration": "Nærmeste utløpsdato",
+    "status": "Status",
+    "status_compact_exp": "Utgått",
+    "status_days": "{days} dager",
+    "status_days_left": "{days}d igjen",
+    "status_days_remaining": "{days}d igjen",
+    "status_expired": "Utgått",
+    "status_expired_days_ago": "Utgått for {days} dager siden",
+    "status_expires_soon": "Utløper snart",
+    "status_expires_today": "Utløper i dag",
+    "status_fresh": "Frisk",
+    "status_today": "I dag",
+    "total_quantity": "Totalt antall",
+    "type": "Type",
+    "useBarcode": "Bruk strekkode",
+    "units": "enheter",
+    "essentials": {
+      "title": "Basisvarer",
+      "browse": "Bla gjennom basisvarer",
+      "manualEntry": "Tilbake til skjema",
+      "searchHint": "Søk i basisvarer...",
+      "empty": "Ingen matchende basisvarer",
+      "yourProducts": "Dine produkter",
+      "allSources": "Alle",
+      "quickAdd": "Hurtiglegg til",
+      "addSelected": {
+        "zero": "Legg til",
+        "one": "Legg til {count} vare",
+        "other": "Legg til {count} varer"
+      }
+    },
+    "addExpiry": "Legg til utløpsdato",
+    "expiryAdded": "Utløpsdato lagt til."
+  },
+  "profile": {
+    "account_settings": "Kontoinnstillinger",
+    "change_email": "Endre e-post",
+    "change_email_federated": "Endring av e-post støttes kun for kontoer med passord. Logg inn med e-post og passord for å endre e-posten din.",
+    "change_email_sent": "Verifikasjons-e-post sendt. Sjekk innboksen din for å bekrefte endringen.",
+    "new_email_prompt": "Vennligst skriv inn den nye e-postadressen.",
+    "create_account": "Opprett konto",
+    "danger_zone": "Faresone",
+    "deleteAccountConfirmation": "Ja, slett konto",
+    "delete_account": "Slett konto",
+    "delete_account_description": "Slett kontoen din, varelagrene, samlingene og innstillingene dine. Handlingen kan ikke angres.",
+    "account_deleted": "Kontoen din er slettet.",
+    "back_to_foodsavr": "Tilbake til FoodSavr",
+    "sign_in_to_delete": "Logg inn på kontoen du vil slette.",
+    "sign_in_to_delete_button": "Logg inn",
+    "verify_and_delete": "Bekreft og slett",
+    "error_delete_account": "Klarte ikke å slette konto. Vennligst prøv igjen.",
+    "error_sign_out": "Klarte ikke å logge ut. Vennligst prøv igjen.",
+    "forgot_password": "Glemt passord",
+    "new_email": "Ny e-postadresse",
+    "log_out": "Logg ut",
+    "title": "Profil"
+  },
+  "pwa": {
+    "banner": {
+      "install": "Installer",
+      "subtitle": "Legg til på hjemskjermen eller skrivebordet for rask tilgang.",
+      "title": "Installer LettMat"
+    },
+    "guide": {
+      "ios_step1": "Trykk på Del-knappen i nettleserens verktøylinje.",
+      "ios_step2": "Velg «Legg til på Hjem-skjerm» og trykk på Legg til.",
+      "safari_step1": "Klikk på Del-knappen i Safari (eller Arkiv i menylinjen).",
+      "safari_step2": "Velg «Legg til i Dock» og bekreft.",
+      "firefox_android_step1": "Trykk på menyknappen (tre prikker) i Firefox.",
+      "firefox_android_step2": "Velg «Installer» eller «Legg til på startskjermen» og bekreft.",
+      "firefox_desktop_step1": "Åpne Firefox-menyen, eller klikk på installeringsikonet i adressefeltet.",
+      "firefox_desktop_step2": "Velg «Legg til app i oppgavelinjen» eller «Installer», og bekreft.",
+      "standard_step1": "Klikk på installeringsikonet i adressefeltet eller åpne nettlesermenyen.",
+      "standard_step2": "Velg «Installer LettMat» eller «Legg til på startskjermen».",
+      "subtitle": "Installer LettMat som en app for fullskjermsopplevelse og rask tilgang.",
+      "title": "Installer LettMat",
+      "android_step1": "Trykk på menyknappen (tre prikker) i nettleseren.",
+      "android_step2": "Velg «Installer app» eller «Legg til på startskjermen», og bekreft."
+    },
+    "installed_snackbar": "LettMat ble installert."
+  },
+  "quickActions": {
+    "open": "Åpne",
+    "manual": "Legg til manuelt",
+    "barcode": "Skann strekkode",
+    "expiry": "Registrer utløpsdatoer",
+    "receipt": "Skann kvittering",
+    "import": "Importer handleliste"
+  },
+  "receipt": {
+    "importNotice": "Vi bruker produktnavn og tilgjengelige strekkoder for å identifisere varer, samt antall og kjøpsdato når de er tilgjengelige. Butikk og kvitteringsreferanse lagres for å unngå dobbeltimport.",
+    "photo": {
+      "hint": "Ta bilde av hele kvitteringen, flatt og i godt lys. Bildet leses på enheten din.",
+      "take": "Ta bilde",
+      "retake": "Ta et nytt bilde",
+      "choose": "Velg et bilde",
+      "reading": "Leser kvitteringen. Første gang lastes også leseren ned.",
+      "check": "Sjekk varene før du legger dem til",
+      "totals": "Varer i listen: {items}. Sum på kvitteringen: {total}.",
+      "removeItem": "Utelat denne varen",
+      "noItems": "Fant ingen varer. Prøv et skarpere bilde av hele kvitteringen.",
+      "failed": "Kvitteringen kunne ikke leses. Sjekk nettforbindelsen og prøv igjen."
+    },
+    "scanTitle": "Skann kvittering",
+    "scanShort": "Skann kvittering",
+    "scanHint": "Hold kvitteringen stille inne i rammen",
+    "progress": "Gjenkjent: {percent}% · {items} varer",
+    "addItems": "Legg varer til lageret",
+    "ingestError": "Kunne ikke legge til kvitteringsvarer: {error}",
+    "addManually": "Legg til produkt manuelt",
+    "targetInventory": "Legg til i lager",
+    "added": "La til {count} varer",
+    "alreadyAdded": "Denne kvitteringen er allerede lagt til",
+    "listTitle": "Kvitteringer",
+    "unknownStore": "Ukjent butikk",
+    "items": "{count} varer",
+    "emptyTitle": "Ingen kvitteringer ennå",
+    "emptySubtitle": "Skannede kvitteringer vises her."
+  },
+  "selection": {
+    "action": "Velg",
+    "count": "{count} valgt",
+    "all": "Velg alle",
+    "byStatus": "Velg etter status",
+    "move": "Flytt til…",
+    "moved": "Flyttet {count} til {name}",
+    "deleted": "Slettet {count}",
+    "noDestination": "Det finnes ingen annen beholdning å flytte til.",
+    "error": "Kunne ikke fullføre endringen. Prøv igjen."
+  },
+  "settings": {
+    "about": "Om",
+    "guestLogout": {
+      "title": "Logge ut av gjestekontoen?",
+      "message": "Når du logger ut, slettes denne gjestekontoen og alt som er lagret i den."
+    },
+    "logout": "Logg ut",
+    "password": {
+      "title": "Passord",
+      "resetHint": "Få en e-post med lenke for å velge et nytt.",
+      "missingHint": "Ikke satt opp for innlogging med e-post ennå.",
+      "add": "Legg til passord",
+      "addDescription": "Da kan du også logge inn med e-posten din og dette passordet.",
+      "newPassword": "Nytt passord",
+      "confirm": "Bekreft passord",
+      "tooShort": "Bruk minst {count} tegn.",
+      "mismatch": "Passordene er ikke like.",
+      "added": "Passordet er lagt til. Du kan nå logge inn med e-post.",
+      "sendLink": "Send tilbakestillingslenke"
+    },
+    "connections": {
+      "title": "Tilkoblinger",
+      "connected": "Tilkoblet",
+      "connect": "Koble til",
+      "connectProvider": "Koble til {provider}",
+      "notLinked": "Ikke knyttet til denne kontoen",
+      "signInEnabled": "Brukes til innlogging",
+      "guestTitle": "Gjesteøkt",
+      "guestHint": "Du trenger en konto for å knytte til Google eller Facebook.",
+      "linkSuccess": "{provider} er nå knyttet til kontoen din.",
+      "alreadyInUse": "Denne {provider}-kontoen tilhører allerede en annen bruker."
+    },
+    "permissions": "Tillatelser",
+    "camera": {
+      "title": "Kameratilgang",
+      "enabledHint": "På. Nettleseren eller enheten spør også om tillatelse. Har du blokkert den, må du tillate kameraet i innstillingene for nettstedet eller systemet.",
+      "disabledHint": "Av. Slå på for å skanne strekkoder, kvitteringer og utløpsdatoer med kameraet.",
+      "saveError": "Kunne ikke lagre kamerainnstillingen."
+    },
+    "export": {
+      "title": "Dataeksport",
+      "description": "Last ned alt, eller velg lagre, handlelister og produkter.",
+      "exportAll": "Eksporter alt ({format})",
+      "exportOne": "Eller trykk på én for å eksportere bare den:",
+      "format": "Filformat",
+      "everything": "Alt",
+      "products": "Produkter",
+      "productsHint": "Produktene du har på lager og har lagret",
+      "selected": "{selected} av {total} valgt",
+      "download": "Last ned",
+      "success": "Lastet ned {file}",
+      "unsupported": "Nedlasting av filer er bare tilgjengelig i nettappen.",
+      "error": "Eksporten mislyktes. Prøv igjen.",
+      "loadError": "Kunne ikke laste listene dine."
+    },
+    "integrations": {
+      "connectionFailed": "Kunne ikke koble til dagligvareleverandøren.",
+      "actions": {
+        "connect": "Koble til",
+        "connecting": "Kobler til",
+        "disconnect": "Koble fra",
+        "reconnect": "Koble til på nytt"
+      },
+      "title": "Dagligvareintegrasjoner",
+      "status": {
+        "connected": "Tilkoblet",
+        "notConnected": "Ikke tilkoblet",
+        "reconnectRequired": "Innloggingen er utløpt",
+        "unavailable": "Midlertidig utilgjengelig"
+      },
+      "reconnectHint": "Innloggingen hos {provider} er utløpt eller trukket tilbake. Koble til på nytt for at den skal fortsette å virke.",
+      "unavailableHint": "Fikk ikke kontakt med {provider}. Tilkoblingen beholdes; prøv igjen senere.",
+      "noConnections": "Ingen dagligvareintegrasjoner er tilgjengelige på denne enheten.",
+      "disconnectDialog": {
+        "title": "Koble fra {provider}?",
+        "description": "FoodSavr slutter å bruke {provider}-kontoen din. Du kan koble til igjen når som helst. Listene og produktene dine forblir som de er."
+      }
+    },
+    "app_installed": "Appen er installert",
+    "app_version": "App-versjon",
+    "appearance": "Utseende",
+    "guest_user": "Gjestebruker",
+    "install_app": "Installer app",
+    "install_app_subtitle": "Legg til FoodSavr på hjemskjermen eller skrivebordet",
+    "language": "Språk",
+    "languages": {
+      "en": "Engelsk",
+      "nb": "Norsk"
+    },
+    "privacy_policy": "Personvernerklæring",
+    "terms_of_service": "Vilkår for bruk",
+    "theme_mode": "Temamodus",
+    "themes": {
+      "dark": "Mørk",
+      "light": "Lys",
+      "system": "System"
+    },
+    "title": "Innstillinger",
+    "behavior": {
+      "title": "Atferd",
+      "expiringSoonWindow": "Utløper snart-vindu",
+      "expiringSoonWindowHelp": "Varer som utløper innen så mange dager vises som at de utløper snart.",
+      "defaultInventory": "Standardlager",
+      "defaultInventoryHelp": "Nye varer legges til her når ingen lager er valgt.",
+      "firstInventory": "Første lager",
+      "noInventories": "Ingen lagre ennå",
+      "syncError": "Lagret bare på denne enheten; synkronisering mislyktes."
+    },
+    "modules": {
+      "title": "Funksjoner",
+      "barcodeScan": "Strekkodeskanning",
+      "receiptScan": "Kvitteringsskanning"
+    }
+  },
+  "shopping": {
+    "done": "Ferdig å handle",
+    "moveImmediately": "Flytt til lageret så snart varen er krysset av",
+    "noInventory": "Opprett et lager først, og flytt deretter kjøpte varer dit.",
+    "moveError": "Kunne ikke flytte varen til lageret. Prøv igjen."
+  },
+  "transfer": {
+    "fromLocation": "Fra sted",
+    "selectProducts": "Velg produkter",
+    "title": "Overfør lager",
+    "toLocation": "Til sted",
+    "transfer_items": "Overfør {count} varer"
+  },
+  "validation": {
+    "productNameEmpty": "Skriv inn et produktnavn.",
+    "nonExpiringQuantityNegative": "Antallet kan ikke være negativt.",
+    "expiryQuantityNotPositive": "Hver utløpsdato trenger et antall på minst 1.",
+    "collectionNameEmpty": "Skriv inn et navn på samlingen."
+  },
+  "waste": {
+    "title": "Brukt og kastet",
+    "period": "Siste {days} dager",
+    "used": "Brukt",
+    "thrownAway": "Kastet",
+    "ratio": "Svinnandel",
+    "trendUp": {
+      "zero": "Opp {count} poeng fra de forrige {days} dagene",
+      "one": "Opp {count} poeng fra de forrige {days} dagene",
+      "other": "Opp {count} poeng fra de forrige {days} dagene"
+    },
+    "trendDown": {
+      "zero": "Ned {count} poeng fra de forrige {days} dagene",
+      "one": "Ned {count} poeng fra de forrige {days} dagene",
+      "other": "Ned {count} poeng fra de forrige {days} dagene"
+    },
+    "trendSame": "Uendret fra de forrige {days} dagene",
+    "topCategories": "Mest kastet",
+    "uncategorized": "Uten kategori",
+    "weekly": "Uke for uke",
+    "weekFrom": "Fra {date}",
+    "emptyTitle": "Ingenting registrert ennå",
+    "emptyBody": "Trykk Brukt eller Kastet på et produkt. LettMat teller disse trykkene for å vise hva du bruker og hva du kaster."
+  },
+  "webAccess": {
+    "code": "Tilgangskode",
+    "invalid": "Koden er feil.",
+    "continue": "Fortsett"
+  }
 }

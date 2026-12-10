@@ -128,6 +128,28 @@ void _handleValidate(
     allLocaleKeys[fileName] = keys;
     unionOfAllKeys.addAll(keys);
 
+    // Top-level keys stay sorted (A1, ADR 0013), so domain key blocks append
+    // without merge conflicts; nested key order is free.
+    final topLevelKeys = map.keys.toList();
+    for (var i = 1; i < topLevelKeys.length; i++) {
+      final earlier = topLevelKeys[i - 1];
+      final later = topLevelKeys[i];
+      if (earlier.compareTo(later) > 0) {
+        hasIssues = true;
+        stdout
+          ..writeln('\n[$fileName]')
+          ..writeln(
+            '  Top-level keys are not sorted alphabetically: '
+            '"$later" must come before "$earlier".',
+          )
+          ..writeln(
+            '  Hint: sort only the top-level keys of $fileName with a '
+            'standard a.compareTo(b) order; leave nested keys as they are.',
+          );
+        break;
+      }
+    }
+
     final missing = usedKeys.difference(keys).toList()..sort();
     final unused = keys.difference(usedKeys).toList()..sort();
 
