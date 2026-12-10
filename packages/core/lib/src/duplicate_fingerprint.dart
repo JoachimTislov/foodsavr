@@ -419,31 +419,68 @@ class DuplicateMatcher {
     final from = candidate.itemTokens;
     final into = prior.itemTokens;
     if (from.isEmpty || into.isEmpty) return 0;
-    final remaining = Map<String, double>.of(into);
+
+    final remainingFrom = Map<String, double>.of(from);
+    final remainingInto = Map<String, double>.of(into);
     var matched = 0.0;
-    for (final entry in from.entries) {
-      var bestToken = '';
-      var bestSim = 0.0;
-      for (final token in remaining.keys) {
-        final sim = _tokenSimilarity(entry.key, token);
-        if (sim > bestSim) {
-          bestSim = sim;
-          bestToken = token;
-        }
-      }
-      if (bestToken.isEmpty) continue;
-      final shared = math.min(entry.value, remaining[bestToken]!);
-      matched += bestSim * shared;
-      final left = remaining[bestToken]! - shared;
-      if (left <= 0) {
-        remaining.remove(bestToken);
+
+    // Pass 1: reserve exact token matches across all keys so a noisy token
+    // appearing earlier in receipt order never steals quantity from a later
+    // exact token.
+    for (final token in from.keys) {
+      final priorQty = remainingInto[token];
+      if (priorQty == null || priorQty <= 0) continue;
+      final candidateQty = remainingFrom[token]!;
+      final shared = math.min(candidateQty, priorQty);
+      matched += shared;
+      final leftFrom = candidateQty - shared;
+      if (leftFrom <= 0) {
+        remainingFrom.remove(token);
       } else {
-        remaining[bestToken] = left;
+        remainingFrom[token] = leftFrom;
+      }
+      final leftInto = priorQty - shared;
+      if (leftInto <= 0) {
+        remainingInto.remove(token);
+      } else {
+        remainingInto[token] = leftInto;
       }
     }
+
+    // Pass 2: greedily match remaining quantities across all compatible fuzzy
+    // pairs in descending similarity order so split OCR noise stays symmetric
+    // and unused candidate quantity can match multiple compatible prior tokens.
+    if (remainingFrom.isNotEmpty && remainingInto.isNotEmpty) {
+      final pairs = <(String, String, double)>[];
+      for (final fromToken in remainingFrom.keys) {
+        for (final intoToken in remainingInto.keys) {
+          final sim = _tokenSimilarity(fromToken, intoToken);
+          if (sim > 0) pairs.add((fromToken, intoToken, sim));
+        }
+      }
+      pairs.sort((a, b) {
+        final bySim = b.$3.compareTo(a.$3);
+        if (bySim != 0) return bySim;
+        final byFrom = a.$1.compareTo(b.$1);
+        if (byFrom != 0) return byFrom;
+        return a.$2.compareTo(b.$2);
+      });
+      for (final (fromToken, intoToken, sim) in pairs) {
+        final fromQty = remainingFrom[fromToken] ?? 0;
+        final intoQty = remainingInto[intoToken] ?? 0;
+        if (fromQty <= 0 || intoQty <= 0) continue;
+        final shared = math.min(fromQty, intoQty);
+        matched += sim * shared;
+        remainingFrom[fromToken] = fromQty - shared;
+        remainingInto[intoToken] = intoQty - shared;
+      }
+    }
+
     final totalCandidate = from.values.fold(0.0, (sum, qty) => sum + qty);
     final totalPrior = into.values.fold(0.0, (sum, qty) => sum + qty);
-    return matched / math.max(totalCandidate, totalPrior);
+    final denom = math.max(totalCandidate, totalPrior);
+    if (denom <= 0) return 0;
+    return matched / denom;
   }
 
   /// 1 for equal tokens, else the 1 - Levenshtein ratio when it clears
