@@ -82,11 +82,11 @@ void main() {
     final ok = _Subscriber('healthy', (_) {});
     final syncThrower = _Subscriber(
       'sync-thrower',
-      (_) => throw StateError('sync boom'),
+      (event) => throw StateError('sync boom ${event.eventId}'),
     );
     final asyncThrower = _Subscriber(
       'async-thrower',
-      (_) => Future<void>.error(StateError('async boom')),
+      (event) => Future<void>.error(StateError('async boom ${event.eventId}')),
     );
     final bus = InMemoryDomainEventBus(
       subscribers: [ok, syncThrower, asyncThrower, ok],
@@ -108,8 +108,9 @@ void main() {
       expect(
         message,
         isNot(contains('evt-1')),
-        reason: 'the event id is user data and stays out of the log',
+        reason: 'the event id and raw exception text stay out of the log',
       );
+      expect(message, isNot(contains('boom')));
     }
   });
 
@@ -118,13 +119,18 @@ void main() {
     final seen = <String>[];
     final bus = InMemoryDomainEventBus(logger: _logger(logs));
     bus
-      ..subscribe((_) => throw StateError('handler boom'), name: 'thrower')
+      ..subscribe(
+        (event) => throw StateError('handler boom ${event.eventId}'),
+        name: 'thrower',
+      )
       ..subscribe((event) => seen.add(event.eventId));
 
     await bus.publish(_event('evt-1'));
 
     expect(seen, ['evt-1']);
     expect(logs.messages, everyElement(contains('thrower')));
+    expect(logs.messages, everyElement(isNot(contains('evt-1'))));
+    expect(logs.messages, everyElement(isNot(contains('boom'))));
   });
 
   test('handlers run after the constructor subscribers', () async {

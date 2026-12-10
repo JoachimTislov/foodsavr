@@ -121,6 +121,20 @@ void main() {
       expect(logs.messages, contains(contains('first')));
       expect(logs.messages, everyElement(contains('StateError')));
     });
+
+    test('a throwing priority getter is logged and skipped', () async {
+      final logs = _RecordingOutput();
+      final healthy = _FakeStartupTask('healthy');
+      final runner = StartupTaskRunner([
+        _ThrowingPriorityTask(),
+        healthy,
+      ], _logger(logs));
+
+      await runner.runAll();
+
+      expect(healthy.ran, ['healthy']);
+      expect(logs.messages, contains(contains('StateError')));
+    });
   });
 
   group('OfflineSyncRunner', () {
@@ -177,5 +191,42 @@ void main() {
       expect(logs.messages, contains(contains('broken')));
       expect(logs.messages, everyElement(contains('StateError')));
     });
+
+    test('a throwing hasPendingWork getter is logged and skipped', () async {
+      final logs = _RecordingOutput();
+      final fine = _FakeSyncTask('fine');
+      final runner = OfflineSyncRunner([
+        _ThrowingPendingTask(),
+        fine,
+      ], _logger(logs));
+
+      await runner.replayAll();
+
+      expect(fine.syncStarts, ['fine']);
+      expect(logs.messages, contains(contains('broken-pending')));
+      expect(logs.messages, everyElement(contains('StateError')));
+    });
   });
+}
+
+class _ThrowingPriorityTask implements StartupTask {
+  @override
+  String get id => 'broken-priority';
+
+  @override
+  int get priority => throw StateError('priority boom');
+
+  @override
+  Future<void> run() async {}
+}
+
+class _ThrowingPendingTask implements OfflineSyncTask {
+  @override
+  String get id => 'broken-pending';
+
+  @override
+  bool get hasPendingWork => throw StateError('pending boom');
+
+  @override
+  Future<void> sync() async {}
 }

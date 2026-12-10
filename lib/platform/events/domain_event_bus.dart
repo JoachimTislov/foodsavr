@@ -60,27 +60,24 @@ class InMemoryDomainEventBus implements DomainEventBus {
     for (final subscriber in subscribers) {
       try {
         await subscriber.onEvent(event);
-      } on Object catch (error, stackTrace) {
+      } on Object catch (error) {
         // Fail-soft: log and keep notifying the remaining subscribers, so one
-        // broken recorder never blocks the producer or its peers. The event
-        // itself stays out of the log: it may carry user data.
+        // broken recorder never blocks the producer or its peers. Neither the
+        // event nor the raw exception message is logged: either may carry user
+        // data or event IDs.
         _logger?.w(
           'Domain event subscriber "${subscriber.name}" failed on '
-          '${event.type}: ${error.runtimeType}: $error',
-          error: error,
-          stackTrace: stackTrace,
+          '${event.type}: ${error.runtimeType}',
         );
       }
     }
     for (final entry in handlers) {
       try {
         await entry.handler(event);
-      } on Object catch (error, stackTrace) {
+      } on Object catch (error) {
         _logger?.w(
           'Domain event handler "${entry.name}" failed on '
-          '${event.type}: ${error.runtimeType}: $error',
-          error: error,
-          stackTrace: stackTrace,
+          '${event.type}: ${error.runtimeType}',
         );
       }
     }

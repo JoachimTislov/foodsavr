@@ -116,10 +116,15 @@ void runStoreSuite(String name, LocalKeyValueStore Function() build) {
           'inventory',
           const OwnerId('u10'),
         );
+        final u1ColonInventory = store.scopeForOwner(
+          'inventory',
+          const OwnerId('u1:x'),
+        );
         final unowned = store.scope('suggestions');
         await u1Inventory.setString('entry-1', 'stock');
         await u1History.setString('event-1', 'fact');
         await u10Inventory.setString('entry-1', 'stock');
+        await u1ColonInventory.setString('entry-1', 'colon-stock');
         await unowned.setString('cache', 'derived');
 
         await store.clearOwner(const OwnerId('u1'));
@@ -130,6 +135,11 @@ void runStoreSuite(String name, LocalKeyValueStore Function() build) {
           await u10Inventory.getString('entry-1'),
           'stock',
           reason: 'Owner u10 must survive erasing owner u1',
+        );
+        expect(
+          await u1ColonInventory.getString('entry-1'),
+          'colon-stock',
+          reason: 'Owner u1:x must survive erasing owner u1',
         );
         expect(await unowned.getString('cache'), 'derived');
         expect(

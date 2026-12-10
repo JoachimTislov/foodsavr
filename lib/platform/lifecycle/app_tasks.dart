@@ -42,25 +42,41 @@ class StartupTaskRunner {
 
   /// The tasks in the order [runAll] executes them.
   List<StartupTask> get ordered => [
-    ..._tasks..sort(
+    for (final entry in _orderedEntries()) entry.task,
+  ];
+
+  List<({StartupTask task, int priority, String id})> _orderedEntries({
+    bool logErrors = false,
+  }) {
+    final entries = <({StartupTask task, int priority, String id})>[];
+    for (final task in List.of(_tasks)) {
+      try {
+        entries.add((task: task, priority: task.priority, id: task.id));
+      } on Object catch (error) {
+        if (logErrors) {
+          _logger.w(
+            'Startup task metadata failed (${task.runtimeType}): '
+            '${error.runtimeType}',
+          );
+        }
+      }
+    }
+    entries.sort(
       (a, b) => a.priority != b.priority
           ? a.priority.compareTo(b.priority)
           : a.id.compareTo(b.id),
-    ),
-  ];
+    );
+    return entries;
+  }
 
-  /// Runs the tasks one by one; a failing task is logged and does not stop
-  /// the remaining ones.
+  /// Runs the tasks one by one; a failing task (including a throwing
+  /// `priority` or `id` getter) is logged and does not stop the remaining ones.
   Future<void> runAll() async {
-    for (final task in ordered) {
+    for (final entry in _orderedEntries(logErrors: true)) {
       try {
-        await task.run();
-      } on Object catch (error, stackTrace) {
-        _logger.w(
-          'Startup task "${task.id}" failed: ${error.runtimeType}: $error',
-          error: error,
-          stackTrace: stackTrace,
-        );
+        await entry.task.run();
+      } on Object catch (error) {
+        _logger.w('Startup task "${entry.id}" failed: ${error.runtimeType}');
       }
     }
   }
@@ -78,24 +94,27 @@ class OfflineSyncRunner {
   /// them instead of running them twice.
   final Set<String> _inFlight = {};
 
-  /// Replays each task with pending work, one by one; a failing task is
-  /// logged and does not stop the remaining ones. A task whose previous
-  /// replay is still in flight is skipped until that replay finishes.
+  /// Replays each task with pending work, one by one; a failing task
+  /// (including a throwing `hasPendingWork` or `id` getter) is logged and does
+  /// not stop the remaining ones. A task whose previous replay is still in
+  /// flight is skipped until that replay finishes.
   Future<void> replayAll() async {
     for (final task in List.of(_tasks)) {
-      if (!task.hasPendingWork) continue;
-      if (!_inFlight.add(task.id)) continue;
+      String? taskId;
+      var acquired = false;
       try {
+        taskId = task.id;
+        if (!task.hasPendingWork) continue;
+        if (!_inFlight.add(taskId)) continue;
+        acquired = true;
         await task.sync();
-      } on Object catch (error, stackTrace) {
-        _logger.w(
-          'Offline sync task "${task.id}" failed: '
-          '${error.runtimeType}: $error',
-          error: error,
-          stackTrace: stackTrace,
-        );
+      } on Object catch (error) {
+        final label = taskId ?? task.runtimeType.toString();
+        _logger.w('Offline sync task "$label" failed: ${error.runtimeType}');
       } finally {
-        _inFlight.remove(task.id);
+        if (acquired && taskId != null) {
+          _inFlight.remove(taskId);
+        }
       }
     }
   }
