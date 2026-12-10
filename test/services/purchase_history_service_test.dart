@@ -53,4 +53,54 @@ void main() {
 
     expect(await history.load('user-1'), isEmpty);
   });
+
+  test('withdrawing a purchase also clears its pending removal', () async {
+    final entries = await history.record('user-1', [
+      _product('milk'),
+    ], PurchaseSource.manual);
+    await history.trackPendingRemoval(
+      PendingPurchaseRemoval(
+        userId: 'user-1',
+        collectionId: 'shop-1',
+        productId: 'milk',
+        entry: entries.first,
+      ),
+    );
+
+    expect(await history.loadAllPendingRemovals(), hasLength(1));
+    expect(await history.withdraw('user-1', entries.first), isEmpty);
+    expect(await history.loadAllPendingRemovals(), isEmpty);
+    expect(await history.load('user-1'), isEmpty);
+  });
+
+  test('withdrawing twice does not throw or restore an entry', () async {
+    final entries = await history.record('user-1', [
+      _product('milk'),
+    ], PurchaseSource.manual);
+
+    expect(await history.withdraw('user-1', entries.first), isEmpty);
+    expect(await history.withdraw('user-1', entries.first), isEmpty);
+    expect(await history.load('user-1'), isEmpty);
+  });
+
+  test('pending removals survive a new service instance', () async {
+    final entries = await history.record('user-1', [
+      _product('milk'),
+    ], PurchaseSource.manual);
+    await history.trackPendingRemoval(
+      PendingPurchaseRemoval(
+        userId: 'user-1',
+        collectionId: 'shop-1',
+        productId: 'milk',
+        entry: entries.first,
+      ),
+    );
+
+    final restarted = PurchaseHistoryService(Logger(level: Level.off));
+    final pending = await restarted.loadAllPendingRemovals();
+    expect(pending, hasLength(1));
+    expect(pending.single.collectionId, 'shop-1');
+    expect(pending.single.productId, 'milk');
+    expect(pending.single.entry['purchasedAt'], entries.first['purchasedAt']);
+  });
 }
