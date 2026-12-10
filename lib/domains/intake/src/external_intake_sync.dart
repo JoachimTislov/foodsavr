@@ -104,7 +104,11 @@ class SessionExternalIntakeSync implements ExternalIntakeSync {
           purchasedAt: transaction.purchasedAt,
           items: [
             for (final line in transaction.lines)
-              IntakeItem(product: _snapshot(line), quantity: line.quantity),
+              IntakeItem(
+                product: _snapshot(line),
+                quantity: line.quantity,
+                price: line.price,
+              ),
           ],
         );
         final review = await _intake.review(submission);
