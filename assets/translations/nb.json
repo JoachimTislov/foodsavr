@@ -361,6 +361,25 @@
       "discardTitle": "Kassere denne oppføringen?",
       "discardMessage": "Dette kasserer bare denne oppføringen av \"{name}\". Produktregistreringen og de andre oppføringene av samme produkt blir værende.",
       "discardConfirm": "Kasser oppføringen"
+    },
+    "detail": {
+      "barcode": "Strekkode",
+      "clearDate": "Fjern utløpsdatoen",
+      "deleteConfirm": "Slett post",
+      "deleteMessage": "Dette sletter bare denne posten av «{name}». Registreringen og samme produkts andre poster blir værende.",
+      "deleteTitle": "Slette denne posten?",
+      "deleteTooltip": "Slett denne posten",
+      "deleted": "Posten er slettet",
+      "expiry": "Utløpsdato",
+      "location": "Plassering",
+      "moveTitle": "Flytt til plassering",
+      "moveTooltip": "Flytt til en annen plassering",
+      "noDate": "Ingen utløpsdato",
+      "noLocation": "Ingen plassering",
+      "quantity": "Antall",
+      "registeredAt": "Registrert",
+      "registrationUnavailable": "Dette lageret kom fra det delte registeret. Bare dine egne registreringer kan redigeres.",
+      "title": "Lagerpost"
     }
   },
   "kickstart": {
@@ -479,7 +498,6 @@
     "all_products": "Mine produkter",
     "availableIn": "Tilgjengelig i {inventories}",
     "available_stock": "TILGJENGELIG LAGER",
-    "addToInventoryError": "Varen ble lagret, men kunne ikke legges til i lageret: {error}",
     "barcodeAddError": "Kunne ikke legge til produktet med strekkode. Prøv igjen.",
     "barcodeAssumedExpiry": ". Antar utløp om {days} dager. Trykk for å endre.",
     "barcodeCreated": "Opprettet nytt produkt \"{name}\"",

@@ -4,42 +4,31 @@ import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A barcode scanned offline, saved as a placeholder product and waiting for
-/// its Open Food Facts lookup.
+/// A barcode scanned offline, saved as a placeholder registration and
+/// waiting for its lookup.
 @immutable
 class QueuedBarcodeLookup {
-  final String productId;
+  final String entryId;
   final String barcode;
-  final String languageCode;
 
-  const QueuedBarcodeLookup({
-    required this.productId,
-    required this.barcode,
-    required this.languageCode,
-  });
+  const QueuedBarcodeLookup({required this.entryId, required this.barcode});
 
   factory QueuedBarcodeLookup.fromJson(Map<String, dynamic> json) =>
       QueuedBarcodeLookup(
-        productId: json['productId'] as String,
+        entryId: json['entryId'] as String,
         barcode: json['barcode'] as String,
-        languageCode: json['languageCode'] as String? ?? 'nb',
       );
 
-  Map<String, dynamic> toJson() => {
-    'productId': productId,
-    'barcode': barcode,
-    'languageCode': languageCode,
-  };
+  Map<String, dynamic> toJson() => {'entryId': entryId, 'barcode': barcode};
 
   @override
   bool operator ==(Object other) =>
       other is QueuedBarcodeLookup &&
-      other.productId == productId &&
-      other.barcode == barcode &&
-      other.languageCode == languageCode;
+      other.entryId == entryId &&
+      other.barcode == barcode;
 
   @override
-  int get hashCode => Object.hash(productId, barcode, languageCode);
+  int get hashCode => Object.hash(entryId, barcode);
 }
 
 /// Barcode lookups waiting for a connection, persisted across restarts.

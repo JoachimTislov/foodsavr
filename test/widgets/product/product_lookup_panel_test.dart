@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/domains/catalogue/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
-import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/widgets/product/product_lookup_panel.dart';
 
-class _UnusedProductService extends Fake implements ProductService {}
-
-class _UnusedAuthService extends Fake implements IAuthService {}
+class _UnusedAuthService extends Fake implements IAuthService {
+  @override
+  String? getUserId() => 'user';
+}
 
 void main() {
   testWidgets('search stays disabled for a query too short to look up', (
@@ -16,7 +17,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: ProductLookupPanel(
-            productService: _UnusedProductService(),
+            catalogue: FakeCatalogueApi(),
             authService: _UnusedAuthService(),
             onCandidate: (_) {},
             onKeepBarcode: (_) {},

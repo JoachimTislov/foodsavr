@@ -147,7 +147,9 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
           'barcode': ?product.barcode,
           'category': ?product.category,
           'unit': ?product.unit,
-          'expiryDate': ?(expiryDate == null ? null : _dateIso(expiryDate)),
+          'expiryDate': ?(expiryDate == null
+              ? null
+              : _dateIso(utcCalendarDay(expiryDate))),
           if (estimated && expiryDate != null) 'estimated': true,
           if (estimated && estimatedFromHistory == true && expiryDate != null)
             'estimatedFromHistory': true,
@@ -199,7 +201,7 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
         ownerId: ownerId,
         product: product,
         quantity: quantity,
-        expiryDate: expiryDate?.toUtc(),
+        expiryDate: expiryDate == null ? null : utcCalendarDay(expiryDate),
         estimated: estimated && expiryDate != null,
         estimatedFromHistory: estimated && estimatedFromHistory == true
             ? true
@@ -281,7 +283,7 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
         if (expiryDate == null) {
           doc.remove('expiryDate');
         } else {
-          doc['expiryDate'] = _dateIso(expiryDate);
+          doc['expiryDate'] = _dateIso(utcCalendarDay(expiryDate));
         }
         // An undated batch and a confirmed one carry no estimate markers.
         if (estimated && expiryDate != null) {

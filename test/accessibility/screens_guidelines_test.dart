@@ -1,6 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
@@ -94,6 +98,7 @@ void main() {
       ),
     );
     final logger = Logger(level: Level.off);
+    final inventory = FakeInventoryApi();
 
     final auth = _Auth();
     when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
@@ -145,6 +150,9 @@ void main() {
       ..registerSingleton<PreferencesController>(preferences)
       ..registerSingleton<CollectionPreferencesController>(domainPreferences)
       ..registerSingleton<OAuthController>(OAuthController(oauth, logger))
+      ..registerSingleton<CatalogueApi>(FakeCatalogueApi())
+      ..registerSingleton<InventoryApi>(inventory)
+      ..registerSingleton<InventoryEntryApi>(inventory)
       ..registerSingleton<DashboardController>(
         DashboardController(
           auth,
@@ -168,8 +176,7 @@ void main() {
       body: Builder(
         builder: (context) => Center(
           child: FilledButton(
-            onPressed: () =>
-                ProductFormView.show(context, product: _product('form', 3)),
+            onPressed: () => ProductFormView.show(context),
             child: const Text('open'),
           ),
         ),

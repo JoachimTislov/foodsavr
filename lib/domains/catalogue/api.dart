@@ -210,6 +210,26 @@ class CatalogueLookupRegistry {
         ? const CatalogueLookupUnavailable()
         : const CatalogueLookupNotFound();
   }
+
+  /// Searches [query] across every provider, in order: the first answer
+  /// with results wins, and an unreachable provider makes the whole search
+  /// honestly unavailable.
+  Future<CatalogueSearchOutcome> search(String query) async {
+    var unavailable = false;
+    for (final provider in providers) {
+      switch (await provider.search(query)) {
+        case final CatalogueSearchFound found:
+          return found;
+        case CatalogueSearchEmpty():
+          continue;
+        case CatalogueSearchUnavailable():
+          unavailable = true;
+      }
+    }
+    return unavailable
+        ? const CatalogueSearchUnavailable()
+        : const CatalogueSearchEmpty();
+  }
 }
 
 /// The quality gate on a candidate for the global registry (#712, AC 5-6).
@@ -369,6 +389,14 @@ abstract interface class CatalogueApi {
     String barcode, {
     OwnerId? ownerId,
   });
+
+  /// Searches the registered external providers by [query].
+  ///
+  /// The first provider that answers with results wins; when none does but
+  /// any provider was unreachable, the honest answer is
+  /// [CatalogueSearchUnavailable], and only providers that all answered
+  /// empty give [CatalogueSearchEmpty].
+  Future<CatalogueSearchOutcome> searchProviders(String query);
 
   /// Proposes [candidate] for the global registry (#758).
   ///

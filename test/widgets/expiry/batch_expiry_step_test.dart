@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/batch_expiry_controller.dart';
-import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/utils/expiry_capture.dart';
 import 'package:foodsavr/widgets/expiry/batch_expiry_step.dart';
@@ -30,23 +31,28 @@ void main() {
     final harness = AddProductHarness();
     await harness.register();
     addTearDown(getIt.reset);
-    const product = Product(
+    const owner = OwnerId('user');
+    final known = CatalogueEntry(
       id: 'known',
+      ownerId: owner,
       name: 'Milk',
-      description: '',
-      userId: 'user',
       barcode: '7038010000065',
     );
     final lines = [
       for (final name in ['Coffee', 'Bread', 'Apple', 'Milk'])
-        Product(
-          id: name,
-          name: name,
-          description: '',
-          userId: 'user',
-          nonExpiringQuantity: 1,
-        ),
+        CatalogueEntry(id: name, ownerId: owner, name: name),
     ];
+    harness.catalogue.personal['user'] = {
+      for (final entry in [known, ...lines]) entry.id: entry,
+    };
+    for (final entry in [known, ...lines]) {
+      await harness.inventory.addEntry(
+        owner,
+        product: entry.toSnapshot(),
+        quantity: 1,
+        operationId: OperationId('seed-${entry.id}'),
+      );
+    }
     for (final line in lines) {
       harness.receiptLines.track(
         productId: line.id,
@@ -55,10 +61,9 @@ void main() {
         chain: 'Store A',
       );
     }
-    harness.repository.products.addAll([product, ...lines]);
     final controller = BatchExpiryController(
-      products: getIt(),
-      collections: getIt(),
+      catalogue: getIt(),
+      inventory: getIt(),
       preferences: getIt(),
       auth: getIt(),
       receiptLines: harness.receiptLines,

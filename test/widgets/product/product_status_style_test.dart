@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/widgets/product/product_status_style.dart';
+import 'package:foodsavr/constants/stock_status.dart';
 
 import '../../support/localized_app.dart';
 

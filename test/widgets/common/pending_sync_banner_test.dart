@@ -57,11 +57,7 @@ void main() {
     await tester.runAsync(() async {
       await sync.queue(() => ack.future);
       await queue.enqueue(
-        const QueuedBarcodeLookup(
-          productId: 'p1',
-          barcode: '123',
-          languageCode: 'en',
-        ),
+        const QueuedBarcodeLookup(entryId: 'p1', barcode: '123'),
       );
     });
     await tester.pump();
@@ -112,11 +108,7 @@ void main() {
       await tester.runAsync(() async {
         await sync.queue(() => firstAck.future);
         await queue.enqueue(
-          const QueuedBarcodeLookup(
-            productId: 'p1',
-            barcode: '123',
-            languageCode: 'en',
-          ),
+          const QueuedBarcodeLookup(entryId: 'p1', barcode: '123'),
         );
       });
       await tester.pump();

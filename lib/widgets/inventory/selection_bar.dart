@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../controllers/item_selection_controller.dart';
 import '../../models/product_model.dart';
 import '../product/product_status_style.dart';
+import '../../constants/stock_status.dart';
 
 /// The header of selection mode: how many of the [items] shown are selected,
 /// ways to select more, and what to do with them. Back leaves the mode.

@@ -1,14 +1,17 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:foodsavr/contracts/contracts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:injectable/injectable.dart';
 
 import '../injection.dart';
+import '../interfaces/i_auth_service.dart';
 import '../routes/collection_navigation.dart';
 import '../routes/page_trail.dart';
 import '../services/collection_service.dart';
 import '../services/product_service.dart';
 import '../views/collection_detail_view.dart';
+import '../views/entry_detail_view.dart';
 import '../views/product_detail_view.dart';
 import 'route_intents.dart';
 
@@ -22,10 +25,35 @@ class ShellIntentRoutes implements IntentRoutes {
     RouteIntent intent, {
     VoidCallback? onChanged,
   }) => switch (intent) {
+    InventoryEntryIntent() => _openEntry<T>(
+      context,
+      intent,
+      onChanged: onChanged,
+    ),
     ProductIntent() => _openProduct<T>(context, intent, onChanged: onChanged),
     CollectionIntent() => _openCollection<T>(context, intent),
     _ => throw ArgumentError.value(intent, 'intent', 'no route maps to it'),
   };
+
+  /// Opens one inventory entry's stock detail: the entry names the batch,
+  /// so the same product's other batches stay untouched (#712).
+  Future<T?> _openEntry<T>(
+    BuildContext context,
+    InventoryEntryIntent intent, {
+    VoidCallback? onChanged,
+  }) async {
+    final userId = getIt<IAuthService>().getUserId();
+    if (userId == null) return null;
+    return PageTrail.push<T>(
+      context,
+      label: 'inventory.detail.title'.tr(),
+      builder: (_) => EntryDetailView(
+        ownerId: OwnerId(userId),
+        entryId: intent.entryId,
+        onChanged: onChanged == null ? null : (changed) => onChanged(),
+      ),
+    );
+  }
 
   Future<T?> _openProduct<T>(
     BuildContext context,

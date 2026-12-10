@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/list_query.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/constants/stock_status.dart';
 
 void main() {
   test('combines search, category, status, collection and expiry order', () {

@@ -4,19 +4,22 @@ import 'package:flutter/widgets.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
+import '../contracts/ids.dart';
+import '../interfaces/i_auth_service.dart';
 import '../platform/lifecycle/app_tasks.dart';
 import 'barcode_lookup_queue.dart';
-import 'product_service.dart';
+import 'scan_stock_service.dart';
 
 /// Replays barcode lookups queued while offline: at start, whenever the app
 /// resumes, and periodically while the queue is not empty.
 @Named('barcodeLookup')
 @LazySingleton(as: OfflineSyncTask)
 class BarcodeLookupOfflineSyncTask implements OfflineSyncTask {
-  BarcodeLookupOfflineSyncTask(this._productService, this._queue);
+  BarcodeLookupOfflineSyncTask(this._scans, this._queue, this._auth);
 
-  final ProductService _productService;
+  final ScanStockService _scans;
   final BarcodeLookupQueue _queue;
+  final IAuthService _auth;
 
   @override
   String get id => 'barcodeLookup';
@@ -25,7 +28,11 @@ class BarcodeLookupOfflineSyncTask implements OfflineSyncTask {
   bool get hasPendingWork => _queue.length > 0;
 
   @override
-  Future<void> sync() => _productService.replayQueuedLookups();
+  Future<void> sync() async {
+    final userId = _auth.getUserId();
+    if (userId == null || _queue.length == 0) return;
+    await _scans.replayQueuedLookups(OwnerId(userId));
+  }
 }
 
 /// Triggers the registered [OfflineSyncTask] plugins: at start, whenever the

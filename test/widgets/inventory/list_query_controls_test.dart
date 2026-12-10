@@ -4,6 +4,7 @@ import 'package:foodsavr/controllers/list_query_state.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/widgets/inventory/list_query_controls.dart';
+import 'package:foodsavr/constants/stock_status.dart';
 
 import '../../support/localized_app.dart';
 

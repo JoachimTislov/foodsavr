@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validation_error.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';
@@ -20,7 +19,6 @@ void main() {
   ProductService serviceFor(FakeProductRepository repository) => ProductService(
     repository,
     ProductModelValidator(),
-    ShelfLifeService(),
     Logger(level: Level.off),
   );
 
@@ -46,13 +44,5 @@ void main() {
       throwsA(isA<ValidationException>()),
     );
     expect(repository.updated, isEmpty);
-  });
-
-  test('findOwnedByBarcode matches padded and exact barcodes', () async {
-    final service = serviceFor(FakeProductRepository([milk]));
-
-    expect((await service.findOwnedByBarcode('user-1', '999001'))?.id, 'p1');
-    expect(await service.findOwnedByBarcode('user-1', '123'), isNull);
-    expect(await service.findOwnedByBarcode('other', '999001'), isNull);
   });
 }

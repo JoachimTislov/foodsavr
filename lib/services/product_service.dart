@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:clock/clock.dart';
-import 'package:core/core.dart' show IngestionSource, ObservedShelfLife;
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:foodsavr/interfaces/i_validator.dart';
@@ -13,11 +12,7 @@ import '../models/collection_model.dart';
 import '../models/inventory_command.dart';
 import '../models/product_model.dart';
 import '../interfaces/i_product_repository.dart';
-import '../utils/shelf_life.dart';
-import 'barcode_lookup_queue.dart';
-import 'ingestion_pipeline.dart';
 import 'receipt_barcode_mapping.dart';
-import 'open_food_facts_client.dart';
 
 /// The receipt line no longer matches what the caller selected.
 class ReceiptLineChanged extends StateError {
@@ -30,12 +25,8 @@ class ProductService {
 
   final IProductRepository _productRepository;
   final IValidator<Product> _productValidator;
-  final ShelfLifeService _shelfLifeService;
   final Logger _logger;
-  final OpenFoodFactsClient _offClient;
-  final BarcodeLookupQueue _lookupQueue;
   final Clock _clock;
-  final IngestionPipeline _pipeline;
 
   final Map<String, (DateTime, List<Product>)> _productsCache = {};
   final Map<String, int> _fetchSequence = {};
@@ -45,17 +36,10 @@ class ProductService {
   ProductService(
     this._productRepository,
     this._productValidator,
-    this._shelfLifeService,
     this._logger, {
-    OpenFoodFactsClient? offClient,
-    BarcodeLookupQueue? lookupQueue,
     Clock? clock,
-    IngestionPipeline? pipeline,
     IntakeReceiptLineTracker? receiptLines,
-  }) : _offClient = offClient ?? OpenFoodFactsClient(_logger),
-       _lookupQueue = lookupQueue ?? BarcodeLookupQueue.memory(),
-       _clock = clock ?? const Clock(),
-       _pipeline = pipeline ?? IngestionPipeline(),
+  }) : _clock = clock ?? const Clock(),
        _receiptLines = receiptLines;
 
   /// The session-only open receipt lines (S4): the tracker the batch expiry
@@ -68,355 +52,6 @@ class ProductService {
     _productsCache.clear();
     _pendingFetches.clear();
     _cacheGeneration++;
-  }
-
-  /// [barcode] as scanned products store it: padded to 13 characters.
-  static String normalizeBarcode(String barcode) {
-    var normalized = barcode.trim();
-    if (normalized.length < 13) {
-      normalized = normalized.padLeft(13, '0');
-    }
-    return normalized;
-  }
-
-  static Product? _findByBarcode(List<Product> products, String barcode) {
-    final normalized = normalizeBarcode(barcode);
-    return products
-        .where((p) => p.barcode == normalized || p.barcode == barcode)
-        .firstOrNull;
-  }
-
-  static bool isStoreBarcode(String barcode) =>
-      RegExp(r'^2[0-9][0-9]{11}$').hasMatch(barcode);
-
-  /// The last positive preview, handed to the add that follows it.
-  (String, OffFound)? _previewed;
-
-  /// Looks up [barcode] without saving anything. Open Food Facts is searched
-  /// for similar products when neither the user nor it knows the barcode.
-  Future<ProductLookupResult> lookupByBarcode({
-    required String? userId,
-    required String barcode,
-    String languageCode = 'nb',
-  }) async {
-    final normalized = normalizeBarcode(barcode);
-    if (userId != null &&
-        _findByBarcode(await getProducts(userId), barcode.trim()) != null) {
-      return const ProductLookupResult(owned: true);
-    }
-    if (isStoreBarcode(normalized)) return const ProductLookupResult();
-    final lookup = await _offClient.lookup(
-      normalized,
-      languageCode: languageCode,
-    );
-    switch (lookup) {
-      case OffFound(:final product):
-        _previewed = (normalized, lookup);
-        return ProductLookupResult(candidates: [product], exact: true);
-      case OffOffline():
-        return const ProductLookupResult(offline: true);
-      case OffNotFound():
-        return searchCatalog(barcode.trim(), languageCode: languageCode);
-    }
-  }
-
-  /// Searches Open Food Facts by name, brand or partial text.
-  Future<ProductLookupResult> searchCatalog(
-    String query, {
-    String languageCode = 'nb',
-  }) async => switch (await _offClient.searchProducts(
-    query,
-    languageCode: languageCode,
-  )) {
-    OffSearchFound(:final products) => ProductLookupResult(
-      candidates: products,
-    ),
-    OffSearchEmpty() => const ProductLookupResult(),
-    OffSearchOffline() => const ProductLookupResult(offline: true),
-  };
-
-  /// The app category that Open Food Facts [tags] point to, or null.
-  static String? categoryForTags(List<String> tags) {
-    const markers = {
-      'dairy': ['dairies', 'milks', 'cheeses', 'yogurts', 'eggs'],
-      'bakery': ['breads', 'pastries', 'bakery'],
-      'vegetables': ['vegetables', 'salads'],
-      'fruits': ['fruits'],
-      'pantry': [
-        'canned-foods',
-        'pastas',
-        'rices',
-        'cereals',
-        'condiments',
-        'sauces',
-        'dried-products',
-      ],
-    };
-    // Open Food Facts lists tags from broad to specific, and broad ones such
-    // as "fruits-and-vegetables-based-foods" name more than one category.
-    for (final tag in tags.reversed) {
-      final name = tag.split(':').last.toLowerCase();
-      for (final entry in markers.entries) {
-        if (entry.value.any(
-          (marker) => name == marker || name.endsWith('-$marker'),
-        )) {
-          return entry.key;
-        }
-      }
-    }
-    return null;
-  }
-
-  Future<ScanAddProductResult> addOrIncrementByBarcode({
-    required String userId,
-    required String barcode,
-    String languageCode = 'nb',
-
-    /// A date read from a GS1 code. Stored as confirmed, in place of the
-    /// shelf-life guess this method otherwise makes.
-    DateTime? confirmedExpiry,
-  }) async {
-    _logger.i('addOrIncrementByBarcode: processing barcode for user $userId');
-    final trimmedBarcode = barcode.trim();
-    if (trimmedBarcode.isEmpty) {
-      throw ArgumentError('Barcode cannot be empty');
-    }
-
-    final normalizedBarcode = normalizeBarcode(trimmedBarcode);
-    final registeredAt = _clock.now();
-
-    // A scan is matched through the shared ingestion pipeline (#192): only
-    // an accepted barcode match is treated as the user's product.
-    final owned = await _productRepository.getProducts(userId);
-    final scan = _pipeline.ingestBarcode(
-      barcode: trimmedBarcode,
-      catalog: IngestionPipeline.catalogFromProducts(
-        owned,
-        receiptLines: _receiptLines,
-      ),
-      registeredAt: registeredAt,
-    );
-    final matchedId = scan.isAccepted ? scan.match.product?.id : null;
-    final existingProduct = matchedId == null
-        ? null
-        : owned.where((p) => p.id == matchedId).firstOrNull;
-
-    if (existingProduct != null) {
-      _logger.i('Barcode matched existing product: ${existingProduct.name}');
-
-      if (confirmedExpiry != null) {
-        final updated = existingProduct.withExpiry(
-          confirmedExpiry,
-          registeredAt: registeredAt,
-        );
-        _validateOrThrow(updated);
-        await _productRepository.update(updated);
-        invalidateCache();
-        return ScanAddProductResult(product: updated, matchedExisting: true);
-      }
-
-      final observed = existingProduct.observedShelfLifeDays;
-      final estimatedExpiry = observed == null
-          ? _shelfLifeService.estimateExpiration(
-              existingProduct,
-              addedDate: registeredAt,
-            )
-          : ObservedShelfLife.expiryDate(registeredAt, observed);
-      final updatedProduct = estimatedExpiry == null
-          ? existingProduct.copyWith(
-              nonExpiringQuantity: existingProduct.nonExpiringQuantity + 1,
-            )
-          : existingProduct.withExpiry(
-              estimatedExpiry,
-              estimated: true,
-              fromHistory: observed != null,
-              registeredAt: registeredAt,
-            );
-      _validateOrThrow(updatedProduct);
-      await _productRepository.update(updatedProduct);
-      invalidateCache();
-      return ScanAddProductResult(
-        product: updatedProduct,
-        matchedExisting: true,
-        estimatedExpiryDays:
-            observed ?? estimatedExpiry?.difference(registeredAt).inDays,
-      );
-    }
-
-    final previewed = _previewed;
-    _previewed = null;
-    final lookup = isStoreBarcode(normalizedBarcode)
-        ? const OffNotFound()
-        : previewed != null && previewed.$1 == normalizedBarcode
-        ? previewed.$2
-        : await _offClient.lookup(
-            normalizedBarcode,
-            languageCode: languageCode,
-          );
-    switch (lookup) {
-      case OffFound(product: final data):
-        // The exact lookup is evaluated by the pipeline, which infers the
-        // shelf life from the product's tags, then its name.
-        final evaluated = _pipeline.ingestBarcode(
-          barcode: normalizedBarcode,
-          exactMatch: CatalogProduct(
-            id: normalizedBarcode,
-            name: data.name ?? normalizedBarcode,
-            barcode: normalizedBarcode,
-          ),
-          registeredAt: registeredAt,
-          metadata: IngestionMetadata(
-            sourceId: 'barcode',
-            tags: data.tags,
-            imageUrl: data.imageUrl,
-          ),
-        );
-        final shelfLifeDays = evaluated.shelfLifeDays;
-        final estimatedExpiry =
-            confirmedExpiry ??
-            (shelfLifeDays == null
-                ? null
-                : registeredAt.add(Duration(days: shelfLifeDays)));
-        final newProduct = Product(
-          id: '',
-          name: data.name ?? normalizedBarcode,
-          description: '',
-          userId: userId,
-          nonExpiringQuantity: estimatedExpiry == null ? 1 : 0,
-          barcode: normalizedBarcode,
-          imageUrl: data.imageUrl,
-          tags: data.tags,
-          source: IngestionSource.barcode,
-          expiries: estimatedExpiry != null
-              ? [
-                  ExpiryEntry(
-                    quantity: 1,
-                    expirationDate: estimatedExpiry,
-                    estimated: confirmedExpiry == null,
-                    registeredAt: registeredAt,
-                  ),
-                ]
-              : [],
-        );
-
-        _validateOrThrow(newProduct);
-        final addedProduct = await _productRepository.add(newProduct);
-        invalidateCache();
-        _logger.i('Created new product from OFF API: $normalizedBarcode');
-        return ScanAddProductResult(
-          product: addedProduct,
-          matchedExisting: false,
-          // A date from the code is not an assumption about shelf life.
-          estimatedExpiryDays: confirmedExpiry != null
-              ? null
-              : estimatedExpiry?.difference(registeredAt).inDays,
-        );
-      case OffOffline():
-        // Save the barcode now and look it up once the connection returns.
-        final placeholder = Product(
-          id: '',
-          name: normalizedBarcode,
-          description: '',
-          userId: userId,
-          nonExpiringQuantity: confirmedExpiry == null ? 1 : 0,
-          barcode: normalizedBarcode,
-          source: IngestionSource.barcode,
-          expiries: [
-            if (confirmedExpiry != null)
-              ExpiryEntry(
-                quantity: 1,
-                expirationDate: confirmedExpiry,
-                registeredAt: registeredAt,
-              ),
-          ],
-        );
-        _validateOrThrow(placeholder);
-        final saved = await _productRepository.add(placeholder);
-        invalidateCache();
-        await _lookupQueue.enqueue(
-          QueuedBarcodeLookup(
-            productId: saved.id,
-            barcode: normalizedBarcode,
-            languageCode: languageCode,
-          ),
-        );
-        _logger.i('Offline: queued lookup for barcode $normalizedBarcode');
-        return ScanAddProductResult(
-          product: saved,
-          matchedExisting: false,
-          offline: true,
-        );
-      case OffNotFound():
-        // Return an unsaved draft to prefill the manual-entry form; its empty
-        // id is assigned by the repository on save.
-        _logger.i('Barcode not found on OFF API: $normalizedBarcode');
-        return ScanAddProductResult(
-          product: Product(
-            id: '',
-            name: '',
-            description: '',
-            userId: userId,
-            nonExpiringQuantity: confirmedExpiry == null ? 1 : 0,
-            barcode: normalizedBarcode,
-            source: IngestionSource.barcode,
-            expiries: [
-              if (confirmedExpiry != null)
-                ExpiryEntry(
-                  quantity: 1,
-                  expirationDate: confirmedExpiry,
-                  registeredAt: registeredAt,
-                ),
-            ],
-          ),
-          matchedExisting: false,
-          notFound: true,
-        );
-    }
-  }
-
-  Future<int>? _replay;
-
-  /// Looks up barcodes queued while offline and fills in their placeholder
-  /// products. Stops at the first lookup that is still offline; returns the
-  /// number of products updated. Concurrent calls share one run.
-  Future<int> replayQueuedLookups() =>
-      _replay ??= _replayQueuedLookups().whenComplete(() => _replay = null);
-
-  Future<int> _replayQueuedLookups() async {
-    var resolved = 0;
-    for (final entry in _lookupQueue.entries) {
-      final lookup = await _offClient.lookup(
-        entry.barcode,
-        languageCode: entry.languageCode,
-      );
-      if (lookup is OffOffline) break;
-      if (lookup case OffFound(product: final data)) {
-        try {
-          final current = await _productRepository.get(entry.productId);
-          // Skip a placeholder that was deleted or edited in the meantime.
-          if (current != null && current.name == entry.barcode) {
-            final updated = current.copyWith(
-              name: data.name ?? current.name,
-              imageUrl: data.imageUrl ?? current.imageUrl,
-              tags: {...current.tags, ...data.tags}.toList(),
-            );
-            _validateOrThrow(updated);
-            await _productRepository.update(updated);
-            invalidateCache();
-            resolved++;
-          }
-        } catch (error, stack) {
-          _logger.w(
-            'Failed to update queued product ${entry.productId}',
-            error: error,
-            stackTrace: stack,
-          );
-        }
-      }
-      await _lookupQueue.remove(entry);
-    }
-    if (resolved > 0) _logger.i('Resolved $resolved queued barcode lookups.');
-    return resolved;
   }
 
   /// Fetches all products for a specific user
@@ -922,10 +557,6 @@ class ProductService {
     }
   }
 
-  /// The product of [userId] with [barcode], or null.
-  Future<Product?> findOwnedByBarcode(String userId, String barcode) async =>
-      _findByBarcode(await getProducts(userId), barcode.trim());
-
   Future<void> deleteProduct(String id) async {
     _logger.i('Deleting product: $id');
     try {
@@ -968,44 +599,5 @@ class StockCommandResult {
     required this.product,
     required this.commands,
     this.unmatchedUnits = 0,
-  });
-}
-
-/// What a barcode or catalog lookup found, before anything is saved.
-class ProductLookupResult {
-  /// Open Food Facts products the user can choose from.
-  final List<OffProductData> candidates;
-
-  /// Open Food Facts knows exactly the barcode that was looked up.
-  final bool exact;
-
-  /// The user already has a product with the barcode.
-  final bool owned;
-  final bool offline;
-
-  const ProductLookupResult({
-    this.candidates = const [],
-    this.exact = false,
-    this.owned = false,
-    this.offline = false,
-  });
-}
-
-class ScanAddProductResult {
-  final Product product;
-  final bool matchedExisting;
-  final bool notFound;
-
-  /// Open Food Facts was unreachable: the barcode was saved as a placeholder
-  /// product and its lookup is queued until the connection returns.
-  final bool offline;
-  final int? estimatedExpiryDays;
-
-  const ScanAddProductResult({
-    required this.product,
-    required this.matchedExisting,
-    this.notFound = false,
-    this.offline = false,
-    this.estimatedExpiryDays,
   });
 }

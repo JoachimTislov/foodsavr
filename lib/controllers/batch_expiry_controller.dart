@@ -1,17 +1,20 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:core/core.dart' show Gs1Code, ObservedShelfLife;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:core/core.dart';
 
+import '../contracts/ids.dart';
+import '../controllers/collection_preferences_controller.dart';
+import '../domains/catalogue/api.dart';
+import '../domains/inventory/api.dart';
 import '../domains/intake/api.dart';
 import '../interfaces/i_auth_service.dart';
-import '../models/product_model.dart';
-import '../services/collection_service.dart';
-import '../services/open_food_facts_client.dart';
-import '../services/product_service.dart';
+import '../services/product_service.dart' show ReceiptLineChanged;
+import '../services/receipt_barcode_mapping.dart';
+import '../services/scan_stock_service.dart';
 import '../utils/barcode_scan_action.dart';
-import 'collection_preferences_controller.dart';
 
 /// One expiry saved during a batch session.
 class RegisteredExpiry {
@@ -34,47 +37,74 @@ enum ExpiryEstimateBasis {
   /// Median of this household's earlier confirmed dates for the product.
   history,
 
-  /// [ShelfLifeInferer] category or tag default, when there is no history.
+  /// A category or tag default, when there is no history.
   typical,
 }
 
-/// State of a batch expiry session: pick or create a product, capture its
+/// State of a batch expiry session: pick or register a product, capture its
 /// expiry, save, repeat.
+///
+/// The products offered are the owner's registrations that hold stock, and
+/// every save writes one independent dated inventory entry through the
+/// inventory domain (#797); registering a new one writes a personal
+/// catalogue entry through the catalogue domain.
 class BatchExpiryController extends ChangeNotifier {
-  final ProductService _products;
-  final CollectionService _collections;
+  final CatalogueApi _catalogue;
+  final InventoryEntryApi _inventory;
   final CollectionPreferencesController _preferences;
   final IAuthService _auth;
 
   /// The session's open receipt lines (S4): what a scanned barcode can
-  /// still match. Null only where a caller wired no receipt flow at all.
+  /// still match, keyed by the registration the line's stock belongs to.
+  /// Null only where a caller wired no receipt flow at all.
   final IntakeReceiptLineTracker? receiptLines;
   final String? collectionId;
 
   BatchExpiryController({
-    required ProductService products,
-    required CollectionService collections,
+    required CatalogueApi catalogue,
+    required InventoryEntryApi inventory,
     required CollectionPreferencesController preferences,
     required IAuthService auth,
     this.receiptLines,
     this.collectionId,
-  }) : _products = products,
-       _collections = collections,
+  }) : _catalogue = catalogue,
+       _inventory = inventory,
        _preferences = preferences,
        _auth = auth;
 
-  /// Units of [product] its open receipt line still holds; 0 when the
-  /// product is not a tracked line of this session.
-  int openReceiptUnitsOf(Product product) =>
+  /// Units of [product]'s open receipt line; 0 when it is not a tracked
+  /// line of this session.
+  int openReceiptUnitsOf(CatalogueEntry product) =>
       receiptLines?.openUnitsFor(product.id) ?? 0;
 
   /// The chain [product]'s receipt line was bought at, when it is tracked.
-  String? receiptChainOf(Product product) =>
+  String? receiptChainOf(CatalogueEntry product) =>
       receiptLines?.entryFor(product.id)?.chain;
+
+  /// The same registration with [barcode] remembered, so the next scan of
+  /// that code finds this receipt line.
+  CatalogueEntry _withBarcode(CatalogueEntry product, String barcode) =>
+      CatalogueEntry(
+        id: product.id,
+        ownerId: product.ownerId,
+        name: product.name,
+        barcode: barcode,
+        brand: product.brand,
+        category: product.category,
+        defaultShelfLifeDays: product.defaultShelfLifeDays,
+        unit: product.unit,
+        imageUrl: product.imageUrl,
+        source: product.source,
+        notes: product.notes,
+        tags: product.tags,
+        globalProductId: product.globalProductId,
+        createdAt: product.createdAt,
+        updatedAt: product.updatedAt,
+      );
 
   /// Open receipt lines of this session, including ones outside the three
   /// barcode-less suggestions.
-  List<Product> get openReceiptLines {
+  List<CatalogueEntry> get openReceiptLines {
     final lines = [
       for (final product in owned)
         if (openReceiptUnitsOf(product) > 0) product,
@@ -88,18 +118,20 @@ class BatchExpiryController extends ChangeNotifier {
     return openReceiptLines.any((line) => !shown.contains(line.id));
   }
 
-  List<Product> owned = [];
-  Product? selected;
+  /// The owner's registrations that hold stock, name first.
+  List<CatalogueEntry> owned = [];
+  CatalogueEntry? selected;
   bool creating = false;
   String draftName = '';
   String? draftBarcode;
-  List<Product> receiptCandidates = const [];
+  List<CatalogueEntry> receiptCandidates = const [];
   String? receiptBarcode;
   List<String> draftTags = const [];
   DateTime? date;
 
   /// When the current item was scanned or chosen. [estimate] adds the shelf
-  /// life to this instant, and [save] stores it as [ExpiryEntry.registeredAt].
+  /// life to this instant, and [save] stores it as the entry's registration
+  /// time.
   DateTime? scannedAt;
 
   /// True when [date] was estimated rather than read from the pack.
@@ -149,8 +181,45 @@ class BatchExpiryController extends ChangeNotifier {
     if (!_disposed) super.notifyListeners();
   }
 
+  OwnerId? get _owner {
+    final user = _auth.getUserId();
+    return user == null ? null : OwnerId(user);
+  }
+
   Future<void> load() async {
-    owned = await _products.getProducts(_auth.getUserId());
+    final owner = _owner;
+    if (owner != null) {
+      final entries = await _inventory.listEntries(owner);
+      final registrations = await _catalogue.listPersonal(owner);
+      final byId = {for (final r in registrations) r.id: r};
+      final seen = <String>{};
+      owned = [
+        for (final entry in entries)
+          if (seen.add(entry.product.productId.value))
+            byId[entry.product.productId.value] ??
+                CatalogueEntry(
+                  id: entry.product.productId.value,
+                  ownerId: owner,
+                  name: entry.product.name,
+                  barcode: entry.product.barcode,
+                  category: entry.product.category,
+                ),
+      ]..sort((a, b) => a.name.compareTo(b.name));
+      // The confirmed, registered batches an estimate is mediated from,
+      // keyed by registration, so estimating never refetches.
+      final confirmed = <String, List<(DateTime, DateTime)>>{};
+      for (final entry in entries) {
+        if (!entry.estimated &&
+            entry.expiryDate != null &&
+            entry.registeredAt != null) {
+          confirmed.putIfAbsent(entry.product.productId.value, () => []).add((
+            entry.registeredAt!,
+            entry.expiryDate!,
+          ));
+        }
+      }
+      _confirmedBatches = confirmed;
+    }
     if (!_restored && _progressKey != null) {
       _restored = true;
       try {
@@ -203,8 +272,8 @@ class BatchExpiryController extends ChangeNotifier {
     }
   }
 
-  /// Own products whose name or barcode contains [query].
-  List<Product> matches(String query) {
+  /// Own registrations whose name or barcode contains [query].
+  List<CatalogueEntry> matches(String query) {
     final needle = query.trim().toLowerCase();
     if (needle.isEmpty) return const [];
     return [
@@ -215,7 +284,7 @@ class BatchExpiryController extends ChangeNotifier {
     ];
   }
 
-  void select(Product product) {
+  void select(CatalogueEntry product) {
     receiptCandidates = const [];
     receiptBarcode = null;
     selected = product;
@@ -236,7 +305,7 @@ class BatchExpiryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Starts a fresh expiry entry for the newly selected product.
+  /// Starts a fresh expiry capture for the newly selected product.
   void _takeProduct() {
     date = null;
     estimated = false;
@@ -273,30 +342,39 @@ class BatchExpiryController extends ChangeNotifier {
 
   /// Fills [date] when the pack has no readable date.
   ///
-  /// The date is the scan time plus the median shelf life of earlier confirmed
-  /// samples for the selected product. Pass [scannedAt] to use that instant;
-  /// otherwise the [scannedAt] already recorded for this item, or now, is
-  /// used, and the chosen instant is stored. Samples that are estimates, or
-  /// that have no [ExpiryEntry.registeredAt], are ignored. With no samples,
-  /// the days come from [ShelfLifeInferer] (a tag, then the category).
-  /// Returns false when neither source has a number of days.
+  /// The date is the scan time plus the median shelf life of the owner's
+  /// confirmed batches of the product, then the registration's own shelf
+  /// life, then a tag, category, or name rule; the last stop is the typical
+  /// default.
   bool estimate({DateTime? scannedAt}) {
     final at = scannedAt ?? this.scannedAt ?? DateTime.now();
-    final product = selected;
-    final median = product?.observedShelfLifeDays;
-    final int days;
-    final ExpiryEstimateBasis basis;
-    if (median != null) {
-      days = median;
-      basis = ExpiryEstimateBasis.history;
-    } else {
-      final typical = ShelfLifeInferer().estimate(
-        tags: product?.tags ?? draftTags,
-        category: product?.category,
-        normalizedName: productName.toLowerCase(),
+    final entry = selected;
+    final owner = _owner;
+    var days = 14;
+    var basis = ExpiryEstimateBasis.typical;
+    if (entry != null && owner != null) {
+      final batches = _confirmedBatches[entry.id] ?? const [];
+      final resolved = ScanStockService.estimateFromSources(
+        observedDays: [
+          for (final (registeredAt, expiryDate) in batches)
+            if (ObservedShelfLife.sample(
+                  registeredAt: registeredAt,
+                  expiresAt: expiryDate,
+                )
+                case final int sample)
+              sample,
+        ],
+        defaultShelfLifeDays: entry.defaultShelfLifeDays,
+        tags: entry.tags,
+        category: entry.category,
+        name: entry.name,
       );
-      days = typical?.days ?? ShelfLifeInferer.defaultDays[FoodCategory.other]!;
-      basis = ExpiryEstimateBasis.typical;
+      if (resolved != null) {
+        days = resolved.days;
+        basis = resolved.fromHistory
+            ? ExpiryEstimateBasis.history
+            : ExpiryEstimateBasis.typical;
+      }
     }
     this.scannedAt = at;
     date = ObservedShelfLife.expiryDate(at, days);
@@ -315,8 +393,8 @@ class BatchExpiryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Matches an exact open receipt line first. Otherwise an owned product or
-  /// new draft is shown alongside any suggested receipt lines.
+  /// Matches an exact open receipt line first. Otherwise an own registration
+  /// or a new draft is shown alongside any suggested receipt lines.
   ///
   /// A [Gs1Code] is looked up by [Gs1Code.barcode]. Its [Gs1Code.bestExpiry],
   /// when the code carries one, is filled in as a confirmed date. A plain
@@ -329,9 +407,9 @@ class BatchExpiryController extends ChangeNotifier {
       case Gs1Code code:
         await _handleBarcode(code.barcode, languageCode);
         if (code.bestExpiry case final expiry?) setDate(expiry);
-      case OffProductData(:final barcode, :final name, :final tags):
+      case CatalogueEntry(:final barcode, :final name, :final tags):
         if (barcode == null) {
-          startNew(name ?? '', tags: tags);
+          startNew(name, tags: tags);
         } else {
           await _handleBarcode(barcode, languageCode, name: name, tags: tags);
         }
@@ -350,9 +428,10 @@ class BatchExpiryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void chooseReceiptLine(Product product, String barcode) {
+  void chooseReceiptLine(CatalogueEntry product, String barcode) {
     final at = scannedAt;
-    // A suggested receipt line can replace the product from the current scan.
+    // A suggested receipt line can replace the product from the current
+    // scan.
     final scannedDate = receiptCandidates.contains(product) && !estimated
         ? date
         : null;
@@ -370,13 +449,13 @@ class BatchExpiryController extends ChangeNotifier {
     String? name,
     List<String> tags = const [],
   }) async {
-    final normalized = ProductService.normalizeBarcode(barcode);
-    final storeCode = ProductService.isStoreBarcode(normalized);
+    final owner = _owner;
+    if (owner == null) return;
+    final normalized = normalizeBarcode(barcode);
+    final storeCode = isStoreBarcode(normalized);
     final open = owned.where((p) => openReceiptUnitsOf(p) > 0);
     final exact = open.where(
-      (p) =>
-          p.barcode != null &&
-          ProductService.normalizeBarcode(p.barcode!) == normalized,
+      (p) => p.barcode != null && normalizeBarcode(p.barcode!) == normalized,
     );
     final firstMatch = exact.firstOrNull;
     if (firstMatch != null) {
@@ -388,20 +467,21 @@ class BatchExpiryController extends ChangeNotifier {
       return;
     }
 
-    final userId = _auth.getUserId();
-    final existing = userId == null || storeCode
-        ? null
-        : await _products.findOwnedByBarcode(userId, barcode);
-    var resolved = storeCode ? null : existing?.name ?? name;
-    if (!storeCode && resolved == null && existing == null) {
-      final lookup = await _products.lookupByBarcode(
-        userId: userId,
-        barcode: barcode,
-        languageCode: languageCode,
-      );
-      if (lookup.exact) {
-        resolved = lookup.candidates.first.name;
-        tags = lookup.candidates.first.tags;
+    var resolved = storeCode ? null : name;
+    CatalogueEntry? existing;
+    if (!storeCode) {
+      switch (await _catalogue.lookupBarcode(normalized, ownerId: owner)) {
+        case final CatalogueLookupFound found:
+          if (found.entry.ownerId == owner) {
+            existing = found.entry;
+            resolved = existing.name;
+          } else if (resolved == null) {
+            resolved = found.entry.name;
+            tags = found.entry.tags;
+          }
+        case CatalogueLookupNotFound():
+        case CatalogueLookupUnavailable():
+          break;
       }
     }
     if (existing != null) {
@@ -414,81 +494,127 @@ class BatchExpiryController extends ChangeNotifier {
         tags: storeCode ? [] : tags,
       );
     }
-    final matcher = FuzzyMatcher(minConfidence: 0);
-    final query = LineItem(
-      id: barcode,
-      rawName: resolved ?? '',
-      normalizedName: (resolved ?? '').toLowerCase(),
-    );
-    // A suggested line is scored by the label this session's tracker holds
-    // for it; a product with no tracked label cannot be suggested.
-    double score(Product p) {
-      final lineName = receiptLines?.entryFor(p.id)?.lineName;
-      if (lineName == null || lineName.trim().isEmpty) return 0;
-      return matcher.match(query, [
-        CatalogProduct(id: p.id, name: lineName),
-      ]).confidence;
-    }
 
+    // A suggested line is matched by the label this session's tracker holds
+    // for it; a registration with no tracked label cannot be suggested.
+    final needle = (resolved ?? '').toLowerCase();
     final suggestions = open.where((p) => p.barcode == null).toList()
-      ..sort((a, b) => score(b).compareTo(score(a)));
+      ..sort(
+        (a, b) =>
+            _labelScore(needle, b.id).compareTo(_labelScore(needle, a.id)),
+      );
     receiptCandidates = suggestions.take(3).toList();
   }
 
-  /// Saves the expiry on the selected or new product and resets the form. A
-  /// failure to place a new product in its inventory is thrown after the
-  /// expiry itself was registered.
+  double _labelScore(String needle, String id) {
+    final lineName = receiptLines?.entryFor(id)?.lineName;
+    if (lineName == null || lineName.trim().isEmpty) return 0;
+    final normalized = lineName.trim().toLowerCase();
+    if (needle.isEmpty) return 0;
+    return needle
+        .split(' ')
+        .where((word) => word.isNotEmpty && normalized.contains(word))
+        .length
+        .toDouble();
+  }
+
+  /// The owner's confirmed, dated, registered batches of stock, keyed by
+  /// registration: the samples an estimate is mediated from. Filled by
+  /// [load], so estimating never refetches.
+  Map<String, List<(DateTime, DateTime)>> _confirmedBatches = const {};
+
+  /// Saves the expiry on the selected or new registration and resets the
+  /// form.
   Future<void> save() async {
     final expiry = date;
     if (!canSave || expiry == null) return;
+    final owner = _owner;
+    if (owner == null) return;
     saving = true;
     notifyListeners();
     // The signed-in user can change while the write is pending.
     final progressKey = _progressKey;
-    String? newProductId;
+    final locationId =
+        collectionId ?? await _preferences.resolveDefaultInventoryId();
     try {
-      final Product saved;
-      if (selected case final product?) {
-        saved = receiptBarcode != null
-            ? await _products.matchReceiptLine(
-                product,
+      final CatalogueEntry saved;
+      final entry = selected;
+      if (entry case final product?) {
+        final chain = receiptBarcode == null ? null : receiptChainOf(product);
+        final lineUnits = receiptBarcode == null
+            ? 0
+            : openReceiptUnitsOf(product);
+        if (receiptBarcode != null && (chain == null || quantity > lineUnits)) {
+          throw ReceiptLineChanged();
+        }
+        var current = product;
+        final matchedBarcode = receiptBarcode;
+        if (matchedBarcode != null && current.barcode != matchedBarcode) {
+          current = await _catalogue.savePersonal(
+            _withBarcode(current, matchedBarcode),
+          );
+        }
+        saved = current;
+        await _inventory.addEntry(
+          owner,
+          product: current.toSnapshot(),
+          quantity: quantity,
+          operationId: OperationId(_operationId()),
+          expiryDate: expiry,
+          estimated: estimated,
+          estimatedFromHistory:
+              estimated && estimateBasis == ExpiryEstimateBasis.history
+              ? true
+              : null,
+          registeredAt: scannedAt,
+          locationId: locationId,
+        );
+        if (receiptBarcode != null) {
+          // Matching a receipt line re-dates its open units: they leave the
+          // product's undated batches and become this dated batch.
+          await _consumeUndated(owner, current.id, quantity);
+          final consumed = receiptLines?.consume(current.id, quantity);
+          final lineName = consumed?.lineName;
+          if (chain != null && lineName != null) {
+            try {
+              await ReceiptBarcodeMapping().remember(
+                owner.value,
+                chain,
+                lineName,
                 receiptBarcode!,
-                expiry,
-                quantity: quantity,
-                estimated: estimated,
-                registeredAt: scannedAt ?? DateTime.now(),
-                fromHistory: estimateBasis == ExpiryEstimateBasis.history,
-              )
-            : await _products.addExpiry(
-                product.id,
-                expiry,
-                quantity: quantity,
-                estimated: estimated,
-                fromHistory: estimateBasis == ExpiryEstimateBasis.history,
-                registeredAt: scannedAt,
               );
+            } catch (error) {
+              debugPrint(
+                'The local barcode mapping could not be cached: $error',
+              );
+            }
+          }
+        }
       } else {
-        final userId = _auth.getUserId();
-        if (userId == null) throw StateError('No signed-in user');
-        saved = await _products.createProduct(
-          Product(
+        final registered = await _catalogue.savePersonal(
+          CatalogueEntry(
             id: '',
+            ownerId: owner,
             name: draftName.trim(),
-            description: '',
-            userId: userId,
             barcode: draftBarcode,
             tags: draftTags,
-            expiries: [
-              ExpiryEntry(
-                quantity: quantity,
-                expirationDate: expiry,
-                estimated: estimated,
-                registeredAt: scannedAt,
-              ),
-            ],
           ),
         );
-        newProductId = saved.id;
+        saved = registered;
+        await _inventory.addEntry(
+          owner,
+          product: registered.toSnapshot(),
+          quantity: quantity,
+          operationId: OperationId(_operationId()),
+          expiryDate: expiry,
+          estimated: estimated,
+          estimatedFromHistory:
+              estimated && estimateBasis == ExpiryEstimateBasis.history
+              ? true
+              : null,
+          registeredAt: scannedAt,
+          locationId: locationId,
+        );
       }
       registered.insert(
         0,
@@ -513,13 +639,46 @@ class BatchExpiryController extends ChangeNotifier {
       saving = false;
       notifyListeners();
     }
-    if (newProductId != null) {
-      final target =
-          collectionId ?? await _preferences.resolveDefaultInventoryId();
-      if (target != null) {
-        await _collections.addProductToCollection(target, newProductId);
-      }
-    }
     await load();
   }
+
+  /// Moves [units] out of [productId]'s undated batches, the deterministic
+  /// pool first. Dated batches are a different purchase and stay.
+  Future<void> _consumeUndated(
+    OwnerId owner,
+    String productId,
+    int units,
+  ) async {
+    final undated =
+        (await _inventory.listEntries(owner))
+            .where(
+              (entry) =>
+                  entry.product.productId.value == productId &&
+                  entry.expiryDate == null &&
+                  entry.quantity > 0,
+            )
+            .toList()
+          ..sort((a, b) {
+            final aPool = a.id.value.startsWith('p_') ? 0 : 1;
+            final bPool = b.id.value.startsWith('p_') ? 0 : 1;
+            return aPool.compareTo(bPool);
+          });
+    var left = units;
+    for (final entry in undated) {
+      if (left <= 0) break;
+      final take = math.min(left, entry.quantity);
+      await _inventory.consumeEntry(
+        owner,
+        entry.id,
+        quantity: take,
+        operationId: OperationId(_operationId()),
+      );
+      left -= take;
+    }
+  }
+
+  int _operations = 0;
+
+  String _operationId() =>
+      'batch-${DateTime.now().microsecondsSinceEpoch}-${_operations++}';
 }

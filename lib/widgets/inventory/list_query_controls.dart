@@ -6,6 +6,7 @@ import '../../models/collection_model.dart';
 import '../../models/product_model.dart';
 import '../product/product_status_style.dart';
 import '../../constants/product_categories.dart';
+import '../../constants/stock_status.dart';
 
 class ListQueryControls extends StatelessWidget {
   const ListQueryControls({

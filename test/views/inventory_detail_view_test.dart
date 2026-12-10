@@ -12,7 +12,6 @@ import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
 import 'package:logger/logger.dart';
@@ -96,7 +95,6 @@ void main() {
         ProductService(
           repository,
           ProductModelValidator(),
-          ShelfLifeService(),
           Logger(level: Level.off),
         ),
       )

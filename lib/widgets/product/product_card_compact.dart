@@ -7,6 +7,7 @@ import '../../constants/product_categories.dart';
 import 'product_icon.dart';
 import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
+import '../../constants/stock_status.dart';
 
 class ProductCardCompact extends WatchingWidget {
   final Product product;

@@ -289,7 +289,7 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
       ownerId: ownerId,
       product: product,
       quantity: quantity,
-      expiryDate: expiryDate?.toUtc(),
+      expiryDate: expiryDate == null ? null : utcCalendarDay(expiryDate),
       estimated: estimated && expiryDate != null,
       estimatedFromHistory: estimated && estimatedFromHistory == true
           ? true
@@ -459,7 +459,7 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
       );
     }
     entry
-      ..expiryDate = expiryDate?.toUtc()
+      ..expiryDate = expiryDate == null ? null : utcCalendarDay(expiryDate)
       ..estimated = estimated && expiryDate != null
       ..estimatedFromHistory = estimated && estimatedFromHistory == true
           ? true
