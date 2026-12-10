@@ -17,6 +17,7 @@ import 'firebase_options.dart';
 import 'firebase_options_prod.dart';
 import 'interfaces/i_auth_service.dart';
 import 'interfaces/i_error_reporter.dart';
+import 'platform/lifecycle/app_tasks.dart';
 import 'register_module.dart';
 import 'app/router.dart';
 import 'service_locator.dart';
@@ -206,6 +207,8 @@ Future<void> _startApp() async {
   final moduleRemoteConfig = getIt<FeatureModuleRemoteConfig>();
   await moduleRemoteConfig.loadCached();
   unawaited(moduleRemoteConfig.start());
+  // Run the registered startup plugins before the app is usable.
+  await getIt<StartupTaskRunner>().runAll();
   // Look up barcodes that were scanned while offline once a connection returns.
   getIt<OfflineSync>().start();
 
