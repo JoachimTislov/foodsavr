@@ -12,6 +12,7 @@ library;
 import '../../contracts/ids.dart';
 import '../../contracts/product_snapshot.dart';
 import '../../contracts/stock_outcome.dart';
+import 'src/duplicate_detector.dart';
 
 export 'src/duplicate_detector.dart';
 
@@ -66,6 +67,9 @@ class IntakeSubmission {
     required this.channel,
     required this.items,
     this.externalId,
+    this.storeChain,
+    this.purchasedAt,
+    this.totalCents,
   });
 
   /// A camera-OCR submit; [sourceId] keys the #731 serialization.
@@ -73,6 +77,9 @@ class IntakeSubmission {
     required this.ownerId,
     required this.sourceId,
     required this.items,
+    this.storeChain,
+    this.purchasedAt,
+    this.totalCents,
   }) : channel = IntakeChannel.camera,
        externalId = null;
 
@@ -84,6 +91,9 @@ class IntakeSubmission {
     // ignore: prefer_initializing_formals
     required String externalId,
     required this.items,
+    this.storeChain,
+    this.purchasedAt,
+    this.totalCents,
   }) : channel = IntakeChannel.external,
        // ignore: prefer_initializing_formals
        externalId = externalId;
@@ -98,6 +108,15 @@ class IntakeSubmission {
 
   /// The source's own id of the transaction, for an external channel.
   final String? externalId;
+
+  /// Optional store chain name used for privacy-safe duplicate fingerprinting.
+  final String? storeChain;
+
+  /// Optional purchase timestamp used for UTC day-bucket fingerprinting.
+  final DateTime? purchasedAt;
+
+  /// Optional purchase total in minor units (cents/øre) for fingerprinting.
+  final int? totalCents;
 
   final List<IntakeItem> items;
 }
@@ -129,10 +148,16 @@ class IntakePass {
 class IntakeReview {
   /// Builds a review of [submission]; callers receive it from
   /// [IntakeApi.review] instead.
-  IntakeReview(this.submission) : items = List.of(submission.items);
+  IntakeReview(this.submission, {this.duplicateCheck})
+    : items = List.of(submission.items);
 
   /// The submit under review.
   final IntakeSubmission submission;
+
+  /// Duplicate-registration verdict computed when [IntakeApi.review] ran
+  /// against [SessionDuplicateGuard] (ADR 0014, #768), or null when no
+  /// guard was wired.
+  final IntakeDuplicateCheck? duplicateCheck;
 
   /// The review's items, in submit order.
   final List<IntakeItem> items;

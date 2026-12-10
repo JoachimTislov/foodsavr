@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:core/core.dart';
 import 'package:crypto/crypto.dart';
 import 'package:injectable/injectable.dart';
 
@@ -27,9 +28,11 @@ import '../../inventory/api.dart';
 /// pending (#193).
 @LazySingleton(as: IntakeApi)
 class SessionIntakeApi implements IntakeApi {
-  SessionIntakeApi(this._inventory);
+  SessionIntakeApi(this._inventory, {SessionDuplicateGuard? duplicateGuard})
+    : _duplicateGuard = duplicateGuard;
 
   final InventoryApi _inventory;
+  final SessionDuplicateGuard? _duplicateGuard;
 
   /// Maximum distinct product lines one stock effect accepts (`firestore.rules`).
   static const int maxLinesPerPass = 100;
@@ -48,7 +51,11 @@ class SessionIntakeApi implements IntakeApi {
         (submission.externalId == null || submission.externalId!.isEmpty)) {
       throw ArgumentError('An external submit needs its external id');
     }
-    return IntakeReview(submission);
+    final duplicateCheck = _duplicateGuard?.check(
+      submission.ownerId,
+      _fingerprintOf(submission),
+    );
+    return IntakeReview(submission, duplicateCheck: duplicateCheck);
   }
 
   @override
@@ -109,12 +116,45 @@ class SessionIntakeApi implements IntakeApi {
         occurredAt: DateTime.now(),
       ),
     );
+    final firstActivePass = review.passes.every((pass) => pass.reverted);
     final pass = IntakePass(
       operationId: operationId,
       itemIndexes: appliedIndexes,
     );
     review.applied(pass);
+    if (firstActivePass && !outcome.duplicate) {
+      _duplicateGuard?.record(
+        review.submission.ownerId,
+        _fingerprintOf(review.submission),
+      );
+    }
     return IntakeApply(review: review, pass: pass, outcome: outcome);
+  }
+
+  PurchaseFingerprint _fingerprintOf(IntakeSubmission submission) {
+    final isExternal = submission.channel == IntakeChannel.external;
+    final registeredAt = submission.purchasedAt ?? DateTime.utc(1970);
+    return PurchaseFingerprint.fromLineItems(
+      items: [
+        for (final (index, item) in submission.items.indexed)
+          LineItem(
+            id: '${submission.sourceId}:$index',
+            rawName: item.product.name,
+            source: isExternal
+                ? IngestionSource.loyaltyApi
+                : IngestionSource.receipt,
+            quantity: item.quantity,
+            barcode: item.product.barcode,
+            purchasedAt: submission.purchasedAt,
+            registeredAt: registeredAt,
+          ),
+      ],
+      storeChain: submission.storeChain,
+      totalCents: submission.totalCents,
+      purchasedAt: submission.purchasedAt,
+      sourceId: isExternal ? submission.sourceId : null,
+      externalTransactionId: isExternal ? submission.externalId : null,
+    );
   }
 
   Future<RevertOutcome> _revertPass(

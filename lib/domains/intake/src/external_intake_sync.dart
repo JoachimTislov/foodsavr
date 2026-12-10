@@ -100,6 +100,8 @@ class SessionExternalIntakeSync implements ExternalIntakeSync {
           ownerId: ownerId,
           sourceId: source.id,
           externalId: transaction.externalId,
+          storeChain: transaction.chain,
+          purchasedAt: transaction.purchasedAt,
           items: [
             for (final line in transaction.lines)
               IntakeItem(product: _snapshot(line), quantity: line.quantity),
