@@ -1220,6 +1220,101 @@ class MainReviewModeTest(unittest.TestCase):
         rc, executed, _ = self.run_main("true")
         self.assertEqual((rc, executed), (0, [("merge", 10)]))
 
+    def _quota_skipped(self, number=10, **kw):
+        head = kw.pop("head", f"{number:07d}")
+        extra = kw.pop("attestation_extra", "")
+        return pr(
+            number,
+            head=head,
+            files=kw.pop("files", ["docs/a.md"]),
+            reviews=[{
+                "state": "COMMENTED",
+                "commit": head,
+                "author": "github-actions[bot]",
+                "bot": True,
+                "author_association": "NONE",
+                "body": (
+                    '<!-- agent-review: {"pr": %s, "head_sha": "%s", "tier": "fast", '
+                    '"status": "skipped", "reason": "quota-exhausted"%s} -->'
+                ) % (number, head, extra),
+            }],
+            **kw,
+        )
+
+    def _run_quota_main(self, candidate, capacity=(True, "headroom on claude")):
+        requested = []
+
+        class FakeGitHub(OfflineGitHub):
+            def prs(self):
+                return [candidate]
+
+            def populate_patch_ids(self, prs):
+                pass
+
+            def risk_bypass_value(self):
+                return None, None
+
+            def request_review(self, p):
+                requested.append(p.number)
+                return "requested adaptive review re-run"
+
+            def train_ref_states(self):
+                return {}
+
+            def sync_train(self, train_plan, **kwargs):
+                return []
+
+        stdout = io.StringIO()
+        with (mock.patch.object(gate, "GitHub", FakeGitHub),
+              mock.patch.object(gate, "serialize", return_value=True),
+              mock.patch.object(gate.pr_review, "review_route_has_capacity", return_value=capacity),
+              mock.patch.dict("os.environ", {"AUTO_REVIEW": "true"})):
+            with redirect_stdout(stdout):
+                rc = gate.main(["--repo", "owner/repo", "--apply"])
+        return rc, requested, stdout.getvalue()
+
+    def test_quota_skipped_review_at_head_is_re_requested(self):
+        # #744: skipped review at head re-requests; the report names the wait, not a silent block.
+        candidate = self._quota_skipped()
+        report = gate.plan([candidate], NOW, history=[]).report
+        self.assertEqual(report[0][1], "blocked")
+        self.assertIn("review skipped at 0000010 (quota-exhausted)", report[0][2])
+        rc, requested, out = self._run_quota_main(candidate)
+        self.assertEqual(rc, 0)
+        self.assertEqual(requested, [10])
+        self.assertIn("requested adaptive review re-run", out)
+        self.assertIn("review skipped at 0000010 (quota-exhausted)", out)
+
+    def test_quota_skipped_review_waits_when_usage_is_exhausted(self):
+        candidate = self._quota_skipped()
+        rc, requested, out = self._run_quota_main(
+            candidate, capacity=(False, "all review providers exhausted"),
+        )
+        self.assertEqual((rc, requested), (0, []))
+        self.assertIn("waiting on quota-skipped review (all review providers exhausted)", out)
+        self.assertIn("review skipped at 0000010 (quota-exhausted)", out)
+
+    def test_quota_skipped_review_re_requests_on_fallback_provider(self):
+        rc, requested, out = self._run_quota_main(
+            self._quota_skipped(), capacity=(True, "fallback provider codex"),
+        )
+        self.assertEqual((rc, requested), (0, [10]))
+        self.assertIn("requested adaptive review re-run", out)
+
+    def test_quota_skipped_review_in_flight_is_not_re_requested(self):
+        rc, requested, out = self._run_quota_main(self._quota_skipped(review_running=True))
+        self.assertEqual((rc, requested), (0, []))
+        self.assertNotIn("requested adaptive review re-run", out)
+
+    def test_quota_skipped_review_waits_for_attested_reset_without_live_headroom(self):
+        reset = "2099-01-01T00:00:00+00:00"
+        candidate = self._quota_skipped(attestation_extra=f', "resets_at": "{reset}"')
+        rc, requested, out = self._run_quota_main(
+            candidate, capacity=(True, "review workflow will select a provider"),
+        )
+        self.assertEqual((rc, requested), (0, []))
+        self.assertIn("waiting on quota-skipped review (until 2099-01-01T00:00:00+00:00)", out)
+
 
 def bypass_pr(number=1, labels=(), **kw):
     return pr(number, labels=labels, **kw)
