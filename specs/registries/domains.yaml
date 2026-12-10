@@ -4,8 +4,8 @@
 # `collections` are adapter-private: a path appears only in the src/ adapter of
 # the domain that declares it, never in lib/contracts/ or another domain.
 # `dependencies` lists the domains whose api.dart a domain may import; the
-# graph must stay acyclic. A domain folder is created when its first real slice
-# lands, so every domain is spec-ahead until then.
+# graph must stay acyclic. All seven business domains are built and enforced
+# by scripts/ci/check_domain_imports.dart.
 
 version: 1
 
@@ -24,7 +24,7 @@ domains:
     collections:
       - owners/{ownerId}/catalogue
     dependencies: []
-    status: spec-ahead
+    status: built
   - id: inventory
     label: domain/inventory
     path: lib/domains/inventory
@@ -42,7 +42,7 @@ domains:
       - owners/{ownerId}/shopping
       - owners/{ownerId}/pending
     dependencies: [catalogue, inventory]
-    status: spec-ahead
+    status: built
   - id: history
     label: domain/history
     path: lib/domains/history
@@ -50,21 +50,21 @@ domains:
     collections:
       - owners/{ownerId}/history
     dependencies: []
-    status: spec-ahead
+    status: built
   - id: suggestions
     label: domain/suggestions
     path: lib/domains/suggestions
     responsibility: Replaceable derived caches (smart shopping suggestions, shelf life learned from history)
     collections: []
     dependencies: [catalogue, inventory, history]
-    status: spec-ahead
+    status: built
   - id: insights
     label: domain/insights
     path: lib/domains/insights
     responsibility: Activity feed and waste and spend projections, read from history and the current inventory snapshot
     collections: []
     dependencies: [inventory, history]
-    status: spec-ahead
+    status: built
 
 # The four non-domain layers serve every domain and carry no domain/* label.
 layers:
