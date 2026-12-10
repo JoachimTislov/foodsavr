@@ -2,7 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/widgets/inventory/list_sort_menu.dart';
+import 'package:foodsavr/widgets/product/view_mode_toggle.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/views/product_list_view.dart';
@@ -54,6 +58,30 @@ void main() {
   }
 
   final android = TargetPlatformVariant.only(TargetPlatform.android);
+
+  testWidgets('docks sort and view mode on the preferred edge', (tester) async {
+    await pump(tester, without('none'));
+
+    void expectCluster(ActionEdge edge) {
+      final title = tester.getRect(find.text('My products'));
+      final sort = tester.getRect(find.byType(ListSortMenu));
+      final mode = tester.getRect(find.byType(ViewModeToggle));
+      expect(mode.left, greaterThanOrEqualTo(sort.right - 1));
+      expect(mode.left - sort.right, lessThan(24));
+      if (edge == ActionEdge.trailing) {
+        expect(sort.left, greaterThan(title.right - 1));
+      } else {
+        expect(title.left, greaterThan(mode.right - 1));
+      }
+    }
+
+    expectCluster(ActionEdge.trailing);
+
+    await getIt<PreferencesController>().setActionEdge(ActionEdge.leading);
+    await tester.pumpAndSettle();
+
+    expectCluster(ActionEdge.leading);
+  });
 
   testWidgets('offers both scanners while their modules are on', (
     tester,

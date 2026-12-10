@@ -826,7 +826,12 @@
       "defaultInventoryHelp": "Nye varer legges til her når ingen lager er valgt.",
       "firstInventory": "Første lager",
       "noInventories": "Ingen lagre ennå",
-      "syncError": "Lagret bare på denne enheten; synkronisering mislyktes."
+      "syncError": "Lagret bare på denne enheten; synkronisering mislyktes.",
+      "actionsTitle": "Handlinger",
+      "actionEdge": "Side for knapper",
+      "actionEdgeHelp": "Knapper som gjelder en liste eller visning samles på denne kanten.",
+      "actionEdgeTrailing": "Etter innholdet",
+      "actionEdgeLeading": "Før innholdet"
     },
     "catalogueReview": {
       "section": "Katalog",

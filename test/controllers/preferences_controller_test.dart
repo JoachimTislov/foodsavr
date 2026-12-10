@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/user_preferences_model.dart';
 import 'package:foodsavr/services/collection_service.dart';
@@ -121,6 +122,17 @@ void main() {
         });
       },
     );
+
+    test('action edge defaults to trailing and is saved', () async {
+      controller = create();
+      await settle();
+      expect(preferences.actionEdge, ActionEdge.trailing);
+
+      await preferences.setActionEdge(ActionEdge.leading);
+
+      expect(preferences.actionEdge, ActionEdge.leading);
+      expect(repository.remote['user-1']!.actionEdge, ActionEdge.leading);
+    });
   });
 
   group('CollectionPreferencesController', () {

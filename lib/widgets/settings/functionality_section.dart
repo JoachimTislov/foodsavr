@@ -12,16 +12,15 @@ import '../../services/camera_preference_service.dart';
 import '../../services/collection_service.dart';
 import '../../services/feature_module_resolver.dart';
 import '../../utils/collection_types.dart';
+import 'action_edge_section.dart';
 import 'camera_access_tile.dart';
 import 'domain_lifecycle_section.dart';
 import 'feature_modules_section.dart';
 import 'settings_section.dart';
 import 'settings_tile.dart';
 
-/// How the app behaves: windows, modules, domains and camera access.
-///
-/// The action-edge preference from #804 is a later section of this same
-/// surface; it is not part of this view.
+/// How the app behaves: windows, action placement, modules, domains and
+/// camera access.
 class FunctionalitySection extends StatelessWidget {
   final CameraPreferenceService camera;
   final Logger logger;
@@ -49,6 +48,8 @@ class FunctionalitySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         BehaviorSettings(collections: collections, auth: auth, logger: logger),
+        gap,
+        const ActionEdgeSettings(),
         gap,
         if (modules != null) ...[FeatureModulesSection(resolver: modules), gap],
         if (lifecycle != null) ...[

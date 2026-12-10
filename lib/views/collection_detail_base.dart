@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 
 import '../constants/material3_config.dart';
 import '../controllers/collection_preferences_controller.dart';
+import '../controllers/preferences_controller.dart';
+import '../models/action_edge.dart';
 import '../controllers/item_selection_controller.dart';
 import '../controllers/list_query_state.dart';
 import '../models/collection_model.dart';
@@ -63,6 +65,16 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   late final CollectionService collectionService = getIt<CollectionService>();
   late final CollectionPreferencesController collectionPreferences =
       getIt<CollectionPreferencesController>();
+
+  /// Account preference for action docking. Views under test that do not
+  /// register it keep the trailing default.
+  late final PreferencesController? layoutPreferences =
+      getIt.isRegistered<PreferencesController>()
+      ? getIt<PreferencesController>()
+      : null;
+
+  ActionEdge get actionEdge =>
+      layoutPreferences?.actionEdge ?? ActionEdge.trailing;
 
   List<Product> products = [];
   OwnedStock? _stock;
@@ -532,7 +544,12 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     isBodyScrollable: true,
     floatingActionButton: buildFab(context),
     body: ListenableBuilder(
-      listenable: Listenable.merge([query, collectionPreferences, selection]),
+      listenable: Listenable.merge([
+        query,
+        collectionPreferences,
+        selection,
+        ?layoutPreferences,
+      ]),
       builder: (context, _) => buildDetail(context),
     ),
   );
@@ -548,6 +565,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
         productCount: shown.length,
         startEditing: widget.startEditingTitle,
         trailing: trailing,
+        actionEdge: actionEdge,
         onRename: renameCollection,
         onDelete: deleting ? null : deleteCollection,
         onBack: hasBackButton(context)

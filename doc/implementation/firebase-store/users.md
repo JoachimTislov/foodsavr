@@ -34,6 +34,7 @@ Per-account behavior preferences live in a settings document, separate from the 
 ```
   - expiringSoonDays: 6        (1-30; products expiring within this window are "expiring soon")
   - defaultInventoryId: null   (inventory for new products; null means the first inventory)
+  - actionEdge: trailing       (list and view action groups; leading docks them at the start)
 ```
 
 Missing keys fall back to defaults; clients write with merge so unknown keys survive.

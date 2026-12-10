@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/user_preferences_model.dart';
 
@@ -11,6 +12,7 @@ void main() {
       const prefs = UserPreferences();
       expect(prefs.expiringSoonDays, 6);
       expect(prefs.defaultInventoryId, isNull);
+      expect(prefs.actionEdge, ActionEdge.trailing);
     });
 
     test('JSON round trip preserves every field', () {
@@ -19,6 +21,7 @@ void main() {
         defaultInventoryId: 'inv-2',
         moveBoughtImmediately: true,
         hiddenModules: {'barcodeScan'},
+        actionEdge: ActionEdge.leading,
       );
       expect(UserPreferences.fromJson(prefs.toJson()), prefs);
     });
@@ -34,6 +37,10 @@ void main() {
       expect(
         UserPreferences.fromJson({'futureField': true, 'expiringSoonDays': 2}),
         const UserPreferences(expiringSoonDays: 2),
+      );
+      expect(
+        UserPreferences.fromJson({'actionEdge': 'sideways'}),
+        const UserPreferences(),
       );
     });
 

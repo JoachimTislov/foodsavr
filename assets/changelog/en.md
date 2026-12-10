@@ -1,5 +1,6 @@
 ## 2026-12-10
 
+- List and view buttons now sit together on one edge. In Settings, under Functionality, you can keep them on the trailing edge or move them to the leading edge.
 - The inventory list and the dashboard show the units saved in inventory, including a product you just scanned. Deleting an item removes it from the list immediately, and deleting it again does not report an error.
 - Registering or scanning a product saves it in your catalogue and puts the units in inventory, including a date read from the code.
 - Matching a barcode to a receipt line no longer closes leftover units, and confirming an estimated date keeps that line open until you match it. You can pick a receipt line beyond the three suggestions.
