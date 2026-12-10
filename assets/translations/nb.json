@@ -638,7 +638,7 @@
   "purchaseHistory": {
     "title": "Kjøpshistorikk",
     "emptyTitle": "Ingen kjøp ennå",
-    "emptySubtitle": "Skann en kvittering eller koble til en butikk for å se hva du har kjøpt.",
+    "emptySubtitle": "Skann en kvittering for å se hva du har kjøpt. Du kan koble til en butikk i Innstillinger; butikkjøp vises her når de er registrert.",
     "scanReceipt": "Skann kvittering",
     "connectStore": "Koble til en butikk",
     "loadError": "Kjøpshistorikken kunne ikke lastes.",
