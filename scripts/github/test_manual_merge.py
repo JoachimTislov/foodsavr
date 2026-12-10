@@ -132,7 +132,6 @@ class DecideTest(unittest.TestCase):
             ({"base": "main"}, "base is main"),
             ({"fork": True}, "fork"),
             ({"merge_state": "DIRTY"}, "conflicts"),
-            ({"merge_state": "BEHIND"}, "behind"),
             ({"merge_state": "UNKNOWN"}, "computing"),
             ({"merge_state": "BLOCKED"}, "branch rules"),
         ):
@@ -140,6 +139,10 @@ class DecideTest(unittest.TestCase):
                 verdict = mm.decide(pr(green(), **kw), [])
                 self.assertFalse(verdict.ok)
                 self.assertTrue(any(text in b for b in verdict.blockers), verdict.blockers)
+
+    def test_green_behind_pr_is_mergeable(self):
+        # Behind with green CI merges via --rebase; no update-branch / re-validate required.
+        self.assertTrue(mm.decide(pr(green(), merge_state="BEHIND"), []).ok)
 
     def test_pending_non_required_first_party_check_refuses(self):
         # #743: the checks.py readiness rule, not only the required checks, decides.

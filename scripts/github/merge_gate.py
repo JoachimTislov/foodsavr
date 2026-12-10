@@ -529,8 +529,6 @@ def structural_blocker(
         return f"{pr.open_threads} unresolved review thread(s)"
     if pr.threads_truncated:
         return "review threads truncated (>100); resolve or inspect manually"
-    if pr.dependabot and pr.rebase_refused and pr.merge_state == "BEHIND":
-        return "Dependabot refused to rebase (branch edited); owner decides on @dependabot recreate"
     if pr.rollup == "FAILURE":
         return "a check failed on the head commit"
     return None
@@ -685,8 +683,10 @@ def plan(
         queue.append(pr)
 
     # UNSTABLE only reflects non-required checks; the gate's own rollup and queue Validation must be green.
+    # BEHIND is mergeable when CI on the head is green and there are no conflicts (DIRTY): `gh pr merge
+    # --rebase` rebases onto the base at merge time, so the gate does not update the branch and re-run checks.
     def _green(p: PR) -> bool:
-        return p.merge_state in {"CLEAN", "HAS_HOOKS", "UNSTABLE"} and p.rollup == "SUCCESS" and p.queue_ok
+        return p.merge_state in {"CLEAN", "HAS_HOOKS", "UNSTABLE", "BEHIND"} and p.rollup == "SUCCESS" and p.queue_ok
 
     def _row(p: PR, state: str, detail: str) -> tuple[int, str, str]:
         if p.number in owner_held:
@@ -722,33 +722,41 @@ def plan(
     ready = free
     if ready:
         pr = ready[0]
-        actions.append(("merge", pr))
         detail = f"all checks green at {pr.head[:7]}"
+        if pr.merge_state == "BEHIND":
+            detail = f"{detail} (behind {BASE}; rebase-merge)"
         lifted = bypassed_holds(pr, risk_bypass, owner=owner, trusted_bots=trusted_bots, history=effective_history)
         if lifted:
             detail = f"{detail}; {RISK_BYPASS_VAR} lifts {', '.join(lifted)}"
+        actions.append(("merge", pr))
         report.append((pr.number, "merge", detail))
         for other in queue:
             if other is not pr:
                 report.append(_row(other, "queued", "waits for the merge in progress"))
         return Plan(actions, report)
 
-    in_flight: list[PR] = list(review_in_flight)
-    behind: list[PR] = []
     for pr in queue:
         activity_at = pr.activity_at
         if pr.merge_state == "BEHIND":
-            rebasing = pr.dependabot and pr.rebase_requested and pr.rebase_requested > pr.head_time and now - pr.rebase_requested < REBASE_WAIT
-            (in_flight if rebasing else behind).append(pr)
-            report.append(_row(pr, "in flight" if rebasing else "behind",
-                               "Dependabot rebase requested" if rebasing else f"needs update with {BASE}"))
+            # Green BEHIND normal PRs already merged above. Owner-merge green BEHIND is ready for the owner
+            # (rebase-and-merge). Non-green BEHIND requires a rebase before it can become green-and-mergeable,
+            # but rebasing is not the gate's fix for a red or unfinished head — leave it to the author.
+            if pr.number in owner_held and _green(pr):
+                report.append((pr.number, "owner merge",
+                               f"{owner_held[pr.number]}; ready at {pr.head[:7]}: the owner merges directly"))
+            elif (pr.queue_running or pr.rollup in {None, "PENDING"}) and now - activity_at < STALL_AFTER:
+                report.append(_row(pr, "in flight", "checks running"))
+            else:
+                detail = (
+                    f"behind {BASE} without green CI; rebase is required but is not a gate fix "
+                    f"(checks {pr.rollup})"
+                )
+                report.append(_row(pr, "blocked", detail))
         elif pr.merge_state == "UNKNOWN":
             report.append(_row(pr, "unknown", "GitHub is computing mergeability"))
         elif (pr.queue_running or pr.rollup in {None, "PENDING"}) and now - activity_at < STALL_AFTER:
-            in_flight.append(pr)
             report.append(_row(pr, "in flight", "checks running"))
         elif not pr.queue_ok and now - activity_at < QUEUE_START_GRACE:
-            in_flight.append(pr)
             report.append(_row(pr, "in flight", "waiting for queue checks to start"))
         elif not pr.queue_ok:
             report.append(_row(pr, "blocked", f"queue checks ({QUEUE_CHECK}) did not run on this head"))
@@ -756,15 +764,6 @@ def plan(
             report.append((pr.number, "owner merge", f"{owner_held[pr.number]}; ready at {pr.head[:7]}: the owner merges directly"))
         else:
             report.append(_row(pr, "blocked", f"merge state {pr.merge_state}, checks {pr.rollup}"))
-    # Normal PRs get the single update slot first: an owner-merge PR's rebase or running
-    # checks never hold one back, since every normal merge would put it behind again.
-    # It is rebased only when no normal PR is behind or in flight.
-    normal_behind = [p for p in behind if p.number not in owner_held]
-    normal_in_flight = [p for p in in_flight if p.number not in owner_held]
-    if normal_behind and not normal_in_flight:
-        actions.append(("update", normal_behind[0]))
-    elif behind and not normal_behind and not in_flight:
-        actions.append(("update", behind[0]))
     return Plan(actions, report)
 
 

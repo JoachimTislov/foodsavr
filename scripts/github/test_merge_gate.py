@@ -69,6 +69,14 @@ def actions(prs, owner="", trusted_bots=gate.DEFAULT_TRUSTED_BOTS, history=()):
     ]
 
 
+def behind_stale(number, **kw):
+    """BEHIND without green CI: author must rebase; the gate does not auto-update."""
+    kw.setdefault("rollup", None)
+    kw.setdefault("queue_ok", False)
+    kw.setdefault("head_time", NOW - timedelta(hours=2))
+    return pr(number, state="BEHIND", **kw)
+
+
 class PlanTest(unittest.TestCase):
     def test_report_includes_review_and_threads_for_a_blocked_pr(self):
         candidate = pr(1, open_threads=2, reviews=[], state="DIRTY")
@@ -292,17 +300,32 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(rollup, "SUCCESS")
         self.assertEqual(actions([pr(409, rollup=rollup)]), [("merge", 409)])
 
+    def test_merges_green_behind_pr_without_updating_first(self):
+        result = gate.plan([pr(1, state="BEHIND")], NOW, history=[])
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("merge", 1)])
+        self.assertIn("rebase-merge", result.report[0][2])
+
+    def test_dirty_pr_is_never_merged_even_when_checks_are_green(self):
+        self.assertEqual(actions([pr(1, state="DIRTY")]), [])
+
     def test_waits_for_queue_validation_before_merging(self):
         waiting = pr(1, queue_ok=False, head_time=NOW - timedelta(hours=2), ready_at=NOW - timedelta(minutes=2))
-        self.assertEqual(actions([waiting, pr(2, state="BEHIND")]), [])
+        self.assertEqual(actions([waiting, behind_stale(2)]), [])
         timed_out = pr(1, queue_ok=False, head_time=NOW - timedelta(hours=2), ready_at=NOW - timedelta(minutes=20))
-        self.assertEqual(actions([timed_out, pr(2, state="BEHIND")]), [("update", 2)])
+        # Non-green BEHIND is left to the author; the gate does not auto-update it.
+        self.assertEqual(actions([timed_out, behind_stale(2)]), [])
 
-    def test_updates_one_behind_pr_when_nothing_in_flight(self):
-        self.assertEqual(actions([pr(2, state="BEHIND"), pr(1, state="BEHIND")]), [("update", 1)])
+    def test_non_green_behind_is_not_auto_updated(self):
+        result = gate.plan([behind_stale(2), behind_stale(1)], NOW, history=[])
+        self.assertEqual(result.actions, [])
+        self.assertTrue(all(s == "blocked" for _, s, _ in result.report))
+        self.assertTrue(all("rebase is required but is not a gate fix" in d for _, _, d in result.report))
 
-    def test_waits_while_another_pr_runs_checks(self):
-        self.assertEqual(actions([pr(1, state="BEHIND"), pr(2, state="BLOCKED", rollup="PENDING")]), [])
+    def test_waits_while_behind_pr_runs_checks(self):
+        pending = pr(1, state="BEHIND", rollup="PENDING", queue_ok=False)
+        result = gate.plan([pending], NOW, history=[])
+        self.assertEqual(result.actions, [])
+        self.assertEqual(result.report[0][1], "in flight")
 
     def test_holds_ready_pr_while_up_to_date_pr_validates(self):
         self.assertEqual(actions([pr(2, files=[]), pr(1, state="BLOCKED", rollup="PENDING")]), [])
@@ -311,24 +334,12 @@ class PlanTest(unittest.TestCase):
     def test_out_of_scope_merge_is_not_held(self):
         self.assertEqual(actions([pr(2, files=["docs/a.md"]), pr(1, state="BLOCKED", rollup="PENDING")]), [("merge", 2)])
 
-    def test_stalled_checks_do_not_hold_the_queue(self):
+    def test_stalled_behind_checks_stay_author_owned(self):
         stalled = pr(2, state="BLOCKED", rollup="PENDING", head_time=NOW - timedelta(hours=2))
-        self.assertEqual(actions([pr(1, state="BEHIND"), stalled]), [("update", 1)])
+        self.assertEqual(actions([behind_stale(1), stalled]), [])
 
-    def test_dependabot_rebase_request_counts_as_in_flight(self):
-        bot = pr(
-            1,
-            state="BEHIND",
-            author="dependabot",
-            bot=True,
-            head_time=NOW - timedelta(hours=1),
-            rebase_requested=NOW - timedelta(minutes=5),
-        )
-        self.assertEqual(actions([bot, pr(2, state="BEHIND")]), [])
-        bot.rebase_requested = NOW - timedelta(hours=2)
-        self.assertEqual(actions([bot, pr(2, state="BEHIND")]), [("update", 1)])
-
-    def test_refused_dependabot_rebase_blocks_only_that_pr(self):
+    def test_green_dependabot_behind_merges_even_when_rebase_was_refused(self):
+        # Rebase-merge of a green head does not need Dependabot to rewrite the branch.
         refused = pr(
             1,
             state="BEHIND",
@@ -337,7 +348,7 @@ class PlanTest(unittest.TestCase):
             rebase_refused=True,
             rebase_requested=NOW - timedelta(minutes=5),
         )
-        self.assertEqual(actions([refused, pr(2, state="BEHIND")]), [("update", 2)])
+        self.assertEqual(actions([refused]), [("merge", 1)])
 
     def test_human_named_dependabot_is_not_dependabot(self):
         fork = pr(1, labels=(), author="dependabot", fork=True, title="bump a from 1.0.0 to 1.0.1")
@@ -505,12 +516,18 @@ class LabelFreeGateTest(unittest.TestCase):
     def test_the_queue_is_oldest_first(self):
         self.assertEqual([(a, p.number) for a, p in self.plan(pr(9), pr(3)).actions], [("merge", 3)])
 
-    def test_owner_merge_pr_behind_develop_is_rebased_never_merged(self):
-        # Owner decision 2026-12-08 (#625): the gate is the backup integrator for owner-merge PRs.
+    def test_green_owner_merge_pr_behind_develop_is_ready_for_the_owner(self):
+        # Green BEHIND: owner rebase-and-merges; the gate does not rewrite the branch first.
         result = self.plan(pr(1, state="BEHIND", body="**Door:** one-way"))
-        self.assertEqual([(a, p.number) for a, p in result.actions], [("update", 1)])
+        self.assertEqual(result.actions, [])
         self.assertEqual(result.report[0][:2], (1, "owner merge"))
-        self.assertIn("needs update with develop", result.report[0][2])
+        self.assertIn("ready at 0000001: the owner merges directly", result.report[0][2])
+
+    def test_owner_merge_pr_behind_without_green_ci_is_left_to_the_owner(self):
+        result = self.plan(behind_stale(1, body="**Door:** one-way"))
+        self.assertEqual(result.actions, [])
+        self.assertEqual(result.report[0][:2], (1, "owner merge"))
+        self.assertIn("rebase is required but is not a gate fix", result.report[0][2])
 
     def test_green_owner_merge_pr_reports_it_is_ready_for_the_owner(self):
         result = self.plan(pr(1, body="**Blast Radius:** high - the gate"))
@@ -538,34 +555,35 @@ class LabelFreeGateTest(unittest.TestCase):
         self.assertEqual([(a, p.number) for a, p in result.actions], [("merge", 2)])
         self.assertEqual({n: s for n, s, _ in result.report}[1], "owner merge")
 
-    def test_normal_pr_is_rebased_before_an_older_owner_merge_pr(self):
+    def test_normal_green_behind_merges_before_an_older_owner_merge_pr(self):
         owner_pr = pr(1, state="BEHIND", labels=("risk/security",))
         normal = pr(2, state="BEHIND", files=["lib/b.dart"])
         result = self.plan(owner_pr, normal)
-        self.assertEqual([(a, p.number) for a, p in result.actions], [("update", 2)])
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("merge", 2)])
 
-    def test_owner_merge_pr_checks_running_do_not_block_a_normal_rebase(self):
+    def test_owner_merge_pr_checks_running_do_not_block_a_normal_green_behind_merge(self):
         owner_pr = pr(1, state="BLOCKED", rollup="PENDING", labels=("risk/security",))
         normal = pr(2, state="BEHIND", files=["lib/b.dart"])
         result = self.plan(owner_pr, normal)
-        self.assertEqual([(a, p.number) for a, p in result.actions], [("update", 2)])
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("merge", 2)])
 
-    def test_owner_merge_pr_review_running_does_not_block_a_normal_rebase(self):
+    def test_owner_merge_pr_review_running_does_not_auto_update_a_stale_behind_pr(self):
         owner_pr = pr(1, state="CLEAN", labels=("risk/security",), review_running=True, review_started_at=NOW)
-        normal = pr(2, state="BEHIND", files=["lib/b.dart"])
+        normal = behind_stale(2, files=["lib/b.dart"])
         result = self.plan(owner_pr, normal)
-        self.assertEqual([(a, p.number) for a, p in result.actions], [("update", 2)])
+        self.assertEqual(result.actions, [])
+        self.assertEqual({n: s for n, s, _ in result.report}[2], "blocked")
 
-    def test_owner_merge_pr_is_rebased_only_when_no_normal_pr_is_behind_or_in_flight(self):
-        owner_pr = pr(1, state="BEHIND", labels=("risk/security",))
+    def test_non_green_owner_merge_behind_never_gets_a_gate_update(self):
+        owner_pr = behind_stale(1, labels=("risk/security",))
         validating = pr(2, state="BLOCKED", rollup="PENDING", files=["lib/b.dart"])
         self.assertEqual(self.plan(owner_pr, validating).actions, [])
         other_owner = pr(2, state="BLOCKED", rollup="PENDING", labels=("risk/security",))
         self.assertEqual(self.plan(owner_pr, other_owner).actions, [])
-        self.assertEqual([(a, p.number) for a, p in self.plan(owner_pr).actions], [("update", 1)])
+        self.assertEqual(self.plan(owner_pr).actions, [])
 
-    def test_manual_mode_rebases_nothing(self):
-        result = self.plan(pr(1, state="BEHIND", labels=("risk/security",)), self_managed=True)
+    def test_manual_mode_updates_nothing(self):
+        result = self.plan(behind_stale(1, labels=("risk/security",)), self_managed=True)
         self.assertEqual(result.actions, [])
         self.assertEqual(result.report[0][1], "manual mode")
 
@@ -835,63 +853,29 @@ class PatchEquivalentMergeGateTest(unittest.TestCase):
 
 
 class RaceTest(unittest.TestCase):
-    def test_running_agent_review_prevents_concurrent_rebase_of_behind_pr(self):
+    def test_running_agent_review_does_not_trigger_behind_updates(self):
         reviewing = pr(1, state="CLEAN", rollup="SUCCESS", reviews=[], review_running=True)
-        behind = pr(2, state="BEHIND")
+        behind = behind_stale(2)
         result = gate.plan([reviewing, behind], NOW, owner="owner")
         self.assertEqual(result.actions, [])
         states = {n: s for n, s, _ in result.report}
         self.assertEqual(states[1], "in flight")
+        self.assertEqual(states[2], "blocked")
 
-        # Old head commit (> STALL_AFTER) with a freshly started Agent review still stays in flight
-        fresh_review_on_old_head = pr(
-            1,
-            state="CLEAN",
-            rollup="SUCCESS",
-            reviews=[],
-            review_running=True,
-            head_time=NOW - timedelta(hours=3),
-            review_started_at=NOW - timedelta(minutes=5),
-        )
-        res_fresh = gate.plan([fresh_review_on_old_head, behind], NOW, owner="owner")
-        self.assertEqual(res_fresh.actions, [])
-        self.assertEqual({n: s for n, s, _ in res_fresh.report}[1], "in flight")
-
-        # Old head commit marked ready with a queued review (startedAt not yet set) also stays in flight
-        queued_after_ready = pr(
-            1,
-            state="CLEAN",
-            rollup="SUCCESS",
-            reviews=[],
-            review_running=True,
-            head_time=NOW - timedelta(hours=3),
-            ready_at=NOW - timedelta(minutes=3),
-            review_started_at=None,
-        )
-        self.assertEqual(actions([queued_after_ready, behind], owner="owner"), [])
-
-        # Fresh head commit whose Agent review check run itself stalled past STALL_AFTER unblocks behind PR
-        stalled_check_run = pr(
-            1,
-            state="CLEAN",
-            rollup="SUCCESS",
-            reviews=[],
-            review_running=True,
-            head_time=NOW - timedelta(minutes=5),
-            review_started_at=NOW - timedelta(hours=2),
-        )
-        self.assertEqual(actions([stalled_check_run, behind], owner="owner"), [("update", 2)])
-
-        # Once stalled past STALL_AFTER without review_started_at, it no longer blocks the behind PR
         stalled_review = pr(
             1, state="CLEAN", rollup="SUCCESS", reviews=[], review_running=True,
             head_time=NOW - timedelta(hours=2),
         )
-        self.assertEqual(actions([stalled_review, behind], owner="owner"), [("update", 2)])
+        self.assertEqual(actions([stalled_review, behind], owner="owner"), [])
 
-        # A hard structural blocker (e.g. FAILURE rollup) stays blocked even while review_running=True
         failed_review = pr(1, state="CLEAN", rollup="FAILURE", reviews=[], review_running=True)
-        self.assertEqual(actions([failed_review, behind], owner="owner"), [("update", 2)])
+        self.assertEqual(actions([failed_review, behind], owner="owner"), [])
+
+    def test_green_behind_merges_while_another_pr_review_runs(self):
+        # Same as a CLEAN ready PR: review in flight on another PR does not hold a green merge.
+        reviewing = pr(1, state="CLEAN", rollup="SUCCESS", reviews=[], review_running=True)
+        behind = pr(2, state="BEHIND")
+        self.assertEqual(actions([reviewing, behind], owner="owner"), [("merge", 2)])
 
     def test_older_ready_pr_not_held_behind_newer_validating_pr(self):
         older_ready = pr(1, files=["lib/a.dart"])

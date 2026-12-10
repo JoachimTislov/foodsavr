@@ -30,7 +30,9 @@ import pr_review  # noqa: E402
 BASE = "develop"
 VALIDATION_CONTEXT = "Validation result"
 ALWAYS_REQUIRED = default_branch_required_checks()
-MERGEABLE_STATES = {"CLEAN", "HAS_HOOKS", "UNSTABLE"}
+# BEHIND is mergeable when checks on the head are green and there are no conflicts:
+# `gh pr merge --rebase` rebases onto the base at merge time without rewriting the PR branch first.
+MERGEABLE_STATES = {"CLEAN", "HAS_HOOKS", "UNSTABLE", "BEHIND"}
 
 QUERY = """
 query($owner: String!, $name: String!, $number: Int!) {
@@ -215,8 +217,6 @@ def decide(pr: PullRequest, required: list[str], override_review: bool = False) 
 
     if pr.merge_state == "DIRTY":
         blockers.append(f"conflicts with {BASE}; rebase the branch")
-    elif pr.merge_state == "BEHIND":
-        blockers.append(f"branch is behind {BASE}; run `gh pr update-branch --rebase {pr.number}` and re-validate")
     elif pr.merge_state == "UNKNOWN":
         blockers.append("GitHub is still computing mergeability; retry in a minute")
     elif pr.merge_state not in MERGEABLE_STATES and not blockers:
