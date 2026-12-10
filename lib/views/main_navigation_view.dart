@@ -11,18 +11,24 @@ import '../platform/feature_modules/feature_module_scope.dart';
 
 /// App shell: a bottom navigation bar on compact windows, and on wider ones a
 /// navigation rail (labels beside the icons from
-/// [AdaptiveLayout.extendedRailBreakpoint]) with profile and settings as slim
-/// buttons at its bottom, and breadcrumbs above the content.
+/// [AdaptiveLayout.extendedRailBreakpoint]) with settings as a slim button at
+/// its bottom and [taskBar] above that button, and breadcrumbs above the
+/// content.
 class MainNavigationView extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
 
   /// Shown above every branch, such as the pending-sync banner.
   final Widget? statusBanner;
 
+  /// Language, theme and sign-out on the wide-window rail. Compact windows
+  /// keep those controls inside Settings.
+  final Widget? taskBar;
+
   const MainNavigationView({
     super.key,
     required this.navigationShell,
     this.statusBanner,
+    this.taskBar,
   });
 
   @override
@@ -106,6 +112,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
             extended: width >= AdaptiveLayout.extendedRailBreakpoint,
             items: [for (final item in items) railItem(item)],
             footerItems: [for (final item in footerItems) railItem(item)],
+            bottom: widget.taskBar,
           ),
           const VerticalDivider(width: 1),
           Expanded(child: body),
@@ -152,8 +159,9 @@ const _items = [
   ),
 ];
 
-/// Profile and settings, the branches after [_items].
+/// Settings, the single entry after [_items]. Branch 3 stays the profile
+/// route, which redirects into a settings sub-section, so it is not a
+/// destination of its own.
 const _footerItems = [
-  _NavItem(3, Icons.person_outline, Icons.person, 'profile.title'),
   _NavItem(4, Icons.settings_outlined, Icons.settings, 'settings.title'),
 ];

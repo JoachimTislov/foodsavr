@@ -819,6 +819,15 @@
       "modePaused": "Satt på pause",
       "modeDisabled": "Deaktivert",
       "inventoryNote": "Mens beholdningen er satt på pause, legges avkryssede varer trygt i kø og føres inn i beholdningen når den aktiveres igjen."
+    },
+    "sections": {
+      "functionality": "Funksjonalitet",
+      "importExport": "Import og eksport",
+      "social": "Sosiale tilkoblinger",
+      "legal": "Juridisk"
+    },
+    "taskBar": {
+      "switchLanguage": "Bytt språk"
     }
   },
   "shopping": {

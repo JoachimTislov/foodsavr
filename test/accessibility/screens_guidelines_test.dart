@@ -182,7 +182,7 @@ void main() {
     _Screen.dashboard => find.text('Product soon'),
     _Screen.productDetail => find.byTooltip('Delete product'),
     _Screen.productForm => find.byTooltip('Increase quantity'),
-    _Screen.settings => find.text('APPEARANCE'),
+    _Screen.settings => find.text('Functionality'),
   };
 
   for (final brightness in Brightness.values) {

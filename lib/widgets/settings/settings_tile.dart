@@ -12,6 +12,7 @@ class SettingsTile extends StatelessWidget {
   final String? subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
+  final bool selected;
 
   const SettingsTile({
     super.key,
@@ -21,12 +22,14 @@ class SettingsTile extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onTap,
+    this.selected = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
       onTap: onTap,
+      selected: selected,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       leading: leading ?? (icon == null ? null : SettingsIcon(icon!)),
       title: SettingsRowTitle(title),

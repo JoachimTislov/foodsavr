@@ -12,6 +12,8 @@ import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/sync_status.dart';
 import 'package:foodsavr/utils/collection_types.dart';
+import 'package:foodsavr/utils/sign_out_flow.dart';
+import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:foodsavr/views/activity_view.dart';
 import 'package:foodsavr/views/auth_view.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
@@ -24,7 +26,6 @@ import 'package:foodsavr/views/legal_document_view.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/views/pending_items_view.dart';
 import 'package:foodsavr/views/product_list_view.dart';
-import 'package:foodsavr/views/profile_view.dart';
 import 'package:foodsavr/views/receipt_list_view.dart';
 import 'package:foodsavr/views/select_products_view.dart';
 import 'package:foodsavr/views/settings_view.dart';
@@ -34,6 +35,8 @@ import 'package:foodsavr/views/waste_insight_view.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/common/pending_sync_banner.dart';
 import 'package:foodsavr/widgets/common/url_modal_dialog.dart';
+import 'package:foodsavr/widgets/settings/settings_section_id.dart';
+import 'package:foodsavr/widgets/settings/settings_task_bar.dart';
 import 'package:go_router/go_router.dart';
 
 // The app's route groups, composed into one plain dynamic GoRouter by
@@ -143,6 +146,12 @@ Widget _shellBuilder(
 ) {
   final shell = MainNavigationView(
     navigationShell: navigationShell,
+    taskBar: SettingsTaskBar(
+      themeNotifier: getIt<ThemeNotifier>(),
+      onSignOut: (context) {
+        getIt<SignOutFlow>().run(context);
+      },
+    ),
     statusBanner: PendingSyncBanner(
       syncStatus: getIt<SyncStatus>(),
       lookupQueue: getIt<BarcodeLookupQueue>(),
@@ -230,7 +239,7 @@ final List<StatefulShellBranch> shellBranches = [
     routes: [
       GoRoute(
         path: '/profile',
-        builder: (context, state) => const ProfileView(),
+        redirect: (context, state) => '/settings/profile',
       ),
     ],
   ),
@@ -241,6 +250,11 @@ final List<StatefulShellBranch> shellBranches = [
         path: '/settings',
         builder: (context, state) => const SettingsView(),
         routes: [
+          for (final section in SettingsSectionId.values)
+            GoRoute(
+              path: section.path,
+              builder: (context, state) => SettingsView(section: section),
+            ),
           GoRoute(
             path: 'catalogue-review',
             builder: (context, state) => const CatalogueReviewQueueView(),

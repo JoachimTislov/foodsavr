@@ -8,6 +8,7 @@
 - Å holde pekeren over kategori- og beholderfilterne viser ikke lenger et verktøytips som gjentar deres egen tekst.
 - Kortvisning-knappen på lagersiden ligger nå på samme linje som sorteringskontrollen i toppfeltet, i stedet for å flyte alene på egen linje.
 - På et bredt vindu viser oversikten lager og handleliste ved siden av hverandre, og Legg til produkt ligger ved lageret. Antallet varer med anslått dato ligger nå inne i Innsikt.
+- Innstillinger er nå det ene stedet for profilen din, hvordan appen fungerer, og import og eksport. På et bredt vindu ligger språk, tema og utlogging på oppgavelinjen.
 
 ## 2026-12-08
 

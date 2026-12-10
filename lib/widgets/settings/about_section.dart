@@ -9,14 +9,27 @@ import 'settings_section.dart';
 import 'settings_tile.dart';
 
 /// App installation, legal documents, the changelog and the app version.
+///
+/// Each group is its own settings sub-section; pass only the flags that
+/// belong in the section being shown.
 class AboutSection extends StatelessWidget {
   final PwaInstallController? pwaInstallController;
   final String? version;
+  final String? title;
+  final bool showInstall;
+  final bool showLegal;
+  final bool showChangelog;
+  final bool showVersion;
 
   const AboutSection({
     super.key,
     required this.pwaInstallController,
     required this.version,
+    this.title,
+    this.showInstall = true,
+    this.showLegal = true,
+    this.showChangelog = true,
+    this.showVersion = true,
   });
 
   @override
@@ -26,40 +39,44 @@ class AboutSection extends StatelessWidget {
       builder: (context, _) {
         final pwa = pwaInstallController;
         return SettingsSection(
-          title: 'settings.about'.tr(),
+          title: title ?? 'settings.about'.tr(),
           children: [
-            if (pwa != null && pwa.canInstall)
+            if (showInstall && pwa != null && pwa.canInstall)
               SettingsTile(
                 icon: Icons.install_mobile_outlined,
                 title: 'settings.install_app'.tr(),
                 subtitle: 'settings.install_app_subtitle'.tr(),
                 onTap: () => PwaInstallSheet.handleInstallTap(context, pwa),
               )
-            else if (pwa != null && pwa.isInstalled)
+            else if (showInstall && pwa != null && pwa.isInstalled)
               SettingsTile(
                 icon: Icons.check_circle_outline,
                 title: 'settings.app_installed'.tr(),
               ),
-            SettingsTile(
-              icon: Icons.description_outlined,
-              title: 'settings.terms_of_service'.tr(),
-              onTap: () => context.push(PublicRoutes.terms),
-            ),
-            SettingsTile(
-              icon: Icons.privacy_tip_outlined,
-              title: 'settings.privacy_policy'.tr(),
-              onTap: () => context.push(PublicRoutes.privacy),
-            ),
-            SettingsTile(
-              icon: Icons.new_releases_outlined,
-              title: 'changelog.title'.tr(),
-              onTap: () => context.push(PublicRoutes.changelog),
-            ),
-            SettingsTile(
-              icon: Icons.info_outline,
-              title: 'settings.app_version'.tr(),
-              trailing: version == null ? null : Text(version!),
-            ),
+            if (showLegal) ...[
+              SettingsTile(
+                icon: Icons.description_outlined,
+                title: 'settings.terms_of_service'.tr(),
+                onTap: () => context.push(PublicRoutes.terms),
+              ),
+              SettingsTile(
+                icon: Icons.privacy_tip_outlined,
+                title: 'settings.privacy_policy'.tr(),
+                onTap: () => context.push(PublicRoutes.privacy),
+              ),
+            ],
+            if (showChangelog)
+              SettingsTile(
+                icon: Icons.new_releases_outlined,
+                title: 'changelog.title'.tr(),
+                onTap: () => context.push(PublicRoutes.changelog),
+              ),
+            if (showVersion)
+              SettingsTile(
+                icon: Icons.info_outline,
+                title: 'settings.app_version'.tr(),
+                trailing: version == null ? null : Text(version!),
+              ),
           ],
         );
       },

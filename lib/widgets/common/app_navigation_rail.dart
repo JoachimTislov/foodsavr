@@ -22,7 +22,8 @@ class AppNavigationRailItem {
 
 /// Material 3 navigation rail. With [extended] the labels sit beside the icons
 /// and the brand mark heads the rail. [footerItems] are slim icon buttons at
-/// the bottom, such as profile and settings; their indices follow [items].
+/// the bottom, such as settings; their indices follow [items]. [bottom] sits
+/// just above them, for the wide-window task bar.
 ///
 /// Unlike [NavigationRail], each destination is exposed to assistive
 /// technology as a tab, matching the bottom [NavigationBar] on compact windows.
@@ -36,6 +37,9 @@ class AppNavigationRail extends StatelessWidget {
   final ValueChanged<int> onDestinationSelected;
   final bool extended;
 
+  /// Controls at the bottom of the rail, above [footerItems].
+  final Widget? bottom;
+
   const AppNavigationRail({
     super.key,
     required this.items,
@@ -43,6 +47,7 @@ class AppNavigationRail extends StatelessWidget {
     required this.onDestinationSelected,
     this.footerItems = const [],
     this.extended = false,
+    this.bottom,
   });
 
   @override
@@ -89,6 +94,13 @@ class AppNavigationRail extends StatelessWidget {
                 ),
               ),
               const Spacer(),
+              if (bottom != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Material3Config.spacing12,
+                  ),
+                  child: bottom,
+                ),
               if (footerItems.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.all(Material3Config.spacing12),

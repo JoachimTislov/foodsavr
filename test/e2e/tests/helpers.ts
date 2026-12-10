@@ -81,29 +81,28 @@ export async function waitForDashboard(page: Page) {
 }
 
 // Compact windows (below 600 px) navigate with a bottom bar that exposes every
-// destination as a tab; wider ones keep Profile and Settings as icon buttons
-// at the bottom of the navigation rail.
+// destination as a tab; wider ones keep Settings as an icon button at the
+// bottom of the navigation rail. Profile is a section inside Settings.
 const COMPACT_WIDTH = 600;
 
 function isCompact(page: Page): boolean {
   return (page.viewportSize()?.width ?? 0) < COMPACT_WIDTH;
 }
 
-export async function goToShellDestination(
-  page: Page,
-  name: 'Profile' | 'Settings',
-) {
+export async function goToSettings(page: Page) {
   if (isCompact(page)) {
-    await page.getByRole('tab', { name }).click();
+    await page.getByRole('tab', { name: 'Settings' }).click();
   } else {
-    await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
   }
 }
 
-export const goToSettings = (page: Page) => goToShellDestination(page, 'Settings');
-export const goToProfile = (page: Page) => goToShellDestination(page, 'Profile');
+export async function goToProfile(page: Page) {
+  await goToSettings(page);
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
+}
 
-// Signs the development user out through the profile page.
+// Signs the development user out through the profile section of Settings.
 export async function logOut(page: Page) {
   await goToProfile(page);
   await page.getByText('Log Out', { exact: true }).click();

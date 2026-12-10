@@ -141,13 +141,13 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('compact bar has five destinations and no task bar', (
+  testWidgets('compact bar has four destinations and no task bar', (
     tester,
   ) async {
     await pump(tester, 400, buildRouter());
 
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
-    expect(find.byIcon(Icons.person_outline), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byIcon(Icons.person_outline), findsNothing);
     expect(find.byIcon(Icons.settings), findsNothing);
     expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
     expect(find.byType(LanguageTogglePill), findsNothing);
@@ -165,17 +165,11 @@ void main() {
   });
 
   for (final width in [700.0, 1400.0]) {
-    testWidgets('rail footer buttons select profile and settings at $width', (
-      tester,
-    ) async {
+    testWidgets('the rail footer opens settings at $width', (tester) async {
       final router = buildRouter();
       await pump(tester, width, router);
       expect(find.byType(NavigationDestination), findsNothing);
-
-      await tester.tap(find.byTooltip('profile.title'));
-      await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/d');
-      expect(find.byIcon(Icons.person), findsOneWidget);
+      expect(find.byTooltip('profile.title'), findsNothing);
 
       await tester.tap(find.byTooltip('settings.title'));
       await tester.pumpAndSettle();
@@ -184,12 +178,39 @@ void main() {
     });
   }
 
-  testWidgets('the wide shell has no task bar controls', (tester) async {
-    await pump(tester, 1400, buildRouter());
+  testWidgets('the wide shell shows a task bar when one is provided', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      initialLocation: '/a',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) => MainNavigationView(
+            navigationShell: shell,
+            taskBar: const Text('task-bar'),
+          ),
+          branches: [
+            for (final (i, name) in ['a', 'b', 'c', 'd', 'e'].indexed)
+              StatefulShellBranch(
+                observers: [PageTrail.branches[i]],
+                routes: [
+                  GoRoute(
+                    path: '/$name',
+                    builder: (context, state) => Text('page $name'),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await pump(tester, 1400, router);
+    expect(find.text('task-bar'), findsOneWidget);
 
-    expect(find.byType(LanguageTogglePill), findsNothing);
-    expect(find.byType(ThemeTogglePill), findsNothing);
-    expect(find.byIcon(Icons.logout), findsNothing);
+    tester.view.physicalSize = const Size(400, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('task-bar'), findsNothing);
   });
 
   testWidgets('re-tapping the current destination pops pushed pages', (
@@ -293,7 +314,7 @@ void main() {
   testWidgets('the compact bar drops a disabled destination', (tester) async {
     await pump(tester, 400, buildRouter(modules: withoutInventory));
 
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
   });
 
   testWidgets('a hidden branch that is open marks no rail destination', (

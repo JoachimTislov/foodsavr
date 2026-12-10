@@ -8,6 +8,7 @@
 - Hovering the category and collection filter chips no longer pops up a tooltip that repeats their own label.
 - The card-mode button on the inventory page now shares the header line with the sort control instead of sitting alone on its own line.
 - On a wide window the dashboard places your inventory and shopping list side by side, and Add Product sits with the inventory. The count of items with estimated dates now sits inside Insights.
+- Settings is now the single place for your profile, how the app works, and import and export. On a wide window, language, theme and sign-out sit on the task bar.
 
 ## 2026-12-08
 
