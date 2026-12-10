@@ -1,7 +1,10 @@
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/domains/intake/api.dart';
+import 'package:foodsavr/domains/intake/src/session_intake_api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 
 const _basket = [
   'TINE HELMELK',
@@ -213,5 +216,137 @@ void main() {
     // The detector held on to nothing: the same question answers the same
     // twice, and a different caller's guard sees the same priors.
     expect(detector.checkAgainst(original, priors).similarity, 1);
+  });
+
+  group('SessionIntakeApi with SessionDuplicateGuard', () {
+    List<IntakeItem> intakeItems(List<String> names) => [
+      for (final (i, name) in names.indexed)
+        IntakeItem(
+          product: ProductSnapshot(productId: ProductId('p-$i'), name: name),
+          quantity: 1,
+        ),
+    ];
+
+    test(
+      'camera review checks the guard and records only after applyKept',
+      () async {
+        final inventory = FakeInventoryApi();
+        final sessionGuard = SessionDuplicateGuard(
+          const CoreIntakeDuplicateDetector(),
+        );
+        final intake = SessionIntakeApi(
+          inventory,
+          duplicateGuard: sessionGuard,
+        );
+        const owner = OwnerId('u1');
+        final at = DateTime.utc(2026, 12, 10, 16, 45);
+
+        final first = await intake.review(
+          IntakeSubmission.camera(
+            ownerId: owner,
+            sourceId: 'scan-1',
+            items: intakeItems(_basket),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 24900,
+          ),
+        );
+        expect(first.duplicateCheck?.isUnique, isTrue);
+
+        // Unconfirmed review does not record a fingerprint.
+        final beforeApply = await intake.review(
+          IntakeSubmission.camera(
+            ownerId: owner,
+            sourceId: 'scan-2',
+            items: intakeItems(_basket),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 24900,
+          ),
+        );
+        expect(beforeApply.duplicateCheck?.isUnique, isTrue);
+
+        // Applying records the purchase so a noisy OCR rescan warns.
+        await intake.applyKept(first);
+
+        final rescan = await intake.review(
+          IntakeSubmission.camera(
+            ownerId: owner,
+            sourceId: 'scan-3',
+            items: intakeItems([
+              'TINE HELME1K',
+              'GJESTAL BR0D',
+              'FREIA MELK SJOKOLADE',
+              'GILDE PØLSE',
+            ]),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 25000,
+          ),
+        );
+        expect(
+          rescan.duplicateCheck?.verdict,
+          IntakeDuplicateVerdict.possibleDuplicate,
+        );
+        expect(rescan.duplicateCheck?.needsConfirmation, isTrue);
+      },
+    );
+
+    test(
+      'external loyalty re-pull flags confirmedDuplicate on review',
+      () async {
+        final inventory = FakeInventoryApi();
+        final sessionGuard = SessionDuplicateGuard(
+          const CoreIntakeDuplicateDetector(),
+        );
+        final intake = SessionIntakeApi(
+          inventory,
+          duplicateGuard: sessionGuard,
+        );
+        const owner = OwnerId('u1');
+        final at = DateTime.utc(2026, 12, 10, 16, 45);
+
+        final first = await intake.review(
+          IntakeSubmission.external(
+            ownerId: owner,
+            sourceId: 'rema-ae',
+            externalId: 'tx-123',
+            items: intakeItems(_basket),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 24900,
+          ),
+        );
+        expect(first.duplicateCheck?.isUnique, isTrue);
+
+        await intake.applyKept(first);
+
+        final rePull = await intake.review(
+          IntakeSubmission.external(
+            ownerId: owner,
+            sourceId: 'rema-ae',
+            externalId: 'tx-123',
+            items: intakeItems(_basket),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 24900,
+          ),
+        );
+        expect(rePull.duplicateCheck?.isConfirmedDuplicate, isTrue);
+
+        final otherTx = await intake.review(
+          IntakeSubmission.external(
+            ownerId: owner,
+            sourceId: 'rema-ae',
+            externalId: 'tx-456',
+            items: intakeItems(_basket),
+            storeChain: 'Rema 1000',
+            purchasedAt: at,
+            totalCents: 24900,
+          ),
+        );
+        expect(otherTx.duplicateCheck?.isUnique, isTrue);
+      },
+    );
   });
 }
