@@ -7,6 +7,10 @@ import {
 } from './helpers';
 
 test.describe('Responsive design system and platform affordances (#532)', () => {
+  // Pixel 7's default DPR on a 1280 viewport overflows Flutter web's canvas
+  // and drops the dashboard body from the semantics tree (#757).
+  test.use({ deviceScaleFactor: 1 });
+
   test('wide windows render clickable breadcrumbs for nested routes and navigate back', async ({
     page,
   }) => {

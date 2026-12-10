@@ -60,6 +60,11 @@ test.describe('LettMat branding, themed first-paint loader, and Firefox PWA', ()
     });
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
+    expect(
+      await page.evaluate(
+        async () => (await navigator.serviceWorker.getRegistrations()).length,
+      ),
+    ).toBe(0);
 
     const preBoot = await page.evaluate(() => {
       const root = document.documentElement;
@@ -86,6 +91,15 @@ test.describe('LettMat branding, themed first-paint loader, and Firefox PWA', ()
     await expect(page.locator('flutter-view, flt-glass-pane').first()).toBeVisible({
       timeout: 30_000,
     });
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            async () => (await navigator.serviceWorker.getRegistrations()).length,
+          ),
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThan(0);
     // Signed out, the landing page counts as fully loaded (#659).
     await expect(page.locator('#lettmat-startup-loader')).toHaveCount(0, {
       timeout: 15_000,

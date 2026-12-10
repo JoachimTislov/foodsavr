@@ -71,6 +71,13 @@ export async function expectAppAlive(page: Page) {
 
 export async function waitForDashboard(page: Page) {
   await expect(page.getByRole('tab', { name: 'Dashboard' })).toBeVisible({ timeout: 30_000 });
+  // The tab is shell chrome. Quick Actions is on the dashboard body and is the
+  // signal that RetryScaffold finished its first load (#757).
+  await expect(
+    page
+      .getByText('Quick Actions', { exact: true })
+      .or(page.getByText('Hurtighandlinger', { exact: true })),
+  ).toBeVisible({ timeout: 30_000 });
 }
 
 // Compact windows (below 600 px) navigate with a bottom bar that exposes every

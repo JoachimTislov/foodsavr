@@ -4,6 +4,7 @@ import { goToProfile, goToSettings, openApp, waitForDashboard } from './helpers'
 const REAL_CONTACT_EMAIL = 'dev.joachim.tislov@gmail.com';
 
 test.describe('URL-backed legal and delete-account modals', () => {
+  test.use({ deviceScaleFactor: 1 });
   for (const route of [
     {
       path: '/#/legal/terms',

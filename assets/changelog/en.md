@@ -1,3 +1,8 @@
+## 2026-12-10
+
+- Quick Actions now sit at the top of the dashboard, so they stay on the first screen on phones.
+- The web app is less likely to get stuck on a blank screen after a previous visit, because it waits for the first screen to paint before turning on offline caching.
+
 ## 2026-12-08
 
 - The dashboard New Shopping List and New Inventory buttons and the add button on the shopping list and inventory pages now show that they are busy while a create is running.
