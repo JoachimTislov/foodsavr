@@ -9,6 +9,7 @@
 library;
 
 export 'src/confidence_gate.dart';
+export 'src/duplicate_fingerprint.dart';
 export 'src/gs1.dart';
 export 'src/line_item.dart';
 export 'src/matcher.dart';
