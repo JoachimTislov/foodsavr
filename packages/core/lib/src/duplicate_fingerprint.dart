@@ -398,10 +398,11 @@ class DuplicateMatcher {
   }
 
   /// Whole days between two `YYYY-MM-DD` buckets, or -1 when either is
-  /// malformed.
+  /// malformed. Parsed as UTC midnights so local DST transitions (23-hour
+  /// spring-forward days) never truncate a one-day gap to zero.
   int _dayDistance(String a, String b) {
-    final start = DateTime.tryParse(a);
-    final end = DateTime.tryParse(b);
+    final start = DateTime.tryParse('${a}T00:00:00Z');
+    final end = DateTime.tryParse('${b}T00:00:00Z');
     if (start == null || end == null) return -1;
     return end.difference(start).inDays.abs();
   }
