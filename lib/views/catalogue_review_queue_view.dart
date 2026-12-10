@@ -73,8 +73,9 @@ class _CatalogueReviewQueueViewState extends State<CatalogueReviewQueueView> {
         namedArgs: {'name': candidate.entry.name},
       ),
     };
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
     await _reload();
   });
 
