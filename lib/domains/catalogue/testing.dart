@@ -1,0 +1,164 @@
+/// Shared fakes for the catalogue domain, for the tests of other domains.
+library;
+
+import '../../contracts/ids.dart';
+import 'api.dart';
+
+/// An in-memory [CatalogueApi] for tests.
+///
+/// `lookupBarcode` keeps the real precedence: the owner's personal registry,
+/// then [globalEntries], then the [registry] of external providers. The
+/// publication gate here is permissive: a fake records what a caller asks it
+/// to; the real gate's behaviour is tested against the Firestore adapter.
+class FakeCatalogueApi implements CatalogueApi {
+  FakeCatalogueApi({
+    this.registry,
+    List<CatalogueEntry> globalEntries = const [],
+  }) : globalEntries = [...globalEntries];
+
+  /// The external providers barcode lookup falls back to.
+  final CatalogueLookupRegistry? registry;
+
+  /// The global-registry entries barcode lookup falls back to.
+  final List<CatalogueEntry> globalEntries;
+
+  /// The personal registries, keyed by owner id, then entry id.
+  final Map<String, Map<String, CatalogueEntry>> personal = {};
+
+  /// Every submitted global candidate, in call order.
+  final List<CatalogueEntry> submitted = [];
+
+  /// Every deleted entry id, in call order.
+  final List<(OwnerId, String)> deleted = [];
+
+  @override
+  Future<List<CatalogueEntry>> listPersonal(OwnerId ownerId) async => [
+    ...(personal[ownerId.value] ?? const {}).values,
+  ];
+
+  @override
+  Future<CatalogueEntry?> getPersonal(OwnerId ownerId, String entryId) async =>
+      personal[ownerId.value]?[entryId];
+
+  @override
+  Future<CatalogueEntry> savePersonal(CatalogueEntry entry) async {
+    final name = entry.name.trim();
+    if (name.isEmpty) {
+      throw ArgumentError.value(entry.name, 'name', 'must not be blank');
+    }
+    final saved = CatalogueEntry(
+      id: entry.id,
+      ownerId: entry.ownerId,
+      name: name,
+      barcode: entry.barcode,
+      brand: entry.brand,
+      category: entry.category,
+      defaultShelfLifeDays: entry.defaultShelfLifeDays,
+      unit: entry.unit,
+      imageUrl: entry.imageUrl,
+      source: entry.source,
+      notes: entry.notes,
+      tags: entry.tags,
+      globalProductId: entry.globalProductId,
+      createdAt: entry.createdAt ?? DateTime.utc(2026, 12, 10),
+      updatedAt: DateTime.utc(2026, 12, 10),
+    );
+    personal.putIfAbsent(entry.ownerId.value, () => {})[saved.id] = saved;
+    return saved;
+  }
+
+  @override
+  Future<void> deletePersonal(OwnerId ownerId, String entryId) async {
+    deleted.add((ownerId, entryId));
+    personal[ownerId.value]?.remove(entryId);
+  }
+
+  @override
+  Future<CatalogueLookupOutcome> lookupBarcode(
+    String barcode, {
+    OwnerId? ownerId,
+  }) async {
+    if (ownerId != null) {
+      final entry = (personal[ownerId.value] ?? const {}).values
+          .where((entry) => entry.barcode == barcode)
+          .firstOrNull;
+      if (entry != null) return CatalogueLookupFound(entry);
+    }
+    final global = globalEntries
+        .where((entry) => entry.barcode == barcode)
+        .firstOrNull;
+    if (global != null) return CatalogueLookupFound(global);
+    return registry?.lookupBarcode(barcode) ?? const CatalogueLookupNotFound();
+  }
+
+  @override
+  Future<GlobalPublicationOutcome> submitGlobalCandidate(
+    CatalogueEntry candidate,
+  ) async {
+    final name = candidate.name.trim();
+    if (name.isEmpty) return const GlobalPublicationRejected('blank name');
+    submitted.add(candidate);
+    final published = CatalogueEntry(
+      id: candidate.id,
+      ownerId: const OwnerId('global'),
+      name: name,
+      barcode: candidate.barcode,
+      brand: candidate.brand,
+      category: candidate.category,
+      defaultShelfLifeDays: candidate.defaultShelfLifeDays,
+      unit: candidate.unit,
+      imageUrl: candidate.imageUrl,
+      source: candidate.source,
+      notes: candidate.notes,
+      tags: candidate.tags,
+      globalProductId: candidate.globalProductId,
+    );
+    globalEntries.add(published);
+    return GlobalPublicationApproved(published);
+  }
+}
+
+/// A scripted [CatalogueLookupProvider] for tests.
+class FakeCatalogueLookupProvider implements CatalogueLookupProvider {
+  FakeCatalogueLookupProvider({
+    this.id = 'fake-lookup',
+    Map<String, CatalogueEntry> found = const {},
+    Map<String, CatalogueEntry> searchResults = const {},
+    bool unavailable = false,
+  }) : _found = {...found},
+       _searchResults = {...searchResults},
+       _unavailable = unavailable;
+
+  @override
+  final String id;
+
+  final Map<String, CatalogueEntry> _found;
+  final Map<String, CatalogueEntry> _searchResults;
+  final bool _unavailable;
+
+  /// Every barcode this provider was asked to look up, in call order.
+  final List<String> lookupCalls = [];
+
+  /// Every query this provider was asked to search, in call order.
+  final List<String> searchCalls = [];
+
+  @override
+  Future<CatalogueLookupOutcome> lookupBarcode(String barcode) async {
+    lookupCalls.add(barcode);
+    if (_unavailable) return const CatalogueLookupUnavailable();
+    final entry = _found[barcode];
+    return entry == null
+        ? const CatalogueLookupNotFound()
+        : CatalogueLookupFound(entry);
+  }
+
+  @override
+  Future<CatalogueSearchOutcome> search(String query) async {
+    searchCalls.add(query);
+    if (_unavailable) return const CatalogueSearchUnavailable();
+    final entry = _searchResults[query];
+    return entry == null
+        ? const CatalogueSearchEmpty()
+        : CatalogueSearchFound([entry]);
+  }
+}
