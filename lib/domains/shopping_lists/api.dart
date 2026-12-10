@@ -10,7 +10,9 @@ library;
 
 import '../../contracts/ids.dart';
 import '../../contracts/product_snapshot.dart';
+import '../../contracts/src/list_equality.dart';
 import '../../contracts/stock_command.dart';
+import '../../contracts/stock_line.dart';
 import '../../contracts/stock_outcome.dart';
 
 /// One entry on one of the owner's shopping lists.
@@ -109,28 +111,88 @@ final class ShoppingListEntry {
       'checked: $checked)';
 }
 
+/// One buy queued in the paused-inventory outbox (D8, ADR 0013).
+///
+/// While `inventory` is paused, a checked-off entry does not hand its units
+/// over yet: the buy waits at `owners/{ownerId}/pending/{operationId}` as one
+/// create-only operation and applies once when inventory resumes — or is
+/// cancelled by unchecking the entry before that.
+final class PendingBuyOperation {
+  const PendingBuyOperation({
+    required this.operationId,
+    required this.ownerId,
+    required this.listEntryId,
+    required this.lines,
+    this.createdAt,
+  });
+
+  /// The operation the queued buy runs under; the same id applies the stock
+  /// exactly once when inventory resumes.
+  final OperationId operationId;
+  final OwnerId ownerId;
+
+  /// The checked-off shopping entry the queued buy belongs to.
+  final ListEntryId listEntryId;
+
+  /// The products and quantities the buy will add.
+  final List<StockLine> lines;
+
+  /// When the operation was queued, when known.
+  final DateTime? createdAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PendingBuyOperation &&
+      other.operationId == operationId &&
+      other.ownerId == ownerId &&
+      other.listEntryId == listEntryId &&
+      other.createdAt?.toUtc() == createdAt?.toUtc() &&
+      sameList(other.lines, lines);
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    operationId,
+    ownerId,
+    listEntryId,
+    createdAt?.toUtc(),
+  );
+
+  @override
+  String toString() =>
+      'PendingBuyOperation($operationId, $ownerId, $listEntryId, $lines)';
+}
+
 /// What buying one entry produced.
 final class BuyEntryOutcome {
   const BuyEntryOutcome({
     required this.entry,
     required this.stockOutcome,
     required this.duplicate,
+    this.queued = false,
   });
 
-  /// The entry after the buy; checked, once the buy succeeded.
+  /// The entry after the buy; checked, once the buy succeeded or was queued.
   final ShoppingListEntry entry;
 
-  /// What the inventory domain answered to the stock command.
-  final StockOutcome stockOutcome;
+  /// What the inventory domain answered to the stock command. Null when the
+  /// buy was queued instead ([queued]): inventory was paused and answered
+  /// nothing yet.
+  final StockOutcome? stockOutcome;
 
   /// True when the buy's operation had already been applied: nothing
   /// changed, no second inventory entry exists, and no event fired.
   final bool duplicate;
 
+  /// True when the buy was queued in the paused-inventory outbox instead of
+  /// being applied: it applies once inventory resumes, or is cancelled by
+  /// unchecking the entry before that (D8).
+  final bool queued;
+
   @override
   String toString() =>
-      'BuyEntryOutcome($entry, duplicate: $duplicate, '
-      '${stockOutcome.operationId})';
+      'BuyEntryOutcome($entry, duplicate: $duplicate, queued: $queued, '
+      '${stockOutcome?.operationId})';
 }
 
 /// Reads and writes the owner's shopping-list entries.
@@ -184,5 +246,30 @@ abstract class ShoppingListsApi {
 
   /// Undoes the entry's buy: the stock effect is reverted and the entry
   /// returns to its list unchecked. A later buy starts a fresh operation.
+  ///
+  /// A buy that is still queued in the paused-inventory outbox is cancelled
+  /// instead: its pending operation is deleted and no stock effect is
+  /// reverted, because none was applied yet.
   Future<RevertOutcome> revertBuy(OwnerId ownerId, ListEntryId entryId);
+}
+
+/// The paused-inventory outbox of `owners/{ownerId}/pending` (D8, ADR 0013).
+///
+/// This lives beside [ShoppingListsApi] and not inside it because Dart's
+/// `implements` is nominal, exactly as [InventoryEntryApi] sits beside the
+/// inventory's command API: an adapter that owns the outbox — the Firestore
+/// one and the shared fake — implements both interfaces on the same object,
+/// while a caller that holds one object can do both.
+abstract class PendingOutboxApi {
+  /// The owner's queued buys, oldest first.
+  Future<List<PendingBuyOperation>> listPending(OwnerId ownerId);
+
+  /// Applies each queued buy once through `InventoryApi.applyStock`, deletes
+  /// its pending document after it applied (a duplicate applies nothing but
+  /// is still consumed), and publishes `ItemBought` for each newly applied
+  /// operation.
+  ///
+  /// Stops cleanly without throwing while `inventory` is still paused, and
+  /// returns the number of operations replayed so far.
+  Future<int> replayPending(OwnerId ownerId);
 }

@@ -7,6 +7,7 @@ const featureModuleCatalogAsset = 'specs/registries/feature-modules.yaml';
 
 /// Ids of the modules whose entry points ask the registry.
 abstract final class FeatureModuleIds {
+  static const inventoryData = 'inventoryData';
   static const inventory = 'inventory';
   static const barcodeScan = 'barcodeScan';
   static const receiptScan = 'receiptScan';
