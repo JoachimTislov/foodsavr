@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/adaptive_layout.dart';
+import '../controllers/pending_items_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../interfaces/i_receipt_repository.dart';
 import '../models/receipt_record.dart';
@@ -16,6 +17,7 @@ import '../widgets/common/retry_scaffold.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../widgets/receipt/receipt_details_sheet.dart';
 import '../widgets/receipt/receipt_list_tile.dart';
+import 'pending_items_view.dart';
 import 'receipt_scan_view.dart';
 import '../services/product_service.dart';
 
@@ -30,8 +32,32 @@ class ReceiptListView extends StatefulWidget {
 class _ReceiptListViewState extends State<ReceiptListView> {
   late final String? _userId = getIt<IAuthService>().getUserId();
   late final IReceiptRepository _receipts = getIt<IReceiptRepository>();
+  late final PendingItemsController _pending = getIt<PendingItemsController>();
 
   List<ReceiptRecord> _records = const [];
+  int _pendingCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pendingCount = _pending.countFor(_userId);
+    _pending.addListener(_onPendingChanged);
+  }
+
+  @override
+  void dispose() {
+    _pending.removeListener(_onPendingChanged);
+    super.dispose();
+  }
+
+  /// Follows the number of lines awaiting review, so the banner below the
+  /// app bar appears and clears as reviews come and go. The reviews
+  /// themselves stay session state in the controller (ADR 0013 D5).
+  void _onPendingChanged() {
+    final count = _pending.countFor(_userId);
+    if (count == _pendingCount) return;
+    if (mounted) setState(() => _pendingCount = count);
+  }
 
   Future<void> _load() async {
     final userId = _userId;
@@ -65,20 +91,27 @@ class _ReceiptListViewState extends State<ReceiptListView> {
       onRefresh: _load,
       isBodyScrollable: _records.isNotEmpty,
       body: _records.isEmpty
-          ? EmptyStateWidget(
-              icon: Icons.receipt_long_outlined,
-              title: 'receipt.emptyTitle'.tr(),
-              subtitle: 'receipt.emptySubtitle'.tr(),
-              actions: [
-                if (FeatureModuleScope.isEnabled(
-                  context,
-                  FeatureModuleIds.receiptScan,
-                ))
-                  FilledButton.icon(
-                    onPressed: _scan,
-                    icon: const Icon(Icons.document_scanner_outlined),
-                    label: Text('receipt.scanShort'.tr()),
+          ? Column(
+              children: [
+                ?_pendingBanner,
+                Expanded(
+                  child: EmptyStateWidget(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'receipt.emptyTitle'.tr(),
+                    subtitle: 'receipt.emptySubtitle'.tr(),
+                    actions: [
+                      if (FeatureModuleScope.isEnabled(
+                        context,
+                        FeatureModuleIds.receiptScan,
+                      ))
+                        FilledButton.icon(
+                          onPressed: _scan,
+                          icon: const Icon(Icons.document_scanner_outlined),
+                          label: Text('receipt.scanShort'.tr()),
+                        ),
+                    ],
                   ),
+                ),
               ],
             )
           : ListView(
@@ -87,6 +120,7 @@ class _ReceiptListViewState extends State<ReceiptListView> {
                   maxWidth: AdaptiveLayout.pageMaxWidth,
                   child: Column(
                     children: [
+                      ?_pendingBanner,
                       for (final record in _records)
                         ReceiptListTile(
                           record: record,
@@ -101,6 +135,28 @@ class _ReceiptListViewState extends State<ReceiptListView> {
                 ),
               ],
             ),
+    );
+  }
+
+  /// The way back into the review of lines a scan held back (#739): shown
+  /// while lines await a decision for this user, hidden otherwise.
+  Widget? get _pendingBanner {
+    if (_pendingCount == 0) return null;
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.fact_check_outlined),
+        title: Text(
+          'pendingItems.needCheck'.plural(
+            _pendingCount,
+            namedArgs: {'count': '$_pendingCount'},
+          ),
+        ),
+        trailing: FilledButton.tonal(
+          onPressed: () => PendingItemsView.open(context),
+          child: Text('pendingItems.openReview'.tr()),
+        ),
+        onTap: () => PendingItemsView.open(context),
+      ),
     );
   }
 }
