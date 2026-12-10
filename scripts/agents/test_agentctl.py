@@ -2409,7 +2409,9 @@ class AgentctlTest(unittest.TestCase):
 
 
 SESSION_ENV_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "T3CODE_THREAD_ID", "AGENT_SESSION_ID", "AGENT_HARNESS",
-                    "AGENT_PROVIDER", "GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_REPOSITORY", "PR_BODY", "PR_AUTHOR")
+                    "AGENT_PROVIDER", "AGENT_MODEL", "T3CODE_MODEL", "GROK_MODEL", "ANTHROPIC_MODEL", "CLAUDE_MODEL",
+                    "CODEX_MODEL", "OPENAI_MODEL", "AGENT_SESSION_REGISTRY",
+                    "GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_REPOSITORY", "PR_BODY", "PR_AUTHOR")
 
 
 def clean_env(**extra: str) -> dict[str, str]:
@@ -2474,6 +2476,11 @@ class TraceabilityTest(unittest.TestCase):
         actions = tr.detect_session({"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "99", "GITHUB_REPOSITORY": "o/r"})
         self.assertEqual(actions.session_id, "github-actions:o/r/99/1")
         self.assertIsNone(tr.detect_session({"CLAUDE_CODE_SESSION_ID": "bad\nvalue"}))
+        modelled = tr.detect_session({"CLAUDE_CODE_SESSION_ID": "abc-1", "AGENT_MODEL": "grok-4.6"})
+        self.assertEqual(modelled.model, "grok-4.6")
+        self.assertEqual(tr.detect_model({"T3CODE_MODEL": "claude-opus-5-5", "AGENT_MODEL": ""}), "claude-opus-5-5")
+        self.assertIsNone(tr.detect_model({"AGENT_MODEL": "<!-- your model -->"}))
+        self.assertIsNone(tr.detect_model({}))
 
     def test_legacy_ids_alias_to_canonical_ids(self) -> None:
         tr = self.tr
@@ -2552,7 +2559,8 @@ class TraceabilityTest(unittest.TestCase):
         second = self.commit("feat: more agent work", env=clean_env(CLAUDE_CODE_SESSION_ID="s1"), name="c")
         human = self.commit("fix: human work", name="b")
         self.assertEqual(self.tr.declared_sessions(self.git("log", "-1", "--format=%B", second)), ["claude-code:s1"])
-        self.assertFalse((self.repo / ".agents").exists())
+        self.assertFalse((self.repo / ".agents/sessions/index.jsonl").exists())
+        self.assertTrue((self.repo / ".agents/state/sessions.jsonl").is_file())
         self.assertFalse(self.index.exists())
         self.assertFalse(self.ledger.exists())
         self.assertEqual(self.tr.declared_sessions(self.git("log", "-1", "--format=%B", agent)), ["claude-code:s1"])
@@ -2689,7 +2697,7 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(failed.returncode, 1)
         self.assertEqual(len(json.loads(failed.stdout)["missing"]), 1)
         self.assertIn("::error::", failed.stderr)
-        self.assertEqual(self.check_pr("Summary\nAgent-Session: none (human)\n").returncode, 0)
+        self.assertEqual(self.check_pr("Summary\nAgent-Session: none (human)\n**Model-Used:** grok-4.6\n").returncode, 0)
         informational = self.check_pr("Agent-Session: claude-code:abc\n")  # body session ids no longer exempt anything
         self.assertEqual(informational.returncode, 1)
         mixed = self.check_pr("Agent-Session: none (human)\n")
@@ -2700,7 +2708,54 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(self.check_pr("Agent-Session: garbage value\n").returncode, 1)
         self.assertEqual(self.check_pr(author="dependabot[bot]").returncode, 0)
         self.git("commit", "-q", "--amend", "--author", "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>", "--no-edit")
-        self.assertEqual(self.check_pr().returncode, 0)
+        self.assertEqual(self.check_pr("**Model-Used:** grok-4.6\n").returncode, 0)
+
+    def test_check_pr_requires_model_used_on_agent_prs(self) -> None:
+        self.commit("chore: base")
+        self.git("checkout", "-q", "-b", "topic")
+        self.commit("feat: agent", name="a", env=clean_env(), content="1\n")
+        self.git("commit", "-q", "--amend", "-m", "feat: agent\n\nAgent-Session: claude-code:abc")
+        missing = self.check_pr("Summary\nAgent-Session: claude-code:abc\n")
+        self.assertEqual(missing.returncode, 1)
+        payload = json.loads(missing.stdout)
+        self.assertFalse(payload["ok"])
+        self.assertTrue(any("Model-Used" in error for error in payload["errors"]))
+        placeholder = self.check_pr("**Model-Used:** <!-- exact model ID -->\n")
+        self.assertEqual(placeholder.returncode, 1)
+        filled = self.check_pr("**Model-Used:** grok-4.6\n")
+        self.assertEqual(filled.returncode, 0)
+        self.assertEqual(json.loads(filled.stdout)["model_used"], "grok-4.6")
+        template = "*   **Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6 -->"
+        self.assertEqual(self.tr.declared_model(template), "")
+
+    def test_register_session_records_model_outside_the_frozen_index(self) -> None:
+        identity = self.tr.detect_session({"CLAUDE_CODE_SESSION_ID": "abc-1", "AGENT_MODEL": "grok-4.6"})
+        registry = self.dir / "sessions.jsonl"
+        env = {"AGENT_SESSION_REGISTRY": str(registry)}
+        row = self.tr.register_session(self.repo, identity, env, now=datetime(2026, 12, 10, tzinfo=timezone.utc))
+        self.assertEqual(row["model"], "grok-4.6")
+        self.assertEqual(row["session_id"], "claude-code:abc-1")
+        self.assertTrue(registry.is_file())
+        self.assertFalse((self.repo / ".agents/sessions/index.jsonl").exists())
+        live_path = self.repo / ".agents/state/sessions.jsonl"
+        live_path.parent.mkdir(parents=True, exist_ok=True)
+        live_path.write_text(registry.read_text(encoding="utf-8"), encoding="utf-8")
+        self.commit("feat: tagged\n\nAgent-Session: claude-code:abc-1", name="m.txt")
+        self.write_jsonl(self.index, [{"session_id": "claude-code:abc-1", "started_at": "2026-12-10T00:00:00+00:00",
+                                       "summary": "Work", "issues": [], "prs": [], "commits": [], "sources": []}])
+        traced = self.tr.trace(self.repo, "claude-code:abc-1", self.tr.read_jsonl(self.index), [], online=False)
+        self.assertEqual(traced["sessions"][0]["model"], "grok-4.6")
+        self.assertIn("model grok-4.6", self.tr.render_trace(traced))
+
+    def test_sessions_current_registers_detected_model(self) -> None:
+        registry = self.dir / "live.jsonl"
+        env = {"CLAUDE_CODE_SESSION_ID": "abc-1", "AGENT_MODEL": "grok-4.6",
+               "AGENT_SESSION_REGISTRY": str(registry)}
+        proc = self.cli("sessions", "--root", str(self.repo), "current", env=env)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["session"]["model"], "grok-4.6")
+        self.assertEqual(payload["registered"]["model"], "grok-4.6")
+        self.assertIn("grok-4.6", registry.read_text())
 
     # -- round 2: rebase equivalence, locators, projection, union-fold, coverage
     def rebased_fixture(self, amend: str) -> tuple[str, str]:
@@ -2937,6 +2992,17 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(report["ledger_entries_without_session"], 1)
         self.assertEqual(len(report["recent_commits_without_session"]), 1)
         self.assertFalse(report["hooks"]["installed"])
+
+    def test_doctor_json_includes_shell_hook_findings(self) -> None:
+        module = load_agentctl_module()
+        fake = {"ok": False, "findings": [{"kind": "chpwd", "source": "/tmp/.zshrc", "detail": "eza"}],
+                "fix": "Run every command with an absolute path and `< /dev/null`."}
+        with patch.object(module.shell_hooks_mod, "probe", return_value=fake), \
+             contextlib.redirect_stdout(io.StringIO()) as buf:
+            self.assertEqual(module.doctor(argparse.Namespace()), 0)
+        payload = json.loads(buf.getvalue())
+        self.assertEqual(payload["shell"]["findings"][0]["kind"], "chpwd")
+        self.assertIn("< /dev/null", payload["shell"]["fix"])
 
 
 FAKE_GCLOUD = r'''#!/usr/bin/env python3

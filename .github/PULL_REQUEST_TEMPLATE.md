@@ -35,7 +35,7 @@ Closes: # <!-- Issue number here -->
 Agent-Session: <!-- only `none (human)` for human-written commits; agent commits carry the trailer themselves (`make hooks`) -->
 
 *   **Author-By:**
-*   **Model-Used:**
+*   **Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6; agentctl sessions current / AGENT_MODEL -->
 *   **Summary of AI-generated content:**
 
 *   **Proof of Experience / Knowledge:**
