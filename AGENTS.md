@@ -16,7 +16,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 
 ## Sessions
 
-- Every agent commit carries an `Agent-Session` trailer. Install the `prepare-commit-msg` hook with `make hooks`. Set `AGENT_SESSION_ID=<harness>:<id>` if detection is unavailable. `agentctl check-pr` enforces the trailer rules.
+- Every agent commit carries an `Agent-Session` trailer. Install the `prepare-commit-msg` hook with `make hooks`. Set `AGENT_SESSION_ID=<harness>:<id>` if detection is unavailable. `agentctl check-pr` enforces the trailer and a non-empty `Model-Used` (exact model ID from `AGENT_MODEL` / `sessions current`) on agent PRs.
 - Use [knowledge](.agents/skills/knowledge/SKILL.md) for code rationale, delivery history and resuming earlier work.
 - Check health with `scripts/agents/agentctl status` or `make agent-status`. Use `--offline` in CI.
 
@@ -30,6 +30,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 
 - Task order: (1) existing PRs, (2) open issues, (3) new issues from the `TODO.md` backlog.
 - The main working folder is for meta tasks (agents, docs, research); source-code changes go in a worktree (`make worktree name=<issue>`).
+- Local shell: run commands with absolute paths, give non-interactive commands `< /dev/null`, bound long `git commit`/`git push` and test suites with `timeout`, and use `git switch` / `git switch -c` for branches.
 - `make check` (analyze, format, test, locale-check) is green before every commit. After two consecutive failures, stop retrying blindly and diagnose. Continue when the cause points to a low-risk, reversible fix; otherwise ask (headless: record the blocker), blocking only the dependent work.
 - Commit and push after each completed task or tight batch.
 - A change users can notice adds a line under today's date in `assets/changelog/en.md` and `nb.md`.

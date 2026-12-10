@@ -98,6 +98,14 @@
             "webMonitorWorkflow": { "type": "string", "minLength": 1 },
             "webMonitorRunName": { "type": "string", "minLength": 1 },
             "postDeployProbeJob": { "type": "string", "minLength": 1 },
+            "auditWorkflow": { "type": "string", "minLength": 1 },
+            "auditRunName": { "type": "string", "minLength": 1 },
+            "auditHistoryRef": { "type": "string", "minLength": 1 },
+            "auditHistoryPath": { "type": "string", "minLength": 1 },
+            "maxAuditAgeHours": { "type": "integer", "minimum": 1 },
+            "faultIntakeWorkflow": { "type": "string", "minLength": 1 },
+            "faultIntakeRunName": { "type": "string", "minLength": 1 },
+            "faultIntakeAuthJob": { "type": "string", "minLength": 1 },
             "transcriptArchive": {
               "type": "object",
               "additionalProperties": false,
@@ -116,6 +124,7 @@
           "properties": {
             "promoteWorkflow": { "type": "string", "minLength": 1 },
             "promoteRunName": { "type": "string", "minLength": 1 },
+            "dailyValidationWorkflow": { "type": "string", "minLength": 1 },
             "detectOrphanedWorkflows": { "type": "boolean" }
           }
         }

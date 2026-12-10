@@ -23,8 +23,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 TRAILER = "Agent-Session"
 HUMAN = "human"
+MODEL_USED = "Model-Used"
 # Records stamped before this instant predate traceability enforcement.
 CUTOFF = "2026-11-21T17:00:00+00:00"
+REGISTRY_REL = Path(".agents/state/sessions.jsonl")
 
 # Table-driven harness detection: add a harness by adding one row.
 # (environment variable, harness, provider). Order is priority.
@@ -36,6 +38,15 @@ SESSION_ENV: list[tuple[str, str, str]] = [
     ("CODEX_THREAD_ID", "codex", "openai"),
 ]
 OVERRIDE_ENV = "AGENT_SESSION_ID"
+MODEL_ENV = (
+    "AGENT_MODEL",
+    "T3CODE_MODEL",
+    "GROK_MODEL",
+    "ANTHROPIC_MODEL",
+    "CLAUDE_MODEL",
+    "CODEX_MODEL",
+    "OPENAI_MODEL",
+)
 
 SESSION_RE = re.compile(r"^[a-z][a-z0-9-]*:[A-Za-z0-9._/@+:=-]{1,200}$")
 NATIVE_RE = re.compile(r"^[A-Za-z0-9._/@+:=-]{1,200}$")
@@ -43,6 +54,11 @@ PREFIX_RE = re.compile(r"^[a-z][a-z0-9-]*:")
 HUMAN_RE = re.compile(r"^(?:none\s*\(human\)|human)$", re.I)
 TRAILER_RE = re.compile(rf"^[ \t>*-]*{TRAILER}:[ \t]*(.+?)[ \t]*$", re.I | re.M)
 BLOCK_RE = re.compile(rf"^[ \t>*-]*{TRAILER}:[ \t]*\n((?:[ \t]+-[ \t]+[a-z][a-z0-9-]*:[^\n]*(?:\n|$))+)", re.I | re.M)
+MODEL_USED_RE = re.compile(
+    rf"^[ \t]*(?:[-*][ \t]+|>[ \t]*)?\**{MODEL_USED}\**[ \t]*:[ \t]*(.*?)\s*$",
+    re.I | re.M,
+)
+MODEL_PLACEHOLDER_RE = re.compile(r"^(?:<!--.*|<\.\.\.>|\(e\.g\.?.*|e\.g\.,?\s.*|your model.?)$", re.I)
 BLOCK_ITEM_RE = re.compile(r"^[ \t]+-[ \t]+([a-z][a-z0-9-]*):[ \t]*(.*?)[ \t]*$")
 PR_URL_RE = re.compile(r"^https?://github\.com/([^/]+/[^/]+)/pull/(\d+)/?$")
 ISSUE_URL_RE = re.compile(r"^https?://github\.com/([^/]+/[^/]+)/issues/(\d+)/?$")
@@ -56,13 +72,14 @@ GH_TIMEOUT = 10
 # ---------------------------------------------------------------- identity
 
 class Identity:
-    def __init__(self, session_id: str, harness: str, provider: str, related: list[str], source: str) -> None:
+    def __init__(self, session_id: str, harness: str, provider: str, related: list[str], source: str,
+                 model: str | None = None) -> None:
         self.session_id, self.harness, self.provider = session_id, harness, provider
-        self.related, self.source = related, source
+        self.related, self.source, self.model = related, source, model
 
     def as_dict(self) -> dict[str, Any]:
         return {"session_id": self.session_id, "harness": self.harness, "provider": self.provider,
-                "related": self.related, "detected_from": self.source}
+                "related": self.related, "detected_from": self.source, "model": self.model}
 
 
 def native_part(session_id: str) -> str:
@@ -95,6 +112,16 @@ def detect_github_actions(env: Mapping[str, str]) -> str | None:
     return None
 
 
+def detect_model(env: Mapping[str, str] | None = None) -> str | None:
+    """Exact model ID from known environment variables. Empty or multiline values are ignored."""
+    env = os.environ if env is None else env
+    for key in MODEL_ENV:
+        value = (env.get(key) or "").strip()
+        if value and "\n" not in value and len(value) <= 200 and not MODEL_PLACEHOLDER_RE.match(value):
+            return value
+    return None
+
+
 def detect_session(env: Mapping[str, str] | None = None) -> Identity | None:
     """Derive the current session from the environment. Reads only known ID variables."""
     env = os.environ if env is None else env
@@ -120,7 +147,46 @@ def detect_session(env: Mapping[str, str] | None = None) -> Identity | None:
     provider = primary[2]
     if provider == "unknown":  # a wrapper such as T3 Code runs some provider's agent
         provider = next((item[2] for item in found[1:] if item[2] not in {"unknown", "github"}), "unknown")
-    return Identity(primary[0], primary[1], provider, related, primary[3])
+    return Identity(primary[0], primary[1], provider, related, primary[3], detect_model(env))
+
+
+def registry_path(root: Path, env: Mapping[str, str] | None = None) -> Path:
+    env = os.environ if env is None else env
+    override = (env.get("AGENT_SESSION_REGISTRY") or "").strip()
+    return Path(override).expanduser() if override else root / REGISTRY_REL
+
+
+def register_session(root: Path, identity: Identity, env: Mapping[str, str] | None = None,
+                     now: datetime | None = None) -> dict[str, Any]:
+    """Record the live session (including model) in disposable state, not the frozen index."""
+    path = registry_path(root, env)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stamp = (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat()
+    existing = read_jsonl(path)
+    rows = [row for row in existing if row.get("session_id") != identity.session_id]
+    previous = next((row for row in existing if row.get("session_id") == identity.session_id), {})
+    row = {
+        "session_id": identity.session_id,
+        "harness": identity.harness,
+        "provider": identity.provider,
+        "model": identity.model or previous.get("model"),
+        "related": identity.related,
+        "registered_at": stamp,
+    }
+    rows.append(row)
+    path.write_text("".join(json.dumps(item, sort_keys=True) + "\n" for item in rows), encoding="utf-8")
+    return row
+
+
+def declared_model(body: str) -> str | None:
+    """Last Model-Used value in a PR body. None if the field is absent; '' if empty/placeholder."""
+    matches = MODEL_USED_RE.findall(body or "")
+    if not matches:
+        return None
+    value = matches[-1].strip().strip("*").strip("`").strip()
+    if not value or value.startswith("<!--") or MODEL_PLACEHOLDER_RE.match(value):
+        return ""
+    return value
 
 
 # -------------------------------------------------------------------- refs
@@ -300,6 +366,10 @@ def prepare_commit_msg(root: Path, message_file: str, source: str = "", env: Map
         identity = detect_session(env)
         if identity is None or source in {"merge"}:
             return False
+        try:
+            register_session(root, identity, env)
+        except OSError:
+            pass
         path = Path(message_file)
         text = path.read_text(encoding="utf-8", errors="replace")
         declared = [v for v in declared_sessions(text) if v != HUMAN]
@@ -740,14 +810,17 @@ class Tracer:
     def result(self, ref: str, kind: str) -> dict[str, Any]:
         self.finish()
         sessions = []
+        registry = read_jsonl(registry_path(self.root))
         for session_id, via in self.session_via.items():
             record = find_record(self.sessions, session_id) or {}
+            live = find_record(registry, session_id) or {}
             sessions.append({
                 "session_id": record.get("session_id", session_id), "harness": record.get("harness"),
                 "provider": record.get("provider"), "status": record.get("status"),
                 "started_at": record.get("started_at"), "summary": record.get("summary"),
+                "model": live.get("model") or record.get("model"),
                 "issues": record.get("issues", []), "prs": record.get("prs", []),
-                "related": record.get("related", []), "registered": bool(record), "via": sorted(via),
+                "related": record.get("related", []), "registered": bool(record or live), "via": sorted(via),
                 "inferred": all(v.startswith("inferred") for v in via),
                 "archive": ({"transcript": record["transcript"], "sha256": record.get("transcript_sha256"),
                              "archived_at": record.get("archived_at"),
@@ -832,7 +905,8 @@ def render_trace(result: Mapping[str, Any]) -> str:
         lines.append("\nSessions:")
         for s in result["sessions"]:
             flag = ("" if s["registered"] else " (unregistered)") + (" (INFERRED, not evidence)" if s["inferred"] else "")
-            lines.append(f"  {s['session_id']}{flag}  via {', '.join(s['via'])}")
+            model = f"  model {s['model']}" if s.get("model") else ""
+            lines.append(f"  {s['session_id']}{flag}{model}  via {', '.join(s['via'])}")
             if s.get("archive"):
                 lines.append(f"      archive: {s['archive']['transcript']}\n      fetch:   {s['archive']['fetch']}")
             for loc in s.get("locators", []):
@@ -908,8 +982,15 @@ def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "")
         warnings.append("PR body declares 'none (human)' but some commits name agent sessions (mixed authorship)")
     if re.search(rf"(?im)^[ \t]*{TRAILER}:\s*<", body or "") and not body_values:
         warnings.append("PR body still contains the template placeholder for Agent-Session")
-    return {"ok": not errors, "commits": commits, "declared_in_body": body_values, "errors": errors,
-            "missing": [c["sha"] for c in missing], "warnings": warnings}
+    model = declared_model(body)
+    agent_pr = any(c["status"] == "session" for c in commits)
+    if agent_pr and not model:
+        errors.append(
+            "agent PR body is missing a non-empty Model-Used with the exact model ID "
+            "(for example claude-opus-5-5 or grok-4.6); the pr skill fills it from "
+            "`agentctl sessions current` / AGENT_MODEL")
+    return {"ok": not errors, "commits": commits, "declared_in_body": body_values, "model_used": model,
+            "errors": errors, "missing": [c["sha"] for c in missing], "warnings": warnings}
 
 
 # ------------------------------------------------------------- provenance

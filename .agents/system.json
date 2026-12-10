@@ -46,11 +46,20 @@
       ],
       "webMonitorWorkflow": "ops-maintenance.yml",
       "webMonitorRunName": "Ops & Maintenance: web-monitor",
-      "postDeployProbeJob": "Probe live web app"
+      "postDeployProbeJob": "Probe live web app",
+      "auditWorkflow": "agent-ops.yml",
+      "auditRunName": "Agent Ops: audit",
+      "auditHistoryRef": "agent-audit-history",
+      "auditHistoryPath": "audits/history.jsonl",
+      "maxAuditAgeHours": 26,
+      "faultIntakeWorkflow": "ops-maintenance.yml",
+      "faultIntakeRunName": "Ops & Maintenance: fault-intake",
+      "faultIntakeAuthJob": "Authenticate to Google Cloud for telemetry polling (WIF)"
     },
     "delivery": {
       "promoteWorkflow": "release.yml",
       "promoteRunName": "Release: promote",
+      "dailyValidationWorkflow": "Pull Request",
       "detectOrphanedWorkflows": true
     }
   }

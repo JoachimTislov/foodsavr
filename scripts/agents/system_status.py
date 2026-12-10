@@ -8,6 +8,7 @@ and owner/agent reconciliation actions without mutating anything.
 
 from __future__ import annotations
 
+import base64
 import json
 import shutil
 import subprocess
@@ -147,12 +148,24 @@ def validate_system_manifest(manifest: Any, source: Path | str) -> list[str]:
             errors.append(f"{source}: spec.observability.postDeployProbeJob must be a non-empty string")
         if not _non_empty_str_list(obs.get("wifVarsAllOf")):
             errors.append(f"{source}: spec.observability.wifVarsAllOf must be a non-empty array of strings")
+        for field_name in (
+            "auditWorkflow", "auditRunName", "auditHistoryRef", "auditHistoryPath",
+            "faultIntakeWorkflow", "faultIntakeRunName", "faultIntakeAuthJob",
+        ):
+            if field_name in obs and not _non_empty_str(obs.get(field_name)):
+                errors.append(f"{source}: spec.observability.{field_name} must be a non-empty string")
+        if "maxAuditAgeHours" in obs:
+            hours = obs.get("maxAuditAgeHours")
+            if not isinstance(hours, int) or isinstance(hours, bool) or hours < 1:
+                errors.append(f"{source}: spec.observability.maxAuditAgeHours must be an integer >= 1")
     delivery = spec.get("delivery")
     if isinstance(delivery, dict):
         if not _non_empty_str(delivery.get("promoteWorkflow")):
             errors.append(f"{source}: spec.delivery.promoteWorkflow must be a non-empty string")
         if "promoteRunName" in delivery and not _non_empty_str(delivery.get("promoteRunName")):
             errors.append(f"{source}: spec.delivery.promoteRunName must be a non-empty string")
+        if "dailyValidationWorkflow" in delivery and not _non_empty_str(delivery.get("dailyValidationWorkflow")):
+            errors.append(f"{source}: spec.delivery.dailyValidationWorkflow must be a non-empty string")
         if "detectOrphanedWorkflows" in delivery and not isinstance(delivery.get("detectOrphanedWorkflows"), bool):
             errors.append(f"{source}: spec.delivery.detectOrphanedWorkflows must be a boolean")
 
@@ -193,6 +206,7 @@ class LocalSnapshot:
     providers_write: dict[str, dict[str, Any]]
     router_status: dict[str, Any]
     archive_report: dict[str, Any] | None = None
+    shell_hooks: dict[str, Any] | None = None
 
 
 def _component(
@@ -425,6 +439,70 @@ def _latest_probe_observation(
     return None, None
 
 
+def _parse_iso(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _decode_contents_jsonl(payload: Any) -> list[dict[str, Any]]:
+    """GitHub contents API body (base64) decoded as JSONL objects."""
+    if not isinstance(payload, dict):
+        return []
+    raw = payload.get("content")
+    if not isinstance(raw, str) or not raw.strip():
+        return []
+    text = raw
+    if payload.get("encoding") == "base64":
+        try:
+            text = base64.b64decode(raw).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return []
+    rows: list[dict[str, Any]] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(item, dict):
+            rows.append(item)
+    return rows
+
+
+def _latest_snapshot(payload: Any) -> dict[str, Any] | None:
+    rows = _decode_contents_jsonl(payload)
+    return rows[-1] if rows else None
+
+
+def _workflow_state(workflows_payload: Any, filename: str) -> str | None:
+    workflows = (workflows_payload or {}).get("workflows") if isinstance(workflows_payload, dict) else None
+    for item in workflows or []:
+        if not isinstance(item, dict):
+            continue
+        path = str(item.get("path") or "")
+        if path.endswith(f"/{filename}") or path == filename or path.endswith(filename):
+            state = item.get("state")
+            return str(state) if isinstance(state, str) else None
+    return None
+
+
+def _job_conclusion(jobs_payload: Any, job_name: str) -> str | None:
+    if not isinstance(jobs_payload, dict):
+        return None
+    for job in jobs_payload.get("jobs") or []:
+        if isinstance(job, dict) and job.get("name") == job_name:
+            conclusion = job.get("conclusion")
+            return str(conclusion) if conclusion else None
+    return None
+
+
 def branch_ci_candidates(default_branch: str) -> list[str]:
     """Every branch any release topology may promote to, after the default branch."""
     channels = [b for topology in TOPOLOGY_CHANNELS.values() for b in topology]
@@ -444,6 +522,10 @@ def _extract_repo_remote_state(
     merge_wf = ci.get("mergeGateWorkflow", "merge-gate.yml")
     monitor_wf = obs["webMonitorWorkflow"]
     promote_wf = delivery["promoteWorkflow"]
+    audit_wf = obs.get("auditWorkflow") or "agent-ops.yml"
+    audit_ref = obs.get("auditHistoryRef") or "agent-audit-history"
+    audit_path = obs.get("auditHistoryPath") or "audits/history.jsonl"
+    fault_wf = obs.get("faultIntakeWorkflow") or monitor_wf
 
     repo_endpoint = "repos/{owner}/{repo}"
     endpoints = {
@@ -459,6 +541,9 @@ def _extract_repo_remote_state(
         # Post-deploy probes moved from web-monitor.yml into this workflow (#496):
         # its newest completed runs are scanned for an executed probe job.
         "probe_runs": f"repos/{{owner}}/{{repo}}/actions/workflows/{promote_wf}/runs?per_page={RUNS_PAGE}",
+        "audit_runs": _runs_page_endpoint(audit_wf, obs.get("auditRunName") or "Agent Ops: audit"),
+        "audit_history": f"{repo_endpoint}/contents/{audit_path}?ref={audit_ref}",
+        "fault_intake_runs": _runs_page_endpoint(fault_wf, obs.get("faultIntakeRunName") or "Ops & Maintenance: fault-intake"),
     }
     if delivery.get("detectOrphanedWorkflows", True):
         endpoints["default_tree"] = f"{repo_endpoint}/{DEFAULT_BRANCH_TREE_ENDPOINT}"
@@ -474,6 +559,8 @@ def _extract_repo_remote_state(
     for key, workflow, run_name in (
         ("monitor_runs", monitor_wf, obs.get("webMonitorRunName")),
         ("promote_runs", promote_wf, delivery.get("promoteRunName")),
+        ("audit_runs", audit_wf, obs.get("auditRunName") or "Agent Ops: audit"),
+        ("fault_intake_runs", fault_wf, obs.get("faultIntakeRunName") or "Ops & Maintenance: fault-intake"),
     ):
         if run_name:
             results[key] = _search_named_run(root, gh_api, workflow, run_name, results[key])
@@ -552,8 +639,10 @@ def observe_agent_system(
     *,
     offline: bool = False,
     gh_api: Callable[[Path, str], tuple[bool, Any, str]] = default_gh_api,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Reconcile desired AgentSystem spec against observed state (read-only)."""
+    now = now or datetime.now(timezone.utc)
     spec = manifest["spec"]
     meta = manifest["metadata"]
     cp = spec["controlPlane"]
@@ -573,14 +662,19 @@ def observe_agent_system(
         cp_issues.append(f"{len(local.skills_errors)} skill error(s)")
     if local.log_errors:
         cp_issues.append(f"{len(local.log_errors)} JSONL log error(s)")
+    shell = local.shell_hooks or {}
+    if shell.get("findings"):
+        kinds = ", ".join(sorted({item.get("kind", "hook") for item in shell["findings"]}))
+        cp_issues.append(f"agent shell stdin hook(s): {kinds}")
     if not local.hooks_installed or local.hooks_path != cp["requiredHooksPath"]:
         cp_issues.append(f"git core.hooksPath={local.hooks_path!r} (want {cp['requiredHooksPath']!r})")
     if cp_issues:
+        shell_fix = (shell.get("fix") + " ") if shell.get("findings") and shell.get("fix") else ""
         components.append(_component(
             "control-plane", "agentctl", "0/1", "Degraded", "LocalIntegrityFailed",
             "; ".join(cp_issues),
             condition_type="ControlPlaneReady",
-            remediation="Run `make hooks`, `scripts/agents/agentctl skills sync`, and `scripts/agents/agentctl heal`.",
+            remediation=shell_fix + "Run `make hooks`, `scripts/agents/agentctl skills sync`, and `scripts/agents/agentctl heal`.",
         ))
     else:
         components.append(_component(
@@ -647,6 +741,7 @@ def observe_agent_system(
             ("ci-runners", "governance", "GovernanceEnforced"),
             ("observability", "web-monitor", "WebMonitorHealthy"),
             ("observability", "fault-intake", "FaultIntakeReady"),
+            ("observability", "audit", "AuditFresh"),
             ("observability", "transcript-archive", "ArchiveStorageReady"),
             ("delivery", "promote-channels", "ReleasePipelineReady"),
             ("delivery", "workflows", "WorkflowsClean"),
@@ -852,6 +947,7 @@ def observe_agent_system(
         else:
             missing_wif = [v for v in obs["wifVarsAllOf"] if not variables.get(v)]
             poll_enabled = variables.get(obs["telemetryPollVar"], "")
+            fork = bool(isinstance(repo_payload, dict) and repo_payload.get("fork"))
             if missing_wif:
                 components.append(_component(
                     "observability", "fault-intake", "0/1", "NotReady", "MissingWIFVars",
@@ -866,12 +962,127 @@ def observe_agent_system(
                     condition_type="FaultIntakeReady", action_class="deploy",
                     remediation="Run `make monitoring` to enable TELEMETRY_POLL_ENABLED if pull polling is desired.",
                 ))
-            else:
+            elif fork:
                 components.append(_component(
-                    "observability", "fault-intake", "1/1", "Ready", "Healthy",
-                    "GCP WIF variables and telemetry polling are configured.",
+                    "observability", "fault-intake", "0/1", "Suspended", "ForkDisabled",
+                    "Scheduled fault-intake polling is disabled on a fork.",
                     condition_type="FaultIntakeReady",
                 ))
+            else:
+                fault_wf = obs.get("faultIntakeWorkflow") or obs["webMonitorWorkflow"]
+                fault_name = obs.get("faultIntakeRunName") or "Ops & Maintenance: fault-intake"
+                auth_job = obs.get("faultIntakeAuthJob") or "Authenticate to Google Cloud for telemetry polling (WIF)"
+                ok_fi, fi_runs, fi_err = raw["fault_intake_runs"]
+                if not ok_fi:
+                    components.append(_remote_unavailable("observability", "fault-intake", "FaultIntakeReady", "GitHubAPIError", fi_err))
+                else:
+                    poll_run = _latest_matching_run(fi_runs, fault_name)
+                    if poll_run is None:
+                        components.append(_component(
+                            "observability", "fault-intake", "0/1", "Unknown", "NoPollRun",
+                            f"No {fault_wf} run for '{fault_name}' found within the search budget.",
+                            condition_type="FaultIntakeReady",
+                            remediation="Check that TELEMETRY_POLL_ENABLED is true and the six-hour fault-intake schedule still runs.",
+                        ))
+                    else:
+                        conclusion = poll_run.get("conclusion") or poll_run.get("status")
+                        run_id = poll_run.get("id")
+                        if conclusion in {"failure", "timed_out", "startup_failure"}:
+                            ok_jobs, jobs_payload, _ = gh_api(root, f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}/jobs?per_page=100")
+                            auth_conclusion = _job_conclusion(jobs_payload, auth_job) if ok_jobs else None
+                            auth_failed = auth_conclusion in {"failure", "timed_out", "startup_failure"}
+                            reason = "AuthFailed" if auth_failed else "PollFailed"
+                            detail = (
+                                f"Latest {fault_name} run {run_id} failed authentication ({auth_job}={auth_conclusion})."
+                                if auth_failed else
+                                f"Latest {fault_name} run {run_id} ended with {conclusion}."
+                            )
+                            components.append(_component(
+                                "observability", "fault-intake", "0/1", "Failing", reason, detail,
+                                condition_type="FaultIntakeReady",
+                                remediation=f"Inspect `gh run view {run_id} --log-failed`.",
+                            ))
+                        else:
+                            components.append(_component(
+                                "observability", "fault-intake", "1/1", "Ready", "Healthy",
+                                f"WIF configured; latest {fault_name} run {run_id} {conclusion}.",
+                                condition_type="FaultIntakeReady",
+                            ))
+
+        # 8b. observability/audit — published snapshot plus scheduled operation (#674, coordinates with #596 AuditFresh)
+        fork = bool(isinstance(repo_payload, dict) and repo_payload.get("fork"))
+        audit_wf = obs.get("auditWorkflow") or "agent-ops.yml"
+        audit_name = obs.get("auditRunName") or "Agent Ops: audit"
+        max_age_hours = obs.get("maxAuditAgeHours") if isinstance(obs.get("maxAuditAgeHours"), int) else 26
+        wf_state = _workflow_state(wf_payload if ok_wf else None, audit_wf)
+        if fork:
+            components.append(_component(
+                "observability", "audit", "0/1", "Suspended", "ForkDisabled",
+                "Scheduled audit is disabled on a fork.",
+                condition_type="AuditFresh",
+            ))
+        elif wf_state and wf_state.startswith("disabled"):
+            components.append(_component(
+                "observability", "audit", "0/1", "Suspended", "Disabled",
+                f"{audit_wf} is {wf_state}.",
+                condition_type="AuditFresh",
+                remediation=f"Enable the {audit_wf} workflow on the default branch.",
+            ))
+        else:
+            ok_hist, hist_payload, hist_err = raw["audit_history"]
+            ok_au, au_runs, au_err = raw["audit_runs"]
+            snapshot = _latest_snapshot(hist_payload) if ok_hist else None
+            audit_run = _latest_matching_run(au_runs, audit_name) if ok_au else None
+            run_conclusion = (audit_run.get("conclusion") or audit_run.get("status")) if audit_run else None
+            if not ok_hist and not ok_au:
+                components.append(_remote_unavailable(
+                    "observability", "audit", "AuditFresh", "GitHubAPIError", hist_err or au_err,
+                ))
+            elif audit_run and run_conclusion in {"failure", "timed_out", "startup_failure"}:
+                components.append(_component(
+                    "observability", "audit", "0/1", "Failing", "Failed",
+                    f"Latest {audit_name} run {audit_run.get('id')} ended with {run_conclusion}.",
+                    condition_type="AuditFresh",
+                    remediation=f"Inspect `gh run view {audit_run.get('id')} --log-failed`.",
+                ))
+            elif snapshot is None:
+                components.append(_component(
+                    "observability", "audit", "0/1", "Unknown", "Unknown",
+                    f"No published snapshot on {obs.get('auditHistoryRef') or 'agent-audit-history'}:{obs.get('auditHistoryPath') or 'audits/history.jsonl'}.",
+                    condition_type="AuditFresh",
+                    remediation="Wait for the nightly audit to publish, or dispatch `make agent-audit`.",
+                ))
+            else:
+                end = _parse_iso(snapshot.get("end") or snapshot.get("completed_at"))
+                age_hours = ((now - end).total_seconds() / 3600) if end else None
+                stale = age_hours is not None and age_hours > max_age_hours
+                disposition = snapshot.get("status") or "unknown"
+                if stale:
+                    components.append(_component(
+                        "observability", "audit", "0/1", "Degraded", "Stale",
+                        f"Latest snapshot is {age_hours:.1f}h old (max {max_age_hours}h); disposition={disposition}.",
+                        condition_type="AuditFresh",
+                        remediation="Dispatch the audit operation or inspect why the nightly schedule skipped.",
+                    ))
+                elif disposition == "deferred":
+                    components.append(_component(
+                        "observability", "audit", "0/1", "Degraded", "Deferred",
+                        "Latest published snapshot is deferred (below session/PR threshold).",
+                        condition_type="AuditFresh",
+                    ))
+                elif disposition == "completed":
+                    components.append(_component(
+                        "observability", "audit", "1/1", "Ready", "Healthy",
+                        f"Latest snapshot run {snapshot.get('run_id')} completed"
+                        + (f" {age_hours:.1f}h ago" if age_hours is not None else "") + ".",
+                        condition_type="AuditFresh",
+                    ))
+                else:
+                    components.append(_component(
+                        "observability", "audit", "0/1", "Unknown", "Unknown",
+                        f"Latest snapshot disposition is {disposition!r}.",
+                        condition_type="AuditFresh",
+                    ))
 
         # 9. observability/transcript-archive
         components.append(_transcript_archive_component(local.archive_report or {}))
@@ -923,11 +1134,29 @@ def observe_agent_system(
                     remediation=f"Inspect `gh run view {run_id} --log-failed`.",
                 ))
             else:
-                components.append(_component(
-                    "delivery", "promote-channels", "1/1", "Ready", "Healthy",
-                    f"All {topology} topology branches exist; latest run={conclusion or 'none'}.",
-                    condition_type="ReleasePipelineReady",
-                ))
+                daily_fail = None
+                if "daily" in TOPOLOGY_CHANNELS.get(topology, {}) and "daily" in (branch_names or []):
+                    ok_daily, daily_runs, _ = raw.get("branch_runs:daily", (False, None, ""))
+                    if ok_daily:
+                        wanted = delivery.get("dailyValidationWorkflow") or "Pull Request"
+                        for name, run in latest_branch_runs(daily_runs, wf_payload):
+                            if name == wanted and run.get("conclusion") in BRANCH_CI_RED:
+                                daily_fail = run
+                                break
+                if daily_fail:
+                    components.append(_component(
+                        "delivery", "promote-channels", "0/1", "Failed", "DailyValidationFailed",
+                        f"Required daily validation failed on run {daily_fail.get('id')} even though promotion "
+                        f"ended with {conclusion or 'none'}.",
+                        condition_type="ReleasePipelineReady",
+                        remediation=f"Inspect `gh run view {daily_fail.get('id')} --log-failed`.",
+                    ))
+                else:
+                    components.append(_component(
+                        "delivery", "promote-channels", "1/1", "Ready", "Healthy",
+                        f"All {topology} topology branches exist; latest run={conclusion or 'none'}.",
+                        condition_type="ReleasePipelineReady",
+                    ))
 
         # 11. delivery/workflows (orphaned active GitHub Actions workflows)
         orphans: dict[int, str] = {}
@@ -1051,7 +1280,7 @@ def observe_agent_system(
             "phase": phase,
             "ready": f"{ready_count}/{total_count}",
             "offline": offline,
-            "observedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "observedAt": now.astimezone(timezone.utc).isoformat(timespec="seconds"),
             "components": components,
             "conditions": conditions,
             "reconcile": reconcile,

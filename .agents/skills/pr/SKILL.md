@@ -16,7 +16,7 @@ metadata:
 
 ## Body
 
-Fill `.github/PULL_REQUEST_TEMPLATE.md`: keep `Closes: #N`, tick only what was done, and fill the AI disclosure (harness, model, `Agent-Session`). Under "What does this PR do?":
+Fill `.github/PULL_REQUEST_TEMPLATE.md`: keep `Closes: #N`, tick only what was done, and fill the AI disclosure (harness, model, `Agent-Session`). Set `**Model-Used:**` from the current session (`scripts/agents/agentctl sessions current` JSON `session.model`, or `AGENT_MODEL`) to the exact model ID; never leave it empty on an agent PR (`agentctl check-pr` fails those). Under "What does this PR do?":
 
 - **Summary**: the smallest view that makes the change clear, as a `card` ([VISUALS.md](../card/VISUALS.md) for code-shaped views). Use the domain language of `specs/`.
 - **Evidence**: before and after. A screenshot when the change is visual; otherwise the exact test or command output that failed and now passes.
