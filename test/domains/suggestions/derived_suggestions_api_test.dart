@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart' as clock;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/domain_event.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/contracts/stock_command.dart';
+import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/history/api.dart';
 import 'package:foodsavr/domains/history/src/history_event_subscriber.dart';
 import 'package:foodsavr/domains/history/testing.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/domains/suggestions/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
 import 'package:foodsavr/domains/suggestions/src/derived_suggestions_api.dart';
+import 'package:foodsavr/domains/suggestions/testing.dart';
 import 'package:foodsavr/platform/events/domain_event_bus.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 
@@ -590,5 +596,136 @@ void main() {
         expect(suggestions.single.suggestedQuantity, 2);
       },
     );
+
+    test(
+      'keeps newest history snapshot, ignores expired batches, and rejects sub-day expired stock',
+      () async {
+        final h = SuggestionsHarness();
+        // Older event has stale name; newer event has updated name.
+        await h.rawHistory.record(
+          stockAdded('old-add', ownerA, now.subtract(const Duration(days: 5)), [
+            line(
+              const ProductSnapshot(productId: ProductId('p-oat'), name: 'Oat'),
+              1,
+            ),
+          ]),
+        );
+        await h.rawHistory.record(
+          stockConsumed(
+            'new-consume',
+            ownerA,
+            now.subtract(const Duration(days: 1)),
+            [
+              line(
+                const ProductSnapshot(
+                  productId: ProductId('p-oat'),
+                  name: 'Oat Milk',
+                ),
+                1,
+              ),
+            ],
+          ),
+        );
+        // Product with an expired batch (-2d) AND a soon-expiring batch (+3d).
+        await h.inventory.addEntry(
+          ownerA,
+          product: milk,
+          quantity: 1,
+          operationId: const OperationId('op-milk-expired'),
+          expiryDate: now.subtract(const Duration(days: 2)),
+        );
+        await h.inventory.addEntry(
+          ownerA,
+          product: milk,
+          quantity: 1,
+          operationId: const OperationId('op-milk-soon'),
+          expiryDate: now.add(const Duration(days: 3)),
+        );
+        // Product whose only batch expired 12 hours ago must NOT trigger expiringSoon.
+        await h.inventory.addEntry(
+          ownerA,
+          product: bread,
+          quantity: 1,
+          operationId: const OperationId('op-bread-12h-past'),
+          expiryDate: now.subtract(const Duration(hours: 12)),
+        );
+
+        final suggestions = await h.api.getShoppingSuggestions(ownerA);
+
+        expect(suggestions.map((s) => s.product.productId.value), [
+          'p-oat',
+          'p-milk',
+        ]);
+        expect(suggestions.first.product.name, 'Oat Milk');
+        expect(suggestions.last.reason, ShoppingSuggestionReason.expiringSoon);
+      },
+    );
+
+    test(
+      'invalidateCache during an in-flight rebuild prevents stale cache persistence',
+      () async {
+        final rawHistory = FakeHistoryApi();
+        await rawHistory.record(
+          stockAdded('a1', ownerA, now.subtract(const Duration(days: 3)), [
+            line(milk, 1),
+          ]),
+        );
+        await rawHistory.record(
+          stockConsumed('c1', ownerA, now.subtract(const Duration(days: 1)), [
+            line(milk, 1),
+          ]),
+        );
+        final store = InMemoryLocalKeyValueStore();
+        final gate = Completer<void>();
+        final slowHistory = _BlockingHistoryApi(rawHistory, gate.future);
+        final api = DerivedSuggestionsApi(
+          slowHistory,
+          FakeInventoryApi(),
+          FakeCatalogueApi(),
+          store,
+          clock: clock.Clock.fixed(now),
+        );
+
+        final inFlight = api.getShoppingSuggestions(ownerA);
+        await api.invalidateCache(ownerA);
+        gate.complete();
+        await inFlight;
+
+        final cachedRaw = await store
+            .scopeForOwner('suggestions', ownerA)
+            .getString('shopping_suggestions');
+        expect(cachedRaw, isNull);
+      },
+    );
+
+    test('FakeSuggestionsApi records listLearnedShelfLives calls', () async {
+      final fake = FakeSuggestionsApi();
+      await fake.listLearnedShelfLives(ownerA, refresh: true);
+      expect(fake.listShelfLifeCalls, [(ownerA, true)]);
+    });
   });
+}
+
+class _BlockingHistoryApi implements HistoryApi {
+  _BlockingHistoryApi(this._inner, this._gate);
+
+  final HistoryApi _inner;
+  final Future<void> _gate;
+
+  @override
+  Future<void> record(DomainEvent event) => _inner.record(event);
+
+  @override
+  Future<List<DomainEvent>> query(HistoryQuery query) async {
+    await _gate;
+    return _inner.query(query);
+  }
+
+  @override
+  Future<bool> isPurchaseCaptureEnabled(OwnerId ownerId) =>
+      _inner.isPurchaseCaptureEnabled(ownerId);
+
+  @override
+  Future<void> setPurchaseCaptureEnabled(OwnerId ownerId, bool enabled) =>
+      _inner.setPurchaseCaptureEnabled(ownerId, enabled);
 }

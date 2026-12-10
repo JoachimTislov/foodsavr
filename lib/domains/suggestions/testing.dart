@@ -24,6 +24,9 @@ class FakeSuggestionsApi implements SuggestionsApi {
   /// Every single-product shelf-life read, as `(owner, product, refresh)`.
   final List<(OwnerId, ProductId, bool)> shelfLifeCalls = [];
 
+  /// Every list-all shelf-life read, as `(owner, refresh)`.
+  final List<(OwnerId, bool)> listShelfLifeCalls = [];
+
   @override
   Future<List<ShoppingSuggestion>> getShoppingSuggestions(
     OwnerId ownerId, {
@@ -48,7 +51,10 @@ class FakeSuggestionsApi implements SuggestionsApi {
   Future<Map<ProductId, LearnedShelfLife>> listLearnedShelfLives(
     OwnerId ownerId, {
     bool refresh = false,
-  }) async => Map.of(shelfLivesByOwner[ownerId.value] ?? const {});
+  }) async {
+    listShelfLifeCalls.add((ownerId, refresh));
+    return Map.of(shelfLivesByOwner[ownerId.value] ?? const {});
+  }
 
   @override
   Future<void> invalidateCache(OwnerId ownerId) async {
