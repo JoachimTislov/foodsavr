@@ -6,4 +6,4 @@
 human: setup
 
 disable-orphaned-workflows:
-	@python3 scripts/human/humanctl.py --disable-orphaned-workflows
+	@scripts/agents/agentctl workflow disable-orphaned --apply
