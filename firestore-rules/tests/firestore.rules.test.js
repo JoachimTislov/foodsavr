@@ -939,7 +939,7 @@ describe('owners/{uid}/catalogue', () => {
   });
 });
 
-describe('owners/{uid}/candidates', () {
+describe('owners/{uid}/candidates', () => {
   function candidate(id, ownerId, extra = {}) {
     return {
       id,
