@@ -43,6 +43,16 @@ class FakeCatalogueApi implements CatalogueApi {
   ];
 
   @override
+  Future<List<CatalogueEntry>> listGlobal() async {
+    final entries = [...globalEntries]
+      ..sort((a, b) {
+        final byName = a.name.compareTo(b.name);
+        return byName != 0 ? byName : a.id.compareTo(b.id);
+      });
+    return entries;
+  }
+
+  @override
   Future<CatalogueEntry?> getPersonal(OwnerId ownerId, String entryId) async =>
       personal[ownerId.value]?[entryId];
 
