@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 
 import '../../app/route_intents.dart';
 import '../../contracts/contracts.dart';
+import '../../constants/adaptive_layout.dart';
 import '../../constants/material3_config.dart';
 import '../../models/collection_model.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/feature_module_registry.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/collection_create_flow.dart';
 import '../../utils/product_add_helper.dart';
@@ -51,9 +54,21 @@ class DashboardCollectionsSection extends StatelessWidget {
     if (created != null) await onChanged();
   }
 
+  Future<void> _addProduct(BuildContext context) async {
+    if (await productAdd.startAddProductFlow(context) == true) {
+      await onChanged();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isShoppingList = type == CollectionType.shoppingList;
+    // Large screens keep Add Product with the inventory. Compact keeps the
+    // quick-action placement and this header's icon-only create.
+    final contentAdd =
+        !isShoppingList &&
+        WindowSize.of(context).isExpanded &&
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,6 +90,18 @@ class DashboardCollectionsSection extends StatelessWidget {
                 ),
               ),
             ),
+            if (contentAdd)
+              Flexible(
+                child: TextButton.icon(
+                  onPressed: () => _addProduct(context),
+                  icon: const Icon(Icons.add),
+                  label: Text(
+                    'dashboard.createProduct'.tr(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
             const SizedBox(width: Material3Config.spacing4),
             // The kickstart offers the first one.
             if (collections.isNotEmpty)
