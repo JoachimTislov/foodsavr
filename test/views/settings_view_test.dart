@@ -23,11 +23,14 @@ import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/controllers/user_controller.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/widgets/settings/about_section.dart';
 import 'package:foodsavr/widgets/settings/settings_section.dart';
 import 'package:foodsavr/widgets/settings/shorthand_toggles.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:foodsavr/views/settings_view.dart';
+import 'package:foodsavr/widgets/settings/settings_section_id.dart';
+import 'package:foodsavr/widgets/settings/settings_task_bar.dart';
 import 'package:logger/logger.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:mocktail/mocktail.dart';
@@ -45,7 +48,9 @@ class _MockSecureStorage extends Mock implements SecureStorage {}
 
 class _MockAuthService extends Mock implements IAuthService {}
 
-class _MockAuthController extends Mock implements UserController {}
+class _MockAuthController extends Mock
+    with ChangeNotifier
+    implements UserController {}
 
 class _MockCollectionService extends Mock implements CollectionService {}
 
@@ -213,6 +218,11 @@ void main() async {
       when(() => mockAuthController.isLogin).thenReturn(true);
       when(() => mockAuthController.successMessage).thenReturn(null);
       when(() => mockAuthController.rememberMe).thenReturn(false);
+      when(() => mockAuthController.displayName).thenReturn('Test User');
+      when(() => mockAuthController.email).thenReturn('test@test.com');
+      when(() => mockAuthController.photoUrl).thenReturn(null);
+      when(() => mockAuthController.isAnonymous).thenReturn(false);
+      when(() => mockAuthController.user).thenReturn(null);
       getIt.registerSingleton<UserController>(mockAuthController);
 
       final groceryStoreAuthService = _MockGroceryStoreAuthService();
@@ -303,17 +313,27 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('APPEARANCE'), findsOneWidget);
-        expect(find.text('GROCERY INTEGRATIONS'), findsOneWidget);
+        for (final label in [
+          'Profile',
+          'Functionality',
+          'Import and export',
+          'Social connections',
+          'Language',
+          'Theme Mode',
+          "What's new",
+          'Legal',
+          'Grocery integrations',
+          'About',
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        expect(find.text('Catalogue'), findsNothing);
+        expect(find.text('BEHAVIOR'), findsOneWidget);
         expect(find.text('FEATURES'), findsOneWidget);
         expect(find.text('Barcode scanning'), findsOneWidget);
         expect(find.text('PERMISSIONS'), findsOneWidget);
         expect(find.text('Camera access'), findsOneWidget);
-        expect(find.text('DATA EXPORT'), findsOneWidget);
         expect(find.textContaining('Two-factor'), findsNothing);
-        expect(find.text('ABOUT'), findsOneWidget);
-        expect(find.text('Theme Mode'), findsOneWidget);
-        expect(find.text('Language'), findsOneWidget);
         // expect(find.text('Coop'), findsOneWidget);
         // expect(find.text('Rema 1000'), findsOneWidget);
         // expect(find.text('Trumf'), findsOneWidget);
@@ -343,29 +363,24 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
+        await tester.tap(find.text('Language'));
+        await tester.pumpAndSettle();
         expect(find.byType(LanguageTogglePill), findsOneWidget);
         expect(find.text('English'), findsOneWidget);
 
         await tester.tap(find.text('NO'));
         await tester.pumpAndSettle();
 
-        // No selector opens; every section follows, behavior included.
+        // No selector opens; the hub and the open section follow.
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.byType(Dialog), findsNothing);
-        for (final title in [
-          'UTSEENDE',
-          'ATFERD',
-          'TILLATELSER',
-          'DATAEKSPORT',
-          'OM',
-        ]) {
-          expect(find.text(title), findsOneWidget, reason: title);
-        }
+        expect(find.text('Funksjonalitet'), findsOneWidget);
+        expect(find.text('SPRÅK'), findsOneWidget);
         expect(find.text('Norsk'), findsOneWidget);
 
         await tester.tap(find.text('EN'));
         await tester.pumpAndSettle();
-        expect(find.text('APPEARANCE'), findsOneWidget);
+        expect(find.text('Functionality'), findsOneWidget);
       });
     });
 
@@ -381,8 +396,10 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
+        await tester.tap(find.text('Theme Mode'));
+        await tester.pumpAndSettle();
         expect(find.byType(ThemeTogglePill), findsOneWidget);
-        expect(find.text('System'), findsOneWidget);
+        expect(find.text('System'), findsWidgets);
 
         await tester.tap(find.byIcon(Icons.dark_mode));
         await tester.pumpAndSettle();
@@ -393,9 +410,7 @@ void main() async {
       });
     });
 
-    testWidgets('keeps a fixed, centered column on wide windows', (
-      tester,
-    ) async {
+    testWidgets('wide windows show the section beside the hub', (tester) async {
       await tester.runAsync(() async {
         await tester.pumpWidget(
           EasyLocalization(
@@ -408,8 +423,9 @@ void main() async {
         await tester.pumpAndSettle();
 
         final section = tester.getRect(find.byType(SettingsSection).first);
+        final hub = tester.getCenter(find.text('Profile'));
         expect(section.width, SettingsSection.maxContentWidth - 32);
-        expect(section.center.dx, 600);
+        expect(section.left, greaterThan(hub.dx));
       });
     });
 
@@ -447,11 +463,32 @@ void main() async {
             ),
           );
           await tester.pumpAndSettle();
+          final account = getIt<UserController>() as _MockAuthController;
+          when(() => account.displayName).thenReturn('Kari Nordmann');
+          when(
+            () => account.email,
+          ).thenReturn('kari.nordmann.lang.adresse@example.com');
 
+          final functionality = locale.languageCode == 'nb'
+              ? 'Funksjonalitet'
+              : 'Functionality';
+          final profile = locale.languageCode == 'nb' ? 'Profil' : 'Profile';
+          await tester.tap(find.text(functionality));
+          await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           expect(
             tester.getSize(find.byType(SettingsSection).first).width,
             360 - 32,
+          );
+
+          await tester.tap(find.byType(BackButton));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(profile));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text('kari.nordmann.lang.adresse@example.com'),
+            findsOneWidget,
           );
         });
       });
@@ -461,9 +498,24 @@ void main() async {
       tester,
     ) async {
       final router = GoRouter(
-        initialLocation: '/settings',
+        initialLocation: '/settings/legal',
         routes: [
-          GoRoute(path: '/settings', builder: (_, _) => const SettingsView()),
+          GoRoute(
+            path: '/settings',
+            builder: (_, _) => const SettingsView(),
+            routes: [
+              GoRoute(
+                path: 'legal',
+                builder: (_, _) =>
+                    const SettingsView(section: SettingsSectionId.legal),
+              ),
+              GoRoute(
+                path: 'changelog',
+                builder: (_, _) =>
+                    const SettingsView(section: SettingsSectionId.changelog),
+              ),
+            ],
+          ),
           GoRoute(path: PublicRoutes.terms, pageBuilder: termsPage),
           GoRoute(path: PublicRoutes.privacy, pageBuilder: privacyPage),
           GoRoute(path: PublicRoutes.changelog, pageBuilder: changelogPage),
@@ -496,7 +548,14 @@ void main() async {
           router.pop();
           await tester.pumpAndSettle();
         }
-        await tester.tap(find.text("What's new"));
+        router.go('/settings/changelog');
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AboutSection),
+            matching: find.text("What's new"),
+          ),
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.byType(ChangelogView), findsOneWidget);
@@ -509,7 +568,7 @@ void main() async {
       });
     });
 
-    testWidgets('account actions live in the profile, not in settings', (
+    testWidgets('profile is a sub-section and holds the account actions', (
       tester,
     ) async {
       await tester.runAsync(() async {
@@ -523,23 +582,15 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('ACCOUNT'), findsNothing);
-        expect(find.text('CONNECTIONS'), findsNothing);
         expect(find.text('Delete Account'), findsNothing);
-        expect(find.byType(CircleAvatar), findsNothing);
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
 
-        final aboutTop = tester.getTopLeft(find.text('ABOUT')).dy;
-        for (final label in [
-          'Terms of Service',
-          'Privacy Notice',
-          'App Version',
-        ]) {
-          expect(
-            tester.getTopLeft(find.text(label)).dy,
-            greaterThan(aboutTop),
-            reason: label,
-          );
-        }
+        expect(find.text('Delete Account'), findsOneWidget);
+        expect(find.text('Log Out'), findsOneWidget);
+        expect(find.byType(CircleAvatar), findsOneWidget);
+        expect(find.text('CONNECTIONS'), findsNothing);
+        expect(find.textContaining('Two-factor'), findsNothing);
       });
     });
 
@@ -554,8 +605,9 @@ void main() async {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.text('About'));
+        await tester.pumpAndSettle();
 
-        // Should display app version
         expect(find.text('App Version'), findsOneWidget);
         expect(find.text('2.3.4 (56)'), findsOneWidget);
       });
@@ -572,8 +624,9 @@ void main() async {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.text('About'));
+        await tester.pumpAndSettle();
 
-        // App version should exist
         expect(find.text('App Version'), findsOneWidget);
 
         // Tapping it should do nothing (no modal/dialog should appear)
@@ -598,12 +651,13 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
-        // Check that all expected icons are present
         expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
         expect(find.byIcon(Icons.language_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.info_outline), findsOneWidget);
+        await tester.tap(find.text('Legal'));
+        await tester.pumpAndSettle();
         expect(find.byIcon(Icons.description_outlined), findsOneWidget);
         expect(find.byIcon(Icons.privacy_tip_outlined), findsOneWidget);
-        expect(find.byIcon(Icons.info_outline), findsOneWidget);
       });
     });
 
@@ -625,6 +679,8 @@ void main() async {
             child: const _TestWrapper(child: SettingsView()),
           ),
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('About'));
         await tester.pumpAndSettle();
 
         expect(find.text('Install App'), findsOneWidget);
@@ -653,6 +709,8 @@ void main() async {
             child: const _TestWrapper(child: SettingsView()),
           ),
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('About'));
         await tester.pumpAndSettle();
 
         expect(find.text('App Installed'), findsOneWidget);
@@ -737,6 +795,35 @@ void main() async {
 
         expect(find.text('ATFERD'), findsOneWidget);
         expect(find.text('Standardlager'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the task bar switches language and signs out', (tester) async {
+      var signedOut = false;
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          EasyLocalization(
+            supportedLocales: const [Locale('en'), Locale('nb')],
+            path: 'assets/translations',
+            fallbackLocale: const Locale('en'),
+            child: _TestWrapper(
+              child: SettingsTaskBar(
+                themeNotifier: getIt<ThemeNotifier>(),
+                onSignOut: (_) => signedOut = true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('EN'), findsOneWidget);
+        await tester.tap(find.byTooltip('Switch language'));
+        await tester.pumpAndSettle();
+        expect(find.text('NO'), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.logout));
+        await tester.pumpAndSettle();
+        expect(signedOut, isTrue);
       });
     });
   });

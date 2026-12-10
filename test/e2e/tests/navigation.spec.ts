@@ -9,19 +9,18 @@ test('shows all main destinations and supports navigation between them', async (
   await openApp(page);
   await waitForDashboard(page);
 
-  // Compact windows list five tabs; wider ones keep Profile and Settings as
-  // icon buttons at the bottom of the navigation rail.
+  // Compact windows list four tabs; wider ones keep Settings as an icon
+  // button at the bottom of the navigation rail.
   const compact = (page.viewportSize()?.width ?? 0) < 600;
   const tabs = ['Dashboard', 'My Inventory', 'Shopping List'];
-  if (compact) tabs.push('Profile', 'Settings');
+  if (compact) tabs.push('Settings');
   for (const tab of tabs) {
     await expect(page.getByRole('tab', { name: tab })).toBeVisible();
   }
+  await expect(page.getByRole('tab', { name: 'Profile' })).toHaveCount(0);
   if (!compact) {
-    for (const name of ['Profile', 'Settings']) {
-      await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-      await expect(page.getByRole('tab', { name })).toHaveCount(0);
-    }
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Settings' })).toHaveCount(0);
   }
 
   await page.getByRole('tab', { name: 'My Inventory' }).click();
@@ -31,6 +30,7 @@ test('shows all main destinations and supports navigation between them', async (
   await expect(page.getByRole('tab', { name: 'Shopping List' })).toHaveAttribute('aria-selected', 'true');
 
   await goToSettings(page);
+  await page.getByRole('button', { name: 'Import and export', exact: true }).click();
   await expect(page.getByText('DATA EXPORT', { exact: true })).toBeVisible({ timeout: 15_000 });
 
   await goToProfile(page);

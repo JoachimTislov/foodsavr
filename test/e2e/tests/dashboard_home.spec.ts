@@ -130,6 +130,7 @@ test.describe('Dashboard as the home of the app (#532)', () => {
   }) => {
     await openDashboard(page, wideUnlessMobile(isMobile));
     await goToSettings(page);
+    await page.getByRole('button', { name: 'Language', exact: true }).click();
 
     await button(page, 'Norwegian').dispatchEvent('click');
     await expect(page.getByRole('tab', { name: 'Mitt lager' })).toBeVisible();
@@ -138,16 +139,16 @@ test.describe('Dashboard as the home of the app (#532)', () => {
     await expect(page.getByRole('tab', { name: 'My Inventory' })).toBeVisible();
   });
 
-  test('wide windows have no task bar, and the profile page logs out', async ({
+  test('wide windows put language, theme and sign-out on the task bar', async ({
     page,
     isMobile,
   }) => {
     test.skip(isMobile, 'desktop affordance');
     await openDashboard(page, 1280);
 
-    for (const control of ['Norwegian', 'English', 'Light', 'Dark', 'Sign Out', 'Log Out']) {
-      await expect(button(page, control)).toHaveCount(0);
-    }
+    await expect(button(page, 'Switch language')).toBeVisible();
+    await expect(button(page, 'System')).toBeVisible();
+    await expect(button(page, 'Sign Out')).toBeVisible();
     await logOut(page);
 
     await expect(
@@ -160,7 +161,7 @@ test.describe('Dashboard as the home of the app (#532)', () => {
   }) => {
     await openDashboard(page, 390);
 
-    for (const control of ['Sign Out', 'Log Out', 'Norwegian', 'Dark']) {
+    for (const control of ['Sign Out', 'Log Out', 'Switch language', 'Norwegian', 'Dark']) {
       await expect(button(page, control)).toHaveCount(0);
     }
   });
