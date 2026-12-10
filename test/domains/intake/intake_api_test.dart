@@ -58,6 +58,10 @@ class TrackingInventoryApi implements InventoryApi {
       active--;
     }
   }
+
+  /// A forwarding double owns no legacy data, so it migrates nothing.
+  @override
+  Future<int> migrateLegacyOwner(OwnerId ownerId) async => 0;
 }
 
 void main() {

@@ -13,6 +13,7 @@ import '../../../platform/events/domain_event_bus.dart';
 import '../../inventory/api.dart';
 import '../api.dart';
 import 'pending_outbox.dart';
+import 'shopping_migration.dart';
 
 /// The [ShoppingListsApi] adapter over Firestore (#712).
 ///
@@ -308,6 +309,17 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
   Future<List<PendingBuyOperation>> listPending(OwnerId ownerId) async {
     final snap = await _pendingCollection(ownerId).orderBy('createdAt').get();
     return [for (final doc in snap.docs) pendingOperationOf(ownerId, doc)];
+  }
+
+  /// Runs the idempotent legacy migration (#712, D14); reads stay legal
+  /// under a pause, and the migration itself only writes entries this
+  /// owner still lacks.
+  @override
+  Future<int> migrateLegacyOwner(OwnerId ownerId) async {
+    final report = await ShoppingLegacyMigration(
+      _firestore,
+    ).migrateOwner(ownerId);
+    return report.entriesWritten;
   }
 
   @override

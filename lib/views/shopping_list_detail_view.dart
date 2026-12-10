@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../models/product_model.dart';
 import '../models/shopping_text_item.dart';
+import '../contracts/contracts.dart';
+import '../domains/shopping_lists/api.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/bought_items_service.dart';
@@ -49,6 +51,24 @@ class _ShoppingListDetailViewState
   late final BoughtItemsService _boughtItems = getIt<BoughtItemsService>();
   List<Map<String, dynamic>> _purchaseHistory = const [];
 
+  /// The paused-inventory outbox during the cutover (#712, D8): resolved
+  /// only while the shopping-lists domain's plugin is registered, so the
+  /// legacy view — and its tests — work without it.
+  late final PendingOutboxApi? pendingOutbox =
+      getIt.isRegistered<PendingOutboxApi>() ? getIt<PendingOutboxApi>() : null;
+
+  /// The runtime domain modes; active unless told otherwise.
+  late final DomainLifecycle? domainLifecycle =
+      getIt.isRegistered<DomainLifecycle>() ? getIt<DomainLifecycle>() : null;
+
+  /// How many of the owner's buys sit queued in the paused-inventory outbox.
+  int _pendingBuys = 0;
+
+  bool get _inventoryPaused => domainLifecycle?.isPaused('inventory') ?? false;
+
+  bool get _inventoryActive =>
+      domainLifecycle == null || domainLifecycle!.isActive('inventory');
+
   /// Items ticked off and waiting for "Done shopping".
   Set<String> _checkedIds = {};
 
@@ -60,11 +80,45 @@ class _ShoppingListDetailViewState
   @override
   Future<void> afterContentsLoaded() async {
     await _loadPurchaseHistory();
+    await _loadPendingBuys();
     final changes = _tickChanges;
     final saving = _savingTicks > 0;
     final checked = await _history.loadChecked(currentCollection.id);
     if (!mounted || saving || changes != _tickChanges) return;
     setState(() => _checkedIds = checked);
+  }
+
+  /// Counts the owner's queued buys, so the indicator tracks the outbox on
+  /// every reload; a read failure keeps whatever was last shown.
+  Future<void> _loadPendingBuys() async {
+    final outbox = pendingOutbox;
+    if (outbox == null) return;
+    try {
+      final pending = await outbox.listPending(
+        OwnerId(currentCollection.userId),
+      );
+      if (mounted) setState(() => _pendingBuys = pending.length);
+    } on Object {
+      // Reads never pause; a transient failure keeps the last count.
+    }
+  }
+
+  /// Replays the queued buys now that inventory accepts writes again (D8).
+  Future<void> _replayPendingBuys() async {
+    final outbox = pendingOutbox;
+    if (outbox == null) return;
+    try {
+      final replayed = await outbox.replayPending(
+        OwnerId(currentCollection.userId),
+      );
+      if (!mounted) return;
+      showMessage(
+        'shopping.pending.replayed'.tr(namedArgs: {'count': '$replayed'}),
+      );
+      await refreshCollectionAndProducts();
+    } on Object {
+      if (mounted) showMessage('shopping.pending.replayError'.tr());
+    }
   }
 
   @override
@@ -584,6 +638,32 @@ class _ShoppingListDetailViewState
                 child: AddTextItemField(onAdd: _addTextItems),
               ),
             ),
+            if (_pendingBuys > 0)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: const Icon(Icons.schedule),
+                      title: Text(
+                        'shopping.pending.queued'.tr(
+                          namedArgs: {'count': '$_pendingBuys'},
+                        ),
+                      ),
+                      subtitle: _inventoryPaused
+                          ? Text('shopping.pending.pausedHint'.tr())
+                          : null,
+                      trailing: _inventoryActive
+                          ? TextButton(
+                              onPressed: _replayPendingBuys,
+                              child: Text('shopping.pending.replay'.tr()),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
             SliverToBoxAdapter(
               child: SwitchListTile(
                 title: Text('shopping.moveImmediately'.tr()),
