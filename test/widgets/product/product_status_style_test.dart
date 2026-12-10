@@ -53,15 +53,6 @@ void main() {
             'days': expiringOn(
               DateTime(2026, 3, 13),
             ).getFriendlyStatus(now: now),
-            'confirmed': ExpiryEntry(
-              quantity: 1,
-              expirationDate: DateTime(2026, 3, 13),
-            ).label('Mar 13'),
-            'estimated': ExpiryEntry(
-              quantity: 1,
-              expirationDate: DateTime(2026, 3, 13),
-              estimated: true,
-            ).label('Mar 13'),
           };
           return const SizedBox();
         },
@@ -76,8 +67,5 @@ void main() {
       texts['days'],
       'product.status_days_remaining'.tr(namedArgs: {'days': '3'}),
     );
-    expect(texts['confirmed'], 'Mar 13');
-    expect(texts['estimated'], contains('Mar 13'));
-    expect(texts['estimated'], isNot('Mar 13'));
   });
 }

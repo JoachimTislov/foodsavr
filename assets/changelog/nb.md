@@ -4,6 +4,9 @@
 - Du kan foreslå et privat produkt til det globale registeret (en administrator går gjennom det før det publiseres) eller åpne Open Food Facts for å sende det inn der selv.
 - Hurtighandlinger ligger nå øverst på oversikten, så de vises på første skjerm på telefoner.
 - Nettversjonen setter seg sjeldnere fast på en blank skjerm etter et tidligere besøk, fordi den venter til første skjerm er tegnet før den slår på frakoblet mellomlagring.
+- Utløpsdatoer viser nå bare datoen, uten den overflødige «Anslått:»-etiketten.
+- Å holde pekeren over kategori- og beholderfilterne viser ikke lenger et verktøytips som gjentar deres egen tekst.
+- Kortvisning-knappen på lagersiden ligger nå på samme linje som sorteringskontrollen i toppfeltet, i stedet for å flyte alene på egen linje.
 
 ## 2026-12-08
 
