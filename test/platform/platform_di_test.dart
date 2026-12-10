@@ -1,0 +1,131 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/domain_event.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/product_snapshot.dart';
+import 'package:foodsavr/contracts/stock_line.dart';
+import 'package:foodsavr/injection.dart';
+import 'package:foodsavr/platform/events/domain_event_bus.dart';
+import 'package:foodsavr/platform/lifecycle/app_tasks.dart';
+import 'package:foodsavr/platform/storage/local_key_value_store.dart';
+import 'package:foodsavr/services/offline_sync.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+class _RecordingStartupTask implements StartupTask {
+  var ran = false;
+
+  @override
+  String get id => 'recording-startup';
+
+  @override
+  int get priority => 0;
+
+  @override
+  Future<void> run() async {
+    ran = true;
+  }
+}
+
+class _RecordingSubscriber implements DomainEventSubscriber {
+  final received = <DomainEvent>[];
+
+  @override
+  String get name => 'recording-subscriber';
+
+  @override
+  void onEvent(DomainEvent event) {
+    received.add(event);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    await getIt.reset();
+    await configureDependencies();
+  });
+
+  tearDown(() => getIt.reset());
+
+  test(
+    'resolves platform runners cleanly when zero plugins are registered',
+    () async {
+      final startup = getIt<StartupTaskRunner>();
+      expect(startup.ordered, isEmpty);
+      await startup.runAll();
+
+      final bus = getIt<DomainEventBus>();
+      await bus.publish(
+        StockAdded(
+          eventId: 'evt-1',
+          ownerId: const OwnerId('u1'),
+          occurredAt: DateTime.utc(2026, 12, 10),
+          operationId: const OperationId('op-1'),
+          lines: const [
+            StockLine(
+              product: ProductSnapshot(
+                productId: ProductId('p1'),
+                name: 'Milk',
+              ),
+              quantity: 1,
+            ),
+          ],
+        ),
+      );
+
+      final store = getIt<LocalKeyValueStore>();
+      await store.setString('k', 'v');
+      expect(await store.getString('k'), 'v');
+    },
+  );
+
+  test(
+    'discovers named StartupTask, DomainEventSubscriber, and OfflineSyncTask plugins',
+    () async {
+      final task = _RecordingStartupTask();
+      final subscriber = _RecordingSubscriber();
+      getIt
+        ..registerLazySingleton<StartupTask>(
+          () => task,
+          instanceName: 'test-startup',
+        )
+        ..registerLazySingleton<DomainEventSubscriber>(
+          () => subscriber,
+          instanceName: 'test-subscriber',
+        );
+
+      await getIt<StartupTaskRunner>().runAll();
+      expect(task.ran, isTrue);
+
+      final event = StockAdded(
+        eventId: 'evt-2',
+        ownerId: const OwnerId('u1'),
+        occurredAt: DateTime.utc(2026, 12, 10),
+        operationId: const OperationId('op-2'),
+        lines: const [
+          StockLine(
+            product: ProductSnapshot(productId: ProductId('p2'), name: 'Bread'),
+            quantity: 1,
+          ),
+        ],
+      );
+      await getIt<DomainEventBus>().publish(event);
+      expect(subscriber.received, [event]);
+
+      // BarcodeLookupOfflineSyncTask is registered by injectable auto-discovery.
+      expect(
+        getIt.isRegistered<OfflineSyncTask>(instanceName: 'barcodeLookup'),
+        isTrue,
+      );
+      // Removing the shipped task still leaves OfflineSyncRunner resolvable.
+      await getIt.unregister<OfflineSyncTask>(instanceName: 'barcodeLookup');
+      await getIt<OfflineSyncRunner>().replayAll();
+      expect(OfflineSync.retryInterval, const Duration(seconds: 30));
+    },
+  );
+}

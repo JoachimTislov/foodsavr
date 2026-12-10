@@ -128,7 +128,7 @@ abstract class RegisterModule {
   /// subscribed at runtime.
   @lazySingleton
   DomainEventBus get domainEventBus => InMemoryDomainEventBus(
-    subscribers: getIt.getAll<DomainEventSubscriber>(),
+    subscribers: _registeredPlugins<DomainEventSubscriber>(),
     logger: getIt<Logger>(),
   );
 
@@ -141,13 +141,24 @@ abstract class RegisterModule {
   /// Every registered [StartupTask], in deterministic (priority, id) order.
   @lazySingleton
   StartupTaskRunner get startupTaskRunner =>
-      StartupTaskRunner(getIt.getAll<StartupTask>(), getIt<Logger>());
+      StartupTaskRunner(_registeredPlugins<StartupTask>(), getIt<Logger>());
 
   /// Every registered [OfflineSyncTask], replayed by `OfflineSync`.
   @lazySingleton
   OfflineSyncRunner get offlineSyncRunner =>
-      OfflineSyncRunner(getIt.getAll<OfflineSyncTask>(), getIt<Logger>());
+      OfflineSyncRunner(_registeredPlugins<OfflineSyncTask>(), getIt<Logger>());
 }
+
+/// Resolves every singleton or lazy singleton registered explicitly as [T],
+/// returning an empty list when no plugin of that type is registered yet.
+///
+/// Unlike `getIt.getAll<T>()`, which throws a [StateError] when zero
+/// registrations exist, `findAll` handles optional plugin registries cleanly.
+List<T> _registeredPlugins<T extends Object>() => getIt.findAll<T>(
+  includeSubtypes: false,
+  includeMatchedByInstance: false,
+  instantiateLazySingletons: true,
+);
 
 /// Firestore settings with offline persistence enabled.
 Settings firestoreSettings({required bool isWeb}) => Settings(

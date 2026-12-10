@@ -90,6 +90,15 @@ Set<String> _filterByPrefix(String prefix, Set<String> all) => {
     if (key.startsWith(prefix)) key,
 };
 
+/// Percent-encodes [ownerId] so a colon inside an owner ID (such as `u1:x`)
+/// can never collide with the `:` namespace delimiter of another owner (`u1`).
+String _ownerPrefix(OwnerId ownerId) =>
+    'owner:${Uri.encodeComponent(ownerId.value)}:';
+
+/// The validated scope prefix for one [domain] of [ownerId].
+String _ownerDomainScope(String domain, OwnerId ownerId) =>
+    'owner:${Uri.encodeComponent(ownerId.value)}:$domain';
+
 /// A [LocalKeyValueStore] backed by `SharedPreferences`, so dynamic domain and
 /// owner keys work without updating a static allow-list.
 class SharedPreferencesLocalKeyValueStore implements LocalKeyValueStore {
@@ -131,7 +140,7 @@ class SharedPreferencesLocalKeyValueStore implements LocalKeyValueStore {
 
   @override
   Future<void> clearOwner(OwnerId ownerId) =>
-      clearPrefix('owner:${ownerId.value}:');
+      clearPrefix(_ownerPrefix(ownerId));
 
   @override
   Future<void> clearAll() => _prefs.clear();
@@ -142,7 +151,7 @@ class SharedPreferencesLocalKeyValueStore implements LocalKeyValueStore {
 
   @override
   ScopedKeyValueStore scopeForOwner(String domain, OwnerId ownerId) =>
-      ScopedKeyValueStore._(this, 'owner:${ownerId.value}:$domain');
+      ScopedKeyValueStore._(this, _ownerDomainScope(domain, ownerId));
 }
 
 /// A pure in-memory [LocalKeyValueStore] for fast unit tests.
@@ -189,7 +198,7 @@ class InMemoryLocalKeyValueStore implements LocalKeyValueStore {
 
   @override
   Future<void> clearOwner(OwnerId ownerId) =>
-      clearPrefix('owner:${ownerId.value}:');
+      clearPrefix(_ownerPrefix(ownerId));
 
   @override
   Future<void> clearAll() async {
@@ -202,5 +211,5 @@ class InMemoryLocalKeyValueStore implements LocalKeyValueStore {
 
   @override
   ScopedKeyValueStore scopeForOwner(String domain, OwnerId ownerId) =>
-      ScopedKeyValueStore._(this, 'owner:${ownerId.value}:$domain');
+      ScopedKeyValueStore._(this, _ownerDomainScope(domain, ownerId));
 }
