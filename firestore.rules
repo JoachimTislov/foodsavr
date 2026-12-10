@@ -230,6 +230,162 @@ service cloud.firestore {
       allow delete: if isPersonalOwner(ownerId);
     }
 
+    // ---- owners/{uid}/inventory: current stock and expiry (ADR 0013) ---
+    // One document per inventory entry of the owner, behind InventoryApi's
+    // adapter. The bounded key set keeps an entry a plain record of what is
+    // owned; the domain's adapter parses the free-form fields (batches, tags)
+    // defensively.
+
+    function validInventoryEntry(entryId, ownerId, data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'quantity',
+                                 'schemaVersion']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'name', 'quantity',
+                             'catalogueId', 'barcode', 'category', 'unit',
+                             'locationId', 'batches', 'expiryDate', 'notes',
+                             'tags', 'createdAt', 'updatedAt',
+                             'legacyProductId', 'schemaVersion']) &&
+        data.id == entryId &&
+        data.ownerId == ownerId &&
+        data.name is string && data.name.size() <= 200 &&
+        data.quantity is int && data.quantity >= 0 &&
+        data.schemaVersion is int && data.schemaVersion >= 1;
+    }
+
+    match /owners/{ownerId}/inventory/{entryId} {
+      allow get, list: if isOwner(ownerId);
+      allow create: if isOwner(ownerId) &&
+        validInventoryEntry(entryId, ownerId, request.resource.data);
+      // The entry's identity never moves to another document or owner.
+      allow update: if isOwner(ownerId) &&
+        validInventoryEntry(entryId, ownerId, request.resource.data) &&
+        resource.data.id == request.resource.data.id &&
+        resource.data.ownerId == request.resource.data.ownerId;
+      allow delete: if isOwner(ownerId);
+    }
+
+    // ---- owners/{uid}/shopping: active shopping-list entries (D8) ------
+
+    function validShoppingEntry(entryId, ownerId, data) {
+      return data.keys().hasAll(['id', 'ownerId', 'listId', 'name',
+                                 'checked', 'quantity', 'schemaVersion']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'listId', 'name', 'checked',
+                             'quantity', 'catalogueId', 'barcode', 'category',
+                             'unit', 'notes', 'pendingOperationId',
+                             'boughtAt', 'createdAt', 'updatedAt',
+                             'legacyProductId', 'legacyTextItemId',
+                             'schemaVersion']) &&
+        data.id == entryId &&
+        data.ownerId == ownerId &&
+        data.listId is string &&
+        data.listId.size() > 0 && data.listId.size() <= 128 &&
+        data.name is string && data.name.size() <= 200 &&
+        data.checked is bool &&
+        data.quantity is int && data.quantity >= 1 &&
+        data.schemaVersion is int && data.schemaVersion >= 1;
+    }
+
+    match /owners/{ownerId}/shopping/{entryId} {
+      allow get, list: if isOwner(ownerId);
+      allow create: if isOwner(ownerId) &&
+        validShoppingEntry(entryId, ownerId, request.resource.data);
+      allow update: if isOwner(ownerId) &&
+        validShoppingEntry(entryId, ownerId, request.resource.data) &&
+        resource.data.id == request.resource.data.id &&
+        resource.data.ownerId == request.resource.data.ownerId;
+      allow delete: if isOwner(ownerId);
+    }
+
+    // ---- owners/{uid}/pending: paused-inventory outbox (D8) -----------
+    // One create-only operation per id, applied once when inventory resumes
+    // and cancelled by deleting it (an unchecked item) before that. It never
+    // changes: what was queued is what applies.
+
+    function validPendingOperation(operationId, ownerId, data) {
+      return data.keys().hasAll(['operationId', 'ownerId', 'listEntryId',
+                                 'kind', 'lines', 'createdAt',
+                                 'schemaVersion']) &&
+        data.keys().hasOnly(['operationId', 'ownerId', 'listEntryId',
+                             'kind', 'lines', 'createdAt', 'schemaVersion']) &&
+        data.operationId == operationId &&
+        data.ownerId == ownerId &&
+        data.listEntryId is string &&
+        data.listEntryId.size() > 0 && data.listEntryId.size() <= 128 &&
+        data.kind in ['add'] &&
+        data.lines is list &&
+        data.lines.size() >= 1 && data.lines.size() <= 100 &&
+        data.createdAt == request.time &&
+        data.schemaVersion is int && data.schemaVersion >= 1;
+    }
+
+    match /owners/{ownerId}/pending/{operationId} {
+      allow get, list: if isOwner(ownerId);
+      allow create: if isOwner(ownerId) &&
+        validPendingOperation(operationId, ownerId, request.resource.data);
+      allow update: if false;
+      // Delete is the cancel, before inventory resumes and applies it.
+      allow delete: if isOwner(ownerId);
+    }
+
+    // ---- owners/{uid}/catalogue: personal product registry -------------
+
+    function validCatalogueEntry(entryId, ownerId, data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'schemaVersion']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'name', 'barcode', 'brand',
+                             'category', 'defaultShelfLifeDays', 'unit',
+                             'imageUrl', 'source', 'notes', 'tags',
+                             'globalProductId', 'createdAt', 'updatedAt',
+                             'legacyProductId', 'schemaVersion']) &&
+        data.id == entryId &&
+        data.ownerId == ownerId &&
+        data.name is string && data.name.size() <= 200 &&
+        data.schemaVersion is int && data.schemaVersion >= 1;
+    }
+
+    match /owners/{ownerId}/catalogue/{entryId} {
+      allow get, list: if isOwner(ownerId);
+      allow create: if isOwner(ownerId) &&
+        validCatalogueEntry(entryId, ownerId, request.resource.data);
+      allow update: if isOwner(ownerId) &&
+        validCatalogueEntry(entryId, ownerId, request.resource.data) &&
+        resource.data.id == request.resource.data.id &&
+        resource.data.ownerId == request.resource.data.ownerId;
+      allow delete: if isOwner(ownerId);
+    }
+
+    // ---- owners/{uid}/history: append-only event log (D7 / B1) --------
+    // The passive record of every DomainEvent (ADR 0013). Appended by the
+    // history domain through the bus, never changed, and erased only by the
+    // personal owner (GDPR erasure), never by a shared group. `occurredAt`
+    // ships as the event's ISO-8601 string; `recordedAt` is the optional
+    // server-assigned write time.
+
+    function validHistoryEvent(eventId, ownerId, data) {
+      return data.keys().hasAll(['eventId', 'ownerId', 'type',
+                                 'schemaVersion', 'occurredAt']) &&
+        data.keys().hasOnly(['eventId', 'ownerId', 'type', 'schemaVersion',
+                             'occurredAt', 'recordedAt', 'operationId',
+                             'lines', 'effect', 'shortfall', 'listEntryId',
+                             'line', 'observation']) &&
+        data.eventId == eventId &&
+        data.ownerId == ownerId &&
+        data.type in ['stock.added', 'stock.consumed', 'stock.discarded',
+                      'stock.effectReverted', 'list.itemBought',
+                      'list.itemBuyRejected', 'purchase.recorded'] &&
+        data.schemaVersion is int && data.schemaVersion >= 1 &&
+        ((data.occurredAt is string && data.occurredAt.size() <= 40) ||
+         data.occurredAt is timestamp);
+    }
+
+    match /owners/{ownerId}/history/{eventId} {
+      allow get, list: if isOwner(ownerId);
+      allow create: if isOwner(ownerId) &&
+        validHistoryEvent(eventId, ownerId, request.resource.data);
+      // Append-only: a fact never changes after it happened.
+      allow update: if false;
+      // Personal erasure only (D7 / B1), never a shared group's history.
+      allow delete: if isPersonalOwner(ownerId);
+    }
+
     // ---- runtime_errors: create-only error reports --------------------
     // Written by SparkFirestoreErrorReporter; read by the monitoring poller
     // with service credentials, which bypass these rules.

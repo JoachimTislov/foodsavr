@@ -669,6 +669,356 @@ describe('owners/{uid}/effects', () => {
   });
 });
 
+describe('owners/{uid}/inventory', () => {
+  function inventoryEntry(id, ownerId, extra = {}) {
+    return {
+      id,
+      ownerId,
+      name: 'Milk',
+      quantity: 2,
+      schemaVersion: 1,
+      ...extra,
+    };
+  }
+
+  test('owner creates, reads, updates and deletes their entry', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/inventory/i1`);
+    await assertSucceeds(ref.set(inventoryEntry('i1', ALICE)));
+    await assertSucceeds(ref.get());
+    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/inventory`).get());
+    await assertSucceeds(ref.set(inventoryEntry('i1', ALICE, { name: 'Oat milk' })));
+    await assertSucceeds(ref.delete());
+  });
+
+  test('optional bounded fields are accepted', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/inventory/i2`);
+    await assertSucceeds(ref.set(inventoryEntry('i2', ALICE, {
+      catalogueId: 'c1',
+      barcode: '123',
+      category: 'dairy',
+      unit: 'liter',
+      locationId: 'fridge',
+      batches: [{ quantity: 1 }],
+      expiryDate: '2026-01-01',
+      notes: 'note',
+      tags: ['dairy'],
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      legacyProductId: 'p1',
+    })));
+  });
+
+  test('an update cannot change id or ownerId', async () => {
+    await seedDoc(`owners/${ALICE}/inventory/i3`, inventoryEntry('i3', ALICE));
+    const ref = aliceDb().doc(`owners/${ALICE}/inventory/i3`);
+    await assertFails(ref.set(inventoryEntry('other', ALICE)));
+    await assertFails(ref.set(inventoryEntry('i3', BOB)));
+  });
+
+  test('foreign owners and unauthenticated users are denied', async () => {
+    const path = `owners/${ALICE}/inventory/i4`;
+    await assertFails(bobDb().doc(path).set(inventoryEntry('i4', ALICE)));
+    await assertFails(bobDb().doc(path).get());
+    await assertFails(bobDb().collection(`owners/${ALICE}/inventory`).get());
+    await assertFails(unauthDb().doc(path).get());
+    await assertFails(unauthDb().doc(path).set(inventoryEntry('i4', ALICE)));
+    await assertFails(
+      aliceDb().doc(path).set(inventoryEntry('i4', BOB)));
+  });
+
+  test('malformed entries are denied', async () => {
+    const db = aliceDb();
+    const base = `owners/${ALICE}/inventory`;
+    await assertFails(db.doc(`${base}/x`).set(inventoryEntry('other', ALICE)));
+    await assertFails(db.doc(`${base}/x`).set(inventoryEntry('x', ALICE, { junk: 1 })));
+    await assertFails(db.doc(`${base}/x`).set(inventoryEntry('x', ALICE, { name: 'n'.repeat(201) })));
+    await assertFails(db.doc(`${base}/x`).set(inventoryEntry('x', ALICE, { quantity: -1 })));
+    await assertFails(db.doc(`${base}/x`).set(inventoryEntry('x', ALICE, { quantity: 'two' })));
+    await assertFails(db.doc(`${base}/x`).set(inventoryEntry('x', ALICE, { schemaVersion: 0 })));
+    const { name, ...withoutName } = inventoryEntry('x', ALICE);
+    await assertFails(db.doc(`${base}/x`).set(withoutName));
+  });
+});
+
+describe('owners/{uid}/shopping', () => {
+  function shoppingEntry(id, ownerId, extra = {}) {
+    return {
+      id,
+      ownerId,
+      listId: 'list-1',
+      name: 'Bread',
+      checked: false,
+      quantity: 1,
+      schemaVersion: 1,
+      ...extra,
+    };
+  }
+
+  test('owner creates, reads, updates and deletes their entry', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/shopping/s1`);
+    await assertSucceeds(ref.set(shoppingEntry('s1', ALICE)));
+    await assertSucceeds(ref.get());
+    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/shopping`).get());
+    await assertSucceeds(
+      ref.set(shoppingEntry('s1', ALICE, { checked: true, quantity: 2 })));
+    await assertSucceeds(ref.delete());
+  });
+
+  test('optional bounded fields are accepted', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/shopping/s2`);
+    await assertSucceeds(ref.set(shoppingEntry('s2', ALICE, {
+      catalogueId: 'c1',
+      barcode: '123',
+      category: 'bakery',
+      unit: 'piece',
+      notes: 'note',
+      pendingOperationId: 'u:op-1',
+      boughtAt: FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      legacyProductId: 'p1',
+      legacyTextItemId: 't1',
+    })));
+  });
+
+  test('an update cannot change id or ownerId', async () => {
+    await seedDoc(`owners/${ALICE}/shopping/s3`, shoppingEntry('s3', ALICE));
+    const ref = aliceDb().doc(`owners/${ALICE}/shopping/s3`);
+    await assertFails(ref.set(shoppingEntry('other', ALICE)));
+    await assertFails(ref.set(shoppingEntry('s3', BOB)));
+  });
+
+  test('foreign owners and unauthenticated users are denied', async () => {
+    const path = `owners/${ALICE}/shopping/s4`;
+    await assertFails(bobDb().doc(path).set(shoppingEntry('s4', ALICE)));
+    await assertFails(bobDb().doc(path).get());
+    await assertFails(bobDb().collection(`owners/${ALICE}/shopping`).get());
+    await assertFails(unauthDb().doc(path).get());
+    await assertFails(unauthDb().doc(path).set(shoppingEntry('s4', ALICE)));
+    await assertFails(aliceDb().doc(path).set(shoppingEntry('s4', BOB)));
+  });
+
+  test('malformed entries are denied', async () => {
+    const db = aliceDb();
+    const base = `owners/${ALICE}/shopping`;
+    await assertFails(db.doc(`${base}/x`).set(shoppingEntry('other', ALICE)));
+    await assertFails(db.doc(`${base}/x`).set(shoppingEntry('x', ALICE, { listId: '' })));
+    await assertFails(db.doc(`${base}/x`).set(shoppingEntry('x', ALICE, {
+      listId: 'l'.repeat(129),
+    })));
+    await assertFails(db.doc(`${base}/x`).set(shoppingEntry('x', ALICE, { name: 'n'.repeat(201) })));
+    await assertFails(db.doc(`${base}/x`).set(shoppingEntry('x', ALICE, { checked: 'no' })));
+    await assertFails(db.doc(`${base}/x`).set(shoppingEntry('x', ALICE, { quantity: 0 })));
+    await assertFails(db.doc(`${base}/x`).set(shoppingEntry('x', ALICE, { quantity: 1.5 })));
+    await assertFails(db.doc(`${base}/x`).set(shoppingEntry('x', ALICE, { junk: 1 })));
+  });
+});
+
+describe('owners/{uid}/pending', () => {
+  function pendingOperation(id, ownerId, extra = {}) {
+    return {
+      operationId: id,
+      ownerId,
+      listEntryId: 's1',
+      kind: 'add',
+      lines: [{ productId: 'p1', quantity: 1 }],
+      createdAt: FieldValue.serverTimestamp(),
+      schemaVersion: 1,
+      ...extra,
+    };
+  }
+
+  test('owner creates and reads; update is impossible; delete cancels', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/pending/u:op-1`);
+    await assertSucceeds(ref.set(pendingOperation('u:op-1', ALICE)));
+    await assertSucceeds(ref.get());
+    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/pending`).get());
+    await assertFails(ref.update({ kind: 'remove' }));
+    await assertFails(ref.set(pendingOperation('u:op-1', ALICE)));
+    await assertSucceeds(ref.delete());
+  });
+
+  test('foreign owners and unauthenticated users are denied', async () => {
+    const path = `owners/${ALICE}/pending/u:op-2`;
+    await assertFails(bobDb().doc(path).set(pendingOperation('u:op-2', ALICE)));
+    await assertFails(bobDb().doc(path).get());
+    await assertFails(bobDb().collection(`owners/${ALICE}/pending`).get());
+    await assertFails(unauthDb().doc(path).get());
+    await assertFails(unauthDb().doc(path).set(pendingOperation('u:op-2', ALICE)));
+    await assertFails(aliceDb().doc(path).set(pendingOperation('u:op-2', BOB)));
+    await assertFails(bobDb().doc(path).delete());
+  });
+
+  test('malformed operations are denied', async () => {
+    const db = aliceDb();
+    const base = `owners/${ALICE}/pending`;
+    await assertFails(db.doc(`${base}/x`).set(pendingOperation('other', ALICE)));
+    await assertFails(db.doc(`${base}/x`).set(pendingOperation('x', ALICE, { kind: 'remove' })));
+    await assertFails(db.doc(`${base}/x`).set(pendingOperation('x', ALICE, { lines: [] })));
+    await assertFails(db.doc(`${base}/x`).set(pendingOperation('x', ALICE, {
+      lines: 'p1',
+    })));
+    await assertFails(db.doc(`${base}/x`).set(pendingOperation('x', ALICE, {
+      lines: Array.from({ length: 101 }, () => ({ productId: 'p1', quantity: 1 })),
+    })));
+    await assertFails(db.doc(`${base}/x`).set(pendingOperation('x', ALICE, {
+      createdAt: Timestamp.fromMillis(1),
+    })));
+    await assertFails(db.doc(`${base}/x`).set(pendingOperation('x', ALICE, { junk: 1 })));
+    await assertFails(db.doc(`${base}/x`).set(pendingOperation('x', ALICE, {
+      listEntryId: '',
+    })));
+  });
+});
+
+describe('owners/{uid}/catalogue', () => {
+  function catalogueEntry(id, ownerId, extra = {}) {
+    return {
+      id,
+      ownerId,
+      name: 'Milk',
+      schemaVersion: 1,
+      ...extra,
+    };
+  }
+
+  test('owner creates, reads, updates and deletes their entry', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/catalogue/c1`);
+    await assertSucceeds(ref.set(catalogueEntry('c1', ALICE)));
+    await assertSucceeds(ref.get());
+    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/catalogue`).get());
+    await assertSucceeds(ref.set(catalogueEntry('c1', ALICE, { name: 'Skimmed milk' })));
+    await assertSucceeds(ref.delete());
+  });
+
+  test('optional bounded fields are accepted', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/catalogue/c2`);
+    await assertSucceeds(ref.set(catalogueEntry('c2', ALICE, {
+      barcode: '123',
+      brand: 'Brand',
+      category: 'dairy',
+      defaultShelfLifeDays: 7,
+      unit: 'liter',
+      imageUrl: 'https://example.test/milk.png',
+      source: 'barcode',
+      notes: 'note',
+      tags: ['dairy'],
+      globalProductId: 'g1',
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      legacyProductId: 'p1',
+    })));
+  });
+
+  test('an update cannot change id or ownerId', async () => {
+    await seedDoc(`owners/${ALICE}/catalogue/c3`, catalogueEntry('c3', ALICE));
+    const ref = aliceDb().doc(`owners/${ALICE}/catalogue/c3`);
+    await assertFails(ref.set(catalogueEntry('other', ALICE)));
+    await assertFails(ref.set(catalogueEntry('c3', BOB)));
+  });
+
+  test('foreign owners and unauthenticated users are denied', async () => {
+    const path = `owners/${ALICE}/catalogue/c4`;
+    await assertFails(bobDb().doc(path).set(catalogueEntry('c4', ALICE)));
+    await assertFails(bobDb().doc(path).get());
+    await assertFails(bobDb().collection(`owners/${ALICE}/catalogue`).get());
+    await assertFails(unauthDb().doc(path).get());
+    await assertFails(unauthDb().doc(path).set(catalogueEntry('c4', ALICE)));
+    await assertFails(aliceDb().doc(path).set(catalogueEntry('c4', BOB)));
+  });
+
+  test('malformed entries are denied', async () => {
+    const db = aliceDb();
+    const base = `owners/${ALICE}/catalogue`;
+    await assertFails(db.doc(`${base}/x`).set(catalogueEntry('other', ALICE)));
+    await assertFails(db.doc(`${base}/x`).set(catalogueEntry('x', ALICE, { junk: 1 })));
+    await assertFails(db.doc(`${base}/x`).set(catalogueEntry('x', ALICE, { name: 'n'.repeat(201) })));
+    await assertFails(db.doc(`${base}/x`).set(catalogueEntry('x', ALICE, { schemaVersion: 0 })));
+    const { name, ...withoutName } = catalogueEntry('x', ALICE);
+    await assertFails(db.doc(`${base}/x`).set(withoutName));
+  });
+});
+
+describe('owners/{uid}/history', () => {
+  function historyEvent(eventId, ownerId, extra = {}) {
+    return {
+      eventId,
+      ownerId,
+      type: 'stock.added',
+      schemaVersion: 1,
+      occurredAt: new Date('2026-01-02T03:04:05.678Z').toISOString(),
+      operationId: 'u:op-1',
+      lines: [{ productId: 'p1', quantity: 1 }],
+      ...extra,
+    };
+  }
+
+  test('owner appends and reads; update is impossible', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/history/h1`);
+    await assertSucceeds(ref.set(historyEvent('h1', ALICE)));
+    await assertSucceeds(ref.get());
+    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/history`).get());
+    await assertFails(ref.update({ type: 'stock.consumed' }));
+    await assertFails(ref.set(historyEvent('h1', ALICE)));
+  });
+
+  test('a timestamp occurredAt and an optional recordedAt are accepted', async () => {
+    const db = aliceDb();
+    await assertSucceeds(db.doc(`owners/${ALICE}/history/h2`).set(
+      historyEvent('h2', ALICE, { occurredAt: Timestamp.now() })));
+    await assertSucceeds(db.doc(`owners/${ALICE}/history/h3`).set(
+      historyEvent('h3', ALICE, { recordedAt: FieldValue.serverTimestamp() })));
+  });
+
+  test('a personal owner erases their own event; others cannot', async () => {
+    const ref = aliceDb().doc(`owners/${ALICE}/history/h4`);
+    await assertSucceeds(ref.set(historyEvent('h4', ALICE)));
+    await assertFails(bobDb().doc(`owners/${ALICE}/history/h4`).delete());
+    await assertSucceeds(ref.delete());
+  });
+
+  test('foreign owners and unauthenticated users are denied', async () => {
+    const path = `owners/${ALICE}/history/h5`;
+    await assertFails(bobDb().doc(path).set(historyEvent('h5', ALICE)));
+    await assertFails(bobDb().doc(path).get());
+    await assertFails(bobDb().collection(`owners/${ALICE}/history`).get());
+    await assertFails(unauthDb().doc(path).get());
+    await assertFails(unauthDb().doc(path).set(historyEvent('h5', ALICE)));
+    await assertFails(aliceDb().doc(path).set(historyEvent('h5', BOB)));
+    await assertFails(unauthDb().doc(path).delete());
+  });
+
+  test('malformed events are denied', async () => {
+    const db = aliceDb();
+    const base = `owners/${ALICE}/history`;
+    await assertFails(db.doc(`${base}/x`).set(historyEvent('other', ALICE)));
+    await assertFails(db.doc(`${base}/x`).set(historyEvent('x', ALICE, { type: 'stock.exploded' })));
+    await assertFails(db.doc(`${base}/x`).set(historyEvent('x', ALICE, { schemaVersion: 0 })));
+    await assertFails(db.doc(`${base}/x`).set(historyEvent('x', ALICE, {
+      occurredAt: 'o'.repeat(41),
+    })));
+    await assertFails(db.doc(`${base}/x`).set(historyEvent('x', ALICE, { occurredAt: 42 })));
+    await assertFails(db.doc(`${base}/x`).set(historyEvent('x', ALICE, { junk: 1 })));
+    const { type, ...withoutType } = historyEvent('x', ALICE);
+    await assertFails(db.doc(`${base}/x`).set(withoutType));
+    // Every published event shape fits the allowed key set.
+    await assertSucceeds(db.doc(`${base}/k1`).set(historyEvent('k1', ALICE, {
+      type: 'stock.effectReverted',
+      effect: 'add',
+      shortfall: 1,
+    })));
+    await assertSucceeds(db.doc(`${base}/k2`).set(historyEvent('k2', ALICE, {
+      type: 'list.itemBought',
+      listEntryId: 's1',
+      line: { productId: 'p1', quantity: 1 },
+    })));
+    await assertSucceeds(db.doc(`${base}/k3`).set(historyEvent('k3', ALICE, {
+      type: 'purchase.recorded',
+      observation: { store: 'Rema' },
+    })));
+  });
+});
+
 describe('runtime_errors', () => {
   function runtimeError(extra = {}) {
     return {
