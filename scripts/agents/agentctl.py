@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Any, Mapping
@@ -691,11 +691,365 @@ def resolve_workflow_context(workflow: dict[str, Any], database: Path, limit: in
         connection.close()
 
 
+# Sessions recorded by the prepare-commit-msg hook before anyone passed --summary.
+AUTO_SUMMARY = "(auto-registered; no summary yet)"
+STALE_AFTER = timedelta(hours=48)
+_EVENT_STAMP = re.compile(r"^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})")
+LIST_ACTION = "scripts/agents/agentctl sessions list"
+CLOSE_ACTION = "scripts/agents/agentctl sessions maintain --close-stale"
+
+
+def summary_missing(value: Any) -> bool:
+    """True when a session has no operator-written summary."""
+    if not isinstance(value, str):
+        return True
+    text = value.strip()
+    return not text or text == AUTO_SUMMARY
+
+
+def _refs(record: Mapping[str, Any], field: str) -> list[str]:
+    return [str(item).strip() for item in (record.get(field) or []) if str(item).strip()]
+
+
+def _mark_derived(record: dict[str, Any], summary: str, source: str) -> dict[str, Any]:
+    record["summary"] = summary
+    record["summary_source"] = "derived"
+    record["derived_from"] = source
+    return record
+
+
+def ensure_session(record: Mapping[str, Any], *, summary: str | None = None,
+                   pr_title: str | None = None, commit_subject: str | None = None) -> dict[str, Any]:
+    """Fill a missing summary. An explicit summary wins over a derived PR title or commit subject.
+
+    The frozen session index is not modified. A derived summary is marked with
+    `summary_source=derived` and `derived_from` of `pr` or `commit`.
+    """
+    result = dict(record)
+    explicit = (summary or "").strip()
+    if explicit and not summary_missing(explicit):
+        result["summary"] = explicit
+        result["summary_source"] = "explicit"
+        result.pop("derived_from", None)
+        return result
+    if not summary_missing(result.get("summary")):
+        return result
+    title = (pr_title or "").strip()
+    subject = (commit_subject or "").strip()
+    if title:
+        return _mark_derived(result, title, "pr")
+    if subject:
+        return _mark_derived(result, subject, "commit")
+    for raw in _refs(result, "prs"):
+        number = tr.number_of(raw)
+        if number is not None:
+            return _mark_derived(result, f"PR #{number}", "pr")
+    if commits := _refs(result, "commits"):
+        return _mark_derived(result, commits[0], "commit")
+    return result
+
+
+def lookup_commit_subject(root: Path, record: Mapping[str, Any]) -> str | None:
+    """Subject of the first recorded commit that still resolves in `root`."""
+    for sha in _refs(record, "commits"):
+        info = tr.commit_info(root, sha)
+        subject = (info or {}).get("subject")
+        if isinstance(subject, str) and subject.strip():
+            return subject.strip()
+    return None
+
+
+def lookup_pr_title(record: Mapping[str, Any]) -> str | None:
+    """Title of the first recorded PR, when `gh` can answer. Never raises."""
+    for raw in _refs(record, "prs"):
+        number = tr.number_of(raw)
+        if number is None:
+            continue
+        payload = tr.gh_json(["pr", "view", str(number), "--json", "title"])
+        title = payload.get("title") if isinstance(payload, dict) else None
+        if isinstance(title, str) and title.strip():
+            return title.strip()
+    return None
+
+
+def session_reads_online(args: argparse.Namespace) -> bool:
+    if os.environ.get("AGENTCTL_ONLINE") == "0" or getattr(args, "offline", False):
+        return False
+    return True
+
+
+def hygiene_path(root: Path) -> Path:
+    """Disposable closures and explicit summaries. The frozen index stays untouched (#665)."""
+    return configured_path("AGENT_SESSION_HYGIENE", root / ".agents" / "state" / "session-hygiene.jsonl")
+
+
+def load_hygiene(root: Path) -> dict[str, dict[str, Any]]:
+    merged: dict[str, dict[str, Any]] = {}
+    for row in tr.read_jsonl(hygiene_path(root)):
+        session_id = row.get("session_id")
+        if isinstance(session_id, str) and session_id:
+            merged.setdefault(session_id, {"session_id": session_id}).update(row)
+    return merged
+
+
+def save_hygiene(root: Path, rows: Mapping[str, Mapping[str, Any]]) -> None:
+    path = hygiene_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps(dict(rows[key]), sort_keys=True) + "\n" for key in sorted(rows)]
+    path.write_text("".join(lines), encoding="utf-8")
+
+
+def event_file_time(name: str) -> datetime | None:
+    match = _EVENT_STAMP.match(name)
+    if not match:
+        return None
+    try:
+        return datetime(*(int(part) for part in match.groups()), tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def session_event_times(index: Path) -> dict[str, datetime]:
+    """Latest session-event file stamp per session. The file name is the write time."""
+    directory = events_dir_for(index, el.LEGACY_SESSIONS_REL)
+    latest: dict[str, datetime] = {}
+    if directory is None:
+        return latest
+    for path in el.event_files(directory):
+        stamp = event_file_time(path.name)
+        if stamp is None:
+            continue
+        try:
+            value = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
+        except (OSError, ValueError, IndexError):
+            continue
+        if not isinstance(value, dict) or value.get("stream") not in {None, "sessions"}:
+            continue
+        session_id = value.get("session_id")
+        if isinstance(session_id, str) and (session_id not in latest or stamp > latest[session_id]):
+            latest[session_id] = stamp
+    return latest
+
+
+def ledger_activity() -> dict[str, datetime]:
+    latest: dict[str, datetime] = {}
+    for row in ledger_rows():
+        session_id = row.get("session_id")
+        moment = tr.record_time(row)
+        if isinstance(session_id, str) and moment and (session_id not in latest or moment > latest[session_id]):
+            latest[session_id] = moment
+    return latest
+
+
+def _activity_matches(session_id: str, key: str) -> bool:
+    if key == session_id:
+        return True
+    # A legacy bare id and its `<harness>:<id>` form are one session. Prefixed ids stay distinct.
+    if ":" in key and ":" in session_id:
+        return False
+    return tr.same_session(key, session_id)
+
+
+def session_activity(record: Mapping[str, Any], event_times: Mapping[str, datetime],
+                     ledger_times: Mapping[str, datetime]) -> datetime | None:
+    moments: list[datetime] = []
+    for key in ("started_at", "ended_at", "updated_at", "completed_at"):
+        if parsed := tr.parse_time(record.get(key)):
+            moments.append(parsed)
+    for attempt in record.get("attempts") or []:
+        if isinstance(attempt, dict):
+            for key in ("completed_at", "timestamp", "started_at"):
+                if parsed := tr.parse_time(attempt.get(key)):
+                    moments.append(parsed)
+    session_id = str(record.get("session_id") or "")
+    for table in (event_times, ledger_times):
+        for key, moment in table.items():
+            if session_id and _activity_matches(session_id, key):
+                moments.append(moment)
+    return max(moments) if moments else None
+
+
+def is_stale(activity: datetime | None, moment: datetime) -> bool:
+    return activity is not None and moment - activity > STALE_AFTER
+
+
+def present_sessions(rows: list[dict[str, Any]], *, root: Path, online: bool,
+                     hygiene: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """Session rows as list/status should show them: derived summaries and disposable closures."""
+    overlays = load_hygiene(root) if hygiene is None else hygiene
+    presented = []
+    for row in rows:
+        result = dict(row)
+        session_id = str(result.get("session_id") or "")
+        overlay = overlays.get(session_id) or {}
+        explicit = overlay.get("summary") if overlay.get("summary_source") == "explicit" else None
+        if overlay.get("status") == "completed" and result.get("status") == "active":
+            result["status"] = "completed"
+            if overlay.get("ended_at"):
+                result["ended_at"] = overlay["ended_at"]
+            result["closed_reason"] = overlay.get("closed_reason") or "stale"
+        if isinstance(explicit, str) and explicit.strip():
+            result = ensure_session(result, summary=explicit)
+        elif summary_missing(result.get("summary")):
+            result = ensure_session(
+                result,
+                pr_title=lookup_pr_title(result) if online else None,
+                commit_subject=lookup_commit_subject(root, result),
+            )
+        presented.append(result)
+    return presented
+
+
+def session_harness(record: Mapping[str, Any]) -> str:
+    session_id = str(record.get("session_id") or "")
+    prefix = session_id.split(":", 1)[0] if ":" in session_id else str(record.get("harness") or "")
+    return tr.HARNESS_ALIASES.get(prefix, prefix)
+
+
+def _hygiene_message(summary_less: int, stale: int) -> str:
+    def phrase(count: int, singular: str, plural: str) -> str:
+        return f"{count} {singular if count == 1 else plural}"
+
+    summaries = phrase(summary_less, "session has", "sessions have") + " no summary"
+    idle = phrase(stale, "active session has", "active sessions have") + " had no event for 48 hours"
+    return f"{summaries}; {idle}."
+
+
+def session_hygiene_component(rows: list[dict[str, Any]], *, index: Path, moment: datetime,
+                              event_times: Mapping[str, datetime] | None = None,
+                              ledger_times: Mapping[str, datetime] | None = None) -> dict[str, Any]:
+    """One status row: sessions that still have no summary, and active sessions idle for 48 hours."""
+    events = session_event_times(index) if event_times is None else event_times
+    ledger = ledger_activity() if ledger_times is None else ledger_times
+    summary_less = sum(1 for row in rows if summary_missing(row.get("summary")))
+    stale = sum(1 for row in rows if row.get("status") == "active" and is_stale(session_activity(row, events, ledger), moment))
+    if summary_less or stale:
+        items = []
+        if summary_less:
+            items.append({"action_class": "revertable", "action": LIST_ACTION})
+        if stale:
+            items.append({"action_class": "revertable", "action": CLOSE_ACTION})
+        component = ss._with_remediations(ss._component(
+            "observability", "sessions", "0/1", "Degraded", "SessionHygiene",
+            _hygiene_message(summary_less, stale),
+            condition_type="SessionHygiene",
+        ), items)
+    else:
+        component = ss._component(
+            "observability", "sessions", "1/1", "Ready", "SessionsCurrent",
+            "Every session has a summary, and no active session has been idle for 48 hours.",
+            condition_type="SessionHygiene",
+        )
+    component["summary_less"] = summary_less
+    component["stale"] = stale
+    return component
+
+
+def attach_session_hygiene(report: dict[str, Any], component: dict[str, Any]) -> None:
+    """Add the session row to a status report and keep its tallies in step."""
+    status = report.setdefault("status", {})
+    name = f"{component['namespace']}/{component['name']}"
+    components = [row for row in status.get("components") or []
+                  if not (row.get("namespace") == component["namespace"] and row.get("name") == component["name"])]
+    components.append(component)
+    status["components"] = components
+    conditions = [row for row in status.get("conditions") or [] if row.get("type") != component["conditionType"]]
+    conditions.append({
+        "type": component["conditionType"],
+        "status": "True" if component["status"] == "Ready" else ("Unknown" if component["status"] == "Unknown" else "False"),
+        "reason": component["reason"],
+        "message": component["message"],
+        "owner": component["owner"],
+        "remediation": component.get("remediation"),
+    })
+    status["conditions"] = conditions
+    reconcile = status.setdefault("reconcile", {"owner": [], "agent": []})
+    for bucket in ("owner", "agent"):
+        reconcile.setdefault(bucket, [])
+        reconcile[bucket] = [step for step in reconcile[bucket] if step.get("component") != name]
+    if component["status"] not in {"Ready", "Unknown"}:
+        items = component.get("remediations") or []
+        for item in items:
+            bucket = item.get("owner") or component.get("owner") or "agent"
+            reconcile.setdefault(bucket, []).append({
+                "component": name, "reason": component["reason"], "action": item["action"],
+            })
+    ready = sum(1 for row in components if row.get("status") == "Ready")
+    status["ready"] = f"{ready}/{len(components)}"
+    offline = bool(status.get("offline"))
+    evaluated = [row for row in components if row.get("status") != "Unknown"] if offline else components
+    eval_ready = sum(1 for row in evaluated if row.get("status") == "Ready")
+    if evaluated and eval_ready == len(evaluated):
+        status["phase"] = "Ready"
+    elif any(row.get("status") in {"NotReady", "Failed", "Failing"} for row in evaluated):
+        status["phase"] = "NotReady"
+    else:
+        status["phase"] = "Degraded"
+
+
 def session_list(args: argparse.Namespace) -> int:
-    result = records(Path(args.index).expanduser())
+    index = Path(args.index).expanduser()
+    root = Path(args.root).expanduser()
+    result = present_sessions(records(index), root=root, online=session_reads_online(args))
     if args.provider:
         result = [row for row in result if row.get("provider") == args.provider]
     print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+def session_maintain(args: argparse.Namespace) -> int:
+    """Derive nothing into the frozen index. Close idle sessions in disposable state and archive when configured."""
+    if not args.close_stale and not (args.summary or "").strip():
+        raise ValueError("usage: agentctl sessions maintain --close-stale | --summary TEXT [--session ID]")
+    index = Path(args.index).expanduser()
+    root = Path(args.root).expanduser()
+    raw = records(index)
+    moment = datetime.now(timezone.utc)
+    events = session_event_times(index)
+    ledger = ledger_activity()
+    hygiene = load_hygiene(root)
+    derived: list[str] = []
+    if (args.summary or "").strip():
+        session_id = (args.session or "").strip()
+        if not session_id:
+            identity = tr.detect_session()
+            session_id = identity.session_id if identity else ""
+        if not session_id:
+            raise ValueError("sessions maintain --summary needs --session or a detected agent session")
+        if summary_missing(args.summary):
+            raise ValueError("sessions maintain --summary needs a real summary")
+        hygiene.setdefault(session_id, {"session_id": session_id}).update(
+            summary=args.summary.strip(), summary_source="explicit",
+        )
+        derived.append(session_id)
+    closed: list[str] = []
+    archived: list[dict[str, Any]] = []
+    if args.close_stale:
+        config = archive_config()
+        for row in raw:
+            session_id = str(row.get("session_id") or "")
+            overlay = hygiene.get(session_id) or {}
+            if not session_id or row.get("status") != "active" or overlay.get("status") == "completed":
+                continue
+            if not is_stale(session_activity(row, events, ledger), moment):
+                continue
+            hygiene.setdefault(session_id, {"session_id": session_id}).update(
+                status="completed", ended_at=moment.replace(microsecond=0).isoformat(), closed_reason="stale",
+            )
+            closed.append(session_id)
+            if config is not None and session_harness(row) in sa.ARCHIVABLE:
+                try:
+                    archived.append(sa.archive(session_id, config, make_redactor()))
+                except sa.ArchiveError as error:
+                    archived.append({"session_id": session_id, "status": "skipped", "reason": str(error)})
+    if derived or closed:
+        save_hygiene(root, hygiene)
+    presented = present_sessions(raw, root=root, online=session_reads_online(args), hygiene=hygiene)
+    still = [str(row.get("session_id")) for row in presented
+             if row.get("status") == "active" and is_stale(session_activity(row, events, ledger), moment)]
+    print(json.dumps({
+        "closed": closed, "explicit": derived, "archived": archived, "still_active_stale": still,
+    }, indent=2, sort_keys=True))
     return 0
 
 
@@ -2324,6 +2678,8 @@ def status_command(args: argparse.Namespace) -> int:
     report["status"]["activity"] = agent_activity(Path(args.database).expanduser().parent / "runs", ref)
     if telemetry := telemetry_stats().summary(Path(args.database).expanduser(), now=ref):
         report["status"]["telemetry_24h"] = telemetry
+    shown = present_sessions(records(INDEX), root=ROOT, online=session_reads_online(args))
+    attach_session_hygiene(report, session_hygiene_component(shown, index=INDEX, moment=ref))
     if args.output == "json":
         payload = report
         if ns:
@@ -4906,6 +5262,10 @@ def build_parser() -> argparse.ArgumentParser:
     provision_parser.add_argument("--link-billing", action="store_true", help="OWNER ONLY: link the configured billing account to the archive project")
     session_commit_parser = session_commands.add_parser("commits", help="list commits linked by the Agent-Session trailer")
     session_commit_parser.add_argument("session_id")
+    maintaining = session_commands.add_parser("maintain", help="record an explicit summary, or close sessions idle for 48 hours")
+    maintaining.add_argument("--close-stale", action="store_true", help="mark active sessions with no event for 48 hours completed, and archive transcripts when an archive is configured")
+    maintaining.add_argument("--summary", help="explicit summary for one session; wins over a derived PR title or commit subject")
+    maintaining.add_argument("--session", help="session id for --summary (default: the detected session)")
     telemetry = commands.add_parser("telemetry", help="collect, upload, and sync redacted agent telemetry (#450)")
     telemetry_commands = telemetry.add_subparsers(dest="telemetry_command", required=True)
     collect_parser = telemetry_commands.add_parser("collect", help="harvest, validate, redaction-scan and spool records; --upload sends them")
@@ -5000,6 +5360,8 @@ def main(argv: list[str] | None = None) -> int:
         return session_current(args)
     if args.command == "sessions" and args.session_command == "commits":
         return session_commits(args)
+    if args.command == "sessions" and args.session_command == "maintain":
+        return session_maintain(args)
     if args.command == "skills":
         return skills_command(args)
     if args.command == "stats":
