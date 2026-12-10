@@ -6,6 +6,7 @@ import 'package:foodsavr/features/third_party_integration/interfaces/source_adap
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
+import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
@@ -86,6 +87,7 @@ void main() {
   ImportService createService(
     List<TransactionPage> pages, {
     IngestionPipeline? pipeline,
+    SessionReceiptLineTracker? receiptLines,
   }) => ImportService(
     auth,
     logger,
@@ -93,12 +95,14 @@ void main() {
     http.Client(),
     sources: SourceAdapterRegistry([_FakePurchaseSource(pages)]),
     pipeline: pipeline,
+    receiptLines: receiptLines,
   );
 
   group('ImportService pipeline integration', () {
     test('routes Rema lines through IngestionPipeline and writes only accepted '
         'items when catalog is supplied', () async {
       final written = <Product>[];
+      final receiptLines = SessionReceiptLineTracker();
       final service = createService([
         const TransactionPage([
           RawTransaction(
@@ -145,13 +149,14 @@ void main() {
             ],
           ),
         ]),
-      ]);
+      ], receiptLines: receiptLines);
 
       final result = await service.importTransactions(
         catalog: catalog,
+        // Mirrors the real writer: it assigns the document id.
         saveProduct: (product) async {
           written.add(product);
-          return product;
+          return product.copyWith(id: 'doc-${written.length}');
         },
       );
 
@@ -163,9 +168,12 @@ void main() {
       expect(written.first.name, 'Tine Helmelk');
       expect(written.first.mappedFromProductId, 'cat-milk');
       expect(written.first.barcode, '7038010000737');
-      expect(written.first.receiptChain, 'Rema 1000');
-      expect(written.first.receiptLineName, 'Rema Melk');
       expect(written.first.expiries.single.quantity, 2);
+      // The saved loyalty lines are open receipt lines of the session (S4):
+      // the tracker holds their chain and label, never the stored product.
+      expect(receiptLines.entryFor('doc-1')?.chain, 'Rema 1000');
+      expect(receiptLines.entryFor('doc-1')?.lineName, 'Rema Melk');
+      expect(receiptLines.entryFor('doc-2')?.lineName, 'Grovbrød');
 
       // Pending item is retained with full metadata for #193 without writing.
       expect(result.hasPendingConfirmation, isTrue);
@@ -321,7 +329,7 @@ void main() {
       final seen = <String>{};
       final writes = <String>[];
       Future<Product> save(Product product) async {
-        writes.add(product.receiptLineName ?? product.name);
+        writes.add(product.name);
         return product;
       }
 

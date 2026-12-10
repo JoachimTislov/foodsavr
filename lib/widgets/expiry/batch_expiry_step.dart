@@ -28,7 +28,7 @@ class BatchExpiryStep extends StatelessWidget {
         for (final candidate in controller.receiptCandidates)
           ListTile(
             title: Text(candidate.name),
-            subtitle: Text(candidate.receiptChain ?? ''),
+            subtitle: Text(controller.receiptChainOf(candidate) ?? ''),
             onTap: () => controller.chooseReceiptLine(
               candidate,
               controller.draftBarcode!,
@@ -97,7 +97,7 @@ class BatchExpiryStep extends StatelessWidget {
               onPressed:
                   controller.receiptBarcode == null ||
                       controller.quantity <
-                          controller.selected!.openReceiptUnits
+                          controller.openReceiptUnitsOf(controller.selected!)
                   ? () => controller.setQuantity(controller.quantity + 1)
                   : null,
             ),

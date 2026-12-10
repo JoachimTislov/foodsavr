@@ -22,6 +22,8 @@ import 'package:foodsavr/widgets/collection/account_kickstart_card.dart';
 import 'package:foodsavr/widgets/collection/collection_card.dart';
 import 'package:foodsavr/widgets/collection/collection_header.dart';
 import 'package:foodsavr/widgets/collection/collection_kickstart_card.dart';
+import 'package:foodsavr/domains/intake/api.dart';
+import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logger/logger.dart';
@@ -158,6 +160,9 @@ void main() {
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),
         ),
+      )
+      ..registerSingleton<IntakeReceiptLineTracker>(
+        SessionReceiptLineTracker(),
       );
     registerAppFlows();
   });

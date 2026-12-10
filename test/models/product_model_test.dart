@@ -60,6 +60,28 @@ void main() {
       expect(product.store, isNull);
     });
 
+    test('a document with the removed receipt-line keys still loads (S4)', () {
+      // Receipt-line state left `Product` for the session-only
+      // IntakeReceiptLineTracker; freezed ignores the keys, so every
+      // document written before the change deserializes cleanly.
+      final product = Product.fromJson({
+        'id': '1',
+        'name': 'Milk',
+        'description': '',
+        'userId': 'user-1',
+        'nonExpiringQuantity': 2,
+        'receiptChain': 'Rema 1000',
+        'receiptLineName': 'MELK',
+        'receiptMatched': false,
+        'receiptRemaining': 1,
+      });
+
+      expect(product.id, '1');
+      expect(product.name, 'Milk');
+      expect(product.nonExpiringQuantity, 2);
+      expect(product.expiries, isEmpty);
+    });
+
     test('unset fields are left out of the stored document', () {
       const product = Product(
         id: '1',

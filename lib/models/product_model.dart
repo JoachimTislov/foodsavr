@@ -125,10 +125,6 @@ abstract class Product with _$Product {
     @JsonKey(fromJson: ProductCategory.normalize) String? category,
     String? imageUrl,
     String? barcode,
-    @JsonKey(includeIfNull: false) String? receiptChain,
-    @JsonKey(includeIfNull: false) String? receiptLineName,
-    @JsonKey(includeIfNull: false) bool? receiptMatched,
-    @JsonKey(includeIfNull: false) int? receiptRemaining,
     @Default(false) bool isGlobal,
 
     /// registryType -> Scope in the shared `products` collection.
@@ -218,16 +214,6 @@ abstract class Product with _$Product {
       for (final key in newestFirst.take(ObservedShelfLife.maxSamples))
         key: history[key]!,
     };
-  }
-
-  int get openReceiptUnits {
-    if (receiptLineName == null || receiptMatched == true) return 0;
-    final available =
-        nonExpiringQuantity +
-        expiries
-            .where((e) => e.estimated)
-            .fold<int>(0, (total, e) => total + e.quantity);
-    return math.min(receiptRemaining ?? available, available);
   }
 
   int get quantity =>
@@ -478,13 +464,6 @@ abstract class Product with _$Product {
       'category': {'stringValue': category ?? ''},
       'imageUrl': {'stringValue': imageUrl ?? ''},
       'barcode': {'stringValue': barcode ?? ''},
-      if (receiptRemaining != null)
-        'receiptRemaining': {'integerValue': receiptRemaining.toString()},
-      if (receiptChain != null) 'receiptChain': {'stringValue': receiptChain},
-      if (receiptLineName != null)
-        'receiptLineName': {'stringValue': receiptLineName},
-      if (receiptMatched != null)
-        'receiptMatched': {'booleanValue': receiptMatched},
       'isGlobal': {'booleanValue': isGlobal},
       'tags': {
         'arrayValue': {

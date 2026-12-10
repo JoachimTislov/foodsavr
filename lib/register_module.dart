@@ -8,7 +8,9 @@ import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:foodsavr/constants/preferences_config.dart';
 import 'package:foodsavr/controllers/pwa_install_controller.dart';
+import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/services/intake_source_bridge.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/platform/events/domain_event_bus.dart';
@@ -122,6 +124,15 @@ abstract class RegisterModule {
   @lazySingleton
   SourceAdapterRegistry get sourceAdapters =>
       SourceAdapterRegistry.alphabetical(getIt.getAll<SourceAdapter>());
+
+  /// Every registered [SourceAdapter], bridged into the intake domain's
+  /// neutral [ExternalSourceRegistry] (ADR 0013, S5): a source plugs in by
+  /// its adapter registration alone; no provider is hardcoded here.
+  @lazySingleton
+  ExternalSourceRegistry get externalSources => ExternalSourceRegistry([
+    for (final adapter in getIt<SourceAdapterRegistry>().adapters)
+      SourceAdapterBridge(adapter),
+  ]);
 
   /// The awaitable, fail-soft bus domains publish events to (D11, ADR 0013).
   /// Every registered [DomainEventSubscriber] is notified, then any handler

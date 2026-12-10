@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
@@ -459,40 +460,41 @@ void main() {
       expect(withDate.expiries.single.expirationDate, confirmed);
     });
 
-    test('receipt fields are set only for receipt-backed sources', () {
-      final now = DateTime(2026, 12, 1);
-      final barcode = pipeline.ingestBarcode(
-        barcode: '7038010000737',
-        catalog: catalog,
-        metadata: const IngestionMetadata(
-          sourceId: 'barcode',
-          rawLineName: '7038010000737',
-          storeChain: 'Rema 1000',
-        ),
-      );
-      final scanned = pipeline.toProduct(barcode, userId: 'u1', now: now);
-      expect(scanned.receiptLineName, isNull);
-      expect(scanned.receiptChain, isNull);
-      expect(scanned.openReceiptUnits, 0);
-
-      final receipt = pipeline.ingest(
-        const IngestionInput(
-          id: 'r1',
-          rawName: 'TINE HELMELK',
-          source: IngestionSource.receipt,
-          metadata: IngestionMetadata(
-            rawLineName: 'TINE HELMELK',
-            storeChain: 'Rema 1000',
+    test(
+      'receipt provenance stays on the input metadata, never the Product',
+      () {
+        final now = DateTime(2026, 12, 1);
+        final receipt = pipeline.ingest(
+          const IngestionInput(
+            id: 'r1',
+            rawName: 'TINE HELMELK',
+            source: IngestionSource.receipt,
+            metadata: IngestionMetadata(
+              rawLineName: 'TINE HELMELK',
+              storeChain: 'Rema 1000',
+            ),
           ),
-        ),
-        catalog: catalog,
-      );
-      final line = pipeline.toProduct(receipt, userId: 'u1', now: now);
-      expect(line.receiptLineName, 'TINE HELMELK');
-      expect(line.receiptChain, 'Rema 1000');
-    });
+          catalog: catalog,
+        );
+        expect(receipt.input.metadata.storeChain, 'Rema 1000');
+        expect(receipt.input.metadata.rawLineName, 'TINE HELMELK');
 
-    test('catalogFromProducts carries barcode and receiptLineName keyword', () {
+        // The stored product carries no receipt-line state (S4); the
+        // session-only tracker holds the open line instead.
+        final line = pipeline.toProduct(receipt, userId: 'u1', now: now);
+        final receiptLines = SessionReceiptLineTracker()
+          ..track(
+            productId: line.id,
+            lineName: receipt.input.metadata.rawLineName!,
+            units: 1,
+            chain: receipt.input.metadata.storeChain,
+          );
+        expect(receiptLines.openUnitsFor(line.id), 1);
+        expect(receiptLines.entryFor(line.id)?.chain, 'Rema 1000');
+      },
+    );
+
+    test('catalogFromProducts carries barcode and a tracked line keyword', () {
       final products = [
         const Product(
           id: 'u-milk',
@@ -500,14 +502,22 @@ void main() {
           description: '',
           userId: 'u1',
           barcode: '7038010000737',
-          receiptLineName: 'TINE H-MELK',
         ),
       ];
+      final receiptLines = SessionReceiptLineTracker()
+        ..track(productId: 'u-milk', lineName: 'TINE H-MELK', units: 1);
 
-      final built = IngestionPipeline.catalogFromProducts(products);
+      final built = IngestionPipeline.catalogFromProducts(
+        products,
+        receiptLines: receiptLines,
+      );
       expect(built.single.id, 'u-milk');
       expect(built.single.barcode, '7038010000737');
       expect(built.single.keywords, ['TINE H-MELK']);
+      expect(
+        IngestionPipeline.catalogFromProducts(products).single.keywords,
+        isEmpty,
+      );
 
       final match = pipeline.ingest(
         const IngestionInput(
@@ -561,6 +571,7 @@ void main() {
     late _MockCollectionService collectionService;
     late _MockPreferences preferences;
     late _InMemoryReceipts receipts;
+    late SessionReceiptLineTracker receiptLines;
     late ReceiptIngestionService receiptService;
     late BarcodeScannerService barcodeService;
 
@@ -573,6 +584,7 @@ void main() {
       collectionService = _MockCollectionService();
       preferences = _MockPreferences();
       receipts = _InMemoryReceipts();
+      receiptLines = SessionReceiptLineTracker();
       when(() => productService.addProduct(any())).thenAnswer((
         invocation,
       ) async {
@@ -594,6 +606,7 @@ void main() {
         receipts,
         Logger(level: Level.off),
         pipeline: pipeline,
+        receiptLines: receiptLines,
       );
       barcodeService = BarcodeScannerService(pipeline: pipeline);
     });
@@ -732,8 +745,8 @@ void main() {
       expect(result.savedProducts.single.name, 'Tine Helmelk');
       expect(result.savedProducts.single.mappedFromProductId, 'cat-milk');
       expect(result.savedProducts.single.expiries.single.quantity, 2);
-      expect(result.savedProducts.single.receiptChain, 'Rema 1000');
-      expect(result.savedProducts.single.receiptLineName, '2 STK TINE HELMELK');
+      expect(receiptLines.entryFor('prod-0')?.chain, 'Rema 1000');
+      expect(receiptLines.entryFor('prod-0')?.lineName, '2 STK TINE HELMELK');
       verify(
         () => collectionService.addProductsToCollection('inv-1', ['prod-0']),
       ).called(1);

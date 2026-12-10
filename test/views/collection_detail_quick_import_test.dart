@@ -15,6 +15,8 @@ import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
+import 'package:foodsavr/domains/intake/api.dart';
+import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,6 +108,9 @@ void main() {
       ..registerSingleton<CollectionPreferencesController>(preferences)
       ..registerSingleton<PurchaseHistoryService>(
         PurchaseHistoryService(Logger(level: Level.off)),
+      )
+      ..registerSingleton<IntakeReceiptLineTracker>(
+        SessionReceiptLineTracker(),
       );
     registerAppFlows();
   });

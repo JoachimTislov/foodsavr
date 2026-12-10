@@ -388,7 +388,7 @@ void main() {
       expect(seen, contains('7038010000737'));
     });
 
-    test('a scanned product is not marked as an open receipt line', () async {
+    test('a scanned product carries no receipt-line state', () async {
       final result = await service.ingestBarcode(
         '7038010000737',
         userId: 'user-1',
@@ -396,8 +396,7 @@ void main() {
         fallbackName: 'Brød',
       );
 
-      expect(result.product?.receiptLineName, isNull);
-      expect(result.product?.openReceiptUnits, 0);
+      expect(result.product, isNotNull);
       expect(result.evaluated.input.metadata.rawLineName, 'Brød');
       expect(result.evaluated.inferredCategory, FoodCategory.dairy);
     });

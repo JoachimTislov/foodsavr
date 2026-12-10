@@ -4,11 +4,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
 
-/// Idempotency record of one ingested receipt: a raw event of source
-/// `receipt` in the ADR 0005 inbox, keyed `receipt:<store>:<hash>`.
+/// Idempotency record of one ingested receipt, keyed
+/// `receipt:<store>:<hash>`.
 ///
-/// A receipt whose valid lines were not all saved (pending, low confidence,
-/// or a failed write) is recorded as a part keyed
+/// Records live in the session only (ADR 0013 D5, S4): the repository keeps
+/// them in memory, and the legacy `rawEvents` documents with this shape stay
+/// readable. A receipt whose valid lines were not all saved (pending, low
+/// confidence, or a failed write) is recorded as a part keyed
 /// `receipt:<store>:<hash>-<lines>`, naming its parent in [receiptId] and the
 /// saved receipt lines in [lines]. Only the attempt that leaves nothing
 /// outstanding writes the parent key, which then blocks a repeat ingest.

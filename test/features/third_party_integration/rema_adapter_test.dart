@@ -157,8 +157,6 @@ void main() {
     expect(product.id, 'p1');
     expect(product.name, 'Lettmelk');
     expect(product.description, '');
-    expect(product.receiptChain, 'Rema 1000');
-    expect(product.receiptLineName, 'Lettmelk');
     expect(product.barcode, '7038010000737');
     expect(product.userId, 'user');
     expect(product.expiries.single.quantity, 2);
