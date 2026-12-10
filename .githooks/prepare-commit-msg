@@ -1,6 +1,9 @@
 #!/bin/sh
-# Appends "Agent-Session: <harness>:<id>" when an agent session is detected.
-# Never blocks a commit (humans without a session are untouched).
+# Writes "Agent-Session: <harness>:<id>" when an agent session is detected (#277).
+# Humans (no session) are untouched. An agent session whose trailer cannot be
+# written fails the commit, including `git commit --amend` and `--amend -m`.
+# Clones without this hook (a /tmp rebase) skip stamping; `make hooks` installs
+# it, and `agentctl check-push` (pre-push and `make push`) rejects the tip.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-"$root/scripts/agents/agentctl" hook prepare-commit-msg "$@" >/dev/null 2>&1 || true
-exit 0
+exec "$root/scripts/agents/agentctl" hook prepare-commit-msg "$@"

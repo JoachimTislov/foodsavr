@@ -4,7 +4,7 @@ Commit trailers identify the sessions that produced agent changes. Install `make
 
 ## Traceability (#271)
 
-`agentctl check-pr` requires a trailer on each non-bot commit and a non-empty `Model-Used` (exact model ID) on agent PRs. A human-only PR can declare `Agent-Session: none (human)` in its body. `agentctl sessions current` records the detected model in `.agents/state/sessions.jsonl` (not the frozen index). Session identity in a PR or issue body helps readers find the harness history.
+`agentctl check-pr` requires a git trailer `Agent-Session: <harness>:<id>` on each non-bot commit (parsed with `git interpret-trailers --parse`; a line in the message body does not count) and a non-empty `Model-Used` (exact model ID) on agent PRs. CI runs that checker from the base branch's tree. A human-only PR can declare `Agent-Session: none (human)` in its body. `make hooks` stamps the trailer at commit time and fails the commit when an agent session cannot be stamped; `agentctl check-push` rejects the tip before push when hooks were not installed. `agentctl sessions current` records the detected model in `.agents/state/sessions.jsonl` (not the frozen index). Session identity in a PR or issue body helps readers find the harness history.
 
 The legacy ledger, index and per-event files are frozen under #665. `agentctl sessions list` and `sessions find` read the historical index. The deprecated `agentctl trace` and `context` also consult frozen history and Git. Pass `--online` to enrich explicit references with GitHub.
 

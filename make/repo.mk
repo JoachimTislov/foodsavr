@@ -1,7 +1,8 @@
 .PHONY: hooks ci-local preflight worktree bisect agent-sessions push 
 hooks: ## Install Git hooks
 	@git config core.hooksPath .githooks
-	@echo "pre-push hook installed: fast checks (scripts/ci/local_ci.py --pre-push)"
+	@echo "hooks installed: prepare-commit-msg stamps Agent-Session (an agent session fails the commit, including amend, when it cannot); pre-push rejects a trailer-less agent tip, then runs fast checks (scripts/ci/local_ci.py --pre-push)"
+	@echo "clones without hooks (for example a /tmp rebase) should run: make hooks    or    scripts/agents/agentctl check-push"
 
 ci-local: ## Run local CI checks
 	@python3 scripts/ci/local_ci.py
@@ -53,6 +54,7 @@ push: deps preflight ## Check and push the current branch
 		echo "Please include these changes in your commit before pushing."; \
 		exit 1; \
 	fi
+	@scripts/agents/agentctl check-push || { echo "Push rejected: an agent session commit is missing a valid Agent-Session trailer."; exit 1; }
 	@echo "Pushing to remote..."
 	@if ! git rev-parse --abbrev-ref --symbolic-full-name @{u} >/dev/null 2>&1; then \
 		git push -u origin $$(git rev-parse --abbrev-ref HEAD); \
