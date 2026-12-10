@@ -10,6 +10,7 @@ typedef StockTake = ({
   int quantity,
   bool estimated,
   DateTime? registeredAt,
+  bool unmatched,
 });
 
 /// One user command for the event inbox (ADR 0005).
@@ -25,6 +26,7 @@ class InventoryCommand {
   /// Expiry metadata used when undoing a stock change.
   final bool estimated;
   final DateTime? registeredAt;
+  final bool unmatched;
 
   /// Snapshot so history survives deleting the product.
   final String? productName;
@@ -43,6 +45,7 @@ class InventoryCommand {
     this.expirationDate,
     this.estimated = false,
     this.registeredAt,
+    this.unmatched = false,
     this.productName,
     this.barcode,
     this.category,

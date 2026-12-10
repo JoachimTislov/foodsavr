@@ -499,6 +499,7 @@ class PendingItemsController extends ChangeNotifier {
       expiry.expirationDate,
       quantity: quantity,
       estimated: true,
+      unmatched: true,
       registeredAt: expiry.registeredAt,
     );
   }

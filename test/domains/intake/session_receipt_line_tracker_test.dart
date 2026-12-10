@@ -66,6 +66,46 @@ void main() {
     expect(tracker.openUnitsFor('p-1'), 4);
   });
 
+  test('restore reopens an exhausted line with its last chain and label', () {
+    tracker.track(
+      productId: 'p-1',
+      lineName: 'APL',
+      units: 1,
+      chain: 'Store A',
+    );
+    tracker.consume('p-1', 1);
+
+    tracker.restore('p-1', 1);
+
+    expect(
+      tracker.entryFor('p-1'),
+      const IntakeReceiptLine(
+        productId: 'p-1',
+        chain: 'Store A',
+        lineName: 'APL',
+        remainingUnits: 1,
+      ),
+    );
+  });
+
+  test('restore adds units back onto a still-open line', () {
+    tracker.track(productId: 'p-1', lineName: 'Milk', units: 2);
+    tracker.consume('p-1', 1);
+
+    tracker.restore('p-1', 1);
+
+    expect(tracker.openUnitsFor('p-1'), 2);
+  });
+
+  test('restore ignores unknown products and non-positive units', () {
+    tracker.restore('unknown', 1);
+    tracker.track(productId: 'p-1', lineName: 'Milk', units: 1);
+    tracker.restore('p-1', 0);
+
+    expect(tracker.entryFor('unknown'), isNull);
+    expect(tracker.openUnitsFor('p-1'), 1);
+  });
+
   test('clear drops every tracked line', () {
     tracker
       ..track(productId: 'p-1', lineName: 'Milk', units: 1)

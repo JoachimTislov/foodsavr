@@ -121,6 +121,8 @@
     "increase": "Øk antall",
     "decrease": "Reduser antall",
     "save": "Lagre og legg til neste",
+    "moreReceiptLines": "Flere kvitteringslinjer",
+    "pickReceiptLine": "Koble til en kvitteringslinje",
     "registered": "Registrert i denne økten",
     "registeredItem": "{quantity} × til {date}",
     "saveError": "Kunne ikke lagre utløpsdatoen.",

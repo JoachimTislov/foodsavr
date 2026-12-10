@@ -44,6 +44,7 @@
         "quantity": { "type": "integer", "minimum": 1, "description": "Units consumed or discarded" },
         "expirationDate": { "type": ["string", "null"], "format": "date-time", "default": null, "description": "Expiry entry the units came from; null for the non-expiring pool" },
         "estimated": { "type": "boolean", "default": false, "description": "Whether the source expiry was estimated" },
+        "unmatched": { "type": "boolean", "default": false, "description": "Whether the source expiry was still waiting for a barcode match" },
         "registeredAt": { "type": "string", "format": "date-time", "description": "When the source expiry was registered" },
         "productName": { "type": ["string", "null"], "default": null, "description": "Snapshot so history survives deleting the product" },
         "barcode": { "type": ["string", "null"], "default": null },

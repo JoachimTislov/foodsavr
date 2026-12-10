@@ -622,14 +622,16 @@ class ProductService {
 
   /// Adds [quantity] expiring on [date] to the stored product [productId].
   ///
-  /// [estimated] and [registeredAt] are stored on the entry. A confirmed
-  /// entry merged onto the same day as an estimate stays confirmed.
+  /// [estimated], [unmatched] and [registeredAt] are stored on the entry.
+  /// Same-day batches stay separate when estimated, unmatched or registration
+  /// time differ.
   Future<Product> addExpiry(
     String productId,
     DateTime date, {
     int quantity = 1,
     bool estimated = false,
     bool fromHistory = false,
+    bool unmatched = false,
     DateTime? registeredAt,
   }) async {
     final stored = await _productRepository.get(productId);
@@ -639,6 +641,7 @@ class ProductService {
       quantity: quantity,
       estimated: estimated,
       fromHistory: fromHistory,
+      unmatched: unmatched,
       registeredAt: registeredAt,
     );
     _validateOrThrow(updated);
@@ -674,12 +677,13 @@ class ProductService {
     var remaining = quantity - undated;
     final entries = <ExpiryEntry>[];
     for (final entry in stored.expiries) {
-      final take = entry.estimated ? min(remaining, entry.quantity) : 0;
+      final take = entry.unmatched ? min(remaining, entry.quantity) : 0;
       remaining -= take;
       if (entry.quantity > take) {
         entries.add(entry.copyWith(quantity: entry.quantity - take));
       }
     }
+    if (remaining > 0) throw ReceiptLineChanged();
     final consumed = tracker?.consume(line.id, quantity);
     final updated = stored
         .copyWith(
@@ -731,6 +735,7 @@ class ProductService {
           date,
           quantity: estimate.quantity,
           registeredAt: estimate.registeredAt,
+          unmatched: estimate.unmatched,
         );
     await updateProduct(confirmed);
     return confirmed;
@@ -772,13 +777,21 @@ class ProductService {
     if (stored == null) throw StateError('Product not found: $productId');
     final (:product, :takes) = stored.takeStock(quantity);
     if (takes.isEmpty) throw StateError('Product is out of stock: $productId');
+    final unmatchedUnits = _unmatchedTaken(productId, takes);
+    if (unmatchedUnits > 0) {
+      _receiptLines?.consume(productId, unmatchedUnits);
+    }
     final now = _clock.now();
     // One event per source entry: each records the expiry its units had.
     final commands = [
       for (final take in takes) _command(stored, type, take, now),
     ];
     await _writeStock(stored.userId, product, commands);
-    return StockCommandResult(product: product, commands: commands);
+    return StockCommandResult(
+      product: product,
+      commands: commands,
+      unmatchedUnits: unmatchedUnits,
+    );
   }
 
   /// Puts the units of [result] back and records compensating events; the
@@ -799,6 +812,7 @@ class ProductService {
         quantity: original.quantity,
         estimated: original.estimated,
         registeredAt: original.registeredAt,
+        unmatched: original.unmatched,
       );
       product = product!.returnStock(take);
       commands.add(
@@ -814,7 +828,26 @@ class ProductService {
       );
     }
     await _writeStock(product!.userId, product, commands);
+    if (result.unmatchedUnits > 0) {
+      _receiptLines?.restore(result.product.id, result.unmatchedUnits);
+    }
     return product;
+  }
+
+  /// Unmatched dated units plus undated units still covered by the open
+  /// receipt line. Extra undated stock added later is not unmatched.
+  int _unmatchedTaken(String productId, List<StockTake> takes) {
+    var dated = 0;
+    var undated = 0;
+    for (final take in takes) {
+      if (take.expirationDate == null) {
+        undated += take.quantity;
+      } else if (take.unmatched) {
+        dated += take.quantity;
+      }
+    }
+    final open = _receiptLines?.openUnitsFor(productId) ?? 0;
+    return dated + min(undated, max(0, open - dated));
   }
 
   /// Removes the products the import [importEventId] added, including later
@@ -853,6 +886,7 @@ class ProductService {
     expirationDate: take.expirationDate,
     estimated: take.estimated,
     registeredAt: take.registeredAt,
+    unmatched: take.unmatched,
     occurredAt: occurredAt,
     productName: product.name,
     barcode: product.barcode,
@@ -927,7 +961,14 @@ class StockCommandResult {
   final Product product;
   final List<InventoryCommand> commands;
 
-  const StockCommandResult({required this.product, required this.commands});
+  /// Unmatched receipt units this take consumed, restored with the undo.
+  final int unmatchedUnits;
+
+  const StockCommandResult({
+    required this.product,
+    required this.commands,
+    this.unmatchedUnits = 0,
+  });
 }
 
 /// What a barcode or catalog lookup found, before anything is saved.

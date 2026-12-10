@@ -1,8 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../constants/material3_config.dart';
 import '../../controllers/batch_expiry_controller.dart';
+import '../../models/product_model.dart';
 import '../../utils/expiry_capture.dart';
+import '../common/adaptive_sheet.dart';
 import 'expiry_date_input.dart';
 
 /// Second step of a batch session: the chosen product, its expiry date and
@@ -33,6 +36,11 @@ class BatchExpiryStep extends StatelessWidget {
               candidate,
               controller.draftBarcode!,
             ),
+          ),
+        if (controller.draftBarcode != null && controller.hasMoreReceiptLines)
+          TextButton(
+            onPressed: () => _pickReceiptLine(context),
+            child: Text('batchExpiry.moreReceiptLines'.tr()),
           ),
         if (controller.creating)
           TextFormField(
@@ -110,5 +118,40 @@ class BatchExpiryStep extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// Opens every still-open receipt line, including those outside the three
+  /// shortcuts.
+  Future<void> _pickReceiptLine(BuildContext context) async {
+    final barcode = controller.draftBarcode;
+    if (barcode == null) return;
+    final picked = await AdaptiveSheet.show<Product>(
+      context,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'batchExpiry.pickReceiptLine'.tr(),
+            style: Theme.of(sheetContext).textTheme.titleLarge,
+          ),
+          const SizedBox(height: Material3Config.spacing8),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final line in controller.openReceiptLines)
+                  ListTile(
+                    title: Text(line.name),
+                    subtitle: Text(controller.receiptChainOf(line) ?? ''),
+                    onTap: () => Navigator.pop(sheetContext, line),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (picked != null) controller.chooseReceiptLine(picked, barcode);
   }
 }

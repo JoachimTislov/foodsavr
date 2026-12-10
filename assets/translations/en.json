@@ -121,6 +121,8 @@
     "increase": "Increase quantity",
     "decrease": "Decrease quantity",
     "save": "Save and add next",
+    "moreReceiptLines": "More receipt lines",
+    "pickReceiptLine": "Match a receipt line",
     "registered": "Registered this session",
     "registeredItem": "{quantity} × until {date}",
     "saveError": "Could not save the expiry date.",
