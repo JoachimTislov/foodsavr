@@ -3,7 +3,6 @@ import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';
 
@@ -43,7 +42,6 @@ void main() {
     final service = ProductService(
       repository,
       ProductModelValidator(),
-      ShelfLifeService(),
       Logger(level: Level.off),
       receiptLines: tracker,
     );

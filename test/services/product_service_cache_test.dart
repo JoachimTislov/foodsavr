@@ -6,13 +6,10 @@ import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:foodsavr/interfaces/i_validator.dart';
 import 'package:foodsavr/validation/validation_result.dart';
-
-class _MockShelfLifeService extends Mock implements ShelfLifeService {}
 
 class _MockIValidatorProduct extends Mock implements IValidator<Product> {}
 
@@ -137,7 +134,6 @@ Product _product(String id) =>
 
 void main() {
   late _MockIValidatorProduct mockProductValidator;
-  late _MockShelfLifeService mockShelfLifeService;
 
   setUpAll(() {
     registerFallbackValue(_FakeProduct());
@@ -145,18 +141,13 @@ void main() {
 
   setUp(() {
     mockProductValidator = _MockIValidatorProduct();
-    mockShelfLifeService = _MockShelfLifeService();
     when(
       () => mockProductValidator.validate(any()),
     ).thenReturn(const ValidationResult([]));
   });
 
-  ProductService makeService(IProductRepository repository) => ProductService(
-    repository,
-    mockProductValidator,
-    mockShelfLifeService,
-    Logger(),
-  );
+  ProductService makeService(IProductRepository repository) =>
+      ProductService(repository, mockProductValidator, Logger());
 
   group('getExpiringSoon', () {
     final products = [

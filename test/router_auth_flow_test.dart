@@ -40,7 +40,6 @@ import 'package:foodsavr/services/collection_service.dart'; // Import Collection
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/sync_status.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/views/landing_page_view.dart';
@@ -60,8 +59,6 @@ import 'support/app_flows.dart';
 class _MockSecureStorage extends Mock implements SecureStorage {}
 
 class _MockRemoteConfig extends Mock implements FirebaseRemoteConfig {}
-
-class _MockShelfLifeService extends Mock implements ShelfLifeService {}
 
 class _MockIValidatorProduct extends Mock implements IValidator<Product> {}
 
@@ -275,7 +272,6 @@ void main() {
         () => ProductService(
           _FakeProductRepository(),
           mockProductValidator,
-          _MockShelfLifeService(),
           Logger(level: Level.off),
         ),
       );

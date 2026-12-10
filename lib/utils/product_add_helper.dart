@@ -4,15 +4,15 @@ import 'package:core/core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:injectable/injectable.dart';
 
-import '../controllers/collection_preferences_controller.dart';
-import '../interfaces/i_auth_service.dart';
-import '../services/camera_capability.dart';
-import '../services/open_food_facts_client.dart';
-import '../services/product_service.dart';
-import '../services/collection_service.dart';
-import '../services/feature_module_registry.dart';
 import '../app/route_intents.dart';
 import '../contracts/contracts.dart';
+import '../controllers/collection_preferences_controller.dart';
+import '../domains/catalogue/api.dart';
+import '../interfaces/i_auth_service.dart';
+import '../models/registration_draft.dart';
+import '../services/camera_capability.dart';
+import '../services/feature_module_registry.dart';
+import '../services/scan_stock_service.dart';
 import '../views/batch_expiry_view.dart';
 import '../views/product_form_view.dart';
 import '../views/receipt_scan_view.dart';
@@ -26,8 +26,7 @@ class ProductAddHelper {
   const ProductAddHelper(
     this._preferences,
     this._authService,
-    this._productService,
-    this._collectionService,
+    this._scans,
     this._camera,
     this._errors,
     this._routes,
@@ -35,8 +34,7 @@ class ProductAddHelper {
 
   final CollectionPreferencesController _preferences;
   final IAuthService _authService;
-  final ProductService _productService;
-  final CollectionService _collectionService;
+  final ScanStockService _scans;
   final CameraCapability _camera;
   final UserErrors _errors;
   final IntentRoutes _routes;
@@ -98,7 +96,8 @@ class ProductAddHelper {
   }) => BatchExpiryView.show(context, collectionId: collectionId);
 
   /// Completes the flow with what the scanner returned: a barcode, a [Gs1Code],
-  /// a chosen [OffProductData] candidate, or a [BarcodeScanAction].
+  /// a chosen [CatalogueEntry] candidate, a [RegistrationDraft], or a
+  /// [BarcodeScanAction].
   ///
   /// A GS1 code is looked up by [Gs1Code.barcode]. [confirmedExpiry], or the
   /// code's [Gs1Code.bestExpiry], is stored as a confirmed date.
@@ -114,10 +113,17 @@ class ProductAddHelper {
     if (result == BarcodeScanAction.expiryFirst) {
       return await startExpiryFirstFlow(context, collectionId: collectionId);
     }
-    if (result is OffProductData) {
+    if (result is CatalogueEntry) {
       return await ProductFormView.show(
         context,
         candidate: result,
+        collectionId: collectionId,
+      );
+    }
+    if (result is RegistrationDraft) {
+      return await ProductFormView.show(
+        context,
+        prefill: result,
         collectionId: collectionId,
       );
     }
@@ -145,8 +151,6 @@ class ProductAddHelper {
     collectionId ??= await _preferences.resolveDefaultInventoryId();
     if (!context.mounted) return false;
 
-    final productService = _productService;
-    final collectionService = _collectionService;
     final userId = _authService.getUserId();
     if (userId == null) return false;
 
@@ -161,11 +165,11 @@ class ProductAddHelper {
       );
       loadingOpen = true;
 
-      final addResult = await productService.addOrIncrementByBarcode(
-        userId: userId,
+      final addResult = await _scans.addByBarcode(
+        ownerId: OwnerId(userId),
         barcode: result,
-        languageCode: context.locale.languageCode,
         confirmedExpiry: confirmedExpiry,
+        locationId: collectionId,
       );
 
       if (!context.mounted) return false;
@@ -175,67 +179,64 @@ class ProductAddHelper {
       ).pop(); // Dismiss loading indicator
       loadingOpen = false;
 
-      if (addResult.notFound) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('product.barcodeNotFound'.tr())),
-        );
-        return await ProductFormView.show(
-          context,
-          prefill: addResult.product,
-          collectionId: collectionId,
-        );
-      } else {
-        if (collectionId != null) {
-          // The scan already saved the product; a failed assignment is
-          // reported without failing (and so repeating) the scan.
-          try {
-            await collectionService.addProductToCollection(
-              collectionId,
-              addResult.product.id,
-            );
-          } catch (e) {
-            messenger.showSnackBar(
-              SnackBar(
-                content: Text(
-                  'product.addToInventoryError'.tr(namedArgs: {'error': '$e'}),
-                ),
-              ),
-            );
-          }
-        }
-
-        if (!context.mounted) return false;
-
-        final expiryDays = addResult.estimatedExpiryDays;
-        final expiryMsg = 'product.barcodeAssumedExpiry'.trWith(
-          namedArgs: {'days': '$expiryDays'},
-          when: expiryDays != null,
-        );
-
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              addResult.offline
-                  ? 'product.barcodeOffline'.tr()
-                  : (addResult.matchedExisting
-                            ? 'product.barcodeMatched'.tr(
-                                namedArgs: {'name': addResult.product.name},
-                              )
-                            : 'product.barcodeCreated'.tr(
-                                namedArgs: {'name': addResult.product.name},
-                              )) +
-                        expiryMsg,
+      switch (addResult) {
+        case final ScanStockUnknown unknown:
+          messenger.showSnackBar(
+            SnackBar(content: Text('product.barcodeNotFound'.tr())),
+          );
+          return await ProductFormView.show(
+            context,
+            prefill: RegistrationDraft(
+              barcode: unknown.barcode,
+              source: IngestionSource.barcode,
+              undatedQuantity: unknown.confirmedExpiry == null ? 1 : 0,
+              batches: [
+                if (unknown.confirmedExpiry case final date?)
+                  DraftBatch(
+                    quantity: 1,
+                    expiryDate: date,
+                    registeredAt: DateTime.now(),
+                  ),
+              ],
             ),
-          ),
-        );
+            collectionId: collectionId,
+          );
+        case final ScanStockQueuedOffline offline:
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                '${'product.barcodeOffline'.tr()} ${'product.barcodeCreated'.tr(namedArgs: {'name': offline.placeholder.name})}',
+              ),
+            ),
+          );
+          return true;
+        case final ScanStockAdded added:
+          final expiryDays = added.estimatedDays;
+          final expiryMsg = 'product.barcodeAssumedExpiry'.trWith(
+            namedArgs: {'days': '$expiryDays'},
+            when: expiryDays != null,
+          );
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                (added.matchedExisting
+                        ? 'product.barcodeMatched'.tr(
+                            namedArgs: {'name': added.entry.name},
+                          )
+                        : 'product.barcodeCreated'.tr(
+                            namedArgs: {'name': added.entry.name},
+                          )) +
+                    expiryMsg,
+              ),
+            ),
+          );
 
-        // Show the product after adding it
-        await _routes.open<void>(
-          context,
-          ProductIntent(addResult.product.snapshot),
-        );
-
-        return true;
+          if (!context.mounted) return false;
+          await _routes.open<void>(
+            context,
+            InventoryEntryIntent(added.entryId),
+          );
+          return true;
       }
     } catch (e, stack) {
       if (!context.mounted) return false;

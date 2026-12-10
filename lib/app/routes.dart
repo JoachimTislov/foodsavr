@@ -5,7 +5,6 @@ import 'package:foodsavr/controllers/list_query.dart';
 import 'package:foodsavr/features/third_party_integration/widgets/web_view.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/injection.dart';
-import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
@@ -38,6 +37,7 @@ import 'package:foodsavr/widgets/common/url_modal_dialog.dart';
 import 'package:foodsavr/widgets/settings/settings_section_id.dart';
 import 'package:foodsavr/widgets/settings/settings_task_bar.dart';
 import 'package:go_router/go_router.dart';
+import 'package:foodsavr/constants/stock_status.dart';
 
 // The app's route groups, composed into one plain dynamic GoRouter by
 // router.dart (ADR 0013, A2). Every URL path is the one the typed routes

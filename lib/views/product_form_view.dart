@@ -1,23 +1,26 @@
+import 'package:clock/clock.dart';
+import 'package:core/core.dart' show IngestionSource, ShelfLifeInferer;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:core/core.dart' show IngestionSource, ShelfLifeInferer;
 
+import '../constants/product_categories.dart';
 import '../controllers/collection_preferences_controller.dart';
 import '../contracts/ids.dart';
+import '../contracts/stock_command.dart';
+import '../contracts/stock_line.dart';
 import '../domains/catalogue/api.dart';
-import '../models/product_model.dart';
+import '../domains/inventory/api.dart';
+import '../models/registration_draft.dart';
 import '../service_locator.dart';
-import '../services/feature_module_registry.dart';
-import '../services/product_service.dart';
-import '../services/collection_service.dart';
-import '../services/open_food_facts_client.dart';
 import '../interfaces/i_auth_service.dart';
+import '../services/collection_service.dart';
+import '../services/scan_stock_service.dart';
+import '../services/feature_module_registry.dart';
 import '../widgets/product/quantity_section.dart';
 import '../views/expiry_scan_view.dart';
 import '../widgets/product/expiries_section.dart';
 import '../widgets/product/global_essentials_picker.dart';
 import '../widgets/product/product_lookup_panel.dart';
-import '../constants/product_categories.dart';
 import '../widgets/common/adaptive_sheet.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../utils/expiry_date_picker.dart';
@@ -26,15 +29,17 @@ import '../utils/open_external_url.dart';
 import '../utils/user_error.dart';
 
 class ProductFormView extends StatelessWidget {
-  /// The existing product being edited. Mutually exclusive with [prefill].
-  final Product? product;
+  /// The existing registration being edited. Mutually exclusive with
+  /// [prefill] and [candidate].
+  final CatalogueEntry? product;
 
-  /// An unsaved product (for example from a barcode scan) that prefills the
-  /// form; saving it creates a new product.
-  final Product? prefill;
+  /// An unsaved registration (for example from a barcode scan) that
+  /// prefills the form; saving it creates a new registration with its
+  /// stock.
+  final RegistrationDraft? prefill;
 
-  /// An Open Food Facts product that prefills a new product.
-  final OffProductData? candidate;
+  /// A catalogue match that prefills a new registration.
+  final CatalogueEntry? candidate;
   final String? initialCollectionId;
 
   const ProductFormView({
@@ -43,23 +48,27 @@ class ProductFormView extends StatelessWidget {
     this.prefill,
     this.candidate,
     this.initialCollectionId,
-  }) : assert(product == null || prefill == null);
+  }) : assert(
+         product == null || (prefill == null && candidate == null),
+         'Editing a registration starts from it alone.',
+       );
 
   /// Shows the product form as a bottom sheet on Compact windows and a dialog
   /// on wider ones.
-  /// Pass [product] to edit an existing product, or [prefill] to create a new
-  /// one from partial data, or [candidate] to create one from a catalog match.
-  /// Returns `true` if a product was saved.
+  ///
+  /// Pass [product] to edit an existing registration, or [prefill] to create
+  /// a new one from partial data, or [candidate] to create one from a
+  /// catalog match. Returns `true` when a registration was saved.
   static Future<bool?> show(
     BuildContext context, {
-    Product? product,
-    Product? prefill,
-    OffProductData? candidate,
+    CatalogueEntry? product,
+    RegistrationDraft? prefill,
+    CatalogueEntry? candidate,
     String? collectionId,
     Future<bool> Function(Uri uri)? openUrl,
   }) async {
     assert(product == null || (prefill == null && candidate == null));
-    // A new product without a target goes to the default inventory.
+    // New stock without a target goes to the default inventory.
     if (product == null && collectionId == null) {
       collectionId = await getIt<CollectionPreferencesController>()
           .resolveDefaultInventoryId();
@@ -91,9 +100,9 @@ class ProductFormView extends StatelessWidget {
 }
 
 class _ProductFormContent extends StatefulWidget {
-  final Product? product;
-  final Product? prefill;
-  final OffProductData? candidate;
+  final CatalogueEntry? product;
+  final RegistrationDraft? prefill;
+  final CatalogueEntry? candidate;
   final String? initialCollectionId;
   final Future<bool> Function(Uri uri)? openUrl;
 
@@ -111,17 +120,12 @@ class _ProductFormContent extends StatefulWidget {
 
 class _ProductFormContentState extends State<_ProductFormContent> {
   final _formKey = GlobalKey<FormState>();
-  late final ProductService _productService;
-  late final CollectionService _collectionService;
-  late final IAuthService _authService;
-  late final String? _userId;
-
-  /// The catalogue domain's registries during the cutover (#712 AC 5-6):
-  /// resolved only while its plugin is registered, so the form keeps
-  /// working — and its tests keep passing — without it.
-  late final CatalogueApi? _catalogue = getIt.isRegistered<CatalogueApi>()
-      ? getIt<CatalogueApi>()
-      : null;
+  late final CatalogueApi _catalogue = getIt<CatalogueApi>();
+  late final InventoryApi _inventory = getIt<InventoryApi>();
+  InventoryEntryApi get _entries => _inventory as InventoryEntryApi;
+  late final CollectionService _collectionService = getIt<CollectionService>();
+  late final IAuthService _authService = getIt<IAuthService>();
+  late final String? _userId = _authService.getUserId();
 
   late TextEditingController _nameController;
   late TextEditingController _descriptionController;
@@ -134,14 +138,14 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         when !ProductCategory.allKeys.contains(custom))
       custom,
   ];
-  int _nonExpiringQuantity = 0;
-  List<ExpiryEntry> _expiries = [];
+  int _undatedQuantity = 0;
+  List<DraftBatch> _batches = [];
 
   bool _isSaving = false;
   final _saveGuard = InFlightGuard();
   final _suggestGuard = InFlightGuard();
   bool _browsingEssentials = false;
-  Product? _selectedEssential;
+  CatalogueEntry? _selectedEssential;
   String? _barcode;
   String? _imageUrl;
   List<String> _tags = const [];
@@ -149,39 +153,52 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   final _shelfLife = ShelfLifeInferer();
 
   /// Expiry pre-filled from the category; replaced while the user has not
-  /// touched the expiry list.
-  ExpiryEntry? _suggested;
+  /// touched the batch list.
+  DraftBatch? _suggested;
 
-  /// Set once the user removes an expiry; later category changes must not
+  /// Set once the user removes a batch; later category changes must not
   /// re-add a suggestion the user deleted.
-  bool _expiriesEdited = false;
+  bool _batchesEdited = false;
 
-  /// Product created by an earlier attempt whose collection assignment
-  /// failed; a retry only repeats the assignment.
-  Product? _created;
+  /// The registration an earlier attempt saved; a retry only repeats its
+  /// stock writes, which the inventory ledger makes idempotent.
+  CatalogueEntry? _created;
 
   bool get _isEditing => widget.product != null;
+
+  /// The barcode a later scan looks up: padded to 13 digits, like a scan.
+  String? _storedBarcode(String? barcode) =>
+      barcode == null || barcode.isEmpty ? barcode : normalizeBarcode(barcode);
 
   @override
   void initState() {
     super.initState();
-    _productService = getIt<ProductService>();
-    _collectionService = getIt<CollectionService>();
-    _authService = getIt<IAuthService>();
-    _userId = _authService.getUserId();
-
-    final source = widget.product ?? widget.prefill;
-    _nameController = TextEditingController(text: source?.name ?? '');
-    _descriptionController = TextEditingController(
-      text: source?.description ?? '',
+    final source = widget.product;
+    final prefill = widget.prefill;
+    final candidate = widget.candidate;
+    _nameController = TextEditingController(
+      text: source?.name ?? prefill?.name ?? '',
     );
-    _selectedCategory = ProductCategory.normalize(source?.category);
-    _nonExpiringQuantity = source?.nonExpiringQuantity ?? 0;
-    _expiries = List.from(source?.expiries ?? []);
-    _barcode = source?.barcode;
-    _imageUrl = source?.imageUrl;
-    _tags = source?.tags ?? const [];
-    if (widget.candidate case final candidate?) _fillFrom(candidate);
+    _descriptionController = TextEditingController(text: source?.notes ?? '');
+    _selectedCategory = ProductCategory.normalize(
+      source?.category ?? prefill?.category,
+    );
+    _undatedQuantity = prefill?.undatedQuantity ?? 0;
+    _batches = [
+      for (final batch in prefill?.batches ?? const <DraftBatch>[])
+        DraftBatch(
+          quantity: batch.quantity,
+          expiryDate: batch.expiryDate,
+          estimated: batch.estimated,
+          estimatedFromHistory: batch.estimatedFromHistory,
+          registeredAt: batch.registeredAt,
+        ),
+    ];
+    _barcode = _storedBarcode(source?.barcode ?? prefill?.barcode);
+    _imageUrl = source?.imageUrl ?? prefill?.imageUrl;
+    _tags = source?.tags ?? prefill?.tags ?? const [];
+    if (candidate case final match?) _fillFrom(match);
+    if (!_isEditing) _ensureStock();
   }
 
   @override
@@ -193,52 +210,55 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     super.dispose();
   }
 
-  void _applyEssential(Product essential) {
-    final normalizedCategory = ProductCategory.normalize(essential.category);
+  void _applyEssential(CatalogueEntry essential) {
     setState(() {
       _selectedEssential = essential;
       _nameController.text = essential.name;
-      _descriptionController.text = essential.description;
-      _selectedCategory = normalizedCategory;
-      final source = widget.prefill;
-      _barcode = source?.barcode ?? essential.barcode;
-      _imageUrl = essential.imageUrl ?? source?.imageUrl;
+      _descriptionController.text = essential.notes ?? '';
+      _selectedCategory = ProductCategory.normalize(essential.category);
+      final prefill = widget.prefill;
+      _barcode = _storedBarcode(prefill?.barcode ?? essential.barcode);
+      _imageUrl = essential.imageUrl ?? prefill?.imageUrl;
       _tags = essential.tags.isNotEmpty
           ? essential.tags
-          : source?.tags ?? const [];
+          : prefill?.tags ?? const [];
       _browsingEssentials = false;
-      _ensureStock();
+      _refreshSuggestedExpiry();
+      if (_batches.isNotEmpty && (prefill?.undatedQuantity ?? 0) == 0) {
+        _undatedQuantity = 0;
+      }
     });
   }
 
-  /// Prefills the form with a catalog match, replacing an earlier choice.
-  void _fillFrom(OffProductData candidate) {
+  /// Prefills the form with a catalogue match, replacing an earlier choice.
+  void _fillFrom(CatalogueEntry candidate) {
     _selectedEssential = null;
-    if (candidate.name case final name? when name.trim().isNotEmpty) {
-      _nameController.text = name;
+    if (candidate.name.trim().isNotEmpty) {
+      _nameController.text = candidate.name;
     }
-    final barcode = candidate.barcode;
-    _barcode =
-        widget.prefill?.barcode ??
-        (barcode == null ? null : ProductService.normalizeBarcode(barcode));
-    _imageUrl = candidate.imageUrl;
+    final prefill = widget.prefill;
+    _barcode = _storedBarcode(prefill?.barcode ?? candidate.barcode);
+    _imageUrl = candidate.imageUrl ?? prefill?.imageUrl;
     _tags = candidate.tags;
     _selectedCategory =
-        ProductService.categoryForTags(candidate.tags) ?? _selectedCategory;
-    _ensureStock();
+        candidate.category ??
+        ProductCategory.forOffTags(candidate.tags) ??
+        _selectedCategory;
+    _refreshSuggestedExpiry();
+    if (_batches.isNotEmpty && (prefill?.undatedQuantity ?? 0) == 0) {
+      _undatedQuantity = 0;
+    }
   }
 
   /// Suggests an expiry for the new choice and keeps at least one unit.
   void _ensureStock() {
-    if (widget.prefill == null || _nonExpiringQuantity == 0) {
-      _refreshSuggestedExpiry();
-    }
-    if (_expiries.isEmpty && _nonExpiringQuantity == 0) {
-      _nonExpiringQuantity = 1;
+    _refreshSuggestedExpiry();
+    if (_batches.isEmpty && _undatedQuantity == 0) {
+      _undatedQuantity = 1;
     }
   }
 
-  Future<void> _quickAddEssential(Product essential) async {
+  Future<void> _quickAddEssential(CatalogueEntry essential) async {
     final userId = _userId;
     if (userId == null || _isSaving) return;
 
@@ -251,54 +271,37 @@ class _ProductFormContentState extends State<_ProductFormContent> {
       );
       final suggestedDate = estimate == null
           ? null
-          : DateUtils.dateOnly(
-              DateTime.now().add(Duration(days: estimate.days)),
-            );
+          : DateUtils.dateOnly(clock.now().add(Duration(days: estimate.days)));
       // Dates the user already captured win over the category suggestion.
       final captured = [
-        for (final entry in _expiries)
-          if (!identical(entry, _suggested)) entry,
+        for (final batch in _batches)
+          if (!identical(batch, _suggested)) batch,
       ];
-      final hasStock = captured.isNotEmpty || _nonExpiringQuantity > 0;
-      final product = Product(
-        id: '',
+      final hasStock = captured.isNotEmpty || _undatedQuantity > 0;
+      await _registerAndPlace(
         name: essential.name,
-        description: essential.description,
-        userId: userId,
+        notes: essential.notes,
         category: normalizedCategory,
-        barcode: widget.prefill?.barcode ?? essential.barcode,
+        barcode: _storedBarcode(widget.prefill?.barcode ?? essential.barcode),
         imageUrl: essential.imageUrl,
         tags: essential.tags,
-        mappedFromProductId: essential.id,
-        expiries: hasStock
+        source: IngestionSource.freeText,
+        globalProductId: essential.id,
+        undatedQuantity: hasStock
+            ? _undatedQuantity
+            : (suggestedDate == null ? 1 : 0),
+        batches: hasStock
             ? captured
             : [
                 if (suggestedDate != null)
-                  ExpiryEntry(
+                  DraftBatch(
                     quantity: 1,
-                    expirationDate: suggestedDate,
+                    expiryDate: suggestedDate,
                     estimated: true,
-                    registeredAt: DateTime.now(),
+                    registeredAt: clock.now(),
                   ),
               ],
-        nonExpiringQuantity: hasStock
-            ? _nonExpiringQuantity
-            : (suggestedDate == null ? 1 : 0),
       );
-      final collectionId = widget.initialCollectionId;
-      final created = await _productService.createProduct(
-        product,
-        withPersonalTemplate: collectionId != null,
-      );
-      if (collectionId != null) {
-        final collection = await _collectionService.getCollection(collectionId);
-        if (collection != null && collection.userId == userId) {
-          await _collectionService.addProductToCollection(
-            collectionId,
-            created.id,
-          );
-        }
-      }
       if (mounted) {
         Navigator.of(context).pop(true);
       }
@@ -326,52 +329,39 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     setState(() => _isSaving = true);
 
     try {
-      // Start from the source product so fields the form does not show
-      // (barcode, image, tags, registry mapping) survive the save.
-      final base =
-          widget.product ??
-          widget.prefill ??
-          Product(id: '', name: '', description: '', userId: userId);
       final essential = _selectedEssential;
-      final product = base.copyWith(
-        name: _nameController.text,
-        description: _descriptionController.text,
-        userId: _isEditing ? base.userId : userId,
-        expiries: _expiries,
-        nonExpiringQuantity: _nonExpiringQuantity,
-        category: _selectedCategory,
-        barcode: _barcode,
-        imageUrl: _imageUrl,
-        tags: _tags,
-        mappedFromProductId: essential?.id ?? base.mappedFromProductId,
-        // A new product typed in here is a manual entry; a prefill (for
-        // example a barcode draft) keeps the source it came with.
-        source: _isEditing
-            ? base.source
-            : base.source ?? IngestionSource.freeText,
-      );
-
-      if (_isEditing) {
-        await _productService.updateProduct(product);
-        await _mirrorToCatalogue(product);
-      } else {
-        final collectionId = widget.initialCollectionId;
-        final created = _created ??= await _productService.createProduct(
-          product,
-          withPersonalTemplate: collectionId != null,
+      final edited = widget.product;
+      if (edited != null) {
+        await _catalogue.savePersonal(
+          CatalogueEntry(
+            id: edited.id,
+            ownerId: edited.ownerId,
+            name: _nameController.text,
+            barcode: _barcode,
+            category: _selectedCategory,
+            unit: edited.unit,
+            imageUrl: _imageUrl,
+            source: edited.source,
+            notes: _descriptionController.text,
+            tags: _tags,
+            globalProductId: essential?.id ?? edited.globalProductId,
+            createdAt: edited.createdAt,
+          ),
         );
-        if (collectionId != null) {
-          final collection = await _collectionService.getCollection(
-            collectionId,
-          );
-          if (collection != null && collection.userId == userId) {
-            await _collectionService.addProductToCollection(
-              collectionId,
-              created.id,
-            );
-          }
-        }
-        await _mirrorToCatalogue(created);
+      } else {
+        final prefill = widget.prefill;
+        await _registerAndPlace(
+          name: _nameController.text,
+          notes: _descriptionController.text,
+          category: _selectedCategory,
+          barcode: _barcode,
+          imageUrl: _imageUrl,
+          tags: _tags,
+          source: prefill?.source ?? IngestionSource.freeText,
+          globalProductId: essential?.id ?? prefill?.globalProductId,
+          undatedQuantity: _undatedQuantity,
+          batches: _batches,
+        );
       }
 
       if (mounted) {
@@ -394,41 +384,90 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     }
   });
 
-  /// Mirrors the saved product into the owner's personal catalogue registry
-  /// when the catalogue domain is registered (#712 AC 5): the private
-  /// registration survives independent entry actions, and later edits
-  /// refresh it. Best effort — the product already saved, so a catalogue
-  /// hiccup never fails the save; the next save mirrors it again.
-  Future<void> _mirrorToCatalogue(Product product) async {
-    final catalogue = _catalogue;
-    final userId = _userId;
-    if (catalogue == null || userId == null) return;
-    try {
-      await catalogue.savePersonal(
-        CatalogueEntry(
-          id: product.id,
+  /// Registers the draft as one personal catalogue entry and places its
+  /// stock: the undated units in the product's pool, one independent entry
+  /// per dated batch, both in the target collection when there is one.
+  ///
+  /// Every write keys an operation id off the registration, so a retry after
+  /// a partial failure applies nothing twice.
+  Future<void> _registerAndPlace({
+    required String name,
+    required String? notes,
+    required String? category,
+    required String? barcode,
+    required String? imageUrl,
+    required List<String> tags,
+    required IngestionSource source,
+    required String? globalProductId,
+    required int undatedQuantity,
+    required List<DraftBatch> batches,
+  }) async {
+    final userId = _userId!;
+    final collectionId = widget.initialCollectionId;
+    var locationId = collectionId;
+    if (collectionId != null) {
+      final collection = await _collectionService.getCollection(collectionId);
+      // Another owner's collection never receives the stock; it lands
+      // unassigned instead, and the caller's reload shows where.
+      if (collection == null || collection.userId != userId) {
+        locationId = null;
+      }
+    }
+
+    final created = _created ??= await _catalogue.savePersonal(
+      CatalogueEntry(
+        id: '',
+        ownerId: OwnerId(userId),
+        name: name,
+        barcode: barcode,
+        category: category,
+        imageUrl: imageUrl,
+        source: source.name,
+        notes: notes,
+        tags: tags,
+        globalProductId: globalProductId,
+      ),
+    );
+    final snapshot = created.toSnapshot();
+    final registeredAt = clock.now();
+
+    if (undatedQuantity > 0) {
+      await _inventory.applyStock(
+        AddStockCommand(
+          operationId: OperationId('form-${created.id}-undated'),
           ownerId: OwnerId(userId),
-          name: product.name,
-          barcode: product.barcode,
-          category: product.category,
-          imageUrl: product.imageUrl,
-          source: product.source?.name,
-          notes: product.description,
-          tags: product.tags,
+          lines: [
+            StockLine(product: snapshot, quantity: undatedQuantity.toDouble()),
+          ],
+          occurredAt: registeredAt,
         ),
       );
-    } on Object catch (error) {
-      debugPrint('Personal catalogue save failed: ${error.runtimeType}');
+      final pool = InventoryEntryId('p_${created.id}');
+      if (locationId != null) {
+        await _entries.moveEntry(OwnerId(userId), pool, locationId: locationId);
+      }
+    }
+    for (final (index, batch) in batches.indexed) {
+      await _entries.addEntry(
+        OwnerId(userId),
+        product: snapshot,
+        quantity: batch.quantity,
+        operationId: OperationId('form-${created.id}-batch-$index'),
+        expiryDate: batch.expiryDate,
+        estimated: batch.estimated,
+        estimatedFromHistory: batch.estimatedFromHistory ? true : null,
+        registeredAt: batch.registeredAt ?? registeredAt,
+        locationId: locationId,
+      );
     }
   }
 
   /// Proposes the form's current draft for the FoodSavr global registry
   /// (#712 AC 6) and reports the quality gate's verdict locally.
   Future<void> _suggestGlobal() => _suggestGuard.run(() async {
-    final catalogue = _catalogue;
     final userId = _userId;
-    if (catalogue == null || userId == null) return;
-    final outcome = await catalogue.submitGlobalCandidate(
+    if (userId == null) return;
+    final outcome = await _catalogue.submitGlobalCandidate(
       CatalogueEntry(
         id: '',
         ownerId: OwnerId(userId),
@@ -511,7 +550,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
           SizedBox(
             height: 400,
             child: GlobalEssentialsPicker(
-              productService: _productService,
+              catalogue: _catalogue,
               onSelect: _applyEssential,
               onQuickAdd: _isSaving ? null : _quickAddEssential,
             ),
@@ -563,15 +602,13 @@ class _ProductFormContentState extends State<_ProductFormContent> {
               children: [
                 if (!_isEditing) ...[
                   ProductLookupPanel(
-                    productService: _productService,
-                    authService: getIt<IAuthService>(),
                     catalogue: _catalogue,
+                    authService: _authService,
                     keepBarcodeLabel: 'product.lookup.keepBarcode'.tr(),
                     onCandidate: (candidate) =>
                         setState(() => _fillFrom(candidate)),
-                    onKeepBarcode: (barcode) => setState(
-                      () => _barcode = ProductService.normalizeBarcode(barcode),
-                    ),
+                    onKeepBarcode: (barcode) =>
+                        setState(() => _barcode = _storedBarcode(barcode)),
                   ),
                   const SizedBox(height: 16),
                   if (_barcode case final barcode?) ...[
@@ -630,38 +667,39 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                   }).toList(),
                   onChanged: _onCategoryChanged,
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  'product.inventory'.tr(),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                if (!_isEditing) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    'product.inventory'.tr(),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                QuantitySection(
-                  quantity: _nonExpiringQuantity,
-                  onChanged: (val) =>
-                      setState(() => _nonExpiringQuantity = val),
-                ),
-                const SizedBox(height: 24),
-                ExpiriesSection(
-                  expiries: _expiries,
-                  onAdd: _addExpiry,
-                  onScan:
-                      FeatureModuleScope.isEnabled(
-                        context,
-                        FeatureModuleIds.expiryTracking,
-                      )
-                      ? _scanExpiry
-                      : null,
-                  onRemove: (idx) => setState(() {
-                    _expiriesEdited = true;
-                    if (identical(_expiries[idx], _suggested)) {
-                      _suggested = null;
-                    }
-                    _expiries.removeAt(idx);
-                  }),
-                ),
+                  const SizedBox(height: 8),
+                  QuantitySection(
+                    quantity: _undatedQuantity,
+                    onChanged: (val) => setState(() => _undatedQuantity = val),
+                  ),
+                  const SizedBox(height: 24),
+                  ExpiriesSection(
+                    batches: _batches,
+                    onAdd: _addExpiry,
+                    onScan:
+                        FeatureModuleScope.isEnabled(
+                          context,
+                          FeatureModuleIds.expiryTracking,
+                        )
+                        ? _scanExpiry
+                        : null,
+                    onRemove: (idx) => setState(() {
+                      _batchesEdited = true;
+                      if (identical(_batches[idx], _suggested)) {
+                        _suggested = null;
+                      }
+                      _batches.removeAt(idx);
+                    }),
+                  ),
+                ],
               ],
             ),
           ),
@@ -672,24 +710,23 @@ class _ProductFormContentState extends State<_ProductFormContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_catalogue != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: _suggestGuard.busy,
-                    builder: (context, suggesting, _) => OutlinedButton.icon(
-                      onPressed: suggesting ? null : _suggestGlobal,
-                      icon: suggesting
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.public),
-                      label: Text('product.suggestGlobal.action'.tr()),
-                    ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _suggestGuard.busy,
+                  builder: (context, suggesting, _) => OutlinedButton.icon(
+                    onPressed: suggesting ? null : _suggestGlobal,
+                    icon: suggesting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.public),
+                    label: Text('product.suggestGlobal.action'.tr()),
                   ),
                 ),
+              ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: OutlinedButton.icon(
@@ -734,9 +771,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
       normalizedName: _nameController.text.trim().toLowerCase(),
     );
     if (estimate == null) return null;
-    return DateUtils.dateOnly(
-      DateTime.now().add(Duration(days: estimate.days)),
-    );
+    return DateUtils.dateOnly(clock.now().add(Duration(days: estimate.days)));
   }
 
   /// Pre-fills the first expiry from the chosen category on a new product;
@@ -749,22 +784,22 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   }
 
   void _refreshSuggestedExpiry() {
-    if (_isEditing || _expiriesEdited) return;
+    if (_isEditing || _batchesEdited) return;
     final untouched =
-        _expiries.isEmpty ||
-        (_expiries.length == 1 && identical(_expiries.first, _suggested));
+        _batches.isEmpty ||
+        (_batches.length == 1 && identical(_batches.first, _suggested));
     if (!untouched) return;
-    _expiries.clear();
+    _batches = [];
     _suggested = null;
     final date = _estimatedExpiry();
     if (date == null) return;
-    _suggested = ExpiryEntry(
+    _suggested = DraftBatch(
       quantity: 1,
-      expirationDate: date,
+      expiryDate: date,
       estimated: true,
-      registeredAt: DateTime.now(),
+      registeredAt: clock.now(),
     );
-    _expiries.add(_suggested!);
+    _batches = [..._batches, _suggested!];
   }
 
   Future<void> _scanExpiry() async {
@@ -790,18 +825,20 @@ class _ProductFormContentState extends State<_ProductFormContent> {
       final suggested = _suggested;
       final index = suggested == null
           ? -1
-          : _expiries.indexWhere((entry) => identical(entry, suggested));
+          : _batches.indexWhere((batch) => identical(batch, suggested));
       _suggested = null;
       if (index < 0) {
-        _expiries.add(ExpiryEntry(quantity: 1, expirationDate: date));
+        _batches = [..._batches, DraftBatch(quantity: 1, expiryDate: date)];
         return;
       }
-      _expiriesEdited = true;
-      _expiries[index] = _expiries[index].copyWith(
-        expirationDate: date,
-        estimated: false,
-        estimatedFromHistory: null,
-      );
+      _batchesEdited = true;
+      _batches = [
+        for (final (i, batch) in _batches.indexed)
+          if (i == index)
+            batch.copyWith(expiryDate: date, estimated: false)
+          else
+            batch,
+      ];
     });
   }
 }

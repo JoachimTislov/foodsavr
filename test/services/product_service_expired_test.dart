@@ -3,11 +3,8 @@ import 'package:foodsavr/interfaces/i_product_repository.dart';
 import 'package:foodsavr/interfaces/i_validator.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
-
-class _MockShelfLifeService extends Mock implements ShelfLifeService {}
 
 class _MockIValidatorProduct extends Mock implements IValidator<Product> {}
 
@@ -43,7 +40,6 @@ void main() {
   ProductService makeService(List<Product> products) => ProductService(
     _FixedProductRepository(products),
     _MockIValidatorProduct(),
-    _MockShelfLifeService(),
     Logger(level: Level.off),
   );
 

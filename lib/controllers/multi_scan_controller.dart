@@ -1,12 +1,16 @@
-import 'package:flutter/foundation.dart';
-import 'package:core/core.dart' show ObservedShelfLife;
+import 'dart:math' as math;
 
-import '../models/product_model.dart';
+import 'package:core/core.dart' show IngestionSource, ObservedShelfLife;
+import 'package:flutter/foundation.dart';
+
+import '../contracts/ids.dart';
+import '../contracts/stock_command.dart';
+import '../contracts/stock_line.dart';
+import '../domains/catalogue/api.dart';
+import '../domains/inventory/api.dart';
+import '../models/registration_draft.dart';
 import '../services/barcode_scanner_service.dart';
-import '../services/collection_service.dart';
-import '../services/ingestion_pipeline.dart';
-import '../services/open_food_facts_client.dart';
-import '../services/product_service.dart';
+import '../services/scan_stock_service.dart';
 
 class ScannedBatch {
   ScannedBatch(this.barcode, this.scannedAt, this.date);
@@ -20,31 +24,35 @@ class ScannedBatch {
   String? imageUrl;
   List<String> tags = const [];
   bool saved = false;
+
+  /// The registration the barcode resolved to, when one did.
+  CatalogueEntry? resolved;
 }
 
 /// Holds the camera session in memory until Done. Successful writes are kept
-/// on retry if a later product or the collection update fails.
+/// on retry if a later batch or the form fails.
 ///
-/// Every scanned barcode runs through [BarcodeScannerService.ingestBarcode]
-/// (the shared ingestion pipeline): it is normalized, matched against the
-/// user's product and Open Food Facts, and given an inferred shelf life. Only
-/// an accepted match is named and saved at Done without the form; a pending
-/// or rejected one is reviewed in the product form.
+/// Every scanned barcode resolves against the owner's registries and the
+/// registered lookup providers: a resolved batch is named, estimated from
+/// the owner's confirmed shelf life, and saved at Done without the form; an
+/// unresolved one is registered manually through the product form (#797).
 class MultiScanController extends ChangeNotifier {
   MultiScanController(
-    this.products,
-    this.collections,
+    this._catalogue,
+    this._inventory,
+    this._scans,
     this.userId,
     this.scanner,
   );
-  final ProductService products;
-  final CollectionService collections;
+
+  final CatalogueApi _catalogue;
+  final InventoryApi _inventory;
+  final ScanStockService _scans;
   final String userId;
   final BarcodeScannerService scanner;
   final batches = <ScannedBatch>[];
   (String barcode, DateTime? printed)? _visibleCode;
   final _pending = <Future<void>>{};
-  final _savedIds = <String>{};
   bool saving = false;
   bool _closed = false;
 
@@ -58,7 +66,7 @@ class MultiScanController extends ChangeNotifier {
     DateTime? printed,
   }) async {
     if (saving) return;
-    barcode = ProductService.normalizeBarcode(barcode);
+    barcode = normalizeBarcode(barcode);
     final code = (barcode, printed);
     if (_visibleCode == code) return;
     _visibleCode = code;
@@ -80,7 +88,7 @@ class MultiScanController extends ChangeNotifier {
     final batch = ScannedBatch(barcode, at ?? DateTime.now(), printed);
     batches.add(batch);
     notifyListeners();
-    final task = _lookup(batch, language);
+    final task = _resolve(batch);
     _pending.add(task);
     try {
       await task;
@@ -89,43 +97,38 @@ class MultiScanController extends ChangeNotifier {
     }
   }
 
-  Future<void> _lookup(ScannedBatch batch, String language) async {
+  OwnerId get _owner => OwnerId(userId);
+
+  Future<void> _resolve(ScannedBatch batch) async {
     try {
-      final owned = await products.findOwnedByBarcode(userId, batch.barcode);
-      OffProductData? found;
-      final result = await scanner.ingestBarcode(
+      final outcome = await _catalogue.lookupBarcode(
         batch.barcode,
-        userId: userId,
-        now: batch.scannedAt,
-        catalog: owned == null
-            ? const []
-            : IngestionPipeline.catalogFromProducts([owned]),
-        tags: owned?.tags ?? const [],
-        category: owned?.category,
-        lookupByBarcode: (barcode) async {
-          final lookup = await products.lookupByBarcode(
-            userId: userId,
-            barcode: barcode,
-            languageCode: language,
-          );
-          return found = lookup.exact ? lookup.candidates.first : null;
-        },
+        ownerId: _owner,
       );
-      final evaluated = result.evaluated;
-      if (evaluated.isAccepted) {
-        batch.name = owned?.name ?? found?.name;
-        batch.imageUrl = found?.imageUrl;
-        batch.tags = found?.tags ?? const [];
-      }
-      if (batch.date == null && batch.name != null) {
-        final observed = owned?.observedShelfLifeDays;
-        batch.fromHistory = observed != null;
-        final days =
-            observed ??
-            evaluated.shelfLifeDays ??
-            ShelfLifeInferer.defaultDays[FoodCategory.other]!;
-        batch.date = ObservedShelfLife.expiryDate(batch.scannedAt, days);
-        batch.estimated = true;
+      if (outcome case CatalogueLookupFound(:final entry)) {
+        batch
+          ..resolved = entry
+          ..name = entry.name
+          ..imageUrl = entry.imageUrl
+          ..tags = entry.tags;
+        if (batch.date == null) {
+          // A resolved scan always carries an estimated date: the owner's
+          // confirmed samples, then the registration's shelf life, then the
+          // tag, category, and name rules, then the typical default.
+          final estimate =
+              await _scans.estimatedExpiryDays(
+                ownerId: _owner,
+                entry: entry,
+                at: batch.scannedAt,
+              ) ??
+              (days: 14, fromHistory: false);
+          batch.fromHistory = estimate.fromHistory;
+          batch.date = ObservedShelfLife.expiryDate(
+            batch.scannedAt,
+            estimate.days,
+          );
+          batch.estimated = true;
+        }
       }
     } catch (_) {
       // The row stays available for manual registration.
@@ -140,9 +143,11 @@ class MultiScanController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Saves the scanned batches as inventory entries and, for a barcode no
+  /// registry knows, hands a [RegistrationDraft] to [editUnknown].
   Future<bool> finish(
     String? collectionId,
-    Future<bool> Function(Product draft) editUnknown,
+    Future<bool> Function(RegistrationDraft draft) editUnknown,
   ) async {
     if (saving || batches.isEmpty) return false;
     saving = true;
@@ -154,70 +159,124 @@ class MultiScanController extends ChangeNotifier {
             .where((b) => b.barcode == barcode && !b.saved)
             .toList();
         if (rows.isEmpty) continue;
-        final owned = await products.findOwnedByBarcode(userId, barcode);
-        var product =
-            owned ??
-            Product(
-              id: '',
-              name: rows.first.name ?? '',
-              description: '',
-              userId: userId,
-              barcode: barcode,
-              imageUrl: rows.first.imageUrl,
-              tags: rows.first.tags,
-            );
-        for (final b in rows) {
-          product = b.date == null
-              ? product.copyWith(
-                  nonExpiringQuantity: product.nonExpiringQuantity + b.quantity,
-                )
-              : product.withExpiry(
-                  b.date!,
-                  quantity: b.quantity,
-                  estimated: b.estimated,
-                  fromHistory: b.fromHistory,
-                  registeredAt: b.scannedAt,
-                );
+        final resolved = rows.first.resolved;
+        if (resolved == null || (rows.first.name ?? '').trim().isEmpty) {
+          final done = await _registerUnknown(rows, collectionId, editUnknown);
+          if (!done) return false;
+          continue;
         }
-        if (product.name.isEmpty) {
-          if (!await editUnknown(product)) {
-            // The form can create the product and still report failure; the
-            // rows must not be applied to it again on retry.
-            final created = await products.findOwnedByBarcode(userId, barcode);
-            if (created != null) {
-              _savedIds.add(created.id);
-              for (final b in rows) {
-                b.saved = true;
-              }
-            }
-            return false;
-          }
-        } else if (owned == null) {
-          _savedIds.add((await products.createProduct(product)).id);
-        } else {
-          await products.updateProduct(product);
-          _savedIds.add(product.id);
-        }
+        await _writeKnown(rows, resolved, collectionId);
         for (final b in rows) {
           b.saved = true;
         }
       }
       return true;
     } finally {
-      try {
-        if (collectionId != null && _savedIds.isNotEmpty) {
-          await collections.addProductsToCollection(
-            collectionId,
-            _savedIds.toList(),
-          );
-          _savedIds.clear();
-        }
-      } finally {
-        saving = false;
-        if (!_closed) notifyListeners();
-      }
+      saving = false;
+      if (!_closed) notifyListeners();
     }
   }
+
+  /// Writes the resolved batches: the undated units go into the product's
+  /// pool, each dated scan becomes its own entry, both placed in
+  /// [collectionId] when there is one.
+  Future<void> _writeKnown(
+    List<ScannedBatch> rows,
+    CatalogueEntry entry,
+    String? collectionId,
+  ) async {
+    final snapshot = entry.toSnapshot();
+    final undated = rows
+        .where((b) => b.date == null)
+        .fold<int>(0, (sum, b) => sum + b.quantity);
+    if (undated > 0) {
+      await _inventory.applyStock(
+        AddStockCommand(
+          operationId: OperationId(_operationId()),
+          ownerId: _owner,
+          lines: [StockLine(product: snapshot, quantity: undated.toDouble())],
+          occurredAt: DateTime.now(),
+        ),
+      );
+      if (collectionId != null) {
+        await (_inventory as InventoryEntryApi).moveEntry(
+          _owner,
+          InventoryEntryId('p_${entry.id}'),
+          locationId: collectionId,
+        );
+      }
+    }
+    for (final batch in rows.where((b) => b.date != null)) {
+      await (_inventory as InventoryEntryApi).addEntry(
+        _owner,
+        product: snapshot,
+        quantity: batch.quantity,
+        operationId: OperationId(_operationId()),
+        expiryDate: batch.date,
+        estimated: batch.estimated,
+        estimatedFromHistory: batch.fromHistory ? true : null,
+        registeredAt: batch.scannedAt,
+        locationId: collectionId,
+      );
+    }
+  }
+
+  /// Hands the unknown barcode's stock to the registration form; true when
+  /// the rows were saved (the form can save and still report failure, so
+  /// the rows are re-checked against the registries afterwards).
+  Future<bool> _registerUnknown(
+    List<ScannedBatch> rows,
+    String? collectionId,
+    Future<bool> Function(RegistrationDraft draft) editUnknown,
+  ) async {
+    final first = rows.first;
+    final draft = RegistrationDraft(
+      barcode: first.barcode,
+      imageUrl: first.imageUrl,
+      tags: first.tags,
+      source: IngestionSource.barcode,
+      undatedQuantity: rows
+          .where((b) => b.date == null)
+          .fold<int>(0, (sum, b) => sum + b.quantity),
+      batches: [
+        for (final b in rows.where((b) => b.date != null))
+          DraftBatch(
+            quantity: b.quantity,
+            expiryDate: b.date!,
+            estimated: b.estimated,
+            estimatedFromHistory: b.fromHistory,
+            registeredAt: b.scannedAt,
+          ),
+      ],
+    );
+    if (!await editUnknown(draft)) {
+      // The form can register and still report failure; the rows must not
+      // be applied again on retry.
+      final resolved = await _catalogue.lookupBarcode(
+        first.barcode,
+        ownerId: _owner,
+      );
+      if (resolved case CatalogueLookupFound(
+        :final entry,
+      ) when entry.ownerId == _owner) {
+        for (final b in rows) {
+          b.saved = true;
+        }
+      }
+      return false;
+    }
+    for (final b in rows) {
+      b.saved = true;
+    }
+    return true;
+  }
+
+  static final _random = math.Random.secure();
+
+  static String _operationId() => List.generate(
+    16,
+    (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
 
   @override
   void dispose() {

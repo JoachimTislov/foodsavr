@@ -5,46 +5,54 @@ import '../../constants/material3_config.dart';
 import '../../contracts/ids.dart';
 import '../../domains/catalogue/api.dart';
 import '../../interfaces/i_auth_service.dart';
-import '../../services/open_food_facts_client.dart';
-import '../../services/product_service.dart';
 import '../../utils/barcode_validator.dart';
 import '../common/inline_submit_field.dart';
 import 'barcode_feedback.dart';
 
+/// One lookup the panel ran.
+class _PanelResult {
+  const _PanelResult({
+    this.candidates = const [],
+    this.exact = false,
+    this.owned = false,
+    this.offline = false,
+  });
+
+  final List<CatalogueEntry> candidates;
+  final bool exact;
+  final bool owned;
+  final bool offline;
+}
+
 /// Looks products up by barcode or by name, as many times as the user wants,
-/// and lists the Open Food Facts candidates.
+/// and lists the catalogue and Open Food Facts candidates.
 class ProductLookupPanel extends StatefulWidget {
   /// Looked up as soon as the panel appears, for example a scanned barcode.
   final String? initialQuery;
 
-  /// The user picked one of the listed products.
-  final ValueChanged<OffProductData> onCandidate;
+  /// The user picked one of the listed registrations.
+  final ValueChanged<CatalogueEntry> onCandidate;
 
   /// The user keeps a barcode that no listed product stands for.
   final ValueChanged<String> onKeepBarcode;
   final String keepBarcodeLabel;
 
-  /// When set, a barcode that can be added straight away (already owned, known
-  /// to Open Food Facts, or impossible to check) goes here without a list.
+  /// When set, a barcode that can be added straight away (already owned,
+  /// known to the catalogue, or impossible to check) goes here without a
+  /// list.
   final ValueChanged<String>? onBarcodeMatched;
 
   /// The button label while the input is a barcode; without one the panel is
   /// compact and the search button sits inside the field.
   final String? barcodeActionLabel;
   final FocusNode? focusNode;
-  final ProductService productService;
+  final CatalogueApi catalogue;
   final IAuthService authService;
-
-  /// The catalogue domain's registries during the cutover (#712 AC 5):
-  /// when given, a barcode resolves closest first — the personal registry,
-  /// then the FoodSavr global registry, then the external providers — and
-  /// only an unknown barcode falls back to the legacy lookup.
-  final CatalogueApi? catalogue;
 
   const ProductLookupPanel({
     super.key,
     this.initialQuery,
-    required this.productService,
+    required this.catalogue,
     required this.authService,
     required this.onCandidate,
     required this.onKeepBarcode,
@@ -52,7 +60,6 @@ class ProductLookupPanel extends StatefulWidget {
     this.barcodeActionLabel,
     this.onBarcodeMatched,
     this.focusNode,
-    this.catalogue,
   });
 
   @override
@@ -69,7 +76,7 @@ class _ProductLookupPanelState extends State<ProductLookupPanel>
 
   /// Drops answers to a query the user has since changed.
   int _sequence = 0;
-  ProductLookupResult? _result;
+  _PanelResult? _result;
 
   /// The barcode behind [_result]; null for a name search.
   String? _resultBarcode;
@@ -146,49 +153,44 @@ class _ProductLookupPanelState extends State<ProductLookupPanel>
     }
     setState(() {
       _loading = false;
-      _result = result ?? const ProductLookupResult(offline: true);
+      _result = result ?? const _PanelResult(offline: true);
       _resultBarcode = barcode;
     });
   }
 
   /// Null when the lookup could not run at all.
-  Future<ProductLookupResult?> _find(String query, String? barcode) async {
-    final languageCode =
-        Localizations.maybeLocaleOf(context)?.languageCode ?? 'nb';
+  Future<_PanelResult?> _find(String query, String? barcode) async {
+    final catalogue = widget.catalogue;
     try {
-      final service = widget.productService;
       if (barcode == null) {
-        return await service.searchCatalog(query, languageCode: languageCode);
+        return switch (await catalogue.searchProviders(query)) {
+          CatalogueSearchFound(:final entries) => _PanelResult(
+            candidates: entries,
+          ),
+          CatalogueSearchEmpty() => const _PanelResult(candidates: []),
+          CatalogueSearchUnavailable() => const _PanelResult(
+            candidates: [],
+            offline: true,
+          ),
+        };
       }
-      final catalogue = widget.catalogue;
-      if (catalogue != null) {
-        final userId = widget.authService.getUserId();
-        final outcome = await catalogue.lookupBarcode(
-          barcode,
-          ownerId: userId == null ? null : OwnerId(userId),
-        );
-        if (outcome is CatalogueLookupFound) {
-          final entry = outcome.entry;
-          return ProductLookupResult(
-            candidates: [
-              OffProductData(
-                name: entry.name,
-                brand: entry.brand,
-                barcode: entry.barcode,
-                imageUrl: entry.imageUrl,
-                tags: entry.tags,
-              ),
-            ],
-            exact: true,
-            owned: entry.ownerId.value == userId,
-          );
-        }
-      }
-      return await service.lookupByBarcode(
-        userId: widget.authService.getUserId(),
-        barcode: barcode,
-        languageCode: languageCode,
+      final userId = widget.authService.getUserId();
+      final outcome = await catalogue.lookupBarcode(
+        barcode,
+        ownerId: userId == null ? null : OwnerId(userId),
       );
+      return switch (outcome) {
+        CatalogueLookupFound(:final entry) => _PanelResult(
+          candidates: [entry],
+          exact: true,
+          owned: entry.ownerId.value == userId,
+        ),
+        CatalogueLookupNotFound() => const _PanelResult(candidates: []),
+        CatalogueLookupUnavailable() => const _PanelResult(
+          candidates: [],
+          offline: true,
+        ),
+      };
     } catch (error) {
       debugPrint('Product lookup failed: ${error.runtimeType}');
       return null;
@@ -204,7 +206,7 @@ class _ProductLookupPanelState extends State<ProductLookupPanel>
   }
 
   /// What to say about [result], or null when its candidates speak.
-  String? _outcomeMessage(ProductLookupResult result) {
+  String? _outcomeMessage(_PanelResult result) {
     if (result.offline) return 'product.lookup.offline'.tr();
     if (result.owned) return 'product.lookup.owned'.tr();
     final barcode = _resultBarcode;
@@ -300,7 +302,7 @@ class _ProductLookupPanelState extends State<ProductLookupPanel>
                 leading: const ExcludeSemantics(
                   child: Icon(Icons.shopping_bag_outlined),
                 ),
-                title: Text(candidate.name ?? candidate.barcode ?? ''),
+                title: Text(candidate.name),
                 subtitle: switch ([?candidate.brand, ?candidate.barcode]) {
                   [] => null,
                   final details => Text(details.join(' · ')),

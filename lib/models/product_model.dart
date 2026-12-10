@@ -8,14 +8,11 @@ import '../contracts/ids.dart';
 import '../contracts/product_snapshot.dart';
 import '../constants/preferences_config.dart';
 import '../constants/product_categories.dart';
+import '../constants/stock_status.dart';
 import 'inventory_command.dart';
 
 part 'product_model.freezed.dart';
 part 'product_model.g.dart';
-
-/// Product status based on expiration date. Its color, icon and message live
-/// in `widgets/product/product_status_style.dart`.
-enum ProductStatus { fresh, expiringSoon, expired }
 
 /// Entry for a specific quantity expiring on a specific date.
 ///

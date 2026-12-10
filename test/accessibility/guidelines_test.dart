@@ -6,7 +6,7 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/registration_draft.dart';
 import 'package:foodsavr/utils/app_theme.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
@@ -62,11 +62,8 @@ void main() {
                   ? const BarcodeScanView()
                   : Scaffold(
                       body: ExpiriesSection(
-                        expiries: [
-                          ExpiryEntry(
-                            quantity: 1,
-                            expirationDate: DateTime(2027),
-                          ),
+                        batches: [
+                          DraftBatch(quantity: 1, expiryDate: DateTime(2027)),
                         ],
                         onAdd: () {},
                         onRemove: (_) {},

@@ -2,33 +2,35 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../constants/product_categories.dart';
-import '../../models/product_model.dart';
-import '../../services/product_service.dart';
+import '../../domains/catalogue/api.dart';
 import 'product_icon.dart';
 import '../../utils/app_theme.dart';
 
-/// Searchable, category-filterable picker for the global essentials catalog.
+/// Searchable, category-filterable picker for the global essentials
+/// catalog.
 ///
 /// Supports both single-tap picking ([onSelect]) and multi-selection
-/// ([selectedIds] + [onToggle]), with an optional [onQuickAdd] action per item.
+/// ([selectedIds] + [onToggle]), with an optional [onQuickAdd] action per
+/// item.
 class GlobalEssentialsPicker extends StatefulWidget {
-  /// Preloaded essentials; when omitted, loads via [ProductService.getAllProducts].
-  final List<Product>? products;
+  /// Preloaded essentials; when omitted, loads via [CatalogueApi.listGlobal].
+  final List<CatalogueEntry>? products;
 
   /// Optional override for dependency injection in tests.
-  final ProductService? productService;
+  final CatalogueApi? catalogue;
 
   /// Called when an essential is tapped in single-pick mode.
-  final ValueChanged<Product>? onSelect;
+  final ValueChanged<CatalogueEntry>? onSelect;
 
-  /// Selected product IDs in multi-select mode.
+  /// Selected entry IDs in multi-select mode.
   final Set<String>? selectedIds;
 
   /// Called when an essential is toggled in multi-select mode.
-  final ValueChanged<Product>? onToggle;
+  final ValueChanged<CatalogueEntry>? onToggle;
 
-  /// Optional one-tap quick-add action rendered on the trailing edge of each row.
-  final ValueChanged<Product>? onQuickAdd;
+  /// Optional one-tap quick-add action rendered on the trailing edge of each
+  /// row.
+  final ValueChanged<CatalogueEntry>? onQuickAdd;
 
   /// Whether to show the barcode badge on items that have one.
   final bool showBarcodeBadge;
@@ -36,15 +38,15 @@ class GlobalEssentialsPicker extends StatefulWidget {
   const GlobalEssentialsPicker({
     super.key,
     this.products,
-    this.productService,
+    this.catalogue,
     this.onSelect,
     this.selectedIds,
     this.onToggle,
     this.onQuickAdd,
     this.showBarcodeBadge = true,
   }) : assert(
-         products != null || productService != null,
-         'Pass the products or the service that loads them.',
+         products != null || catalogue != null,
+         'Pass the products or the catalogue that lists them.',
        );
 
   @override
@@ -53,7 +55,7 @@ class GlobalEssentialsPicker extends StatefulWidget {
 
 class _GlobalEssentialsPickerState extends State<GlobalEssentialsPicker> {
   final TextEditingController _searchController = TextEditingController();
-  late Future<List<Product>> _productsFuture;
+  late Future<List<CatalogueEntry>> _productsFuture;
   String _searchQuery = '';
   String? _selectedCategory;
 
@@ -77,14 +79,14 @@ class _GlobalEssentialsPickerState extends State<GlobalEssentialsPicker> {
     super.dispose();
   }
 
-  Future<List<Product>> _resolveProducts() {
+  Future<List<CatalogueEntry>> _resolveProducts() {
     if (widget.products != null) {
       return Future.value(widget.products!);
     }
-    return widget.productService!.getAllProducts();
+    return widget.catalogue!.listGlobal();
   }
 
-  List<Product> _filter(List<Product> items) {
+  List<CatalogueEntry> _filter(List<CatalogueEntry> items) {
     final query = _searchQuery.trim().toLowerCase();
     return [
       for (final product in items)
@@ -92,15 +94,15 @@ class _GlobalEssentialsPickerState extends State<GlobalEssentialsPicker> {
     ];
   }
 
-  bool _matchesCategory(Product product) {
+  bool _matchesCategory(CatalogueEntry product) {
     if (_selectedCategory == null) return true;
     return ProductCategory.normalize(product.category) == _selectedCategory;
   }
 
-  bool _matchesQuery(Product product, String query) {
+  bool _matchesQuery(CatalogueEntry product, String query) {
     if (query.isEmpty) return true;
     if (product.name.toLowerCase().contains(query)) return true;
-    if (product.description.toLowerCase().contains(query)) return true;
+    if ((product.notes ?? '').toLowerCase().contains(query)) return true;
     final barcode = product.barcode;
     if (barcode != null && barcode.toLowerCase().contains(query)) return true;
     final category = product.category;
@@ -170,7 +172,7 @@ class _GlobalEssentialsPickerState extends State<GlobalEssentialsPicker> {
         ),
         const SizedBox(height: 8),
         Expanded(
-          child: FutureBuilder<List<Product>>(
+          child: FutureBuilder<List<CatalogueEntry>>(
             future: _productsFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
@@ -246,7 +248,7 @@ class _GlobalEssentialsPickerState extends State<GlobalEssentialsPicker> {
 }
 
 class _EssentialListTile extends StatelessWidget {
-  final Product product;
+  final CatalogueEntry product;
   final bool isSelected;
   final bool multiSelect;
   final bool showBarcodeBadge;
@@ -277,7 +279,11 @@ class _EssentialListTile extends StatelessWidget {
       selectedTileColor: colorScheme.primaryContainer.withValues(alpha: 0.35),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       onTap: onTap,
-      leading: ProductIcon.fromProduct(product, size: AppSizes.control),
+      leading: ProductIcon(
+        name: product.name,
+        category: product.category,
+        size: AppSizes.control,
+      ),
       title: Text(
         product.name,
         maxLines: 1,

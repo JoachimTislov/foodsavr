@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:core/core.dart' show ObservedShelfLife;
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
@@ -150,6 +152,21 @@ void main() {
         barcode: '4006381333931',
       ),
     ]);
+    const owner = OwnerId('user');
+    harness.catalogue.personal['user'] = {
+      'milk': const CatalogueEntry(
+        id: 'milk',
+        ownerId: owner,
+        name: 'Milk',
+        barcode: '0036000291452',
+      ),
+      'bread': const CatalogueEntry(
+        id: 'bread',
+        ownerId: owner,
+        name: 'Bread',
+        barcode: '4006381333931',
+      ),
+    };
     final originalCamera = CameraPlatform.instance;
     camera = _Camera();
     CameraPlatform.instance = camera;
@@ -215,12 +232,6 @@ void main() {
       await frame(tester, [a]);
       await frame(tester, [a]);
       expect(quantity('Milk', 1), findsOneWidget);
-      // The camera frame went through the shared ingestion pipeline.
-      final scanned = pipeline.inputs.single;
-      expect(scanned.input.source, IngestionSource.barcode);
-      expect(scanned.input.barcode, '0036000291452');
-      expect(scanned.match.product?.id, 'milk');
-      expect(scanned.isAccepted, isTrue);
 
       await frame(tester, [b]);
       await frame(tester, [a]);
@@ -258,19 +269,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(result, isTrue);
-      expect(harness.repository.writes, 1);
-      final saved = harness.repository.updated.single;
-      expect(saved.quantity, 2);
+      expect(harness.repository.writes, 0);
+      final stock = await harness.inventory.listEntries(const OwnerId('user'));
       expect(
         {
-          for (final batch in saved.expiries)
-            batch.expirationDate: batch.quantity,
+          for (final entry in stock.where((entry) => entry.expiryDate != null))
+            entry.expiryDate!: entry.quantity,
         },
-        {DateTime(2027, 3, 1): 1, DateTime(2027, 3, 2): 1},
+        {DateTime.utc(2027, 3, 1): 1, DateTime.utc(2027, 3, 2): 1},
       );
-      verify(
-        () => collections.addProductsToCollection('inv', ['milk']),
-      ).called(1);
+      expect(stock.every((entry) => entry.locationId == 'inv'), isTrue);
     },
     variant: android,
     skip: kIsWeb,
@@ -289,27 +297,22 @@ void main() {
       await frame(tester, ['7038010000737']);
       await tester.pumpAndSettle();
 
-      final scanned = pipeline.inputs.single;
-      expect(scanned.input.barcode, '7038010000737');
-      expect(scanned.isAccepted, isTrue);
-      expect(scanned.shelfLifeDays, isNotNull);
       expect(quantity('Tine Helmelk', 1), findsOneWidget);
 
       await tester.tap(find.widgetWithText(FilledButton, 'Done'));
       await tester.pumpAndSettle();
 
       expect(result, isTrue);
-      final created = harness.repository.products.singleWhere(
-        (p) => p.barcode == '7038010000737',
-      );
-      final expiry = created.expiries.single;
-      expect(expiry.estimated, isTrue);
+      final stock = await harness.inventory.listEntries(const OwnerId('user'));
+      final created = stock.single;
+      expect(created.product.name, 'Tine Helmelk');
+      expect(created.estimated, isTrue);
+      expect(created.quantity, 1);
+      final registered = created.registeredAt!.toLocal();
+      final expected = ObservedShelfLife.expiryDate(registered, 7);
       expect(
-        expiry.expirationDate,
-        ObservedShelfLife.expiryDate(
-          expiry.registeredAt!,
-          scanned.shelfLifeDays!,
-        ),
+        created.expiryDate,
+        DateTime.utc(expected.year, expected.month, expected.day),
       );
     },
     variant: android,

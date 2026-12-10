@@ -5,7 +5,6 @@ import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/collection_model_validator.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';
@@ -14,8 +13,6 @@ import 'package:mocktail/mocktail.dart';
 class _MockCollectionRepository extends Mock implements ICollectionRepository {}
 
 class _MockProductRepository extends Mock implements IProductRepository {}
-
-class _MockShelfLifeService extends Mock implements ShelfLifeService {}
 
 Product _validProduct() {
   return Product(
@@ -50,7 +47,6 @@ Collection _invalidCollection() {
 void main() {
   late _MockCollectionRepository mockCollectionRepository;
   late _MockProductRepository mockProductRepository;
-  late _MockShelfLifeService mockShelfLifeService;
   late CollectionService collectionService;
   late ProductService productService;
 
@@ -62,7 +58,6 @@ void main() {
   setUp(() {
     mockCollectionRepository = _MockCollectionRepository();
     mockProductRepository = _MockProductRepository();
-    mockShelfLifeService = _MockShelfLifeService();
     collectionService = CollectionService(
       mockCollectionRepository,
       CollectionModelValidator(),
@@ -71,7 +66,6 @@ void main() {
     productService = ProductService(
       mockProductRepository,
       ProductModelValidator(),
-      mockShelfLifeService,
       Logger(level: Level.off),
     );
   });

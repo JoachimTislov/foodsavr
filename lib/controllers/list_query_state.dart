@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/product_categories.dart';
-import '../models/product_model.dart';
 import '../utils/view_mode_helper.dart';
+import '../constants/stock_status.dart';
 import 'list_query.dart';
 
 class ListQueryState extends ChangeNotifier {

@@ -14,7 +14,6 @@ import 'package:foodsavr/repositories/product_repository.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/collection_model_validator.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';
@@ -222,7 +221,6 @@ void _registerDeletionTests() {
       products = ProductService(
         productRepository,
         ProductModelValidator(),
-        ShelfLifeService(),
         logger,
       );
       owner = FirebaseAuth.instance.currentUser!.uid;

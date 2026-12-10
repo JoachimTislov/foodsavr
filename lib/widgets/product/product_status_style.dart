@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../constants/preferences_config.dart';
+import '../../constants/stock_status.dart';
 import '../../models/product_model.dart';
 
 /// Color, icon and message for a [ProductStatus].

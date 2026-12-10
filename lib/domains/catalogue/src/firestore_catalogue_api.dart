@@ -175,6 +175,10 @@ class FirestoreCatalogueApi implements CatalogueApi {
   }
 
   @override
+  Future<CatalogueSearchOutcome> searchProviders(String query) =>
+      _registry.search(query);
+
+  @override
   Future<GlobalPublicationOutcome> submitGlobalCandidate(
     CatalogueEntry candidate,
   ) async {

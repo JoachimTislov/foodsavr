@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/service_locator.dart';
-import 'package:foodsavr/services/open_food_facts_client.dart';
 import 'package:foodsavr/utils/barcode_scan_action.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:go_router/go_router.dart';
@@ -104,8 +104,7 @@ void main() {
 
     await press(tester, find.text('Add product with this barcode'));
 
-    expect((result as OffProductData).barcode, '4242');
-    expect((result as OffProductData).name, isNull);
+    expect(result, '4242');
   }, variant: desktop);
 
   testWidgets('a name search lists matches that can be picked', (tester) async {
@@ -117,8 +116,9 @@ void main() {
     expect(find.text('Brand 0 · 7040000000000'), findsOneWidget);
     await press(tester, find.text('Helmelk'));
 
-    expect((result as OffProductData).name, 'Helmelk');
-    expect((result as OffProductData).barcode, '7040000000001');
+    final picked = result as CatalogueEntry;
+    expect(picked.name, 'Helmelk');
+    expect(picked.barcode, '7040000000001');
   }, variant: desktop);
 
   testWidgets('offline, the barcode goes on to be queued', (tester) async {

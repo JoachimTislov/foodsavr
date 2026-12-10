@@ -2,7 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/expiry_capture.dart';
@@ -35,8 +36,14 @@ void main() {
   setUp(() async {
     harness = AddProductHarness();
     await harness.register();
-    harness.repository.products.add(
-      const Product(id: 'p1', name: 'Milk', description: '', userId: 'user'),
+    const owner = OwnerId('user');
+    const milk = CatalogueEntry(id: 'p1', ownerId: owner, name: 'Milk');
+    harness.catalogue.personal['user'] = {'p1': milk};
+    await harness.inventory.addEntry(
+      owner,
+      product: milk.toSnapshot(),
+      quantity: 1,
+      operationId: const OperationId('seed-milk'),
     );
   });
 
@@ -68,10 +75,12 @@ void main() {
 
         await tester.tap(find.text('Save and add next'));
         await tester.pumpAndSettle();
-        expect(
-          harness.repository.updated.single.expiries.single.expirationDate,
-          capture.scannedDate,
+        final stored = await harness.inventory.listEntries(
+          const OwnerId('user'),
         );
+        final dated = stored.where((entry) => entry.expiryDate != null).single;
+        expect(dated.expiryDate, DateTime.utc(2027, 2, 3));
+        expect(dated.quantity, 1);
       }
     }, variant: desktop);
   }
@@ -97,9 +106,10 @@ void main() {
     await tester.tap(find.text('Save and add next'));
     await tester.pumpAndSettle();
 
-    final stored = harness.repository.updated.single;
-    expect(stored.id, 'p1');
-    expect(stored.expiries.single.quantity, 2);
+    final stored = await harness.inventory.listEntries(const OwnerId('user'));
+    final dated = stored.where((entry) => entry.expiryDate != null).single;
+    expect(dated.product.productId.value, 'p1');
+    expect(dated.quantity, 2);
     expect(find.text('Registered this session'), findsOneWidget);
     expect(find.text('Milk'), findsOneWidget);
     expect(find.text('Set expiry date'), findsNothing);
@@ -122,9 +132,15 @@ void main() {
     await tester.tap(find.text('Save and add next'));
     await tester.pumpAndSettle();
 
-    final created = harness.repository.added.single;
+    final created = harness.catalogue.personal['user']!.values
+        .where((entry) => entry.name == 'Oat drink')
+        .single;
     expect(created.name, 'Oat drink');
-    expect(created.expiries.single.quantity, 1);
+    final stock = await harness.inventory.listEntries(const OwnerId('user'));
+    final oat = stock
+        .where((entry) => entry.product.name == 'Oat drink')
+        .single;
+    expect(oat.quantity, 1);
     expect(find.text('Registered this session'), findsOneWidget);
   }, variant: desktop);
 

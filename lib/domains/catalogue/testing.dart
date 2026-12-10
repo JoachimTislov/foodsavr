@@ -108,6 +108,13 @@ class FakeCatalogueApi implements CatalogueApi {
   }
 
   @override
+  Future<CatalogueSearchOutcome> searchProviders(String query) async {
+    final registry = this.registry;
+    if (registry == null) return const CatalogueSearchEmpty();
+    return registry.search(query);
+  }
+
+  @override
   Future<GlobalPublicationOutcome> submitGlobalCandidate(
     CatalogueEntry candidate,
   ) async {

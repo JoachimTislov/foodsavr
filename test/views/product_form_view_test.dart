@@ -5,14 +5,20 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
-import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/registration_draft.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
+import 'package:foodsavr/services/scan_stock_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/product_form_view.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
@@ -28,8 +34,6 @@ class _MockAuthService extends Mock implements IAuthService {}
 
 class _MockCollectionService extends Mock implements CollectionService {}
 
-class _MockShelfLifeService extends Mock implements ShelfLifeService {}
-
 class _MockPreferencesController extends Mock
     implements CollectionPreferencesController {}
 
@@ -39,23 +43,25 @@ void main() {
   EasyLocalization.logger.enableLevels = [];
 
   const userId = 'user-1';
-  late FakeProductRepository repository;
+  const owner = OwnerId(userId);
+  late FakeCatalogueApi catalogue;
+  late FakeInventoryApi inventory;
   late _MockCollectionService collectionService;
-  late ProductService productService;
 
   setUp(() async {
     await getIt.reset();
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
 
-    repository = FakeProductRepository();
-    final shelfLife = _MockShelfLifeService();
-    when(() => shelfLife.estimateExpiration(any())).thenReturn(null);
-    productService = ProductService(
-      repository,
-      ProductModelValidator(),
-      shelfLife,
-      Logger(level: Level.off),
+    catalogue = FakeCatalogueApi();
+    inventory = FakeInventoryApi();
+    final repository = FakeProductRepository();
+    getIt.registerSingleton<ProductService>(
+      ProductService(
+        repository,
+        ProductModelValidator(),
+        Logger(level: Level.off),
+      ),
     );
     final auth = _MockAuthService();
     when(auth.getUserId).thenReturn(userId);
@@ -68,28 +74,28 @@ void main() {
         userId: userId,
       ),
     );
-    when(
-      () => collectionService.addProductToCollection(any(), any()),
-    ).thenAnswer((_) async {});
 
-    getIt.registerSingleton<ProductService>(productService);
     getIt.registerSingleton<CollectionService>(collectionService);
     getIt.registerSingleton<IAuthService>(auth);
-    // No default inventory: a new product without a collection stays
-    // standalone, as before preferences existed.
+    // No default inventory: stock without a collection stays unassigned.
     final preferences = _MockPreferencesController();
     when(
       () => preferences.resolveDefaultInventoryId(),
     ).thenAnswer((_) async => null);
     when(() => preferences.expiringSoonDays).thenReturn(6);
     getIt.registerSingleton<CollectionPreferencesController>(preferences);
-    registerAppFlows();
-  });
-
-  setUpAll(() {
-    registerFallbackValue(
-      const Product(id: 'x', name: 'x', description: '', userId: 'u'),
+    getIt.registerSingleton<CatalogueApi>(catalogue);
+    getIt.registerSingleton<InventoryApi>(inventory);
+    getIt.registerSingleton<InventoryEntryApi>(inventory);
+    getIt.registerSingleton<ScanStockService>(
+      ScanStockService(
+        catalogue,
+        inventory,
+        inventory,
+        BarcodeLookupQueue.memory(),
+      ),
     );
+    registerAppFlows();
   });
 
   // The test font is wider than the real one and overflows the expiry row;
@@ -101,8 +107,8 @@ void main() {
 
   Future<void> openForm(
     WidgetTester tester, {
-    Product? product,
-    Product? prefill,
+    CatalogueEntry? product,
+    RegistrationDraft? prefill,
     String? collectionId,
     FeatureModuleRegistry? modules,
   }) async {
@@ -150,16 +156,17 @@ void main() {
 
   final addButton = find.widgetWithText(FilledButton, 'Add Product');
 
-  const scanned = Product(
-    id: '',
-    name: '',
-    description: '',
-    userId: userId,
-    nonExpiringQuantity: 1,
+  final scanned = const RegistrationDraft(
     barcode: '0000000999001',
+    undatedQuantity: 1,
   );
 
-  testWidgets('A: unknown barcode saves a new product into the collection', (
+  Map<String, CatalogueEntry> personal() =>
+      catalogue.personal.putIfAbsent(userId, () => <String, CatalogueEntry>{});
+
+  Future<List<InventoryEntry>> entriesOfOwner() => inventory.listEntries(owner);
+
+  testWidgets('A: an unknown barcode registers and places its stock', (
     tester,
   ) async {
     await openForm(tester, prefill: scanned, collectionId: 'inv');
@@ -168,24 +175,23 @@ void main() {
     await tester.tap(addButton);
     await settle(tester);
 
-    final current = repository.added.last;
-    expect(repository.updated, isEmpty);
-    expect(current.name, 'Oat drink');
-    expect(current.barcode, '0000000999001');
-    expect(current.id, isNotEmpty);
-    expect(current.registryType, 'current');
-    verify(
-      () => collectionService.addProductToCollection('inv', current.id),
-    ).called(1);
+    expect(personal(), hasLength(1));
+    final registered = personal().values.single;
+    expect(registered.name, 'Oat drink');
+    expect(registered.barcode, '0000000999001');
+    final entries = await entriesOfOwner();
+    final undated = entries.where((e) => e.expiryDate == null).single;
+    expect(undated.quantity, 1);
+    expect(undated.locationId, 'inv');
     expect(addButton, findsNothing);
   });
 
-  testWidgets('repeated taps before a slow save completes add one product', (
+  testWidgets('repeated taps before a slow save completes register once', (
     tester,
   ) async {
-    final assignment = Completer<void>();
+    final assignment = Completer<Collection?>();
     when(
-      () => collectionService.addProductToCollection(any(), any()),
+      () => collectionService.getCollection('inv'),
     ).thenAnswer((_) => assignment.future);
     await openForm(tester, prefill: scanned, collectionId: 'inv');
     await tester.enterText(find.byType(TextFormField).first, 'Oat drink');
@@ -199,34 +205,36 @@ void main() {
     assignment.complete();
     await settle(tester);
 
-    expect(
-      repository.added.where((p) => p.registryType == 'current'),
-      hasLength(1),
-    );
-    verify(
-      () => collectionService.addProductToCollection('inv', any()),
-    ).called(1);
+    expect(personal(), hasLength(1));
+    final entries = await entriesOfOwner();
+    expect(entries.where((e) => e.expiryDate == null), hasLength(1));
   });
 
-  testWidgets('a retry after a failed assignment creates no second product', (
+  testWidgets('a retry after a failed placement registers no second time', (
     tester,
   ) async {
     var attempts = 0;
-    when(
-      () => collectionService.addProductToCollection(any(), any()),
-    ).thenAnswer((_) async {
+    when(() => collectionService.getCollection('inv')).thenAnswer((_) async {
       if (attempts++ == 0) throw Exception('offline');
+      return const Collection(
+        id: 'inv',
+        name: 'Fridge',
+        productIds: [],
+        userId: userId,
+      );
     });
     await openForm(tester, prefill: scanned, collectionId: 'inv');
     await tester.enterText(find.byType(TextFormField).first, 'Oat drink');
 
     await tester.tap(addButton);
     await settle(tester);
-    final addedAfterFailure = repository.added.length;
+    // Nothing was written while the placement failed, so the retry
+    // registers exactly once.
+    expect(personal(), isEmpty);
     await tester.tap(addButton);
     await settle(tester);
 
-    expect(repository.added.length, addedAfterFailure);
+    expect(personal(), hasLength(1));
     expect(attempts, 2);
     expect(addButton, findsNothing);
   });
@@ -234,42 +242,42 @@ void main() {
   testWidgets('B: editing keeps barcode, image and tags; rescan increments', (
     tester,
   ) async {
-    final known = Product(
+    final known = const CatalogueEntry(
       id: 'p1',
+      ownerId: owner,
       name: 'Milk',
-      description: '',
-      userId: userId,
-      nonExpiringQuantity: 1,
       barcode: '0000001234567',
       imageUrl: 'https://img/milk.png',
-      tags: const ['en:organic'],
-      registryType: 'current',
-      mappedFromProductId: 'personal-1',
+      tags: ['en:organic'],
     );
-    repository.products.add(known);
+    personal()['p1'] = known;
+    await inventory.addEntry(
+      owner,
+      product: known.toSnapshot(),
+      quantity: 1,
+      operationId: const OperationId('seed-p1'),
+    );
     await openForm(tester, product: known);
 
     await tester.enterText(find.byType(TextFormField).first, 'Oat milk');
     await tester.tap(find.text('Save'));
     await settle(tester);
 
-    final saved = repository.updated.single;
+    final saved = personal()['p1']!;
     expect(saved.name, 'Oat milk');
     expect(saved.barcode, known.barcode);
     expect(saved.imageUrl, known.imageUrl);
     expect(saved.tags, known.tags);
-    expect(saved.registryType, 'current');
-    expect(saved.mappedFromProductId, 'personal-1');
-    expect(repository.added, isEmpty);
+    expect(personal(), hasLength(1));
 
-    final rescan = await productService.addOrIncrementByBarcode(
-      userId: userId,
+    final rescan = await getIt<ScanStockService>().addByBarcode(
+      ownerId: owner,
       barcode: '1234567',
     );
-    expect(rescan.matchedExisting, isTrue);
-    expect(rescan.product.id, 'p1');
-    expect(repository.added, isEmpty);
-    expect(repository.products, hasLength(1));
+    expect(rescan, isA<ScanStockAdded>());
+    expect((rescan as ScanStockAdded).matchedExisting, isTrue);
+    expect(rescan.entry.id, 'p1');
+    expect(personal(), hasLength(1));
   });
 
   for (final tracking in [true, false]) {
@@ -297,13 +305,15 @@ void main() {
     await settle(tester);
 
     expect(find.text('Please enter product name'), findsOneWidget);
-    expect(repository.writes, 0);
-    verifyNever(() => collectionService.addProductToCollection(any(), any()));
+    expect(personal(), isEmpty);
+    expect(await entriesOfOwner(), isEmpty);
   });
 
   testWidgets('a failed save shows the localized error', (tester) async {
-    repository.addError = Exception('offline');
-    await openForm(tester, prefill: scanned);
+    when(
+      () => collectionService.getCollection('inv'),
+    ).thenThrow(Exception('offline'));
+    await openForm(tester, prefill: scanned, collectionId: 'inv');
 
     await tester.enterText(find.byType(TextFormField).first, 'Oat drink');
     await tester.tap(addButton);
@@ -324,13 +334,14 @@ void main() {
     await tester.tap(addButton);
     await settle(tester);
 
-    expect(repository.added.last.category, 'dairy');
-    final expiries = repository.added.last.expiries;
-    expect(expiries, hasLength(1));
-    final days = expiries.single.expirationDate
+    expect(personal().values.single.category, 'dairy');
+    final entries = await entriesOfOwner();
+    final dated = entries.where((e) => e.expiryDate != null).single;
+    final days = dated.expiryDate!
         .difference(DateUtils.dateOnly(DateTime.now()))
         .inDays;
     expect(days, 10);
+    expect(dated.estimated, isTrue);
   });
 
   testWidgets('a removed suggestion stays removed after a category change', (
@@ -357,7 +368,10 @@ void main() {
     await tester.tap(addButton);
     await settle(tester);
 
-    expect(repository.added.last.expiries, isEmpty);
+    expect(
+      (await entriesOfOwner()).where((e) => e.expiryDate != null),
+      isEmpty,
+    );
   });
 
   testWidgets(
@@ -383,8 +397,11 @@ void main() {
       await tester.tap(addButton);
       await settle(tester);
 
-      expect(repository.added.last.expiries, hasLength(1));
-      expect(repository.added.last.expiries.single.quantity, 1);
+      final dated = (await entriesOfOwner())
+          .where((e) => e.expiryDate != null)
+          .single;
+      expect(dated.quantity, 1);
+      expect(dated.estimated, isFalse);
     },
   );
 }

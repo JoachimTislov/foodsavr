@@ -22,6 +22,14 @@ import '../../contracts/src/list_equality.dart';
 import '../../contracts/stock_command.dart';
 import '../../contracts/stock_outcome.dart';
 
+/// The civil day of [date] as UTC midnight.
+///
+/// An expiry is a calendar day. [DateTime.toUtc] on a local midnight lands
+/// on the previous day in time zones ahead of UTC, so storage keeps the
+/// year, month and day of [date] itself.
+DateTime utcCalendarDay(DateTime date) =>
+    DateTime.utc(date.year, date.month, date.day);
+
 /// One owned batch of one product: quantity, expiry, and its own identity.
 ///
 /// An entry embeds the [ProductSnapshot] it was created with, so it stays

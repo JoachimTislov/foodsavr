@@ -6,7 +6,6 @@ import 'package:foodsavr/models/inbox_event.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/activity_view.dart';
 import 'package:foodsavr/widgets/activity/activity_tile.dart';
@@ -18,8 +17,6 @@ import '../support/fake_product_repository.dart';
 import '../support/localized_app.dart';
 
 class _Auth extends Mock implements IAuthService {}
-
-class _ShelfLife extends Mock implements ShelfLifeService {}
 
 class _Activity implements IActivityRepository {
   _Activity(this.pages);
@@ -95,7 +92,6 @@ void main() {
       ProductService(
         products,
         ProductModelValidator(),
-        _ShelfLife(),
         Logger(level: Level.off),
       ),
     );

@@ -17,11 +17,7 @@ void main() {
         InMemorySharedPreferencesAsync.withData({});
   });
 
-  const entry = QueuedBarcodeLookup(
-    productId: 'p1',
-    barcode: '0000000123456',
-    languageCode: 'en',
-  );
+  const entry = QueuedBarcodeLookup(entryId: 'p1', barcode: '0000000123456');
 
   test('queued lookups survive a restart', () async {
     final queue = BarcodeLookupQueue(await prefs());

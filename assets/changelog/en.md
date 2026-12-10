@@ -1,5 +1,6 @@
 ## 2026-12-10
 
+- Registering or scanning a product saves it in your catalogue and puts the units in inventory, including a date read from the code.
 - Matching a barcode to a receipt line no longer closes leftover units, and confirming an estimated date keeps that line open until you match it. You can pick a receipt line beyond the three suggestions.
 - You can suggest a private product for the global registry (an admin reviews it before it is published) or open Open Food Facts to submit it there yourself.
 - Quick Actions now sit at the top of the dashboard, so they stay on the first screen on phones.

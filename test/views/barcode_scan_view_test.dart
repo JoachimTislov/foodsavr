@@ -103,6 +103,10 @@ void main() {
       expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
       await tester.tap(submit);
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(OutlinedButton, 'product.lookup.addWithBarcode'),
+      );
+      await tester.pumpAndSettle();
 
       expect(result, '0012345678905');
       expect(cameraCalls, switch (scenario) {
@@ -140,6 +144,10 @@ void main() {
     await tester.enterText(find.byType(TextField), '0012345678905');
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'product.useBarcode'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'product.lookup.addWithBarcode'),
+    );
     await tester.pumpAndSettle();
 
     verify(preferences.resolveDefaultInventoryId).called(1);

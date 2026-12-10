@@ -5,13 +5,13 @@ import 'package:go_router/go_router.dart';
 import '../constants/adaptive_layout.dart';
 import '../controllers/batch_expiry_controller.dart';
 import '../controllers/collection_preferences_controller.dart';
+import '../domains/catalogue/api.dart';
+import '../domains/inventory/api.dart';
 import '../domains/intake/api.dart';
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
 import '../services/camera_capability.dart';
-import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
-import '../services/product_service.dart';
 import '../utils/expiry_capture.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/content_constraint.dart';
@@ -63,8 +63,8 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
   void initState() {
     super.initState();
     _controller = BatchExpiryController(
-      products: getIt<ProductService>(),
-      collections: getIt<CollectionService>(),
+      catalogue: getIt<CatalogueApi>(),
+      inventory: getIt<InventoryApi>() as InventoryEntryApi,
       preferences: getIt<CollectionPreferencesController>(),
       auth: getIt<IAuthService>(),
       receiptLines: getIt<IntakeReceiptLineTracker>(),

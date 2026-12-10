@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
 import '../../controllers/batch_expiry_controller.dart';
-import '../../models/product_model.dart';
+import '../../domains/catalogue/api.dart';
 import '../../utils/expiry_capture.dart';
 import '../common/adaptive_sheet.dart';
 import 'expiry_date_input.dart';
@@ -125,7 +125,7 @@ class BatchExpiryStep extends StatelessWidget {
   Future<void> _pickReceiptLine(BuildContext context) async {
     final barcode = controller.draftBarcode;
     if (barcode == null) return;
-    final picked = await AdaptiveSheet.show<Product>(
+    final picked = await AdaptiveSheet.show<CatalogueEntry>(
       context,
       builder: (sheetContext) => Column(
         mainAxisSize: MainAxisSize.min,
