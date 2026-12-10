@@ -14,7 +14,7 @@ The best contributions are small, focused, and solve one problem at a time.
 
 1.  **Find or Create an Issue:** This is your starting point.
 2.  **Fork the Repo:** Get your own copy of the project.
-3.  **Create a Branch:** `git checkout -b feature/your-cool-idea` or `fix/that-annoying-bug`.
+3.  **Create a Branch:** `git switch -c feature/your-cool-idea` or `fix/that-annoying-bug`.
 4.  **Write Code & Make Small Commits:** Do your thing!
 5.  **Submit a Pull Request:** Link it to the issue you're solving.
 
@@ -23,7 +23,7 @@ The best contributions are small, focused, and solve one problem at a time.
 It's 2026, we know a lot of code is written with help from AI. That's awesome! We just ask that you stay in the driver's seat. To help us understand the context of your changes, please include the following in your Pull Request description:
 
 *   **Author-By:** Your Name/Handle
-*   **Model-Used:** (e.g., Gemini, Copilot, etc.)
+*   **Model-Used:** exact model ID (e.g. `claude-opus-5-5`, `grok-4.6`)
 *   **Summary:** A quick, concise summary of what you did.
 
 We also love to see a brief **"Proof of Experience"**. This isn't about having a Ph.D. in computer science. It's just a sentence or two explaining why you're familiar with the area you're changing. For example:

@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -85,13 +87,47 @@ def _healthy_gh_api(root: Path, endpoint: str) -> tuple[bool, Any, str]:
     if endpoint == "repos/{owner}/{repo}":
         return True, {"full_name": "JoachimTislov/foodsavr", "default_branch": "develop"}, ""
     if endpoint.startswith("repos/{owner}/{repo}/git/trees/"):
-        return True, {"truncated": False, "tree": [{"path": ".github/workflows/ci.yml", "type": "blob"}]}, ""
+        return True, {"truncated": False, "tree": [
+            {"path": ".github/workflows/ci.yml", "type": "blob"},
+            {"path": ".github/workflows/agent-ops.yml", "type": "blob"},
+            {"path": ".github/workflows/ops-maintenance.yml", "type": "blob"},
+            {"path": ".github/workflows/release.yml", "type": "blob"},
+            {"path": ".github/workflows/pull-request.yml", "type": "blob"},
+        ]}, ""
     if endpoint.startswith("repos/{owner}/{repo}/actions/workflows?"):
-        return True, {"workflows": [{"id": 1, "state": "active", "path": ".github/workflows/ci.yml"}]}, ""
+        return True, {"workflows": [
+            {"id": 1, "name": "CI", "state": "active", "path": ".github/workflows/ci.yml"},
+            {"id": 2, "name": "Agent Ops", "state": "active", "path": ".github/workflows/agent-ops.yml"},
+            {"id": 3, "name": "Ops & Maintenance", "state": "active", "path": ".github/workflows/ops-maintenance.yml"},
+            {"id": 12, "name": "Release", "state": "active", "path": ".github/workflows/release.yml"},
+            {"id": 11, "name": "Pull Request", "state": "active", "path": ".github/workflows/pull-request.yml"},
+        ]}, ""
     if endpoint.startswith("repos/{owner}/{repo}/rulesets?"):
         return True, [{"id": 25301211, "enforcement": "active"}], ""
     if endpoint == "repos/{owner}/{repo}/rulesets/25301211":
         return True, json.loads(LIVE_RULESET.read_text(encoding="utf-8")), ""
+    if "contents/audits/history.jsonl" in endpoint:
+        snapshot = {
+            "run_id": "9100",
+            "status": "completed",
+            "start": datetime.now(timezone.utc).isoformat(),
+            "end": datetime.now(timezone.utc).isoformat(),
+        }
+        payload = (json.dumps(snapshot) + "\n").encode("utf-8")
+        return True, {"encoding": "base64", "content": base64.b64encode(payload).decode("ascii")}, ""
+    if "agent-ops.yml/runs" in endpoint:
+        return True, {"workflow_runs": [{"id": 9100, "conclusion": "success", "status": "completed",
+                                          "display_title": "Agent Ops: audit"}]}, ""
+    if "ops-maintenance.yml/runs" in endpoint:
+        return True, {"workflow_runs": [
+            {"id": 9200, "conclusion": "success", "status": "completed",
+             "display_title": "Ops & Maintenance: fault-intake"},
+            {"id": 9001, "conclusion": "success", "status": "completed",
+             "display_title": "Ops & Maintenance: web-monitor"},
+        ]}, ""
+    if "release.yml/runs" in endpoint:
+        return True, {"workflow_runs": [{"id": 9001, "conclusion": "success", "status": "completed",
+                                          "display_title": "Release: promote"}]}, ""
     if "/runs?" in endpoint:
         return True, {"workflow_runs": [{"id": 9001, "conclusion": "success", "status": "completed",
                                           "display_title": "Release: promote, Ops & Maintenance: web-monitor"}]}, ""
@@ -150,10 +186,10 @@ class TestObserveAgentSystem(unittest.TestCase):
             self.assertEqual(components["agent-implement"]["status"], "Ready")
             self.assertEqual(components["promote-channels"]["status"], "Ready")
             self.assertEqual(report["status"]["phase"], "Ready")
-            self.assertEqual(report["status"]["ready"], "12/12")
+            self.assertEqual(report["status"]["ready"], "13/13")
             self.assertEqual(report["status"]["reconcile"], {"owner": [], "agent": []})
             table = ss.render_table(report)
-            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=12/12", table)
+            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=13/13", table)
             self.assertNotIn("Conditions (not ready):", table)
             self.assertNotIn("Reconcile:", table)
 
@@ -165,7 +201,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             offline=True,
         )
         self.assertEqual(report["status"]["phase"], "Ready")
-        self.assertEqual(report["status"]["ready"], "3/12")
+        self.assertEqual(report["status"]["ready"], "3/13")
         self.assertTrue(report["status"]["offline"])
         remote_comps = [c for c in report["status"]["components"] if c["namespace"] != "control-plane"]
         self.assertTrue(all(c["status"] == "Unknown" and c["reason"] == "OfflineMode" for c in remote_comps))
@@ -340,7 +376,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             )
 
         self.assertEqual(report["status"]["phase"], "NotReady")
-        self.assertEqual(report["status"]["ready"], "5/12")
+        self.assertEqual(report["status"]["ready"], "6/13")
         by_name = {c["name"]: c for c in report["status"]["components"]}
         self.assertEqual(by_name["agent-implement"]["reason"], "MissingHarnessSecrets,MissingAgentApp")
         self.assertEqual(by_name["merge-gate"]["reason"], "MissingReleaseGateApp")
@@ -612,6 +648,136 @@ class TestObserveAgentSystem(unittest.TestCase):
         component = next(c for c in report["status"]["components"] if c["name"] == "branch-ci")
         self.assertEqual((component["status"], component["reason"]), ("Unknown", "GitHubAPIError"))
 
+    def test_audit_freshness_distinguishes_deferred_stale_failed_disabled_unknown(self) -> None:
+        now = datetime(2026, 12, 10, 21, 0, tzinfo=timezone.utc)
+
+        def snapshot(status: str, end: str) -> tuple[bool, Any, str]:
+            raw = (json.dumps({"run_id": "1", "status": status, "end": end}) + "\n").encode()
+            return True, {"encoding": "base64", "content": base64.b64encode(raw).decode("ascii")}, ""
+
+        cases = [
+            ("deferred", "2026-12-10T20:00:00+00:00", "success", None, ("Degraded", "Deferred")),
+            ("completed", "2026-12-09T10:00:00+00:00", "success", None, ("Degraded", "Stale")),
+            ("completed", "2026-12-10T20:00:00+00:00", "failure", 9300, ("Failing", "Failed")),
+            ("completed", "2026-12-10T20:00:00+00:00", "success", None, ("Ready", "Healthy")),
+        ]
+        for disposition, end, run_conclusion, run_id, expected in cases:
+            with self.subTest(disposition=disposition, run=run_conclusion, expected=expected):
+
+                def gh(root: Path, endpoint: str, disp=disposition, stamp=end, conc=run_conclusion, rid=run_id) -> tuple[bool, Any, str]:
+                    if "contents/audits/history.jsonl" in endpoint:
+                        return snapshot(disp, stamp)
+                    if "agent-ops.yml/runs" in endpoint:
+                        return True, {"workflow_runs": [{
+                            "id": rid or 9100, "conclusion": conc, "status": "completed",
+                            "display_title": "Agent Ops: audit",
+                        }]}, ""
+                    return _healthy_gh_api(root, endpoint)
+
+                report = ss.observe_agent_system(
+                    ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh, now=now,
+                )
+                component = next(c for c in report["status"]["components"] if c["name"] == "audit")
+                self.assertEqual((component["status"], component["reason"]), expected)
+
+        def disabled_gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if "/actions/workflows?" in endpoint:
+                return True, {"workflows": [
+                    {"id": 2, "state": "disabled_manually", "path": ".github/workflows/agent-ops.yml"},
+                ]}, ""
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=disabled_gh, now=now)
+        component = next(c for c in report["status"]["components"] if c["name"] == "audit")
+        self.assertEqual((component["status"], component["reason"]), ("Suspended", "Disabled"))
+
+        def unknown_gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if "contents/audits/history.jsonl" in endpoint:
+                return True, {"encoding": "base64", "content": ""}, ""
+            if "agent-ops.yml/runs" in endpoint:
+                return True, {"workflow_runs": []}, ""
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=unknown_gh, now=now)
+        component = next(c for c in report["status"]["components"] if c["name"] == "audit")
+        self.assertEqual((component["status"], component["reason"]), ("Unknown", "Unknown"))
+
+    def test_fork_disables_scheduled_audit_and_fault_intake(self) -> None:
+        def gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if endpoint == "repos/{owner}/{repo}":
+                return True, {"full_name": "someone/foodsavr", "default_branch": "develop", "fork": True}, ""
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh)
+        by_name = {c["name"]: c for c in report["status"]["components"]}
+        self.assertEqual((by_name["audit"]["status"], by_name["audit"]["reason"]), ("Suspended", "ForkDisabled"))
+        self.assertEqual((by_name["fault-intake"]["status"], by_name["fault-intake"]["reason"]),
+                         ("Suspended", "ForkDisabled"))
+        self.assertEqual(by_name["agentctl"]["status"], "Ready")
+
+    def test_fault_intake_reports_auth_failure_from_the_scheduled_poll(self) -> None:
+        def gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if "ops-maintenance.yml/runs" in endpoint:
+                return True, {"workflow_runs": [
+                    {"id": 46803156252, "conclusion": "failure", "status": "completed",
+                     "display_title": "Ops & Maintenance: fault-intake"},
+                    {"id": 9001, "conclusion": "success", "status": "completed",
+                     "display_title": "Ops & Maintenance: web-monitor"},
+                ]}, ""
+            if "/actions/runs/46803156252/jobs" in endpoint:
+                return True, {"jobs": [
+                    {"name": "Authenticate to Google Cloud for telemetry polling (WIF)", "conclusion": "failure"},
+                    {"name": "Run Fault Intake pipeline", "conclusion": "skipped"},
+                ]}, ""
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh)
+        component = next(c for c in report["status"]["components"] if c["name"] == "fault-intake")
+        self.assertEqual((component["status"], component["reason"]), ("Failing", "AuthFailed"))
+        self.assertIn("46803156252", component["message"])
+
+    def test_promote_reports_daily_validation_failure_when_promotion_succeeded(self) -> None:
+        workflows = [
+            {"id": 11, "name": "Pull Request", "state": "active", "path": ".github/workflows/pull-request.yml"},
+            {"id": 12, "name": "Release", "state": "active", "path": ".github/workflows/release.yml"},
+        ]
+
+        def gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if "/actions/workflows?" in endpoint:
+                return True, {"workflows": workflows}, ""
+            if "/runs?branch=" in endpoint:
+                workflow_id = int(endpoint.split("/actions/workflows/", 1)[1].split("/", 1)[0])
+                branch = endpoint.split("branch=", 1)[1].split("&", 1)[0]
+                if branch == "daily" and workflow_id == 11:
+                    return True, {"workflow_runs": [
+                        {"id": 47028304206, "workflow_id": 11, "status": "completed", "conclusion": "failure",
+                         "event": "push"},
+                    ]}, ""
+                return True, {"workflow_runs": [
+                    {"id": 1, "workflow_id": workflow_id, "status": "completed", "conclusion": "success",
+                     "event": "push"},
+                ]}, ""
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh)
+        component = next(c for c in report["status"]["components"] if c["name"] == "promote-channels")
+        self.assertEqual((component["status"], component["reason"]), ("Failed", "DailyValidationFailed"))
+        self.assertIn("47028304206", component["message"])
+        self.assertIn("promotion ended with success", component["message"])
+
+    def test_shell_hooks_degrade_local_agentctl(self) -> None:
+        local = _healthy_local()
+        local.shell_hooks = {
+            "ok": False,
+            "findings": [{"kind": "chpwd", "source": "/home/x/.zshrc", "detail": "eza"}],
+            "fix": "Run every command with an absolute path and `< /dev/null`.",
+        }
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), local, offline=True)
+        component = next(c for c in report["status"]["components"] if c["name"] == "agentctl")
+        self.assertEqual(component["reason"], "LocalIntegrityFailed")
+        self.assertIn("chpwd", component["message"])
+        self.assertIn("< /dev/null", component["remediation"] or component["message"])
+
     def test_summary_adds_one_telemetry_line_only_when_present(self) -> None:
         report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), offline=True)
         self.assertNotIn("Telemetry", ss.render_summary(report))
@@ -637,7 +803,7 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertEqual(payload["apiVersion"], ss.API_VERSION)
         self.assertEqual(payload["kind"], ss.KIND)
         self.assertTrue(payload["status"]["offline"])
-        self.assertEqual(len(payload["status"]["components"]), 12)
+        self.assertEqual(len(payload["status"]["components"]), 13)
 
         strict_bad = copy.deepcopy(_load_repo_manifest())
         strict_bad["spec"]["router"]["mode"] = "remote"

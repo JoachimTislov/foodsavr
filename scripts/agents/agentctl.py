@@ -38,6 +38,7 @@ import trace_facts as tf  # noqa: E402
 import session_archive as sa  # noqa: E402
 import system_status as ss  # noqa: E402
 import harness_usage as hu  # noqa: E402
+import shell_hooks as shell_hooks_mod  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts" / "github"))
 from workflow_inventory import (  # noqa: E402
@@ -722,7 +723,9 @@ def session_find(args: argparse.Namespace) -> int:
 def session_current(args: argparse.Namespace) -> int:
     """Show the auto-detected session, how to reopen it, and hook status."""
     identity = tr.detect_session()
+    registered = tr.register_session(Path(args.root).expanduser(), identity) if identity else None
     print(json.dumps({"session": identity.as_dict() if identity else None,
+                      "registered": registered,
                       "locators": [tr.locate(i) for i in ([identity.session_id, *identity.related] if identity else [])],
                       "hooks": tr.hooks_status(Path(args.root).expanduser())}, indent=2, sort_keys=True))
     return 0 if identity else 1
@@ -2224,7 +2227,12 @@ def doctor(args: argparse.Namespace) -> int:
         }
         for provider, spec in runner_specs.items()
     }
-    print(json.dumps({"runner": str(ROOT), "providers": result, "traceability": traceability_report()}, indent=2, sort_keys=True))
+    print(json.dumps({
+        "runner": str(ROOT),
+        "providers": result,
+        "traceability": traceability_report(),
+        "shell": shell_hooks_mod.probe(),
+    }, indent=2, sort_keys=True))
     return 0
 
 
@@ -2256,6 +2264,7 @@ def _local_system_snapshot(*, probe_archive: bool = False) -> ss.LocalSnapshot:
         providers_write=providers_rw,
         router_status=_router_status_payload(),
         archive_report=archive_report(records(INDEX), probe=probe_archive),
+        shell_hooks=shell_hooks_mod.probe(live=False),
     )
 
 

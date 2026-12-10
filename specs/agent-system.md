@@ -14,7 +14,7 @@ One agent controller, `scripts/agents/agentctl`, governs workflows, policies, ro
 
 ### 2.1 Session traceability
 
-Every agent commit carries an `Agent-Session` trailer (#271). The `prepare-commit-msg` hook detects the harness identity and writes the trailer. `agentctl check-pr` checks the commits against the PR base. List commits for a session with `agentctl sessions commits <harness>:<id>`.
+Every agent commit carries an `Agent-Session` trailer (#271). The `prepare-commit-msg` hook detects the harness identity and writes the trailer. `agentctl check-pr` checks the commits against the PR base and fails an agent PR whose body has a missing or empty `Model-Used` (#700). The `pr` skill fills `Model-Used` from `agentctl sessions current` (`session.model` / `AGENT_MODEL`). Session registration records that model in disposable `.agents/state/sessions.jsonl` so `agentctl trace` can answer which model wrote the work. List commits for a session with `agentctl sessions commits <harness>:<id>`.
 
 Keep sessions stateless by recording why a change exists in its commit, issue, PR or spec. Use Repowise for repository code, decisions and history. Use Git trailers and GitHub PR commits, closing-issue links and workflow metadata for delivery provenance. Use harness history for liveness, end times and work without a commit. Report unavailable evidence when those sources lack it.
 
@@ -47,7 +47,7 @@ scripts/agents/agentctl router matrix
 
 CI runs `repository-health.json` without `--execute`, which normally reports `planned`. The step passes on `planned` or `succeeded` with exit code 0. `unavailable` raises a notice and does not pass, because health is unverified. Every other outcome, including `failed` or unreadable output, raises an error.
 
-Run `make agent-status` for service health, one recovery action per degraded component, quotas, and recent activity. Use `scripts/agents/agentctl status -o json` for automation or `--offline` to skip remote probes.
+Run `make agent-status` for service health, one recovery action per degraded component, quotas, and recent activity. Use `scripts/agents/agentctl status -o json` for automation or `--offline` to skip remote probes. `observability/audit` reports freshness from the latest published snapshot on `agent-audit-history` and the scheduled `Agent Ops: audit` run (`deferred`, `stale`, `failed`, `disabled`, `unknown`, or healthy; `ForkDisabled` on forks). `observability/fault-intake` derives polling health from the scheduled poll and its executed work, including WIF authentication failure. `delivery/promote-channels` surfaces a red required daily `Pull Request` validation even when the promotion run itself succeeded. `agentctl doctor` (and `status`) also flags a `chpwd` hook or `ls`/`cd` alias that can block on stdin (#648).
 
 Each remediation declares an action class: `revertable`, `billing`, `secret`, `deploy`, `one-way`, or `protected-write`. `revertable` maps to `[agent]`; every other class maps to `[owner]` ([ADR 0003](decisions/0003-autonomous-execution-boundary.md)). The mapping is a single table in `scripts/agents/system_status.py` (`ACTION_CLASS_OWNER`), not per-component `owner=` arguments. A component whose steps mix agent and owner work lists the next agent step as `[agent]`. Once only owner steps remain, it lists one short owner command (for example `make session-archive` when `observability/transcript-archive` is only missing the billing link). Orphaned-workflow cleanup is `scripts/agents/agentctl workflow disable-orphaned --apply`.
 
