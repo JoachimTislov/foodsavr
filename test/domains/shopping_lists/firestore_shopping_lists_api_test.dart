@@ -179,7 +179,7 @@ void main() {
       expect(bought.duplicate, false);
       expect(bought.entry.checked, true);
       expect(bought.entry.boughtAt, isNotNull);
-      expect(bought.stockOutcome.entries.single.quantity, 2);
+      expect(bought.stockOutcome!.entries.single.quantity, 2);
 
       // Exactly one inventory entry exists for the product.
       final inventoryDocs = await firestore

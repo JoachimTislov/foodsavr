@@ -41,10 +41,26 @@ void main() {
     }
   });
 
+  test('switching module_inventory off remotely disables inventory and its '
+      'dependents, never inventoryData', () {
+    final preferences = signedInPreferences(repository);
+    addTearDown(preferences.dispose);
+    final resolver = bundledResolver(preferences, off: {'module_inventory'});
+    addTearDown(resolver.dispose);
+
+    expect(resolver.isEnabled(FeatureModuleIds.inventory), isFalse);
+    expect(resolver.isEnabled(FeatureModuleIds.barcodeScan), isFalse);
+    expect(resolver.isEnabled(FeatureModuleIds.receiptScan), isFalse);
+    expect(resolver.isEnabled(FeatureModuleIds.expiryTracking), isFalse);
+    // Access to one's own data is never switched off (ADR 0008).
+    expect(resolver.isEnabled(FeatureModuleIds.inventoryData), isTrue);
+  });
+
   test('a module switched off in Remote Config goes off in the running app, '
       'with its dependents', () async {
     final bundled = bundledCatalog();
     final catalog = FeatureModuleRegistry([
+      bundled.module(FeatureModuleIds.inventoryData),
       bundled.module(FeatureModuleIds.inventory),
       bundled.module(FeatureModuleIds.expiryTracking),
       bundled.module(FeatureModuleIds.barcodeScan),
@@ -165,8 +181,9 @@ void main() {
     final resolver = bundledResolver(preferences);
     addTearDown(resolver.dispose);
 
+    // inventoryData is never hideable: it is access to one's own data.
     expect(
-      () => resolver.setHidden(FeatureModuleIds.inventory, true),
+      () => resolver.setHidden(FeatureModuleIds.inventoryData, true),
       throwsArgumentError,
     );
   });

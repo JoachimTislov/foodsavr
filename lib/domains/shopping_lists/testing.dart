@@ -3,13 +3,15 @@
 /// It mirrors the Firestore adapter's semantics exactly: deterministic buy
 /// operation ids persisted before the stock command runs, exactly one
 /// inventory entry per bought item, `duplicate: true` on a retry, a fresh
-/// operation after a reverted buy, and the same [DomainEvent]s published to
-/// the same optional bus.
+/// operation after a reverted buy, the paused-inventory outbox of D8
+/// (create-only queued buys, cancel-by-delete, apply-once replay), and the
+/// same [DomainEvent]s published to the same optional bus.
 library;
 
 import 'package:clock/clock.dart';
 
 import '../../contracts/domain_event.dart';
+import '../../contracts/domain_lifecycle.dart';
 import '../../contracts/ids.dart';
 import '../../contracts/product_snapshot.dart';
 import '../../contracts/stock_command.dart';
@@ -21,15 +23,24 @@ import 'api.dart';
 
 /// A [ShoppingListsApi] that keeps entries in memory and records every
 /// buy and event.
-class FakeShoppingListsApi implements ShoppingListsApi {
-  FakeShoppingListsApi({InventoryApi? inventory, DomainEventBus? eventBus})
-    : _inventory = inventory,
-      _bus = eventBus;
+class FakeShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
+  FakeShoppingListsApi({
+    InventoryApi? inventory,
+    DomainEventBus? eventBus,
+    DomainLifecycle? lifecycle,
+  }) : _inventory = inventory,
+       _bus = eventBus,
+       _lifecycle = lifecycle;
 
   final InventoryApi? _inventory;
   final DomainEventBus? _bus;
+  final DomainLifecycle? _lifecycle;
 
   final Map<String, _FakeShoppingEntry> _entries = {};
+
+  /// The queued buys of each owner, keyed by owner then operation id.
+  final Map<String, Map<String, PendingBuyOperation>> _pending = {};
+
   var _nextEntryId = 0;
 
   /// Every event this fake published, in order, bus or not.
@@ -142,21 +153,28 @@ class FakeShoppingListsApi implements ShoppingListsApi {
     entry.pendingOperationId = operation;
     entry.updatedAt = clock.now().toUtc();
 
+    final lines = [
+      StockLine(product: entry.product, quantity: entry.quantity.toDouble()),
+    ];
+
+    // A paused inventory answers nothing: the buy queues in the outbox
+    // instead, either by its own mode or by the inventory's rejection (D8).
+    if (_lifecycle?.isPaused('inventory') ?? false) {
+      return _queuePausedBuy(ownerId, entryId, entry, operation, lines);
+    }
+
     final StockOutcome outcome;
     try {
       outcome = await inventory.applyStock(
         AddStockCommand(
           operationId: operation,
           ownerId: ownerId,
-          lines: [
-            StockLine(
-              product: entry.product,
-              quantity: entry.quantity.toDouble(),
-            ),
-          ],
+          lines: lines,
           occurredAt: clock.now(),
         ),
       );
+    } on DomainPausedException {
+      return _queuePausedBuy(ownerId, entryId, entry, operation, lines);
     } on Object {
       await _publish(
         () => ItemBuyRejected(
@@ -164,10 +182,7 @@ class FakeShoppingListsApi implements ShoppingListsApi {
           ownerId: ownerId,
           occurredAt: clock.now(),
           listEntryId: entryId,
-          line: StockLine(
-            product: entry.product,
-            quantity: entry.quantity.toDouble(),
-          ),
+          line: lines.single,
         ),
       );
       rethrow;
@@ -185,10 +200,7 @@ class FakeShoppingListsApi implements ShoppingListsApi {
           ownerId: ownerId,
           occurredAt: clock.now(),
           listEntryId: entryId,
-          line: StockLine(
-            product: entry.product,
-            quantity: entry.quantity.toDouble(),
-          ),
+          line: lines.single,
         ),
       );
     }
@@ -210,6 +222,20 @@ class FakeShoppingListsApi implements ShoppingListsApi {
     }
     final operation =
         entry.pendingOperationId ?? OperationId('buy:${entryId.value}');
+    final queued = _pending[ownerId.value]?.remove(operation.value);
+    if (queued != null) {
+      // The buy never reached inventory: the cancel is the delete of its
+      // queued operation, and no stock effect is reverted (D8).
+      entry.checked = false;
+      entry.boughtAt = null;
+      entry.pendingOperationId = _nextOperationId(operation);
+      entry.updatedAt = clock.now().toUtc();
+      return RevertOutcome(
+        operationId: operation,
+        ownerId: ownerId,
+        reverted: true,
+      );
+    }
     final outcome = await inventory.revertEffect(ownerId, operation);
     if (entry.checked || outcome.reverted) {
       entry.checked = false;
@@ -218,6 +244,92 @@ class FakeShoppingListsApi implements ShoppingListsApi {
       entry.updatedAt = clock.now().toUtc();
     }
     return outcome;
+  }
+
+  @override
+  Future<List<PendingBuyOperation>> listPending(OwnerId ownerId) async => [
+    for (final operation
+        in _pending[ownerId.value]?.values.toList() ??
+            const <PendingBuyOperation>[])
+      operation,
+  ];
+
+  @override
+  Future<int> replayPending(OwnerId ownerId) async {
+    var replayed = 0;
+    for (final operation in await listPending(ownerId)) {
+      final inventory = _requireInventory();
+      final StockOutcome outcome;
+      try {
+        outcome = await inventory.applyStock(
+          AddStockCommand(
+            operationId: operation.operationId,
+            ownerId: ownerId,
+            lines: operation.lines,
+            occurredAt: clock.now(),
+          ),
+        );
+      } on DomainPausedException {
+        // Still paused: the rest stays queued for the next replay.
+        return replayed;
+      }
+      _pending[ownerId.value]?.remove(operation.operationId.value);
+      replayed++;
+      if (!outcome.duplicate) {
+        final entry = _entries[operation.listEntryId.value];
+        if (entry?.pendingOperationId == operation.operationId) {
+          entry!.boughtAt = clock.now().toUtc();
+          entry.updatedAt = clock.now().toUtc();
+        }
+        for (var i = 0; i < operation.lines.length; i++) {
+          await _publish(
+            () => ItemBought(
+              eventId: i == 0
+                  ? operation.operationId.value
+                  : '${operation.operationId.value}:$i',
+              ownerId: ownerId,
+              occurredAt: clock.now(),
+              listEntryId: operation.listEntryId,
+              line: operation.lines[i],
+            ),
+          );
+        }
+      }
+    }
+    return replayed;
+  }
+
+  /// Queues [operation] for [entryId]: create-only, so a retry finds its
+  /// operation and queues nothing again (D8).
+  Future<BuyEntryOutcome> _queuePausedBuy(
+    OwnerId ownerId,
+    ListEntryId entryId,
+    _FakeShoppingEntry entry,
+    OperationId operation,
+    List<StockLine> lines,
+  ) async {
+    final alreadyQueued =
+        _pending[ownerId.value]?.containsKey(operation.value) ?? false;
+    if (!alreadyQueued) {
+      _pending.putIfAbsent(
+        ownerId.value,
+        () => {},
+      )[operation.value] = PendingBuyOperation(
+        operationId: operation,
+        ownerId: ownerId,
+        listEntryId: entryId,
+        lines: lines,
+        createdAt: clock.now().toUtc(),
+      );
+    }
+    entry.checked = true;
+    entry.updatedAt = clock.now().toUtc();
+    return BuyEntryOutcome(
+      entry: entry.asShoppingListEntry(),
+      stockOutcome: null,
+      duplicate: alreadyQueued,
+      queued: true,
+    );
   }
 
   ShoppingListEntry _create(

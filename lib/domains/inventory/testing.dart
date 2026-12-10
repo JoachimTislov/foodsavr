@@ -11,6 +11,7 @@ library;
 import 'package:clock/clock.dart';
 
 import '../../contracts/domain_event.dart';
+import '../../contracts/domain_lifecycle.dart';
 import '../../contracts/ids.dart';
 import '../../contracts/product_snapshot.dart';
 import '../../contracts/stock_command.dart';
@@ -20,10 +21,17 @@ import '../../platform/events/domain_event_bus.dart';
 import 'api.dart';
 
 /// An [InventoryApi] that keeps entries in memory and records every call.
+///
+/// It enforces the optional [DomainLifecycle] exactly like the Firestore
+/// adapter: reads work while `inventory` is paused or disabled, and every
+/// mutating method throws a [DomainPausedException] first.
 class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
-  FakeInventoryApi({DomainEventBus? eventBus}) : _bus = eventBus;
+  FakeInventoryApi({DomainEventBus? eventBus, DomainLifecycle? lifecycle})
+    : _bus = eventBus,
+      _lifecycle = lifecycle;
 
   final DomainEventBus? _bus;
+  final DomainLifecycle? _lifecycle;
 
   final Map<String, _FakeEntry> _entries = {};
   final Map<(String, String), _FakeEffect> _effects = {};
@@ -52,7 +60,12 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
       _effects[(ownerId.value, operationId.value)]?.reverted == false;
 
   @override
-  Future<StockOutcome> applyStock(StockCommand command) async {
+  Future<StockOutcome> applyStock(StockCommand command) {
+    _lifecycle?.requireActive('inventory');
+    return _applyStock(command);
+  }
+
+  Future<StockOutcome> _applyStock(StockCommand command) async {
     final quantities = [
       for (final line in command.lines) _requireWholePositive(line.quantity),
     ];
@@ -106,7 +119,12 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
   }
 
   @override
-  Future<RevertOutcome> revertEffect(
+  Future<RevertOutcome> revertEffect(OwnerId ownerId, OperationId operationId) {
+    _lifecycle?.requireActive('inventory');
+    return _revertEffect(ownerId, operationId);
+  }
+
+  Future<RevertOutcome> _revertEffect(
     OwnerId ownerId,
     OperationId operationId,
   ) async {
@@ -209,6 +227,29 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
     String? locationId,
     String? notes,
     List<String> tags = const [],
+  }) {
+    _lifecycle?.requireActive('inventory');
+    return _addEntry(
+      ownerId,
+      product: product,
+      quantity: quantity,
+      operationId: operationId,
+      expiryDate: expiryDate,
+      locationId: locationId,
+      notes: notes,
+      tags: tags,
+    );
+  }
+
+  Future<InventoryEntry> _addEntry(
+    OwnerId ownerId, {
+    required ProductSnapshot product,
+    required int quantity,
+    required OperationId operationId,
+    DateTime? expiryDate,
+    String? locationId,
+    String? notes,
+    List<String> tags = const [],
   }) async {
     _requirePositive(quantity);
     final key = (ownerId.value, operationId.value);
@@ -258,13 +299,16 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
     InventoryEntryId entryId, {
     required int quantity,
     required OperationId operationId,
-  }) => _changeEntry(
-    ownerId,
-    entryId,
-    quantity: quantity,
-    operationId: operationId,
-    discard: false,
-  );
+  }) {
+    _lifecycle?.requireActive('inventory');
+    return _changeEntry(
+      ownerId,
+      entryId,
+      quantity: quantity,
+      operationId: operationId,
+      discard: false,
+    );
+  }
 
   @override
   Future<StockOutcome> discardEntry(
@@ -272,13 +316,16 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
     InventoryEntryId entryId, {
     required int quantity,
     required OperationId operationId,
-  }) => _changeEntry(
-    ownerId,
-    entryId,
-    quantity: quantity,
-    operationId: operationId,
-    discard: true,
-  );
+  }) {
+    _lifecycle?.requireActive('inventory');
+    return _changeEntry(
+      ownerId,
+      entryId,
+      quantity: quantity,
+      operationId: operationId,
+      discard: true,
+    );
+  }
 
   Future<StockOutcome> _changeEntry(
     OwnerId ownerId,
@@ -362,7 +409,12 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
   }
 
   @override
-  Future<void> deleteEntry(OwnerId ownerId, InventoryEntryId entryId) async {
+  Future<void> deleteEntry(OwnerId ownerId, InventoryEntryId entryId) {
+    _lifecycle?.requireActive('inventory');
+    return _deleteEntry(ownerId, entryId);
+  }
+
+  Future<void> _deleteEntry(OwnerId ownerId, InventoryEntryId entryId) async {
     _entries.remove(entryId.value);
   }
 
