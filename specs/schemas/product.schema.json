@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "foodsavr://product",
   "title": "Product",
-  "description": "Inventory product (freezed). Code anchor: lib/models/product_model.dart. Firestore collection: products",
+  "description": "Catalogue product (freezed). Quantity and expiry live on inventory entries. Code anchor: lib/models/product_model.dart. Firestore collection: products",
   "type": "object",
   "required": ["id", "name", "description", "userId"],
   "properties": {
@@ -10,25 +10,6 @@
     "name": { "type": "string" },
     "description": { "type": "string" },
     "userId": { "type": "string", "description": "Owner of the product" },
-    "expiries": {
-      "type": "array",
-      "default": [],
-      "items": {
-        "type": "object",
-        "required": ["quantity", "expirationDate"],
-        "properties": {
-          "quantity": { "type": "integer", "minimum": 0 },
-          "expirationDate": { "type": "string", "format": "date-time" },
-          "estimated": { "type": "boolean", "default": false },
-          "estimatedFromHistory": { "type": ["boolean", "null"] },
-          "unmatched": { "type": "boolean", "default": false, "description": "True while these units still wait for a barcode match. Distinct from estimated: confirming a date does not close the receipt line." },
-          "registeredAt": { "type": ["string", "null"], "format": "date-time" }
-        }
-      },
-      "description": "Quantities and their expiration dates (ExpiryEntry)"
-    },
-    "shelfLifeHistory": { "type": "object", "default": {}, "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "Recent confirmed shelf-life observations keyed by registration and expiry dates" },
-    "nonExpiringQuantity": { "type": "integer", "default": 0 },
     "category": { "type": ["string", "null"] },
     "imageUrl": { "type": ["string", "null"] },
     "barcode": { "type": ["string", "null"] },
