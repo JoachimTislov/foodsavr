@@ -6,7 +6,6 @@ import 'package:injectable/injectable.dart';
 
 import '../models/product_model.dart';
 import '../utils/barcode_validator.dart';
-import '../service_locator.dart';
 import 'ingestion_pipeline.dart';
 import 'open_food_facts_client.dart';
 import 'product_service.dart';
@@ -17,11 +16,9 @@ typedef BarcodeLookup = Future<OffProductData?> Function(String barcode);
 
 @injectable
 class BarcodeScannerService {
-  BarcodeScannerService({
-    IngestionPipeline? pipeline,
-    @ignoreParam ProductService? products,
-  }) : _pipeline = pipeline ?? IngestionPipeline(),
-       _products = products;
+  BarcodeScannerService({IngestionPipeline? pipeline, ProductService? products})
+    : _pipeline = pipeline ?? IngestionPipeline(),
+      _products = products;
 
   final IngestionPipeline _pipeline;
   final ProductService? _products;
@@ -308,11 +305,7 @@ class BarcodeScannerService {
 
     try {
       final saved = await saveProduct(product);
-      final products =
-          _products ??
-          (getIt.isRegistered<ProductService>()
-              ? getIt<ProductService>()
-              : null);
+      final products = _products;
       if (products != null) {
         final batch = draft.batch;
         await products.addExpiry(
