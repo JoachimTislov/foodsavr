@@ -286,8 +286,9 @@ class ImportService implements IImportService {
                 savedProduct = product.copyWith(id: resumedId);
               } else {
                 savedProduct = await saveProduct(product);
-                if (stock != null)
+                if (stock != null) {
                   _resumedProductIds[lineKey] = savedProduct.id;
+                }
               }
               if (stock != null) {
                 final batch = draft.batch;
