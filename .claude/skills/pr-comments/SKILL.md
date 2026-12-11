@@ -1,1 +1,0 @@
-../../../.agents/skills/pr-comments/SKILL.md

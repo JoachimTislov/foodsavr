@@ -1,1 +1,0 @@
-../../../.agents/skills/integration-flow/SKILL.md
