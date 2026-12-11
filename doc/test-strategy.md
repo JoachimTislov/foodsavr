@@ -6,7 +6,8 @@ This document defines the evaluation and validation strategy for foodsavr, track
 
 | Layer | Tool | Scope | When it runs |
 | :--- | :--- | :--- | :--- |
-| Static analysis | `flutter analyze`, Copilot, Qodo, CodeRabbit | Lint, architecture, review | Every PR |
+| Static analysis | `flutter analyze`, Copilot, Qodo | Lint, architecture, review | Every PR |
+| Review on request | CodeRabbit | On-demand review | `@coderabbitai review` |
 | Unit | `flutter test test/` | Models, services, validation logic — pure Dart, no Firebase | Every change to `lib/`, `test/` |
 | Smoke (web) | Playwright (`test/e2e/tests/*.smoke.spec.ts`) | App boots, landing renders, no console errors | Web build affected |
 | Smoke (Android) | `adb install` + launch on API 34 emulator | APK installs, main activity resumes in foreground, no fatal crash | Android build affected |

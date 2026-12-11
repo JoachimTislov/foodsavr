@@ -3,4 +3,9 @@ reviews:
     - "!research/**"
     - "!stitch/**"
   auto_review:
-    drafts: true
+    enabled: false
+  review_status: false
+  review_progress: false
+  commit_status: false
+chat:
+  auto_reply: false
