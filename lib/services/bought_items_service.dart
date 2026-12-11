@@ -62,8 +62,14 @@ class BoughtItemsService {
         category: ProductCategory.inferFromName(textItem.name),
       ),
     );
-    await _place(created, textItem.quantity);
-    Future<void> discard() => _products.deleteProduct(created.id);
+    final placed = await _place(created, textItem.quantity);
+    Future<void> discard() async {
+      if (placed != null) {
+        await _entries?.deleteEntry(OwnerId(created.userId), placed.id);
+      }
+      await _products.deleteProduct(created.id);
+    }
+
     await _orUndo(
       () => _collections.stockTextItem(
         list.id,
@@ -125,11 +131,11 @@ class BoughtItemsService {
     }
   }
 
-  Future<void> _place(Product product, int quantity) async {
+  Future<InventoryEntry?> _place(Product product, int quantity) async {
     final entries = _entries;
-    if (entries == null || quantity < 1) return;
+    if (entries == null || quantity < 1) return null;
     final expiry = _shelfLife.estimateExpiration(product);
-    await entries.addEntry(
+    return entries.addEntry(
       OwnerId(product.userId),
       product: product.snapshot,
       quantity: quantity,

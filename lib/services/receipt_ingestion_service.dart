@@ -30,6 +30,10 @@ class ReceiptIngestionService {
   final IngestionPipeline _pipeline;
   final IntakeReceiptLineTracker? _receiptLines;
 
+  /// Product id kept when the catalogue write succeeded and the batch did not,
+  /// so the next ingest of that line resumes the batch.
+  final Map<String, String> _resumedProductIds = {};
+
   ReceiptIngestionService(
     this._productService,
     this._collectionService,
@@ -255,6 +259,7 @@ class ReceiptIngestionService {
         final savedProduct = targetProductId == null
             ? await _saveDraft(
                 _pipeline.toProduct(evaluated, userId: userId, now: now),
+                resumeKey: evaluated.input.id,
               )
             : await _addToExistingProduct(
                 targetProductId,
@@ -365,8 +370,21 @@ class ReceiptIngestionService {
   }
 
   /// Saves the catalogue product, then its units as an inventory batch.
-  Future<Product> _saveDraft(IngestedDraft draft) async {
-    final saved = await _productService.addProduct(draft.product);
+  ///
+  /// [resumeKey] keeps the saved id when the batch write fails, so a retry
+  /// adds the batch to that product instead of creating another one.
+  Future<Product> _saveDraft(
+    IngestedDraft draft, {
+    required String resumeKey,
+  }) async {
+    final known = _resumedProductIds[resumeKey];
+    final Product saved;
+    if (known != null) {
+      saved = draft.product.copyWith(id: known);
+    } else {
+      saved = await _productService.addProduct(draft.product);
+      _resumedProductIds[resumeKey] = saved.id;
+    }
     final batch = draft.batch;
     await _productService.addExpiry(
       saved.id,
@@ -376,6 +394,7 @@ class ReceiptIngestionService {
       unmatched: batch.unmatched,
       registeredAt: batch.registeredAt,
     );
+    _resumedProductIds.remove(resumeKey);
     return saved;
   }
 

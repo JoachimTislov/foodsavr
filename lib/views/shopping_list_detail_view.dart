@@ -12,6 +12,7 @@ import '../domains/shopping_lists/api.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/bought_items_service.dart';
+import '../services/owned_stock.dart';
 import '../services/camera_capability.dart';
 import '../services/feature_module_registry.dart';
 import '../services/pending_purchase_removal_reconciler.dart';
@@ -548,6 +549,7 @@ class _ShoppingListDetailViewState
         final existing = known
             .where((product) => product.id == productId)
             .firstOrNull;
+        final quantity = (entry['quantity'] as num?)?.toInt() ?? 1;
         if (existing != null) {
           final stocked = await collectionService.getInventoriesByProductId(
             currentCollection.userId,
@@ -558,18 +560,19 @@ class _ShoppingListDetailViewState
               currentCollection.id,
               productId,
             );
+            await _placeListUnits(existing, quantity);
           } else {
             // The product is stock now, so the list gets its own copy.
-            await createInCollection(
+            final saved = await createInCollection(
               existing.copyWith(id: ''),
               currentCollection.id,
             );
+            await _placeListUnits(saved, quantity);
           }
         } else {
           final name = entry['name']?.toString() ?? '';
-          final quantity = (entry['quantity'] as num?)?.toInt() ?? 1;
           if (!mounted || !await _confirmRecreate(name, quantity)) return;
-          await createInCollection(
+          final saved = await createInCollection(
             Product(
               id: '',
               name: name,
@@ -578,12 +581,38 @@ class _ShoppingListDetailViewState
             ),
             currentCollection.id,
           );
+          await _placeListUnits(saved, quantity);
         }
         if (mounted) await refreshCollectionAndProducts();
       } catch (_) {
         showMessage('common.somethingWentWrong'.tr());
       }
     });
+  }
+
+  /// Puts [quantity] undated units on [product] so the list row is the
+  /// purchase count. Quantity stays on an inventory entry. A product that
+  /// already has units is left as it is.
+  Future<void> _placeListUnits(Product product, int quantity) async {
+    if (quantity < 1 || !getIt.isRegistered<InventoryApi>()) return;
+    if (getIt.isRegistered<OwnedStock>()) {
+      final rows = await getIt<OwnedStock>().list(product.userId);
+      final current = rows.where((row) => row.id == product.id).firstOrNull;
+      if (current != null && current.quantity > 0) return;
+    }
+    final now = DateTime.now();
+    await getIt<InventoryApi>().applyStock(
+      AddStockCommand(
+        operationId: OperationId(
+          'readd-${product.id}-${now.microsecondsSinceEpoch}',
+        ),
+        ownerId: OwnerId(product.userId),
+        lines: [
+          StockLine(product: product.snapshot, quantity: quantity.toDouble()),
+        ],
+        occurredAt: now,
+      ),
+    );
   }
 
   Future<void> _setMoveImmediately(bool value) async {

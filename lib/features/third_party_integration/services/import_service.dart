@@ -23,6 +23,10 @@ class ImportService implements IImportService {
   final IntakeReceiptLineTracker? _receiptLines;
   final ProductService? _products;
 
+  /// Product id kept when the catalogue write succeeded and the batch did not,
+  /// so the next import of that line resumes the batch.
+  final Map<String, String> _resumedProductIds = {};
+
   /// Only [sources], [storage], [credentials] and [pipeline] are read beyond
   /// auth and logging; [client] stays for existing callers. Without a registry
   /// nothing is imported.
@@ -275,8 +279,16 @@ class ImportService implements IImportService {
               continue;
             }
             try {
-              final savedProduct = await saveProduct(product);
               final stock = _products;
+              final resumedId = _resumedProductIds[lineKey];
+              final Product savedProduct;
+              if (resumedId != null) {
+                savedProduct = product.copyWith(id: resumedId);
+              } else {
+                savedProduct = await saveProduct(product);
+                if (stock != null)
+                  _resumedProductIds[lineKey] = savedProduct.id;
+              }
               if (stock != null) {
                 final batch = draft.batch;
                 await stock.addExpiry(
@@ -287,6 +299,7 @@ class ImportService implements IImportService {
                   unmatched: batch.unmatched,
                   registeredAt: batch.registeredAt,
                 );
+                _resumedProductIds.remove(lineKey);
               }
               products.add(savedProduct);
               seenTransactions?.add(lineKey);

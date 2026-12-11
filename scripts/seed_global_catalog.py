@@ -137,8 +137,6 @@ def firestore_fields(product: dict[str, str]) -> dict:
         "name": string(product["name"]),
         "description": string(product["description"]),
         "userId": string("global"),
-        "expiries": {"arrayValue": {"values": []}},
-        "nonExpiringQuantity": {"integerValue": "0"},
         "category": string(product["category"]),
         "imageUrl": string(""),
         "barcode": string(product["barcode"]),

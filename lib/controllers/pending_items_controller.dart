@@ -51,6 +51,13 @@ class PendingItem {
   /// True once the user chose to create a new product over the suggestion.
   bool _createNew = false;
 
+  /// Keeps [productId] after the catalogue write so a failed batch retry
+  /// adds stock to that product instead of creating another one.
+  void rememberCreated(String productId) {
+    _createNew = false;
+    _pickedProductId = productId;
+  }
+
   int _quantity;
 }
 
@@ -488,6 +495,7 @@ class PendingItemsController extends ChangeNotifier {
     final expiry = draft.batch;
     if (target == null) {
       final saved = await _products.addProduct(draft.product);
+      item.rememberCreated(saved.id);
       await _products.addExpiry(
         saved.id,
         expiry.expirationDate,

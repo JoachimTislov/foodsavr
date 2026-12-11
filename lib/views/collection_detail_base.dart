@@ -404,7 +404,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
 
   /// Saves [draft] as a new product in [collectionId]. It is deleted again if
   /// it cannot be added, so a retry leaves no stray copy.
-  Future<void> createInCollection(Product draft, String collectionId) async {
+  Future<Product> createInCollection(Product draft, String collectionId) async {
     final saved = await productService.createProduct(draft);
     try {
       await collectionService.addProductToCollection(collectionId, saved.id);
@@ -412,6 +412,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
       await productService.deleteProduct(saved.id);
       rethrow;
     }
+    return saved;
   }
 
   Future<void> deleteProduct(StockedProduct product) =>
