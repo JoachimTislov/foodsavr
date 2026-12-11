@@ -49,14 +49,16 @@ class SkillCatalogTest(unittest.TestCase):
         agent_skills.sync(self.root, skills)
         self.assertEqual([], agent_skills.drift(self.root, skills))
         self.assertEqual([], agent_skills.context_errors(self.root))
-        claude = self.root / ".claude/skills/build/refs/notes.md"
+        claude = self.root / ".claude/skills/build"
         self.assertTrue(claude.is_symlink())
-        self.assertEqual("Notes.\n", claude.read_text(encoding="utf-8"))
-        self.assertTrue((self.root / ".claude/skills/retro/SKILL.md").is_symlink())
-        self.assertTrue((self.root / ".grok/skills/build/refs/notes.md").is_symlink())
-        self.assertTrue((self.root / ".grok/skills/retro/SKILL.md").is_symlink())
-        self.assertTrue((self.root / ".vibe/skills/build/SKILL.md").is_symlink())
-        self.assertTrue((self.root / ".vibe/skills/retro/SKILL.md").is_symlink())
+        self.assertEqual("../../.agents/skills/build", os.readlink(claude))
+        self.assertEqual("Notes.\n", (claude / "refs/notes.md").read_text(encoding="utf-8"))
+        self.assertTrue((self.root / ".claude/skills/retro").is_symlink())
+        self.assertTrue((self.root / ".grok/skills/build").is_symlink())
+        self.assertTrue((self.root / ".grok/skills/retro").is_symlink())
+        self.assertTrue((self.root / ".vibe/skills/build").is_symlink())
+        self.assertTrue((self.root / ".vibe/skills/retro").is_symlink())
+        self.assertTrue((self.root / ".gemini/skills/build").is_symlink())
         self.assertFalse((self.root / ".gemini/skills/retro").exists())
         self.assertIn(".agents/skills/retro/SKILL.md", (self.root / ".gemini/commands/retro.toml").read_text(encoding="utf-8"))
         self.assertIn("allow_implicit_invocation: false", (self.root / ".agents/skills/retro/agents/openai.yaml").read_text(encoding="utf-8"))
@@ -110,11 +112,19 @@ class SkillCatalogTest(unittest.TestCase):
     def test_drift_detects_stale_and_orphaned_projections(self) -> None:
         skills = self.catalog()
         agent_skills.sync(self.root, skills)
-        write(self.root / ".agents/skills/build/extra.md", "New.\n")
+        os.unlink(self.root / ".claude/skills/build")
+        os.symlink("../../../nowhere", self.root / ".claude/skills/build")
         os.symlink("../../../nowhere", self.root / ".claude/skills/orphan")
         problems = "\n".join(agent_skills.drift(self.root, self.catalog()))
-        self.assertIn(".claude/skills/build/extra.md: projection missing or stale", problems)
+        self.assertIn(".claude/skills/build: projection missing or stale", problems)
         self.assertIn(".claude/skills/orphan: not derived from a skill", problems)
+
+    def test_new_files_reach_projections_without_resync(self) -> None:
+        skills = self.catalog()
+        agent_skills.sync(self.root, skills)
+        write(self.root / ".agents/skills/build/extra.md", "New.\n")
+        self.assertEqual("New.\n", (self.root / ".claude/skills/build/extra.md").read_text(encoding="utf-8"))
+        self.assertEqual([], agent_skills.drift(self.root, self.catalog()))
 
     def test_validation_rejects_mislabelled_and_dangling_skills(self) -> None:
         write(self.root / ".agents/skills/bad/SKILL.md", skill("bad", "human").replace("disable-model-invocation: true\n", "") + "Use the `gone` skill.\n")

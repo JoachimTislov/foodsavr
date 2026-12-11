@@ -1,1 +1,0 @@
-../../../.agents/skills/card/VISUALS.md
