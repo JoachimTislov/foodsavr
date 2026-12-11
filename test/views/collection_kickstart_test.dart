@@ -78,14 +78,9 @@ void main() {
     when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
     when(() => auth.getUserId()).thenReturn('user');
     final products = _Products();
-    when(() => products.getExpired(any())).thenAnswer((_) async => []);
+
     when(() => products.getProducts(any())).thenAnswer((_) async => []);
-    when(
-      () => products.getExpiringSoon(
-        'user',
-        expiringSoonDays: any(named: 'expiringSoonDays'),
-      ),
-    ).thenAnswer((_) async => []);
+
     final collections = _Collections();
     when(
       () => collections.getCollectionsForUser('user', type: any(named: 'type')),

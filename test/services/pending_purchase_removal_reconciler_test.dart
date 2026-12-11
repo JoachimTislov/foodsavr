@@ -20,7 +20,6 @@ void main() {
     name: 'Milk',
     description: '',
     userId: userId,
-    nonExpiringQuantity: 1,
   );
   const list = Collection(
     id: 'shop-1',

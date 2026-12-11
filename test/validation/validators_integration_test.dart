@@ -16,12 +16,6 @@ void main() {
         name: 'Milk',
         description: '',
         userId: 'u1',
-        expiries: [
-          ExpiryEntry(
-            quantity: 1,
-            expirationDate: DateTime.now().add(const Duration(days: 3)),
-          ),
-        ],
       );
       final result = validator.validate(product);
       expect(result.isValid, isTrue);
@@ -38,43 +32,6 @@ void main() {
       final result = validator.validate(product);
       expect(result.isValid, isFalse);
       expect(result.errors.single.field, 'name');
-    });
-
-    test('rejects negative non-expiring quantity', () {
-      final product = Product(
-        id: 'p3',
-        name: 'Milk',
-        description: '',
-        userId: 'u1',
-        nonExpiringQuantity: -1,
-      );
-      final result = validator.validate(product);
-      expect(result.isValid, isFalse);
-      expect(result.errors.single.field, 'nonExpiringQuantity');
-    });
-
-    test('rejects non-positive expiry quantities with index', () {
-      final product = Product(
-        id: 'p4',
-        name: 'Milk',
-        description: '',
-        userId: 'u1',
-        expiries: [
-          ExpiryEntry(
-            quantity: 0,
-            expirationDate: DateTime.now().add(const Duration(days: 1)),
-          ),
-          ExpiryEntry(
-            quantity: -2,
-            expirationDate: DateTime.now().add(const Duration(days: 2)),
-          ),
-        ],
-      );
-      final result = validator.validate(product);
-      expect(result.isValid, isFalse);
-      expect(result.errors.length, 2);
-      expect(result.errors[0].field, 'expiries[0].quantity');
-      expect(result.errors[1].field, 'expiries[1].quantity');
     });
 
     test('ValidationResult equality and toString', () {

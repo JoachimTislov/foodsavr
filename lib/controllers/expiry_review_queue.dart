@@ -1,11 +1,12 @@
 import 'package:core/core.dart';
 
 import '../models/product_model.dart';
+import '../models/stocked_product.dart';
 
-typedef EstimatedBatch = ({Product product, ExpiryEntry entry});
+typedef EstimatedBatch = ({StockedProduct product, ExpiryEntry entry});
 
 List<EstimatedBatch> expiryReviewQueue(
-  Iterable<Product> products, {
+  Iterable<StockedProduct> products, {
   bool includeLongLife = false,
 }) {
   final result = <EstimatedBatch>[];

@@ -48,7 +48,6 @@ void main() {
     name: 'Milk',
     description: '',
     userId: userId,
-    nonExpiringQuantity: 2,
   );
   const inventory = Collection(
     id: 'inv-1',
@@ -227,7 +226,10 @@ void main() {
     // The legacy product registration is untouched (#712 AC 3).
     expect(repository.products, hasLength(1));
     expect(repository.products.single.id, 'milk');
-    expect(repository.products.single.nonExpiringQuantity, 2);
+    expect(
+      repository.products.single.toJson().containsKey('nonExpiringQuantity'),
+      isFalse,
+    );
   });
 
   testWidgets('consuming one entry never touches the other batch', (

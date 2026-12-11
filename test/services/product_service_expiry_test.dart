@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/validation/validation_error.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';
 
@@ -16,32 +17,48 @@ void main() {
     barcode: '0000000999001',
   );
 
-  ProductService serviceFor(FakeProductRepository repository) => ProductService(
+  ProductService serviceFor(
+    FakeProductRepository repository,
+    FakeInventoryApi inventory,
+  ) => ProductService(
     repository,
     ProductModelValidator(),
     Logger(level: Level.off),
+    inventory: inventory,
+    entries: inventory,
   );
 
-  test('addExpiry stores the merged expiry and refreshes the cache', () async {
+  test('addExpiry stores batches and leaves the product document', () async {
     final repository = FakeProductRepository([milk]);
-    final service = serviceFor(repository);
-    await service.getProducts('user-1');
+    final inventory = FakeInventoryApi();
+    final service = serviceFor(repository, inventory);
 
     final date = DateTime(2027, 3, 4);
     await service.addExpiry('p1', date, quantity: 2);
     await service.addExpiry('p1', date);
 
-    final stored = repository.updated.last;
-    expect(stored.expiries.single.quantity, 3);
-    expect((await service.getProducts('user-1')).single.quantity, 3);
+    expect(repository.updated, isEmpty);
+    final entries = await inventory.listEntries(const OwnerId('user-1'));
+    expect(entries, hasLength(2));
+    expect(entries.fold<int>(0, (sum, entry) => sum + entry.quantity), 3);
+    expect(
+      (await service.getProducts(
+        'user-1',
+      )).single.toJson().containsKey('expiries'),
+      isFalse,
+    );
   });
 
   test('addExpiry rejects a quantity that is not positive', () async {
     final repository = FakeProductRepository([milk]);
+    final inventory = FakeInventoryApi();
 
     expect(
-      serviceFor(repository).addExpiry('p1', DateTime(2027), quantity: 0),
-      throwsA(isA<ValidationException>()),
+      serviceFor(
+        repository,
+        inventory,
+      ).addExpiry('p1', DateTime(2027), quantity: 0),
+      throwsArgumentError,
     );
     expect(repository.updated, isEmpty);
   });

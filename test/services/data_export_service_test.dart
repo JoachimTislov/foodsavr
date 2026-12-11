@@ -6,10 +6,13 @@ import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/portability.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/platform/portability/data_export_runner.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/services/data_export_service.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:mocktail/mocktail.dart';
@@ -51,13 +54,15 @@ const _empty = Collection(
   productIds: [],
 );
 
-final _milk = Product(
-  id: 'milk',
-  name: 'Lettmelk "1,0 %"',
-  description: 'Æ ø å\nandre linje',
-  userId: _userId,
-  category: 'dairy',
-  barcode: '0007038010000',
+final _milk = StockedProduct(
+  product: Product(
+    id: 'milk',
+    name: 'Lettmelk "1,0 %"',
+    description: 'Æ ø å\nandre linje',
+    userId: _userId,
+    category: 'dairy',
+    barcode: '0007038010000',
+  ),
   nonExpiringQuantity: 1,
   expiries: [ExpiryEntry(quantity: 2, expirationDate: DateTime(2026, 12, 3))],
 );
@@ -67,11 +72,8 @@ const _cheese = Product(
   description: '',
   userId: _userId,
 );
-const _bread = Product(
-  id: 'bread',
-  name: 'Brød',
-  description: '',
-  userId: _userId,
+const _bread = StockedProduct(
+  product: Product(id: 'bread', name: 'Brød', description: '', userId: _userId),
   nonExpiringQuantity: 3,
 );
 const _template = Product(
@@ -100,16 +102,37 @@ void main() {
   late List<ExportFile> saved;
   late DataExportService service;
 
-  setUp(() {
+  setUp(() async {
     collections = _Collections();
     products = _Products();
     saved = [];
+    final inventory = FakeInventoryApi();
+    const owner = OwnerId(_userId);
+    await inventory.addEntry(
+      owner,
+      product: _milk.product.snapshot,
+      quantity: 2,
+      operationId: const OperationId('milk-dated'),
+      expiryDate: DateTime(2026, 12, 3),
+    );
+    await inventory.addEntry(
+      owner,
+      product: _milk.product.snapshot,
+      quantity: 1,
+      operationId: const OperationId('milk-open'),
+    );
+    await inventory.addEntry(
+      owner,
+      product: _bread.product.snapshot,
+      quantity: 3,
+      operationId: const OperationId('bread'),
+    );
     when(
       () => collections.getCollectionsForUser(_userId),
     ).thenAnswer((_) async => [_fridge, _weekend, _empty]);
     when(
       () => products.getProducts(_userId, forceRefresh: true),
-    ).thenAnswer((_) async => [_milk, _cheese, _bread]);
+    ).thenAnswer((_) async => [_milk.product, _cheese, _bread.product]);
     when(
       () => products.getPersonalProducts(_userId),
     ).thenAnswer((_) async => [_template]);
@@ -121,6 +144,7 @@ void main() {
         return true;
       },
       clock: () => DateTime.utc(2026, 11, 28, 12),
+      stock: OwnedStock(inventory),
     );
   });
 
@@ -221,15 +245,8 @@ void main() {
     final fridgeProducts = (exported.first['products'] as List).cast<Map>();
     // The dangling ID is left out; values are exact, formulas included.
     expect(fridgeProducts.map((p) => p['name']), [_milk.name, _cheese.name]);
-    expect(fridgeProducts.first['expiries'], [
-      {
-        'quantity': 2,
-        'expirationDate': '2026-12-03T00:00:00.000',
-        'estimated': false,
-        'unmatched': false,
-        'registeredAt': null,
-      },
-    ]);
+    expect(fridgeProducts.first.containsKey('expiries'), isFalse);
+    expect(fridgeProducts.first.containsKey('nonExpiringQuantity'), isFalse);
     expect(data['products'], hasLength(3));
     expect(data['savedProducts'], hasLength(1));
   });

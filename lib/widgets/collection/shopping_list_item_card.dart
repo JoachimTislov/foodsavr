@@ -1,13 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import '../common/quick_actions.dart';
 
 /// A shopping-list row that keeps the bought toggle visible at all times and
 /// exposes [QuickActions] (also on the trailing menu button).
 class ShoppingListItemCard extends StatelessWidget {
-  final Product product;
+  final StockedProduct product;
   final bool bought;
 
   /// A change to this item is still being saved, so no other one can start.

@@ -73,15 +73,10 @@ class ProductRepository implements IProductRepository {
     List<InventoryCommand> commands, {
     void Function()? onRejected,
   }) async {
-    final updatedAt = _now().toIso8601String();
     await _syncStatus.queue(() {
       final batch = _firestore.batch();
-      batch.update(_firestore.collection(_collectionName).doc(product.id), {
-        'expiries': [for (final entry in product.expiries) entry.toJson()],
-        'nonExpiringQuantity': product.nonExpiringQuantity,
-        'shelfLifeHistory': product.shelfLifeHistory,
-        'updatedAt': updatedAt,
-      });
+      // Quantity and expiry stay on inventory entries. The inbox still
+      // records the command; the product document is left unchanged.
       final inbox = _firestore
           .collection('owners')
           .doc(userId)

@@ -40,7 +40,6 @@ void main() {
     name: 'Oat drink',
     description: '',
     userId: 'user-1',
-    nonExpiringQuantity: 1,
     barcode: '0000000999001',
   );
 

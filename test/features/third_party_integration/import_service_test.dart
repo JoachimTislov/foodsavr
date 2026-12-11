@@ -168,7 +168,7 @@ void main() {
       expect(written.first.name, 'Tine Helmelk');
       expect(written.first.mappedFromProductId, 'cat-milk');
       expect(written.first.barcode, '7038010000737');
-      expect(written.first.expiries.single.quantity, 2);
+      expect(written.first.toJson().containsKey('expiries'), isFalse);
       // The saved loyalty lines are open receipt lines of the session (S4):
       // the tracker holds their chain and label, never the stored product.
       expect(receiptLines.entryFor('doc-1')?.chain, 'Rema 1000');
@@ -563,7 +563,7 @@ void main() {
         ]),
       ]).importTransactions();
 
-      expect(result.products.single.expiries.single.quantity, 2);
+      expect(result.products.single.toJson().containsKey('expiries'), isFalse);
     });
 
     test('getProducts with catalog filters to accepted items only', () async {

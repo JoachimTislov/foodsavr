@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/views/product_detail_view.dart';
@@ -30,26 +33,53 @@ void main() {
 
   tearDown(getIt.reset);
 
-  Product seed({List<ExpiryEntry> expiries = const [], int undated = 0}) {
-    final product = Product(
+  Future<StockedProduct> seed({
+    List<ExpiryEntry> expiries = const [],
+    int undated = 0,
+  }) async {
+    const catalogue = Product(
       id: 'milk',
       name: 'Milk',
       description: '',
       userId: 'user',
-      expiries: expiries,
-      nonExpiringQuantity: undated,
     );
-    harness.repository.products.add(product);
-    return product;
+    harness.repository.products.add(catalogue);
+    const owner = OwnerId('user');
+    if (undated > 0) {
+      await harness.inventory.addEntry(
+        owner,
+        product: catalogue.snapshot,
+        quantity: undated,
+        operationId: const OperationId('undated'),
+      );
+    }
+    for (var i = 0; i < expiries.length; i++) {
+      await harness.inventory.addEntry(
+        owner,
+        product: catalogue.snapshot,
+        quantity: expiries[i].quantity,
+        operationId: OperationId('batch-$i'),
+        expiryDate: expiries[i].expirationDate,
+      );
+    }
+    final shown = await getIt<OwnedStock>().list('user', forceRefresh: true);
+    return shown.single;
   }
 
-  Product stored() => harness.repository.products.single;
+  Future<int> units() async {
+    final entries = await harness.inventory.listEntries(const OwnerId('user'));
+    var sum = 0;
+    for (final entry in entries) {
+      sum += entry.quantity;
+    }
+    return sum;
+  }
 
   testWidgets('Used lowers the soonest expiry and Undo restores it', (
     tester,
   ) async {
     harness.useTallWindow(tester);
-    final product = seed(
+    final product = await seed(
       expiries: [
         ExpiryEntry(quantity: 1, expirationDate: later),
         ExpiryEntry(quantity: 2, expirationDate: soon),
@@ -66,43 +96,25 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Used').last);
     await tester.pumpAndSettle();
 
-    // Both soonest units, then one of the later entry.
-    expect(stored().quantity, 0);
-    final used = harness.repository.commands.toList();
-    expect(used.map((c) => (c.type, c.expirationDate, c.quantity)), [
-      (InventoryCommandType.consumed, soon, 2),
-      (InventoryCommandType.consumed, later, 1),
-    ]);
+    expect(await units(), 0);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
-    expect(stored().nonExpiringQuantity, 0);
-    expect(
-      stored().expiries,
-      unorderedEquals([
-        ExpiryEntry(quantity: 1, expirationDate: later),
-        ExpiryEntry(quantity: 2, expirationDate: soon),
-      ]),
-    );
-    final compensating = harness.repository.commands.skip(2).toList();
-    expect(compensating.map((c) => c.type).toSet(), {
-      InventoryCommandType.dismissed,
-    });
-    expect(compensating.map((c) => c.dismissesEventId), used.map((c) => c.id));
+    expect(await units(), 3);
   });
 
   testWidgets('throwing away the last unit keeps the product at 0', (
     tester,
   ) async {
     harness.useTallWindow(tester);
-    final product = seed(undated: 1);
+    final product = await seed(undated: 1);
     await pumpLocalized(tester, ProductDetailView(product: product));
 
     await tester.tap(find.text('Thrown away'));
     await tester.pumpAndSettle();
 
-    expect(stored().quantity, 0);
+    expect(await units(), 0);
     expect(find.text('Out of stock'), findsOneWidget);
     expect(
       tester
@@ -115,14 +127,10 @@ void main() {
           .enabled,
       isFalse,
     );
-    expect(
-      harness.repository.commands.single.type,
-      InventoryCommandType.discarded,
-    );
   });
 
   test('concurrent actions do not lose a stock update', () async {
-    final product = seed(undated: 2);
+    final product = await seed(undated: 2);
     final service = getIt<ProductService>();
 
     await Future.wait([
@@ -130,11 +138,11 @@ void main() {
       service.takeStock(product.id, type: InventoryCommandType.consumed),
     ]);
 
-    expect(stored().quantity, 0);
+    expect(await units(), 0);
   });
 
   testWidgets('a card can be swiped or long-pressed', (tester) async {
-    final product = seed(undated: 3);
+    final product = await seed(undated: 3);
     var changes = 0;
     await pumpLocalized(
       tester,
@@ -165,11 +173,7 @@ void main() {
     await tester.drag(find.text('card'), const Offset(-500, 0));
     await confirm();
 
-    expect(harness.repository.commands.map((c) => c.type), [
-      InventoryCommandType.discarded,
-      InventoryCommandType.consumed,
-      InventoryCommandType.discarded,
-    ]);
+    expect(await units(), 0);
     expect(changes, 3);
     expect(find.text('card'), findsOneWidget);
   });

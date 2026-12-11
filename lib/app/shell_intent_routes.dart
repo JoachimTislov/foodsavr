@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:injectable/injectable.dart';
 
 import '../injection.dart';
+import '../models/stocked_product.dart';
 import '../interfaces/i_auth_service.dart';
 import '../routes/collection_navigation.dart';
 import '../routes/page_trail.dart';
@@ -67,7 +68,10 @@ class ShellIntentRoutes implements IntentRoutes {
     return PageTrail.push<T>(
       context,
       label: product.name,
-      builder: (_) => ProductDetailView(product: product, onChanged: onChanged),
+      builder: (_) => ProductDetailView(
+        product: StockedProduct(product: product),
+        onChanged: onChanged,
+      ),
     );
   }
 

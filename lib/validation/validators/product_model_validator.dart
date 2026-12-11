@@ -20,32 +20,6 @@ class ProductModelValidator implements IValidator<Product> {
       );
     }
 
-    if (instance.nonExpiringQuantity < 0) {
-      errors.add(
-        const ValidationError(
-          field: 'nonExpiringQuantity',
-          message: 'Non-expiring quantity cannot be negative',
-          code: ValidationCode.nonExpiringQuantityNegative,
-        ),
-      );
-    }
-
-    for (var i = 0; i < instance.expiries.length; i++) {
-      final expiryEntry = instance.expiries[i];
-      if (expiryEntry.quantity <= 0) {
-        errors.add(
-          ValidationError(
-            field: 'expiries[$i].quantity',
-            message: 'Expiry quantity must be positive',
-            code: ValidationCode.expiryQuantityNotPositive,
-          ),
-        );
-      }
-      // expirationDate is a required DateTime, so it won't be null.
-      // Further date validation (e.g., not in the past for new entries)
-      // could be added here if business logic dictates.
-    }
-
     // Purchase metadata comes from receipts and imports, not from a form
     // field, so these errors have no localized code.
     final price = instance.price;

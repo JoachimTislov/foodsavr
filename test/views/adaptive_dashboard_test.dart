@@ -9,7 +9,10 @@ import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -40,6 +43,18 @@ class _Products extends Mock implements ProductService {}
 
 class _Collections extends Mock implements CollectionService {}
 
+class _Rows extends OwnedStock {
+  _Rows(this.rows) : super(FakeInventoryApi());
+
+  final List<StockedProduct> rows;
+
+  @override
+  Future<List<StockedProduct>> list(
+    String? userId, {
+    bool forceRefresh = false,
+  }) async => rows;
+}
+
 void main() {
   late TestTranslationLoader translations;
   setUpAll(() async {
@@ -69,13 +84,7 @@ void main() {
     when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
     when(() => auth.getUserId()).thenReturn('user');
     final products = _Products();
-    when(
-      () => products.getExpiringSoon(
-        'user',
-        expiringSoonDays: any(named: 'expiringSoonDays'),
-      ),
-    ).thenAnswer((_) async => []);
-    when(() => products.getExpired(any())).thenAnswer((_) async => []);
+
     // A started account; the empty one is covered by the kickstart tests.
     when(() => products.getProducts('user')).thenAnswer(
       (_) async => [
@@ -117,6 +126,24 @@ void main() {
   });
 
   tearDown(() => getIt.reset());
+
+  void showStock(List<StockedProduct> rows) {
+    final previous = getIt<DashboardController>();
+    getIt.unregister<DashboardController>();
+    previous.dispose();
+    getIt.registerSingleton<DashboardController>(
+      DashboardController(
+        getIt<IAuthService>(),
+        getIt<ProductService>(),
+        getIt<CollectionService>(),
+        getIt<CollectionPreferencesController>(),
+        FakeReceiptRepository(),
+        FakeWasteInsightGenerator(),
+        Logger(level: Level.off),
+        stock: _Rows(rows),
+      ),
+    );
+  }
 
   Future<void> pump(
     WidgetTester tester,
@@ -212,24 +239,23 @@ void main() {
     testWidgets('estimated-count banner sits inside Insights at $width px', (
       tester,
     ) async {
-      final products = getIt<ProductService>() as _Products;
-      when(() => products.getProducts('user')).thenAnswer(
-        (_) async => [
-          Product(
+      showStock([
+        StockedProduct(
+          product: const Product(
             id: 'p',
             name: 'Rice',
             description: '',
             userId: 'user',
-            expiries: [
-              ExpiryEntry(
-                quantity: 1,
-                expirationDate: DateTime(2030, 1, 1),
-                estimated: true,
-              ),
-            ],
           ),
-        ],
-      );
+          expiries: [
+            ExpiryEntry(
+              quantity: 1,
+              expirationDate: DateTime(2030, 1, 1),
+              estimated: true,
+            ),
+          ],
+        ),
+      ]);
       await pump(tester, width);
 
       const banner = '1 items have estimated dates';

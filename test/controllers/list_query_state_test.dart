@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/list_query.dart';
 import 'package:foodsavr/controllers/list_query_state.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/utils/view_mode_helper.dart';
 import 'package:foodsavr/constants/stock_status.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,7 +64,7 @@ void main() {
       });
 
       final matched = state.query.apply(
-        [migratedProduct],
+        [StockedProduct(product: migratedProduct)],
         now: DateTime(2026, 11, 27),
         expiringSoonDays: 3,
       );

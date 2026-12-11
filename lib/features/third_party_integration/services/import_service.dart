@@ -6,6 +6,8 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
+import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:injectable/injectable.dart';
@@ -20,6 +22,7 @@ class ImportService implements IImportService {
   final SourceAdapterRegistry _sources;
   final IngestionPipeline _pipeline;
   final IntakeReceiptLineTracker? _receiptLines;
+  final ProductService? _products;
 
   /// Only [sources], [storage], [credentials] and [pipeline] are read beyond
   /// auth and logging; [client] stays for existing callers. Without a registry
@@ -33,10 +36,12 @@ class ImportService implements IImportService {
     SourceAdapterRegistry? sources,
     IngestionPipeline? pipeline,
     IntakeReceiptLineTracker? receiptLines,
+    @ignoreParam ProductService? products,
   }) : _credentials = credentials,
        _sources = sources ?? SourceAdapterRegistry(const []),
        _pipeline = pipeline ?? IngestionPipeline(),
-       _receiptLines = receiptLines;
+       _receiptLines = receiptLines,
+       _products = products;
 
   /// Lines being written, per shared `seenTransactions` set, so overlapping
   /// imports that share the set write each line once.
@@ -231,12 +236,14 @@ class ImportService implements IImportService {
               // Preview: keep the store product code as the id (the
               // getProducts contract) and record no replay history.
               products.add(
-                _pipeline.toProduct(
-                  evaluated,
-                  userId: userId,
-                  now: registeredAt,
-                  id: evaluated.input.metadata.externalLineId ?? '',
-                ),
+                _pipeline
+                    .toProduct(
+                      evaluated,
+                      userId: userId,
+                      now: registeredAt,
+                      id: evaluated.input.metadata.externalLineId ?? '',
+                    )
+                    .product,
               );
               continue;
             }
@@ -249,11 +256,12 @@ class ImportService implements IImportService {
             }
             // The writer assigns the document id: a product code is shared
             // by every purchase of that product, across users and receipts.
-            final product = _pipeline.toProduct(
+            final draft = _pipeline.toProduct(
               evaluated,
               userId: userId,
               now: registeredAt,
             );
+            final product = draft.product;
             // Claim the line synchronously before the write so an
             // overlapping import sharing [seenTransactions] does not write it
             // too; the claim is released after the write, and only a
@@ -269,6 +277,22 @@ class ImportService implements IImportService {
             }
             try {
               final savedProduct = await saveProduct(product);
+              final stock =
+                  _products ??
+                  (getIt.isRegistered<ProductService>()
+                      ? getIt<ProductService>()
+                      : null);
+              if (stock != null) {
+                final batch = draft.batch;
+                await stock.addExpiry(
+                  savedProduct.id,
+                  batch.expirationDate,
+                  quantity: batch.quantity,
+                  estimated: batch.estimated,
+                  unmatched: batch.unmatched,
+                  registeredAt: batch.registeredAt,
+                );
+              }
               products.add(savedProduct);
               seenTransactions?.add(lineKey);
               // A saved loyalty line is an open receipt line of this session

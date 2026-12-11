@@ -8,6 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/service_locator.dart';
@@ -16,7 +19,10 @@ import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/services/bought_items_service.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/utils/shelf_life.dart';
 import 'package:foodsavr/services/purchase_history_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
@@ -71,7 +77,6 @@ void main() {
     name: 'Milk',
     description: '',
     userId: userId,
-    nonExpiringQuantity: 1,
   );
   const shoppingList = Collection(
     id: 'shop-1',
@@ -90,6 +95,7 @@ void main() {
 
   late TestTranslationLoader translations;
   late FakeProductRepository repository;
+  late FakeInventoryApi inventoryApi;
   late _MockCollectionService collections;
   late PurchaseHistoryService history;
   late _FakePreferences preferences;
@@ -109,6 +115,7 @@ void main() {
     await getIt.reset();
     SharedPreferences.setMockInitialValues({});
     repository = FakeProductRepository([milk]);
+    inventoryApi = FakeInventoryApi();
     members = ['milk'];
     collections = _MockCollectionService();
     history = PurchaseHistoryService(Logger(level: Level.off));
@@ -150,13 +157,24 @@ void main() {
       () => collections.addProductToCollection('inv-1', 'milk'),
     ).thenAnswer((_) async {});
 
+    final products = ProductService(
+      repository,
+      ProductModelValidator(),
+      Logger(level: Level.off),
+      inventory: inventoryApi,
+      entries: inventoryApi,
+    );
     getIt
       ..registerSingleton<IAuthService>(_MockAuthService())
-      ..registerSingleton<ProductService>(
-        ProductService(
-          repository,
-          ProductModelValidator(),
-          Logger(level: Level.off),
+      ..registerSingleton<InventoryApi>(inventoryApi)
+      ..registerSingleton<InventoryEntryApi>(inventoryApi)
+      ..registerSingleton<ProductService>(products)
+      ..registerSingleton<BoughtItemsService>(
+        BoughtItemsService(
+          collections,
+          products,
+          ShelfLifeService(),
+          entries: inventoryApi,
         ),
       )
       ..registerSingleton<CollectionService>(collections)
@@ -274,6 +292,13 @@ void main() {
   testWidgets('a bought item is recorded once with readable history', (
     tester,
   ) async {
+    await inventoryApi.addEntry(
+      const OwnerId(userId),
+      product: milk.snapshot,
+      quantity: 1,
+      operationId: const OperationId('milk'),
+    );
+    getIt.registerSingleton<OwnedStock>(OwnedStock(inventoryApi));
     await pumpList(tester);
 
     await tester.tap(find.byType(Checkbox));
@@ -423,9 +448,10 @@ void main() {
     expect(find.byType(Checkbox), findsNothing);
     expect(stocked, hasLength(2));
     for (final product in repository.products) {
-      expect(product.expiries.single.quantity, 1);
-      expect(product.nonExpiringQuantity, 0);
+      expect(product.toJson().containsKey('expiries'), isFalse);
     }
+    final placed = await inventoryApi.listEntries(const OwnerId(userId));
+    expect(placed, isNotEmpty);
     expect(await history.loadChecked('shop-1'), isEmpty);
   });
 
@@ -516,9 +542,13 @@ void main() {
   });
 
   testWidgets('quantity changes apply to the stored product', (tester) async {
+    await inventoryApi.addEntry(
+      const OwnerId(userId),
+      product: milk.snapshot,
+      quantity: 5,
+      operationId: const OperationId('seed'),
+    );
     await pumpList(tester);
-    // Changed elsewhere after the row was loaded.
-    repository.products[0] = milk.copyWith(nonExpiringQuantity: 5);
 
     await tester.tap(
       find.descendant(
@@ -528,7 +558,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(repository.products.single.quantity, 6);
+    final units = (await inventoryApi.listEntries(
+      const OwnerId(userId),
+    )).fold(0, (sum, entry) => sum + entry.quantity);
+    expect(units, 6);
   });
 
   testWidgets('a failed move keeps the item and is reported', (tester) async {
@@ -592,9 +625,12 @@ void main() {
   testWidgets('re-adding a deleted product offers to create it again', (
     tester,
   ) async {
-    await history.record(userId, [
-      milk.copyWith(id: 'gone', name: 'Eggs', nonExpiringQuantity: 6),
-    ], PurchaseSource.manual);
+    await history.record(
+      userId,
+      [milk.copyWith(id: 'gone', name: 'Eggs')],
+      PurchaseSource.manual,
+      quantities: {'gone': 6},
+    );
     when(() => collections.addProductToCollection('shop-1', any())).thenAnswer((
       invocation,
     ) async {
@@ -610,7 +646,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.added.single.name, 'Eggs');
-    expect(repository.added.single.quantity, 6);
+    expect(
+      repository.added.single.toJson().containsKey('nonExpiringQuantity'),
+      isFalse,
+    );
     expect(members, ['milk', repository.added.single.id]);
   });
 
@@ -715,7 +754,7 @@ void main() {
     expect(find.byType(Checkbox), findsNothing);
     // It was not bought, and the product itself is kept.
     expect(await history.load(userId), isEmpty);
-    expect(repository.products.single.quantity, 1);
+    expect(repository.products, hasLength(1));
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();

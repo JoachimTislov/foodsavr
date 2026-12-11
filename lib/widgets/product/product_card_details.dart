@@ -3,13 +3,13 @@ import 'package:watch_it/watch_it.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../controllers/collection_preferences_controller.dart';
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import 'product_icon.dart';
 import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
 
 class ProductCardDetails extends WatchingWidget {
-  final Product product;
+  final StockedProduct product;
   final VoidCallback? onTap;
   final List<String>? inventoryNames;
   final VoidCallback? onEdit;
@@ -56,7 +56,10 @@ class ProductCardDetails extends WatchingWidget {
               // Product Header
               Row(
                 children: [
-                  ProductIcon.fromProduct(product, size: AppSizes.iconBox),
+                  ProductIcon.fromProduct(
+                    product.product,
+                    size: AppSizes.iconBox,
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

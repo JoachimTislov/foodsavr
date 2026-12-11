@@ -3,6 +3,7 @@ import 'package:foodsavr/controllers/product_list_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/owned_stock.dart';
@@ -20,11 +21,11 @@ class MockCollectionService extends Mock implements CollectionService {}
 class _Stock extends OwnedStock {
   _Stock() : super(FakeInventoryApi());
 
-  final rows = <String?, List<Product>>{};
+  final rows = <String?, List<StockedProduct>>{};
   final calls = <(String?, bool)>[];
 
   @override
-  Future<List<Product>> list(
+  Future<List<StockedProduct>> list(
     String? userId, {
     bool forceRefresh = false,
   }) async {
@@ -106,7 +107,9 @@ void main() {
           ),
         ];
         when(() => mockAuthService.getUserId()).thenReturn(userId);
-        stock.rows[userId] = products;
+        stock.rows[userId] = [
+          for (final product in products) StockedProduct(product: product),
+        ];
         when(
           () => mockCollectionService.getCollectionsForUser(userId),
         ).thenAnswer((_) async => collections);
@@ -117,7 +120,7 @@ void main() {
         await controller.load();
 
         expect(notifications, 1);
-        expect(controller.products, same(products));
+        expect(controller.products, same(stock.rows[userId]));
         expect(controller.productInventories['p1'], ['Fridge', 'Pantry']);
         expect(controller.productInventories['p2'], ['Pantry']);
         expect(controller.inventoryLoadError, isNull);
@@ -138,7 +141,9 @@ void main() {
       await controller.load(forceRefresh: true);
 
       when(() => mockAuthService.getUserId()).thenReturn(secondUserId);
-      stock.rows[secondUserId] = [_product('p9', 'Cheese')];
+      stock.rows[secondUserId] = [
+        StockedProduct(product: _product('p9', 'Cheese')),
+      ];
       when(
         () => mockCollectionService.getCollectionsForUser(secondUserId),
       ).thenAnswer((_) async => []);
@@ -172,7 +177,9 @@ void main() {
         const userId = 'user_1';
         final products = [_product('p1', 'Milk')];
         when(() => mockAuthService.getUserId()).thenReturn(userId);
-        stock.rows[userId] = products;
+        stock.rows[userId] = [
+          for (final product in products) StockedProduct(product: product),
+        ];
         when(
           () => mockCollectionService.getCollectionsForUser(userId),
         ).thenAnswer(
@@ -182,7 +189,7 @@ void main() {
         final controller = buildController();
         await controller.load();
 
-        expect(controller.products, same(products));
+        expect(controller.products, same(stock.rows[userId]));
         expect(controller.productInventories, isEmpty);
         expect(controller.inventoryLoadError, isNotNull);
         controller.dispose();

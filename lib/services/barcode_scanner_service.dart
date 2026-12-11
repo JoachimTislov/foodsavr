@@ -6,8 +6,10 @@ import 'package:injectable/injectable.dart';
 
 import '../models/product_model.dart';
 import '../utils/barcode_validator.dart';
+import '../service_locator.dart';
 import 'ingestion_pipeline.dart';
 import 'open_food_facts_client.dart';
+import 'product_service.dart';
 
 /// Lookup callback returning Open Food Facts (or external catalog) metadata
 /// for a normalized barcode, or null when no exact match exists.
@@ -15,10 +17,14 @@ typedef BarcodeLookup = Future<OffProductData?> Function(String barcode);
 
 @injectable
 class BarcodeScannerService {
-  BarcodeScannerService({IngestionPipeline? pipeline})
-    : _pipeline = pipeline ?? IngestionPipeline();
+  BarcodeScannerService({
+    IngestionPipeline? pipeline,
+    @ignoreParam ProductService? products,
+  }) : _pipeline = pipeline ?? IngestionPipeline(),
+       _products = products;
 
   final IngestionPipeline _pipeline;
+  final ProductService? _products;
 
   static bool get supportsCameraScanning =>
       !kIsWeb &&
@@ -269,12 +275,13 @@ class BarcodeScannerService {
       );
     }
 
-    final product = _pipeline.toProduct(
+    final draft = _pipeline.toProduct(
       evaluated,
       userId: userId,
       now: timestamp,
       confirmedExpiry: parsed.printedExpiry,
     );
+    final product = draft.product;
 
     // A preview writes nothing, so it must not advance the replay set.
     if (saveProduct == null) {
@@ -301,6 +308,22 @@ class BarcodeScannerService {
 
     try {
       final saved = await saveProduct(product);
+      final products =
+          _products ??
+          (getIt.isRegistered<ProductService>()
+              ? getIt<ProductService>()
+              : null);
+      if (products != null) {
+        final batch = draft.batch;
+        await products.addExpiry(
+          saved.id,
+          batch.expirationDate,
+          quantity: batch.quantity,
+          estimated: batch.estimated,
+          unmatched: batch.unmatched,
+          registeredAt: batch.registeredAt,
+        );
+      }
       return BarcodeIngestionResult(
         evaluated: evaluated,
         product: saved,

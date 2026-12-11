@@ -103,25 +103,22 @@ void main() {
         any(),
         quantity: any(named: 'quantity'),
         estimated: any(named: 'estimated'),
-        fromHistory: any(named: 'fromHistory'),
         unmatched: any(named: 'unmatched'),
         registeredAt: any(named: 'registeredAt'),
       ),
     ).thenAnswer((invocation) async {
       final productId = invocation.positionalArguments[0] as String;
       final quantity = invocation.namedArguments[#quantity]! as int;
-      final stock = _owned
-          .firstWhere((p) => p.id == productId)
-          .copyWith(
-            expiries: [
-              ExpiryEntry(
-                quantity: quantity,
-                expirationDate: invocation.positionalArguments[1] as DateTime,
-              ),
-            ],
-          );
       stockWrites.add((productId, quantity));
-      return stock;
+      for (final product in _owned) {
+        if (product.id == productId) return product;
+      }
+      return Product(
+        id: productId,
+        name: productId,
+        description: '',
+        userId: 'user',
+      );
     });
     when(
       () => collections.addProductsToCollection(any(), any()),
@@ -195,7 +192,7 @@ void main() {
       // The suggested match is the default target: no duplicate product is
       // created under the printed line name (#739).
       expect(writtenLines(), ['LETTMELK']);
-      expect(stockWrites, [('bread', 1)]);
+      expect(stockWrites, [('p0', 1), ('bread', 1)]);
       expect(saved.map((p) => p.id), ['bread']);
       expect(saved.map((p) => receiptLines.entryFor(p.id)?.lineName), [
         'GROVBRØD HEL',
@@ -221,7 +218,7 @@ void main() {
     final outcome = await controller.save(review);
 
     expect(outcome.done, isTrue);
-    expect(stockWrites, [('milk', 1)]);
+    expect(stockWrites, [('p0', 1), ('milk', 1)]);
     expect(writtenLines(), ['LETTMELK']);
     expect(controller.reviewsFor('user'), isEmpty);
   });
@@ -236,7 +233,7 @@ void main() {
       final outcome = await controller.save(review);
 
       expect(outcome.done, isTrue);
-      expect(stockWrites, isEmpty);
+      expect(stockWrites, [('p0', 1), ('p1', 1)]);
       expect(writtenLines(), ['LETTMELK', 'GROVBRØD HEL']);
       expect(controller.reviewsFor('user'), isEmpty);
     },
@@ -253,8 +250,8 @@ void main() {
 
       expect(outcome.done, isTrue);
       // The suggested line keeps its default target, with the edited count.
-      expect(stockWrites, [('bread', 3)]);
-      expect(written.last.expiries.single.quantity, 2);
+      expect(stockWrites, [('p0', 1), ('bread', 3), ('p1', 2)]);
+      expect(written.last.toJson().containsKey('expiries'), isFalse);
       expect(writtenLines(), ['LETTMELK', 'BANANER']);
     },
   );
@@ -299,7 +296,7 @@ void main() {
 
       expect(retry.done, isTrue);
       expect(writtenLines(), ['LETTMELK', 'BANANER']);
-      expect(stockWrites, [('bread', 1)]);
+      expect(stockWrites, [('p0', 1), ('bread', 1), ('p1', 1)]);
       expect(controller.reviewsFor('user'), isEmpty);
     },
   );
@@ -346,7 +343,7 @@ void main() {
 
     expect(second.done, isFalse);
     expect(writtenLines(), ['LETTMELK', 'BANANER']);
-    expect(stockWrites, [('bread', 1)]);
+    expect(stockWrites, [('p0', 1), ('bread', 1), ('p1', 1)]);
   });
 
   test('clearing every line and rescanning holds nothing again', () async {
@@ -435,7 +432,7 @@ void main() {
 
       expect(outcome.done, isTrue);
       // The suggested match is the default target; the other line is new.
-      expect(stockWrites, [('bread', 1)]);
+      expect(stockWrites, [('bread', 1), ('p0', 1)]);
       expect(written.map((p) => p.name), ['BANANER']);
       expect(saved.map((p) => p.id), ['bread', 'p0']);
       expect(controller.reviewsFor('user'), isEmpty);
@@ -466,7 +463,7 @@ void main() {
         final retry = await controller.save(review);
 
         expect(retry.done, isTrue);
-        expect(stockWrites, [('bread', 1)]);
+        expect(stockWrites, [('bread', 1), ('p0', 1)]);
         expect(written.map((p) => p.name), ['BANANER']);
         expect(controller.reviewsFor('user'), isEmpty);
       },

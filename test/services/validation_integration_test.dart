@@ -24,11 +24,7 @@ Product _validProduct() {
 }
 
 Product _invalidProduct() {
-  return _validProduct().copyWith(
-    name: '   ',
-    nonExpiringQuantity: -1,
-    expiries: [ExpiryEntry(quantity: 0, expirationDate: DateTime(2027, 1, 1))],
-  );
+  return _validProduct().copyWith(name: '   ');
 }
 
 Collection _validCollection() {
@@ -100,45 +96,6 @@ void main() {
       final result = validator.validate(_validProduct().copyWith(name: ''));
       expect(result.isValid, isFalse);
       expect(result.errors.single.field, 'name');
-    });
-
-    test('rejects a negative non-expiring quantity', () {
-      final validator = ProductModelValidator();
-      final result = validator.validate(
-        _validProduct().copyWith(nonExpiringQuantity: -1),
-      );
-      expect(result.isValid, isFalse);
-      expect(result.errors.single.field, 'nonExpiringQuantity');
-    });
-
-    test('rejects non-positive expiry quantities', () {
-      final validator = ProductModelValidator();
-      final entry = ExpiryEntry(
-        quantity: 0,
-        expirationDate: DateTime(2027, 1, 1),
-      );
-      final result = validator.validate(
-        _validProduct().copyWith(expiries: [entry]),
-      );
-      expect(result.isValid, isFalse);
-      expect(result.errors.single.field, 'expiries[0].quantity');
-    });
-
-    test('accumulates all violations', () {
-      final validator = ProductModelValidator();
-      final entry = ExpiryEntry(
-        quantity: -2,
-        expirationDate: DateTime(2027, 1, 1),
-      );
-      final result = validator.validate(
-        _validProduct().copyWith(
-          name: '',
-          nonExpiringQuantity: -1,
-          expiries: [entry],
-        ),
-      );
-      expect(result.isValid, isFalse);
-      expect(result.errors.length, 3);
     });
   });
 

@@ -253,7 +253,7 @@ class ReceiptIngestionService {
       final targetProductId = lineOverrides?[lineIndex]?.targetProductId;
       try {
         final savedProduct = targetProductId == null
-            ? await _productService.addProduct(
+            ? await _saveDraft(
                 _pipeline.toProduct(evaluated, userId: userId, now: now),
               )
             : await _addToExistingProduct(
@@ -364,6 +364,21 @@ class ReceiptIngestionService {
     return quantity != null && quantity > 0 ? quantity : 1;
   }
 
+  /// Saves the catalogue product, then its units as an inventory batch.
+  Future<Product> _saveDraft(IngestedDraft draft) async {
+    final saved = await _productService.addProduct(draft.product);
+    final batch = draft.batch;
+    await _productService.addExpiry(
+      saved.id,
+      batch.expirationDate,
+      quantity: batch.quantity,
+      estimated: batch.estimated,
+      unmatched: batch.unmatched,
+      registeredAt: batch.registeredAt,
+    );
+    return saved;
+  }
+
   /// Adds [evaluated]'s stock to the existing product [productId] instead of
   /// creating a duplicate under the receipt's printed name (#739): the
   /// expiry the line would get, with the line's count, lands on the target
@@ -376,7 +391,7 @@ class ReceiptIngestionService {
     required DateTime now,
   }) async {
     final draft = _pipeline.toProduct(evaluated, userId: userId, now: now);
-    final expiry = draft.expiries.single;
+    final expiry = draft.batch;
     return _productService.addExpiry(
       productId,
       expiry.expirationDate,

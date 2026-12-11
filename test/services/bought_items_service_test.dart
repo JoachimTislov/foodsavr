@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/shopping_text_item.dart';
@@ -22,7 +24,6 @@ void main() {
     description: '',
     userId: 'user',
     category: 'dairy',
-    nonExpiringQuantity: 3,
   );
   const list = Collection(
     id: 'list',
@@ -40,13 +41,21 @@ void main() {
   );
 
   late FakeProductRepository repository;
+  late FakeInventoryApi inventory;
   late _Collections collections;
   late BoughtItemsService service;
   void Function()? reject;
   Object? failure;
 
-  setUp(() {
+  setUp(() async {
     repository = FakeProductRepository([milk]);
+    inventory = FakeInventoryApi();
+    await inventory.addEntry(
+      const OwnerId('user'),
+      product: milk.snapshot,
+      quantity: 3,
+      operationId: const OperationId('open'),
+    );
     collections = _Collections();
     reject = null;
     failure = null;
@@ -80,6 +89,7 @@ void main() {
         Logger(level: Level.off),
       ),
       ShelfLifeService(),
+      entries: inventory,
     );
   });
 
@@ -98,13 +108,14 @@ void main() {
 
     await move(milk);
 
-    final stored = repository.products.single;
-    expect(stored.nonExpiringQuantity, 0);
-    expect(stored.expiries.single.quantity, 3);
     expect(
-      daysAhead(stored.expiries.single.expirationDate),
-      daysAhead(expected),
+      repository.products.single.toJson().containsKey('expiries'),
+      isFalse,
     );
+    final dated = (await inventory.listEntries(const OwnerId('user'))).single;
+    expect(dated.quantity, 3);
+    expect(dated.estimated, isTrue);
+    expect(daysAhead(dated.expiryDate!), daysAhead(expected));
   });
 
   test('a free-text item becomes a dated product', () async {
@@ -112,7 +123,11 @@ void main() {
 
     final created = repository.added.single;
     expect(created.name, 'Milk');
-    expect(created.expiries.single.quantity, 2);
+    expect(created.toJson().containsKey('expiries'), isFalse);
+    final placed = (await inventory.listEntries(
+      const OwnerId('user'),
+    )).singleWhere((entry) => entry.product.productId.value == created.id);
+    expect(placed.quantity, 2);
   });
 
   test('a failed move restores the product', () async {

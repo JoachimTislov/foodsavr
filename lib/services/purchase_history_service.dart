@@ -110,8 +110,9 @@ class PurchaseHistoryService {
   Future<List<Map<String, dynamic>>> record(
     String userId,
     List<Product> products,
-    PurchaseSource source,
-  ) => _serialized(() => _append(userId, products, source));
+    PurchaseSource source, {
+    Map<String, int> quantities = const {},
+  }) => _serialized(() => _append(userId, products, source, quantities));
 
   /// Removes [entry], a purchase that turned out not to have happened, and
   /// returns the saved history. A matching pending removal is cleared, so an
@@ -176,6 +177,7 @@ class PurchaseHistoryService {
     String userId,
     List<Product> products,
     PurchaseSource source,
+    Map<String, int> quantities,
   ) async {
     final prefs = await SharedPreferences.getInstance();
     final purchasedAt = DateTime.now().toIso8601String();
@@ -184,7 +186,7 @@ class PurchaseHistoryService {
         <String, dynamic>{
           'productId': product.id,
           'name': product.name,
-          'quantity': product.quantity,
+          'quantity': quantities[product.id] ?? 1,
           'source': source.name,
           'purchasedAt': purchasedAt,
         },

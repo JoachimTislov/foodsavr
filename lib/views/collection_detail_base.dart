@@ -12,6 +12,7 @@ import '../controllers/item_selection_controller.dart';
 import '../controllers/list_query_state.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../models/stocked_product.dart';
 import '../constants/product_categories.dart';
 import '../app/route_intents.dart';
 import '../contracts/contracts.dart';
@@ -76,7 +77,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   ActionEdge get actionEdge =>
       layoutPreferences?.actionEdge ?? ActionEdge.trailing;
 
-  List<Product> products = [];
+  List<StockedProduct> products = [];
   OwnedStock? _stock;
   bool deleting = false;
   late Collection currentCollection;
@@ -102,18 +103,20 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
 
   /// The products and, as unsaved stand-ins, the free-text items in the order
   /// they were added, so both are searched, sorted and shown alike.
-  List<Product> get items {
+  List<StockedProduct> get items {
     final textItems = currentCollection.textItems;
     return [
       ...products,
       for (final id in textItems.keys.toList()..sort())
-        Product(
-          id: id,
-          name: textItems[id]!.name,
-          description: '',
-          userId: currentCollection.userId,
+        StockedProduct(
+          product: Product(
+            id: id,
+            name: textItems[id]!.name,
+            description: '',
+            userId: currentCollection.userId,
+            category: ProductCategory.inferFromName(textItems[id]!.name),
+          ),
           nonExpiringQuantity: textItems[id]!.quantity,
-          category: ProductCategory.inferFromName(textItems[id]!.name),
         ),
     ];
   }
@@ -190,7 +193,9 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     if (!mounted) return;
     setState(() {
       currentCollection = collection;
-      products = loadedProducts;
+      products = [
+        for (final product in loadedProducts) StockedProduct(product: product),
+      ];
     });
     await afterContentsLoaded();
   }
@@ -230,7 +235,10 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
         if (!mounted) return;
         setState(() {
           currentCollection = collection;
-          products = loadedProducts;
+          products = [
+            for (final product in loadedProducts)
+              StockedProduct(product: product),
+          ];
         });
         productCount = authoritative
             ? loadedProducts.length
@@ -305,7 +313,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     }
   }
 
-  Future<void> editProduct(Product product) async {
+  Future<void> editProduct(StockedProduct product) async {
     final catalogue = getIt.isRegistered<CatalogueApi>()
         ? getIt<CatalogueApi>()
         : null;
@@ -313,14 +321,14 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     final registration = await registrationOfLegacyProduct(
       catalogue: catalogue,
       ownerId: OwnerId(currentCollection.userId),
-      product: product,
+      product: product.product,
     );
     if (!mounted) return;
     final result = await ProductFormView.show(context, product: registration);
     if (result == true && mounted) await refreshCollectionAndProducts();
   }
 
-  Future<void> moveProduct(Product product) async {
+  Future<void> moveProduct(StockedProduct product) async {
     final userId = currentCollection.userId;
     final inventories = await collectionService.getCollectionsForUser(
       userId,
@@ -369,7 +377,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     }
   }
 
-  Future<void> duplicateProduct(Product product) async {
+  Future<void> duplicateProduct(StockedProduct product) async {
     final userId = currentCollection.userId;
     final inventories = await collectionService.getCollectionsForUser(
       userId,
@@ -382,7 +390,10 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     );
     await changeItem(product.id, () async {
       try {
-        await createInCollection(product.copyWith(id: ''), destination.id);
+        await createInCollection(
+          product.product.copyWith(id: ''),
+          destination.id,
+        );
       } catch (_) {
         showMessage('collection.duplicateError'.tr());
         return;
@@ -403,7 +414,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     }
   }
 
-  Future<void> deleteProduct(Product product) =>
+  Future<void> deleteProduct(StockedProduct product) =>
       changeItem(product.id, () async {
         final stock = _stock;
         if (stock != null) {
@@ -414,7 +425,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
         if (mounted) await refreshCollectionAndProducts();
       });
 
-  Future<void> navigateToProductDetail(Product product) async {
+  Future<void> navigateToProductDetail(StockedProduct product) async {
     final result = await getIt<IntentRoutes>().open<bool>(
       context,
       ProductIntent(product.snapshot),
@@ -473,7 +484,10 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
       !AppBreadcrumbs.handlesBack(context) &&
       (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
 
-  Future<void> changeSelected(List<Product> shown, {required bool move}) async {
+  Future<void> changeSelected(
+    List<StockedProduct> shown, {
+    required bool move,
+  }) async {
     final ids = selection.among(shown.map((item) => item.id));
     final textIds = ids.where(isTextItem).toSet();
     final actions = BulkActions(
@@ -524,7 +538,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   }
 
   /// The selection bar, shared by both collection types.
-  Widget buildSelectionBar(List<Product> shown) => SelectionBar(
+  Widget buildSelectionBar(List<StockedProduct> shown) => SelectionBar(
     selection: selection,
     items: shown,
     expiringSoonDays: collectionPreferences.expiringSoonDays,
@@ -559,7 +573,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     child: SizedBox(height: Material3Config.fabClearance),
   );
 
-  Widget buildHeader(List<Product> shown, {Widget? trailing}) =>
+  Widget buildHeader(List<StockedProduct> shown, {Widget? trailing}) =>
       CollectionHeader(
         collection: currentCollection,
         productCount: shown.length,
@@ -574,7 +588,11 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
       );
 
   /// Stock gestures for one inventory product row.
-  Widget buildStockRow(BuildContext context, Product product, Widget card) {
+  Widget buildStockRow(
+    BuildContext context,
+    StockedProduct product,
+    Widget card,
+  ) {
     void select() => selection.select([product.id]);
     return StockActionGestures(
       onSelect: select,

@@ -1,5 +1,5 @@
 import '../constants/product_categories.dart';
-import '../models/product_model.dart';
+import '../models/stocked_product.dart';
 import '../constants/stock_status.dart';
 
 enum ListSort { original, expiry, name }
@@ -19,8 +19,8 @@ class ListQuery {
   final String? collectionId;
   final ListSort sort;
 
-  List<Product> apply(
-    List<Product> products, {
+  List<StockedProduct> apply(
+    List<StockedProduct> products, {
     required DateTime now,
     required int expiringSoonDays,
     Map<String, Set<String>> collectionProductIds = const {},
@@ -58,7 +58,11 @@ class ListQuery {
     });
   }
 
-  static ProductStatus _status(Product product, DateTime today, int window) {
+  static ProductStatus _status(
+    StockedProduct product,
+    DateTime today,
+    int window,
+  ) {
     final date = product.soonestExpirationDate;
     if (date == null) return ProductStatus.fresh;
     final days = DateTime.utc(

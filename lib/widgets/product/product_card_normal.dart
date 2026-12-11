@@ -4,12 +4,12 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../constants/product_categories.dart';
 import '../../controllers/collection_preferences_controller.dart';
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import 'product_icon.dart';
 import '../../utils/app_theme.dart';
 
 class ProductCardNormal extends WatchingWidget {
-  final Product product;
+  final StockedProduct product;
   final VoidCallback? onTap;
 
   const ProductCardNormal({super.key, required this.product, this.onTap});
@@ -57,7 +57,7 @@ class ProductCardNormal extends WatchingWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ProductIcon.fromProduct(
-                product,
+                product.product,
                 size: AppSizes.controlLarge,
                 iconSize: 30,
                 borderRadius: BorderRadius.circular(12),

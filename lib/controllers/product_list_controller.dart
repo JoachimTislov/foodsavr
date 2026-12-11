@@ -4,7 +4,7 @@ import 'list_query.dart';
 
 import '../interfaces/i_auth_service.dart';
 import '../models/collection_model.dart';
-import '../models/product_model.dart';
+import '../models/stocked_product.dart';
 import '../services/collection_service.dart';
 import '../services/owned_stock.dart';
 import '../services/product_service.dart';
@@ -40,7 +40,7 @@ class ProductListController extends ChangeNotifier {
 
   List<Collection> collections = const [];
   Map<String, Set<String>> _collectionProductIds = const {};
-  List<Product> _products = const [];
+  List<StockedProduct> _products = const [];
   Map<String, List<String>> _productInventories = const {};
   ProductViewMode _viewMode = ProductViewMode.normal;
   bool _disposed = false;
@@ -49,8 +49,8 @@ class ProductListController extends ChangeNotifier {
   /// the product list itself is still published.
   Object? inventoryLoadError;
 
-  List<Product> get products => _products;
-  List<Product> queryProducts(ListQuery query, int expiringSoonDays) =>
+  List<StockedProduct> get products => _products;
+  List<StockedProduct> queryProducts(ListQuery query, int expiringSoonDays) =>
       query.apply(
         _products,
         now: DateTime.now(),
@@ -89,7 +89,11 @@ class ProductListController extends ChangeNotifier {
     }
 
     final productsFuture = _showGlobalProducts
-        ? _productService.getAllProducts()
+        ? _productService.getAllProducts().then(
+            (found) => [
+              for (final product in found) StockedProduct(product: product),
+            ],
+          )
         : _stock.list(userId, forceRefresh: forceRefresh);
 
     Object? inventoryError;
@@ -104,7 +108,7 @@ class ProductListController extends ChangeNotifier {
 
     final results = await Future.wait([productsFuture, collectionsFuture]);
     if (_disposed) return;
-    final products = results[0] as List<Product>;
+    final products = results[0] as List<StockedProduct>;
     collections = results[1] as List<Collection>;
     _collectionProductIds = {
       for (final collection in collections)

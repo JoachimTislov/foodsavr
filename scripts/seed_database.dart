@@ -73,30 +73,17 @@ Future<void> main() async {
     print('User ID: $userId');
 
     final allRecords = <SeedRecord>[];
-    final now = DateTime.now();
 
     // 1. Map Inventory Products
     print('Preparing inventory products...');
     final inventoryData = InventoryProductsData.getProducts();
     for (var data in inventoryData) {
       final id = data['id'] as String;
-      final expirationDays = data['expirationDays'] as int?;
-      final quantity = data['quantity'] as int? ?? 1;
-
       final product = Product(
         id: id,
         name: data['name'] as String,
         description: data['description'] as String,
         userId: userId,
-        nonExpiringQuantity: expirationDays == null ? quantity : 0,
-        expiries: expirationDays != null
-            ? [
-                ExpiryEntry(
-                  quantity: quantity,
-                  expirationDate: now.add(Duration(days: expirationDays)),
-                ),
-              ]
-            : [],
         category: data['category'] as String?,
       );
       allRecords.add(

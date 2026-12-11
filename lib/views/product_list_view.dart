@@ -15,7 +15,7 @@ import '../widgets/inventory/list_query_controls.dart';
 import '../widgets/inventory/list_sort_menu.dart';
 import '../widgets/inventory/selectable_item.dart';
 import '../widgets/inventory/selection_bar.dart';
-import '../models/product_model.dart';
+import '../models/stocked_product.dart';
 import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
@@ -69,7 +69,7 @@ class _ProductListViewState extends State<ProductListView> {
   late final ListQueryState _query;
   late final CollectionPreferencesController _preferences;
   late final PreferencesController? _layoutPreferences;
-  Product? _selected;
+  StockedProduct? _selected;
   final _selection = ItemSelectionController();
   bool _canScan = false;
   bool _moving = false;
@@ -390,7 +390,7 @@ class _ProductListViewState extends State<ProductListView> {
   }
 
   Future<void> _changeSelected(
-    List<Product> shown, {
+    List<StockedProduct> shown, {
     required bool move,
   }) async {
     final userId = _controller.userId;
@@ -431,7 +431,7 @@ class _ProductListViewState extends State<ProductListView> {
     }
   }
 
-  Widget _buildProductCard(Product product) {
+  Widget _buildProductCard(StockedProduct product) {
     switch (_controller.viewMode) {
       case ProductViewMode.compact:
         return ProductCardCompact(
@@ -457,7 +457,7 @@ class _ProductListViewState extends State<ProductListView> {
             final registration = await registrationOfLegacyProduct(
               catalogue: catalogue,
               ownerId: OwnerId(userId),
-              product: product,
+              product: product.product,
             );
             if (!mounted) return;
             final result = await ProductFormView.show(
@@ -476,7 +476,7 @@ class _ProductListViewState extends State<ProductListView> {
     }
   }
 
-  void _navigateToProductDetail(Product product) {
+  void _navigateToProductDetail(StockedProduct product) {
     if (MasterDetailLayout.isSplit(context)) {
       setState(() => _selected = product);
       return;
@@ -493,7 +493,7 @@ class _ProductListViewState extends State<ProductListView> {
     );
   }
 
-  void _showDeleteConfirmation(Product product) {
+  void _showDeleteConfirmation(StockedProduct product) {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(

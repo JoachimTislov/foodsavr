@@ -33,20 +33,24 @@ class MockCollectionService extends Mock implements CollectionService {}
 
 class MockUser extends Mock implements User {}
 
-Product _productExpiringIn(String id, int days) {
-  final now = DateTime.now();
-  return Product(
-    id: id,
-    name: 'Product $id',
-    description: '',
-    userId: 'user_1',
-    expiries: [
-      ExpiryEntry(
-        quantity: 1,
-        expirationDate: DateTime(now.year, now.month, now.day + days),
+Product _product(String id) =>
+    Product(id: id, name: 'Product $id', description: '', userId: 'user_1');
+
+Future<OwnedStock> _stocked(Map<String, int> daysById) async {
+  final inventory = FakeInventoryApi();
+  for (final entry in daysById.entries) {
+    await inventory.addEntry(
+      const OwnerId('user_1'),
+      product: ProductSnapshot(
+        productId: ProductId(entry.key),
+        name: 'Product ${entry.key}',
       ),
-    ],
-  );
+      quantity: 1,
+      operationId: OperationId('seed-${entry.key}'),
+      expiryDate: DateTime.now().add(Duration(days: entry.value)),
+    );
+  }
+  return OwnedStock(inventory);
 }
 
 void main() {
@@ -63,9 +67,6 @@ void main() {
     mockProductService = MockProductService();
     mockCollectionService = MockCollectionService();
     authChanges = StreamController<User?>.broadcast();
-    when(
-      () => mockProductService.getExpired(any()),
-    ).thenAnswer((_) async => []);
     when(
       () => mockProductService.getProducts(any()),
     ).thenAnswer((_) async => []);
@@ -100,6 +101,22 @@ void main() {
     await authChanges.close();
   });
 
+  /// The store reads the user when it is created. Stub the id first.
+  void signInPreferences() {
+    preferenceStore.dispose();
+    preferences.dispose();
+    preferenceStore = PreferencesController(
+      mockAuthService,
+      InMemoryPreferencesRepository(),
+      Logger(level: Level.off),
+    );
+    preferences = CollectionPreferencesController(
+      preferenceStore,
+      mockCollectionService,
+      Logger(level: Level.off),
+    );
+  }
+
   test('reads inventory stock and drops a local delete', () async {
     final inventory = FakeInventoryApi();
     await inventory.addEntry(
@@ -133,7 +150,6 @@ void main() {
 
     expect(dash.expiringSoon.map((product) => product.id), ['milk']);
     verifyNever(() => mockProductService.getProducts(any()));
-    verifyNever(() => mockProductService.getExpired(any()));
 
     await stock.remove('user_1', 'milk');
 
@@ -144,22 +160,35 @@ void main() {
     test(
       'keeps products with both expired and upcoming entries in both lists',
       () async {
-        final mixed = _productExpiringIn('mixed', -1).copyWith(
-          expiries: [
-            ..._productExpiringIn('past', -1).expiries,
-            ..._productExpiringIn('tomorrow', 1).expiries,
-          ],
+        final inventory = FakeInventoryApi();
+        const owner = OwnerId('user_1');
+        Future<void> seed(String id, String operation, int days) =>
+            inventory.addEntry(
+              owner,
+              product: ProductSnapshot(
+                productId: ProductId(id),
+                name: 'Product $id',
+              ),
+              quantity: 1,
+              operationId: OperationId(operation),
+              expiryDate: DateTime.now().add(Duration(days: days)),
+            );
+        await seed('ten', 'ten', -10);
+        await seed('mixed', 'mixed-old', -1);
+        await seed('mixed', 'mixed-new', 1);
+        await seed('three', 'three', 3);
+        controller.dispose();
+        controller = DashboardController(
+          mockAuthService,
+          mockProductService,
+          mockCollectionService,
+          preferences,
+          FakeReceiptRepository(),
+          FakeWasteInsightGenerator(),
+          Logger(level: Level.off),
+          stock: OwnedStock(inventory),
         );
         when(() => mockAuthService.getUserId()).thenReturn('user_1');
-        when(
-          () => mockProductService.getExpired('user_1'),
-        ).thenAnswer((_) async => [_productExpiringIn('ten', -10), mixed]);
-        when(
-          () => mockProductService.getExpiringSoon(
-            'user_1',
-            expiringSoonDays: any(named: 'expiringSoonDays'),
-          ),
-        ).thenAnswer((_) async => [mixed, _productExpiringIn('three', 3)]);
         when(
           () => mockCollectionService.getCollectionsForUser('user_1'),
         ).thenAnswer((_) async => []);
@@ -184,20 +213,12 @@ void main() {
       expect(notified, true);
       expect(controller.expiringSoon, isEmpty);
       expect(controller.inventories, isEmpty);
-      verifyNever(
-        () => mockProductService.getExpiringSoon(
-          any(),
-          expiringSoonDays: any(named: 'expiringSoonDays'),
-        ),
-      );
+      verifyNever(() => mockProductService.getProducts(any()));
     });
 
     test('load fetches with current user and notifies', () async {
       const userId = 'user_1';
       when(() => mockAuthService.getUserId()).thenReturn(userId);
-      when(
-        () => mockProductService.getExpiringSoon(userId, expiringSoonDays: 6),
-      ).thenAnswer((_) async => []);
       when(
         () => mockCollectionService.getCollectionsForUser(userId),
       ).thenAnswer((_) async => []);
@@ -206,9 +227,7 @@ void main() {
       controller.addListener(() => notified = true);
       await controller.load();
       expect(notified, true);
-      verify(
-        () => mockProductService.getExpiringSoon(userId, expiringSoonDays: 6),
-      ).called(1);
+      verify(() => mockProductService.getProducts(userId)).called(1);
       verify(
         () => mockCollectionService.getCollectionsForUser(userId),
       ).called(1);
@@ -217,28 +236,18 @@ void main() {
     test('load uses the current user on every refresh', () async {
       when(() => mockAuthService.getUserId()).thenReturn('user_1');
       when(
-        () => mockProductService.getExpiringSoon('user_1', expiringSoonDays: 6),
-      ).thenAnswer((_) async => []);
-      when(
         () => mockCollectionService.getCollectionsForUser('user_1'),
       ).thenAnswer((_) async => []);
       await controller.load();
 
       when(() => mockAuthService.getUserId()).thenReturn('user_2');
       when(
-        () => mockProductService.getExpiringSoon('user_2', expiringSoonDays: 6),
-      ).thenAnswer((_) async => []);
-      when(
         () => mockCollectionService.getCollectionsForUser('user_2'),
       ).thenAnswer((_) async => []);
       await controller.load();
 
-      verify(
-        () => mockProductService.getExpiringSoon('user_1', expiringSoonDays: 6),
-      ).called(1);
-      verify(
-        () => mockProductService.getExpiringSoon('user_2', expiringSoonDays: 6),
-      ).called(1);
+      verify(() => mockProductService.getProducts('user_1')).called(1);
+      verify(() => mockProductService.getProducts('user_2')).called(1);
     });
 
     test(
@@ -248,8 +257,7 @@ void main() {
         final firstLoadCollections = Completer<List<Collection>>();
         when(() => mockAuthService.getUserId()).thenReturn('user_1');
         when(
-          () =>
-              mockProductService.getExpiringSoon('user_1', expiringSoonDays: 6),
+          () => mockProductService.getProducts('user_1'),
         ).thenAnswer((_) => firstLoadProducts.future);
         when(
           () => mockCollectionService.getCollectionsForUser('user_1'),
@@ -271,60 +279,63 @@ void main() {
     );
 
     test('load uses the expiring-soon window from the preferences', () async {
-      final user = MockUser();
-      when(() => user.uid).thenReturn('user_1');
       when(() => mockAuthService.getUserId()).thenReturn('user_1');
-      authChanges.add(user);
-      await Future<void>.delayed(Duration.zero);
-      await preferences.setExpiringSoonDays(10);
-      when(
-        () =>
-            mockProductService.getExpiringSoon('user_1', expiringSoonDays: 10),
-      ).thenAnswer((_) async => []);
+      controller.dispose();
+      signInPreferences();
       when(
         () => mockCollectionService.getCollectionsForUser('user_1'),
       ).thenAnswer((_) async => []);
+      await preferences.setExpiringSoonDays(10);
+      final stock = await _stocked({'week': 8});
+      controller = DashboardController(
+        mockAuthService,
+        mockProductService,
+        mockCollectionService,
+        preferences,
+        FakeReceiptRepository(),
+        FakeWasteInsightGenerator(),
+        Logger(level: Level.off),
+        stock: stock,
+      );
 
       await controller.load();
 
-      verify(
-        () =>
-            mockProductService.getExpiringSoon('user_1', expiringSoonDays: 10),
-      ).called(1);
+      expect(controller.expiringSoon.map((product) => product.id), ['week']);
     });
 
     test(
       'reloads when the expiring-soon window changes after a load',
       () async {
-        final user = MockUser();
-        when(() => user.uid).thenReturn('user_1');
         when(() => mockAuthService.getUserId()).thenReturn('user_1');
-        authChanges.add(user);
-        await Future<void>.delayed(Duration.zero);
-        when(
-          () => mockProductService.getExpiringSoon(
-            'user_1',
-            expiringSoonDays: any(named: 'expiringSoonDays'),
-          ),
-        ).thenAnswer((_) async => []);
+        controller.dispose();
+        signInPreferences();
         when(
           () => mockCollectionService.getCollectionsForUser('user_1'),
         ).thenAnswer((_) async => []);
+        final stock = await _stocked({'mid': 5});
+        controller = DashboardController(
+          mockAuthService,
+          mockProductService,
+          mockCollectionService,
+          preferences,
+          FakeReceiptRepository(),
+          FakeWasteInsightGenerator(),
+          Logger(level: Level.off),
+          stock: stock,
+        );
         await controller.load();
+        expect(controller.expiringSoon.map((product) => product.id), ['mid']);
 
         await preferences.setExpiringSoonDays(3);
-        await Future<void>.delayed(Duration.zero);
+        for (var i = 0; i < 8; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
 
-        verify(
-          () =>
-              mockProductService.getExpiringSoon('user_1', expiringSoonDays: 3),
-        ).called(1);
+        expect(controller.expiringSoon, isEmpty);
       },
     );
 
     test('refresh reloads the preferences before the dashboard', () async {
-      final user = MockUser();
-      when(() => user.uid).thenReturn('user_1');
       when(() => mockAuthService.getUserId()).thenReturn('user_1');
       final repository = InMemoryPreferencesRepository();
       preferenceStore = PreferencesController(
@@ -337,6 +348,7 @@ void main() {
         mockCollectionService,
         Logger(level: Level.off),
       );
+      final stock = await _stocked({'week': 8});
       controller = DashboardController(
         mockAuthService,
         mockProductService,
@@ -345,26 +357,18 @@ void main() {
         FakeReceiptRepository(),
         FakeWasteInsightGenerator(),
         Logger(level: Level.off),
+        stock: stock,
       );
       await Future<void>.delayed(Duration.zero);
       // Another device changed the window in the backend.
       repository.remote['user_1'] = const UserPreferences(expiringSoonDays: 12);
-      when(
-        () => mockProductService.getExpiringSoon(
-          'user_1',
-          expiringSoonDays: any(named: 'expiringSoonDays'),
-        ),
-      ).thenAnswer((_) async => []);
       when(
         () => mockCollectionService.getCollectionsForUser('user_1'),
       ).thenAnswer((_) async => []);
 
       await controller.refresh();
 
-      verify(
-        () =>
-            mockProductService.getExpiringSoon('user_1', expiringSoonDays: 12),
-      ).called(1);
+      expect(controller.expiringSoon.map((product) => product.id), ['week']);
     });
 
     test(
@@ -378,24 +382,13 @@ void main() {
 
         await preferences.setExpiringSoonDays(3);
 
-        verifyNever(
-          () => mockProductService.getExpiringSoon(
-            any(),
-            expiringSoonDays: any(named: 'expiringSoonDays'),
-          ),
-        );
+        verifyNever(() => mockProductService.getProducts(any()));
       },
     );
 
     group('empty account', () {
       setUp(() {
         when(() => mockAuthService.getUserId()).thenReturn('user_1');
-        when(
-          () => mockProductService.getExpiringSoon(
-            'user_1',
-            expiringSoonDays: any(named: 'expiringSoonDays'),
-          ),
-        ).thenAnswer((_) async => []);
       });
 
       void stubCollections(List<Collection> collections) => when(
@@ -432,7 +425,7 @@ void main() {
         stubCollections(const []);
         when(
           () => mockProductService.getProducts('user_1'),
-        ).thenAnswer((_) async => [_productExpiringIn('milk', 30)]);
+        ).thenAnswer((_) async => [_product('milk')]);
 
         await controller.load();
 
@@ -514,8 +507,7 @@ void main() {
 
       Future<void> loadWith({
         List<Product> products = const [],
-        List<Product> expired = const [],
-        List<Product> expiringSoon = const [],
+        OwnedStock? stock,
         List<Collection> collections = const [],
         Map<String, int> counts = const {},
         FakeReceiptRepository? receipts,
@@ -529,20 +521,12 @@ void main() {
           receipts ?? FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),
+          stock: stock,
         );
         when(() => mockAuthService.getUserId()).thenReturn('user_1');
         when(
           () => mockProductService.getProducts('user_1'),
         ).thenAnswer((_) async => products);
-        when(
-          () => mockProductService.getExpired('user_1'),
-        ).thenAnswer((_) async => expired);
-        when(
-          () => mockProductService.getExpiringSoon(
-            'user_1',
-            expiringSoonDays: any(named: 'expiringSoonDays'),
-          ),
-        ).thenAnswer((_) async => expiringSoon);
         when(
           () => mockCollectionService.getCollectionsForUser('user_1'),
         ).thenAnswer((_) async => collections);
@@ -562,13 +546,9 @@ void main() {
       });
 
       test('counts products, expiries, shopping items and receipts', () async {
-        final soon = _productExpiringIn('soon', 2);
-        final old = _productExpiringIn('old', -4);
         final lists = [shoppingList('a'), shoppingList('b')];
         await loadWith(
-          products: [soon, old, _productExpiringIn('later', 40)],
-          expired: [old],
-          expiringSoon: [soon],
+          stock: await _stocked({'soon': 2, 'old': -4, 'later': 40}),
           collections: lists,
           counts: {'a': 3, 'b': 4},
           receipts: FakeReceiptRepository(
@@ -620,7 +600,7 @@ void main() {
         'a failing receipt store only empties the receipt insight',
         () async {
           await loadWith(
-            products: [_productExpiringIn('milk', 3)],
+            products: [_product('milk')],
             receipts: FakeReceiptRepository(failing: true),
           );
 
@@ -630,7 +610,7 @@ void main() {
       );
 
       test('sign-out clears the insights', () async {
-        await loadWith(products: [_productExpiringIn('milk', 3)]);
+        await loadWith(products: [_product('milk')]);
         when(() => mockAuthService.getUserId()).thenReturn(null);
 
         await controller.load();

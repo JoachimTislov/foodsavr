@@ -317,7 +317,7 @@ void main() {
           userId: 'u1',
           now: DateTime(2026, 12, 1),
         );
-        expect(product.expiries.single.quantity, 2);
+        expect(product.batch.quantity, 2);
       },
     );
 
@@ -444,7 +444,7 @@ void main() {
 
       final estimated = custom.toProduct(evaluated, userId: 'u1', now: now);
       expect(
-        estimated.expiries.single.expirationDate,
+        estimated.batch.expirationDate,
         now.add(
           Duration(days: ShelfLifeInferer.defaultDays[FoodCategory.other]!),
         ),
@@ -457,7 +457,7 @@ void main() {
         now: now,
         confirmedExpiry: confirmed,
       );
-      expect(withDate.expiries.single.expirationDate, confirmed);
+      expect(withDate.batch.expirationDate, confirmed);
     });
 
     test(
@@ -484,14 +484,14 @@ void main() {
         final line = pipeline.toProduct(receipt, userId: 'u1', now: now);
         final receiptLines = SessionReceiptLineTracker()
           ..track(
-            productId: line.id,
+            productId: line.product.id,
             lineName: receipt.input.metadata.rawLineName!,
             units: 1,
             chain: receipt.input.metadata.storeChain,
           );
-        expect(receiptLines.openUnitsFor(line.id), 1);
-        expect(receiptLines.entryFor(line.id)?.chain, 'Rema 1000');
-        expect(line.expiries.single.unmatched, isTrue);
+        expect(receiptLines.openUnitsFor(line.product.id), 1);
+        expect(receiptLines.entryFor(line.product.id)?.chain, 'Rema 1000');
+        expect(line.batch.unmatched, isTrue);
       },
     );
 
@@ -592,6 +592,23 @@ void main() {
         final p = invocation.positionalArguments.first as Product;
         return p.copyWith(id: 'saved-${p.name}');
       });
+      when(
+        () => productService.addExpiry(
+          any(),
+          any(),
+          quantity: any(named: 'quantity'),
+          estimated: any(named: 'estimated'),
+          unmatched: any(named: 'unmatched'),
+          registeredAt: any(named: 'registeredAt'),
+        ),
+      ).thenAnswer(
+        (invocation) async => Product(
+          id: invocation.positionalArguments.first as String,
+          name: '',
+          description: '',
+          userId: 'u1',
+        ),
+      );
       when(
         () => collectionService.addProductsToCollection(any(), any()),
       ).thenAnswer((_) async {});
@@ -745,7 +762,16 @@ void main() {
       expect(result.savedProducts, hasLength(1));
       expect(result.savedProducts.single.name, 'Tine Helmelk');
       expect(result.savedProducts.single.mappedFromProductId, 'cat-milk');
-      expect(result.savedProducts.single.expiries.single.quantity, 2);
+      verify(
+        () => productService.addExpiry(
+          'prod-0',
+          any(),
+          quantity: 2,
+          estimated: any(named: 'estimated'),
+          unmatched: any(named: 'unmatched'),
+          registeredAt: any(named: 'registeredAt'),
+        ),
+      ).called(1);
       expect(receiptLines.entryFor('prod-0')?.chain, 'Rema 1000');
       expect(receiptLines.entryFor('prod-0')?.lineName, '2 STK TINE HELMELK');
       verify(

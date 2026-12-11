@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
@@ -13,8 +14,10 @@ import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_ser
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/app_theme.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
@@ -46,14 +49,16 @@ class _OAuth extends Mock implements IOAuthService {}
 
 const _userId = 'user';
 
-Product _product(String id, int days) {
+StockedProduct _product(String id, int days) {
   final now = DateTime.now();
-  return Product(
-    id: id,
-    name: 'Product $id',
-    description: 'Description $id',
-    userId: _userId,
-    category: 'Dairy',
+  return StockedProduct(
+    product: Product(
+      id: id,
+      name: 'Product $id',
+      description: 'Description $id',
+      userId: _userId,
+      category: 'Dairy',
+    ),
     nonExpiringQuantity: 1,
     expiries: [
       ExpiryEntry(
@@ -99,6 +104,14 @@ void main() {
     );
     final logger = Logger(level: Level.off);
     final inventory = FakeInventoryApi();
+    final soon = _product('soon', 3);
+    await inventory.addEntry(
+      const OwnerId(_userId),
+      product: soon.product.snapshot,
+      quantity: 1,
+      operationId: const OperationId('soon'),
+      expiryDate: soon.expiries.single.expirationDate,
+    );
 
     final auth = _Auth();
     when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
@@ -108,15 +121,6 @@ void main() {
     final products = _Products();
     // No stored products or collections, so the audit covers the kickstart.
     when(() => products.getProducts(any())).thenAnswer((_) async => []);
-    when(
-      () => products.getExpired(any()),
-    ).thenAnswer((_) async => [_product('expired', -2)]);
-    when(
-      () => products.getExpiringSoon(
-        _userId,
-        expiringSoonDays: any(named: 'expiringSoonDays'),
-      ),
-    ).thenAnswer((_) async => [_product('soon', 2)]);
 
     final collections = _Collections();
     when(
@@ -162,6 +166,7 @@ void main() {
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           logger,
+          stock: OwnedStock(inventory),
         ),
       );
     registerAppFlows();

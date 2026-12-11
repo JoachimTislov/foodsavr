@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/list_query_state.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/widgets/inventory/list_query_controls.dart';
 import 'package:foodsavr/constants/stock_status.dart';
 
@@ -31,12 +32,14 @@ void main() {
               body: ListQueryControls(
                 state: state,
                 products: const [
-                  Product(
-                    id: 'milk',
-                    name: 'Milk',
-                    description: '',
-                    userId: 'user',
-                    category: 'dairy',
+                  StockedProduct(
+                    product: Product(
+                      id: 'milk',
+                      name: 'Milk',
+                      description: '',
+                      userId: 'user',
+                      category: 'dairy',
+                    ),
                   ),
                 ],
                 collections: const [

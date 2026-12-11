@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:injectable/injectable.dart';
 
 import '../constants/product_categories.dart';
+import '../contracts/ids.dart';
+import '../domains/inventory/api.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
 import '../utils/shelf_life.dart';
@@ -15,8 +17,14 @@ class BoughtItemsService {
   final CollectionService _collections;
   final ProductService _products;
   final ShelfLifeService _shelfLife;
+  final InventoryEntryApi? _entries;
 
-  BoughtItemsService(this._collections, this._products, this._shelfLife);
+  BoughtItemsService(
+    this._collections,
+    this._products,
+    this._shelfLife, {
+    InventoryEntryApi? entries,
+  }) : _entries = entries;
 
   /// Moves [item] of the shopping [list] into the inventory [inventoryId].
   /// A free-text item becomes a product. Undated quantity gets the estimated
@@ -31,38 +39,30 @@ class BoughtItemsService {
   }) async {
     final textItem = list.textItems[item.id];
     if (textItem == null) {
-      // The row may be stale, so the stored product is dated.
       final stored = await _products.getProductById(item.id);
       if (stored == null) throw StateError('The product is unavailable.');
-      final dated = _dated(stored);
-      Future<void> restore() async {
-        if (dated != stored) await _products.updateProduct(stored);
-      }
-
-      if (dated != stored) await _products.updateProduct(dated);
+      await _dateUndated(stored);
       await _orUndo(
         () => _collections.moveProduct(
           list.id,
           inventoryId,
           item.id,
-          onRejected: () => _undoRejected(restore, onRejected),
+          onRejected: () => _undoRejected(() async {}, onRejected),
         ),
-        restore,
+        () async {},
       );
       return;
     }
     final created = await _products.createProduct(
-      _dated(
-        Product(
-          id: '',
-          name: textItem.name,
-          description: '',
-          userId: list.userId,
-          nonExpiringQuantity: textItem.quantity,
-          category: ProductCategory.inferFromName(textItem.name),
-        ),
+      Product(
+        id: '',
+        name: textItem.name,
+        description: '',
+        userId: list.userId,
+        category: ProductCategory.inferFromName(textItem.name),
       ),
     );
+    await _place(created, textItem.quantity);
     Future<void> discard() => _products.deleteProduct(created.id);
     await _orUndo(
       () => _collections.stockTextItem(
@@ -101,12 +101,41 @@ class BoughtItemsService {
     );
   }
 
-  Product _dated(Product product) {
-    if (product.nonExpiringQuantity <= 0) return product;
+  /// Gives undated inventory batches an estimated expiry. The product
+  /// document is not changed.
+  Future<void> _dateUndated(Product product) async {
+    final entries = _entries;
     final expiry = _shelfLife.estimateExpiration(product);
-    if (expiry == null) return product;
-    return product
-        .copyWith(nonExpiringQuantity: 0)
-        .withExpiry(expiry, quantity: product.nonExpiringQuantity);
+    if (entries == null || expiry == null) return;
+    final owner = OwnerId(product.userId);
+    final mine = [
+      for (final entry in await entries.listEntries(owner))
+        if (entry.product.productId.value == product.id &&
+            entry.expiryDate == null &&
+            entry.quantity > 0)
+          entry,
+    ];
+    for (final entry in mine) {
+      await entries.setEntryExpiry(
+        owner,
+        entry.id,
+        expiryDate: expiry,
+        estimated: true,
+      );
+    }
+  }
+
+  Future<void> _place(Product product, int quantity) async {
+    final entries = _entries;
+    if (entries == null || quantity < 1) return;
+    final expiry = _shelfLife.estimateExpiration(product);
+    await entries.addEntry(
+      OwnerId(product.userId),
+      product: product.snapshot,
+      quantity: quantity,
+      operationId: OperationId('bought-${product.id}-${product.name.hashCode}'),
+      expiryDate: expiry,
+      estimated: expiry != null,
+    );
   }
 }

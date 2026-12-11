@@ -159,8 +159,7 @@ void main() {
     expect(product.description, '');
     expect(product.barcode, '7038010000737');
     expect(product.userId, 'user');
-    expect(product.expiries.single.quantity, 2);
-    expect(product.expiries.single.estimated, isTrue);
+    expect(product.toJson().containsKey('expiries'), isFalse);
   });
 
   test('an unconnected Rema imports nothing instead of failing', () async {
