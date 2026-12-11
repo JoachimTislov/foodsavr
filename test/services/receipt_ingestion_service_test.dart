@@ -115,6 +115,8 @@ void main() {
   late SessionReceiptLineTracker receiptLines;
   late ReceiptIngestionService service;
   late List<Product> created;
+  late List<({String productId, DateTime date, int quantity, bool estimated})>
+  batches;
   var nextId = 0;
 
   setUpAll(() {
@@ -126,6 +128,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
     nextId = 0;
     created = [];
+    batches = [];
     productService = _MockProductService();
     collectionService = _MockCollectionService();
     preferences = _MockPreferences();
@@ -147,6 +150,30 @@ void main() {
           : product;
       created.add(saved);
       return saved;
+    });
+    when(
+      () => productService.addExpiry(
+        any(),
+        any(),
+        quantity: any(named: 'quantity'),
+        estimated: any(named: 'estimated'),
+        unmatched: any(named: 'unmatched'),
+        registeredAt: any(named: 'registeredAt'),
+      ),
+    ).thenAnswer((invocation) async {
+      final productId = invocation.positionalArguments[0] as String;
+      batches.add((
+        productId: productId,
+        date: invocation.positionalArguments[1] as DateTime,
+        quantity: invocation.namedArguments[#quantity]! as int,
+        estimated: invocation.namedArguments[#estimated]! as bool,
+      ));
+      return Product(
+        id: productId,
+        name: '',
+        description: '',
+        userId: 'user-1',
+      );
     });
     when(
       () => collectionService.addProductsToCollection(any(), any()),
@@ -300,18 +327,26 @@ void main() {
         final bread = created.firstWhere((p) => p.name == 'Brød');
         final soap = created.firstWhere((p) => p.name == 'Soap');
 
-        expect(milk.expiries.single.quantity, 1);
-        expect(milk.nonExpiringQuantity, 0);
+        final milkBatch = batches.singleWhere(
+          (batch) => batch.productId == milk.id,
+        );
+        final breadBatch = batches.singleWhere(
+          (batch) => batch.productId == bread.id,
+        );
+        final soapBatch = batches.singleWhere(
+          (batch) => batch.productId == soap.id,
+        );
+        expect(milkBatch.quantity, 1);
         expect(
-          milk.expiries.single.expirationDate.difference(before).inDays,
+          milkBatch.date.difference(before).inDays,
           inInclusiveRange(6, 7),
         );
         expect(
-          bread.expiries.single.expirationDate.difference(before).inDays,
+          breadBatch.date.difference(before).inDays,
           inInclusiveRange(3, 4),
         );
-        expect(soap.expiries.single.estimated, isTrue);
-        expect(soap.nonExpiringQuantity, 0);
+        expect(soapBatch.estimated, isTrue);
+        expect(soapBatch.quantity, 1);
       },
     );
   });
@@ -708,7 +743,14 @@ void main() {
       );
 
       expect(result.savedProducts, hasLength(1));
-      expect(result.savedProducts.single.expiries.single.quantity, 1);
+      expect(
+        batches
+            .singleWhere(
+              (batch) => batch.productId == result.savedProducts.single.id,
+            )
+            .quantity,
+        1,
+      );
     });
 
     test('a recognized unit quantity is the stored count', () async {
@@ -717,7 +759,14 @@ void main() {
         'user-1',
       );
 
-      expect(result.savedProducts.single.expiries.single.quantity, 2);
+      expect(
+        batches
+            .singleWhere(
+              (batch) => batch.productId == result.savedProducts.single.id,
+            )
+            .quantity,
+        2,
+      );
     });
 
     test('a label count prefix applies without a unit quantity', () async {
@@ -726,7 +775,14 @@ void main() {
         'user-1',
       );
 
-      expect(result.savedProducts.single.expiries.single.quantity, 2);
+      expect(
+        batches
+            .singleWhere(
+              (batch) => batch.productId == result.savedProducts.single.id,
+            )
+            .quantity,
+        2,
+      );
     });
 
     test('saved low-confidence lines are not reported as rejected', () async {
@@ -774,7 +830,14 @@ void main() {
         expect(result.savedProducts, hasLength(1));
         expect(result.savedProducts.single.name, 'Tine Helmelk');
         expect(result.savedProducts.single.mappedFromProductId, 'cat-milk');
-        expect(result.savedProducts.single.expiries.single.quantity, 2);
+        expect(
+          batches
+              .singleWhere(
+                (batch) => batch.productId == result.savedProducts.single.id,
+              )
+              .quantity,
+          2,
+        );
 
         expect(result.hasPendingConfirmation, isTrue);
         expect(result.pendingItems, hasLength(1));
@@ -954,7 +1017,6 @@ void main() {
           any(),
           quantity: any(named: 'quantity'),
           estimated: any(named: 'estimated'),
-          fromHistory: any(named: 'fromHistory'),
           unmatched: any(named: 'unmatched'),
           registeredAt: any(named: 'registeredAt'),
         ),
@@ -1018,8 +1080,8 @@ void main() {
       );
 
       expect(result.savedProducts, hasLength(2));
-      expect(result.savedProducts.last.expiries.single.quantity, 3);
-      expect(result.savedProducts.first.expiries.single.quantity, isNot(3));
+      expect(stockWrites.last.$3, 3);
+      expect(stockWrites.first.$3, isNot(3));
     });
 
     test(
@@ -1052,11 +1114,25 @@ void main() {
             any(),
             quantity: any(named: 'quantity'),
             estimated: any(named: 'estimated'),
-            fromHistory: any(named: 'fromHistory'),
             unmatched: any(named: 'unmatched'),
             registeredAt: any(named: 'registeredAt'),
           ),
-        ).thenThrow(Exception('product missing'));
+        ).thenAnswer((invocation) async {
+          final productId = invocation.positionalArguments[0] as String;
+          if (productId == 'gone') throw Exception('product missing');
+          stockWrites.add((
+            productId,
+            invocation.positionalArguments[1] as DateTime,
+            invocation.namedArguments[#quantity]! as int,
+            invocation.namedArguments[#estimated]! as bool,
+          ));
+          return Product(
+            id: productId,
+            name: '',
+            description: '',
+            userId: 'user-1',
+          );
+        });
 
         final result = await service.ingestReceiptDetailed(
           _receipt([_position('Helmelk'), _position('Yoghurt')]),

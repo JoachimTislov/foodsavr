@@ -485,15 +485,19 @@ class PendingItemsController extends ChangeNotifier {
     );
     final quantity = item.quantity;
     final target = item.targetProductId;
+    final expiry = draft.batch;
     if (target == null) {
-      final expiry = draft.expiries.single;
-      return _products.addProduct(
-        quantity == expiry.quantity
-            ? draft
-            : draft.copyWith(expiries: [expiry.copyWith(quantity: quantity)]),
+      final saved = await _products.addProduct(draft.product);
+      await _products.addExpiry(
+        saved.id,
+        expiry.expirationDate,
+        quantity: quantity,
+        estimated: expiry.estimated,
+        unmatched: expiry.unmatched,
+        registeredAt: expiry.registeredAt,
       );
+      return saved;
     }
-    final expiry = draft.expiries.single;
     return _products.addExpiry(
       target,
       expiry.expirationDate,

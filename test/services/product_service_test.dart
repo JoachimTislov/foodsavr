@@ -42,47 +42,4 @@ void main() {
     now = now.add(const Duration(seconds: 1));
     expect(await service.getProducts('user-1'), hasLength(2));
   });
-
-  test(
-    'getExpired and getExpiringSoon classify dates by the injected clock',
-    () async {
-      repository.products
-        ..clear()
-        ..addAll([
-          milk.copyWith(
-            id: 'expired',
-            expiries: [
-              ExpiryEntry(quantity: 1, expirationDate: DateTime(2020, 3, 9)),
-            ],
-          ),
-          milk.copyWith(
-            id: 'today',
-            expiries: [
-              ExpiryEntry(quantity: 1, expirationDate: DateTime(2020, 3, 10)),
-            ],
-          ),
-          milk.copyWith(
-            id: 'soon',
-            expiries: [
-              ExpiryEntry(quantity: 1, expirationDate: DateTime(2020, 3, 13)),
-            ],
-          ),
-          milk.copyWith(
-            id: 'later',
-            expiries: [
-              ExpiryEntry(quantity: 1, expirationDate: DateTime(2020, 3, 25)),
-            ],
-          ),
-        ]);
-
-      final expired = await service.getExpired('user-1');
-      final upcoming = await service.getExpiringSoon(
-        'user-1',
-        expiringSoonDays: 5,
-      );
-
-      expect(expired.map((p) => p.id), ['expired']);
-      expect(upcoming.map((p) => p.id), ['today', 'soon']);
-    },
-  );
 }

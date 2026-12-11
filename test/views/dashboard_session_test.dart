@@ -48,7 +48,7 @@ void main() {
     ).thenAnswer((_) => const Stream.empty());
     getIt.registerSingleton<IAuthService>(authService);
     final productService = MockProductService();
-    when(() => productService.getExpired(any())).thenAnswer((_) async => []);
+
     when(() => productService.getProducts(any())).thenAnswer((_) async => []);
     getIt.registerSingleton<ProductService>(productService);
     getIt.registerSingleton<CollectionService>(MockCollectionService());
@@ -84,22 +84,17 @@ void main() {
     'DashboardView should fetch with current user on refresh, not cached user',
     (WidgetTester tester) async {
       final authService = getIt<IAuthService>();
-      final productService = getIt<ProductService>();
       final collectionService = getIt<CollectionService>();
 
       // Initial state: user_1 is logged in
       when(() => authService.getUserId()).thenReturn('user_1');
-      when(
-        () => productService.getExpiringSoon('user_1', expiringSoonDays: 6),
-      ).thenAnswer((_) async => []);
+
       when(
         () => collectionService.getCollectionsForUser('user_1'),
       ).thenAnswer((_) async => []);
 
       // Also need to stub user_2 to prevent MissingStubError during the second fetch
-      when(
-        () => productService.getExpiringSoon('user_2', expiringSoonDays: 6),
-      ).thenAnswer((_) async => []);
+
       when(
         () => collectionService.getCollectionsForUser('user_2'),
       ).thenAnswer((_) async => []);
@@ -114,9 +109,7 @@ void main() {
 
       // Initial fetch should use 'user_1'
       await tester.pumpAndSettle();
-      verify(
-        () => productService.getExpiringSoon('user_1', expiringSoonDays: 6),
-      ).called(1);
+
       verify(() => collectionService.getCollectionsForUser('user_1')).called(1);
 
       // Simulate session change: user_2 is now logged in
@@ -133,9 +126,7 @@ void main() {
       // Verify it fetched with 'user_2'.
       // If the view cached `_userId` in `initState`, it will incorrectly use 'user_1'
       // and this verification will fail, proving the architectural flaw.
-      verify(
-        () => productService.getExpiringSoon('user_2', expiringSoonDays: 6),
-      ).called(1);
+
       verify(() => collectionService.getCollectionsForUser('user_2')).called(1);
     },
   );

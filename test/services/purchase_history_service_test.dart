@@ -4,13 +4,8 @@ import 'package:foodsavr/services/purchase_history_service.dart';
 import 'package:logger/logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Product _product(String id) => Product(
-  id: id,
-  name: id,
-  description: '',
-  userId: 'user-1',
-  nonExpiringQuantity: 2,
-);
+Product _product(String id) =>
+    Product(id: id, name: id, description: '', userId: 'user-1');
 
 void main() {
   late PurchaseHistoryService history;
@@ -29,7 +24,7 @@ void main() {
     final entries = await history.load('user-1');
     expect(entries.map((entry) => entry['productId']), ['eggs', 'milk']);
     expect(entries.first['source'], 'receipt');
-    expect(entries.first['quantity'], 2);
+    expect(entries.first['quantity'], 1);
   });
 
   test('keeps only the newest entries', () async {

@@ -68,7 +68,6 @@ void registerFirestoreCrudTests() {
           name: 'Offline Milk',
           description: '',
           userId: owner,
-          nonExpiringQuantity: 2,
         ),
       );
       final command = InventoryCommand(
@@ -84,7 +83,7 @@ void registerFirestoreCrudTests() {
       try {
         await repository.updateStock(
           owner,
-          (await repository.get(productId))!.takeStock(1).product,
+          (await repository.get(productId))!,
           [command],
         );
         expect(await emulatorDocumentExists(eventPath), isFalse);
@@ -98,18 +97,21 @@ void registerFirestoreCrudTests() {
       expect(event['payload'], containsPair('type', 'consumed'));
       expect(event['payload'], containsPair('productId', productId));
       expect(event['payload'], containsPair('quantity', 1));
-      expect((await repository.get(productId))!.quantity, 1);
+      expect(
+        (await repository.get(
+          productId,
+        ))!.toJson().containsKey('nonExpiringQuantity'),
+        isFalse,
+      );
       await deleteEmulatorFixture(eventPath);
     });
 
     testWidgets('Product CRUD round-trip', (tester) async {
-      final expiry = DateTime.now().add(const Duration(days: 5));
       final product = Product(
         id: productId,
         name: 'Integration Test Milk',
         description: 'Created by firestore_crud_test',
         userId: owner,
-        expiries: [ExpiryEntry(quantity: 2, expirationDate: expiry)],
         category: 'dairy',
         registryType: 'personal',
       );
@@ -118,8 +120,7 @@ void registerFirestoreCrudTests() {
       final fetched = await repository.get(productId);
       expect(fetched, isNotNull);
       expect(fetched!.name, 'Integration Test Milk');
-      expect(fetched.quantity, 2);
-      expect(fetched.expiries.single.expirationDate.year, expiry.year);
+      expect(fetched.toJson().containsKey('expiries'), isFalse);
 
       final updated = fetched.copyWith(name: 'Integration Test Milk V2');
       await repository.update(updated);
@@ -1195,13 +1196,7 @@ void _registerBulkTests() {
         for (final id in seed.skip(start).take(500)) {
           batch.set(
             firestore.collection('products').doc(id),
-            Product(
-              id: id,
-              name: id,
-              description: '',
-              userId: owner,
-              nonExpiringQuantity: 1,
-            ).toJson(),
+            Product(id: id, name: id, description: '', userId: owner).toJson(),
           );
         }
         await batch.commit();
@@ -1293,7 +1288,6 @@ void _registerBulkTests() {
                 name: id,
                 description: '',
                 userId: owner,
-                nonExpiringQuantity: 1,
               ).toJson(),
             );
       }

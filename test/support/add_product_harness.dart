@@ -169,6 +169,8 @@ class AddProductHarness {
           ProductModelValidator(),
           Logger(level: Level.off),
           receiptLines: receiptLines,
+          inventory: inventory,
+          entries: inventory,
         ),
       )
       ..registerSingleton<CatalogueApi>(catalogue)

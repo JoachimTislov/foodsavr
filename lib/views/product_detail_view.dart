@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,8 @@ import '../contracts/ids.dart';
 import '../controllers/collection_preferences_controller.dart';
 import '../domains/catalogue/api.dart';
 import '../models/product_model.dart';
+import '../models/stocked_product.dart';
+import '../services/owned_stock.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/expiry/add_expiry_sheet.dart';
 import '../widgets/product/product_details_card.dart';
@@ -25,7 +29,7 @@ import '../widgets/common/app_breadcrumbs.dart';
 import '../utils/expiry_capture.dart';
 
 class ProductDetailView extends WatchingStatefulWidget {
-  final Product product;
+  final StockedProduct product;
 
   /// When set, the view is embedded beside a list: it has no back button and
   /// calls this instead of popping once the product was deleted.
@@ -51,7 +55,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   late final IAuthService _authService;
   List<String>? _inventoryNames;
   bool _isLoadingInventories = false;
-  late Product _currentProduct;
+  late StockedProduct _currentProduct;
 
   @override
   void initState() {
@@ -105,7 +109,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     final registration = await registrationOfLegacyProduct(
       catalogue: catalogue,
       ownerId: OwnerId(userId),
-      product: product,
+      product: product.product,
     );
     if (!mounted) return;
     final result = await ProductFormView.show(context, product: registration);
@@ -115,8 +119,23 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   Future<void> _refresh() async {
     final updated = await _productService.getProductById(_currentProduct.id);
     if (updated == null || !mounted) return;
-    setState(() => _currentProduct = updated);
+    await _show(updated);
     _loadInventories();
+  }
+
+  /// Shows [catalogue] with its inventory batches when stock is available.
+  Future<void> _show(Product catalogue) async {
+    var stocked = StockedProduct(product: catalogue);
+    if (getIt.isRegistered<OwnedStock>()) {
+      final rows = await getIt<OwnedStock>().list(
+        catalogue.userId,
+        forceRefresh: true,
+      );
+      stocked =
+          rows.where((row) => row.id == catalogue.id).firstOrNull ?? stocked;
+    }
+    if (!mounted) return;
+    setState(() => _currentProduct = stocked);
   }
 
   VoidCallback get _stockChanged {
@@ -132,13 +151,14 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     );
     if (input == null || !mounted) return;
     try {
-      final updated = await _productService.addExpiry(
+      await _productService.addExpiry(
         _currentProduct.id,
         input.date,
         quantity: input.quantity,
       );
       if (!mounted) return;
-      setState(() => _currentProduct = updated);
+      await _refresh();
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('product.expiryAdded'.tr())));
@@ -284,10 +304,8 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                           getIt<UserErrors>(),
                         ),
                         product: product,
-                        onChanged: (updated) {
-                          if (mounted) {
-                            setState(() => _currentProduct = updated);
-                          }
+                        onChanged: (_) {
+                          if (mounted) unawaited(_refresh());
                           stockChanged();
                         },
                       ),
@@ -389,7 +407,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     );
   }
 
-  void _showDeleteConfirmation(Product product) {
+  void _showDeleteConfirmation(StockedProduct product) {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(

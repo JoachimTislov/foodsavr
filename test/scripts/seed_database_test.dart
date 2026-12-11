@@ -217,14 +217,11 @@ void main() {
 
     group('Model Serialization (toFirestoreRest)', () {
       test('Product toFirestoreRest matches expected Firestore REST shape', () {
-        final now = DateTime.now();
         final product = Product(
           id: '123',
           name: 'Milk',
           description: 'Dairy',
           userId: 'user_1',
-          expiries: [ExpiryEntry(quantity: 2, expirationDate: now)],
-          nonExpiringQuantity: 1,
           category: 'Drinks',
           isGlobal: false,
           tags: ['fresh', 'local'],
@@ -236,15 +233,11 @@ void main() {
         expect(rest['name']['stringValue'], 'Milk');
         expect(rest['description']['stringValue'], 'Dairy');
         expect(rest['userId']['stringValue'], 'user_1');
-        expect(rest['nonExpiringQuantity']['integerValue'], '1');
+        expect(rest.containsKey('nonExpiringQuantity'), isFalse);
+        expect(rest.containsKey('expiries'), isFalse);
+        expect(rest.containsKey('shelfLifeHistory'), isFalse);
         expect(rest['category']['stringValue'], 'Drinks');
         expect(rest['isGlobal']['booleanValue'], isFalse);
-
-        final expiries = rest['expiries']['arrayValue']['values'] as List;
-        expect(expiries, hasLength(1));
-        final entry = expiries[0]['mapValue']['fields'];
-        expect(entry['quantity']['integerValue'], '2');
-        expect(entry['expirationDate']['stringValue'], now.toIso8601String());
 
         final tags = rest['tags']['arrayValue']['values'] as List;
         expect(tags, hasLength(2));
@@ -262,7 +255,7 @@ void main() {
         final rest = product.toFirestoreRest();
         expect(rest['category']['stringValue'], '');
         expect(rest['barcode']['stringValue'], '');
-        expect(rest['expiries']['arrayValue']['values'], isEmpty);
+        expect(rest.containsKey('expiries'), isFalse);
       });
 
       test(
@@ -297,20 +290,18 @@ void main() {
     });
 
     group('Edge Case Validations', () {
-      test('Product with negative quantity (sanitization/logic check)', () {
-        // Even if we pass negative, the model currently just serializes it.
-        // We might want to add validation in the model later,
-        // but for now we test that it serializes correctly.
+      test('a product document does not carry a quantity', () {
         final product = Product(
           id: '1',
           name: 'Test',
           description: '',
           userId: 'u1',
-          nonExpiringQuantity: -5,
         );
 
-        final rest = product.toFirestoreRest();
-        expect(rest['nonExpiringQuantity']['integerValue'], '-5');
+        expect(
+          product.toFirestoreRest().containsKey('nonExpiringQuantity'),
+          isFalse,
+        );
       });
 
       test('ExpiryEntry with past date is allowed in serialization', () {

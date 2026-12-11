@@ -1,19 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/list_query.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/constants/stock_status.dart';
 
 void main() {
   test('combines search, category, status, collection and expiry order', () {
     final now = DateTime(2026, 11, 22);
-    Product product(String id, int days, {String category = 'Dairy'}) =>
-        Product(
-          id: id,
-          name: id,
-          description: 'Cultured',
-          barcode: '1234',
-          userId: 'user',
-          category: category,
+    StockedProduct product(String id, int days, {String category = 'Dairy'}) =>
+        StockedProduct(
+          product: Product(
+            id: id,
+            name: id,
+            description: 'Cultured',
+            barcode: '1234',
+            userId: 'user',
+            category: category,
+          ),
           expiries: [
             ExpiryEntry(
               quantity: 1,
@@ -35,7 +38,16 @@ void main() {
             product('wrong collection', 0),
             product('expired', -1),
             product('wrong category', 1, category: 'Other'),
-            product('wrong search', 1).copyWith(description: ''),
+            product('wrong search', 1).copyWith(
+              product: const Product(
+                id: 'wrong search',
+                name: 'wrong search',
+                description: '',
+                barcode: '1234',
+                userId: 'user',
+                category: 'Dairy',
+              ),
+            ),
             product('soonest', 1),
           ],
           now: now,

@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import '../product/product_icon.dart';
 import '../product/product_status_style.dart';
 import '../../constants/stock_status.dart';
@@ -12,7 +12,7 @@ import '../../constants/stock_status.dart';
 /// With [expired] the card is tinted with the error color and reads
 /// "Expired N days ago" as in the Claude Design Expired section.
 class ExpiringItemCard extends StatelessWidget {
-  final Product product;
+  final StockedProduct product;
   final VoidCallback? onTap;
   final bool expired;
 
@@ -70,7 +70,7 @@ class ExpiringItemCard extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              ProductIcon.fromProduct(product, size: 36),
+              ProductIcon.fromProduct(product.product, size: 36),
               const SizedBox(width: 12),
               Expanded(
                 flex: 3,

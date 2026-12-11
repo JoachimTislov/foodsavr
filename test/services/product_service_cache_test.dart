@@ -149,34 +149,6 @@ void main() {
   ProductService makeService(IProductRepository repository) =>
       ProductService(repository, mockProductValidator, Logger());
 
-  group('getExpiringSoon', () {
-    final products = [
-      _expiringIn('today', 0),
-      _expiringIn('in3', 3),
-      _expiringIn('in10', 10),
-      _expiringIn('in20', 20),
-    ];
-
-    test('uses a 6 day window by default', () async {
-      final service = makeService(_CountingProductRepository(products));
-
-      final result = await service.getExpiringSoon('user-1');
-
-      expect(result.map((p) => p.id), ['today', 'in3']);
-    });
-
-    test('honors a custom window', () async {
-      final service = makeService(_CountingProductRepository(products));
-
-      final result = await service.getExpiringSoon(
-        'user-1',
-        expiringSoonDays: 14,
-      );
-
-      expect(result.map((p) => p.id), ['today', 'in3', 'in10']);
-    });
-  });
-
   test('getProducts caches per user within TTL', () async {
     final repository = _CountingProductRepository([_product('p1')]);
     final service = makeService(repository);
@@ -234,17 +206,17 @@ void main() {
   test('concurrent dashboard lists share one in-flight fetch', () async {
     final gate = Completer<void>();
     final repository = _GatedProductRepository([
-      _expiringIn('soon', 1),
-      _expiringIn('gone', -2),
+      _product('soon'),
+      _product('gone'),
     ], gate);
     final service = makeService(repository);
 
-    final expired = service.getExpired('user-1');
-    final upcoming = service.getExpiringSoon('user-1');
+    final first = service.getProducts('user-1');
+    final second = service.getProducts('user-1');
     gate.complete();
 
-    expect((await expired).map((p) => p.id), ['gone']);
-    expect((await upcoming).map((p) => p.id), ['soon']);
+    expect((await first).map((p) => p.id), ['soon', 'gone']);
+    expect((await second).map((p) => p.id), ['soon', 'gone']);
     expect(repository.getProductsCalls, 1);
   });
 
@@ -288,20 +260,4 @@ void main() {
       );
     }
   }
-}
-
-Product _expiringIn(String id, int days) {
-  final now = DateTime.now();
-  return Product(
-    id: id,
-    name: 'Product $id',
-    description: '',
-    userId: 'user-1',
-    expiries: [
-      ExpiryEntry(
-        quantity: 1,
-        expirationDate: DateTime(now.year, now.month, now.day + days),
-      ),
-    ],
-  );
 }

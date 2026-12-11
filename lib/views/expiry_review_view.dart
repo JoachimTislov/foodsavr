@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/expiry_review_queue.dart';
-import '../models/product_model.dart';
+import '../models/stocked_product.dart';
 import '../service_locator.dart';
 import '../services/owned_stock.dart';
 import '../services/product_service.dart';
@@ -10,7 +10,7 @@ import '../utils/expiry_capture.dart';
 import '../widgets/expiry/expiry_date_input.dart';
 
 class ExpiryReviewView extends StatefulWidget {
-  final List<Product> products;
+  final List<StockedProduct> products;
   final ProductService service;
   final ExpiryCapture capture;
   const ExpiryReviewView({
@@ -32,12 +32,8 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      final updated = await widget.service.confirmExpiry(
-        batch.product.id,
-        batch.entry,
-        date,
-      );
-      _products[updated.id] = updated;
+      await widget.service.confirmExpiry(batch.product.id, batch.entry, date);
+      await _refresh(batch.product);
     } catch (_) {
       await _refresh(batch.product);
       if (mounted) {
@@ -51,11 +47,17 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
   }
 
   /// Drops or updates a product that changed elsewhere, so the queue moves on.
-  Future<void> _refresh(Product stale) async {
+  Future<void> _refresh(StockedProduct stale) async {
     try {
       final current = getIt.isRegistered<OwnedStock>()
           ? await getIt<OwnedStock>().list(stale.userId, forceRefresh: true)
-          : await widget.service.getProducts(stale.userId, forceRefresh: true);
+          : [
+              for (final product in await widget.service.getProducts(
+                stale.userId,
+                forceRefresh: true,
+              ))
+                StockedProduct(product: product),
+            ];
       final fresh = current.where((p) => p.id == stale.id).firstOrNull;
       if (fresh == null) {
         _products.remove(stale.id);

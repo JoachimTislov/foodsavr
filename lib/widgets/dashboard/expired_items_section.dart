@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import '../../app/route_intents.dart';
 import '../../contracts/contracts.dart';
 import '../product/stock_actions.dart';
@@ -10,7 +10,7 @@ import 'expiring_item_card.dart';
 /// Expired products, oldest first, shown above "Expiring Soon". Renders
 /// nothing when [products] is empty.
 class ExpiredItemsSection extends StatelessWidget {
-  final List<Product> products;
+  final List<StockedProduct> products;
 
   final StockActions stockActions;
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_activity_repository.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/inbox_event.dart';
@@ -88,11 +89,14 @@ void main() {
       _product('other'),
     ]);
     getIt.registerSingleton<IAuthService>(auth);
+    final inventory = FakeInventoryApi();
     getIt.registerSingleton<ProductService>(
       ProductService(
         products,
         ProductModelValidator(),
         Logger(level: Level.off),
+        inventory: inventory,
+        entries: inventory,
       ),
     );
   });
@@ -156,7 +160,10 @@ void main() {
     await tester.tap(find.text('Revert'));
     await tester.pumpAndSettle();
 
-    expect((await products.get('p3'))!.quantity, 2);
+    expect(
+      (await products.get('p3'))!.toJson().containsKey('nonExpiringQuantity'),
+      isFalse,
+    );
     expect(products.commands.single.id, 'userCommand:app:undo-a');
     expect(products.commands.single.dismissesEventId, 'userCommand:app:a');
     expect(find.text('Reverted'), findsOneWidget);

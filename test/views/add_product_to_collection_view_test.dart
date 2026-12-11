@@ -149,7 +149,10 @@ void main() {
 
     expect(repository.added, hasLength(1));
     expect(repository.added.single.name, 'Apples');
-    expect(repository.added.single.nonExpiringQuantity, 1);
+    expect(
+      repository.added.single.toJson().containsKey('nonExpiringQuantity'),
+      isFalse,
+    );
     expect(repository.added.single.barcode, '7090000000103');
     verify(
       () => collectionService.addProductsToCollection('shop-1', [

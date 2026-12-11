@@ -147,7 +147,6 @@ class _AddProductSheetState extends State<_AddProductSheet> {
           name: sourceProduct.name,
           description: sourceProduct.description,
           userId: userId,
-          nonExpiringQuantity: 1,
           category: sourceProduct.category,
           barcode: sourceProduct.barcode,
           imageUrl: sourceProduct.imageUrl,

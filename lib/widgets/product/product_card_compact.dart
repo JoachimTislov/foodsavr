@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:watch_it/watch_it.dart';
 
 import '../../controllers/collection_preferences_controller.dart';
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import '../../constants/product_categories.dart';
 import 'product_icon.dart';
 import 'product_status_style.dart';
@@ -10,7 +10,7 @@ import '../../utils/app_theme.dart';
 import '../../constants/stock_status.dart';
 
 class ProductCardCompact extends WatchingWidget {
-  final Product product;
+  final StockedProduct product;
   final VoidCallback? onTap;
 
   const ProductCardCompact({super.key, required this.product, this.onTap});
@@ -51,7 +51,7 @@ class ProductCardCompact extends WatchingWidget {
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-              ProductIcon.fromProduct(product, size: 36),
+              ProductIcon.fromProduct(product.product, size: 36),
               const SizedBox(width: 12),
               // Product info
               Expanded(

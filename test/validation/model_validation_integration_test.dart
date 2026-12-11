@@ -31,18 +31,12 @@ Collection buildCollection({String name = 'Pantry'}) {
   );
 }
 
-Product buildProduct({
-  String name = 'Milk',
-  int nonExpiringQuantity = 1,
-  List<ExpiryEntry> expiries = const [],
-}) {
+Product buildProduct({String name = 'Milk'}) {
   return Product(
     id: 'p1',
     name: name,
     description: 'Fresh dairy product',
     userId: 'user-1',
-    nonExpiringQuantity: nonExpiringQuantity,
-    expiries: expiries,
   );
 }
 
@@ -97,42 +91,6 @@ void main() {
 
       expect(result.isValid, isFalse);
       expect(result.errors.first.field, 'name');
-    });
-
-    test('ProductModelValidator rejects a negative quantity', () {
-      final result = ProductModelValidator().validate(
-        buildProduct(nonExpiringQuantity: -1),
-      );
-
-      expect(result.isValid, isFalse);
-      expect(result.errors.first.field, 'nonExpiringQuantity');
-    });
-
-    test('ProductModelValidator collects multiple errors', () {
-      final result = ProductModelValidator().validate(
-        buildProduct(name: '', nonExpiringQuantity: -1),
-      );
-
-      expect(result.isValid, isFalse);
-      expect(result.errors, hasLength(2));
-    });
-
-    test('ProductModelValidator rejects non-positive expiry quantities', () {
-      final product = buildProduct(
-        expiries: [
-          ExpiryEntry(quantity: 0, expirationDate: DateTime(2030, 1, 1)),
-          ExpiryEntry(quantity: 2, expirationDate: DateTime(2030, 1, 2)),
-          ExpiryEntry(quantity: -3, expirationDate: DateTime(2030, 1, 3)),
-        ],
-      );
-
-      final result = ProductModelValidator().validate(product);
-
-      expect(result.isValid, isFalse);
-      expect(result.errors.map((error) => error.field).toList(), [
-        'expiries[0].quantity',
-        'expiries[2].quantity',
-      ]);
     });
 
     test('ProductModelValidator accepts a valid product', () {
@@ -230,33 +188,6 @@ void main() {
 
       verifyNever(() => mockProductRepository.add(any()));
     });
-
-    test('addProduct rejects a negative quantity without persisting', () async {
-      await expectLater(
-        () => productService.addProduct(buildProduct(nonExpiringQuantity: -1)),
-        throwsFormatException,
-      );
-
-      verifyNever(() => mockProductRepository.add(any()));
-    });
-
-    test(
-      'addProduct rejects bad expiry quantities without persisting',
-      () async {
-        await expectLater(
-          () => productService.addProduct(
-            buildProduct(
-              expiries: [
-                ExpiryEntry(quantity: 0, expirationDate: DateTime(2030, 1, 1)),
-              ],
-            ),
-          ),
-          throwsFormatException,
-        );
-
-        verifyNever(() => mockProductRepository.add(any()));
-      },
-    );
 
     test('addProduct persists a valid product', () async {
       final valid = buildProduct();

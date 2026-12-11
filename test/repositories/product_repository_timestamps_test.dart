@@ -93,7 +93,7 @@ void main() {
     expect(written.single['updatedAt'], '2026-12-08T10:30:00.000Z');
   });
 
-  test('a stock change updates the update time', () async {
+  test('a stock command leaves the product document unchanged', () async {
     final batch = _MockWriteBatch();
     final owners = _MockCollectionReference();
     when(() => firestore.collection('owners')).thenReturn(owners);
@@ -108,12 +108,9 @@ void main() {
       () => repository.updateStock('u', draft.copyWith(id: 'milk'), const []),
     );
 
-    final fields =
-        verify(
-              () => batch.update<Map<String, dynamic>>(document, captureAny()),
-            ).captured.single
-            as Map<String, dynamic>;
-    expect(fields['updatedAt'], '2026-12-08T10:30:00.000Z');
-    expect(fields.containsKey('createdAt'), isFalse);
+    verifyNever(
+      () => batch.update<Map<String, dynamic>>(document, captureAny()),
+    );
+    verify(batch.commit).called(1);
   });
 }
