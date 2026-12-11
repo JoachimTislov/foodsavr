@@ -1,1 +1,0 @@
-../../../.agents/skills/align/SKILL.md
