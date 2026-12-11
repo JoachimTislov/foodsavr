@@ -11,6 +11,7 @@ import 'package:foodsavr/features/third_party_integration/services/import_servic
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -22,6 +23,8 @@ import 'support/rema_env.dart';
 class _MockOAuthService extends Mock implements IOAuthService {}
 
 class _MockAuthService extends Mock implements IAuthService {}
+
+class _Products extends Mock implements ProductService {}
 
 /// A source registered only in this test, the way a new source registers
 /// itself in production.
@@ -79,6 +82,10 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
     await getIt.reset();
     await configureDependencies();
+    // Import and the scanner receive ProductService. A stand-in keeps this
+    // container off Firestore; these tests never write a batch.
+    await getIt.unregister<ProductService>();
+    getIt.registerSingleton<ProductService>(_Products());
 
     // Replace what reaches Firebase; the adapters keep their generated
     // registrations.

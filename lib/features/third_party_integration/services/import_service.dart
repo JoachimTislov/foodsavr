@@ -6,7 +6,6 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
-import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:http/http.dart' as http;
@@ -36,7 +35,7 @@ class ImportService implements IImportService {
     SourceAdapterRegistry? sources,
     IngestionPipeline? pipeline,
     IntakeReceiptLineTracker? receiptLines,
-    @ignoreParam ProductService? products,
+    ProductService? products,
   }) : _credentials = credentials,
        _sources = sources ?? SourceAdapterRegistry(const []),
        _pipeline = pipeline ?? IngestionPipeline(),
@@ -277,11 +276,7 @@ class ImportService implements IImportService {
             }
             try {
               final savedProduct = await saveProduct(product);
-              final stock =
-                  _products ??
-                  (getIt.isRegistered<ProductService>()
-                      ? getIt<ProductService>()
-                      : null);
+              final stock = _products;
               if (stock != null) {
                 final batch = draft.batch;
                 await stock.addExpiry(
