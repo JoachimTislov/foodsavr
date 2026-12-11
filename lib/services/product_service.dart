@@ -504,10 +504,13 @@ class ProductService {
         unmatched: original.unmatched,
       );
       final date = original.expirationDate;
+      // The same command restores the same effect, so a retry after a
+      // failed dismissal does not add the units a second time.
+      final restorationId = OperationId('undo-${original.externalId}');
       if (date == null) {
         await _requireInventory().applyStock(
           AddStockCommand(
-            operationId: OperationId(_newCommandId()),
+            operationId: restorationId,
             ownerId: owner,
             lines: [
               StockLine(
@@ -523,7 +526,7 @@ class ProductService {
           owner,
           product: product.snapshot,
           quantity: original.quantity,
-          operationId: OperationId(_newCommandId()),
+          operationId: restorationId,
           expiryDate: date,
           estimated: original.estimated,
           registeredAt: original.registeredAt,
