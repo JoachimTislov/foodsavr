@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/inventory_command.dart';
 import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import '../../services/product_service.dart';
 import '../../utils/user_error.dart';
 import '../common/adaptive_sheet.dart';
@@ -47,7 +48,7 @@ class StockActions {
   /// disposed.
   Future<void> perform(
     BuildContext context,
-    Product product,
+    StockedProduct product,
     InventoryCommandType type, {
     void Function(Product product)? onChanged,
   }) async {
@@ -86,7 +87,9 @@ class StockActions {
         type: type,
         quantity: quantity,
       );
-      final taken = result.commands.fold(0, (sum, c) => sum + c.quantity);
+      final taken = result.commands.isEmpty
+          ? result.units
+          : result.commands.fold(0, (sum, c) => sum + c.quantity);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -110,7 +113,7 @@ class StockActions {
 /// The two actions as buttons; disabled while out of stock.
 class StockActionButtons extends StatefulWidget {
   final StockActions actions;
-  final Product product;
+  final StockedProduct product;
   final void Function(Product product) onChanged;
 
   const StockActionButtons({
@@ -160,7 +163,7 @@ class _StockActionButtonsState extends State<StockActionButtons> {
 /// right for used, left for thrown away, or use its [QuickActions] menu.
 class StockActionGestures extends StatelessWidget {
   final StockActions actions;
-  final Product product;
+  final StockedProduct product;
   final VoidCallback onChanged;
   final Widget child;
 

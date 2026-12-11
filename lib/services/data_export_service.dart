@@ -7,9 +7,11 @@ import '../contracts/ids.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
 import '../models/shopping_text_item.dart';
+import '../models/stocked_product.dart';
 import '../platform/portability/data_export_runner.dart';
 import '../utils/collection_types.dart';
 import 'collection_service.dart';
+import 'owned_stock.dart';
 import 'data_export_service_stub.dart'
     if (dart.library.js_interop) 'data_export_service_web.dart';
 import 'product_service.dart';
@@ -72,9 +74,13 @@ class DataExportService {
     @ignoreParam ExportSink? sink,
     @ignoreParam DateTime Function()? clock,
     DataExportRunner? domainExportRunner,
+    OwnedStock? stock,
   }) : _sink = sink ?? _downloadSink,
        _clock = clock ?? DateTime.now,
-       _domainExportRunner = domainExportRunner;
+       _domainExportRunner = domainExportRunner,
+       _stock = stock;
+
+  final OwnedStock? _stock;
 
   static const csvColumns = [
     'section',
@@ -153,6 +159,13 @@ class DataExportService {
         ),
     ];
     final includeProducts = selection?.includeProducts ?? true;
+    final owned = _stock;
+    final stock = owned == null
+        ? const <String, StockedProduct>{}
+        : {
+            for (final row in await owned.list(userId, forceRefresh: true))
+              row.id: row,
+          };
     final now = _clock();
     // A full-account export carries every domain's data (D7 / B1, ADR 0013);
     // a partial selection stays the caller's choice of collections.
@@ -172,6 +185,7 @@ class DataExportService {
           members,
           includeProducts ? current : const [],
           includeProducts ? saved : const [],
+          stock,
         ),
         ExportFormat.json => _json(
           now,
@@ -188,6 +202,7 @@ class DataExportService {
     List<({Collection collection, List<Product> products})> members,
     List<Product> current,
     List<Product> saved,
+    Map<String, StockedProduct> stock,
   ) {
     final rows = <List<String>>[
       csvColumns,
@@ -206,6 +221,7 @@ class DataExportService {
             collection.name,
             collection.type.name,
             product,
+            stock[product.id],
           ),
         for (final item in _textItems(collection))
           [
@@ -221,9 +237,15 @@ class DataExportService {
           ],
       ],
       for (final product in current)
-        ..._productRows('products', '', 'products', product),
+        ..._productRows('products', '', 'products', product, stock[product.id]),
       for (final product in saved)
-        ..._productRows('saved_products', '', 'products', product),
+        ..._productRows(
+          'saved_products',
+          '',
+          'products',
+          product,
+          stock[product.id],
+        ),
     ];
     return '$byteOrderMark${rows.map(_csvLine).join()}';
   }
@@ -234,6 +256,7 @@ class DataExportService {
     String collectionName,
     String collectionType,
     Product product,
+    StockedProduct? stock,
   ) {
     List<String> row(int quantity, String expirationDate) => [
       section,
@@ -246,11 +269,12 @@ class DataExportService {
       expirationDate,
       product.description,
     ];
+    final expiries = stock?.expiries ?? const <ExpiryEntry>[];
+    final undated = stock?.nonExpiringQuantity ?? 0;
     return [
-      for (final entry in product.expiries)
+      for (final entry in expiries)
         row(entry.quantity, _date(entry.expirationDate)),
-      if (product.expiries.isEmpty || product.nonExpiringQuantity > 0)
-        row(product.nonExpiringQuantity, ''),
+      if (expiries.isEmpty || undated > 0) row(undated, ''),
     ];
   }
 

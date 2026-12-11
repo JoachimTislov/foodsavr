@@ -71,13 +71,7 @@ void main() {
   const userId = 'user-1';
   final products = [
     for (final name in ['Milk', 'Bread', 'Eggs', 'Rice'])
-      Product(
-        id: name,
-        name: name,
-        description: '',
-        userId: userId,
-        nonExpiringQuantity: 1,
-      ),
+      Product(id: name, name: name, description: '', userId: userId),
   ];
   const fridge = Collection(
     id: 'fridge',

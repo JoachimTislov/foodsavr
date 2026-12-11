@@ -1,14 +1,14 @@
 import 'package:flutter/foundation.dart';
 
-import '../models/product_model.dart';
+import '../models/stocked_product.dart';
 
 /// Manages product selection and search filtering for the select-products screen.
 class SelectProductsController extends ChangeNotifier {
-  List<Product> _allProducts = [];
+  List<StockedProduct> _allProducts = [];
   String _query = '';
   final Set<String> _selectedIds = {};
 
-  List<Product> get filteredProducts {
+  List<StockedProduct> get filteredProducts {
     if (_query.isEmpty) return List.unmodifiable(_allProducts);
     final lq = _query.toLowerCase();
     return _allProducts
@@ -20,7 +20,7 @@ class SelectProductsController extends ChangeNotifier {
 
   bool isSelected(String productId) => _selectedIds.contains(productId);
 
-  void loadProducts(List<Product> products) {
+  void loadProducts(List<StockedProduct> products) {
     _allProducts = List.of(products);
 
     final newProductIds = products.map((p) => p.id).toSet();

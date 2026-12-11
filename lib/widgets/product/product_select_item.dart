@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:watch_it/watch_it.dart';
 
 import '../../controllers/collection_preferences_controller.dart';
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import 'product_icon.dart';
 import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
 
 class ProductSelectItem extends WatchingWidget {
-  final Product product;
+  final StockedProduct product;
   final bool isSelected;
   final VoidCallback onToggle;
 
@@ -58,7 +58,7 @@ class ProductSelectItem extends WatchingWidget {
               ),
             ),
             const SizedBox(width: 12),
-            ProductIcon.fromProduct(product, size: AppSizes.control),
+            ProductIcon.fromProduct(product.product, size: AppSizes.control),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

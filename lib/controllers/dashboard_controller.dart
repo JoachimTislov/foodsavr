@@ -8,7 +8,7 @@ import '../interfaces/i_auth_service.dart';
 import '../interfaces/i_receipt_repository.dart';
 import '../models/collection_model.dart';
 import '../models/dashboard_insights.dart';
-import '../models/product_model.dart';
+import '../models/stocked_product.dart';
 import '../models/receipt_record.dart';
 import '../models/waste_insight.dart';
 import '../services/collection_service.dart';
@@ -46,9 +46,9 @@ class DashboardController extends ChangeNotifier {
     _stock?.addListener(_onStockChanged);
   }
 
-  List<Product> estimatedProducts = const [];
-  List<Product> _expired = const [];
-  List<Product> _expiringSoon = const [];
+  List<StockedProduct> estimatedProducts = const [];
+  List<StockedProduct> _expired = const [];
+  List<StockedProduct> _expiringSoon = const [];
   List<Collection> _inventories = const [];
   List<Collection> _shoppingLists = const [];
   Map<String, int> _productCounts = const {};
@@ -60,8 +60,8 @@ class DashboardController extends ChangeNotifier {
   int? _loadedExpiringSoonDays;
 
   /// Products with an expired quantity, oldest first.
-  List<Product> get expired => _expired;
-  List<Product> get expiringSoon => _expiringSoon;
+  List<StockedProduct> get expired => _expired;
+  List<StockedProduct> get expiringSoon => _expiringSoon;
   List<Collection> get inventories => _inventories;
   List<Collection> get shoppingLists => _shoppingLists;
 
@@ -102,10 +102,10 @@ class DashboardController extends ChangeNotifier {
     }
 
     final stock = _stock;
-    final List<Product> expired;
-    final List<Product> expiringSoon;
+    final List<StockedProduct> expired;
+    final List<StockedProduct> expiringSoon;
     final List<Collection> collections;
-    final List<Product> products;
+    final List<StockedProduct> products;
     if (stock != null) {
       products = await stock.list(userId);
       expired = OwnedStock.expiredOf(products);
@@ -115,19 +115,14 @@ class DashboardController extends ChangeNotifier {
       );
       collections = await _collectionService.getCollectionsForUser(userId);
     } else {
-      final results = await Future.wait([
-        _productService.getExpired(userId),
-        _productService.getExpiringSoon(
-          userId,
-          expiringSoonDays: expiringSoonDays,
-        ),
-        _collectionService.getCollectionsForUser(userId),
-      ]);
-      expired = results[0] as List<Product>;
-      expiringSoon = results[1] as List<Product>;
-      collections = results[2] as List<Collection>;
-      // Served from the cache the product lists above just filled.
-      products = await _productService.getProducts(userId);
+      collections = await _collectionService.getCollectionsForUser(userId);
+      // Without inventory there is no quantity to classify.
+      products = [
+        for (final product in await _productService.getProducts(userId))
+          StockedProduct(product: product),
+      ];
+      expired = const [];
+      expiringSoon = const [];
     }
 
     if (generation != _loadGeneration) return;
@@ -152,7 +147,7 @@ class DashboardController extends ChangeNotifier {
   }
 
   DashboardInsights _buildInsights(
-    List<Product> products,
+    List<StockedProduct> products,
     List<ReceiptRecord> receipts,
   ) {
     final since = DateTime.now().subtract(

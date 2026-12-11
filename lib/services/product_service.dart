@@ -6,10 +6,14 @@ import 'package:logger/logger.dart';
 import 'package:foodsavr/interfaces/i_validator.dart';
 import 'package:foodsavr/validation/validation_error.dart';
 
-import '../constants/preferences_config.dart';
+import '../contracts/ids.dart';
+import '../contracts/stock_command.dart';
+import '../contracts/stock_line.dart';
 import '../domains/intake/api.dart';
+import '../domains/inventory/api.dart';
 import '../models/collection_model.dart';
 import '../models/inventory_command.dart';
+import '../contracts/product_snapshot.dart';
 import '../models/product_model.dart';
 import '../interfaces/i_product_repository.dart';
 import 'receipt_barcode_mapping.dart';
@@ -27,6 +31,8 @@ class ProductService {
   final IValidator<Product> _productValidator;
   final Logger _logger;
   final Clock _clock;
+  final InventoryApi? _inventory;
+  final InventoryEntryApi? _entries;
 
   final Map<String, (DateTime, List<Product>)> _productsCache = {};
   final Map<String, int> _fetchSequence = {};
@@ -40,8 +46,12 @@ class ProductService {
     this._logger, {
     Clock? clock,
     IntakeReceiptLineTracker? receiptLines,
+    InventoryApi? inventory,
+    InventoryEntryApi? entries,
   }) : _clock = clock ?? const Clock(),
-       _receiptLines = receiptLines;
+       _receiptLines = receiptLines,
+       _inventory = inventory,
+       _entries = entries;
 
   /// The session-only open receipt lines (S4): the tracker the batch expiry
   /// flow matches a scanned barcode against. Null only where a caller wired
@@ -141,37 +151,6 @@ class ProductService {
     }
   }
 
-  /// Returns products for [userId] that expire today or within
-  /// [expiringSoonDays] days.
-  Future<List<Product>> getExpiringSoon(
-    String? userId, {
-    int expiringSoonDays = PreferencesConfig.defaultExpiringSoonDays,
-  }) async {
-    final products = await getProducts(userId);
-    final now = _clock.now();
-    final upcoming = [
-      for (final product in products)
-        if (product.daysUntilFirstExpiry(expired: false, now: now)
-            case final int days when days == 0 || days <= expiringSoonDays)
-          (product: product, days: days),
-    ]..sort((a, b) => a.days.compareTo(b.days));
-    return [for (final entry in upcoming) entry.product];
-  }
-
-  /// Returns products for [userId] with at least one expired quantity, oldest
-  /// expiry first.
-  Future<List<Product>> getExpired(String? userId) async {
-    final products = await getProducts(userId);
-    final now = _clock.now();
-    final expired = [
-      for (final product in products)
-        if (product.daysUntilFirstExpiry(expired: true, now: now)
-            case final int days)
-          (product: product, days: days),
-    ]..sort((a, b) => a.days.compareTo(b.days));
-    return [for (final entry in expired) entry.product];
-  }
-
   /// Fetches all global products (catalog)
   Future<List<Product>> getAllProducts() async {
     _logger.i('Fetching all global products.');
@@ -238,8 +217,6 @@ class ProductService {
       isGlobal: false,
       registryType: 'personal',
       mappedFromProductId: null,
-      expiries: const [],
-      nonExpiringQuantity: 0,
     );
     _validateOrThrow(template);
     _validateOrThrow(current);
@@ -260,11 +237,11 @@ class ProductService {
     }
   }
 
-  /// Adds [quantity] expiring on [date] to the stored product [productId].
+  /// Adds [quantity] expiring on [date] as an inventory batch of [productId].
   ///
-  /// [estimated], [unmatched] and [registeredAt] are stored on the entry.
-  /// Same-day batches stay separate when estimated, unmatched or registration
-  /// time differ.
+  /// The product document is not changed. [estimated], [unmatched] and
+  /// [registeredAt] are stored on the batch. [unmatched] is kept for callers
+  /// that still name a receipt line; inventory batches do not store it.
   Future<Product> addExpiry(
     String productId,
     DateTime date, {
@@ -274,21 +251,29 @@ class ProductService {
     bool unmatched = false,
     DateTime? registeredAt,
   }) async {
+    if (quantity < 1) {
+      throw ArgumentError.value(quantity, 'quantity', 'must be positive');
+    }
+    // An unmatched receipt line is still just a batch: inventory has no
+    // separate unmatched flag, so the argument only documents the caller.
+    if (unmatched) {
+      _logger.i('Adding a receipt batch still waiting for a barcode match');
+    }
     final stored = await _productRepository.get(productId);
     if (stored == null) throw StateError('Product not found: $productId');
-    final updated = stored.withExpiry(
-      date,
-      quantity: quantity,
-      estimated: estimated,
-      fromHistory: fromHistory,
-      unmatched: unmatched,
-      registeredAt: registeredAt,
-    );
-    _validateOrThrow(updated);
+    final entries = _requireEntries();
     try {
-      await _productRepository.update(updated);
-      invalidateCache();
-      return updated;
+      await entries.addEntry(
+        OwnerId(stored.userId),
+        product: stored.snapshot,
+        quantity: quantity,
+        operationId: OperationId(_newCommandId()),
+        expiryDate: date,
+        estimated: estimated,
+        estimatedFromHistory: fromHistory ? true : null,
+        registeredAt: registeredAt,
+      );
+      return stored;
     } catch (e) {
       _logger.e('Error adding expiry: $e');
       rethrow;
@@ -296,8 +281,9 @@ class ProductService {
   }
 
   /// Matches the open receipt line [line] to [barcode]: moves its quantity to
-  /// a real expiry, consumes the line's open units in the session tracker,
-  /// and remembers the chain's line-to-barcode choice locally.
+  /// a dated inventory batch, consumes the line's open units in the session
+  /// tracker, and remembers the chain's line-to-barcode choice locally.
+  /// The product document gains the barcode only.
   Future<Product> matchReceiptLine(
     Product line,
     String barcode,
@@ -310,34 +296,50 @@ class ProductService {
     final tracker = _receiptLines;
     final open = tracker?.openUnitsFor(line.id) ?? 0;
     final stored = await _productRepository.get(line.id);
-    if (stored == null || stored != line || quantity < 1 || quantity > open) {
+    if (stored == null ||
+        stored.id != line.id ||
+        quantity < 1 ||
+        quantity > open) {
       throw ReceiptLineChanged();
     }
-    final undated = min(quantity, stored.nonExpiringQuantity);
-    var remaining = quantity - undated;
-    final entries = <ExpiryEntry>[];
-    for (final entry in stored.expiries) {
-      final take = entry.unmatched ? min(remaining, entry.quantity) : 0;
-      remaining -= take;
-      if (entry.quantity > take) {
-        entries.add(entry.copyWith(quantity: entry.quantity - take));
-      }
-    }
-    if (remaining > 0) throw ReceiptLineChanged();
+    final entries = _requireEntries();
+    final inventory = _requireInventory();
+    final owner = OwnerId(stored.userId);
+    final mine = [
+      for (final entry in await entries.listEntries(owner))
+        if (_owns(entry, stored.id)) entry,
+    ];
+    final available = mine.fold<int>(0, (sum, entry) => sum + entry.quantity);
+    if (quantity > available) throw ReceiptLineChanged();
     final consumed = tracker?.consume(line.id, quantity);
-    final updated = stored
-        .copyWith(
-          barcode: barcode,
-          nonExpiringQuantity: stored.nonExpiringQuantity - undated,
-          expiries: entries,
-        )
-        .withExpiry(
-          expiry,
-          quantity: quantity,
-          registeredAt: registeredAt,
-          estimated: estimated,
-          fromHistory: fromHistory,
-        );
+    final now = _clock.now();
+    await inventory.applyStock(
+      ConsumeStockCommand(
+        operationId: OperationId(_newCommandId()),
+        ownerId: owner,
+        lines: [
+          StockLine(product: stored.snapshot, quantity: quantity.toDouble()),
+        ],
+        occurredAt: now,
+      ),
+    );
+    await entries.addEntry(
+      owner,
+      product: ProductSnapshot(
+        productId: stored.snapshot.productId,
+        name: stored.snapshot.name,
+        barcode: barcode,
+        category: stored.snapshot.category,
+        unit: stored.snapshot.unit,
+      ),
+      quantity: quantity,
+      operationId: OperationId(_newCommandId()),
+      expiryDate: expiry,
+      estimated: estimated,
+      estimatedFromHistory: fromHistory ? true : null,
+      registeredAt: registeredAt,
+    );
+    final updated = stored.copyWith(barcode: barcode);
     await updateProduct(updated);
     final chain = consumed?.chain;
     if (chain != null && consumed?.lineName != null) {
@@ -365,25 +367,35 @@ class ProductService {
   ) => _serialized(() async {
     final stored = await _productRepository.get(productId);
     if (stored == null) throw StateError('Product no longer exists');
-    final entries = [...stored.expiries];
-    if (!estimate.estimated || !entries.remove(estimate)) {
-      throw StateError('Expiry changed');
-    }
-    final confirmed = stored
-        .copyWith(expiries: entries)
-        .withExpiry(
-          date,
-          quantity: estimate.quantity,
-          registeredAt: estimate.registeredAt,
-          unmatched: estimate.unmatched,
-        );
-    await updateProduct(confirmed);
-    return confirmed;
+    if (!estimate.estimated) throw StateError('Expiry changed');
+    final entries = _requireEntries();
+    final owner = OwnerId(stored.userId);
+    final id = estimate.inventoryEntryId;
+    final entryId = id == null
+        ? null
+        : (await entries.listEntries(owner))
+              .where(
+                (entry) =>
+                    entry.id.value == id &&
+                    _owns(entry, productId) &&
+                    entry.estimated,
+              )
+              .firstOrNull
+              ?.id;
+    if (entryId == null) throw StateError('Expiry changed');
+    await entries.setEntryExpiry(
+      owner,
+      entryId,
+      expiryDate: date,
+      estimated: false,
+      registeredAt: estimate.registeredAt,
+    );
+    return stored;
   });
 
   /// Records that [quantity] units of [productId] were used or thrown away.
-  /// The stock change and its events are written together; an out-of-stock
-  /// product is kept. Returns what [undoStockCommand] needs.
+  /// The change is an inventory command. The product document is kept and
+  /// is not given a quantity. Returns what [undoStockCommand] needs.
   Future<StockCommandResult> takeStock(
     String productId, {
     required InventoryCommandType type,
@@ -415,22 +427,46 @@ class ProductService {
     assert(type != InventoryCommandType.dismissed);
     final stored = await _productRepository.get(productId);
     if (stored == null) throw StateError('Product not found: $productId');
-    final (:product, :takes) = stored.takeStock(quantity);
-    if (takes.isEmpty) throw StateError('Product is out of stock: $productId');
-    final unmatchedUnits = _unmatchedTaken(productId, takes);
+    final entries = _requireEntries();
+    final inventory = _requireInventory();
+    final owner = OwnerId(stored.userId);
+    final mine = [
+      for (final entry in await entries.listEntries(owner))
+        if (_owns(entry, productId)) entry,
+    ];
+    final available = mine.fold<int>(0, (sum, entry) => sum + entry.quantity);
+    if (quantity < 1 || available <= 0) {
+      throw StateError('Product is out of stock: $productId');
+    }
+    final take = min(quantity, available);
+    final open = _receiptLines?.openUnitsFor(productId) ?? 0;
+    final unmatchedUnits = min(take, open);
     if (unmatchedUnits > 0) {
       _receiptLines?.consume(productId, unmatchedUnits);
     }
+    final operationId = OperationId(_newCommandId());
+    final line = StockLine(product: stored.snapshot, quantity: take.toDouble());
     final now = _clock.now();
-    // One event per source entry: each records the expiry its units had.
-    final commands = [
-      for (final take in takes) _command(stored, type, take, now),
-    ];
-    await _writeStock(stored.userId, product, commands);
+    final command = type == InventoryCommandType.consumed
+        ? ConsumeStockCommand(
+            operationId: operationId,
+            ownerId: owner,
+            lines: [line],
+            occurredAt: now,
+          )
+        : DiscardStockCommand(
+            operationId: operationId,
+            ownerId: owner,
+            lines: [line],
+            occurredAt: now,
+          );
+    await inventory.applyStock(command);
     return StockCommandResult(
-      product: product,
-      commands: commands,
+      product: stored,
+      commands: const [],
       unmatchedUnits: unmatchedUnits,
+      operationId: operationId.value,
+      units: take,
     );
   }
 
@@ -444,8 +480,21 @@ class ProductService {
     if (product == null) {
       throw StateError('Product not found: ${result.product.id}');
     }
+    final operation = result.operationId;
+    if (operation != null) {
+      await _requireInventory().revertEffect(
+        OwnerId(product.userId),
+        OperationId(operation),
+      );
+      if (result.unmatchedUnits > 0) {
+        _receiptLines?.restore(result.product.id, result.unmatchedUnits);
+      }
+      return product;
+    }
     final now = _clock.now();
     final commands = <InventoryCommand>[];
+    final entries = _requireEntries();
+    final owner = OwnerId(product.userId);
     for (final original in result.commands) {
       final take = (
         expirationDate: original.expirationDate,
@@ -454,7 +503,32 @@ class ProductService {
         registeredAt: original.registeredAt,
         unmatched: original.unmatched,
       );
-      product = product!.returnStock(take);
+      final date = original.expirationDate;
+      if (date == null) {
+        await _requireInventory().applyStock(
+          AddStockCommand(
+            operationId: OperationId(_newCommandId()),
+            ownerId: owner,
+            lines: [
+              StockLine(
+                product: product.snapshot,
+                quantity: original.quantity.toDouble(),
+              ),
+            ],
+            occurredAt: now,
+          ),
+        );
+      } else {
+        await entries.addEntry(
+          owner,
+          product: product.snapshot,
+          quantity: original.quantity,
+          operationId: OperationId(_newCommandId()),
+          expiryDate: date,
+          estimated: original.estimated,
+          registeredAt: original.registeredAt,
+        );
+      }
       commands.add(
         _command(
           product,
@@ -467,28 +541,30 @@ class ProductService {
         ),
       );
     }
-    await _writeStock(product!.userId, product, commands);
+    await _writeStock(product.userId, product, commands);
     if (result.unmatchedUnits > 0) {
       _receiptLines?.restore(result.product.id, result.unmatchedUnits);
     }
     return product;
   }
 
-  /// Unmatched dated units plus undated units still covered by the open
-  /// receipt line. Extra undated stock added later is not unmatched.
-  int _unmatchedTaken(String productId, List<StockTake> takes) {
-    var dated = 0;
-    var undated = 0;
-    for (final take in takes) {
-      if (take.expirationDate == null) {
-        undated += take.quantity;
-      } else if (take.unmatched) {
-        dated += take.quantity;
-      }
+  InventoryApi _requireInventory() {
+    final inventory = _inventory;
+    if (inventory == null) {
+      throw StateError('Inventory is unavailable');
     }
-    final open = _receiptLines?.openUnitsFor(productId) ?? 0;
-    return dated + min(undated, max(0, open - dated));
+    return inventory;
   }
+
+  InventoryEntryApi _requireEntries() {
+    final entries = _entries;
+    if (entries == null) throw StateError('Inventory is unavailable');
+    return entries;
+  }
+
+  static bool _owns(InventoryEntry entry, String productId) =>
+      entry.product.productId.value == productId ||
+      entry.legacyProductId == productId;
 
   /// Removes the products the import [importEventId] added, including later
   /// changes to them.
@@ -599,16 +675,24 @@ class ProductService {
 
 /// A recorded used or thrown-away action.
 class StockCommandResult {
-  /// The product after the units were taken.
+  /// The product the units belong to. Its document is not a stock record.
   final Product product;
   final List<InventoryCommand> commands;
 
   /// Unmatched receipt units this take consumed, restored with the undo.
   final int unmatchedUnits;
 
+  /// Inventory effect to revert, when this take was applied there.
+  final String? operationId;
+
+  /// Units this take removed, when [commands] is empty.
+  final int units;
+
   const StockCommandResult({
     required this.product,
     required this.commands,
     this.unmatchedUnits = 0,
+    this.operationId,
+    this.units = 0,
   });
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/views/expiry_review_view.dart';
 import 'package:intl/intl.dart';
@@ -15,21 +17,38 @@ void main() {
   ) async {
     final harness = AddProductHarness();
     await harness.register();
-    final product = Product(
+    const catalogue = Product(
       id: 'milk',
       name: 'Milk',
       description: '',
       userId: 'user',
+    );
+    final registered = DateTime.now();
+    await harness.inventory.addEntry(
+      const OwnerId('user'),
+      product: catalogue.snapshot,
+      quantity: 2,
+      operationId: const OperationId('estimate'),
+      expiryDate: registered,
+      estimated: true,
+      registeredAt: registered,
+    );
+    final entry = (await harness.inventory.listEntries(
+      const OwnerId('user'),
+    )).single;
+    final product = StockedProduct(
+      product: catalogue,
       expiries: [
         ExpiryEntry(
           quantity: 2,
           estimated: true,
-          expirationDate: DateTime.now(),
-          registeredAt: DateTime.now(),
+          expirationDate: entry.expiryDate!,
+          registeredAt: registered,
+          inventoryEntryId: entry.id.value,
         ),
       ],
     );
-    harness.repository.products.add(product);
+    harness.repository.products.add(catalogue);
     await pumpLocalized(
       tester,
       ExpiryReviewView(products: [product], service: getIt(), capture: getIt()),
@@ -47,10 +66,10 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Estimated:'), findsNothing);
-    expect(harness.repository.updated.single.expiries.single.quantity, 2);
-    expect(
-      harness.repository.updated.single.expiries.single.estimated,
-      isFalse,
-    );
+    final confirmed = (await harness.inventory.listEntries(
+      const OwnerId('user'),
+    )).single;
+    expect(confirmed.quantity, 2);
+    expect(confirmed.estimated, isFalse);
   });
 }

@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../controllers/item_selection_controller.dart';
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import '../product/product_status_style.dart';
 import '../../constants/stock_status.dart';
 
@@ -10,7 +10,7 @@ import '../../constants/stock_status.dart';
 /// ways to select more, and what to do with them. Back leaves the mode.
 class SelectionBar extends StatelessWidget {
   final ItemSelectionController selection;
-  final List<Product> items;
+  final List<StockedProduct> items;
   final int expiringSoonDays;
 
   /// Offers selection by expiry status.

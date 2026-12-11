@@ -399,8 +399,7 @@ void main() {
       expect(apple.name, 'Apple');
       expect(apple.barcode, '123');
       expect(apple.userId, 'user');
-      expect(apple.expiries.single.quantity, 3);
-      expect(apple.expiries.single.estimated, isTrue);
+      expect(apple.toJson().containsKey('expiries'), isFalse);
     });
   });
 

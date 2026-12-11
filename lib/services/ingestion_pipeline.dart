@@ -480,11 +480,12 @@ class IngestionPipeline {
     return ingest(input, catalog: catalog);
   }
 
-  /// Converts a valid [evaluated] item into an inventory [Product].
+  /// Converts a valid [evaluated] item into a catalogue [Product] plus the
+  /// inventory batch its quantity and expiry belong on.
   ///
   /// Throws [StateError] if [evaluated] was rejected as invalid (has no
-  /// normalized [LineItem]).
-  Product toProduct(
+  /// normalized [LineItem]). The product document carries no quantity.
+  IngestedDraft toProduct(
     IngestedItem evaluated, {
     required String userId,
     required DateTime now,
@@ -526,25 +527,25 @@ class IngestionPipeline {
         unmatched ??
         (evaluated.input.source == IngestionSource.receipt ||
             evaluated.input.source == IngestionSource.loyaltyApi);
-    return Product(
-      id: id,
-      name: productName,
-      description: '',
-      userId: userId,
-      category: evaluated.inferredCategory?.name ?? metadata.category,
-      imageUrl: metadata.imageUrl,
-      barcode: lineItem.barcode ?? matched?.barcode,
-      mappedFromProductId: matched?.id,
-      tags: metadata.tags,
-      expiries: [
-        ExpiryEntry(
-          quantity: evaluated.inventoryQuantity,
-          estimated: confirmedExpiry == null,
-          unmatched: unmatchedUnits,
-          registeredAt: registeredAt,
-          expirationDate: expirationDate,
-        ),
-      ],
+    return IngestedDraft(
+      product: Product(
+        id: id,
+        name: productName,
+        description: '',
+        userId: userId,
+        category: evaluated.inferredCategory?.name ?? metadata.category,
+        imageUrl: metadata.imageUrl,
+        barcode: lineItem.barcode ?? matched?.barcode,
+        mappedFromProductId: matched?.id,
+        tags: metadata.tags,
+      ),
+      batch: ExpiryEntry(
+        quantity: evaluated.inventoryQuantity,
+        estimated: confirmedExpiry == null,
+        unmatched: unmatchedUnits,
+        registeredAt: registeredAt,
+        expirationDate: expirationDate,
+      ),
     );
   }
 
@@ -633,4 +634,14 @@ class IngestionPipeline {
     }
     return false;
   }
+}
+
+/// A catalogue product and the inventory batch that holds its units.
+///
+/// The batch is not written onto the product document.
+class IngestedDraft {
+  const IngestedDraft({required this.product, required this.batch});
+
+  final Product product;
+  final ExpiryEntry batch;
 }

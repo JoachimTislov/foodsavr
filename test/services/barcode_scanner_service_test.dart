@@ -225,11 +225,7 @@ void main() {
         expect(result.evaluated.isAccepted, isTrue);
         expect(result.evaluated.match.confidence, 1.0);
         expect(result.confirmedExpiry, DateTime(2027, 3, 15));
-        expect(result.savedProduct?.expiries.single.estimated, isFalse);
-        expect(
-          result.savedProduct?.expiries.single.expirationDate,
-          DateTime(2027, 3, 15),
-        );
+        expect(result.savedProduct?.toJson().containsKey('expiries'), isFalse);
       },
     );
 

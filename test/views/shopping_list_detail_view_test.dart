@@ -85,7 +85,6 @@ void main() {
     name: 'Milk',
     description: '',
     userId: userId,
-    nonExpiringQuantity: 1,
   );
   const shoppingList = Collection(
     id: 'shop-1',

@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/widgets/product/product_status_style.dart';
 import 'package:foodsavr/constants/stock_status.dart';
 
@@ -12,15 +13,18 @@ void main() {
 
   final now = DateTime(2026, 3, 10, 12);
 
-  Product expiringOn(DateTime date, {bool estimated = false}) => Product(
-    id: '1',
-    name: 'Milk',
-    description: '',
-    userId: 'user-1',
-    expiries: [
-      ExpiryEntry(quantity: 1, expirationDate: date, estimated: estimated),
-    ],
-  );
+  StockedProduct expiringOn(DateTime date, {bool estimated = false}) =>
+      StockedProduct(
+        product: Product(
+          id: '1',
+          name: 'Milk',
+          description: '',
+          userId: 'user-1',
+        ),
+        expiries: [
+          ExpiryEntry(quantity: 1, expirationDate: date, estimated: estimated),
+        ],
+      );
 
   test('maps each status to a scheme color and an icon', () {
     final scheme = ColorScheme.fromSeed(seedColor: Colors.green);

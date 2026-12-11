@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../controllers/list_query_state.dart';
 import '../../models/collection_model.dart';
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 import '../product/product_status_style.dart';
 import '../../constants/product_categories.dart';
 import '../../constants/stock_status.dart';
@@ -18,7 +18,7 @@ class ListQueryControls extends StatelessWidget {
   });
 
   final ListQueryState state;
-  final List<Product> products;
+  final List<StockedProduct> products;
   final List<Collection> collections;
   final bool showExpiryFilters;
 

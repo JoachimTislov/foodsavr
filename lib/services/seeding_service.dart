@@ -129,27 +129,15 @@ class SeedingService {
   Future<List<String>> seedInventoryProducts(String userId) async {
     final productsData = InventoryProductsData.getProducts();
     final addedIds = <String>[];
-    final now = DateTime.now();
 
     for (var data in productsData) {
       final id = data['id'] as String;
-      final expirationDays = data['expirationDays'] as int?;
-      final quantity = data['quantity'] as int? ?? 1;
 
       final product = Product(
         id: id,
         name: data['name'] as String,
         description: data['description'] as String,
         userId: userId,
-        nonExpiringQuantity: expirationDays == null ? quantity : 0,
-        expiries: expirationDays != null
-            ? [
-                ExpiryEntry(
-                  quantity: quantity,
-                  expirationDate: now.add(Duration(days: expirationDays)),
-                ),
-              ]
-            : [],
         category: data['category'] as String?,
       );
 

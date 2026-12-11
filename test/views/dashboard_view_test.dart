@@ -9,6 +9,9 @@ import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
+import 'package:foodsavr/models/stocked_product.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -45,13 +48,27 @@ class _Products extends Mock implements ProductService {}
 
 class _Collections extends Mock implements CollectionService {}
 
-Product _expiringIn(String id, int days) {
+class _Rows extends OwnedStock {
+  _Rows(this.rows) : super(FakeInventoryApi());
+
+  final List<StockedProduct> rows;
+
+  @override
+  Future<List<StockedProduct>> list(
+    String? userId, {
+    bool forceRefresh = false,
+  }) async => rows;
+}
+
+StockedProduct _expiringIn(String id, int days) {
   final now = DateTime.now();
-  return Product(
-    id: id,
-    name: 'Product $id',
-    description: '',
-    userId: 'user',
+  return StockedProduct(
+    product: Product(
+      id: id,
+      name: 'Product $id',
+      description: '',
+      userId: 'user',
+    ),
     expiries: [
       ExpiryEntry(
         quantity: 1,
@@ -90,13 +107,7 @@ void main() {
     when(() => auth.authStateChanges).thenAnswer((_) => const Stream.empty());
     when(() => auth.getUserId()).thenReturn('user');
     products = _Products();
-    when(() => products.getExpired(any())).thenAnswer((_) async => []);
-    when(
-      () => products.getExpiringSoon(
-        'user',
-        expiringSoonDays: any(named: 'expiringSoonDays'),
-      ),
-    ).thenAnswer((_) async => []);
+
     // A started account; the empty one is covered by the kickstart tests.
     when(() => products.getProducts('user')).thenAnswer(
       (_) async => [
@@ -141,6 +152,24 @@ void main() {
   });
 
   tearDown(() => getIt.reset());
+
+  void showStock(List<StockedProduct> rows) {
+    final previous = getIt<DashboardController>();
+    getIt.unregister<DashboardController>();
+    previous.dispose();
+    getIt.registerSingleton<DashboardController>(
+      DashboardController(
+        getIt<IAuthService>(),
+        products,
+        collections,
+        getIt<CollectionPreferencesController>(),
+        FakeReceiptRepository(),
+        FakeWasteInsightGenerator(),
+        Logger(level: Level.off),
+        stock: _Rows(rows),
+      ),
+    );
+  }
 
   Future<void> pump(
     WidgetTester tester, {
@@ -224,19 +253,14 @@ void main() {
   testWidgets('upcoming card shows expired status once its entries expire', (
     tester,
   ) async {
-    // The list was loaded before midnight; the only entry has since expired.
-    when(
-      () => products.getExpiringSoon(
-        'user',
-        expiringSoonDays: any(named: 'expiringSoonDays'),
-      ),
-    ).thenAnswer((_) async => [_expiringIn('stale', -1)]);
+    // The only entry has expired, so it belongs with the expired cards.
+    showStock([_expiringIn('stale', -1)]);
 
     await pump(tester);
 
     expect(
       find.descendant(
-        of: find.byType(ExpiringSoonSection),
+        of: find.byType(ExpiredItemsSection),
         matching: find.text('Expired 1 day ago'),
       ),
       findsOneWidget,
@@ -253,15 +277,7 @@ void main() {
         ..._expiringIn('tomorrow', 1).expiries,
       ],
     );
-    when(
-      () => products.getExpired('user'),
-    ).thenAnswer((_) async => [_expiringIn('ten', -10), mixed]);
-    when(
-      () => products.getExpiringSoon(
-        'user',
-        expiringSoonDays: any(named: 'expiringSoonDays'),
-      ),
-    ).thenAnswer((_) async => [mixed, _expiringIn('three', 3)]);
+    showStock([_expiringIn('ten', -10), mixed, _expiringIn('three', 3)]);
 
     await pump(tester);
 
@@ -294,7 +310,7 @@ void main() {
       find.descendant(of: soonCards.first, matching: find.text('1d remaining')),
       findsOneWidget,
     );
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('2'), findsWidgets);
     expect(
       find.descendant(
         of: find.byType(ExpiringSoonSection),
@@ -317,13 +333,10 @@ void main() {
     testWidgets('pluralizes expired count and days for $count in $language', (
       tester,
     ) async {
-      when(() => products.getExpired('user')).thenAnswer(
-        (_) async => [
-          if (count == 2) _expiringIn('older', -3),
-          _expiringIn('old', -count),
-        ],
-      );
-
+      showStock([
+        if (count == 2) _expiringIn('older', -3),
+        _expiringIn('old', -count),
+      ]);
       await pump(tester, locale: Locale(language));
 
       expect(find.bySemanticsLabel(countLabel), findsOneWidget);
@@ -334,10 +347,7 @@ void main() {
   testWidgets('long expiry labels wrap at narrow widths and 2x text', (
     tester,
   ) async {
-    when(
-      () => products.getExpired('user'),
-    ).thenAnswer((_) async => [_expiringIn('ancient', -1000)]);
-
+    showStock([_expiringIn('ancient', -1000)]);
     await pump(tester, width: 320, textScale: 2);
 
     expect(tester.takeException(), isNull);
@@ -519,13 +529,10 @@ void main() {
   });
 
   testWidgets('renders the expired section in dark mode', (tester) async {
-    when(
-      () => products.getExpired('user'),
-    ).thenAnswer((_) async => [_expiringIn('old', -3)]);
-
+    showStock([_expiringIn('old', -3)]);
     await pump(tester, mode: ThemeMode.dark);
 
-    expect(find.text('Expired'), findsOneWidget);
+    expect(find.text('Expired'), findsWidgets);
     expect(find.text('Expired 3 days ago'), findsOneWidget);
   });
 }

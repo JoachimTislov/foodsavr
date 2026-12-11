@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/preferences_config.dart';
 import '../../constants/stock_status.dart';
-import '../../models/product_model.dart';
+import '../../models/stocked_product.dart';
 
 /// Color, icon and message for a [ProductStatus].
 extension ProductStatusStyle on ProductStatus {
@@ -29,8 +29,8 @@ extension ProductStatusStyle on ProductStatus {
   };
 }
 
-/// Display text for a [Product]'s expiry status.
-extension ProductStatusText on Product {
+/// Display text for a [StockedProduct]'s expiry status.
+extension ProductStatusText on StockedProduct {
   /// A friendly status message for display, as of [now] (default: the
   /// current clock time).
   String getFriendlyStatus({bool compact = false, DateTime? now}) {

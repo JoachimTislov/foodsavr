@@ -4,8 +4,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../models/product_model.dart';
+import '../models/stocked_product.dart';
 import '../models/shopping_text_item.dart';
 import '../contracts/contracts.dart';
+import '../domains/inventory/api.dart';
 import '../domains/shopping_lists/api.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
@@ -197,14 +199,16 @@ class _ShoppingListDetailViewState
   /// Returns the newest saved entry, or null when nothing was saved.
   Future<Map<String, dynamic>?> _recordPurchases(
     List<Product> bought,
-    PurchaseSource source,
-  ) async {
+    PurchaseSource source, {
+    Map<String, int> quantities = const {},
+  }) async {
     if (bought.isEmpty) return null;
     try {
       final history = await _history.record(
         currentCollection.userId,
         bought,
         source,
+        quantities: quantities,
       );
       if (mounted) setState(() => _purchaseHistory = history);
       return history.first;
@@ -264,7 +268,7 @@ class _ShoppingListDetailViewState
     return id;
   }
 
-  Future<void> _onBoughtChanged(Product product, bool bought) async {
+  Future<void> _onBoughtChanged(StockedProduct product, bool bought) async {
     // Unticking never moves, also an item ticked before the preference changed.
     if (!bought || !collectionPreferences.moveBoughtImmediately) {
       return _setChecked(product.id, bought);
@@ -292,14 +296,14 @@ class _ShoppingListDetailViewState
     }
   }
 
-  Future<void> _markBought(Product product, String inventoryId) =>
+  Future<void> _markBought(StockedProduct product, String inventoryId) =>
       changeItem(product.id, () async {
         final purchase = Completer<Map<String, dynamic>?>();
         try {
           await _boughtItems.moveToInventory(
             list: currentCollection,
             inventoryId: inventoryId,
-            item: product,
+            item: product.product,
             onRejected: () => unawaited(_withdrawPurchase(purchase.future)),
           );
         } catch (e, stack) {
@@ -311,7 +315,11 @@ class _ShoppingListDetailViewState
         // The row goes at once, so a failed refresh cannot offer it again.
         _dropRow(product.id);
         await clearTick(product.id);
-        final entry = await _recordPurchases([product], PurchaseSource.manual);
+        final entry = await _recordPurchases(
+          [product.product],
+          PurchaseSource.manual,
+          quantities: {product.id: product.quantity},
+        );
         // Persist before completing [purchase], so a waiting onRejected
         // withdraws an entry that is already on disk if it races us.
         if (entry != null) {
@@ -349,7 +357,7 @@ class _ShoppingListDetailViewState
   /// Takes an item, swiped away or counted down to zero, off the list without
   /// recording a purchase. A product itself is kept, and Undo puts the item
   /// back. [swiped] drops the row before the removal is saved.
-  Future<void> _removeFromList(Product item, {bool swiped = false}) =>
+  Future<void> _removeFromList(StockedProduct item, {bool swiped = false}) =>
       changeItem(item.id, () async {
         final listId = currentCollection.id;
         final textItem = currentCollection.textItems[item.id];
@@ -407,28 +415,67 @@ class _ShoppingListDetailViewState
         }
       });
 
-  Future<void> _adjustQuantity(Product product, int delta) =>
-      changeItem(product.id, () async {
-        try {
-          final textItem = currentCollection.textItems[product.id];
-          if (textItem != null) {
-            await collectionService.updateTextItem(
-              currentCollection.id,
-              product.id,
-              textItem.copyWith(quantity: textItem.quantity + delta),
-            );
-            if (mounted) await refreshCollectionAndProducts();
-            return;
-          }
-          // The row may be stale, so the change applies to the stored product.
-          final stored = await productService.getProductById(product.id);
-          if (stored == null) throw StateError('The product is unavailable.');
-          await productService.updateProduct(stored.adjustQuantity(delta));
+  Future<void> _adjustQuantity(StockedProduct product, int delta) => changeItem(
+    product.id,
+    () async {
+      try {
+        final textItem = currentCollection.textItems[product.id];
+        if (textItem != null) {
+          await collectionService.updateTextItem(
+            currentCollection.id,
+            product.id,
+            textItem.copyWith(quantity: textItem.quantity + delta),
+          );
           if (mounted) await refreshCollectionAndProducts();
-        } catch (_) {
-          showMessage('product.saveError'.tr());
+          return;
         }
-      });
+        // The row may be stale, so the change applies to the stored product.
+        final stored = await productService.getProductById(product.id);
+        if (stored == null) throw StateError('The product is unavailable.');
+        final inventory = getIt.isRegistered<InventoryApi>()
+            ? getIt<InventoryApi>()
+            : null;
+        if (inventory == null) {
+          throw StateError('Inventory is unavailable.');
+        }
+        final owner = OwnerId(stored.userId);
+        final now = DateTime.now();
+        if (delta > 0) {
+          await inventory.applyStock(
+            AddStockCommand(
+              operationId: OperationId(
+                'list-${product.id}-${now.microsecondsSinceEpoch}',
+              ),
+              ownerId: owner,
+              lines: [
+                StockLine(product: stored.snapshot, quantity: delta.toDouble()),
+              ],
+              occurredAt: now,
+            ),
+          );
+        } else {
+          await inventory.applyStock(
+            ConsumeStockCommand(
+              operationId: OperationId(
+                'list-${product.id}-${now.microsecondsSinceEpoch}',
+              ),
+              ownerId: owner,
+              lines: [
+                StockLine(
+                  product: stored.snapshot,
+                  quantity: (-delta).toDouble(),
+                ),
+              ],
+              occurredAt: now,
+            ),
+          );
+        }
+        if (mounted) await refreshCollectionAndProducts();
+      } catch (_) {
+        showMessage('product.saveError'.tr());
+      }
+    },
+  );
 
   Future<bool> _addTextItems(List<ParsedShoppingItem> parsed) async {
     try {
@@ -514,11 +561,7 @@ class _ShoppingListDetailViewState
           } else {
             // The product is stock now, so the list gets its own copy.
             await createInCollection(
-              existing.copyWith(
-                id: '',
-                expiries: const [],
-                nonExpiringQuantity: (entry['quantity'] as num?)?.toInt() ?? 1,
-              ),
+              existing.copyWith(id: ''),
               currentCollection.id,
             );
           }
@@ -532,7 +575,6 @@ class _ShoppingListDetailViewState
               name: name,
               description: '',
               userId: currentCollection.userId,
-              nonExpiringQuantity: quantity,
             ),
             currentCollection.id,
           );
