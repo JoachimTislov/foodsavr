@@ -6,6 +6,7 @@ import 'package:injectable/injectable.dart';
 
 import '../injection.dart';
 import '../models/stocked_product.dart';
+import '../services/owned_stock.dart';
 import '../interfaces/i_auth_service.dart';
 import '../routes/collection_navigation.dart';
 import '../routes/page_trail.dart';
@@ -65,13 +66,19 @@ class ShellIntentRoutes implements IntentRoutes {
       intent.snapshot.productId.value,
     );
     if (product == null || !context.mounted) return null;
+    var shown = StockedProduct(product: product);
+    if (getIt.isRegistered<OwnedStock>()) {
+      final rows = await getIt<OwnedStock>().list(
+        product.userId,
+        forceRefresh: true,
+      );
+      shown = rows.where((row) => row.id == product.id).firstOrNull ?? shown;
+    }
+    if (!context.mounted) return null;
     return PageTrail.push<T>(
       context,
       label: product.name,
-      builder: (_) => ProductDetailView(
-        product: StockedProduct(product: product),
-        onChanged: onChanged,
-      ),
+      builder: (_) => ProductDetailView(product: shown, onChanged: onChanged),
     );
   }
 

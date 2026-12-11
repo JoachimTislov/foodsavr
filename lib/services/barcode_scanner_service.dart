@@ -23,6 +23,10 @@ class BarcodeScannerService {
   final IngestionPipeline _pipeline;
   final ProductService? _products;
 
+  /// Product id kept when the catalogue write succeeded and the batch did not,
+  /// so the next scan of that barcode resumes the batch.
+  final Map<String, String> _resumedProductIds = {};
+
   static bool get supportsCameraScanning =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
@@ -304,8 +308,16 @@ class BarcodeScannerService {
     }
 
     try {
-      final saved = await saveProduct(product);
       final products = _products;
+      final resumeKey = replayKey ?? rawBarcode;
+      final resumedId = _resumedProductIds[resumeKey];
+      final Product saved;
+      if (resumedId != null) {
+        saved = product.copyWith(id: resumedId);
+      } else {
+        saved = await saveProduct(product);
+        if (products != null) _resumedProductIds[resumeKey] = saved.id;
+      }
       if (products != null) {
         final batch = draft.batch;
         await products.addExpiry(
@@ -316,6 +328,7 @@ class BarcodeScannerService {
           unmatched: batch.unmatched,
           registeredAt: batch.registeredAt,
         );
+        _resumedProductIds.remove(resumeKey);
       }
       return BarcodeIngestionResult(
         evaluated: evaluated,
