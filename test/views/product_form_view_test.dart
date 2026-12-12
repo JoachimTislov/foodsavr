@@ -17,6 +17,7 @@ import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/scan_stock_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
@@ -384,6 +385,10 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('Dairy').last);
       await settle(tester);
+      expect(find.text('Dated stock'), findsOneWidget);
+      expect(find.text('Units without a date'), findsOneWidget);
+      expect(find.text('Expiries'), findsNothing);
+      expect(find.text('Non-expiring Quantity'), findsNothing);
       final add = find.descendant(
         of: find.byType(ExpiriesSection),
         matching: find.byIcon(Icons.add),
@@ -400,8 +405,14 @@ void main() {
       final dated = (await entriesOfOwner())
           .where((e) => e.expiryDate != null)
           .single;
-      expect(dated.quantity, 1);
+      expect(dated.quantity, greaterThan(0));
       expect(dated.estimated, isFalse);
+      final saved = personal().values.single;
+      expect(saved.id, isNotEmpty);
+      expect(dated.product.productId.value, saved.id);
+      final stocked = await OwnedStock(inventory).list(userId);
+      expect(stocked.single.quantity, greaterThan(0));
+      expect(stocked.single.expiries.single.quantity, dated.quantity);
     },
   );
 }

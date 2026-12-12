@@ -1,6 +1,7 @@
 ## 2026-12-12
 
 - Creating an account from a guest session now finishes sign-up, or shows an error you can retry, instead of staying on the sign-up screen.
+- Dating stock from the product form or the dashboard saves those units as inventory batches. The catalogue entry keeps the name and barcode, and the dashboard talks about stock you have rather than an expiry on the product.
 
 ## 2026-12-10
 

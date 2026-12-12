@@ -218,7 +218,7 @@ void main() {
     expect(button(tester, 'Scan Receipt').onTap, isNotNull);
     expect(button(tester, 'Scan Receipt').primary, isTrue);
     expect(button(tester, 'Add Product').primary, isFalse);
-    expect(button(tester, 'Add Expiry').primary, isFalse);
+    expect(button(tester, 'Date stock').primary, isFalse);
     expect(find.text('Register what you already have'), findsNothing);
     expect(find.text('No camera available'), findsNothing);
 
@@ -316,10 +316,10 @@ void main() {
     expect(button(tester, 'New Shopping List').onTap, isNotNull);
   });
 
-  testWidgets('Add Expiry opens the batch expiry session', (tester) async {
+  testWidgets('Date stock opens the batch expiry session', (tester) async {
     await pump(tester);
 
-    await tester.tap(find.text('Add Expiry'));
+    await tester.tap(find.text('Date stock'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BatchExpiryView), findsOneWidget);
@@ -332,7 +332,7 @@ void main() {
 
     for (final label in [
       'Add Product',
-      'Add Expiry',
+      'Date stock',
       'Scan Receipt',
       'New Shopping List',
     ]) {
@@ -447,7 +447,7 @@ void main() {
 
   for (final (module, hiddenLabel) in [
     (FeatureModuleIds.receiptScan, 'Scan Receipt'),
-    (FeatureModuleIds.expiryTracking, 'Add Expiry'),
+    (FeatureModuleIds.expiryTracking, 'Date stock'),
   ]) {
     testWidgets('disabling $module hides only $hiddenLabel', (tester) async {
       await pump(tester, modules: without(module));
@@ -482,7 +482,7 @@ void main() {
       ], remoteEnabled: (key) => key != 'module_expiryTracking'),
     );
 
-    expect(find.text('Add Expiry'), findsNothing);
+    expect(find.text('Date stock'), findsNothing);
     expect(find.text('Scan Receipt'), findsNothing);
     expect(find.text('Add Product'), findsOneWidget);
     expect(find.byType(DashboardActionButton), findsNWidgets(7));

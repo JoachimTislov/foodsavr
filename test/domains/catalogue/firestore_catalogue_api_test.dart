@@ -84,6 +84,10 @@ void main() {
       expect(docs.docs, hasLength(1));
       expect(docs.docs.single.id, saved.id);
       expect(docs.docs.single.data()['id'], saved.id);
+      final data = docs.docs.single.data();
+      expect(data.containsKey('expiries'), isFalse);
+      expect(data.containsKey('nonExpiringQuantity'), isFalse);
+      expect(data.containsKey('quantity'), isFalse);
       expect(await api.getPersonal(owner, saved.id), saved);
     });
 

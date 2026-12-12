@@ -1,6 +1,7 @@
 ## 2026-12-12
 
 - Å opprette en konto fra en gjesteøkt fullfører nå registreringen, eller viser en feil du kan prøve på nytt, i stedet for å bli stående på registreringsskjermen.
+- Å datere beholdning fra produktskjemaet eller oversikten lagrer enhetene som beholdningspartier. Katalogoppføringen beholder navn og strekkode, og oversikten snakker om beholdning du har, ikke utløp på produktet.
 
 ## 2026-12-10
 
