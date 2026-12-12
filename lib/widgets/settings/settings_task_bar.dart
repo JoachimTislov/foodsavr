@@ -25,9 +25,14 @@ class SettingsTaskBar extends StatelessWidget {
         IconButton(
           tooltip: 'settings.taskBar.switchLanguage'.tr(),
           onPressed: () => context.setLocale(next),
-          icon: Text(
-            code == nbLocale.languageCode ? 'NO' : 'EN',
-            style: Theme.of(context).textTheme.labelLarge,
+          // The letters are the visible code. Leaving them in the semantics
+          // tree makes the button "Switch language EN", which hides it from
+          // an exact "Switch language" name (#845).
+          icon: ExcludeSemantics(
+            child: Text(
+              code == nbLocale.languageCode ? 'NO' : 'EN',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
           ),
         ),
         ListenableBuilder(

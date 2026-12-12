@@ -2,6 +2,8 @@
 
 - Å opprette en konto fra en gjesteøkt fullfører nå registreringen, eller viser en feil du kan prøve på nytt, i stedet for å bli stående på registreringsskjermen.
 - Å datere beholdning fra produktskjemaet eller oversikten lagrer enhetene som beholdningspartier. Katalogoppføringen beholder navn og strekkode, og oversikten snakker om beholdning du har, ikke utløp på produktet.
+- Å åpne vilkårene eller personvernerklæringen fra en lenke lar den bli stående åpen, i stedet for at du havner på oversikten.
+- På et bredt vindu heter språkknappen Bytt språk, og en brødsmule som går tilbake til en seksjon heter Tilbake til den seksjonen.
 
 ## 2026-12-10
 

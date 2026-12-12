@@ -104,8 +104,11 @@ test.describe('URL-backed legal and delete-account modals', () => {
     await waitForDashboard(page);
 
     await goToSettings(page);
-    await expect(page.getByText('PERMISSIONS', { exact: true })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText('ABOUT', { exact: true })).toBeVisible();
+    // Legal documents live in the Legal section, not on the settings root.
+    await page.getByRole('button', { name: 'Legal', exact: true }).click();
+    await expect(page.getByText('LEGAL', { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
 
     await page.getByText('Terms of Service', { exact: true }).dispatchEvent('click');
     await expect(page).toHaveURL(/\/legal\/terms$/);

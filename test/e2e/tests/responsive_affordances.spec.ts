@@ -23,7 +23,10 @@ test.describe('Responsive design system and platform affordances (#532)', () => 
     await expect(page).toHaveURL(/\/dashboard\/registry$/, { timeout: 15_000 });
 
     // The breadcrumbs replace the back button.
-    const dashboardCrumb = page.getByRole('button', { name: 'Dashboard', exact: true });
+    const dashboardCrumb = page.getByRole('button', {
+      name: 'Back to Dashboard',
+      exact: true,
+    });
     await expect(dashboardCrumb).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
     await dashboardCrumb.click();
@@ -44,7 +47,7 @@ test.describe('Responsive design system and platform affordances (#532)', () => 
 
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(1);
     await expect(
-      page.getByRole('button', { name: 'Dashboard', exact: true }),
+      page.getByRole('button', { name: 'Back to Dashboard', exact: true }),
     ).toHaveCount(0);
   });
 

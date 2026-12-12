@@ -818,6 +818,24 @@ void main() async {
         await tester.pumpAndSettle();
 
         expect(find.text('EN'), findsOneWidget);
+        final semantics = tester.ensureSemantics();
+        var language = tester.getSemantics(find.byTooltip('Switch language'));
+        while (language.tooltip.isEmpty &&
+            language.label.isEmpty &&
+            language.parent != null) {
+          language = language.parent!;
+        }
+        final name = language.tooltip.isEmpty
+            ? language.label
+            : language.tooltip;
+        final childLabels = <String>[];
+        language.visitChildren((child) {
+          childLabels.add(child.label);
+          return true;
+        });
+        expect(name, 'Switch language');
+        expect(childLabels.join(' '), isNot(contains('EN')));
+        semantics.dispose();
         await tester.tap(find.byTooltip('Switch language'));
         await tester.pumpAndSettle();
         expect(find.text('NO'), findsOneWidget);

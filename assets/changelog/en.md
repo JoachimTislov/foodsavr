@@ -2,6 +2,8 @@
 
 - Creating an account from a guest session now finishes sign-up, or shows an error you can retry, instead of staying on the sign-up screen.
 - Dating stock from the product form or the dashboard saves those units as inventory batches. The catalogue entry keeps the name and barcode, and the dashboard talks about stock you have rather than an expiry on the product.
+- Opening the terms or privacy notice from a link keeps that notice open, instead of leaving you on the dashboard.
+- On a wide window, the language button is named Switch language, and a breadcrumb that returns to a section is named Back to that section.
 
 ## 2026-12-10
 
