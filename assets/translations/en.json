@@ -49,7 +49,8 @@
       "web_storage_unsupported": "Your browser is blocking site storage. Allow cookies and site data, then try again.",
       "network": "Could not reach the sign-in service. Check your connection and try again.",
       "account_exists": "An account with this email already uses another sign-in method. Sign in with that method instead.",
-      "app_check": "We could not verify this app or browser, so sign-in was blocked. Reload and try again, or try another browser."
+      "app_check": "We could not verify this app or browser, so sign-in was blocked. Reload and try again, or try another browser.",
+      "guest_upgrade_incomplete": "Could not finish creating your account. Try again."
     },
     "form": {
       "email": {

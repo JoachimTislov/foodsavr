@@ -131,6 +131,7 @@ class UserController extends ChangeNotifier {
     if (_isLoading) return;
 
     _setLoading(true);
+    final upgradingGuest = !_isLogin && (_user?.isAnonymous ?? false);
     try {
       if (_isLogin) {
         await _authService.signIn(
@@ -143,6 +144,16 @@ class UserController extends ChangeNotifier {
           email: email.trim(),
           password: password.trim(),
         );
+      }
+      // Linking a guest does not emit authStateChanges (the uid is unchanged),
+      // so read the session Firebase now reports. A 200 that leaves the guest
+      // anonymous is a failed upgrade, not a silent success.
+      final signedIn = _authService.currentUser;
+      if (upgradingGuest && (signedIn == null || signedIn.isAnonymous)) {
+        _logger.e('Guest email upgrade did not leave a registered session');
+        _errorMessage = _tr('auth.error.guest_upgrade_incomplete');
+      } else if (signedIn != null) {
+        _user = signedIn;
       }
     } catch (e) {
       _logger.e('Auth error: $e');

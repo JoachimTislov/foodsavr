@@ -53,12 +53,13 @@ void main() {
     WidgetTester tester,
     Widget view, {
     String at = '/',
+    String? location,
   }) async {
     tester.view.physicalSize = const Size(1000, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final router = GoRouter(
-      initialLocation: at,
+      initialLocation: location ?? at,
       routes: [
         GoRoute(path: at, builder: (_, _) => view),
         if (at != '/')
@@ -66,10 +67,11 @@ void main() {
             path: '/',
             builder: (_, _) => const Scaffold(body: Text('page /')),
           ),
-        GoRoute(
-          path: '/auth',
-          builder: (_, state) => Scaffold(body: Text('page ${state.uri}')),
-        ),
+        if (at != '/auth')
+          GoRoute(
+            path: '/auth',
+            builder: (_, state) => Scaffold(body: Text('page ${state.uri}')),
+          ),
         for (final path in [
           '/dashboard',
           PublicRoutes.terms,
@@ -163,6 +165,122 @@ void main() {
       () => authService.signUp(email: 'a@b.com', password: 'password123'),
     ).called(1);
   });
+
+  testWidgets('guest register leaves signup once the account is registered', (
+    tester,
+  ) async {
+    final guest = _MockUser();
+    when(() => guest.isAnonymous).thenReturn(true);
+    final registered = _MockUser();
+    when(() => registered.isAnonymous).thenReturn(false);
+    when(() => registered.email).thenReturn('a@b.com');
+    when(() => authService.currentUser).thenReturn(guest);
+    when(
+      () => authService.authStateChanges,
+    ).thenAnswer((_) => Stream<User?>.value(guest));
+    when(
+      () => authService.signUp(email: 'a@b.com', password: 'password123'),
+    ).thenAnswer((_) async {
+      when(() => authService.currentUser).thenReturn(registered);
+      return _MockUserCredential();
+    });
+    await pumpView(
+      tester,
+      const AuthView(isLogin: false),
+      at: '/auth',
+      location: '/auth?mode=signup',
+    );
+
+    await tester.enterText(find.byType(TextFormField).first, 'a@b.com');
+    await tester.enterText(find.byType(TextFormField).last, 'password123');
+    await tester.tap(find.text('Register'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('page /dashboard'), findsOneWidget);
+  });
+
+  testWidgets('failed guest register shows an error and retries', (
+    tester,
+  ) async {
+    final guest = _MockUser();
+    when(() => guest.isAnonymous).thenReturn(true);
+    when(() => authService.currentUser).thenReturn(guest);
+    when(
+      () => authService.authStateChanges,
+    ).thenAnswer((_) => Stream<User?>.value(guest));
+    when(
+      () => authService.signUp(email: 'a@b.com', password: 'password123'),
+    ).thenAnswer(
+      (_) => Future.error(FirebaseAuthException(code: 'email-already-in-use')),
+    );
+    await pumpView(
+      tester,
+      const AuthView(isLogin: false),
+      at: '/auth',
+      location: '/auth?mode=signup',
+    );
+
+    await tester.enterText(find.byType(TextFormField).first, 'a@b.com');
+    await tester.enterText(find.byType(TextFormField).last, 'password123');
+    await tester.tap(find.text('Register'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('The account already exists for that email.'),
+      findsOneWidget,
+    );
+    expect(find.text('Register'), findsOneWidget);
+    expect(find.text('page /dashboard'), findsNothing);
+
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => authService.signUp(email: 'a@b.com', password: 'password123'),
+    ).called(2);
+    expect(find.text('page /dashboard'), findsNothing);
+  });
+
+  testWidgets(
+    'guest register that stays anonymous shows an error and retries',
+    (tester) async {
+      final guest = _MockUser();
+      when(() => guest.isAnonymous).thenReturn(true);
+      when(() => authService.currentUser).thenReturn(guest);
+      when(
+        () => authService.authStateChanges,
+      ).thenAnswer((_) => Stream<User?>.value(guest));
+      when(
+        () => authService.signUp(email: 'a@b.com', password: 'password123'),
+      ).thenAnswer((_) async => _MockUserCredential());
+      await pumpView(
+        tester,
+        const AuthView(isLogin: false),
+        at: '/auth',
+        location: '/auth?mode=signup',
+      );
+
+      await tester.enterText(find.byType(TextFormField).first, 'a@b.com');
+      await tester.enterText(find.byType(TextFormField).last, 'password123');
+      await tester.tap(find.text('Register'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not finish creating your account. Try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Register'), findsOneWidget);
+      expect(find.text('page /dashboard'), findsNothing);
+
+      await tester.tap(find.text('Try Again'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => authService.signUp(email: 'a@b.com', password: 'password123'),
+      ).called(2);
+      expect(find.text('page /dashboard'), findsNothing);
+    },
+  );
 
   for (final (label, path) in [
     ('Terms of Service', PublicRoutes.terms),

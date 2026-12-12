@@ -68,6 +68,9 @@ class _AuthViewState extends State<AuthView> {
         email: _emailController.text,
         password: _passwordController.text,
       );
+      if (mounted && _controller.errorMessage == null) {
+        context.go(widget.returnTo ?? '/dashboard');
+      }
     }
   }
 
