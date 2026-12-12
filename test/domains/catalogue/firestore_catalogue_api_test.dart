@@ -72,6 +72,21 @@ void main() {
       expect(await api.getPersonal(owner, 'e-1'), saved);
     });
 
+    test('assigns a Firestore id when the entry id is blank', () async {
+      final saved = await api.savePersonal(entry(''));
+
+      expect(saved.id, isNotEmpty);
+      final docs = await firestore
+          .collection('owners')
+          .doc(owner.value)
+          .collection('catalogue')
+          .get();
+      expect(docs.docs, hasLength(1));
+      expect(docs.docs.single.id, saved.id);
+      expect(docs.docs.single.data()['id'], saved.id);
+      expect(await api.getPersonal(owner, saved.id), saved);
+    });
+
     test('keeps createdAt and moves updatedAt on a re-save', () async {
       final first = await api.savePersonal(entry('e-1'));
       final second = await api.savePersonal(
