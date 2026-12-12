@@ -1,3 +1,7 @@
+## 2026-12-12
+
+- Å opprette en konto fra en gjesteøkt fullfører nå registreringen, eller viser en feil du kan prøve på nytt, i stedet for å bli stående på registreringsskjermen.
+
 ## 2026-12-10
 
 - Knapper for lister og visninger samles nå på én kant. Under Innstillinger og Funksjonalitet kan du la dem ligge etter innholdet, eller flytte dem til før innholdet.

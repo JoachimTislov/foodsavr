@@ -43,6 +43,7 @@ void main() {
     mockUserCredential = MockUserCredential();
 
     when(() => mockUser.uid).thenReturn('test-uid');
+    when(() => mockUser.isAnonymous).thenReturn(false);
     when(() => mockUserCredential.user).thenReturn(mockUser);
     when(() => mockAuthService.currentUser).thenReturn(mockUser);
     when(
@@ -280,6 +281,87 @@ void main() {
           () => mockCollectionService.getCollectionsForUser('test-uid'),
         );
         verifyNever(() => mockCollectionService.addCollection(any()));
+      },
+    );
+
+    test('guest email upgrade leaves a registered session', () async {
+      final guest = MockUser();
+      when(() => guest.uid).thenReturn('guest-uid');
+      when(() => guest.isAnonymous).thenReturn(true);
+      final registered = MockUser();
+      when(() => registered.uid).thenReturn('guest-uid');
+      when(() => registered.isAnonymous).thenReturn(false);
+      when(() => registered.email).thenReturn('new@example.com');
+
+      when(() => mockAuthService.currentUser).thenReturn(guest);
+      when(
+        () => mockAuthService.authStateChanges,
+      ).thenAnswer((_) => Stream<User?>.value(guest));
+
+      final controller = UserController(
+        mockAuthService,
+        mockLogger,
+        translate: (String key) => key,
+      );
+      addTearDown(controller.dispose);
+      controller.isLogin = false;
+
+      when(
+        () => mockAuthService.signUp(
+          email: 'new@example.com',
+          password: 'password123',
+        ),
+      ).thenAnswer((_) async {
+        when(() => mockAuthService.currentUser).thenReturn(registered);
+        return mockUserCredential;
+      });
+
+      await controller.authenticate(
+        email: 'new@example.com',
+        password: 'password123',
+      );
+
+      expect(controller.errorMessage, isNull);
+      expect(controller.isAnonymous, isFalse);
+      expect(controller.email, 'new@example.com');
+    });
+
+    test(
+      'guest email upgrade that stays anonymous surfaces an error',
+      () async {
+        final guest = MockUser();
+        when(() => guest.uid).thenReturn('guest-uid');
+        when(() => guest.isAnonymous).thenReturn(true);
+
+        when(() => mockAuthService.currentUser).thenReturn(guest);
+        when(
+          () => mockAuthService.authStateChanges,
+        ).thenAnswer((_) => Stream<User?>.value(guest));
+
+        final controller = UserController(
+          mockAuthService,
+          mockLogger,
+          translate: (String key) => key,
+        );
+        addTearDown(controller.dispose);
+        controller.isLogin = false;
+
+        when(() => mockUserCredential.user).thenReturn(guest);
+        when(
+          () => mockAuthService.signUp(
+            email: 'new@example.com',
+            password: 'password123',
+          ),
+        ).thenAnswer((_) async => mockUserCredential);
+
+        await controller.authenticate(
+          email: 'new@example.com',
+          password: 'password123',
+        );
+
+        expect(controller.isAnonymous, isTrue);
+        expect(controller.isLoading, isFalse);
+        expect(controller.errorMessage, 'auth.error.guest_upgrade_incomplete');
       },
     );
 

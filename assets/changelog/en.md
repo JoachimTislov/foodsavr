@@ -1,3 +1,7 @@
+## 2026-12-12
+
+- Creating an account from a guest session now finishes sign-up, or shows an error you can retry, instead of staying on the sign-up screen.
+
 ## 2026-12-10
 
 - List and view buttons now sit together on one edge. In Settings, under Functionality, you can keep them on the trailing edge or move them to the leading edge.
