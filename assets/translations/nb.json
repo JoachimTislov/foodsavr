@@ -105,7 +105,7 @@
     "noneToConfirm": "Ingen flere datoer å bekrefte",
     "registerOwned": "Registrer det du allerede har",
     "scanHint": "En strekkode og en dato er alt du trenger.",
-    "title": "Legg til utløpsdatoer",
+    "title": "Dater beholdningen",
     "done": "Ferdig",
     "scanProduct": "Skann produkt",
     "search": "Søk i produktene dine eller skriv et nytt navn",
@@ -495,7 +495,7 @@
     "add": "Legg til produkt",
     "addWithoutBarcode": "Legg til uten strekkode",
     "addFirst": "Legg til ditt første produkt for å komme i gang",
-    "add_expiry": "Legg til utløpsdato",
+    "add_expiry": "Dater beholdning",
     "all_products": "Mine produkter",
     "availableIn": "Tilgjengelig i {inventories}",
     "available_stock": "TILGJENGELIG LAGER",
@@ -538,10 +538,10 @@
       "removeBarcode": "Fjern strekkoden"
     },
     "errorLoading": "Feil ved lasting av produkter",
-    "expiration_breakdown": "Utløpsoversikt",
+    "expiration_breakdown": "Beholdning etter dato",
     "expirations": "Utløpsdatoer",
     "expiredDaysAgo": "Utløpt for {days} dager siden",
-    "expiries": "Utløpsdatoer",
+    "expiries": "Datert beholdning",
     "global_product": "Globalt produkt",
     "inventory": "Lager",
     "inventoryLoadError": "Feil ved lasting av inventarinfo: {error}",
@@ -550,7 +550,7 @@
     "name": "Produktnavn",
     "name_required": "Vennligst oppgi produktnavn",
     "noProductsFound": "Ingen produkter funnet",
-    "non_expiring_quantity": "Mengde uten utløpsdato",
+    "non_expiring_quantity": "Enheter uten dato",
     "normal": "Normal",
     "personal_product": "Personlig produkt",
     "quantity_units": "{} enheter",
@@ -597,8 +597,8 @@
         "other": "Legg til {count} varer"
       }
     },
-    "addExpiry": "Legg til utløpsdato",
-    "expiryAdded": "Utløpsdato lagt til.",
+    "addExpiry": "Legg til beholdningsdato",
+    "expiryAdded": "Beholdningsdato lagt til.",
     "suggestGlobal": {
       "action": "Foreslå for det globale registeret",
       "pending": "\"{name}\" er sendt til administrativ gjennomgang. Det forblir upublisert til det er godkjent.",
@@ -914,7 +914,7 @@
     "weekly": "Uke for uke",
     "weekFrom": "Fra {date}",
     "emptyTitle": "Ingenting registrert ennå",
-    "emptyBody": "Trykk Brukt eller Kastet på et produkt. LettMat teller disse trykkene for å vise hva du bruker og hva du kaster."
+    "emptyBody": "Trykk Brukt eller Kastet på beholdning du har. LettMat teller disse trykkene for å vise hva du bruker og hva du kaster."
   },
   "webAccess": {
     "code": "Tilgangskode",

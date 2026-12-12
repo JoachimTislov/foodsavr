@@ -10,38 +10,52 @@ const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? 'demo-project';
 const EMULATOR_ADMIN = { Authorization: 'Bearer owner' };
 const BARCODE = '7038010009457';
 
-interface ProductDocument {
+interface OwnedDocument {
   name: string;
   fields?: {
     name?: { stringValue?: string };
     barcode?: { stringValue?: string };
+    quantity?: { integerValue?: string; doubleValue?: number };
     expiries?: { arrayValue?: { values?: unknown[] } };
   };
 }
 
-async function listProducts(): Promise<ProductDocument[]> {
+let devUid = '';
+
+async function listCollection(path: string): Promise<OwnedDocument[]> {
   const res = await fetchEmulator(
-    `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/products?pageSize=300`,
+    `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${path}?pageSize=300`,
     { headers: EMULATOR_ADMIN },
   );
-  expect(res.ok, `listing products failed: ${res.status}`).toBeTruthy();
-  return ((await res.json()) as { documents?: ProductDocument[] }).documents ?? [];
+  expect(res.ok, `listing ${path} failed: ${res.status}`).toBeTruthy();
+  return ((await res.json()) as { documents?: OwnedDocument[] }).documents ?? [];
 }
 
-const testProducts = async () =>
-  (await listProducts()).filter((doc) =>
-    doc.fields?.name?.stringValue?.startsWith('E2E '),
-  );
+const namedE2E = (docs: OwnedDocument[]) =>
+  docs.filter((doc) => doc.fields?.name?.stringValue?.startsWith('E2E '));
 
-async function deleteTestProducts(): Promise<void> {
-  for (const doc of await testProducts()) {
-    const id = doc.name.split('/').pop() as string;
-    const res = await fetchEmulator(
-      `${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/products/${id}`,
-      { method: 'DELETE', headers: EMULATOR_ADMIN },
-    );
-    expect(res.ok || res.status === 404, `deleting product ${id} failed: ${res.status}`).toBeTruthy();
+function unitsOf(doc: OwnedDocument): number {
+  const quantity = doc.fields?.quantity;
+  if (quantity?.integerValue != null) return Number(quantity.integerValue);
+  if (quantity?.doubleValue != null) return quantity.doubleValue;
+  return 0;
+}
+
+async function deleteDocs(docs: OwnedDocument[]): Promise<void> {
+  for (const doc of docs) {
+    const res = await fetchEmulator(`${FIRESTORE_HOST}/v1/${doc.name}`, {
+      method: 'DELETE',
+      headers: EMULATOR_ADMIN,
+    });
+    expect(res.ok || res.status === 404, `deleting ${doc.name} failed: ${res.status}`).toBeTruthy();
   }
+}
+
+async function deleteTestOwned(): Promise<void> {
+  if (!devUid) return;
+  await deleteDocs(namedE2E(await listCollection(`owners/${devUid}/catalogue`)));
+  await deleteDocs(namedE2E(await listCollection(`owners/${devUid}/inventory`)));
+  await deleteDocs(namedE2E(await listCollection('products')));
 }
 
 // Open Food Facts is never reached: no barcode is known, and every search
@@ -121,12 +135,12 @@ async function openScanner(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await getDevUserUid();
-  await deleteTestProducts();
+  devUid = await getDevUserUid();
+  await deleteTestOwned();
   await stubOpenFoodFacts(page);
 });
 
-test.afterEach(deleteTestProducts);
+test.afterEach(deleteTestOwned);
 
 async function openAddProductLookup(page: Page) {
   await openApp(page);
@@ -169,7 +183,9 @@ test('without live scanning, the Add Product modal can find and save a product b
 
   await expect
     .poll(async () =>
-      (await testProducts()).map((doc) => doc.fields?.barcode?.stringValue),
+      namedE2E(await listCollection(`owners/${devUid}/catalogue`)).map(
+        (doc) => doc.fields?.barcode?.stringValue,
+      ),
     )
     .toContain(BARCODE);
 });
@@ -219,9 +235,13 @@ test('starts with the expiry date and asks for the details afterwards', async ({
 
   await expect
     .poll(async () =>
-      (await testProducts()).map(
-        (doc) => doc.fields?.expiries?.arrayValue?.values?.length ?? 0,
-      ),
+      namedE2E(await listCollection(`owners/${devUid}/inventory`))
+        .filter((doc) => doc.fields?.name?.stringValue === 'E2E Yoghurt')
+        .map(unitsOf),
     )
     .toEqual([1]);
+  const catalogue = namedE2E(
+    await listCollection(`owners/${devUid}/catalogue`),
+  ).find((doc) => doc.fields?.name?.stringValue === 'E2E Yoghurt');
+  expect(catalogue?.fields?.expiries).toBeUndefined();
 });

@@ -385,8 +385,8 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   });
 
   /// Registers the draft as one personal catalogue entry and places its
-  /// stock: the undated units in the product's pool, one independent entry
-  /// per dated batch, both in the target collection when there is one.
+  /// units as inventory batches: undated units in one entry, each dated
+  /// batch in its own. Nothing here is written onto the catalogue document.
   ///
   /// Every write keys an operation id off the registration, so a retry after
   /// a partial failure applies nothing twice.

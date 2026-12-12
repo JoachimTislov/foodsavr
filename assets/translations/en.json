@@ -105,7 +105,7 @@
     "noneToConfirm": "No dates left to confirm",
     "registerOwned": "Register what you already have",
     "scanHint": "A barcode and a date are all you need.",
-    "title": "Add expiry dates",
+    "title": "Date your stock",
     "done": "Done",
     "scanProduct": "Scan product",
     "search": "Search your products or type a new name",
@@ -495,7 +495,7 @@
     "add": "Add Product",
     "addWithoutBarcode": "Add without barcode",
     "addFirst": "Add your first product to get started",
-    "add_expiry": "Add Expiry",
+    "add_expiry": "Date stock",
     "all_products": "My products",
     "availableIn": "Available in: {inventories}",
     "available_stock": "AVAILABLE STOCK",
@@ -538,10 +538,10 @@
       "removeBarcode": "Remove barcode"
     },
     "errorLoading": "Error loading products",
-    "expiration_breakdown": "Expiration Breakdown",
+    "expiration_breakdown": "Stock by date",
     "expirations": "Expirations",
     "expiredDaysAgo": "Expired {days} days ago",
-    "expiries": "Expiries",
+    "expiries": "Dated stock",
     "global_product": "Global Product",
     "inventory": "Inventory",
     "inventoryLoadError": "Failed to load inventory info: {error}",
@@ -550,7 +550,7 @@
     "name": "Product Name",
     "name_required": "Please enter product name",
     "noProductsFound": "No products found",
-    "non_expiring_quantity": "Non-expiring Quantity",
+    "non_expiring_quantity": "Units without a date",
     "normal": "Normal",
     "personal_product": "Personal Product",
     "quantity_units": "{} units",
@@ -597,8 +597,8 @@
         "other": "Add {count} items"
       }
     },
-    "addExpiry": "Add expiry",
-    "expiryAdded": "Expiry date added.",
+    "addExpiry": "Add a stock date",
+    "expiryAdded": "Stock date added.",
     "suggestGlobal": {
       "action": "Suggest for global registry",
       "pending": "\"{name}\" was sent for admin review. It stays unpublished until it is approved.",
@@ -914,7 +914,7 @@
     "weekly": "Week by week",
     "weekFrom": "From {date}",
     "emptyTitle": "Nothing recorded yet",
-    "emptyBody": "Tap Used or Thrown away on a product. LettMat counts those taps to show what you use and what you waste."
+    "emptyBody": "Tap Used or Thrown away on stock you have. LettMat counts those taps to show what you use and what you waste."
   },
   "webAccess": {
     "code": "Access code",

@@ -322,7 +322,7 @@ void main() {
     // Rice has no expiry, and there is no receipt or shopping list.
     await pump(tester, 700);
 
-    for (final label in ['Add Expiry', 'Scan Receipt', 'New Shopping List']) {
+    for (final label in ['Date stock', 'Scan Receipt', 'New Shopping List']) {
       expect(find.text(label), findsOneWidget);
       expect(
         find.descendant(

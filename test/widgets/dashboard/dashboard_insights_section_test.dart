@@ -116,7 +116,7 @@ void main() {
       expect(find.text(text), findsOneWidget);
     }
     expect(find.text('Add Product'), findsNothing);
-    expect(find.text('Add Expiry'), findsNothing);
+    expect(find.text('Date stock'), findsNothing);
     expect(find.text('Scan Receipt'), findsNothing);
     expect(find.text('New Shopping List'), findsNothing);
   });
@@ -171,7 +171,7 @@ void main() {
     expect(find.text('Expired'), findsNothing);
     for (final text in [
       'Add Product',
-      'Add Expiry',
+      'Date stock',
       'New Shopping List',
       'Scan Receipt',
     ]) {
@@ -180,7 +180,7 @@ void main() {
   });
 
   for (final (key, hidden) in [
-    ('module_expiry_tracking', 'Add Expiry'),
+    ('module_expiry_tracking', 'Date stock'),
     ('module_receipt_scan', 'Scan Receipt'),
   ]) {
     testWidgets('switching off $key hides only $hidden', (tester) async {
@@ -200,7 +200,7 @@ void main() {
       expect(find.byType(InsightTile), findsNWidgets(3));
       for (final text in [
         'Add Product',
-        'Add Expiry',
+        'Date stock',
         'New Shopping List',
         'Scan Receipt',
       ]) {
