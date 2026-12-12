@@ -41,7 +41,8 @@ void main() {
     );
 
     expect(find.text('Nothing recorded yet'), findsOneWidget);
-    expect(find.textContaining('Tap Used or Thrown away'), findsOneWidget);
+    expect(find.textContaining('on stock you have'), findsOneWidget);
+    expect(find.textContaining('on a product'), findsNothing);
     await tester.tap(find.byType(WasteInsightCard));
     expect(taps, 0);
   });

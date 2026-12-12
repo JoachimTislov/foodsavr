@@ -519,10 +519,10 @@ void main() {
     expect(find.byType(AccountKickstartCard), findsNothing);
   });
 
-  testWidgets('Add Expiry opens the batch expiry session', (tester) async {
+  testWidgets('Date stock opens the batch expiry session', (tester) async {
     await pump(tester, textScale: 0.5);
 
-    await tester.tap(find.text('Add Expiry'));
+    await tester.tap(find.text('Date stock'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BatchExpiryView), findsOneWidget);

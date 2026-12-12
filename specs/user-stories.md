@@ -68,7 +68,7 @@ Any scan can start the record; details can arrive later.
 - As a user without a camera, I want "Add product" with unlimited barcode attempts and basic validation, so that one typo does not restart the flow.
 - As a user, I want partial-search results from the foods API listed as candidates, so that a half-remembered barcode still finds the product.
 - As a user, I want to scan an expiry date first and fill in the missing details later, so that a receipt or package goes in with one gesture.
-- As a user, I want an "Add expiry" session that repeats scan or pick a product, connect it to an existing product or create a new one, and capture its expiry, plus a one-step "Add expiry" on a product, so that registering many expiries needs no joined steps.
+- As a user, I want a session that repeats scan or pick a registration, connect it to an existing one or create a new one, and capture the date on an inventory batch, plus a one-step date on stock already held, so that registering many dates needs no joined steps.
 - As a user, I want a list of every receipt I registered, so that receipts are not write-only.
 - As a user, I want "Add product" to offer global catalog products covering the essentials, so that common items are one tap away.
 - As a user, I want camera-permission errors handled with clear state, retry, and persistence, and steps for my own operating system and browser (from Flutter's platform API) when access is blocked, so that I control the access and can recover from a denied grant.

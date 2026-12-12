@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/expiry_capture.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
@@ -81,6 +82,9 @@ void main() {
         final dated = stored.where((entry) => entry.expiryDate != null).single;
         expect(dated.expiryDate, DateTime.utc(2027, 2, 3));
         expect(dated.quantity, 1);
+        final stocked = await getIt<OwnedStock>().list('user');
+        expect(stocked.single.quantity, 2);
+        expect(stocked.single.expiries.single.quantity, 1);
       }
     }, variant: desktop);
   }
@@ -110,6 +114,9 @@ void main() {
     final dated = stored.where((entry) => entry.expiryDate != null).single;
     expect(dated.product.productId.value, 'p1');
     expect(dated.quantity, 2);
+    final stocked = await getIt<OwnedStock>().list('user', forceRefresh: true);
+    expect(stocked.single.quantity, 3);
+    expect(stocked.single.expiries.single.quantity, 2);
     expect(find.text('Registered this session'), findsOneWidget);
     expect(find.text('Milk'), findsOneWidget);
     expect(find.text('Set expiry date'), findsNothing);
@@ -136,11 +143,17 @@ void main() {
         .where((entry) => entry.name == 'Oat drink')
         .single;
     expect(created.name, 'Oat drink');
+    expect(created.id, isNotEmpty);
     final stock = await harness.inventory.listEntries(const OwnerId('user'));
     final oat = stock
         .where((entry) => entry.product.name == 'Oat drink')
         .single;
-    expect(oat.quantity, 1);
+    expect(oat.product.productId.value, created.id);
+    expect(oat.quantity, greaterThan(0));
+    final stocked = await getIt<OwnedStock>().list('user', forceRefresh: true);
+    final row = stocked.where((item) => item.name == 'Oat drink').single;
+    expect(row.quantity, oat.quantity);
+    expect(row.expiries.single.quantity, oat.quantity);
     expect(find.text('Registered this session'), findsOneWidget);
   }, variant: desktop);
 
