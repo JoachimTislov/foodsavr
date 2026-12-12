@@ -11,7 +11,8 @@
     "increaseDays": "Flere dager",
     "showPassword": "Vis passord",
     "hidePassword": "Skjul passord",
-    "clearSearch": "Tøm søk"
+    "clearSearch": "Tøm søk",
+    "backToSection": "Tilbake til {section}"
   },
   "activity": {
     "title": "Aktivitet",

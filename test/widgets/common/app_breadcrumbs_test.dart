@@ -141,7 +141,11 @@ void main() {
       final semantics = tester.ensureSemantics();
       expect(
         tester.getSemantics(find.text('Dashboard')),
-        isSemantics(label: 'Dashboard', isButton: true, hasTapAction: true),
+        isSemantics(
+          label: 'Back to Dashboard',
+          isButton: true,
+          hasTapAction: true,
+        ),
       );
       semantics.dispose();
 
