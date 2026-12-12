@@ -301,10 +301,15 @@ class _BreadcrumbLinkState extends State<_BreadcrumbLink> {
     final activeColor = _isHovered ? hoverColor : linkColor;
 
     // A button node of its own: Flutter web renders a link without a URL as
-    // plain text, and giving it one would reload the page on click.
+    // plain text, and giving it one would reload the page on click. The name
+    // says where it goes, so it does not repeat the rail button's label
+    // (Settings is a button there; a crumb also named Settings is a duplicate).
     return Semantics(
       container: true,
       button: true,
+      label: 'a11y.backToSection'.tr(namedArgs: {'section': widget.label}),
+      excludeSemantics: true,
+      onTap: widget.onTap,
       child: InkWell(
         onTap: widget.onTap,
         mouseCursor: SystemMouseCursors.click,

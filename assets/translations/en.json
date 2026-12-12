@@ -11,7 +11,8 @@
     "increaseDays": "Increase days",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "backToSection": "Back to {section}"
   },
   "activity": {
     "title": "Activity",

@@ -141,15 +141,17 @@ class _RailFooterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = Icon(selected ? item.selectedIcon : item.icon);
-    return Semantics(
-      selected: selected,
-      child: selected
-          ? IconButton.filledTonal(
-              icon: icon,
-              tooltip: item.label,
-              onPressed: onTap,
-            )
-          : IconButton(icon: icon, tooltip: item.label, onPressed: onTap),
+    // IconButton already exposes one button. An outer Semantics node becomes
+    // a second button with the same name once a settings breadcrumb exists.
+    if (!selected) {
+      return IconButton(icon: icon, tooltip: item.label, onPressed: onTap);
+    }
+    return IconButton.filledTonal(
+      isSelected: true,
+      icon: icon,
+      selectedIcon: Icon(item.selectedIcon),
+      tooltip: item.label,
+      onPressed: onTap,
     );
   }
 }
