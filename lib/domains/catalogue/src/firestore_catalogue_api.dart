@@ -118,8 +118,13 @@ class FirestoreCatalogueApi implements CatalogueApi {
       );
     }
     final now = _clock.now().toUtc();
+    // New registrations pass a blank id (ProductFormView._registerAndPlace);
+    // match _queueCandidate / _publishGlobal and ProductRepository.add.
+    final id = entry.id.trim().isEmpty
+        ? _personal(entry.ownerId).doc().id
+        : entry.id.trim();
     final saved = CatalogueEntry(
-      id: entry.id,
+      id: id,
       ownerId: entry.ownerId,
       name: name,
       barcode: entry.barcode,
@@ -135,7 +140,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
       createdAt: entry.createdAt ?? now,
       updatedAt: now,
     );
-    await _personal(entry.ownerId).doc(entry.id).set(personalJson(saved));
+    await _personal(entry.ownerId).doc(id).set(personalJson(saved));
     return saved;
   }
 

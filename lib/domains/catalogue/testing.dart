@@ -62,8 +62,12 @@ class FakeCatalogueApi implements CatalogueApi {
     if (name.isEmpty) {
       throw ArgumentError.value(entry.name, 'name', 'must not be blank');
     }
+    final ownerEntries = personal.putIfAbsent(entry.ownerId.value, () => {});
+    final id = entry.id.trim().isEmpty
+        ? 'fake-${ownerEntries.length + 1}'
+        : entry.id.trim();
     final saved = CatalogueEntry(
-      id: entry.id,
+      id: id,
       ownerId: entry.ownerId,
       name: name,
       barcode: entry.barcode,
@@ -79,7 +83,7 @@ class FakeCatalogueApi implements CatalogueApi {
       createdAt: entry.createdAt ?? DateTime.utc(2026, 12, 10),
       updatedAt: DateTime.utc(2026, 12, 10),
     );
-    personal.putIfAbsent(entry.ownerId.value, () => {})[saved.id] = saved;
+    ownerEntries[saved.id] = saved;
     return saved;
   }
 
