@@ -521,6 +521,26 @@ void main() {
       );
     });
 
+    test('guest email upgrade surfaces a link failure', () async {
+      final mockUser = MockUser();
+      when(() => mockFirebaseAuth.currentUser).thenReturn(mockUser);
+      when(() => mockUser.isAnonymous).thenReturn(true);
+      when(
+        () => mockUser.linkWithCredential(any()),
+      ).thenThrow(FirebaseAuthException(code: 'email-already-in-use'));
+
+      await expectLater(
+        authService.signUp(email: email, password: password),
+        throwsAuthCode('email-already-in-use'),
+      );
+      verifyNever(
+        () => mockFirebaseAuth.createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        ),
+      );
+    });
+
     test('sendPasswordResetEmail calls FirebaseAuth', () async {
       when(
         () => mockFirebaseAuth.sendPasswordResetEmail(email: email),
