@@ -217,5 +217,90 @@ void runInventoryApiContractTests(
       final unassigned = await api.moveEntry(owner, entry.id, locationId: null);
       expect(unassigned.locationId, isNull);
     });
+
+    test(
+      'consume and discard take soonest-expiring batches before undated (#336)',
+      () async {
+        final stockApi = api as InventoryApi;
+        final soon = DateTime.utc(2026, 12, 12);
+        final late = DateTime.utc(2026, 12, 24);
+        final undated = await api.addEntry(
+          owner,
+          product: milk,
+          quantity: 1,
+          operationId: const OperationId('order-undated'),
+        );
+        final lateEntry = await api.addEntry(
+          owner,
+          product: milk,
+          quantity: 2,
+          operationId: const OperationId('order-late'),
+          expiryDate: late,
+        );
+        final soonEntry = await api.addEntry(
+          owner,
+          product: milk,
+          quantity: 2,
+          operationId: const OperationId('order-soon'),
+          expiryDate: soon,
+        );
+
+        await stockApi.applyStock(consumeStock('order-consume-1', 1));
+        expect((await api.getEntry(owner, soonEntry.id))!.quantity, 1);
+        expect((await api.getEntry(owner, lateEntry.id))!.quantity, 2);
+        expect((await api.getEntry(owner, undated.id))!.quantity, 1);
+
+        await stockApi.applyStock(discardStock('order-discard-2', 2));
+        expect((await api.getEntry(owner, soonEntry.id))!.quantity, 0);
+        expect((await api.getEntry(owner, lateEntry.id))!.quantity, 1);
+        expect((await api.getEntry(owner, undated.id))!.quantity, 1);
+
+        await stockApi.applyStock(consumeStock('order-consume-rest', 2));
+        expect((await api.getEntry(owner, lateEntry.id))!.quantity, 0);
+        expect((await api.getEntry(owner, undated.id))!.quantity, 0);
+      },
+    );
+
+    test(
+      'restoreEntry recreates a deleted entry with its exact fields including 0 quantity (#350)',
+      () async {
+        final registeredAt = DateTime.utc(2026, 12, 9, 8);
+        final entry = await api.addEntry(
+          owner,
+          product: milk,
+          quantity: 1,
+          operationId: const OperationId('restore-seed'),
+          expiryDate: DateTime.utc(2026, 12, 18),
+          estimated: true,
+          estimatedFromHistory: true,
+          registeredAt: registeredAt,
+          locationId: 'fridge',
+          notes: 'opened',
+          tags: const ['dairy'],
+        );
+        await api.consumeEntry(
+          owner,
+          entry.id,
+          quantity: 1,
+          operationId: const OperationId('restore-deplete'),
+        );
+        final depleted = (await api.getEntry(owner, entry.id))!;
+        expect(depleted.quantity, 0);
+
+        await api.deleteEntry(owner, entry.id);
+        expect(await api.getEntry(owner, entry.id), isNull);
+
+        final restored = await api.restoreEntry(depleted);
+        expect(restored.id, depleted.id);
+        expect(restored.quantity, 0);
+        expect(restored.expiryDate, depleted.expiryDate);
+        expect(restored.estimated, isTrue);
+        expect(restored.estimatedFromHistory, isTrue);
+        expect(restored.registeredAt, registeredAt);
+        expect(restored.locationId, 'fridge');
+        expect(restored.notes, 'opened');
+        expect(restored.tags, ['dairy']);
+      },
+    );
   });
 }

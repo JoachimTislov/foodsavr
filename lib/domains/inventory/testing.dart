@@ -443,6 +443,42 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
   }
 
   @override
+  Future<InventoryEntry> restoreEntry(InventoryEntry entry) async {
+    _lifecycle?.requireActive('inventory');
+    if (entry.quantity < 0) {
+      throw ArgumentError.value(
+        entry.quantity,
+        'quantity',
+        'Stock quantities must not be negative',
+      );
+    }
+    final expiry = entry.expiryDate == null
+        ? null
+        : utcCalendarDay(entry.expiryDate!);
+    final stored = _FakeEntry(
+      id: entry.id.value,
+      ownerId: entry.ownerId,
+      product: entry.product,
+      quantity: entry.quantity,
+      expiryDate: expiry,
+      estimated: entry.estimated && expiry != null,
+      estimatedFromHistory:
+          entry.estimated &&
+              entry.estimatedFromHistory == true &&
+              expiry != null
+          ? true
+          : null,
+      registeredAt: entry.registeredAt?.toUtc(),
+      locationId: entry.locationId,
+      notes: entry.notes,
+      tags: List<String>.of(entry.tags),
+      legacyProductId: entry.legacyProductId,
+    );
+    _entries[stored.id] = stored;
+    return stored.asInventoryEntry();
+  }
+
+  @override
   Future<InventoryEntry> setEntryExpiry(
     OwnerId ownerId,
     InventoryEntryId entryId, {
@@ -512,8 +548,8 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
     return units;
   }
 
-  /// Takes up to [units] of [product] out, undated pool first and then the
-  /// latest-expiring entries, and records each touched entry in [ledger],
+  /// Takes up to [units] of [product] out, soonest-expiring entries first and
+  /// then the undated pool, and records each touched entry in [ledger],
   /// when it is not null. Returns how much was taken.
   int _remove(
     OwnerId ownerId,
@@ -527,9 +563,9 @@ class FakeInventoryApi implements InventoryApi, InventoryEntryApi {
     final ordered = [...available]
       ..sort((a, b) {
         if (a.expiryDate == null && b.expiryDate == null) return 0;
-        if (a.expiryDate == null) return -1;
-        if (b.expiryDate == null) return 1;
-        return b.expiryDate!.compareTo(a.expiryDate!);
+        if (a.expiryDate == null) return 1;
+        if (b.expiryDate == null) return -1;
+        return a.expiryDate!.compareTo(b.expiryDate!);
       });
     for (final entry in ordered) {
       if (remaining <= 0) break;
@@ -634,6 +670,7 @@ class _FakeEntry {
     this.locationId,
     this.notes,
     this.tags = const [],
+    this.legacyProductId,
   });
 
   final String id;
@@ -647,6 +684,7 @@ class _FakeEntry {
   String? locationId;
   final String? notes;
   final List<String> tags;
+  final String? legacyProductId;
 
   InventoryEntry asInventoryEntry() => InventoryEntry(
     id: InventoryEntryId(id),
@@ -660,6 +698,7 @@ class _FakeEntry {
     locationId: locationId,
     notes: notes,
     tags: tags,
+    legacyProductId: legacyProductId,
   );
 }
 

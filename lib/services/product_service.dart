@@ -16,6 +16,7 @@ import '../models/inventory_command.dart';
 import '../contracts/product_snapshot.dart';
 import '../models/product_model.dart';
 import '../interfaces/i_product_repository.dart';
+import 'owned_stock.dart';
 import 'receipt_barcode_mapping.dart';
 
 /// The receipt line no longer matches what the caller selected.
@@ -33,6 +34,7 @@ class ProductService {
   final Clock _clock;
   final InventoryApi? _inventory;
   final InventoryEntryApi? _entries;
+  final OwnedStock? _stock;
 
   final Map<String, (DateTime, List<Product>)> _productsCache = {};
   final Map<String, int> _fetchSequence = {};
@@ -48,10 +50,12 @@ class ProductService {
     IntakeReceiptLineTracker? receiptLines,
     InventoryApi? inventory,
     InventoryEntryApi? entries,
+    OwnedStock? stock,
   }) : _clock = clock ?? const Clock(),
        _receiptLines = receiptLines,
        _inventory = inventory,
-       _entries = entries;
+       _entries = entries,
+       _stock = stock;
 
   /// The session-only open receipt lines (S4): the tracker the batch expiry
   /// flow matches a scanned barcode against. Null only where a caller wired
@@ -576,14 +580,30 @@ class ProductService {
     String importEventId,
     List<String> productIds,
   ) async {
+    void invalidate() {
+      invalidateCache();
+      _stock?.invalidateCache(userId);
+    }
+
     try {
       await _productRepository.revertImport(
         userId,
         importEventId,
         productIds,
-        onRejected: invalidateCache,
+        onRejected: invalidate,
       );
-      invalidateCache();
+      if (_stock != null) {
+        await _stock.removeAll(userId, productIds);
+      } else if (_entries != null && productIds.isNotEmpty) {
+        final owner = OwnerId(userId);
+        final targets = productIds.toSet();
+        for (final entry in await _entries.listEntries(owner)) {
+          if (targets.any((id) => _owns(entry, id))) {
+            await _entries.deleteEntry(owner, entry.id);
+          }
+        }
+      }
+      invalidate();
     } catch (e) {
       _logger.e('Error reverting an import: ${e.runtimeType}');
       rethrow;
@@ -641,10 +661,24 @@ class ProductService {
     }
   }
 
-  Future<void> deleteProduct(String id) async {
+  Future<void> deleteProduct(String id, {String? userId}) async {
     _logger.i('Deleting product: $id');
     try {
       await _productRepository.delete(id);
+      if (userId != null) {
+        if (_stock != null) {
+          await _stock.remove(userId, id);
+        } else if (_entries != null) {
+          final owner = OwnerId(userId);
+          for (final entry in await _entries.listEntries(owner)) {
+            if (_owns(entry, id)) {
+              await _entries.deleteEntry(owner, entry.id);
+            }
+          }
+        }
+      } else {
+        _stock?.invalidateCache();
+      }
       _removedIds.add(id);
       invalidateCache();
       _logger.i('Successfully deleted product: $id');
@@ -669,6 +703,7 @@ class ProductService {
         destinationId: destinationId,
       );
       invalidateCache();
+      _stock?.invalidateCache(source.userId);
     } catch (e) {
       _logger.e('Error deleting collection: ${e.runtimeType}');
       rethrow;

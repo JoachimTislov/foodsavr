@@ -1,3 +1,8 @@
+## 2026-12-16
+
+- Marking a product as Used or Thrown away now takes from the soonest-expiring batch first (then undated stock), and items whose stock reaches zero stay visible as out of stock after reload.
+- Deleting a product, deleting an inventory with its items, bulk-deleting items (with Undo), and reverting an imported receipt now keep your inventory in sync so removed items do not reappear.
+
 ## 2026-12-12
 
 - Creating an account from a guest session now finishes sign-up, or shows an error you can retry, instead of staying on the sign-up screen.

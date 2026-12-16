@@ -260,6 +260,51 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
   }
 
   @override
+  Future<InventoryEntry> restoreEntry(InventoryEntry entry) {
+    _lifecycle?.requireActive('inventory');
+    if (entry.quantity < 0) {
+      throw ArgumentError.value(
+        entry.quantity,
+        'quantity',
+        'Stock quantities must not be negative',
+      );
+    }
+    return _serialized(entry.ownerId.value, () async {
+      final now = _nowIso();
+      final expiry = entry.expiryDate == null
+          ? null
+          : utcCalendarDay(entry.expiryDate!);
+      final doc = <String, dynamic>{
+        'id': entry.id.value,
+        'ownerId': entry.ownerId.value,
+        'name': entry.product.name,
+        'quantity': entry.quantity,
+        'schemaVersion': schemaVersion,
+        'catalogueId': entry.product.productId.value,
+        'barcode': ?entry.product.barcode,
+        'category': ?entry.product.category,
+        'unit': ?entry.product.unit,
+        'expiryDate': ?(expiry == null ? null : _dateIso(expiry)),
+        if (entry.estimated && expiry != null) 'estimated': true,
+        if (entry.estimated &&
+            entry.estimatedFromHistory == true &&
+            expiry != null)
+          'estimatedFromHistory': true,
+        if (entry.registeredAt != null)
+          'registeredAt': _dateIso(entry.registeredAt!),
+        'locationId': ?entry.locationId,
+        'notes': ?entry.notes,
+        if (entry.tags.isNotEmpty) 'tags': List<String>.of(entry.tags),
+        'legacyProductId': ?entry.legacyProductId,
+        'createdAt': entry.createdAt == null ? now : _dateIso(entry.createdAt!),
+        'updatedAt': now,
+      };
+      await _entryRef(entry.ownerId, entry.id).set(doc);
+      return _entryOfDoc(entry.ownerId, entry.id.value, doc);
+    });
+  }
+
+  @override
   Future<InventoryEntry> setEntryExpiry(
     OwnerId ownerId,
     InventoryEntryId entryId, {
@@ -1028,8 +1073,8 @@ final class _EntryState {
 ///
 /// An addition fills the product's undated entry, creating it with the
 /// deterministic id `p_<productId>` when it does not exist; a removal takes
-/// the undated pool first and then the latest-expiring entries, mirroring
-/// the legacy `Product.adjustQuantity`, and never goes below zero.
+/// the soonest-expiring entries first and then the undated pool, and never
+/// goes below zero.
 final class _ProductState {
   _ProductState(
     this.ownerId,
@@ -1078,20 +1123,20 @@ final class _ProductState {
     return [(undated, units)];
   }
 
-  /// Takes up to [units] out and returns each entry it touched, with what
-  /// it took from that entry.
+  /// Takes up to [units] out, soonest-expiring first and then undated, and
+  /// returns each entry it touched, with what it took from that entry.
   List<(_EntryState, int)> remove(int units) {
     if (units <= 0 || total <= 0) return const [];
-    final undatedFirst = [...entries]
+    final soonestFirst = [...entries]
       ..sort((a, b) {
         if (a.expiryDate == null && b.expiryDate == null) return 0;
-        if (a.expiryDate == null) return -1;
-        if (b.expiryDate == null) return 1;
-        return b.expiryDate!.compareTo(a.expiryDate!);
+        if (a.expiryDate == null) return 1;
+        if (b.expiryDate == null) return -1;
+        return a.expiryDate!.compareTo(b.expiryDate!);
       });
     var remaining = units;
     final touched = <(_EntryState, int)>[];
-    for (final entry in undatedFirst) {
+    for (final entry in soonestFirst) {
       if (remaining <= 0) break;
       final taken = entry.removeUnits(remaining);
       if (taken <= 0) continue;

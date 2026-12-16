@@ -95,6 +95,87 @@ void main() {
 
     expect(stock.isRemoved('gone'), isTrue);
   });
+
+  test(
+    'a product depleted to 0 stays visible as out-of-stock on reload without active expiry rows (#336)',
+    () async {
+      final inventory = FakeInventoryApi();
+      final expired = DateTime.utc(2020, 1, 1);
+      final entry = await inventory.addEntry(
+        owner,
+        product: milk,
+        quantity: 1,
+        operationId: const OperationId('seed-milk'),
+        expiryDate: expired,
+        locationId: 'fridge',
+      );
+      await inventory.consumeEntry(
+        owner,
+        entry.id,
+        quantity: 1,
+        operationId: const OperationId('consume-milk'),
+      );
+
+      final stock = OwnedStock(inventory);
+      final listed = await stock.list(owner.value, forceRefresh: true);
+      expect(listed, hasLength(1));
+      expect(listed.single.id, 'milk');
+      expect(listed.single.quantity, 0);
+      expect(listed.single.expiries, isEmpty);
+      expect(
+        OwnedStock.expiredOf(listed, now: DateTime.utc(2026, 1, 1)),
+        isEmpty,
+      );
+      expect(OwnedStock.soonOf(listed, now: DateTime.utc(2026, 1, 1)), isEmpty);
+
+      final held = await stock.heldIn(
+        const Collection(
+          id: 'fridge',
+          name: 'Fridge',
+          productIds: [],
+          userId: 'user',
+        ),
+      );
+      expect(held, hasLength(1));
+      expect(held.single.quantity, 0);
+      expect(held.single.expiries, isEmpty);
+    },
+  );
+
+  test(
+    'a depleted batch is omitted from expiries while remaining batches stay (#336)',
+    () async {
+      final inventory = FakeInventoryApi();
+      final soon = DateTime.utc(2027, 1, 1);
+      final later = DateTime.utc(2027, 2, 1);
+      final first = await inventory.addEntry(
+        owner,
+        product: milk,
+        quantity: 1,
+        operationId: const OperationId('soon'),
+        expiryDate: soon,
+      );
+      await inventory.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('later'),
+        expiryDate: later,
+      );
+      await inventory.consumeEntry(
+        owner,
+        first.id,
+        quantity: 1,
+        operationId: const OperationId('consume-soon'),
+      );
+
+      final listed = await OwnedStock(inventory).list(owner.value);
+      expect(listed, hasLength(1));
+      expect(listed.single.quantity, 2);
+      expect(listed.single.expiries, hasLength(1));
+      expect(listed.single.expiries.single.expirationDate, later);
+    },
+  );
 }
 
 /// Deletes nothing, so [listEntries] keeps returning the entry that was
@@ -112,6 +193,10 @@ class _StickyInventory implements InventoryEntryApi {
 
   @override
   Future<void> deleteEntry(OwnerId ownerId, InventoryEntryId entryId) async {}
+
+  @override
+  Future<InventoryEntry> restoreEntry(InventoryEntry entry) =>
+      throw UnimplementedError();
 
   @override
   Future<InventoryEntry> addEntry(

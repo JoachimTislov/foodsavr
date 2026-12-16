@@ -62,15 +62,49 @@ class OwnedStock extends ChangeNotifier {
     ]);
   }
 
+  /// Drops cached stock lists so the next read queries inventory again.
+  void invalidateCache([String? userId]) {
+    if (userId == null) {
+      _cache.clear();
+    } else {
+      _cache.remove(userId);
+    }
+    notifyListeners();
+  }
+
+  /// Clears local tombstones for restored items (for example, after bulk delete
+  /// undo) and invalidates the cached list for [userId].
+  void forgetRemoved(
+    String userId, {
+    Iterable<String> productIds = const [],
+    Iterable<String> entryIds = const [],
+  }) {
+    for (final id in productIds) {
+      _removedProducts.remove(id);
+    }
+    for (final id in entryIds) {
+      _removedEntries.remove(id);
+    }
+    _cache.remove(userId);
+    notifyListeners();
+  }
+
   /// Deletes every entry of [productId] and drops it from the cached list
   /// before this future completes. A second call, or a missing entry, changes
   /// nothing and does not throw.
-  Future<void> remove(String userId, String productId) async {
+  Future<void> remove(String userId, String productId) =>
+      removeAll(userId, [productId]);
+
+  /// Deletes every entry belonging to any product in [productIds] and drops
+  /// them from the cached list before this future completes.
+  Future<void> removeAll(String userId, Iterable<String> productIds) async {
+    final targets = productIds.toSet();
+    if (targets.isEmpty) return;
     final owner = OwnerId(userId);
     final entries = await _entries.listEntries(owner);
     final matching = [
       for (final entry in entries)
-        if (_names(entry, productId)) entry,
+        if (targets.any((id) => _names(entry, id))) entry,
     ];
     for (final entry in matching) {
       _removedEntries.add(entry.id.value);
@@ -78,25 +112,25 @@ class OwnedStock extends ChangeNotifier {
     for (final entry in matching) {
       await _entries.deleteEntry(owner, entry.id);
     }
-    _removedProducts.add(productId);
+    _removedProducts.addAll(targets);
     final cached = _cache[userId];
     if (cached != null) {
       _cache[userId] = [
         for (final product in cached)
-          if (product.id != productId) product,
+          if (!targets.contains(product.id)) product,
       ];
     }
     notifyListeners();
   }
 
   /// One product per identity. Undated entries add to the undated quantity;
-  /// dated entries become expiry rows. Removed ids and empty entries are
-  /// left out.
+  /// dated entries with positive stock become expiry rows. Zero-quantity
+  /// products remain visible as out-of-stock; removed ids are left out.
   @visibleForTesting
   List<StockedProduct> project(String userId, List<InventoryEntry> entries) {
     final grouped = <String, List<InventoryEntry>>{};
     for (final entry in entries) {
-      if (entry.quantity <= 0) continue;
+      if (entry.quantity < 0) continue;
       if (_removedEntries.contains(entry.id.value)) continue;
       grouped.putIfAbsent(entry.product.productId.value, () => []).add(entry);
     }
@@ -159,6 +193,7 @@ class OwnedStock extends ChangeNotifier {
     var undated = 0;
     final expiries = <ExpiryEntry>[];
     for (final entry in entries) {
+      if (entry.quantity <= 0) continue;
       final expiry = entry.expiryDate;
       if (expiry == null) {
         undated += entry.quantity;
