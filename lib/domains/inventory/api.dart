@@ -219,6 +219,11 @@ abstract class InventoryEntryApi {
   /// Deletes the entry [entryId] outright; its units stop counting.
   Future<void> deleteEntry(OwnerId ownerId, InventoryEntryId entryId);
 
+  /// Restores a previously deleted [entry] with its exact identity, quantity
+  /// (including zero), expiry metadata, and location without publishing a new
+  /// stock-added event.
+  Future<InventoryEntry> restoreEntry(InventoryEntry entry);
+
   /// Sets the one entry's expiry state: its date, whether the date is an
   /// estimate, and — optionally — when the batch was registered.
   ///

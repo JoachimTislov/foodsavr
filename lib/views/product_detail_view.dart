@@ -424,7 +424,14 @@ class _ProductDetailViewState extends State<ProductDetailView> {
             onPressed: () async {
               Navigator.of(dialogContext).pop();
               try {
-                await _productService.deleteProduct(product.id);
+                final userId = _authService.getUserId() ?? product.userId;
+                if (userId.isNotEmpty && getIt.isRegistered<OwnedStock>()) {
+                  await getIt<OwnedStock>().remove(userId, product.id);
+                }
+                await _productService.deleteProduct(
+                  product.id,
+                  userId: userId.isEmpty ? null : userId,
+                );
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(

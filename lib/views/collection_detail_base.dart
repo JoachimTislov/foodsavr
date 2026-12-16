@@ -229,22 +229,37 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
       // Dangling IDs never count; an unconfirmed result never offers fewer
       // choices than the loaded products need.
       var productCount = products.length;
-      try {
-        final (collection, loadedProducts, :authoritative) =
-            await collectionService.resolveContents(source);
-        if (!mounted) return;
-        setState(() {
-          currentCollection = collection;
-          products = [
-            for (final product in loadedProducts)
-              StockedProduct(product: product),
-          ];
-        });
-        productCount = authoritative
-            ? loadedProducts.length
-            : math.max(productCount, loadedProducts.length);
-      } on Exception {
-        // Keep the loaded count.
+      final stock = _stock;
+      if (stock != null && source.type == CollectionType.inventory) {
+        try {
+          final loadedProducts = await stock.heldIn(source);
+          if (!mounted) return;
+          setState(() {
+            currentCollection = source;
+            products = loadedProducts;
+          });
+          productCount = loadedProducts.length;
+        } on Exception {
+          // Keep the loaded count.
+        }
+      } else {
+        try {
+          final (collection, loadedProducts, :authoritative) =
+              await collectionService.resolveContents(source);
+          if (!mounted) return;
+          setState(() {
+            currentCollection = collection;
+            products = [
+              for (final product in loadedProducts)
+                StockedProduct(product: product),
+            ];
+          });
+          productCount = authoritative
+              ? loadedProducts.length
+              : math.max(productCount, loadedProducts.length);
+        } on Exception {
+          // Keep the loaded count.
+        }
       }
       final inventories =
           source.type == CollectionType.shoppingList || productCount == 0
@@ -270,6 +285,16 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
         );
       } else {
         await collectionService.deleteCollectionOnly(source.id);
+        final entries = inventoryEntries;
+        if (source.type == CollectionType.inventory && entries != null) {
+          final owner = OwnerId(source.userId);
+          for (final entry in await entries.listEntries(owner)) {
+            if (entry.locationId == source.id) {
+              await entries.moveEntry(owner, entry.id, locationId: null);
+            }
+          }
+          stock?.invalidateCache(source.userId);
+        }
       }
       // Not awaited: an offline save completes only once the server has it.
       unawaited(collectionPreferences.forgetDefaultInventory(source.id));

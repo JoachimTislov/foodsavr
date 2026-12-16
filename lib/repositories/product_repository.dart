@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 
+import '../contracts/ids.dart';
+import '../domains/inventory/api.dart';
 import '../models/collection_model.dart';
 import '../models/inventory_command.dart';
 import '../models/product_model.dart';
@@ -14,6 +16,7 @@ import '../services/sync_status.dart';
 class ProductRepository implements IProductRepository {
   final FirebaseFirestore _firestore;
   final SyncStatus _syncStatus;
+  final InventoryEntryApi? _entries;
   final String _collectionName = 'products';
 
   /// Runs between discovery and the atomic commit of a delete, so tests can
@@ -21,7 +24,29 @@ class ProductRepository implements IProductRepository {
   @visibleForTesting
   Future<void> Function()? afterDiscovery;
 
-  ProductRepository(this._firestore, this._syncStatus);
+  ProductRepository(
+    this._firestore,
+    this._syncStatus, {
+    InventoryEntryApi? entries,
+  }) : _entries = entries;
+
+  static bool _matchesProduct(InventoryEntry entry, String productId) =>
+      entry.product.productId.value == productId ||
+      entry.legacyProductId == productId;
+
+  Future<void> _deleteMatchingEntries(
+    String userId,
+    Set<String> productIds,
+  ) async {
+    final entries = _entries;
+    if (entries == null || productIds.isEmpty) return;
+    final owner = OwnerId(userId);
+    for (final entry in await entries.listEntries(owner)) {
+      if (productIds.any((id) => _matchesProduct(entry, id))) {
+        await entries.deleteEntry(owner, entry.id);
+      }
+    }
+  }
 
   @override
   Future<Product> add(Product product) async {
@@ -175,6 +200,7 @@ class ProductRepository implements IProductRepository {
       );
       return batch.commit();
     }, onRejected: onRejected);
+    await _deleteMatchingEntries(userId, productIds.toSet());
   }
 
   @override
@@ -213,6 +239,9 @@ class ProductRepository implements IProductRepository {
       final current = await _ownerCollectionRefs(product.userId);
       if (collections.every(current.contains)) rethrow;
       await _commitProductDelete(reference, current);
+    }
+    if (!product.isGlobal) {
+      await _deleteMatchingEntries(product.userId, {id});
     }
   }
 
@@ -315,11 +344,17 @@ class ProductRepository implements IProductRepository {
         : const <DocumentReference<Map<String, dynamic>>>[];
     await afterDiscovery?.call();
 
+    var deletedLegacyIds = const <String>[];
+    var sharedSiblingIds = const <String>{};
+
     // Return validation errors through the transaction so the Dart type and
     // message survive FlutterFire Web's JavaScript boundary.
     final error = await _firestore.runTransaction<StateError?>((
       transaction,
     ) async {
+      deletedLegacyIds = const <String>[];
+      sharedSiblingIds = const <String>{};
+
       final currentSource = await transaction.get(sourceRef);
       if (currentSource.data()?['userId'] != source.userId) {
         return StateError('The source collection is unavailable.');
@@ -377,6 +412,7 @@ class ProductRepository implements IProductRepository {
           );
         }
         final sharedIds = await _siblingProductIds(transaction, others);
+        sharedSiblingIds = sharedIds;
         final deletable = [
           for (final id in resolvedIds)
             if (!sharedIds.contains(id) &&
@@ -387,6 +423,7 @@ class ProductRepository implements IProductRepository {
                 ))
               id,
         ];
+        deletedLegacyIds = deletable;
         for (final id in deletable) {
           transaction.delete(ownedProducts[id]!);
         }
@@ -395,6 +432,37 @@ class ProductRepository implements IProductRepository {
       return null;
     });
     if (error != null) throw error;
+
+    final entries = _entries;
+    if (entries != null) {
+      final owner = OwnerId(source.userId);
+      final current = await entries.listEntries(owner);
+      if (destinationId != null) {
+        for (final entry in current) {
+          if (entry.locationId == source.id) {
+            await entries.moveEntry(owner, entry.id, locationId: destinationId);
+          }
+        }
+      } else {
+        final deleted = deletedLegacyIds.toSet();
+        for (final entry in current) {
+          if (entry.locationId == source.id) {
+            final isShared =
+                sharedSiblingIds.contains(entry.product.productId.value) ||
+                (entry.legacyProductId != null &&
+                    sharedSiblingIds.contains(entry.legacyProductId));
+            if (isShared) {
+              await entries.moveEntry(owner, entry.id, locationId: null);
+            } else {
+              await entries.deleteEntry(owner, entry.id);
+            }
+          } else if (entry.locationId == null &&
+              deleted.any((id) => _matchesProduct(entry, id))) {
+            await entries.deleteEntry(owner, entry.id);
+          }
+        }
+      }
+    }
   }
 
   @override

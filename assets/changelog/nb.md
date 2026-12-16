@@ -1,3 +1,8 @@
+## 2026-12-16
+
+- Når du markerer en vare som brukt eller kastet, tas det nå fra partiet som utløper først (og deretter udatert beholdning), og varer med null i beholdning forblir synlige som utsolgt etter oppdatering.
+- Å slette et produkt, slette et lager med varene i det, masseslette varer (med Angre) og angre en importert kvittering holder nå beholdningen oppdatert, så slettede varer ikke dukker opp igjen.
+
 ## 2026-12-12
 
 - Å opprette en konto fra en gjesteøkt fullfører nå registreringen, eller viser en feil du kan prøve på nytt, i stedet for å bli stående på registreringsskjermen.
