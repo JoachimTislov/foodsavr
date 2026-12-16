@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../contracts/ids.dart';
+import '../../contracts/stock_command.dart';
+import '../../contracts/stock_line.dart';
+import '../../domains/intake/api.dart';
+import '../../domains/inventory/api.dart';
 import '../../models/inventory_command.dart';
 import '../../models/product_model.dart';
 import '../../models/stocked_product.dart';
@@ -37,10 +43,59 @@ IconData _icon(InventoryCommandType type) =>
 
 /// Runs the used and thrown-away actions with their quantity picker and Undo.
 class StockActions {
-  final ProductService _service;
+  final ProductService? _service;
+  final InventoryApi? _inventory;
+  final InventoryEntryApi? _entries;
+  final IntakeReceiptLineTracker? _receiptLines;
   final UserErrors _errors;
 
-  const StockActions(this._service, this._errors);
+  const StockActions(
+    ProductService service,
+    this._errors, {
+    InventoryApi? inventory,
+    InventoryEntryApi? entries,
+    IntakeReceiptLineTracker? receiptLines,
+  }) : _service = service,
+       _inventory = inventory,
+       _entries = entries,
+       _receiptLines = receiptLines;
+
+  /// Runs stock actions directly against the inventory domain (#844) without
+  /// reading or mutating legacy `products` documents.
+  const StockActions.inventory(
+    InventoryApi inventory,
+    this._errors, {
+    InventoryEntryApi? entries,
+    IntakeReceiptLineTracker? receiptLines,
+  }) : _inventory = inventory,
+       _entries = entries,
+       _receiptLines = receiptLines,
+       _service = null;
+
+  static final _random = Random.secure();
+  static Future<void>? _queue;
+
+  static String _newOperationId() => List.generate(
+    16,
+    (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+
+  static Future<T> _serialized<T>(Future<T> Function() change) {
+    final pending = _queue;
+    final result = pending == null ? change() : pending.then((_) => change());
+    late final Future<void> settled;
+    settled = result.then<void>((_) {}, onError: (Object _) {}).whenComplete(
+      () {
+        if (identical(_queue, settled)) _queue = null;
+      },
+    );
+    _queue = settled;
+    return result;
+  }
+
+  static bool _owns(InventoryEntry entry, String productId) =>
+      entry.product.productId.value == productId ||
+      entry.legacyProductId == productId;
 
   /// Records a used or thrown-away action on [product], asking how many when it
   /// has more than one unit, and offers Undo. [onChanged] receives the product
@@ -73,16 +128,32 @@ class StockActions {
       );
     }
 
+    final inventory = _inventory;
+    if (inventory != null) {
+      await _performInventory(
+        inventory: inventory,
+        messenger: messenger,
+        product: product,
+        type: type,
+        quantity: quantity,
+        showError: showError,
+        onChanged: onChanged,
+      );
+      return;
+    }
+
+    final service = _service!;
+
     Future<void> undo(StockCommandResult result) async {
       try {
-        onChanged?.call(await _service.undoStockCommand(result));
+        onChanged?.call(await service.undoStockCommand(result));
       } catch (e, stack) {
         showError(e, stack);
       }
     }
 
     try {
-      final result = await _service.takeStock(
+      final result = await service.takeStock(
         product.id,
         type: type,
         quantity: quantity,
@@ -104,6 +175,100 @@ class StockActions {
           ),
         );
       onChanged?.call(result.product);
+    } catch (e, stack) {
+      showError(e, stack);
+    }
+  }
+
+  Future<void> _performInventory({
+    required InventoryApi inventory,
+    required ScaffoldMessengerState messenger,
+    required StockedProduct product,
+    required InventoryCommandType type,
+    required int quantity,
+    required void Function(Object error, StackTrace stack) showError,
+    void Function(Product product)? onChanged,
+  }) async {
+    try {
+      final owner = OwnerId(product.userId);
+      final (:operationId, :taken, :unmatchedUnits) = await _serialized(
+        () async {
+          final int available;
+          final entries = _entries;
+          if (entries != null) {
+            final mine = [
+              for (final entry in await entries.listEntries(owner))
+                if (_owns(entry, product.id)) entry,
+            ];
+            available = mine.fold<int>(0, (sum, entry) => sum + entry.quantity);
+          } else {
+            available = product.quantity;
+          }
+          if (quantity < 1 || available <= 0) {
+            throw StateError('Product is out of stock: ${product.id}');
+          }
+          final take = min(quantity, available);
+          final open = _receiptLines?.openUnitsFor(product.id) ?? 0;
+          final unmatched = min(take, open);
+          if (unmatched > 0) {
+            _receiptLines?.consume(product.id, unmatched);
+          }
+          final operationId = OperationId(_newOperationId());
+          final line = StockLine(
+            product: product.snapshot,
+            quantity: take.toDouble(),
+          );
+          final now = DateTime.now();
+          final command = type == InventoryCommandType.consumed
+              ? ConsumeStockCommand(
+                  operationId: operationId,
+                  ownerId: owner,
+                  lines: [line],
+                  occurredAt: now,
+                )
+              : DiscardStockCommand(
+                  operationId: operationId,
+                  ownerId: owner,
+                  lines: [line],
+                  occurredAt: now,
+                );
+          await inventory.applyStock(command);
+          return (
+            operationId: operationId,
+            taken: take,
+            unmatchedUnits: unmatched,
+          );
+        },
+      );
+
+      Future<void> undo() async {
+        try {
+          await _serialized(() async {
+            await inventory.revertEffect(owner, operationId);
+            if (unmatchedUnits > 0) {
+              _receiptLines?.restore(product.id, unmatchedUnits);
+            }
+          });
+          onChanged?.call(product.product);
+        } catch (e, stack) {
+          showError(e, stack);
+        }
+      }
+
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: _undoDuration,
+            persist: false,
+            content: Text(_message(type, product.name, taken)),
+            action: SnackBarAction(
+              label: 'consumption.undo'.tr(),
+              onPressed: () => unawaited(undo()),
+            ),
+          ),
+        );
+      onChanged?.call(product.product);
     } catch (e, stack) {
       showError(e, stack);
     }

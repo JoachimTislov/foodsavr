@@ -278,7 +278,7 @@ class _InventoryDetailViewState
                   },
                 ),
               ),
-            if (currentCollection.productIds.length <= 3 &&
+            if (items.length <= 3 &&
                 FeatureModuleScope.isEnabled(
                   context,
                   FeatureModuleIds.expiryTracking,

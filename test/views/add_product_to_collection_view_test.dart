@@ -1,20 +1,20 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
-import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
-import 'package:foodsavr/services/product_service.dart';
-import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/add_product_to_collection_view.dart';
 import 'package:foodsavr/widgets/product/product_icon.dart';
-import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_translation_loader.dart';
-import '../support/fake_product_repository.dart';
 
 class _MockAuthService extends Mock implements IAuthService {}
 
@@ -22,37 +22,34 @@ class _MockCollectionService extends Mock implements CollectionService {}
 
 void main() {
   late TestTranslationLoader translations;
-  late FakeProductRepository repository;
+  late FakeCatalogueApi catalogue;
+  late FakeInventoryApi inventory;
   late _MockCollectionService collectionService;
 
   const userId = 'user-1';
-  const personalItem = Product(
+  const owner = OwnerId(userId);
+  const personalItem = CatalogueEntry(
     id: 'personal-oat',
+    ownerId: owner,
     name: 'Oat Barista',
-    description: 'Favorite oat milk',
-    userId: userId,
+    notes: 'Favorite oat milk',
     category: 'dairy',
-    registryType: 'personal',
   );
-  const essentialMilk = Product(
+  const essentialMilk = CatalogueEntry(
     id: 'global-milk',
+    ownerId: OwnerId('global'),
     name: 'Whole Milk',
-    description: 'Fresh whole milk, 1 l',
-    userId: 'system',
+    notes: 'Fresh whole milk, 1 l',
     category: 'dairy',
     barcode: '7090000000011',
-    isGlobal: true,
-    registryType: 'global',
   );
-  const essentialApples = Product(
+  const essentialApples = CatalogueEntry(
     id: 'global-apples',
+    ownerId: OwnerId('global'),
     name: 'Apples',
-    description: 'Fresh apples, 1 kg',
-    userId: 'system',
+    notes: 'Fresh apples, 1 kg',
     category: 'fruits',
     barcode: '7090000000103',
-    isGlobal: true,
-    registryType: 'global',
   );
 
   setUpAll(() async {
@@ -62,23 +59,15 @@ void main() {
     EasyLocalization.logger.enableLevels = [];
     EasyLocalization.logger.enableBuildModes = [];
     await EasyLocalization.ensureInitialized();
-    registerFallbackValue(
-      const Product(id: 'x', name: 'x', description: '', userId: 'u'),
-    );
   });
 
   setUp(() async {
     await getIt.reset();
-    repository = FakeProductRepository([
-      personalItem,
-      essentialMilk,
-      essentialApples,
-    ]);
-    final productService = ProductService(
-      repository,
-      ProductModelValidator(),
-      Logger(level: Level.off),
+    catalogue = FakeCatalogueApi(
+      globalEntries: [essentialMilk, essentialApples],
     );
+    await catalogue.savePersonal(personalItem);
+    inventory = FakeInventoryApi();
     final auth = _MockAuthService();
     when(auth.getUserId).thenReturn(userId);
     collectionService = _MockCollectionService();
@@ -87,7 +76,8 @@ void main() {
     ).thenAnswer((_) async {});
 
     getIt
-      ..registerSingleton<ProductService>(productService)
+      ..registerSingleton<CatalogueApi>(catalogue)
+      ..registerSingleton<InventoryEntryApi>(inventory)
       ..registerSingleton<CollectionService>(collectionService)
       ..registerSingleton<IAuthService>(auth);
   });
@@ -147,17 +137,19 @@ void main() {
     await tester.tap(find.text('Add 1 item'));
     await tester.pumpAndSettle();
 
-    expect(repository.added, hasLength(1));
-    expect(repository.added.single.name, 'Apples');
-    expect(
-      repository.added.single.toJson().containsKey('nonExpiringQuantity'),
-      isFalse,
-    );
-    expect(repository.added.single.barcode, '7090000000103');
+    final personal = await catalogue.listPersonal(owner);
+    final added = personal.singleWhere((e) => e.name == 'Apples');
+    expect(added.barcode, '7090000000103');
+    expect(added.globalProductId, 'global-apples');
+
+    final entries = await inventory.listEntries(owner);
+    expect(entries, hasLength(1));
+    expect(entries.single.product.productId.value, added.id);
+    expect(entries.single.locationId, 'shop-1');
+    expect(entries.single.quantity, 1);
+
     verify(
-      () => collectionService.addProductsToCollection('shop-1', [
-        repository.added.single.id,
-      ]),
+      () => collectionService.addProductsToCollection('shop-1', [added.id]),
     ).called(1);
   });
 }

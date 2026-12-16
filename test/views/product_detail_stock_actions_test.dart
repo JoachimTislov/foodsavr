@@ -218,4 +218,64 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'inventory-only product runs Used, Undo, and Add expiry without legacy products doc (#844)',
+    (tester) async {
+      harness.useTallWindow(tester);
+      const catalogue = Product(
+        id: 'inv-only-oats',
+        name: 'Oat Drink',
+        description: '',
+        userId: 'user',
+      );
+      // Intentionally do NOT insert into harness.repository.products.
+      await harness.inventory.addEntry(
+        const OwnerId('user'),
+        product: catalogue.snapshot,
+        quantity: 2,
+        operationId: const OperationId('seed-inv-only'),
+        expiryDate: soon,
+      );
+      final shown = await getIt<OwnedStock>().list('user', forceRefresh: true);
+      final product = shown.single;
+      var changedCalls = 0;
+
+      await pumpLocalized(
+        tester,
+        ProductDetailView(product: product, onChanged: () => changedCalls++),
+      );
+
+      // Consume 1 unit directly via InventoryApi and verify UI + Undo.
+      await tester.tap(find.text('Used'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Used').last);
+      await tester.pumpAndSettle();
+
+      expect(await units(), 1);
+      expect(harness.repository.products, isEmpty);
+      expect(changedCalls, 1);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(await units(), 2);
+      expect(harness.repository.products, isEmpty);
+      expect(changedCalls, 2);
+
+      // Add a new expiry entry via InventoryEntryApi without touching legacy products.
+      await tester.tap(find.text('Add a stock date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.event));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pumpAndSettle();
+
+      expect(await units(), 3);
+      expect(harness.repository.products, isEmpty);
+      expect(changedCalls, 3);
+    },
+  );
 }

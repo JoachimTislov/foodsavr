@@ -1,7 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../contracts/ids.dart';
 import '../controllers/expiry_review_queue.dart';
+import '../domains/inventory/api.dart';
 import '../models/stocked_product.dart';
 import '../service_locator.dart';
 import '../services/owned_stock.dart';
@@ -32,7 +34,18 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await widget.service.confirmExpiry(batch.product.id, batch.entry, date);
+      final entryId = batch.entry.inventoryEntryId;
+      if (getIt.isRegistered<InventoryEntryApi>() && entryId != null) {
+        await getIt<InventoryEntryApi>().setEntryExpiry(
+          OwnerId(batch.product.userId),
+          InventoryEntryId(entryId),
+          expiryDate: date,
+          estimated: false,
+          registeredAt: batch.entry.registeredAt,
+        );
+      } else {
+        await widget.service.confirmExpiry(batch.product.id, batch.entry, date);
+      }
       await _refresh(batch.product);
     } catch (_) {
       await _refresh(batch.product);
@@ -49,15 +62,10 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
   /// Drops or updates a product that changed elsewhere, so the queue moves on.
   Future<void> _refresh(StockedProduct stale) async {
     try {
-      final current = getIt.isRegistered<OwnedStock>()
-          ? await getIt<OwnedStock>().list(stale.userId, forceRefresh: true)
-          : [
-              for (final product in await widget.service.getProducts(
-                stale.userId,
-                forceRefresh: true,
-              ))
-                StockedProduct(product: product),
-            ];
+      final current = await getIt<OwnedStock>().list(
+        stale.userId,
+        forceRefresh: true,
+      );
       final fresh = current.where((p) => p.id == stale.id).firstOrNull;
       if (fresh == null) {
         _products.remove(stale.id);

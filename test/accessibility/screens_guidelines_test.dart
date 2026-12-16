@@ -160,13 +160,12 @@ void main() {
       ..registerSingleton<DashboardController>(
         DashboardController(
           auth,
-          products,
           collections,
           domainPreferences,
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           logger,
-          stock: OwnedStock(inventory),
+          OwnedStock(inventory),
         ),
       );
     registerAppFlows();

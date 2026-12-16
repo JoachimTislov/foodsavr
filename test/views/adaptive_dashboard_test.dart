@@ -114,12 +114,22 @@ void main() {
       ..registerSingleton<DashboardController>(
         DashboardController(
           auth,
-          products,
           collections,
           domainPreferences,
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),
+          _Rows(const [
+            StockedProduct(
+              product: Product(
+                id: 'p',
+                name: 'Rice',
+                description: '',
+                userId: 'user',
+              ),
+              nonExpiringQuantity: 1,
+            ),
+          ]),
         ),
       );
     registerAppFlows();
@@ -134,13 +144,12 @@ void main() {
     getIt.registerSingleton<DashboardController>(
       DashboardController(
         getIt<IAuthService>(),
-        getIt<ProductService>(),
         getIt<CollectionService>(),
         getIt<CollectionPreferencesController>(),
         FakeReceiptRepository(),
         FakeWasteInsightGenerator(),
         Logger(level: Level.off),
-        stock: _Rows(rows),
+        _Rows(rows),
       ),
     );
   }

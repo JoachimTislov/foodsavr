@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
@@ -69,12 +71,12 @@ void main() {
     getIt.registerSingleton<DashboardController>(
       DashboardController(
         getIt<IAuthService>(),
-        getIt<ProductService>(),
         getIt<CollectionService>(),
         getIt<CollectionPreferencesController>(),
         FakeReceiptRepository(),
         FakeWasteInsightGenerator(),
         Logger(level: Level.off),
+        OwnedStock(FakeInventoryApi()),
       ),
     );
     registerAppFlows();

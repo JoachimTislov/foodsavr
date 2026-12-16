@@ -17,6 +17,7 @@ import '../constants/product_categories.dart';
 import '../app/route_intents.dart';
 import '../contracts/contracts.dart';
 import '../domains/catalogue/api.dart';
+import '../domains/intake/api.dart';
 import '../domains/inventory/api.dart';
 import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
@@ -418,6 +419,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
         await createInCollection(
           product.product.copyWith(id: ''),
           destination.id,
+          isInventory: true,
         );
       } catch (_) {
         showMessage('collection.duplicateError'.tr());
@@ -427,9 +429,54 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     });
   }
 
-  /// Saves [draft] as a new product in [collectionId]. It is deleted again if
-  /// it cannot be added, so a retry leaves no stray copy.
-  Future<Product> createInCollection(Product draft, String collectionId) async {
+  /// Saves [draft] as a personal catalogue entry in [collectionId]. It is
+  /// deleted again if it cannot be added, so a retry leaves no stray copy.
+  Future<Product> createInCollection(
+    Product draft,
+    String collectionId, {
+    bool? isInventory,
+  }) async {
+    if (getIt.isRegistered<CatalogueApi>()) {
+      final catalogue = getIt<CatalogueApi>();
+      final owner = OwnerId(draft.userId);
+      final saved = await catalogue.savePersonal(
+        CatalogueEntry(
+          id: '',
+          ownerId: owner,
+          name: draft.name,
+          barcode: draft.barcode,
+          category: draft.category,
+          imageUrl: draft.imageUrl,
+          notes: draft.description.isEmpty ? null : draft.description,
+          tags: draft.tags,
+        ),
+      );
+      final product = draft.copyWith(id: saved.id);
+      final targetIsInventory =
+          isInventory ?? (currentCollection.type == CollectionType.inventory);
+      InventoryEntry? placed;
+      try {
+        if (targetIsInventory && inventoryEntries != null) {
+          placed = await inventoryEntries!.addEntry(
+            owner,
+            product: saved.toSnapshot(),
+            quantity: 1,
+            operationId: OperationId(
+              'dup-$collectionId-${saved.id}-${DateTime.now().microsecondsSinceEpoch}',
+            ),
+            locationId: collectionId,
+          );
+        }
+        await collectionService.addProductToCollection(collectionId, saved.id);
+      } catch (_) {
+        if (placed != null) {
+          await inventoryEntries!.deleteEntry(owner, placed.id);
+        }
+        await catalogue.deletePersonal(owner, saved.id);
+        rethrow;
+      }
+      return product;
+    }
     final saved = await productService.createProduct(draft);
     try {
       await collectionService.addProductToCollection(collectionId, saved.id);
@@ -620,9 +667,19 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     Widget card,
   ) {
     void select() => selection.select([product.id]);
+    final stockActions = getIt.isRegistered<InventoryApi>()
+        ? StockActions.inventory(
+            getIt<InventoryApi>(),
+            getIt<UserErrors>(),
+            entries: inventoryEntries,
+            receiptLines: getIt.isRegistered<IntakeReceiptLineTracker>()
+                ? getIt<IntakeReceiptLineTracker>()
+                : null,
+          )
+        : StockActions(getIt<ProductService>(), getIt<UserErrors>());
     return StockActionGestures(
       onSelect: select,
-      actions: StockActions(getIt<ProductService>(), getIt<UserErrors>()),
+      actions: stockActions,
       product: product,
       onChanged: () {
         if (mounted) unawaited(reloadAndNotify());

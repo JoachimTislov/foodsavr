@@ -8,6 +8,8 @@ import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 import '../controllers/dashboard_controller.dart';
 import '../app/route_intents.dart';
+import '../domains/intake/api.dart';
+import '../domains/inventory/api.dart';
 import '../domains/suggestions/api.dart';
 import '../service_locator.dart';
 import '../features/third_party_integration/oauth_controller.dart';
@@ -136,13 +138,22 @@ class DashboardView extends WatchingWidget {
             ),
           )
         : null;
+    final stockActions = getIt.isRegistered<InventoryApi>()
+        ? StockActions.inventory(
+            getIt<InventoryApi>(),
+            getIt<UserErrors>(),
+            entries: getIt.isRegistered<InventoryEntryApi>()
+                ? getIt<InventoryEntryApi>()
+                : null,
+            receiptLines: getIt.isRegistered<IntakeReceiptLineTracker>()
+                ? getIt<IntakeReceiptLineTracker>()
+                : null,
+          )
+        : StockActions(getIt<ProductService>(), getIt<UserErrors>());
     final expiredSection = controller.expired.isEmpty
         ? null
         : ExpiredItemsSection(
-            stockActions: StockActions(
-              getIt<ProductService>(),
-              getIt<UserErrors>(),
-            ),
+            stockActions: stockActions,
             products: controller.expired,
             onChanged: reload,
             routes: getIt<IntentRoutes>(),
@@ -150,10 +161,7 @@ class DashboardView extends WatchingWidget {
     final expiringSection = controller.expiringSoon.isEmpty
         ? null
         : ExpiringSoonSection(
-            stockActions: StockActions(
-              getIt<ProductService>(),
-              getIt<UserErrors>(),
-            ),
+            stockActions: stockActions,
             products: controller.expiringSoon,
             onChanged: reload,
             routes: getIt<IntentRoutes>(),

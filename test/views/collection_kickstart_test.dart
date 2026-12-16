@@ -24,6 +24,8 @@ import 'package:foodsavr/widgets/collection/collection_header.dart';
 import 'package:foodsavr/widgets/collection/collection_kickstart_card.dart';
 import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logger/logger.dart';
@@ -148,12 +150,12 @@ void main() {
       ..registerSingleton<DashboardController>(
         DashboardController(
           auth,
-          products,
           collections,
           domainPreferences,
           _Receipts(),
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),
+          OwnedStock(FakeInventoryApi()),
         ),
       )
       ..registerSingleton<IntakeReceiptLineTracker>(

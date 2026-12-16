@@ -10,6 +10,8 @@ import '../controllers/collection_preferences_controller.dart';
 import '../controllers/preferences_controller.dart';
 import '../models/action_edge.dart';
 import '../controllers/product_list_controller.dart';
+import '../domains/intake/api.dart';
+import '../domains/inventory/api.dart';
 import '../widgets/inventory/bulk_actions.dart';
 import '../widgets/inventory/list_query_controls.dart';
 import '../widgets/inventory/list_sort_menu.dart';
@@ -370,12 +372,25 @@ class _ProductListViewState extends State<ProductListView> {
                     child: card,
                   );
                 }
+                final stockActions = getIt.isRegistered<InventoryApi>()
+                    ? StockActions.inventory(
+                        getIt<InventoryApi>(),
+                        getIt<UserErrors>(),
+                        entries: getIt.isRegistered<InventoryEntryApi>()
+                            ? getIt<InventoryEntryApi>()
+                            : null,
+                        receiptLines:
+                            getIt.isRegistered<IntakeReceiptLineTracker>()
+                            ? getIt<IntakeReceiptLineTracker>()
+                            : null,
+                      )
+                    : StockActions(
+                        getIt<ProductService>(),
+                        getIt<UserErrors>(),
+                      );
                 return StockActionGestures(
                   onSelect: () => _selection.select([product.id]),
-                  actions: StockActions(
-                    getIt<ProductService>(),
-                    getIt<UserErrors>(),
-                  ),
+                  actions: stockActions,
                   product: product,
                   onChanged: () {
                     if (mounted) _reloadProductsAfterMutation();
