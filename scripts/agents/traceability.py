@@ -58,7 +58,11 @@ MODEL_USED_RE = re.compile(
     rf"^[ \t]*(?:[-*][ \t]+|>[ \t]*)?\**{MODEL_USED}\**[ \t]*:[ \t]*(.*?)\s*$",
     re.I | re.M,
 )
-MODEL_PLACEHOLDER_RE = re.compile(r"^(?:<!--.*|<\.\.\.>|\(e\.g\.?.*|e\.g\.,?\s.*|your model.?)$", re.I)
+MODEL_PLACEHOLDER_RE = re.compile(
+    r"^(?:<!--.*|<\.\.\.>|\(e\.g\.?.*|e\.g\.,?\s.*|your model.?|"
+    r"provider\s+session\b.*|unknown|n/?a|none|tbd|todo|unset|default|auto)$",
+    re.I,
+)
 BLOCK_ITEM_RE = re.compile(r"^[ \t]+-[ \t]+([a-z][a-z0-9-]*):[ \t]*(.*?)[ \t]*$")
 PR_URL_RE = re.compile(r"^https?://github\.com/([^/]+/[^/]+)/pull/(\d+)/?$")
 ISSUE_URL_RE = re.compile(r"^https?://github\.com/([^/]+/[^/]+)/issues/(\d+)/?$")
@@ -184,7 +188,12 @@ def declared_model(body: str) -> str | None:
     if not matches:
         return None
     value = matches[-1].strip().strip("*").strip("`").strip()
-    if not value or value.startswith("<!--") or MODEL_PLACEHOLDER_RE.match(value):
+    if (
+        not value
+        or value.startswith("<!--")
+        or MODEL_PLACEHOLDER_RE.match(value)
+        or re.match(r"^(?:claude-code|codex|t3-code|antigravity|github-actions|agent):", value, re.I)
+    ):
         return ""
     return value
 

@@ -628,6 +628,8 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: read
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -644,4 +646,5 @@ jobs:
           BRANCH_NAME: ${{ github.ref_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           NEEDS_JSON: ${{ toJSON(needs) }}
+          AUTO_HEAL_ENABLED: ${{ vars.AUTO_HEAL_ENABLED }}
         run: python3 scripts/github/daily_ci_alert.py --soft-fail
