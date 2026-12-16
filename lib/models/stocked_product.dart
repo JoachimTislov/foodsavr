@@ -46,6 +46,19 @@ class StockedProduct {
         .reduce((a, b) => a.isBefore(b) ? a : b);
   }
 
+  /// Whether the soonest expiration date comes solely from estimated batches.
+  ///
+  /// When a confirmed batch shares the soonest expiration date, returns false.
+  bool get soonestExpirationIsEstimated {
+    final soonest = soonestExpirationDate;
+    if (soonest == null) return false;
+    final soonestEntries = expiries.where(
+      (e) => e.expirationDate.isAtSameMomentAs(soonest),
+    );
+    return soonestEntries.isNotEmpty &&
+        soonestEntries.every((e) => e.estimated);
+  }
+
   /// Whether any quantity expired before the calendar day of [now], which
   /// defaults to the current [clock] time.
   bool isExpiredAt([DateTime? now]) => expiries.any((e) => e.isExpiredAt(now));

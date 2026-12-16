@@ -11,7 +11,7 @@ app:
       anchor: lib/services/barcode_scanner_service.dart
       domain: ingestion-pipeline
       status: built
-      description: ML Kit barcode scanning; evaluateBarcode/ingestBarcode route scans through IngestionPipeline (#192), used by the multi-scan rows of the barcode scan route
+      description: Camera capability detection and ML Kit barcode frame decoding (#192)
     - id: expiry_scanner_service
       anchor: lib/services/expiry_scanner_service.dart
       domain: ingestion-pipeline

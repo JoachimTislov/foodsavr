@@ -118,6 +118,7 @@
     "estimate": "Ingen dato? Estimer den",
     "estimatedFromHistory": "Estimert fra denne husholdningens historikk",
     "estimatedFromTypical": "Estimert fra vanlig holdbarhet",
+    "estimatedTooltip": "Anslått dato — bekreft når du har sjekket",
     "quantity": "Antall",
     "increase": "Øk antall",
     "decrease": "Reduser antall",

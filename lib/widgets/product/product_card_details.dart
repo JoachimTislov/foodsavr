@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../controllers/collection_preferences_controller.dart';
 import '../../models/stocked_product.dart';
+import 'estimated_expiry_indicator.dart';
 import 'product_icon.dart';
 import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
@@ -233,14 +234,24 @@ class ProductCardDetails extends WatchingWidget {
                       '${entry.quantity} ${'product.units'.tr()}',
                       style: theme.textTheme.bodyMedium,
                     ),
-                    Text(
-                      expiryText,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: textColor,
-                        fontWeight: days <= expiringSoonDays || isEntryExpired
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (entry.estimated) ...[
+                          EstimatedExpiryIndicator(color: textColor),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          expiryText,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: textColor,
+                            fontWeight:
+                                days <= expiringSoonDays || isEntryExpired
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

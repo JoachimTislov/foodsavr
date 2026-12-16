@@ -11,7 +11,6 @@ import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
-import 'package:foodsavr/services/ingestion_pipeline.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
@@ -81,24 +80,9 @@ class _Camera extends CameraPlatform {
   Future<void> dispose(int cameraId) async {}
 }
 
-/// Records every input the shared pipeline evaluates.
-class _SpyPipeline extends IngestionPipeline {
-  final inputs = <IngestedItem>[];
-
-  @override
-  IngestedItem ingest(
-    IngestionInput input, {
-    Iterable<CatalogProduct> catalog = const [],
-  }) {
-    final evaluated = super.ingest(input, catalog: catalog);
-    inputs.add(evaluated);
-    return evaluated;
-  }
-}
-
 /// The real scanner service over a scripted decoder.
 class _Decoder extends BarcodeScannerService {
-  _Decoder(IngestionPipeline pipeline) : super(pipeline: pipeline);
+  _Decoder();
 
   List<String> codes = [];
 
@@ -129,7 +113,6 @@ void main() {
   late AddProductHarness harness;
   late _Camera camera;
   late _Decoder decoder;
-  late _SpyPipeline pipeline;
   bool? result;
 
   setUp(() async {
@@ -175,8 +158,7 @@ void main() {
       await camera.frames.close();
       await getIt.reset();
     });
-    pipeline = _SpyPipeline();
-    decoder = _Decoder(pipeline);
+    decoder = _Decoder();
     getIt.registerSingleton<BarcodeScannerService>(decoder);
   });
 

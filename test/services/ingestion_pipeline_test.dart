@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:foodsavr/models/product_model.dart';
-import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
@@ -566,7 +565,7 @@ void main() {
     });
   });
 
-  group('cross-source equivalence (receipt, Rema import, barcode)', () {
+  group('cross-source equivalence (receipt, Rema import)', () {
     late IngestionPipeline pipeline;
     late _MockProductService productService;
     late _MockCollectionService collectionService;
@@ -574,7 +573,6 @@ void main() {
     late _InMemoryReceipts receipts;
     late SessionReceiptLineTracker receiptLines;
     late ReceiptIngestionService receiptService;
-    late BarcodeScannerService barcodeService;
 
     setUp(() {
       SharedPreferencesAsyncPlatform.instance =
@@ -626,7 +624,6 @@ void main() {
         pipeline: pipeline,
         receiptLines: receiptLines,
       );
-      barcodeService = BarcodeScannerService(pipeline: pipeline);
     });
 
     Future<ImportService> createImportService(List<RawTransaction> txs) async {
@@ -666,8 +663,8 @@ void main() {
         expectedMatchId: null,
       ),
     ]) {
-      test('produces equivalent matching and confidence across all three '
-          'sources for ${testCase.label}', () async {
+      test('produces equivalent matching and confidence across receipt and '
+          'loyalty sources for ${testCase.label}', () async {
         // 1. Receipt entry point
         final receiptResult = await receiptService.ingestReceiptDetailed(
           RecognizedReceipt(
@@ -699,28 +696,16 @@ void main() {
         );
         final fromRema = importResult.evaluations.single;
 
-        // 3. Barcode entry point (unmatched barcode falls through to name matching)
-        final barcodeResult = await barcodeService.ingestBarcode(
-          '9999999999999',
-          userId: 'u1',
-          catalog: catalog,
-          fallbackName: testCase.rawName,
-        );
-        final fromBarcode = barcodeResult.evaluated;
-
-        for (final eval in [fromReceipt, fromRema, fromBarcode]) {
+        for (final eval in [fromReceipt, fromRema]) {
           expect(eval.outcome, testCase.expectedOutcome);
           expect(eval.decision, testCase.expectedDecision);
           expect(eval.item?.matchedProductId, testCase.expectedMatchId);
         }
 
-        // Exact numerical parity across all three sources.
+        // Exact numerical parity across both sources.
         expect(fromReceipt.item?.normalizedName, fromRema.item?.normalizedName);
-        expect(fromRema.item?.normalizedName, fromBarcode.item?.normalizedName);
         expect(fromReceipt.match.confidence, fromRema.match.confidence);
-        expect(fromRema.match.confidence, fromBarcode.match.confidence);
         expect(fromReceipt.shelfLifeDays, fromRema.shelfLifeDays);
-        expect(fromRema.shelfLifeDays, fromBarcode.shelfLifeDays);
       });
     }
 
