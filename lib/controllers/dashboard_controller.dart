@@ -14,7 +14,6 @@ import '../models/waste_insight.dart';
 import '../services/collection_service.dart';
 import '../services/insights/insight_generator.dart';
 import '../services/owned_stock.dart';
-import '../services/product_service.dart';
 import '../utils/collection_types.dart';
 import 'collection_preferences_controller.dart';
 
@@ -24,26 +23,24 @@ import 'collection_preferences_controller.dart';
 @lazySingleton
 class DashboardController extends ChangeNotifier {
   final IAuthService _authService;
-  final ProductService _productService;
   final CollectionService _collectionService;
   final CollectionPreferencesController _preferences;
   final IReceiptRepository _receipts;
   final InsightGenerator<WasteInsight> _wasteGenerator;
   final Logger _logger;
-  final OwnedStock? _stock;
+  final OwnedStock _stock;
 
   DashboardController(
     this._authService,
-    this._productService,
     this._collectionService,
     this._preferences,
     this._receipts,
     this._wasteGenerator,
-    this._logger, {
-    OwnedStock? stock,
-  }) : _stock = stock {
+    this._logger,
+    this._stock,
+  ) {
     _preferences.addListener(_onPreferencesChanged);
-    _stock?.addListener(_onStockChanged);
+    _stock.addListener(_onStockChanged);
   }
 
   List<StockedProduct> estimatedProducts = const [];
@@ -82,7 +79,7 @@ class DashboardController extends ChangeNotifier {
   /// Completes normally when there is no signed-in user (state is cleared).
   /// Stale loads are discarded: if the signed-in user changes (or signs out)
   /// while a load is pending, the older results are never published.
-  Future<void> load() async {
+  Future<void> load({bool forceRefresh = false}) async {
     final generation = ++_loadGeneration;
     final expiringSoonDays = _preferences.expiringSoonDays;
     _loadedExpiringSoonDays = expiringSoonDays;
@@ -101,29 +98,13 @@ class DashboardController extends ChangeNotifier {
       return;
     }
 
-    final stock = _stock;
-    final List<StockedProduct> expired;
-    final List<StockedProduct> expiringSoon;
-    final List<Collection> collections;
-    final List<StockedProduct> products;
-    if (stock != null) {
-      products = await stock.list(userId);
-      expired = OwnedStock.expiredOf(products);
-      expiringSoon = OwnedStock.soonOf(
-        products,
-        expiringSoonDays: expiringSoonDays,
-      );
-      collections = await _collectionService.getCollectionsForUser(userId);
-    } else {
-      collections = await _collectionService.getCollectionsForUser(userId);
-      // Without inventory there is no quantity to classify.
-      products = [
-        for (final product in await _productService.getProducts(userId))
-          StockedProduct(product: product),
-      ];
-      expired = const [];
-      expiringSoon = const [];
-    }
+    final products = await _stock.list(userId, forceRefresh: forceRefresh);
+    final expired = OwnedStock.expiredOf(products);
+    final expiringSoon = OwnedStock.soonOf(
+      products,
+      expiringSoonDays: expiringSoonDays,
+    );
+    final collections = await _collectionService.getCollectionsForUser(userId);
 
     if (generation != _loadGeneration) return;
     final productCounts = await _resolveCounts(userId, collections);
@@ -215,7 +196,7 @@ class DashboardController extends ChangeNotifier {
   /// another device applies on pull-to-refresh.
   Future<void> refresh() async {
     await _preferences.load();
-    await load();
+    await load(forceRefresh: true);
   }
 
   /// Reloads when a synced or edited preference changes the expiring-soon
@@ -236,9 +217,8 @@ class DashboardController extends ChangeNotifier {
   /// waiting for another fetch.
   void _onStockChanged() {
     final userId = _authService.getUserId();
-    final stock = _stock;
-    if (userId == null || stock == null) return;
-    final products = stock.peek(userId);
+    if (userId == null) return;
+    final products = _stock.peek(userId);
     if (products == null) return;
     estimatedProducts = products
         .where((p) => p.expiries.any((entry) => entry.estimated))
@@ -257,7 +237,7 @@ class DashboardController extends ChangeNotifier {
   @override
   void dispose() {
     _preferences.removeListener(_onPreferencesChanged);
-    _stock?.removeListener(_onStockChanged);
+    _stock.removeListener(_onStockChanged);
     super.dispose();
   }
 }

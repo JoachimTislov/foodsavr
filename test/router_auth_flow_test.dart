@@ -307,12 +307,12 @@ void main() {
       getIt.registerLazySingleton<DashboardController>(
         () => DashboardController(
           authService,
-          getIt<ProductService>(),
           getIt<CollectionService>(),
           getIt<CollectionPreferencesController>(),
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),
+          getIt<OwnedStock>(),
         ),
       );
       registerAppFlows();

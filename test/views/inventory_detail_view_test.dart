@@ -254,4 +254,55 @@ void main() {
     // The consumed batch lost its only unit; the other batch kept both.
     expect(quantities, [0, 2]);
   });
+
+  testWidgets(
+    'hides register-owned button once inventory holds more than 3 items even when productIds is empty (#683)',
+    (tester) async {
+      const emptyIdsInventory = Collection(
+        id: 'inv-empty-ids',
+        name: 'Pantry',
+        productIds: [],
+        userId: userId,
+      );
+      final fourProducts = [
+        for (var i = 1; i <= 4; i++)
+          Product(
+            id: 'item-$i',
+            name: 'Item $i',
+            description: '',
+            userId: userId,
+          ),
+      ];
+      when(
+        () => collections.getCollection('inv-empty-ids'),
+      ).thenAnswer((_) async => emptyIdsInventory);
+      when(
+        () => collections.loadContents(emptyIdsInventory),
+      ).thenAnswer((_) async => (emptyIdsInventory, fourProducts));
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: translations,
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: const CollectionDetailView(collection: emptyIdsInventory),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Register what you already have'), findsNothing);
+    },
+  );
 }

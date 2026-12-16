@@ -2,11 +2,12 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/product_categories.dart';
+import '../contracts/ids.dart';
+import '../domains/catalogue/api.dart';
+import '../domains/inventory/api.dart';
 import '../interfaces/i_auth_service.dart';
-import '../models/product_model.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
-import '../services/product_service.dart';
 import '../widgets/common/adaptive_sheet.dart';
 import '../widgets/product/product_icon.dart';
 
@@ -39,12 +40,12 @@ class AddProductToCollectionView extends StatelessWidget {
 }
 
 class _LoadedRegistry {
-  final List<Product> personal;
-  final List<Product> essentials;
+  final List<CatalogueEntry> personal;
+  final List<CatalogueEntry> essentials;
 
   const _LoadedRegistry({required this.personal, required this.essentials});
 
-  List<Product> get all => [...personal, ...essentials];
+  List<CatalogueEntry> get all => [...personal, ...essentials];
 }
 
 class _AddProductSheet extends StatefulWidget {
@@ -57,7 +58,8 @@ class _AddProductSheet extends StatefulWidget {
 }
 
 class _AddProductSheetState extends State<_AddProductSheet> {
-  late final ProductService _productService;
+  late final CatalogueApi _catalogue;
+  late final InventoryEntryApi? _entries;
   late final CollectionService _collectionService;
   late final IAuthService _authService;
   late Future<_LoadedRegistry> _registryFuture;
@@ -72,7 +74,10 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   @override
   void initState() {
     super.initState();
-    _productService = getIt<ProductService>();
+    _catalogue = getIt<CatalogueApi>();
+    _entries = getIt.isRegistered<InventoryEntryApi>()
+        ? getIt<InventoryEntryApi>()
+        : null;
     _collectionService = getIt<CollectionService>();
     _authService = getIt<IAuthService>();
     _registryFuture = _loadProducts();
@@ -87,32 +92,36 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   Future<_LoadedRegistry> _loadProducts() async {
     final userId = _authService.getUserId();
     final results = await Future.wait([
-      _productService.getPersonalProducts(userId),
-      _productService.getAllProducts(),
+      if (userId != null)
+        _catalogue.listPersonal(OwnerId(userId))
+      else
+        Future.value(const <CatalogueEntry>[]),
+      _catalogue.listGlobal(),
     ]);
     return _LoadedRegistry(personal: results[0], essentials: results[1]);
   }
 
-  List<Product> _filterProducts(List<Product> products) {
+  List<CatalogueEntry> _filterProducts(List<CatalogueEntry> entries) {
     final query = _searchQuery.trim().toLowerCase();
     return [
-      for (final product in products)
-        if (_matchesCategory(product) && _matchesQuery(product, query)) product,
+      for (final entry in entries)
+        if (_matchesCategory(entry) && _matchesQuery(entry, query)) entry,
     ];
   }
 
-  bool _matchesCategory(Product product) {
+  bool _matchesCategory(CatalogueEntry entry) {
     if (_selectedCategory == null) return true;
-    return ProductCategory.normalize(product.category) == _selectedCategory;
+    return ProductCategory.normalize(entry.category) == _selectedCategory;
   }
 
-  bool _matchesQuery(Product product, String query) {
+  bool _matchesQuery(CatalogueEntry entry, String query) {
     if (query.isEmpty) return true;
-    if (product.name.toLowerCase().contains(query)) return true;
-    if (product.description.toLowerCase().contains(query)) return true;
-    final barcode = product.barcode;
+    if (entry.name.toLowerCase().contains(query)) return true;
+    final notes = entry.notes;
+    if (notes != null && notes.toLowerCase().contains(query)) return true;
+    final barcode = entry.barcode;
     if (barcode != null && barcode.toLowerCase().contains(query)) return true;
-    final category = product.category;
+    final category = entry.category;
     if (category != null &&
         ProductCategory.label(category).toLowerCase().contains(query)) {
       return true;
@@ -136,30 +145,54 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     if (userId == null) return;
     setState(() => _isSaving = true);
     try {
+      final owner = OwnerId(userId);
       final registry = await _registryFuture;
-      final selectedProducts = registry.all
-          .where((product) => _selectedIds.contains(product.id))
+      final selectedEntries = registry.all
+          .where((entry) => _selectedIds.contains(entry.id))
           .toList();
-      final createdProductIds = <String>[];
-      for (final sourceProduct in selectedProducts) {
-        final currentProduct = Product(
-          id: '',
-          name: sourceProduct.name,
-          description: sourceProduct.description,
-          userId: userId,
-          category: sourceProduct.category,
-          barcode: sourceProduct.barcode,
-          imageUrl: sourceProduct.imageUrl,
-          tags: sourceProduct.tags,
-          registryType: 'current',
-          mappedFromProductId: sourceProduct.id,
-        );
-        final savedProduct = await _productService.addProduct(currentProduct);
-        createdProductIds.add(savedProduct.id);
+      final addedProductIds = <String>[];
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      for (var i = 0; i < selectedEntries.length; i++) {
+        final source = selectedEntries[i];
+        final CatalogueEntry registration;
+        if (source.ownerId == owner) {
+          registration = source;
+        } else {
+          registration = await _catalogue.savePersonal(
+            CatalogueEntry(
+              id: '',
+              ownerId: owner,
+              name: source.name,
+              barcode: source.barcode,
+              brand: source.brand,
+              category: source.category,
+              defaultShelfLifeDays: source.defaultShelfLifeDays,
+              unit: source.unit,
+              imageUrl: source.imageUrl,
+              source: source.source,
+              notes: source.notes,
+              tags: source.tags,
+              globalProductId: source.id,
+            ),
+          );
+        }
+        final entries = _entries;
+        if (entries != null) {
+          await entries.addEntry(
+            owner,
+            product: registration.toSnapshot(),
+            quantity: 1,
+            operationId: OperationId(
+              'add-col-${widget.collectionId}-${registration.id}-$stamp-$i',
+            ),
+            locationId: widget.collectionId,
+          );
+        }
+        addedProductIds.add(registration.id);
       }
       await _collectionService.addProductsToCollection(
         widget.collectionId,
-        createdProductIds,
+        addedProductIds,
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
@@ -290,10 +323,10 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                   _sourceFilter != _ProductSourceFilter.personal;
               final personal = showPersonal
                   ? _filterProducts(registry.personal)
-                  : const <Product>[];
+                  : const <CatalogueEntry>[];
               final essentials = showEssentials
                   ? _filterProducts(registry.essentials)
-                  : const <Product>[];
+                  : const <CatalogueEntry>[];
 
               if (personal.isEmpty && essentials.isEmpty) {
                 return Center(
@@ -339,11 +372,11 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                       title: 'product.essentials.yourProducts'.tr(),
                       count: personal.length,
                     ),
-                    for (final product in personal)
+                    for (final entry in personal)
                       _SelectableProductTile(
-                        product: product,
-                        isSelected: _selectedIds.contains(product.id),
-                        onTap: () => _toggleSelection(product.id),
+                        entry: entry,
+                        isSelected: _selectedIds.contains(entry.id),
+                        onTap: () => _toggleSelection(entry.id),
                       ),
                   ],
                   if (essentials.isNotEmpty) ...[
@@ -352,11 +385,11 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                       title: 'product.essentials.title'.tr(),
                       count: essentials.length,
                     ),
-                    for (final product in essentials)
+                    for (final entry in essentials)
                       _SelectableProductTile(
-                        product: product,
-                        isSelected: _selectedIds.contains(product.id),
-                        onTap: () => _toggleSelection(product.id),
+                        entry: entry,
+                        isSelected: _selectedIds.contains(entry.id),
+                        onTap: () => _toggleSelection(entry.id),
                       ),
                   ],
                 ],
@@ -432,12 +465,12 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _SelectableProductTile extends StatelessWidget {
-  final Product product;
+  final CatalogueEntry entry;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _SelectableProductTile({
-    required this.product,
+    required this.entry,
     required this.isSelected,
     required this.onTap,
   });
@@ -453,16 +486,20 @@ class _SelectableProductTile extends StatelessWidget {
       selectedTileColor: colorScheme.primaryContainer.withValues(alpha: 0.35),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       onTap: onTap,
-      leading: ProductIcon.fromProduct(product, size: 40),
+      leading: ProductIcon(
+        name: entry.name,
+        category: entry.category,
+        size: 40,
+      ),
       title: Text(
-        product.name,
+        entry.name,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
       ),
-      subtitle: product.category != null
+      subtitle: entry.category != null
           ? Text(
-              ProductCategory.label(product.category!),
+              ProductCategory.label(entry.category!),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
