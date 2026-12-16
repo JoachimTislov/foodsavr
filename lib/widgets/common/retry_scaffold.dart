@@ -31,6 +31,9 @@ class RetryScaffold extends StatefulWidget {
   /// Optional error message to display when loading fails.
   final String? errorMessage;
 
+  /// Invoked once after the first load finishes (with data or an error).
+  final VoidCallback? onFirstLoad;
+
   const RetryScaffold({
     super.key,
     required this.body,
@@ -41,6 +44,7 @@ class RetryScaffold extends StatefulWidget {
     this.isBodyScrollable = true,
     this.fetchOnInit = true,
     this.errorMessage,
+    this.onFirstLoad,
   });
 
   @override
@@ -51,6 +55,7 @@ class _RetryScaffoldState extends State<RetryScaffold> {
   int _retryCount = 0;
   bool _isLoading = false;
   bool _hasLoadedOnce = false;
+  bool _reportedFirstLoad = false;
   Object? _error;
 
   @override
@@ -98,6 +103,10 @@ class _RetryScaffoldState extends State<RetryScaffold> {
         setState(() {
           _isLoading = false;
         });
+      }
+      if (!_reportedFirstLoad) {
+        _reportedFirstLoad = true;
+        widget.onFirstLoad?.call();
       }
     }
   }

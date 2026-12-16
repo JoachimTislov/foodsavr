@@ -11,6 +11,7 @@ import '../interfaces/i_auth_service.dart';
 import '../models/activity_entry.dart';
 import '../service_locator.dart';
 import '../services/product_service.dart';
+import '../utils/startup_loader.dart';
 import '../utils/user_error.dart';
 import '../widgets/activity/activity_tile.dart';
 import '../widgets/common/app_breadcrumbs.dart';
@@ -117,6 +118,11 @@ class _ActivityViewState extends State<ActivityView> {
           automaticallyImplyLeading: !AppBreadcrumbs.handlesBack(context),
         ),
         onRefresh: _controller.refresh,
+        onFirstLoad: () {
+          if (getIt.isRegistered<StartupLoaderGate>()) {
+            getIt<StartupLoaderGate>().ready();
+          }
+        },
         isBodyScrollable: !empty,
         body: empty
             ? EmptyStateWidget(

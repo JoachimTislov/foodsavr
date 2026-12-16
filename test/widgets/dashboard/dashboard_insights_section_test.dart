@@ -142,13 +142,13 @@ void main() {
 
     await tester.tap(find.text('Expiring Soon'));
     await tester.pumpAndSettle();
-    expect(path(router), '/dashboard/my-products?status=expiring');
+    expect(path(router), '/dashboard/my-products?status=expiring&sort=expiry');
 
     router.go('/');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Expired'));
     await tester.pumpAndSettle();
-    expect(path(router), '/dashboard/my-products?status=expired');
+    expect(path(router), '/dashboard/my-products?status=expired&sort=expiry');
 
     router.go('/');
     await tester.pumpAndSettle();

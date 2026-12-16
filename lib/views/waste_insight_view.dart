@@ -7,6 +7,7 @@ import '../interfaces/i_auth_service.dart';
 import '../models/waste_insight.dart';
 import '../service_locator.dart';
 import '../services/insights/insight_generator.dart';
+import '../utils/startup_loader.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/empty_state_widget.dart';
@@ -43,6 +44,11 @@ class _WasteInsightViewState extends State<WasteInsightView> {
         automaticallyImplyLeading: !AppBreadcrumbs.handlesBack(context),
       ),
       onRefresh: _load,
+      onFirstLoad: () {
+        if (getIt.isRegistered<StartupLoaderGate>()) {
+          getIt<StartupLoaderGate>().ready();
+        }
+      },
       isBodyScrollable: !_insight.isEmpty,
       body: _insight.isEmpty
           ? EmptyStateWidget(

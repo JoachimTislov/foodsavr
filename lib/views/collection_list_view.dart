@@ -12,6 +12,7 @@ import '../services/collection_service.dart';
 import '../utils/collection_create_flow.dart';
 import '../constants/material3_config.dart';
 import '../utils/collection_types.dart';
+import '../utils/startup_loader.dart';
 import '../widgets/collection/collection_card.dart';
 import '../widgets/collection/collection_kickstart_card.dart';
 import '../widgets/collection/collection_quick_actions.dart';
@@ -119,6 +120,11 @@ class _CollectionListViewState extends State<CollectionListView> {
     final master = RetryScaffold(
       errorMessage: 'collection.loadError'.tr(),
       onRefresh: _fetchCollections,
+      onFirstLoad: () {
+        if (getIt.isRegistered<StartupLoaderGate>()) {
+          getIt<StartupLoaderGate>().ready();
+        }
+      },
       fetchOnInit: true,
       isBodyScrollable: true,
       floatingActionButton: ListenableBuilder(

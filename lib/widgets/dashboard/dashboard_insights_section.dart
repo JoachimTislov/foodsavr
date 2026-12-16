@@ -150,16 +150,18 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                     icon: Icons.schedule,
                     label: 'dashboard.expiringSoon'.tr(),
                     value: '${insights.expiringSoonCount}',
-                    onTap: () =>
-                        context.go('/dashboard/my-products?status=expiring'),
+                    onTap: () => context.go(
+                      '/dashboard/my-products?status=expiring&sort=expiry',
+                    ),
                   ),
                 if (insights.expiredCount > 0)
                   InsightTile(
                     icon: Icons.error_outline,
                     label: 'dashboard.expired'.tr(),
                     value: '${insights.expiredCount}',
-                    onTap: () =>
-                        context.go('/dashboard/my-products?status=expired'),
+                    onTap: () => context.go(
+                      '/dashboard/my-products?status=expired&sort=expiry',
+                    ),
                   ),
               ] else if (FeatureModuleScope.isEnabled(
                 context,

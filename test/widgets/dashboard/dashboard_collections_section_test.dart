@@ -1,0 +1,113 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/app/route_intents.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/utils/collection_create_flow.dart';
+import 'package:foodsavr/utils/collection_types.dart';
+import 'package:foodsavr/utils/product_add_helper.dart';
+import 'package:foodsavr/utils/user_error.dart';
+import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_collections_section.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../support/localized_app.dart';
+
+class _Auth extends Mock implements IAuthService {}
+
+class _Collections extends Mock implements CollectionService {}
+
+class _Routes extends Mock implements IntentRoutes {}
+
+class _ProductAdd extends Mock implements ProductAddHelper {}
+
+class _QuickImport extends Mock implements QuickImportShopping {}
+
+void main() {
+  setUpAll(() async {
+    registerFallbackValue(CollectionType.inventory);
+    await setUpLocalizedApp();
+  });
+
+  testWidgets(
+    'inline add button disables and shows progress while create is in flight',
+    (tester) async {
+      final auth = _Auth();
+      when(() => auth.getUserId()).thenReturn('user');
+      final collections = _Collections();
+      final pending = Completer<Collection>();
+      when(
+        () => collections.createWithDefaultName(
+          any(),
+          any(),
+          baseName: any(named: 'baseName'),
+        ),
+      ).thenAnswer((_) => pending.future);
+      final flow = CollectionCreateFlow(
+        auth,
+        collections,
+        UserErrors(Logger(level: Level.off)),
+        _Routes(),
+      );
+
+      await pumpLocalized(
+        tester,
+        Scaffold(
+          body: DashboardCollectionsSection(
+            type: CollectionType.inventory,
+            collections: const [
+              Collection(
+                id: 'inv-1',
+                name: 'Fridge',
+                productIds: [],
+                userId: 'user',
+                type: CollectionType.inventory,
+              ),
+            ],
+            productCounts: const {},
+            onChanged: () async {},
+            productAdd: _ProductAdd(),
+            createFlow: flow,
+            quickImport: _QuickImport(),
+            routes: _Routes(),
+          ),
+        ),
+      );
+
+      final addButton = find.ancestor(
+        of: find.byTooltip('Add Inventory'),
+        matching: find.byType(IconButton),
+      );
+      expect(addButton, findsOneWidget);
+      expect(tester.widget<IconButton>(addButton).onPressed, isNotNull);
+
+      await tester.tap(addButton);
+      await tester.pump();
+
+      expect(tester.widget<IconButton>(addButton).onPressed, isNull);
+      expect(
+        find.descendant(
+          of: addButton,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+
+      pending.completeError(StateError('offline'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<IconButton>(addButton).onPressed, isNotNull);
+      expect(
+        find.descendant(
+          of: addButton,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
+    },
+  );
+}

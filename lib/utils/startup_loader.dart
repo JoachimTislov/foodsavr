@@ -19,7 +19,18 @@ class StartupLoaderGate {
   static const _waitingRoutes = {'/splash'};
 
   /// Routes that signal [ready] themselves once their first data renders.
-  static const _dataRoutes = {'/dashboard'};
+  static const _dataRoutes = {
+    '/dashboard',
+    '/dashboard/my-products',
+    '/dashboard/registry',
+    '/dashboard/receipts',
+    '/dashboard/purchases',
+    '/dashboard/waste',
+    '/dashboard/activity',
+    '/my-inventory',
+    '/shopping-lists',
+    '/select-products',
+  };
 
   final void Function() _dismiss;
   bool _dismissed = false;

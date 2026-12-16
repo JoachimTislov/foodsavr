@@ -25,6 +25,7 @@ import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
 import '../services/owned_stock.dart';
 import '../services/product_service.dart';
+import '../utils/startup_loader.dart';
 import '../widgets/product/product_card_compact.dart';
 import '../widgets/common/action_dock.dart';
 import '../widgets/common/empty_state_widget.dart';
@@ -171,6 +172,11 @@ class _ProductListViewState extends State<ProductListView> {
     final master = RetryScaffold(
       errorMessage: 'product.errorLoading'.tr(),
       onRefresh: () => _fetchProducts(forceRefresh: true),
+      onFirstLoad: () {
+        if (getIt.isRegistered<StartupLoaderGate>()) {
+          getIt<StartupLoaderGate>().ready();
+        }
+      },
       fetchOnInit: true,
       isBodyScrollable: true,
       floatingActionButton: Column(
