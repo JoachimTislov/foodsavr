@@ -156,6 +156,7 @@ jobs:
     outputs:
       changed: ${{ steps.patch.outputs.changed }}
       session: ${{ steps.patch.outputs.session }}
+      model: ${{ steps.patch.outputs.model }}
       status: ${{ steps.patch.outputs.status }}
       verify: ${{ steps.verify.outputs.result }}
     steps:
@@ -267,7 +268,9 @@ jobs:
           cp scripts/monitoring/check_healing_patch.py "$RUNNER_TEMP/check_healing_patch.py"
           patch="$(jq -r '.patch // empty' .agents/state/result.json 2>/dev/null || true)"
           session="$(jq -r '.session_ids[0] // empty' .agents/state/result.json 2>/dev/null || true)"
+          model="$(jq -r '[.steps[]?.selected_model // empty] | map(select(length > 0)) | unique | join(", ")' .agents/state/result.json 2>/dev/null || true)"
           echo "session=${session}" >> "$GITHUB_OUTPUT"
+          echo "model=${model}" >> "$GITHUB_OUTPUT"
           echo "status=$(jq -r '.status // "error"' .agents/state/result.json 2>/dev/null || echo error)" >> "$GITHUB_OUTPUT"
           if [ -n "$patch" ] && [ -s "$patch" ] && [ -n "$session" ]; then
             git apply --index "$patch"
@@ -363,12 +366,17 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           SESSION: ${{ needs.implement.outputs.session }}
+          MODEL: ${{ needs.implement.outputs.model }}
           STATUS: ${{ needs.implement.outputs.status }}
           VERIFY: ${{ needs.implement.outputs.verify }}
           AUTO_HEAL_MERGE: ${{ vars.AUTO_HEAL_MERGE }}
           ARTIFACTS: ${{ runner.temp }}/agent
         run: |
           title="$(gh issue view "$ISSUE" --json title --jq .title)"
+          model="$MODEL"
+          if [ -z "$model" ] && [ -f "$ARTIFACTS/result.json" ]; then
+            model="$(jq -r '[.steps[]?.selected_model // empty] | map(select(length > 0)) | unique | join(", ")' "$ARTIFACTS/result.json" 2>/dev/null || true)"
+          fi
           trusted_checker="$RUNNER_TEMP/check_healing_patch.py"
           cp scripts/monitoring/check_healing_patch.py "$trusted_checker"
           git apply --index "$ARTIFACTS/final.patch"
@@ -425,7 +433,7 @@ jobs:
             echo "### AI Contribution & Experience Disclosure"
             echo
             echo "*   **Author-By:** agent-implement workflow, run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            echo "*   **Model-Used:** provider session \`${SESSION}\`"
+            echo "*   **Model-Used:** ${model}"
             echo "*   **Summary of AI-generated content:** the full diff"
           } > "$RUNNER_TEMP/pr-body.md"
           if [ "$ready_auto_heal" = "true" ]; then

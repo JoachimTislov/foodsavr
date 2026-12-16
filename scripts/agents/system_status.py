@@ -22,6 +22,8 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "github"))
 from branch_governance import default_branch_required_checks  # noqa: E402
+from daily_ci_alert import _pr_matches_repair, is_alert_issue  # noqa: E402
+from healing_dispatch import extract_fingerprint  # noqa: E402
 from merge_gate import AUTO_REVIEW_VAR, review_mode  # noqa: E402
 from release_topology import TOPOLOGY_CHANNELS, UPSTREAM_REPO  # noqa: E402
 from workflow_inventory import (  # noqa: E402
@@ -507,6 +509,33 @@ def branch_ci_candidates(default_branch: str) -> list[str]:
     """Every branch any release topology may promote to, after the default branch."""
     channels = [b for topology in TOPOLOGY_CHANNELS.values() for b in topology]
     return list(dict.fromkeys([default_branch, *channels]))
+
+
+def _find_open_channel_repair_pr(
+    root: Path,
+    gh_api: Callable[[Path, str], tuple[bool, Any, str]],
+) -> tuple[int, str] | None:
+    """Return (pr_number, html_url) for an open repair PR addressing an open daily-CI alert issue."""
+    ok_issues, issues_payload, _ = gh_api(root, "repos/{owner}/{repo}/issues?state=open&labels=area/ci&per_page=100")
+    if not ok_issues or not isinstance(issues_payload, list):
+        return None
+    alerts = [issue for issue in issues_payload if isinstance(issue, dict) and is_alert_issue(issue)]
+    if not alerts:
+        return None
+    ok_prs, prs_payload, _ = gh_api(root, "repos/{owner}/{repo}/pulls?state=open&per_page=100")
+    if not ok_prs or not isinstance(prs_payload, list):
+        return None
+    for alert_issue in sorted(alerts, key=lambda item: int(item.get("number", 0))):
+        issue_num = int(alert_issue["number"])
+        fingerprint = extract_fingerprint(alert_issue.get("body") or "") or ""
+        for pr in prs_payload:
+            if not isinstance(pr, dict):
+                continue
+            if _pr_matches_repair(pr, issue_num, fingerprint):
+                pr_num = int(pr.get("number", 0))
+                pr_url = str(pr.get("html_url") or pr.get("url") or f"#{pr_num}")
+                return pr_num, pr_url
+    return None
 
 
 def _extract_repo_remote_state(
@@ -1127,12 +1156,23 @@ def observe_agent_system(
                     remediation="Run `make promote` or wait for the scheduled promotion so a promotion run exists.",
                 ))
             elif TOPOLOGY_CHANNELS[topology] and conclusion in {"failure", "timed_out", "startup_failure"}:
-                components.append(_component(
-                    "delivery", "promote-channels", "0/1", "Failed", "PromoteWorkflowFailed",
-                    f"Latest {delivery['promoteWorkflow']} run {run_id} ended with {conclusion}.",
-                    condition_type="ReleasePipelineReady",
-                    remediation=f"Inspect `gh run view {run_id} --log-failed`.",
-                ))
+                repair_pr = _find_open_channel_repair_pr(root, gh_api)
+                if repair_pr is not None:
+                    pr_num, pr_url = repair_pr
+                    components.append(_component(
+                        "delivery", "promote-channels", "0/1", "Degraded", "RepairInProgress",
+                        f"Channel repair PR #{pr_num} is open ({pr_url}) while latest {delivery['promoteWorkflow']} run {run_id} ended with {conclusion}.",
+                        condition_type="ReleasePipelineReady",
+                        action_class="revertable",
+                        remediation=f"Monitor repair PR {pr_url}.",
+                    ))
+                else:
+                    components.append(_component(
+                        "delivery", "promote-channels", "0/1", "Failed", "PromoteWorkflowFailed",
+                        f"Latest {delivery['promoteWorkflow']} run {run_id} ended with {conclusion}.",
+                        condition_type="ReleasePipelineReady",
+                        remediation=f"Inspect `gh run view {run_id} --log-failed`.",
+                    ))
             else:
                 daily_fail = None
                 if "daily" in TOPOLOGY_CHANNELS.get(topology, {}) and "daily" in (branch_names or []):
@@ -1144,13 +1184,24 @@ def observe_agent_system(
                                 daily_fail = run
                                 break
                 if daily_fail:
-                    components.append(_component(
-                        "delivery", "promote-channels", "0/1", "Failed", "DailyValidationFailed",
-                        f"Required daily validation failed on run {daily_fail.get('id')} even though promotion "
-                        f"ended with {conclusion or 'none'}.",
-                        condition_type="ReleasePipelineReady",
-                        remediation=f"Inspect `gh run view {daily_fail.get('id')} --log-failed`.",
-                    ))
+                    repair_pr = _find_open_channel_repair_pr(root, gh_api)
+                    if repair_pr is not None:
+                        pr_num, pr_url = repair_pr
+                        components.append(_component(
+                            "delivery", "promote-channels", "0/1", "Degraded", "RepairInProgress",
+                            f"Channel repair PR #{pr_num} is open ({pr_url}) while required daily validation failed on run {daily_fail.get('id')}.",
+                            condition_type="ReleasePipelineReady",
+                            action_class="revertable",
+                            remediation=f"Monitor repair PR {pr_url}.",
+                        ))
+                    else:
+                        components.append(_component(
+                            "delivery", "promote-channels", "0/1", "Failed", "DailyValidationFailed",
+                            f"Required daily validation failed on run {daily_fail.get('id')} even though promotion "
+                            f"ended with {conclusion or 'none'}.",
+                            condition_type="ReleasePipelineReady",
+                            remediation=f"Inspect `gh run view {daily_fail.get('id')} --log-failed`.",
+                        ))
                 else:
                     components.append(_component(
                         "delivery", "promote-channels", "1/1", "Ready", "Healthy",

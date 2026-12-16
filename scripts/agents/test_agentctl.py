@@ -2794,6 +2794,17 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(json.loads(filled.stdout)["model_used"], "grok-4.6")
         template = "*   **Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6 -->"
         self.assertEqual(self.tr.declared_model(template), "")
+        for rejected in (
+            "*   **Model-Used:** provider session `claude-code:abc`",
+            "**Model-Used:** claude-code:abc",
+            "**Model-Used:** unknown",
+            "**Model-Used:** n/a",
+            "**Model-Used:** none",
+        ):
+            self.assertEqual(self.tr.declared_model(rejected), "", rejected)
+            self.assertEqual(self.check_pr(f"{rejected}\n").returncode, 1, rejected)
+        workflow = (ROOT / ".github/workflows/agent-ops.yml").read_text(encoding="utf-8")
+        self.assertNotIn("**Model-Used:** provider session", workflow)
 
     def test_check_pr_parses_trailers_with_git_not_free_text(self) -> None:
         """Mid-body text is not a trailer; a broken trailer fails; duplicate trailers both count."""

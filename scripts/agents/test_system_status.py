@@ -765,6 +765,56 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertIn("47028304206", component["message"])
         self.assertIn("promotion ended with success", component["message"])
 
+    def test_promote_reports_repair_in_progress_when_repair_pr_open(self) -> None:
+        workflows = [
+            {"id": 11, "name": "Pull Request", "state": "active", "path": ".github/workflows/pull-request.yml"},
+            {"id": 12, "name": "Release", "state": "active", "path": ".github/workflows/release.yml"},
+        ]
+        fp = "sha256:" + ("a" * 64)
+        alert_issue = {
+            "number": 585,
+            "title": "bug(ci): daily CI regression",
+            "body": f"<!-- daily-ci-failure -->\n<!-- healing-fingerprint:{fp} -->\n",
+        }
+        repair_pr = {
+            "number": 888,
+            "html_url": "https://github.com/JoachimTislov/foodsavr/pull/888",
+            "head": {"ref": "agent/issue-585"},
+            "body": "Closes: #585",
+        }
+
+        for fail_promote in (True, False):
+            def gh(root: Path, endpoint: str, _fail_promote: bool = fail_promote) -> tuple[bool, Any, str]:
+                if "/actions/workflows?" in endpoint:
+                    return True, {"workflows": workflows}, ""
+                if "/issues?state=open&labels=area/ci" in endpoint:
+                    return True, [alert_issue], ""
+                if "/pulls?state=open" in endpoint:
+                    return True, [repair_pr], ""
+                if _fail_promote and "release.yml/runs" in endpoint:
+                    return True, {"workflow_runs": [
+                        {"id": 999, "display_title": "Release: promote", "status": "completed", "conclusion": "failure"},
+                    ]}, ""
+                if not _fail_promote and "/runs?branch=" in endpoint:
+                    workflow_id = int(endpoint.split("/actions/workflows/", 1)[1].split("/", 1)[0])
+                    branch = endpoint.split("branch=", 1)[1].split("&", 1)[0]
+                    if branch == "daily" and workflow_id == 11:
+                        return True, {"workflow_runs": [
+                            {"id": 47028304206, "workflow_id": 11, "status": "completed", "conclusion": "failure",
+                             "event": "push"},
+                        ]}, ""
+                    return True, {"workflow_runs": [
+                        {"id": 1, "workflow_id": workflow_id, "status": "completed", "conclusion": "success",
+                         "event": "push"},
+                    ]}, ""
+                return _healthy_gh_api(root, endpoint)
+
+            report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh)
+            component = next(c for c in report["status"]["components"] if c["name"] == "promote-channels")
+            self.assertEqual((component["status"], component["reason"]), ("Degraded", "RepairInProgress"))
+            self.assertEqual(component["owner"], "agent")
+            self.assertIn("https://github.com/JoachimTislov/foodsavr/pull/888", component["message"])
+
     def test_shell_hooks_degrade_local_agentctl(self) -> None:
         local = _healthy_local()
         local.shell_hooks = {
