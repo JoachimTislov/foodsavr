@@ -2,6 +2,8 @@
 
 - Marking a product as Used or Thrown away now takes from the soonest-expiring batch first (then undated stock), and items whose stock reaches zero stay visible as out of stock after reload.
 - Deleting a product, deleting an inventory with its items, bulk-deleting items (with Undo), and reverting an imported receipt now keep your inventory in sync so removed items do not reappear.
+- Using, discarding, undoing, or adding an expiry date on a product now updates inventory directly, including items that exist only in inventory.
+- Adding products to an inventory, moving bought items from a shopping list, and reviewing estimated dates now read and save directly through the catalogue and inventory, and the empty-inventory prompt hides once an inventory holds more than three items.
 
 ## 2026-12-12
 

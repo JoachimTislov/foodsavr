@@ -11,6 +11,8 @@ import '../constants/product_categories.dart';
 import '../contracts/ids.dart';
 import '../controllers/collection_preferences_controller.dart';
 import '../domains/catalogue/api.dart';
+import '../domains/intake/api.dart';
+import '../domains/inventory/api.dart';
 import '../models/product_model.dart';
 import '../models/stocked_product.dart';
 import '../services/owned_stock.dart';
@@ -118,9 +120,16 @@ class _ProductDetailViewState extends State<ProductDetailView> {
 
   Future<void> _refresh() async {
     final updated = await _productService.getProductById(_currentProduct.id);
-    if (updated == null || !mounted) return;
-    await _show(updated);
-    _loadInventories();
+    if (!mounted) return;
+    if (updated != null) {
+      await _show(updated);
+      _loadInventories();
+      return;
+    }
+    if (getIt.isRegistered<OwnedStock>()) {
+      await _show(_currentProduct.product);
+      _loadInventories();
+    }
   }
 
   /// Shows [catalogue] with its inventory batches when stock is available.
@@ -151,13 +160,28 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     );
     if (input == null || !mounted) return;
     try {
-      await _productService.addExpiry(
-        _currentProduct.id,
-        input.date,
-        quantity: input.quantity,
-      );
+      if (getIt.isRegistered<InventoryEntryApi>()) {
+        final ownerId = _authService.getUserId() ?? _currentProduct.userId;
+        await getIt<InventoryEntryApi>().addEntry(
+          OwnerId(ownerId),
+          product: _currentProduct.snapshot,
+          quantity: input.quantity,
+          operationId: OperationId(
+            'add-expiry-${_currentProduct.id}-${DateTime.now().microsecondsSinceEpoch}',
+          ),
+          expiryDate: input.date,
+          registeredAt: DateTime.now(),
+        );
+      } else {
+        await _productService.addExpiry(
+          _currentProduct.id,
+          input.date,
+          quantity: input.quantity,
+        );
+      }
       if (!mounted) return;
       await _refresh();
+      _stockChanged();
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -299,10 +323,25 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                     // Catalog products hold no stock of the user's.
                     if (!product.isGlobal) ...[
                       StockActionButtons(
-                        actions: StockActions(
-                          _productService,
-                          getIt<UserErrors>(),
-                        ),
+                        actions: getIt.isRegistered<InventoryApi>()
+                            ? StockActions.inventory(
+                                getIt<InventoryApi>(),
+                                getIt<UserErrors>(),
+                                entries: getIt.isRegistered<InventoryEntryApi>()
+                                    ? getIt<InventoryEntryApi>()
+                                    : null,
+                                receiptLines:
+                                    getIt
+                                        .isRegistered<
+                                          IntakeReceiptLineTracker
+                                        >()
+                                    ? getIt<IntakeReceiptLineTracker>()
+                                    : null,
+                              )
+                            : StockActions(
+                                _productService,
+                                getIt<UserErrors>(),
+                              ),
                         product: product,
                         onChanged: (_) {
                           if (mounted) unawaited(_refresh());

@@ -4,9 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
-import '../models/stocked_product.dart';
 import '../services/owned_stock.dart';
-import '../services/product_service.dart';
 import '../controllers/select_products_controller.dart';
 import '../widgets/product/product_select_item.dart';
 import '../widgets/common/retry_scaffold.dart';
@@ -32,7 +30,7 @@ class SelectProductsView extends StatefulWidget {
 }
 
 class _SelectProductsViewState extends State<SelectProductsView> {
-  late final ProductService _productService;
+  late final OwnedStock _stock;
   late final IAuthService _authService;
   late final SelectProductsController _controller;
   late final TextEditingController _searchController;
@@ -40,7 +38,7 @@ class _SelectProductsViewState extends State<SelectProductsView> {
   @override
   void initState() {
     super.initState();
-    _productService = getIt<ProductService>();
+    _stock = getIt<OwnedStock>();
     _authService = getIt<IAuthService>();
     _controller = SelectProductsController();
     _searchController = TextEditingController();
@@ -55,15 +53,7 @@ class _SelectProductsViewState extends State<SelectProductsView> {
 
   Future<void> _refreshProducts() async {
     final userId = _authService.getUserId();
-    final products = getIt.isRegistered<OwnedStock>()
-        ? await getIt<OwnedStock>().list(userId, forceRefresh: true)
-        : [
-            for (final product in await _productService.getProducts(
-              userId,
-              forceRefresh: true,
-            ))
-              StockedProduct(product: product),
-          ];
+    final products = await _stock.list(userId, forceRefresh: true);
     if (!mounted) return;
     _controller.loadProducts(products);
   }

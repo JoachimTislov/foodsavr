@@ -10,12 +10,12 @@ import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/dashboard_insights.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/receipt_record.dart';
+import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/owned_stock.dart';
-import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/models/user_preferences_model.dart';
 import 'package:logger/logger.dart';
@@ -27,11 +27,28 @@ import '../helpers/in_memory_preferences_repository.dart';
 
 class MockAuthService extends Mock implements IAuthService {}
 
-class MockProductService extends Mock implements ProductService {}
-
 class MockCollectionService extends Mock implements CollectionService {}
 
 class MockUser extends Mock implements User {}
+
+class _SpyOwnedStock extends OwnedStock {
+  _SpyOwnedStock(super.entries);
+
+  final List<String?> requestedUsers = [];
+  Future<List<StockedProduct>> Function(String? userId, bool forceRefresh)?
+  onList;
+
+  @override
+  Future<List<StockedProduct>> list(
+    String? userId, {
+    bool forceRefresh = false,
+  }) {
+    requestedUsers.add(userId);
+    final custom = onList;
+    if (custom != null) return custom(userId, forceRefresh);
+    return super.list(userId, forceRefresh: forceRefresh);
+  }
+}
 
 Product _product(String id) =>
     Product(id: id, name: 'Product $id', description: '', userId: 'user_1');
@@ -55,8 +72,9 @@ Future<OwnedStock> _stocked(Map<String, int> daysById) async {
 
 void main() {
   late MockAuthService mockAuthService;
-  late MockProductService mockProductService;
   late MockCollectionService mockCollectionService;
+  late FakeInventoryApi defaultInventory;
+  late _SpyOwnedStock defaultStock;
   late StreamController<User?> authChanges;
   late PreferencesController preferenceStore;
   late CollectionPreferencesController preferences;
@@ -64,12 +82,10 @@ void main() {
 
   setUp(() {
     mockAuthService = MockAuthService();
-    mockProductService = MockProductService();
     mockCollectionService = MockCollectionService();
+    defaultInventory = FakeInventoryApi();
+    defaultStock = _SpyOwnedStock(defaultInventory);
     authChanges = StreamController<User?>.broadcast();
-    when(
-      () => mockProductService.getProducts(any()),
-    ).thenAnswer((_) async => []);
     when(
       () => mockAuthService.authStateChanges,
     ).thenAnswer((_) => authChanges.stream);
@@ -85,12 +101,12 @@ void main() {
     );
     controller = DashboardController(
       mockAuthService,
-      mockProductService,
       mockCollectionService,
       preferences,
       FakeReceiptRepository(),
       FakeWasteInsightGenerator(),
       Logger(level: Level.off),
+      defaultStock,
     );
   });
 
@@ -132,13 +148,12 @@ void main() {
     final stock = OwnedStock(inventory);
     final dash = DashboardController(
       mockAuthService,
-      mockProductService,
       mockCollectionService,
       preferences,
       FakeReceiptRepository(),
       FakeWasteInsightGenerator(),
       Logger(level: Level.off),
-      stock: stock,
+      stock,
     );
     addTearDown(dash.dispose);
     when(() => mockAuthService.getUserId()).thenReturn('user_1');
@@ -149,7 +164,6 @@ void main() {
     await dash.load();
 
     expect(dash.expiringSoon.map((product) => product.id), ['milk']);
-    verifyNever(() => mockProductService.getProducts(any()));
 
     await stock.remove('user_1', 'milk');
 
@@ -180,13 +194,12 @@ void main() {
         controller.dispose();
         controller = DashboardController(
           mockAuthService,
-          mockProductService,
           mockCollectionService,
           preferences,
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),
-          stock: OwnedStock(inventory),
+          OwnedStock(inventory),
         );
         when(() => mockAuthService.getUserId()).thenReturn('user_1');
         when(
@@ -213,7 +226,7 @@ void main() {
       expect(notified, true);
       expect(controller.expiringSoon, isEmpty);
       expect(controller.inventories, isEmpty);
-      verifyNever(() => mockProductService.getProducts(any()));
+      expect(defaultStock.requestedUsers, isEmpty);
     });
 
     test('load fetches with current user and notifies', () async {
@@ -227,7 +240,7 @@ void main() {
       controller.addListener(() => notified = true);
       await controller.load();
       expect(notified, true);
-      verify(() => mockProductService.getProducts(userId)).called(1);
+      expect(defaultStock.requestedUsers, [userId]);
       verify(
         () => mockCollectionService.getCollectionsForUser(userId),
       ).called(1);
@@ -246,19 +259,16 @@ void main() {
       ).thenAnswer((_) async => []);
       await controller.load();
 
-      verify(() => mockProductService.getProducts('user_1')).called(1);
-      verify(() => mockProductService.getProducts('user_2')).called(1);
+      expect(defaultStock.requestedUsers, ['user_1', 'user_2']);
     });
 
     test(
       'load discards results when a newer load or sign-out intervened',
       () async {
-        final firstLoadProducts = Completer<List<Product>>();
+        final firstLoadProducts = Completer<List<StockedProduct>>();
         final firstLoadCollections = Completer<List<Collection>>();
         when(() => mockAuthService.getUserId()).thenReturn('user_1');
-        when(
-          () => mockProductService.getProducts('user_1'),
-        ).thenAnswer((_) => firstLoadProducts.future);
+        defaultStock.onList = (_, _) => firstLoadProducts.future;
         when(
           () => mockCollectionService.getCollectionsForUser('user_1'),
         ).thenAnswer((_) => firstLoadCollections.future);
@@ -289,13 +299,12 @@ void main() {
       final stock = await _stocked({'week': 8});
       controller = DashboardController(
         mockAuthService,
-        mockProductService,
         mockCollectionService,
         preferences,
         FakeReceiptRepository(),
         FakeWasteInsightGenerator(),
         Logger(level: Level.off),
-        stock: stock,
+        stock,
       );
 
       await controller.load();
@@ -315,13 +324,12 @@ void main() {
         final stock = await _stocked({'mid': 5});
         controller = DashboardController(
           mockAuthService,
-          mockProductService,
           mockCollectionService,
           preferences,
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),
-          stock: stock,
+          stock,
         );
         await controller.load();
         expect(controller.expiringSoon.map((product) => product.id), ['mid']);
@@ -351,13 +359,12 @@ void main() {
       final stock = await _stocked({'week': 8});
       controller = DashboardController(
         mockAuthService,
-        mockProductService,
         mockCollectionService,
         preferences,
         FakeReceiptRepository(),
         FakeWasteInsightGenerator(),
         Logger(level: Level.off),
-        stock: stock,
+        stock,
       );
       await Future<void>.delayed(Duration.zero);
       // Another device changed the window in the backend.
@@ -382,7 +389,7 @@ void main() {
 
         await preferences.setExpiringSoonDays(3);
 
-        verifyNever(() => mockProductService.getProducts(any()));
+        expect(defaultStock.requestedUsers, isEmpty);
       },
     );
 
@@ -423,9 +430,12 @@ void main() {
 
       test('is not empty with only a product', () async {
         stubCollections(const []);
-        when(
-          () => mockProductService.getProducts('user_1'),
-        ).thenAnswer((_) async => [_product('milk')]);
+        await defaultInventory.addEntry(
+          const OwnerId('user_1'),
+          product: _product('milk').snapshot,
+          quantity: 1,
+          operationId: const OperationId('only-milk'),
+        );
 
         await controller.load();
 
@@ -512,21 +522,40 @@ void main() {
         Map<String, int> counts = const {},
         FakeReceiptRepository? receipts,
       }) async {
-        controller.dispose();
-        controller = DashboardController(
-          mockAuthService,
-          mockProductService,
-          mockCollectionService,
-          preferences,
-          receipts ?? FakeReceiptRepository(),
-          FakeWasteInsightGenerator(),
-          Logger(level: Level.off),
-          stock: stock,
-        );
+        final resolvedStock = stock ?? OwnedStock(FakeInventoryApi());
+        if (stock == null && products.isNotEmpty) {
+          final inv = FakeInventoryApi();
+          for (var i = 0; i < products.length; i++) {
+            await inv.addEntry(
+              const OwnerId('user_1'),
+              product: products[i].snapshot,
+              quantity: 1,
+              operationId: OperationId('seed-$i'),
+            );
+          }
+          controller.dispose();
+          controller = DashboardController(
+            mockAuthService,
+            mockCollectionService,
+            preferences,
+            receipts ?? FakeReceiptRepository(),
+            FakeWasteInsightGenerator(),
+            Logger(level: Level.off),
+            OwnedStock(inv),
+          );
+        } else {
+          controller.dispose();
+          controller = DashboardController(
+            mockAuthService,
+            mockCollectionService,
+            preferences,
+            receipts ?? FakeReceiptRepository(),
+            FakeWasteInsightGenerator(),
+            Logger(level: Level.off),
+            resolvedStock,
+          );
+        }
         when(() => mockAuthService.getUserId()).thenReturn('user_1');
-        when(
-          () => mockProductService.getProducts('user_1'),
-        ).thenAnswer((_) async => products);
         when(
           () => mockCollectionService.getCollectionsForUser('user_1'),
         ).thenAnswer((_) async => collections);

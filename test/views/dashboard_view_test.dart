@@ -60,6 +60,18 @@ class _Rows extends OwnedStock {
   }) async => rows;
 }
 
+class _PendingRows extends OwnedStock {
+  _PendingRows(this.pending) : super(FakeInventoryApi());
+
+  final Future<List<StockedProduct>> pending;
+
+  @override
+  Future<List<StockedProduct>> list(
+    String? userId, {
+    bool forceRefresh = false,
+  }) => pending;
+}
+
 StockedProduct _expiringIn(String id, int days) {
   final now = DateTime.now();
   return StockedProduct(
@@ -137,12 +149,22 @@ void main() {
       ..registerSingleton<DashboardController>(
         DashboardController(
           auth,
-          products,
           collections,
           domainPreferences,
           FakeReceiptRepository(),
           FakeWasteInsightGenerator(),
           Logger(level: Level.off),
+          _Rows(const [
+            StockedProduct(
+              product: Product(
+                id: 'p',
+                name: 'Rice',
+                description: '',
+                userId: 'user',
+              ),
+              nonExpiringQuantity: 1,
+            ),
+          ]),
         ),
       )
       ..registerSingleton<IntakeReceiptLineTracker>(
@@ -160,13 +182,12 @@ void main() {
     getIt.registerSingleton<DashboardController>(
       DashboardController(
         getIt<IAuthService>(),
-        products,
         collections,
         getIt<CollectionPreferencesController>(),
         FakeReceiptRepository(),
         FakeWasteInsightGenerator(),
         Logger(level: Level.off),
-        stock: _Rows(rows),
+        _Rows(rows),
       ),
     );
   }
@@ -216,8 +237,21 @@ void main() {
     getIt.registerSingleton<StartupLoaderGate>(
       StartupLoaderGate.withDismiss(() => dismissals++),
     );
-    final loading = Completer<List<Product>>();
-    when(() => products.getProducts('user')).thenAnswer((_) => loading.future);
+    final loading = Completer<List<StockedProduct>>();
+    final previous = getIt<DashboardController>();
+    getIt.unregister<DashboardController>();
+    previous.dispose();
+    getIt.registerSingleton<DashboardController>(
+      DashboardController(
+        getIt<IAuthService>(),
+        collections,
+        getIt<CollectionPreferencesController>(),
+        FakeReceiptRepository(),
+        FakeWasteInsightGenerator(),
+        Logger(level: Level.off),
+        _PendingRows(loading.future),
+      ),
+    );
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

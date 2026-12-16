@@ -2,6 +2,8 @@
 
 - Når du markerer en vare som brukt eller kastet, tas det nå fra partiet som utløper først (og deretter udatert beholdning), og varer med null i beholdning forblir synlige som utsolgt etter oppdatering.
 - Å slette et produkt, slette et lager med varene i det, masseslette varer (med Angre) og angre en importert kvittering holder nå beholdningen oppdatert, så slettede varer ikke dukker opp igjen.
+- Å bruke, kaste, angre eller legge til en utløpsdato på et produkt oppdaterer nå beholdningen direkte, også for varer som bare finnes i beholdningen.
+- Å legge til produkter i et lager, flytte kjøpte varer fra en handleliste og gå gjennom anslåtte datoer leser og lagrer nå direkte via katalogen og beholdningen, og snarveien for nesten tomt lager skjules når lageret har flere enn tre varer.
 
 ## 2026-12-12
 
