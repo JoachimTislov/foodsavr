@@ -17,12 +17,17 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.github.healing_dispatch import (  # noqa: E402
+    ATTEMPT_MARKER_RE,
+    FINGERPRINT_MARKER_RE,
+    count_healing_attempts,
+    dispatch_healing as _shared_dispatch_healing,
+    extract_fingerprint,
+)
 from scripts.monitoring.fault_schema import FaultEvent, normalize_payload  # noqa: E402
 
-FINGERPRINT_MARKER_RE = re.compile(r"<!--\s*healing-fingerprint:(sha256:[0-9a-f]{64})\s*-->")
 ENVIRONMENT_MARKER_RE = re.compile(r"<!--\s*healing-environment:([a-z0-9_.-]+)\s*-->", re.IGNORECASE)
 ENVIRONMENT_TABLE_RE = re.compile(r"^\|\s*Environment\s*\|\s*`?([a-z0-9_.-]+)`?\s*\|", re.IGNORECASE | re.MULTILINE)
-ATTEMPT_MARKER_RE = re.compile(r"<!--\s*healing-attempt:(\d+)\s*-->")
 
 TRIAGE_LABELS: dict[str, tuple[str, str]] = {
     "triage/ready-for-human": ("b60205", "Requires human triage or intervention"),
@@ -169,27 +174,7 @@ class SubprocessGhClient:
         return json.loads(res.stdout or "[]")
 
     def dispatch_healing(self, number: int, ref: str = "main") -> None:
-        self._run(
-            [
-                "workflow",
-                "run",
-                "agent-ops.yml",
-                *self._repo_args(),
-                "--ref",
-                ref,
-                "-f",
-                "operation=implement",
-                "-f",
-                f"issue={number}",
-                "-f",
-                "healing_mode=true",
-            ]
-        )
-
-
-def extract_fingerprint(body: str) -> str | None:
-    match = FINGERPRINT_MARKER_RE.search(body or "")
-    return match.group(1) if match else None
+        _shared_dispatch_healing(number, ref=ref, repo=self.repo, cwd=self.cwd, runner=self._run)
 
 
 def normalize_environment(value: str | None) -> str:
@@ -205,15 +190,6 @@ def extract_environment(body: str) -> str:
     if match:
         return normalize_environment(match.group(1))
     return "production"
-
-
-def count_healing_attempts(comments: list[dict[str, Any]]) -> int:
-    attempts = 0
-    for comment in comments:
-        body = comment.get("body") or ""
-        for match in ATTEMPT_MARKER_RE.finditer(body):
-            attempts = max(attempts, int(match.group(1)))
-    return attempts
 
 
 def _issue_labels(issue: dict[str, Any]) -> set[str]:
