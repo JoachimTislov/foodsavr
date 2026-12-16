@@ -15,12 +15,13 @@ import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
 import '../utils/collection_types.dart';
-import '../utils/expiry_date_picker.dart';
+import '../utils/expiry_capture.dart';
 import '../utils/stock_status.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/adaptive_sheet.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
+import '../widgets/expiry/expiry_date_input.dart';
 import '../widgets/product/product_icon.dart';
 import '../widgets/product/product_status_style.dart';
 import 'product_form_view.dart';
@@ -177,11 +178,12 @@ class _EntryDetailViewState extends State<EntryDetailView> {
   Future<void> _editDate() async {
     final entry = _entry;
     if (entry == null) return;
-    final date = await pickExpiryDate(
+    final date = await AdaptiveSheet.show<DateTime>(
       context,
-      initialDate: entry.expiryDate,
-      expiringSoonDays:
-          getIt<CollectionPreferencesController>().expiringSoonDays,
+      builder: (_) => _EditExpirySheet(
+        expiryCapture: getIt<ExpiryCapture>(),
+        initialDate: entry.expiryDate,
+      ),
     );
     if (date == null || !mounted) return;
     await _run(
@@ -797,6 +799,34 @@ class _QuantityPickerState extends State<_QuantityPicker> {
               ? 'consumption.thrownAway'.tr()
               : 'consumption.used'.tr(),
         ),
+      ),
+    ],
+  );
+}
+
+class _EditExpirySheet extends StatelessWidget {
+  final ExpiryCapture expiryCapture;
+  final DateTime? initialDate;
+
+  const _EditExpirySheet({
+    required this.expiryCapture,
+    required this.initialDate,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'inventory.detail.expiry'.tr(),
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      const SizedBox(height: 16),
+      ExpiryDateInput(
+        expiryCapture: expiryCapture,
+        date: initialDate,
+        onChanged: (value) => Navigator.of(context).pop(value),
       ),
     ],
   );

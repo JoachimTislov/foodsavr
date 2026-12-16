@@ -10,6 +10,7 @@ import '../interfaces/i_receipt_repository.dart';
 import '../models/receipt_record.dart';
 import '../service_locator.dart';
 import '../services/feature_module_registry.dart';
+import '../utils/startup_loader.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/empty_state_widget.dart';
@@ -89,6 +90,11 @@ class _ReceiptListViewState extends State<ReceiptListView> {
         automaticallyImplyLeading: !AppBreadcrumbs.handlesBack(context),
       ),
       onRefresh: _load,
+      onFirstLoad: () {
+        if (getIt.isRegistered<StartupLoaderGate>()) {
+          getIt<StartupLoaderGate>().ready();
+        }
+      },
       isBodyScrollable: _records.isNotEmpty,
       body: _records.isEmpty
           ? Column(

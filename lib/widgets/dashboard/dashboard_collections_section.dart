@@ -105,12 +105,20 @@ class DashboardCollectionsSection extends StatelessWidget {
             const SizedBox(width: Material3Config.spacing4),
             // The kickstart offers the first one.
             if (collections.isNotEmpty)
-              IconButton(
-                icon: const Icon(Icons.add),
-                tooltip: isShoppingList
-                    ? 'collection.add_shopping_list'.tr()
-                    : 'collection.add_inventory'.tr(),
-                onPressed: () => _create(context),
+              ValueListenableBuilder<bool>(
+                valueListenable: createFlow.guard.busy,
+                builder: (context, busy, _) => IconButton(
+                  icon: busy
+                      ? const SizedBox.square(
+                          dimension: 18, // Material button icon size.
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.add),
+                  tooltip: isShoppingList
+                      ? 'collection.add_shopping_list'.tr()
+                      : 'collection.add_inventory'.tr(),
+                  onPressed: busy ? null : () => _create(context),
+                ),
               ),
           ],
         ),

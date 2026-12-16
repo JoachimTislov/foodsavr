@@ -24,18 +24,31 @@ void main() {
     expect(gate.isDismissed, isFalse);
   });
 
-  testWidgets('stays up on the dashboard until its first data renders', (
-    tester,
-  ) async {
-    await settle(tester, '/dashboard');
-    expect(dismissals, 0);
+  for (final path in [
+    '/dashboard',
+    '/dashboard/my-products',
+    '/dashboard/registry',
+    '/dashboard/receipts',
+    '/dashboard/purchases',
+    '/dashboard/waste',
+    '/dashboard/activity',
+    '/my-inventory',
+    '/shopping-lists',
+    '/select-products',
+  ]) {
+    testWidgets('stays up on $path until its first data renders', (
+      tester,
+    ) async {
+      await settle(tester, path);
+      expect(dismissals, 0);
 
-    gate.ready();
-    await tester.pump();
+      gate.ready();
+      await tester.pump();
 
-    expect(dismissals, 1);
-    expect(gate.isDismissed, isTrue);
-  });
+      expect(dismissals, 1);
+      expect(gate.isDismissed, isTrue);
+    });
+  }
 
   for (final path in ['/', '/auth', '/privacy', '/web-access', '/missing']) {
     testWidgets('is dismissed after the first frame of $path', (tester) async {

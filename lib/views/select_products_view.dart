@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
 import '../services/owned_stock.dart';
+import '../utils/startup_loader.dart';
 import '../controllers/select_products_controller.dart';
 import '../widgets/product/product_select_item.dart';
 import '../widgets/common/retry_scaffold.dart';
@@ -65,6 +66,11 @@ class _SelectProductsViewState extends State<SelectProductsView> {
 
     return RetryScaffold(
       onRefresh: _refreshProducts,
+      onFirstLoad: () {
+        if (getIt.isRegistered<StartupLoaderGate>()) {
+          getIt<StartupLoaderGate>().ready();
+        }
+      },
       fetchOnInit: true,
       isBodyScrollable: true,
       appBar: AppBar(

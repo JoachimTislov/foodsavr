@@ -4,6 +4,9 @@
 - Deleting a product, deleting an inventory with its items, bulk-deleting items (with Undo), and reverting an imported receipt now keep your inventory in sync so removed items do not reappear.
 - Using, discarding, undoing, or adding an expiry date on a product now updates inventory directly, including items that exist only in inventory.
 - Adding products to an inventory, moving bought items from a shopping list, and reviewing estimated dates now read and save directly through the catalogue and inventory, and the empty-inventory prompt hides once an inventory holds more than three items.
+- Editing an inventory batch expiry date now offers camera expiry scanning alongside the calendar picker on supported devices.
+- Deep-linking directly to products, receipts, purchase history, waste, activity, inventories, or shopping lists on the web now keeps the startup loader visible until the destination finishes its first load.
+- The dashboard collection add button now shows progress while a collection is being created, expiring and expired insight tiles open sorted by soonest expiry, and shopping list quantity buttons include accessible tooltips.
 
 ## 2026-12-12
 
