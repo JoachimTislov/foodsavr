@@ -18,8 +18,8 @@ import '../support/localized_app.dart';
 
 void main() {
   late AddProductHarness harness;
-  final soon = DateTime(2030, 1, 1);
-  final later = DateTime(2030, 2, 1);
+  final soon = DateTime.utc(2030, 1, 1);
+  final later = DateTime.utc(2030, 2, 1);
 
   setUpAll(setUpLocalizedApp);
 
@@ -80,6 +80,7 @@ void main() {
   ) async {
     harness.useTallWindow(tester);
     final product = await seed(
+      undated: 1,
       expiries: [
         ExpiryEntry(quantity: 1, expirationDate: later),
         ExpiryEntry(quantity: 2, expirationDate: soon),
@@ -90,21 +91,28 @@ void main() {
     await tester.tap(find.text('Used'));
     await tester.pumpAndSettle();
     expect(find.text('How many?'), findsOneWidget);
-    await tester.tap(find.byTooltip('Increase quantity'));
-    await tester.tap(find.byTooltip('Increase quantity'));
-    await tester.pump();
+    // Default stepper value is 1: consumes from the soonest-expiring batch.
     await tester.tap(find.widgetWithText(FilledButton, 'Used').last);
     await tester.pumpAndSettle();
 
-    expect(await units(), 0);
+    final afterTake = await harness.inventory.listEntries(
+      const OwnerId('user'),
+    );
+    expect(afterTake.singleWhere((e) => e.expiryDate == soon).quantity, 1);
+    expect(afterTake.singleWhere((e) => e.expiryDate == later).quantity, 1);
+    expect(afterTake.singleWhere((e) => e.expiryDate == null).quantity, 1);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
-    expect(await units(), 3);
+    final afterUndo = await harness.inventory.listEntries(
+      const OwnerId('user'),
+    );
+    expect(afterUndo.singleWhere((e) => e.expiryDate == soon).quantity, 2);
+    expect(await units(), 4);
   });
 
-  testWidgets('throwing away the last unit keeps the product at 0', (
+  testWidgets('throwing away the last unit keeps the product at 0 on reload', (
     tester,
   ) async {
     harness.useTallWindow(tester);
@@ -127,6 +135,11 @@ void main() {
           .enabled,
       isFalse,
     );
+
+    final reloaded = await getIt<OwnedStock>().list('user', forceRefresh: true);
+    expect(reloaded, hasLength(1));
+    expect(reloaded.single.id, 'milk');
+    expect(reloaded.single.quantity, 0);
   });
 
   test('concurrent actions do not lose a stock update', () async {
@@ -177,4 +190,32 @@ void main() {
     expect(changes, 3);
     expect(find.text('card'), findsOneWidget);
   });
+
+  testWidgets(
+    'deleting a product from ProductDetailView removes its inventory entries (#346)',
+    (tester) async {
+      harness.useTallWindow(tester);
+      final product = await seed(undated: 2);
+      var deleted = false;
+      await pumpLocalized(
+        tester,
+        ProductDetailView(product: product, onDeleted: () => deleted = true),
+      );
+
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(deleted, isTrue);
+      expect(
+        await harness.inventory.listEntries(const OwnerId('user')),
+        isEmpty,
+      );
+      expect(
+        await getIt<OwnedStock>().list('user', forceRefresh: true),
+        isEmpty,
+      );
+    },
+  );
 }

@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:injectable/injectable.dart';
 
+import '../contracts/ids.dart';
+import '../domains/inventory/api.dart';
 import '../interfaces/i_bulk_items_repository.dart';
 import '../models/collection_model.dart';
 import '../services/sync_status.dart';
@@ -73,8 +75,18 @@ class BulkItemsRepository implements IBulkItemsRepository {
 
   final FirebaseFirestore _firestore;
   final SyncStatus _syncStatus;
+  final InventoryEntryApi? _entries;
 
-  BulkItemsRepository(this._firestore, this._syncStatus);
+  BulkItemsRepository(
+    this._firestore,
+    this._syncStatus, {
+    InventoryEntryApi? entries,
+  }) : _entries = entries;
+
+  static bool _matchesAny(InventoryEntry entry, Set<String> productIds) =>
+      productIds.contains(entry.product.productId.value) ||
+      (entry.legacyProductId != null &&
+          productIds.contains(entry.legacyProductId));
 
   CollectionReference<Map<String, dynamic>> get _collections =>
       _firestore.collection('collections');
@@ -232,11 +244,30 @@ class BulkItemsRepository implements IBulkItemsRepository {
     }
     final added = productIds.difference(alreadyThere);
 
+    final owner = OwnerId(userId);
+    final movedEntries = <(InventoryEntryId, String?)>[];
+    if (_entries != null && productIds.isNotEmpty) {
+      for (final entry in await _entries.listEntries(owner)) {
+        if (!_matchesAny(entry, productIds)) continue;
+        if (fromId != null &&
+            entry.locationId != null &&
+            entry.locationId != fromId) {
+          continue;
+        }
+        if (entry.locationId == toId) continue;
+        movedEntries.add((entry.id, entry.locationId));
+      }
+    }
+
     await _commit(userId, [
       [_union(toId, productIds)],
       for (final MapEntry(:key, :value) in removed.entries)
         [_remove(key, value)],
     ], onRejected);
+
+    for (final (entryId, _) in movedEntries) {
+      await _entries!.moveEntry(owner, entryId, locationId: toId);
+    }
 
     return () async {
       final existing = await _existingCollections(userId);
@@ -245,6 +276,13 @@ class BulkItemsRepository implements IBulkItemsRepository {
           if (existing.contains(key)) [_union(key, value)],
         if (added.isNotEmpty && existing.contains(toId)) [_remove(toId, added)],
       ], onRejected);
+      for (final (entryId, previousLocation) in movedEntries) {
+        final target =
+            previousLocation != null && existing.contains(previousLocation)
+            ? previousLocation
+            : null;
+        await _entries!.moveEntry(owner, entryId, locationId: target);
+      }
     };
   }
 
@@ -263,10 +301,22 @@ class BulkItemsRepository implements IBulkItemsRepository {
           if (productIds.contains(doc.id) && doc.data()['isGlobal'] != true)
             doc.id: doc.data(),
     };
+    final owner = OwnerId(userId);
+    final removedEntries = _entries != null && productIds.isNotEmpty
+        ? [
+            for (final entry in await _entries.listEntries(owner))
+              if (_matchesAny(entry, productIds)) entry,
+          ]
+        : const <InventoryEntry>[];
+
+    final memberTargets = {
+      ...stored.keys,
+      for (final entry in removedEntries) entry.product.productId.value,
+    };
     final memberships = <String, Set<String>>{};
     final textItems = <String, Object?>{};
     for (final doc in (await _owned(_collections, userId)).docs) {
-      final members = _members(doc.data()).intersection(stored.keys.toSet());
+      final members = _members(doc.data()).intersection(memberTargets);
       if (members.isNotEmpty) memberships[doc.id] = members;
       if (doc.id != listId) continue;
       final items = doc.data()['textItems'] as Map? ?? const {};
@@ -277,7 +327,7 @@ class BulkItemsRepository implements IBulkItemsRepository {
 
     // A product and its memberships share a batch, so a rejected batch cannot
     // leave dangling IDs.
-    final parts = _parts(stored.keys, memberships);
+    final parts = _parts(memberTargets, memberships);
     await _commit(
       userId,
       [
@@ -287,7 +337,8 @@ class BulkItemsRepository implements IBulkItemsRepository {
               if (value.any(part.contains))
                 _remove(key, value.intersection(part)),
             for (final id in part)
-              _ProductWrite((batch) => batch.delete(products.doc(id))),
+              if (stored.containsKey(id))
+                _ProductWrite((batch) => batch.delete(products.doc(id))),
           ],
         if (textItems.isNotEmpty)
           [
@@ -304,6 +355,10 @@ class BulkItemsRepository implements IBulkItemsRepository {
       skipGone: true,
     );
 
+    for (final entry in removedEntries) {
+      await _entries!.deleteEntry(owner, entry.id);
+    }
+
     Future<void> undo() async {
       final existing = await _existingCollections(userId);
       await _commit(
@@ -312,9 +367,10 @@ class BulkItemsRepository implements IBulkItemsRepository {
           for (final part in parts)
             [
               for (final id in part)
-                _ProductWrite(
-                  (batch) => batch.set(products.doc(id), stored[id]!),
-                ),
+                if (stored.containsKey(id))
+                  _ProductWrite(
+                    (batch) => batch.set(products.doc(id), stored[id]!),
+                  ),
               for (final MapEntry(:key, :value) in memberships.entries)
                 if (existing.contains(key) && value.any(part.contains))
                   _union(key, value.intersection(part)),
@@ -333,8 +389,35 @@ class BulkItemsRepository implements IBulkItemsRepository {
         onRejected,
         skipGone: true,
       );
+      for (final entry in removedEntries) {
+        final restored =
+            entry.locationId != null && !existing.contains(entry.locationId)
+            ? InventoryEntry(
+                id: entry.id,
+                ownerId: entry.ownerId,
+                product: entry.product,
+                quantity: entry.quantity,
+                expiryDate: entry.expiryDate,
+                estimated: entry.estimated,
+                estimatedFromHistory: entry.estimatedFromHistory,
+                registeredAt: entry.registeredAt,
+                locationId: null,
+                notes: entry.notes,
+                tags: entry.tags,
+                legacyProductId: entry.legacyProductId,
+              )
+            : entry;
+        await _entries!.restoreEntry(restored);
+      }
     }
 
-    return (count: stored.length + textItems.length, undo: undo);
+    final deletedIdentities = <String>{...stored.keys};
+    for (final entry in removedEntries) {
+      final legacyId = entry.legacyProductId;
+      if (legacyId != null && deletedIdentities.contains(legacyId)) continue;
+      deletedIdentities.add(entry.product.productId.value);
+    }
+
+    return (count: deletedIdentities.length + textItems.length, undo: undo);
   }
 }

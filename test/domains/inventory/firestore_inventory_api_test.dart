@@ -114,54 +114,58 @@ void main() {
     expect((await effectsOf().doc('frac-1').get()).exists, false);
   });
 
-  test('consume takes the undated pool and then the latest expiries', () async {
-    final api = buildApi();
-    await api.addEntry(
-      owner,
-      product: milk,
-      quantity: 1,
-      operationId: const OperationId('add-undated'),
-    );
-    await api.addEntry(
-      owner,
-      product: milk,
-      quantity: 2,
-      operationId: const OperationId('add-soon'),
-      expiryDate: expirySoon,
-    );
-    await api.addEntry(
-      owner,
-      product: milk,
-      quantity: 3,
-      operationId: const OperationId('add-late'),
-      expiryDate: expiryLate,
-    );
+  test(
+    'consume takes the soonest expiries first and then the undated pool',
+    () async {
+      final api = buildApi();
+      await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 1,
+        operationId: const OperationId('add-undated'),
+      );
+      await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 2,
+        operationId: const OperationId('add-soon'),
+        expiryDate: expirySoon,
+      );
+      await api.addEntry(
+        owner,
+        product: milk,
+        quantity: 3,
+        operationId: const OperationId('add-late'),
+        expiryDate: expiryLate,
+      );
 
-    final consumed = await api.applyStock(
-      ConsumeStockCommand(
-        operationId: const OperationId('take'),
-        ownerId: owner,
-        lines: const [StockLine(product: milk, quantity: 4)],
-        occurredAt: occurredAt,
-      ),
-    );
-    expect(consumed.entries.single.quantity, 2);
+      final consumed = await api.applyStock(
+        ConsumeStockCommand(
+          operationId: const OperationId('take'),
+          ownerId: owner,
+          lines: const [StockLine(product: milk, quantity: 4)],
+          occurredAt: occurredAt,
+        ),
+      );
+      expect(consumed.entries.single.quantity, 2);
 
-    final docs = await inventoryOf(owner.value).get();
-    final byId = {for (final doc in docs.docs) doc.id: doc.data()};
-    expect(byId.length, 3);
-    final undated = byId.values.singleWhere((d) => d['expiryDate'] == null);
-    expect(undated['quantity'], 0);
-    // The latest-expiring batch gave its units; the soonest keeps them all.
-    final soon = byId.values.singleWhere(
-      (d) => d['expiryDate'] == expirySoon.toIso8601String(),
-    );
-    final late = byId.values.singleWhere(
-      (d) => d['expiryDate'] == expiryLate.toIso8601String(),
-    );
-    expect(soon['quantity'], 2);
-    expect(late['quantity'], 0);
-  });
+      final docs = await inventoryOf(owner.value).get();
+      final byId = {for (final doc in docs.docs) doc.id: doc.data()};
+      expect(byId.length, 3);
+      final undated = byId.values.singleWhere((d) => d['expiryDate'] == null);
+      final soon = byId.values.singleWhere(
+        (d) => d['expiryDate'] == expirySoon.toIso8601String(),
+      );
+      final late = byId.values.singleWhere(
+        (d) => d['expiryDate'] == expiryLate.toIso8601String(),
+      );
+      // Soonest batch empties first (2 -> 0), then late gives 2 (3 -> 1),
+      // leaving undated untouched (1).
+      expect(soon['quantity'], 0);
+      expect(late['quantity'], 1);
+      expect(undated['quantity'], 1);
+    },
+  );
 
   test(
     'revert marks the effect reverted once and keeps its core fields',
