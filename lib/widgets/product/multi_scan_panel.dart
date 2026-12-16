@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../controllers/multi_scan_controller.dart';
+import 'estimated_expiry_indicator.dart';
 
 class MultiScanPanel extends StatelessWidget {
   const MultiScanPanel({
@@ -25,6 +26,17 @@ class MultiScanPanel extends StatelessWidget {
                   title: Text(b.name ?? b.barcode),
                   subtitle: b.date == null
                       ? null
+                      : b.estimated
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(DateFormat.yMMMd().format(b.date!)),
+                            ),
+                            const SizedBox(width: 6),
+                            const EstimatedExpiryIndicator(),
+                          ],
+                        )
                       : Text(DateFormat.yMMMd().format(b.date!)),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,

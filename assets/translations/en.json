@@ -118,6 +118,7 @@
     "estimate": "No date? Estimate it",
     "estimatedFromHistory": "Estimated from this household's history",
     "estimatedFromTypical": "Estimated from typical shelf life",
+    "estimatedTooltip": "Estimated date — confirm when checked",
     "quantity": "Quantity",
     "increase": "Increase quantity",
     "decrease": "Decrease quantity",

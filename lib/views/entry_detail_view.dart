@@ -22,6 +22,7 @@ import '../widgets/common/adaptive_sheet.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/expiry/expiry_date_input.dart';
+import '../widgets/product/estimated_expiry_indicator.dart';
 import '../widgets/product/product_icon.dart';
 import '../widgets/product/product_status_style.dart';
 import 'product_form_view.dart';
@@ -634,12 +635,26 @@ class _ExpiryRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            expiry == null
-                ? 'inventory.detail.noDate'.tr()
-                : DateFormat.yMMMd(locale).format(expiry),
-            style: theme.textTheme.bodyLarge,
-          ),
+          child: expiry != null && entry.estimated
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        DateFormat.yMMMd(locale).format(expiry),
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const EstimatedExpiryIndicator(size: 16),
+                  ],
+                )
+              : Text(
+                  expiry == null
+                      ? 'inventory.detail.noDate'.tr()
+                      : DateFormat.yMMMd(locale).format(expiry),
+                  style: theme.textTheme.bodyLarge,
+                ),
         ),
         IconButton(
           icon: const Icon(Icons.event_available),

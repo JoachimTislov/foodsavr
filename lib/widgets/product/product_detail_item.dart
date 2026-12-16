@@ -6,6 +6,7 @@ class ProductDetailItem extends StatelessWidget {
   final String label;
   final String value;
   final int valueMaxLines;
+  final Widget? valueTrailing;
 
   const ProductDetailItem({
     super.key,
@@ -13,6 +14,7 @@ class ProductDetailItem extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueMaxLines = 1,
+    this.valueTrailing,
   });
 
   @override
@@ -43,13 +45,24 @@ class ProductDetailItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                value,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: valueMaxLines,
-                overflow: TextOverflow.ellipsis,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      value,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: valueMaxLines,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (valueTrailing != null) ...[
+                    const SizedBox(width: 6),
+                    valueTrailing!,
+                  ],
+                ],
               ),
             ],
           ),

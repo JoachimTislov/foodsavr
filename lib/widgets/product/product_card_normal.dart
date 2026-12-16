@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../constants/product_categories.dart';
 import '../../controllers/collection_preferences_controller.dart';
 import '../../models/stocked_product.dart';
+import 'estimated_expiry_indicator.dart';
 import 'product_icon.dart';
 import '../../utils/app_theme.dart';
 
@@ -143,6 +144,10 @@ class ProductCardNormal extends WatchingWidget {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
+                          if (product.soonestExpirationIsEstimated) ...[
+                            const SizedBox(width: 4),
+                            EstimatedExpiryIndicator(color: statusColor),
+                          ],
                         ] else if (daysLeft != null) ...[
                           Icon(
                             Icons.calendar_today,
@@ -158,6 +163,10 @@ class ProductCardNormal extends WatchingWidget {
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
+                          if (product.soonestExpirationIsEstimated) ...[
+                            const SizedBox(width: 4),
+                            const EstimatedExpiryIndicator(),
+                          ],
                         ],
                       ],
                     ),

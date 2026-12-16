@@ -43,6 +43,10 @@ abstract final class AppSizes {
   /// Barcode scanner viewfinder.
   static const double scanHoleWidth = 280;
   static const double scanHoleHeight = 180;
+
+  /// Expiry-date OCR scanner viewfinder strip.
+  static const double ocrScanHoleWidth = 300;
+  static const double ocrScanHoleHeight = 96;
 }
 
 /// Centralized theme configuration for the FoodSavr application.
