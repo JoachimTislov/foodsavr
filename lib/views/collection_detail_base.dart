@@ -27,6 +27,7 @@ import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../utils/collection_types.dart';
 import '../utils/registration_mirror.dart';
+import '../utils/startup_loader.dart';
 import '../utils/user_error.dart';
 import '../widgets/collection/collection_header.dart';
 import '../widgets/collection/delete_collection_sheet.dart';
@@ -627,6 +628,11 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   Widget build(BuildContext context) => RetryScaffold(
     errorMessage: 'collection.errorLoadingProducts'.tr(),
     onRefresh: refreshCollectionAndProducts,
+    onFirstLoad: () {
+      if (getIt.isRegistered<StartupLoaderGate>()) {
+        getIt<StartupLoaderGate>().ready();
+      }
+    },
     fetchOnInit: true,
     isBodyScrollable: true,
     floatingActionButton: buildFab(context),

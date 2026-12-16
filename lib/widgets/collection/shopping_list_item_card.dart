@@ -131,7 +131,7 @@ class ShoppingListItemCard extends StatelessWidget {
                     ),
                     tooltip: product.quantity <= 1
                         ? 'collection.removeItem'.tr()
-                        : null,
+                        : 'a11y.decreaseQuantity'.tr(),
                     onPressed: busy ? null : onDecrease,
                     visualDensity: VisualDensity.compact,
                   ),
@@ -145,6 +145,7 @@ class ShoppingListItemCard extends StatelessWidget {
                   ),
                   IconButton(
                     icon: const Icon(Icons.add),
+                    tooltip: 'a11y.increaseQuantity'.tr(),
                     onPressed: busy ? null : onIncrease,
                     visualDensity: VisualDensity.compact,
                   ),

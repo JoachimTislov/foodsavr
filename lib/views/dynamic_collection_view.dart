@@ -7,6 +7,7 @@ import '../service_locator.dart';
 import '../services/collection_service.dart';
 import '../interfaces/i_auth_service.dart';
 import '../utils/collection_types.dart';
+import '../utils/startup_loader.dart';
 import 'collection_detail_view.dart';
 import 'collection_list_view.dart';
 
@@ -81,8 +82,15 @@ class _DynamicCollectionViewState extends State<DynamicCollectionView> {
   Future<List<Collection>> _fetchCollections() async {
     var userId = _authService.getUserId();
     if (userId == null) return [];
-    final all = await _collectionService.getCollectionsForUser(userId);
-    return all.where((c) => c.type == widget.type).toList();
+    try {
+      final all = await _collectionService.getCollectionsForUser(userId);
+      return all.where((c) => c.type == widget.type).toList();
+    } catch (_) {
+      if (getIt.isRegistered<StartupLoaderGate>()) {
+        getIt<StartupLoaderGate>().ready();
+      }
+      rethrow;
+    }
   }
 
   @override

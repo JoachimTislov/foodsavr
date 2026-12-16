@@ -12,6 +12,7 @@ import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/feature_module_registry.dart';
 import '../services/purchase_history_service.dart';
+import '../utils/startup_loader.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/empty_state_widget.dart';
@@ -120,6 +121,11 @@ class _PurchaseHistoryViewState extends State<PurchaseHistoryView> {
         automaticallyImplyLeading: !AppBreadcrumbs.handlesBack(context),
       ),
       onRefresh: _load,
+      onFirstLoad: () {
+        if (getIt.isRegistered<StartupLoaderGate>()) {
+          getIt<StartupLoaderGate>().ready();
+        }
+      },
       errorMessage: 'purchaseHistory.loadError'.tr(),
       isBodyScrollable: _lines.isNotEmpty,
       body: _lines.isEmpty
