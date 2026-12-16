@@ -12,6 +12,7 @@ import '../services/camera_permission_service.dart';
 import '../services/expiry_scanner_service.dart';
 import '../utils/expiry_date_picker.dart';
 import '../widgets/product/camera_blocked_view.dart';
+import '../widgets/product/ocr_scanner_overlay.dart';
 import '../controllers/collection_preferences_controller.dart';
 import '../controllers/pwa_install_controller.dart';
 
@@ -131,6 +132,7 @@ class _ExpiryScanViewState extends State<ExpiryScanView>
         fit: StackFit.expand,
         children: [
           CameraPreview(camera),
+          const OcrScannerOverlay(),
           Positioned(
             bottom: 96,
             left: 24,

@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/registration_draft.dart';
+import 'estimated_expiry_indicator.dart';
 
 /// The dated stock batches of a registration draft, each removable.
 class ExpiriesSection extends StatelessWidget {
@@ -53,7 +54,16 @@ class ExpiriesSection extends StatelessWidget {
           final batch = entry.value;
           final dateText = DateFormat.yMMMd().format(batch.expiryDate);
           return ListTile(
-            title: Text(dateText),
+            title: batch.estimated
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: Text(dateText)),
+                      const SizedBox(width: 6),
+                      const EstimatedExpiryIndicator(),
+                    ],
+                  )
+                : Text(dateText),
             subtitle: Text(
               'product.quantity_units'.tr(args: [batch.quantity.toString()]),
             ),

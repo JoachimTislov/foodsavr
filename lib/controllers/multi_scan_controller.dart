@@ -9,7 +9,6 @@ import '../contracts/stock_line.dart';
 import '../domains/catalogue/api.dart';
 import '../domains/inventory/api.dart';
 import '../models/registration_draft.dart';
-import '../services/barcode_scanner_service.dart';
 import '../services/scan_stock_service.dart';
 
 class ScannedBatch {
@@ -42,14 +41,12 @@ class MultiScanController extends ChangeNotifier {
     this._inventory,
     this._scans,
     this.userId,
-    this.scanner,
   );
 
   final CatalogueApi _catalogue;
   final InventoryApi _inventory;
   final ScanStockService _scans;
   final String userId;
-  final BarcodeScannerService scanner;
   final batches = <ScannedBatch>[];
   (String barcode, DateTime? printed)? _visibleCode;
   final _pending = <Future<void>>{};

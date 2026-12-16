@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
 import '../../models/stocked_product.dart';
+import '../product/estimated_expiry_indicator.dart';
 import '../product/product_icon.dart';
 import '../product/product_status_style.dart';
 import '../../constants/stock_status.dart';
@@ -89,14 +90,26 @@ class ExpiringItemCard extends StatelessWidget {
               // overflowing at narrow widths or large text scales.
               Flexible(
                 flex: 2,
-                child: Text(
-                  statusText,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    color: timeColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (product.soonestExpirationIsEstimated) ...[
+                      EstimatedExpiryIndicator(color: timeColor),
+                      const SizedBox(width: 4),
+                    ],
+                    Flexible(
+                      child: Text(
+                        statusText,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          color: timeColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

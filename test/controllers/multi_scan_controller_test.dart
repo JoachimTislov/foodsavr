@@ -4,7 +4,6 @@ import 'package:foodsavr/controllers/multi_scan_controller.dart';
 import 'package:foodsavr/domains/catalogue/api.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/service_locator.dart';
-import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/scan_stock_service.dart';
 
 import '../support/add_product_harness.dart';
@@ -17,7 +16,6 @@ void main() {
     getIt<InventoryApi>(),
     getIt<ScanStockService>(),
     'user',
-    BarcodeScannerService(),
   );
 
   test('a stationary package counts once across barcode formats', () async {

@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../constants/product_categories.dart';
 import '../../models/stocked_product.dart';
+import 'estimated_expiry_indicator.dart';
 import 'product_detail_item.dart';
 import 'product_icon.dart';
 import '../../utils/app_theme.dart';
@@ -72,6 +73,9 @@ class ProductDetailsCard extends StatelessWidget {
               icon: Icons.calendar_today,
               label: 'product.soonest_expiration'.tr(),
               value: DateFormat.yMMMMd().format(product.soonestExpirationDate!),
+              valueTrailing: product.soonestExpirationIsEstimated
+                  ? const EstimatedExpiryIndicator(size: 16)
+                  : null,
             ),
             const SizedBox(height: 20),
             ProductDetailItem(
@@ -145,6 +149,10 @@ class ProductDetailsCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (entry.estimated) ...[
+                      EstimatedExpiryIndicator(color: statusColor),
+                      const SizedBox(width: 4),
+                    ],
                     Text(
                       DateFormat.yMMMd().format(entry.expirationDate),
                       style: theme.textTheme.bodyMedium?.copyWith(

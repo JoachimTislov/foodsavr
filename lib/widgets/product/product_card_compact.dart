@@ -4,6 +4,7 @@ import 'package:watch_it/watch_it.dart';
 import '../../controllers/collection_preferences_controller.dart';
 import '../../models/stocked_product.dart';
 import '../../constants/product_categories.dart';
+import 'estimated_expiry_indicator.dart';
 import 'product_icon.dart';
 import 'product_status_style.dart';
 import '../../utils/app_theme.dart';
@@ -95,12 +96,23 @@ class ProductCardCompact extends WatchingWidget {
               if (product.daysUntilExpiration != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 12),
-                  child: Text(
-                    statusMessage,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: statusColor ?? colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (product.soonestExpirationIsEstimated) ...[
+                        EstimatedExpiryIndicator(
+                          color: statusColor ?? colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        statusMessage,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: statusColor ?? colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
             ],
