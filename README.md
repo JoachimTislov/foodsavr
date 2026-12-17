@@ -5,9 +5,9 @@
 [![Project Status: WIP – Work in Progress](https://img.shields.io/badge/status-WIP-orange.svg)](https://wip.badge.style) [![Pull Request](https://github.com/JoachimTislov/foodsavr/actions/workflows/pull-request.yml/badge.svg)](https://github.com/JoachimTislov/foodsavr/actions/workflows/pull-request.yml) [![codecov](https://codecov.io/gh/JoachimTislov/foodsavr/branch/main/graph/badge.svg)](https://codecov.io/gh/JoachimTislov/foodsavr)
 
 `FoodSavr` is a mobile application designed to help you reduce food 
-waste, save time, and manage your grocery expenses efficiently. By tracking 
-inventory and synchronizing with your meal planning, the application ensures you always know 
-what you have and what you need.
+ waste, save time, and manage your grocery expenses efficiently. By tracking
+inventory and helping you manage your shopping list, the application helps you
+keep track of what you have and what you need.
 
 
 <p align="center">
@@ -20,12 +20,11 @@ what you have and what you need.
 - [x] **Inventory Overview:** A clear and concise overview of all your food supplies.
 - [x] **Insightful Dashboard:** Get an at-a-glance overview of items expiring soon.
 - [x] **Third-party integration (Rema Æ app):** Connect with supported grocery stores for easier purchase history import.
-- [x] **Shopping List view:** A basic, manual list for groceries to buy, without direct connection to inventory levels.
+- [x] **Shopping List view:** A basic, manual list for groceries to buy, alongside your inventory.
 - [x] **Customizable Settings:** Language, themes, and app behavior.
 - [x] **Receipt Scanning:** Quickly add items to your inventory by scanning receipts.
 - [ ] **Expiration Tracking:** Get timely reminders before your food expires to reduce waste. (local reminders planned — #198)
 - [ ] **Consumption Analysis:** The app learns your consumption patterns to better predict when you'll run out of items. (auto-generated shopping list planned — #195)
-- [ ] **Meal Planning Sync:** Integrate your inventory with meal plans to create your shopping list. (tracked in #196)
 
 ## Tech Stack
 
