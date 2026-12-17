@@ -164,6 +164,10 @@ class SkillCatalogTest(unittest.TestCase):
         write(self.root / ".gemini/settings.json", "{}\n")
         self.assertEqual([], agent_skills.harness_layout_errors(self.root))
 
+    def test_grok_runtime_config_is_allowed(self) -> None:
+        write(self.root / ".grok/config.toml", "[mcp_servers.repowise]\ncommand = \"python3\"\n")
+        self.assertEqual([], agent_skills.harness_layout_errors(self.root))
+
     def test_repository_catalog_is_valid_and_synced(self) -> None:
         skills = agent_skills.discover(ROOT)
         self.assertEqual([], agent_skills.validation_errors(ROOT, skills))

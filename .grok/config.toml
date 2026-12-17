@@ -1,0 +1,7 @@
+# Project-scoped Grok MCP. Native TOML outranks .mcp.json (which Grok may skip
+# after a Claude import dismiss). Keep command/args aligned with .mcp.json,
+# .codex/config.toml, and .gemini/settings.json (checked by make knowledge-check).
+[mcp_servers.repowise]
+command = "python3"
+args = ["scripts/setup/repowise_tool.py", "mcp"]
+startup_timeout_sec = 150
