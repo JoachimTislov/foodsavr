@@ -102,3 +102,7 @@ Wired constant: `FeatureModuleIds.sharedCatalog`.
 | `lib/domains/catalog/src/memory_shared_catalog_api.dart` | In-memory shared adapter |
 | `lib/domains/catalog/src/catalog_path_migration.dart` | Idempotent `catalogue` → `catalog` path + field rewrite |
 | `specs/registries/feature-modules.yaml` | `sharedCatalog` module declaration |
+
+## Spelling migration
+
+See [spelling-migration.md](spelling-migration.md) for transitional leftovers and #870.
