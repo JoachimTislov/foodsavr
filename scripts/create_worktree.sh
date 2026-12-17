@@ -69,10 +69,11 @@ DART_BIN="$(dirname "$(readlink -f "$FLUTTER_BIN")")/dart"
     exit 1
 }
 
-echo "Installing Repowise index for this worktree..."
-make -C "$TARGET_DIR" -s knowledge-setup || {
-    echo "knowledge-setup failed; worktree exists at $TARGET_DIR. Rerun 'make knowledge-setup' there." >&2
-    exit 1
+# Repowise is normally installed by .githooks/post-checkout during `git worktree add`.
+# Re-ensure here so clones without hooksPath still get a usable index.
+echo "Ensuring Repowise index for this worktree..."
+python3 "$TARGET_DIR/scripts/setup/repowise_tool.py" ensure --soft || {
+    echo "repowise ensure failed; worktree exists at $TARGET_DIR. Rerun 'make knowledge-setup' there." >&2
 }
 
 echo "Worktree ready at $TARGET_DIR"
