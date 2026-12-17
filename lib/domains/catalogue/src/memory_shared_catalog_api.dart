@@ -3,8 +3,6 @@
 /// No Firestore/SQL yet: MVP acceptance is load + query by GTIN with provenance.
 library;
 
-import '../../../contracts/shared_catalog.dart';
-import '../../../contracts/shared_catalog_command.dart';
 import '../api.dart';
 
 /// An in-memory [SharedCatalogApi] for seed ingestion and unit tests.
