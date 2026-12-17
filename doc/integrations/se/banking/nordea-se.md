@@ -22,7 +22,7 @@ Nordea launched open banking APIs in Sweden in September 2018 (account informati
 
 ## Access
 
-- **api-public (regulated)** — portal with Client ID/secret per app (support page on openapi.portal.nordea.com); sandbox supports authorisation flows, account information and payment initiation (per Enable Banking). Live data needs a PSD2 licence. Current portal URL and Swedish AIS endpoint specifics not confirmed.
+- **api-public (regulated)** — portal with Client ID/secret per app (support page on openapi.portal.nordea.com); sandbox supports authorization flows, account information and payment initiation (per Enable Banking). Live data needs a PSD2 license. Current portal URL and Swedish AIS endpoint specifics not confirmed.
 
 ## Data
 
@@ -34,7 +34,7 @@ Merchant-level purchase signal.
 
 ## Risks and constraints
 
-Licence or aggregator required; consent renewal.
+License or aggregator required; consent renewal.
 
 ## Existing work
 

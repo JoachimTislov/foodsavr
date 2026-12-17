@@ -18,11 +18,11 @@ last_verified: 2026-11-21
 
 # Ibotta
 
-Cash-back offers app; its Ibotta Performance Network provides white-labelled offers to retailers and publishers via managed partner onboarding.
+Cash-back offers app; its Ibotta Performance Network provides white-labeled offers to retailers and publishers via managed partner onboarding.
 
 ## Access
 
-- **api-partner** — IPN (ipn.ibotta.com) white-labelled offer API; no public self-serve developer API (per API Evangelist). A Product API OpenAPI doc is listed on Apideck-style catalogs with a service bearer token.
+- **api-partner** — IPN (ipn.ibotta.com) white-labeled offer API; no public self-serve developer API (per API Evangelist). A Product API OpenAPI doc is listed on Apideck-style catalogs with a service bearer token.
 
 ## Data
 

@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Olio
 
-Food and item sharing app between neighbours and with shops. No public API found; relevant to surplus food a user wants to give away.
+Food and item sharing app between neighbors and with shops. No public API found; relevant to surplus food a user wants to give away.
 
 ## Access
 

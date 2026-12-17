@@ -21,7 +21,7 @@ name: Ops & Maintenance
 # - deployment-poll (daily 05:23 UTC, or dispatch): deployment levels (ADR 0005,
 #   specs/deployment-levels.md). Polls usage of every cloud
 #   environment in deploy/instance.yaml against its current level's limits
-#   (KEDA-style triggers) and keeps ONE open issue labelled `deployment-level` up to
+#   (KEDA-style triggers) and keeps ONE open issue labeled `deployment-level` up to
 #   date while any environment recommends warn or promote. Recommend-only: nothing
 #   here changes infrastructure, billing or levels. A future gated `promote` job
 #   would run `levels plan` + apply.sh behind a GitHub Environment with required

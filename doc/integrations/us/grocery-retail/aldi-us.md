@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Aldi US
 
-No API found. Aldi US lacks a loyalty/receipt programme comparable to peers; search found only Aldi Germany and Switzerland unofficial MCP servers.
+No API found. Aldi US lacks a loyalty/receipt program comparable to peers; search found only Aldi Germany and Switzerland unofficial MCP servers.
 
 ## Access
 

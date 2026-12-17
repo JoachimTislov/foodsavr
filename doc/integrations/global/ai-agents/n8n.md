@@ -34,7 +34,7 @@ Glue: lets users wire FoodSavr webhooks to hundreds of apps without FoodSavr bui
 
 ## Risks and constraints
 
-- Sustainable Use licence (not OSI open source, unverified).
+- Sustainable Use license (not OSI open source, unverified).
 
 ## Existing work
 

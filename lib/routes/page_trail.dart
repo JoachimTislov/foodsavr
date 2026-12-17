@@ -19,7 +19,7 @@ class PageTrail extends NavigatorObserver with ChangeNotifier {
   /// Tracked routes, bottom first.
   List<Route<dynamic>> get routes => List.unmodifiable(_routes);
 
-  /// Pushes [builder]'s page on the nearest navigator, labelled [label] in the
+  /// Pushes [builder]'s page on the nearest navigator, labeled [label] in the
   /// breadcrumbs.
   static Future<T?> push<T>(
     BuildContext context, {

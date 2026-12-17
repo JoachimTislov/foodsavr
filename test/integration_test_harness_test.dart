@@ -7,7 +7,7 @@ import 'package:http/testing.dart';
 import '../integration_test/test_harness.dart';
 
 void main() {
-  test('fixture cleanup retries a cancelled delete', () async {
+  test('fixture cleanup retries a canceled delete', () async {
     var attempts = 0;
     final client = MockClient((request) async {
       expect(request.method, 'DELETE');

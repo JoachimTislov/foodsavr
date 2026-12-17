@@ -334,7 +334,7 @@ class FilterTests(StatsTest):
         self.assertEqual(keys("provider"), {"openai": 2})
         self.assertEqual(keys("work_type"), {"implement": 1, "(unknown)": 1})
         with self.assertRaises(ValueError):
-            self.report(group_by="colour")
+            self.report(group_by="color")
 
 
 class EmptyTests(StatsTest):

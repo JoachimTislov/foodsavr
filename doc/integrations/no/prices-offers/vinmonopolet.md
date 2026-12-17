@@ -28,7 +28,7 @@ Vinmonopolet runs an official developer portal. The Open product needs only regi
 
 ## Data
 
-Products API operations: product details, half-yearly sales in litres per store per product group, monthly sales per article. Stores API: store list (a community library says about 126 stores, no pagination, unverified). Community clients (`vinmonopolet-ts`) also expose stock and prices.
+Products API operations: product details, half-yearly sales in liters per store per product group, monthly sales per article. Stores API: store list (a community library says about 126 stores, no pagination, unverified). Community clients (`vinmonopolet-ts`) also expose stock and prices.
 
 ## FoodSavr mapping
 

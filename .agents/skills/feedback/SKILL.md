@@ -49,7 +49,7 @@ Infer one outcome per cluster from the evidence, the lowest rung that fits:
 |---|---|---|---|
 | **discovery** | the cause or scope is unknown and the answer lives in this repo, its data, or its logs | a discovery issue with the question, where to look, and what would settle it | `diagnosing-bugs`, `domain` |
 | **research** | the answer lives outside the repo (standards, libraries, competitor behavior, platform policy) | a research question with the decision it unblocks | `research` |
-| **triage** | the finding is real but its value, priority, or direction is the owner's call | an issue labelled `triage/needs-triage` with the evidence | `triage` |
+| **triage** | the finding is real but its value, priority, or direction is the owner's call | an issue labeled `triage/needs-triage` with the evidence | `triage` |
 | **issue** | the problem and the wanted behavior are both clear | an issue with acceptance criteria | `issue`, then `implement` |
 | **pr** | the fix is small, local, fully specified by the evidence, and revertable (copy, config, a one-line guard) | the change itself in a worktree branch (fully specified, it needs no plan), or an issue when another session owns the area | `pr` |
 

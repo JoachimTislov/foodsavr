@@ -245,7 +245,7 @@ else:
             "green": ([("Decide whether to run CI", "success"), ("Check & Test", "success")], "true"),
             "failed suite": ([("Decide whether to run CI", "success"), ("Check & Test", "failure")], "false"),
             "failed preflight": ([("Decide whether to run CI", "failure"), ("Check & Test", "skipped")], "false"),
-            "cancelled suite": ([("Decide whether to run CI", "success"), ("Check & Test", "cancelled")], "false"),
+            "canceled suite": ([("Decide whether to run CI", "success"), ("Check & Test", "cancelled")], "false"),
             "no gate job": ([("Build documentation", "success")], "false"),
         }
         for label, (jobs, expected) in cases.items():

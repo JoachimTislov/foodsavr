@@ -1,6 +1,6 @@
 # Training and adapting LLMs on specific codebases (research notes, compiled 2026-12-02)
 
-Reading notes: most 2025-2026 sources are arXiv preprints, not peer reviewed unless a venue is named. Numbers come from fetched pages summarised by a fetch tool or extracted PDF text; verify any headline number against the original before quoting. Numbers are not comparable across papers (different tasks and metrics). "EM" = exact match; "pp" = percentage points.
+Reading notes: most 2025-2026 sources are arXiv preprints, not peer reviewed unless a venue is named. Numbers come from fetched pages summarized by a fetch tool or extracted PDF text; verify any headline number against the original before quoting. Numbers are not comparable across papers (different tasks and metrics). "EM" = exact match; "pp" = percentage points.
 
 ## Q1. Measured gains and failures of project-specific fine-tuning versus retrieval or prompting
 
@@ -29,17 +29,17 @@ No method wins consistently: weight adaptation beats retrieval clearly in some s
 - Oracle file/function hints raised the base 4B only 3.95 to 5.37 and a task-centric model 17.51 to 19.21, while the repo-centric model without hints scored 24.29 (this 24.29 differs from the 20.62 in Table 1; settings apparently differ). — [same](https://arxiv.org/html/2601.21649)
 - LoRA rank 128 scored 17.23 vs 24.29 for full fine-tuning (18.36 with oracle hints). — [same](https://arxiv.org/html/2601.21649)
 
-**Industry and organisation-level fine-tuning**
+**Industry and organization-level fine-tuning**
 - Meta CodeCompose (InCoder-1.3B fine-tuned on internal code), offline EM public to fine-tuned: Python 23.1 to 48.8%, Hack 14.2 to 57.7%, Flow 18.6 to 52.2%, C++ 23.4 to 40.0%. Data: tens of millions of files, a few billion LOC; 4 days on 128 A100s. This is far beyond small-project scale. — [Meta, ICSE-SEIP 2024](https://arxiv.org/html/2305.12050)
 - Same system: 22% acceptance rate over 4.5M single-line suggestions; 8% of changed code authored via the tool. — [Meta](https://arxiv.org/pdf/2305.12050)
-- Organisation-specific models (Apache 1,161 Java repos, Spring 68): org-specific T5-small raised EM for 93% of Apache developers (mean +7.84%, median +4.00%) and matched a generic T5-large about 10x its size. Training sets 17.6k-908k instances. No RAG comparison. — [Why Personalizing... Matters, ACM TOSEM](https://arxiv.org/html/2503.14201)
+- Organization-specific models (Apache 1,161 Java repos, Spring 68): org-specific T5-small raised EM for 93% of Apache developers (mean +7.84%, median +4.00%) and matched a generic T5-large about 10x its size. Training sets 17.6k-908k instances. No RAG comparison. — [Why Personalizing... Matters, ACM TOSEM](https://arxiv.org/html/2503.14201)
 - Two enterprise repos (C/C++ about 13M lines; Java about 1.3M lines): supervised fine-tuning of 8B models on "semantic scope" samples (200k-317k training samples) beat base and RAG on Levenshtein distance; no EM or cost reported, small test sets (156-173), some table garbling. — [Semantic Scopes, 2026](https://arxiv.org/html/2602.05780)
 
-**Private / low-resource APIs (closest analogue to "teach a small model project APIs")**
+**Private / low-resource APIs (closest analog to "teach a small model project APIs")**
 - Excel-formula functions; 6,440 validated synthetic samples from GPT-4o (about 50% of generations passed validation), LoRA r=64. Execution match base / oracle RAG / FT on raw docs / FT on synthetic QA: Qwen2.5-Coder-3B 15.34/18.94/13.62/28.64; Coder-14B 46.95/53.52/40.22/54.93; Qwen2.5-14B 50.70/49.45/46.64/51.02. Non-oracle RAG often lowered accuracy; fine-tuning on raw documentation often hurt; the synthetic advantage nearly vanishes at 14B. — [Synthetic Function Demonstrations, 2025](https://arxiv.org/html/2503.18760v1)
 - HarmonyOS API study: plain-text RAG 9.26% Pass@1 vs 8.33% direct; authors conclude RAG cannot replace synthetic-data fine-tuning in data-scarce settings (seen via search summary only). — [HarmonyOS KG synthesis](https://arxiv.org/pdf/2512.00380)
 - Opposite direction for unfamiliar Python-library APIs: documentation retrieval raised pass rate of four LLMs from 0.2144 to 0.4273 (top-5); noisy API names in docs reduce it (search summary only). — [When LLMs Meet API Documentation](https://arxiv.org/pdf/2503.15231)
-- DSL generation: optimised RAG matched fine-tuning and handled unseen APIs better; fine-tuned model hallucinated fewer API names (search summary only). — [DSL FT vs RAG](https://arxiv.org/html/2407.02742)
+- DSL generation: optimized RAG matched fine-tuning and handled unseen APIs better; fine-tuned model hallucinated fewer API names (search summary only). — [DSL FT vs RAG](https://arxiv.org/html/2407.02742)
 
 **LoRA specifically**
 - For code, LoRA "substantially underperforms full finetuning" in standard low-rank settings but forgets less (Llama-2 7B scale, not project-specific). — [LoRA Learns Less and Forgets Less](https://arxiv.org/abs/2405.09673)
@@ -102,7 +102,7 @@ Weight knowledge decays as code changes, though how fast depends on the task and
 - Evo adapter cold build 34-257 s on an H100; per-repo LoRA about 5 min per repo. — [v2](https://arxiv.org/html/2606.06492v2)
 - "Keeping Code-Aware LLMs Fresh" (Nov 2025; question-to-file-path task, Flask/SQLAlchemy/Pandas/Poetry, small test sets of 24-48 on Flask): Flask new-only EM: stale base 0.54, diff-in-prompt 0.88, incremental FT with 96 new/192 old 0.96. The 96 new/96 old mix collapsed to 0.29 on new (and 0.13 on old with 96 old/96 new). — [arXiv 2511.14022](https://arxiv.org/pdf/2511.14022)
 - Same paper, Pandas: in-context English change summaries reached about 0.80-0.86 on new items while the best incremental fine-tune reached about 0.29-0.35, with old-item accuracy for in-context about 0.21-0.31 vs about 0.35-0.40 for fine-tuning (metric labels in the extracted tables are partly ambiguous). Results were highly sensitive to learning rate, epochs and mix. — [same](https://arxiv.org/pdf/2511.14022)
-- Temporal Adaptive Fine-Tuning (Oct 2026): preference optimisation against obsolete knowledge plus replay gave about 18% relative improvement on updated knowledge and roughly doubled retention versus retraining baselines (relative figures only, QA task). — [TAFT](https://arxiv.org/abs/2610.19970)
+- Temporal Adaptive Fine-Tuning (Oct 2026): preference optimization against obsolete knowledge plus replay gave about 18% relative improvement on updated knowledge and roughly doubled retention versus retraining baselines (relative figures only, QA task). — [TAFT](https://arxiv.org/abs/2610.19970)
 - SWE-Spot counter-evidence: experts frozen at a 2020 cutoff showed no significant correlation between issue date and resolution rate over about three years (p=0.498), on mature repos. — [SWE-Spot](https://arxiv.org/html/2601.21649)
 - Overfitting/forgetting: see Q1 (Tencent HumanEval -24%; per-repo LoRA below baseline on 10.5% of repos). LoRA forgets less than full fine-tuning but learns less. — [Tencent](https://arxiv.org/html/2505.15179v1), [Code2LoRA v2](https://arxiv.org/html/2606.06492v2), [LoRA Learns Less](https://arxiv.org/abs/2405.09673)
 - Outdated/deprecated API suggestion is a documented failure of code LLMs under library evolution (search summary only). — [Deprecated APIs study](https://arxiv.org/html/2406.09834v1)

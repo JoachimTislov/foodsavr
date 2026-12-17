@@ -659,7 +659,7 @@ void _registerDeletionTests() {
       testWidgets(
         removeDiscoveredCollection
             ? 'queued delete recovers when a discovered collection disappears'
-            : 'single delete queues one atomic offline write before acknowledgement',
+            : 'single delete queues one atomic offline write before acknowledgment',
         (tester) async {
           expect(await products.getProducts(owner), hasLength(2));
           await collectionService.getCollectionsForUser(owner);

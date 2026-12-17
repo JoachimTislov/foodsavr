@@ -5227,7 +5227,7 @@ def build_parser() -> argparse.ArgumentParser:
     trace.add_argument("ref")
     trace.add_argument("--json", action="store_true")
     trace.add_argument("--online", action="store_true", help="enrich via gh (10s timeout per call)")
-    trace.add_argument("--infer", action="store_true", help="also guess sessions from time windows (labelled inferred; never counted as coverage)")
+    trace.add_argument("--infer", action="store_true", help="also guess sessions from time windows (labeled inferred; never counted as coverage)")
     trace.add_argument("--no-projection", action="store_true", help="compute from git directly instead of the SQLite projection")
     trace.add_argument("--index", default=str(INDEX))
     trace.add_argument("--root", default=str(ROOT))

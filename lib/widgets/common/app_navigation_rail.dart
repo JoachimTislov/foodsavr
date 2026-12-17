@@ -126,7 +126,7 @@ class AppNavigationRail extends StatelessWidget {
   }
 }
 
-/// A slim, labelled icon button at the bottom of the rail.
+/// A slim, labeled icon button at the bottom of the rail.
 class _RailFooterButton extends StatelessWidget {
   final AppNavigationRailItem item;
   final bool selected;

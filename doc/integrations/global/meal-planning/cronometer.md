@@ -23,7 +23,7 @@ Detailed nutrition tracker. Offers data export (CSV) for diary, nutrition and bi
 ## Access
 
 - **export** - Settings > Account > Export Data: servings, daily nutrition, exercises, biometrics CSV.
-- **api-partner** - Cronometer API/partner programme (unverified).
+- **api-partner** - Cronometer API/partner program (unverified).
 
 ## Data
 

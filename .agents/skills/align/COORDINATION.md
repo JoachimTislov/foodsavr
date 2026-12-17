@@ -72,9 +72,9 @@ Requested response: ready at this SHA / working / hold with reason:
 Next owner and resume condition:
 ```
 
-An acknowledgement must identify the PR/revision and intended action. An
+An acknowledgment must identify the PR/revision and intended action. An
 automated check event, posted message, elapsed timeout, or lack of objection
-is not an acknowledgement. Revalidate if the owner pushes after agreeing.
+is not an acknowledgment. Revalidate if the owner pushes after agreeing.
 Record a human or agent hold with its reason and how it can be cleared.
 
 The invocation authorizes coordination messages about this task, not unrelated

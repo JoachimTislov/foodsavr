@@ -238,7 +238,7 @@ Use this table to verify whether any closed issue `<= #846` has already been aud
 | **#429** Queue: batch 3 - bug fixes, design polish, cleanup, and test/prod split | 2026-12-07 | `COMPLETED` | `MET` | Verified in §8.2 |
 | **#415** heal(web): ConsoleError - requestStorageAccess: Permission denied. | 2026-11-24 | `COMPLETED` | `MET` | Verified in §8.2 |
 | **#413** heal(web): PageError - Error | 2026-11-24 | `COMPLETED` | `UNVERIFIABLE OFFLINE` | Transient `PageError` on retired `my-foodsavr-store.web.app` |
-| **#398** bug(ci): label events cancel Validation runs and CANCELLED checks block the merge gate | 2026-11-23 | `COMPLETED` | `MET` | Verified in §8.2 |
+| **#398** bug(ci): label events cancel Validation runs and CANCELED checks block the merge gate | 2026-11-23 | `COMPLETED` | `MET` | Verified in §8.2 |
 | **#397** task(agents): repository JSONL logs make every logging PR conflict on GitHub | 2026-11-23 | `COMPLETED` | `MET` | Verified in §8.2 |
 | **#390** feat(legal): legal document sets per environment and loader | 2026-12-07 | `COMPLETED` | `PARTIAL` (Low, Tracked) | #732 |
 | **#383** feat(modules): module resolver with Remote Config kill switches and user hiding | 2026-12-07 | `COMPLETED` | `MET` | Verified in §8.2 |
@@ -424,7 +424,7 @@ Use this table to verify whether any closed issue `<= #846` has already been aud
 - **#431**: `agentctl.py:4281` persists bounded redacted `review_output`; `scripts/github/pr_review.py:2370-2402,3053-3076` propagates findings and sets `status="skipped"` / `reason="no-review-output"` when missing, tested in `scripts/github/test_pr_review.py:773-876`.
 - **#429**: Batch 3 queue tracker issue (closed as superseded by subsequent queue batches; current open batch `#814`).
 - **#415**: `requestStorageAccess: Permission denied.` reCAPTCHA console noise filtered cleanly by `isRecaptchaStorageAccessNoise` (`scripts/monitoring/probe_web.mjs:19-37,138`), covered in `scripts/monitoring/test_monitor_web.py:102-150`.
-- **#398**: (`bug(ci): label events cancel Validation runs and CANCELLED checks block the merge gate`) — **MET**: `.github/workflows/pull-request.yml` (`labeled` / concurrency grouping) and `scripts/github/checks.py` handle cancelled check conclusions with tests (`test_checks.py`, `test_merge_gate.py`).
+- **#398**: (`bug(ci): label events cancel Validation runs and CANCELLED checks block the merge gate`) — **MET**: `.github/workflows/pull-request.yml` (`labeled` / concurrency grouping) and `scripts/github/checks.py` handle canceled check conclusions with tests (`test_checks.py`, `test_merge_gate.py`).
 - **#397**: (`task(agents): repository JSONL logs make every logging PR conflict on GitHub`) — **MET**: Per-event logs resolved merge conflicts and were later retired under `#665`; `scripts/agents/check_logs.py` passes.
 - **#383**: (`feat(modules): module resolver with Remote Config kill switches and user hiding`) — **MET**: `FeatureModuleResolver` (`lib/services/feature_module_resolver.dart`), Remote Config backing, and user module preferences are wired (`#465` tracks ADR 0008 follow-up).
 - **#382**: (`task(modules): feature-module seam and bundled module registry`) — **MET**: `FeatureModuleRegistry` (`lib/services/feature_module_registry.dart`) loads bundled `specs/registries/feature-modules.yaml` and is schema-checked.

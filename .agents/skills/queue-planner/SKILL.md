@@ -58,7 +58,7 @@ Two lanes in one batch never share a file region, and no lane touches a locked r
 3. **Stack**: when one candidate genuinely builds on another's code, stack it within the depth limit.
 4. **Defer**: otherwise the lower-priority candidate waits until the conflicting lane merges, not for the whole batch.
 
-Prioritise among candidates: bugs with `risk/security`, then frontier work that unblocks the most issues, then issues that free hot seams, then the rest. Done when the footprints of the chosen lanes are pairwise disjoint per region.
+Prioritize among candidates: bugs with `risk/security`, then frontier work that unblocks the most issues, then issues that free hot seams, then the rest. Done when the footprints of the chosen lanes are pairwise disjoint per region.
 
 ## 6. Shape the batch
 
@@ -80,4 +80,4 @@ When the batch's lanes are merged or carried over, comment a retro on the queue 
 
 ## 9. Preempt an active batch
 
-When urgent work must land ahead of the batch, ask the owner to pause gate merges with `make review-mode MODE=manual` and wait for the command to confirm that active gate runs are cancelled and drained before relying on manual review. The gate then makes no writes, and the owner merges the urgent PR directly after checks pass. Leave other PRs ready and the `queue:batch` issue intact; record the pause on that issue and restore `AUTO_REVIEW` once the urgent work lands.
+When urgent work must land ahead of the batch, ask the owner to pause gate merges with `make review-mode MODE=manual` and wait for the command to confirm that active gate runs are canceled and drained before relying on manual review. The gate then makes no writes, and the owner merges the urgent PR directly after checks pass. Leave other PRs ready and the `queue:batch` issue intact; record the pause on that issue and restore `AUTO_REVIEW` once the urgent work lands.

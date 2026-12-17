@@ -259,7 +259,7 @@ PROBE_SCAN_BUDGET = 10
 # delivery/branch-ci (#635): the latest completed run of each active workflow on each
 # long-lived branch, judged by the run's own conclusion (check classes decide merge
 # readiness only, so a red merge-gate or advisory job still turns its run red). PR- and issue-scoped events run on the default branch but judge
-# a PR or an issue, not the branch, so they are left out; a cancelled or skipped run
+# a PR or an issue, not the branch, so they are left out; a canceled or skipped run
 # is no verdict, so the previous run of that workflow decides.
 BRANCH_CI_SKIPPED_EVENTS = frozenset({
     "pull_request", "pull_request_target", "pull_request_review", "pull_request_review_comment",

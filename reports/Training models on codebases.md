@@ -14,7 +14,7 @@ For Dart you would have to build the engine. The public type-constrained impleme
 
 Restriction also does not buy compute. Masking leaves the model's forward pass unchanged. Savings come from skipping forced tokens ([LMSYS](https://www.lmsys.org/blog/2024-02-05-compressed-fsm)), shrinking the output layer ([FlashHead](https://arxiv.org/abs/2603.14591)), or retrying less. For app code, the plausible win is templates: your tooling writes the fixed scaffold and the model fills slots, so those tokens are never generated. That is a design inference; no controlled study of it turned up.
 
-Verification does not go away either. Even a perfect type guarantee says nothing about behaviour, so tests and review stay. `dart analyze` followed by a repair attempt gets much of the benefit with no research engineering, although no head-to-head cost comparison with constrained decoding exists.
+Verification does not go away either. Even a perfect type guarantee says nothing about behavior, so tests and review stay. `dart analyze` followed by a repair attempt gets much of the benefit with no research engineering, although no head-to-head cost comparison with constrained decoding exists.
 
 ## Fine-tuning helps small models on narrow tasks, unevenly
 
@@ -33,7 +33,7 @@ Fine-tuning there also cost about 24% of general coding ability on the HumanEval
 
 Agentic work, where the model resolves tasks over several steps, has one encouraging result. [SWE-Spot](https://arxiv.org/html/2601.21649) trained a 4B model per repository on 8,000 synthetic trajectories and matched GPT-4.1-mini on its execution average, for about **$2,500 in data generation and $40 in training**. Absolute pass rates stayed low, about 6 to 23% per task, and the targets were mature Python-heavy projects with rich histories.
 
-Specialisation lets a small model replace a large one mainly on closed, automatically checkable tasks such as [API calls](https://arxiv.org/pdf/2402.09615) or a [domain-specific language](https://arxiv.org/pdf/2609.23367), often measured against older frontier models. Counterexamples exist for [harder domain code](https://arxiv.org/pdf/2308.16458). Gains also shrink as base models grow: synthetic-data tuning on a private function library nearly doubled a 3B model's score and added almost nothing at 14B ([study](https://arxiv.org/html/2503.18760v1)).
+Specialization lets a small model replace a large one mainly on closed, automatically checkable tasks such as [API calls](https://arxiv.org/pdf/2402.09615) or a [domain-specific language](https://arxiv.org/pdf/2609.23367), often measured against older frontier models. Counterexamples exist for [harder domain code](https://arxiv.org/pdf/2308.16458). Gains also shrink as base models grow: synthetic-data tuning on a private function library nearly doubled a 3B model's score and added almost nothing at 14B ([study](https://arxiv.org/html/2503.18760v1)).
 
 Dart evidence is thin but not empty. A single-author preprint tuned a 0.5B model on Flutter editing tasks and reached **90% compile/analyze success** when it rewrote whole files, against 50% when it emitted diffs ([Diffs vs Whole Files](https://arxiv.org/pdf/2609.05779)). It shows that output format matters enormously. It does not show functional correctness or any gain over an untuned model.
 

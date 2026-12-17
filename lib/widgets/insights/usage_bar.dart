@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
 
-/// A labelled figure above a bar filling [value] / [largest] of the width.
+/// A labeled figure above a bar filling [value] / [largest] of the width.
 class UsageBar extends StatelessWidget {
   final String label;
   final int value;

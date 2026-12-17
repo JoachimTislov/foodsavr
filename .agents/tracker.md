@@ -16,7 +16,7 @@ External pull requests are not a triage request surface.
 
 ## Wayfinding operations
 
-Used by `wayfinder`. The **map** is one issue labelled `wayfinder:map`; its tickets are sub-issues labelled `wayfinder:<research|prototype|grilling|task>`.
+Used by `wayfinder`. The **map** is one issue labeled `wayfinder:map`; its tickets are sub-issues labeled `wayfinder:<research|prototype|grilling|task>`.
 
 - **Frontier**: the map's open sub-issues with no open blocker and no assignee; first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
@@ -24,11 +24,11 @@ Used by `wayfinder`. The **map** is one issue labelled `wayfinder:map`; its tick
 
 ## Queue operations
 
-Used by `queue-planner`. A **batch** is one issue titled `Queue: batch N - <theme>` and labelled `queue:batch` (unmanaged, created on first use); its body holds the lanes table, integration order, owner actions, and deferred issues. Lane issues keep their epic parents and are linked from the table, never re-parented. The open `queue:batch` issue is the current batch; its closing retro feeds the next.
+Used by `queue-planner`. A **batch** is one issue titled `Queue: batch N - <theme>` and labeled `queue:batch` (unmanaged, created on first use); its body holds the lanes table, integration order, owner actions, and deferred issues. Lane issues keep their epic parents and are linked from the table, never re-parented. The open `queue:batch` issue is the current batch; its closing retro feeds the next.
 
 ## Flow operations
 
-Used by `integration-flow`. The **flow tracker** is one open issue per scope, titled `Integration flow` (whole queue) or `Integration flow: <label>` (scoped pass), and labelled `flow:tracker` (unmanaged, created on first use, pinned); its body is the current state and each pass appends one comment. Batches stay `queue:batch` issues linked from it.
+Used by `integration-flow`. The **flow tracker** is one open issue per scope, titled `Integration flow` (whole queue) or `Integration flow: <label>` (scoped pass), and labeled `flow:tracker` (unmanaged, created on first use, pinned); its body is the current state and each pass appends one comment. Batches stay `queue:batch` issues linked from it.
 
 ## Labels
 

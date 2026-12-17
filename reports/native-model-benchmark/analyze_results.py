@@ -186,7 +186,7 @@ def main():
     print(f"{'Task':14s} " + " ".join(f"{s:6s}" for _, s in short_models) + " | Pass/Att | Subject")
     sym_map = {
         None: "PASS",
-        "wrong behaviour": "BEHAV",
+        "wrong behavior": "BEHAV",
         "type error": "TYPE",
         "unknown symbol": "SYMB",
         "timeout": "TIME",

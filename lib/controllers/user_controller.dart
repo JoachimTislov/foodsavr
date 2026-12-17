@@ -175,7 +175,7 @@ class UserController extends ChangeNotifier {
       _signInWithProvider(SignInProvider.guest, _authService.signInAsGuest);
 
   /// Returns whether sign-in succeeded. A failure sets [errorMessage], except
-  /// when the user cancelled.
+  /// when the user canceled.
   Future<bool> _signInWithProvider(
     SignInProvider provider,
     Future<void> Function() signIn,

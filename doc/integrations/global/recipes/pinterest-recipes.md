@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Pinterest (recipe pins)
 
-Pinterest boards contain saved recipe pins that link to recipe sites. Pinterest API v5 lets users authorise access to their boards and pins; Rich Pins carry schema.org-style recipe metadata.
+Pinterest boards contain saved recipe pins that link to recipe sites. Pinterest API v5 lets users authorize access to their boards and pins; Rich Pins carry schema.org-style recipe metadata.
 
 ## Access
 

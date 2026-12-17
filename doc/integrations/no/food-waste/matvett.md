@@ -9,7 +9,7 @@ auth: none
 data: [offers]
 item_level: false
 cost: unknown
-user_base: Norwegian industry food-waste organisation
+user_base: Norwegian industry food-waste organization
 tos_risk: low
 fit: 1
 status: researched

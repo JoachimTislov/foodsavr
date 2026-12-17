@@ -37,7 +37,7 @@ Purchases with line items, store and date. Quantity and EAN presence per line is
 ## Risks and constraints
 
 - BankID login must be user-driven; automating it holds user sessions and is not officially sanctioned.
-- Receipts are personal data; GDPR consent and minimisation needed.
+- Receipts are personal data; GDPR consent and minimization needed.
 - Kivra may change its login flow; no read API contract.
 
 ## Existing work

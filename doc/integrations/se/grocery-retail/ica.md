@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # ICA (app, Stammis, shopping lists)
 
-ICA is Sweden's largest grocery retailer. The ICA app holds shopping lists, favourite stores, weekly offers, Stammis bonus balance, saved recipes and barcode lookup. There is no official public API. Item-level purchase data most likely comes through digital receipts in Kivra (see `se-kivra`); the private app API gives purchase totals only.
+ICA is Sweden's largest grocery retailer. The ICA app holds shopping lists, favorite stores, weekly offers, Stammis bonus balance, saved recipes and barcode lookup. There is no official public API. Item-level purchase data most likely comes through digital receipts in Kivra (see `se-kivra`); the private app API gives purchase totals only.
 
 ## Access
 
@@ -28,13 +28,13 @@ ICA is Sweden's largest grocery retailer. The ICA app holds shopping lists, favo
 
 ## Data
 
-- Shopping lists with items and categories (free text), favourite stores, per-store offers, bonus balance, saved/random recipes, product by EAN/GTIN.
+- Shopping lists with items and categories (free text), favorite stores, per-store offers, bonus balance, saved/random recipes, product by EAN/GTIN.
 - Purchase history via ica-hub: months, and per purchase date, store, total, discount. No line items. Only available for roughly 30 minutes to a few hours after a fresh web BankID login.
 
 ## FoodSavr mapping
 
 - Shopping lists: two-way sync with FoodSavr lists (free-text items, no EAN).
-- Offers per favourite store: offers input class.
+- Offers per favorite store: offers input class.
 - Recipes: ingredients to recipes/lists.
 - Purchases: totals only here; line items require the Kivra receipt route.
 

@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Enable Banking
 
-Finnish PSD2 aggregator that fronts many banks behind one Accounts API. Included because it is Nordic-centred (Tink and GoCardless are global and skipped). Merchant-level data only.
+Finnish PSD2 aggregator that fronts many banks behind one Accounts API. Included because it is Nordic-centered (Tink and GoCardless are global and skipped). Merchant-level data only.
 
 ## Access
 

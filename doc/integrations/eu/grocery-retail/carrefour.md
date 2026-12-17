@@ -9,7 +9,7 @@ auth: unknown
 data: [prices, products, offers]
 item_level: false
 cost: unknown
-user_base: Carrefour in FR, ES, IT, BE, PL, RO and others; large loyalty programmes
+user_base: Carrefour in FR, ES, IT, BE, PL, RO and others; large loyalty programs
 tos_risk: medium
 fit: 2
 status: researched

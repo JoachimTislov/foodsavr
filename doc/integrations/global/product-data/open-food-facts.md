@@ -39,7 +39,7 @@ Enrichment only: barcode to `LineItem` name, brand, quantity, category, allergen
 
 ## Risks and constraints
 
-- ODbL database licence, DbCL contents, CC BY-SA images: attribution and share-alike obligations when redistributing derived data.
+- ODbL database license, DbCL contents, CC BY-SA images: attribution and share-alike obligations when redistributing derived data.
 - Missing/incorrect entries are common; treat as best-effort.
 - IP-based limits: shared egress from a backend can hit limits; prefer client-side lookups or a local dump.
 

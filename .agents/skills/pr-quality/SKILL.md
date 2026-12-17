@@ -24,7 +24,7 @@ The fixed point is what the invocation names (SHA, branch, tag, PR base); otherw
 
 | Axis | Brief | Under |
 |---|---|---|
-| Standards | every place the diff breaks a documented standard (cite file and rule), and any baseline smell (name it, quote the hunk); hard violations apart from judgement calls; only findings that improve correctness, safety, architecture, or future work | 400 words |
+| Standards | every place the diff breaks a documented standard (cite file and rule), and any baseline smell (name it, quote the hunk); hard violations apart from judgment calls; only findings that improve correctness, safety, architecture, or future work | 400 words |
 | Spec | requirements missing or partial; behavior not asked for; requirements implemented wrongly; quote the spec line for each | 400 words |
 | Tests | the changed and added tests, run through `quality` | 300 words |
 | Domain | the changed domain code, run through `domain` | 300 words |

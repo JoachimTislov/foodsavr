@@ -11,7 +11,7 @@ export 'src/memory_shared_catalog_api.dart' show MemorySharedCatalogApi;
 /// `lookupBarcode` keeps the real precedence: the owner's personal registry,
 /// then [globalEntries], then the [registry] of external providers. The
 /// publication gate here is permissive: a fake records what a caller asks it
-/// to; the real gate's behaviour is tested against the Firestore adapter.
+/// to; the real gate's behavior is tested against the Firestore adapter.
 class FakeCatalogApi implements CatalogApi {
   FakeCatalogApi({this.registry, List<CatalogEntry> globalEntries = const []})
     : globalEntries = [...globalEntries];

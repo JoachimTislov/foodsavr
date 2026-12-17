@@ -82,7 +82,7 @@ All domains may import `lib/contracts/`, `lib/ui/`, and `lib/platform/`, and non
 
 - An admin of the owner or group controls whether purchases are captured in `history`.
 - Reverting a partially consumed effect removes the remaining units and reports the shortfall. Stock never goes negative.
-- `owners/{ownerId}/pending/{operationId}` is the outbox used while inventory is paused. An entry is create-only and applies once when inventory resumes; it is cancelled if it is unchecked before resume.
+- `owners/{ownerId}/pending/{operationId}` is the outbox used while inventory is paused. An entry is create-only and applies once when inventory resumes; it is canceled if it is unchecked before resume.
 
 ### Erasure and portability (`D7`, `B1`)
 

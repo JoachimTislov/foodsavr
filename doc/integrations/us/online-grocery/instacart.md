@@ -48,4 +48,4 @@ Partner agreement and branding requirements likely; keys are issued by Instacart
 - https://docs.instacart.com/developer_platform_api — official docs
 - https://docs.instacart.com/developer_platform_api/api/products/create_shopping_list_page — shopping list endpoint
 - https://docs.instacart.com/mcp_servers/ — official MCP
-- https://company.instacart.com/business/developers — programme page
+- https://company.instacart.com/business/developers — program page

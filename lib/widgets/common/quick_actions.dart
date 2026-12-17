@@ -64,7 +64,7 @@ class QuickActions extends StatelessWidget {
           : null,
       child: GestureDetector(
         // The custom actions above are the accessible route; they join the
-        // child's own labelled node.
+        // child's own labeled node.
         excludeFromSemantics: true,
         onLongPressStart: enabled
             ? (details) => unawaited(_showMenu(context, details.globalPosition))

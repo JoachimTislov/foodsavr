@@ -101,7 +101,7 @@ void main() {
       expect(linkedCredential().providerId, GoogleAuthProvider.PROVIDER_ID);
     });
 
-    test('a cancelled Facebook login links nothing', () async {
+    test('a canceled Facebook login links nothing', () async {
       final result = MockLoginResult();
       when(() => result.status).thenReturn(LoginStatus.cancelled);
       when(() => mockFacebookAuth.login()).thenAnswer((_) async => result);
