@@ -310,7 +310,28 @@ jobs:
         run: flutter create . --platforms web
 
       - name: Build web
-        run: flutter build web --release
+        env:
+          DEPLOY_ENVIRONMENT: ${{ needs.plan.outputs.flavor || (github.ref == 'refs/heads/stable' && 'production' || 'test') }}
+          RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ vars[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] }}
+          WEB_ACCESS_CODE: ${{ vars.WEB_ACCESS_CODE }}
+          ERROR_REPORTER: ${{ vars.ERROR_REPORTER }}
+          ERROR_COLLECTOR_ENDPOINT: ${{ vars.ERROR_COLLECTOR_ENDPOINT }}
+          ANDROID_APK_URL: ${{ vars.ANDROID_APK_URL }}
+        run: |
+          args=(
+            --release
+            "--dart-define=FLAVOR=production"
+            "--dart-define=DEPLOY_ENVIRONMENT=$DEPLOY_ENVIRONMENT"
+            "--dart-define=LEGAL_ENVIRONMENT=$DEPLOY_ENVIRONMENT"
+          )
+          [ -n "$RECAPTCHA_ENTERPRISE_SITE_KEY" ] && args+=("--dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY=$RECAPTCHA_ENTERPRISE_SITE_KEY")
+          [ -n "$WEB_ACCESS_CODE" ] && args+=("--dart-define=WEB_ACCESS_CODE=$WEB_ACCESS_CODE")
+          [ -n "$ERROR_REPORTER" ] && args+=("--dart-define=ERROR_REPORTER=$ERROR_REPORTER")
+          [ -n "$ERROR_COLLECTOR_ENDPOINT" ] && args+=("--dart-define=ERROR_COLLECTOR_ENDPOINT=$ERROR_COLLECTOR_ENDPOINT")
+          flutter build web "${args[@]}"
+          if [ -d build/web/about ]; then
+            LEGAL_ENVIRONMENT="$DEPLOY_ENVIRONMENT" python3 scripts/web/write_landing_config.py build/web/about/config.js
+          fi
 
       - name: Upload web artifact
         uses: actions/upload-artifact@v4

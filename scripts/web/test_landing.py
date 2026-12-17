@@ -186,7 +186,15 @@ class LandingPageTest(unittest.TestCase):
         env, android_url, email = wlc.build_config_from_env({"FLAVOR": "staging"})
         self.assertEqual(env, "staging")
         self.assertEqual(android_url, "")
-        self.assertEqual(email, wlc.DEFAULT_CONTACT_EMAIL)
+        self.assertNotEqual(email, wlc.DEFAULT_CONTACT_EMAIL)
+        self.assertIn("@", email)
+
+        for known_env in ("development", "test", "staging", "production"):
+            _, _, resolved = wlc.build_config_from_env({"LEGAL_ENVIRONMENT": known_env})
+            self.assertNotEqual(resolved, wlc.DEFAULT_CONTACT_EMAIL, known_env)
+
+        _, _, fallback_email = wlc.build_config_from_env({"FLAVOR": "unknown-env"})
+        self.assertEqual(fallback_email, wlc.DEFAULT_CONTACT_EMAIL)
 
         with self.assertRaises(SystemExit):
             wlc.build_config_from_env({"ANDROID_APK_URL": "http://insecure.example/app.apk"})

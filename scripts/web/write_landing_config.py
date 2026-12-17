@@ -5,7 +5,8 @@ Usage: write_landing_config.py [OUTPUT_PATH]
 env:
   LEGAL_ENVIRONMENT (or FLAVOR; defaults to "development")
   ANDROID_APK_URL   (optional https:// URL; exposes /android CTA when set)
-  CONTACT_EMAIL     (optional; defaults to "legal-contact@placeholder.invalid")
+  CONTACT_EMAIL     (optional; defaults to operator.contactEmail from
+                     assets/legal/legal_<env>.json, else "legal-contact@placeholder.invalid")
 """
 
 from __future__ import annotations
@@ -15,7 +16,23 @@ import os
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONTACT_EMAIL = "legal-contact@placeholder.invalid"
+
+
+def contact_email_for_environment(environment: str) -> str:
+    manifest = ROOT / "assets" / "legal" / f"legal_{environment}.json"
+    if manifest.is_file():
+        try:
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return DEFAULT_CONTACT_EMAIL
+        operator = data.get("operator")
+        if isinstance(operator, dict):
+            email = str(operator.get("contactEmail") or "").strip()
+            if email:
+                return email
+    return DEFAULT_CONTACT_EMAIL
 
 
 def render_config_js(
@@ -78,7 +95,10 @@ def build_config_from_env(environ: dict[str, str] | None = None) -> tuple[str, s
         android_url = "/android"
     else:
         android_url = ""
-    contact_email = env.get("CONTACT_EMAIL", "").strip() or DEFAULT_CONTACT_EMAIL
+    contact_email = (
+        env.get("CONTACT_EMAIL", "").strip()
+        or contact_email_for_environment(environment)
+    )
     return environment, android_url, contact_email
 
 

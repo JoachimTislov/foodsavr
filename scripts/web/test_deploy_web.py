@@ -585,5 +585,15 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("exit 1", explicit)
         self.assertNotIn('--env "$env_name" --format github', explicit)
 
+    def test_build_web_uses_production_defines_and_writes_landing_config(self):
+        text = RELEASE.read_text()
+        start = text.index("\n  build-web:\n")
+        end = text.index("\n  build-android:\n", start)
+        job = text[start:end]
+        self.assertIn("--dart-define=FLAVOR=production", job)
+        self.assertIn("--dart-define=DEPLOY_ENVIRONMENT=$DEPLOY_ENVIRONMENT", job)
+        self.assertIn("--dart-define=LEGAL_ENVIRONMENT=$DEPLOY_ENVIRONMENT", job)
+        self.assertIn("scripts/web/write_landing_config.py build/web/about/config.js", job)
+
 if __name__ == "__main__":
     unittest.main()
