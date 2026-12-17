@@ -123,12 +123,12 @@ test.describe('URL-backed legal and delete-account modals', () => {
     await expect(page).toHaveURL(/\/legal\/privacy$/);
     await expect(page.getByRole('dialog')).toContainText(REAL_CONTACT_EMAIL);
 
-    // Closing returns directly to Settings.
+    // Closing returns directly to the Legal section of Settings.
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Close' })
       .dispatchEvent('click');
-    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page).toHaveURL(/\/settings\/legal$/);
     await expect(page.getByRole('dialog')).toBeHidden();
 
     // Delete Account on the profile page opens the Delete Account modal.
