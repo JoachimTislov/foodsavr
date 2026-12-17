@@ -35,9 +35,16 @@ class BarcodeScanView extends StatefulWidget {
     super.key,
     this.collectionId,
     this.allowSeveral = true,
+    this.webScannerBuilder,
   });
   final String? collectionId;
   final bool allowSeveral;
+  @visibleForTesting
+  final Widget Function(
+    ValueChanged<List<String?>> onBarcodes,
+    ValueChanged<CameraAccessStatus> onError,
+  )?
+  webScannerBuilder;
 
   @override
   State<BarcodeScanView> createState() => _BarcodeScanViewState();
@@ -359,7 +366,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
       appBar: AppBar(
         title: Text(scanning ? 'product.scanBarcode'.tr() : 'product.add'.tr()),
         actions: [
-          if (widget.allowSeveral && camera != null && _multi == null)
+          if (widget.allowSeveral && scanning && _multi == null)
             TextButton(
               onPressed: () {
                 final userId = getIt<IAuthService>().getUserId();
@@ -403,10 +410,12 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
             else if (_webScanning)
               Expanded(
                 flex: 3,
-                child: WebBarcodeScanner(
-                  onBarcodes: _onBarcodes,
-                  onError: _onWebError,
-                ),
+                child:
+                    widget.webScannerBuilder?.call(_onBarcodes, _onWebError) ??
+                    WebBarcodeScanner(
+                      onBarcodes: _onBarcodes,
+                      onError: _onWebError,
+                    ),
               ),
             if (_multi case final multi?)
               Expanded(

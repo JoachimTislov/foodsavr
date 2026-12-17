@@ -8,6 +8,7 @@ import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/camera_capability.dart';
 import '../services/feature_module_registry.dart';
+import '../services/owned_stock.dart';
 import '../utils/product_add_helper.dart';
 import '../utils/view_mode_helper.dart';
 import '../widgets/collection/quick_import_shopping_dialog.dart';
@@ -40,12 +41,20 @@ class InventoryDetailView extends CollectionDetailScaffold {
 class _InventoryDetailViewState
     extends CollectionDetailState<InventoryDetailView> {
   /// The owner's independent entries in this collection (#712): loaded from
-  /// the inventory domain only while its plugin is registered; empty and
-  /// hidden otherwise, so the legacy view is unchanged.
+  /// the inventory domain only when `OwnedStock` is not projecting them into
+  /// the primary product list, so items are never double-rendered.
   List<InventoryEntry> domainEntries = const [];
 
   @override
   Future<void> afterContentsLoaded() async {
+    // When OwnedStock is registered, CollectionDetailState already projects
+    // this collection's inventory entries into `products`/`shown`.
+    if (getIt.isRegistered<OwnedStock>()) {
+      if (domainEntries.isNotEmpty && mounted) {
+        setState(() => domainEntries = const []);
+      }
+      return;
+    }
     final api = inventoryEntries;
     if (api == null) return;
     try {
@@ -55,9 +64,7 @@ class _InventoryDetailViewState
         domainEntries =
             [
               for (final entry in entries)
-                if (entry.locationId == null ||
-                    entry.locationId == currentCollection.id)
-                  entry,
+                if (entry.locationId == currentCollection.id) entry,
             ]..sort((a, b) {
               final byName = a.product.name.compareTo(b.product.name);
               return byName != 0 ? byName : a.id.value.compareTo(b.id.value);
@@ -148,11 +155,21 @@ class _InventoryDetailViewState
       now: DateTime.now(),
       expiringSoonDays: collectionPreferences.expiringSoonDays,
     );
+    final domainProductIds = {
+      for (final entry in domainEntries) entry.product.productId.value,
+    };
+    final shownLegacy = domainProductIds.isEmpty
+        ? shown
+        : [
+            for (final product in shown)
+              if (!domainProductIds.contains(product.id)) product,
+          ];
+    final hasAnyRows = shownLegacy.isNotEmpty || domainEntries.isNotEmpty;
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         if (selection.isActive)
-          PinnedHeaderSliver(child: buildSelectionBar(shown)),
+          PinnedHeaderSliver(child: buildSelectionBar(shownLegacy)),
         SliverContentConstraint(
           slivers: [
             SliverToBoxAdapter(
@@ -243,13 +260,13 @@ class _InventoryDetailViewState
                   ),
                 ),
               ),
-            if (shown.isNotEmpty)
+            if (shownLegacy.isNotEmpty)
               SliverPadding(
                 padding: const EdgeInsets.only(bottom: 16),
                 sliver: SliverList.builder(
-                  itemCount: shown.length,
+                  itemCount: shownLegacy.length,
                   itemBuilder: (context, index) {
-                    final product = shown[index];
+                    final product = shownLegacy[index];
                     void open() => navigateToProductDetail(product);
                     final card = switch (query.viewMode) {
                       ProductViewMode.compact => ProductCardCompact(
@@ -296,8 +313,8 @@ class _InventoryDetailViewState
                   child: Text('batchExpiry.registerOwned'.tr()),
                 ),
               ),
-            if (shown.isNotEmpty) buildFabClearance(),
-            if (shown.isEmpty)
+            if (hasAnyRows) buildFabClearance(),
+            if (!hasAnyRows)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: EmptyStateWidget(

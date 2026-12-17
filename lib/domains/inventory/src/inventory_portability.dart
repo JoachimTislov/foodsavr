@@ -45,7 +45,7 @@ class InventoryExportContributor implements ExportContributor {
         .get();
     while (true) {
       for (final doc in snap.docs) {
-        docs.add({'id': doc.id, ...doc.data()});
+        docs.add({'id': doc.id, ..._jsonSafeMap(doc.data())});
       }
       if (snap.docs.length < _pageSize) break;
       final last = snap.docs.last;
@@ -53,6 +53,21 @@ class InventoryExportContributor implements ExportContributor {
     }
     return docs;
   }
+
+  Map<String, dynamic> _jsonSafeMap(Map<String, dynamic> source) => {
+    for (final entry in source.entries) entry.key: _jsonSafeValue(entry.value),
+  };
+
+  Object? _jsonSafeValue(Object? value) => switch (value) {
+    final Timestamp ts => ts.toDate().toUtc().toIso8601String(),
+    final DateTime dt => dt.toUtc().toIso8601String(),
+    final Map<Object?, Object?> map => {
+      for (final entry in map.entries)
+        entry.key.toString(): _jsonSafeValue(entry.value),
+    },
+    final List<Object?> list => [for (final item in list) _jsonSafeValue(item)],
+    _ => value,
+  };
 }
 
 /// Erases the inventory domain's data of an owner (D7 / B1, #712).

@@ -184,7 +184,6 @@ class ScanStockService {
             source: 'barcode',
           ),
         );
-        await _addUndated(ownerId, placeholder, quantity, now);
         if (confirmedExpiry != null) {
           await _addDated(
             ownerId,
@@ -195,6 +194,8 @@ class ScanStockService {
             registeredAt: now,
             locationId: locationId,
           );
+        } else {
+          await _addUndated(ownerId, placeholder, quantity, now);
         }
         await _queue.enqueue(
           QueuedBarcodeLookup(entryId: placeholder.id, barcode: normalized),
