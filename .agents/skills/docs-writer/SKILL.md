@@ -14,7 +14,7 @@ Authority and sync rules: `spec`. Verify every claim against the code before wri
 
 ## Style
 
-- Address the reader as "you"; active voice, present tense; plain US English, no idioms or hype.
+- Address the reader as "you"; active voice, present tense; no idioms or hype.
 - "Must" for requirements, "we recommend" for advice.
 - Sentence-case headings, each followed by an overview sentence before lists or sub-headings.
 - Numbered lists for sequential steps, each starting with an imperative verb, conditions before instructions; bullets otherwise.
