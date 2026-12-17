@@ -583,13 +583,17 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                   ),
                 ),
               ),
-              TextButton.icon(
-                onPressed: _isSaving
-                    ? null
-                    : () => setState(() => _browsingEssentials = true),
-                icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                label: Text('product.essentials.browse'.tr()),
-              ),
+              if (FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.sharedCatalog,
+              ))
+                TextButton.icon(
+                  onPressed: _isSaving
+                      ? null
+                      : () => setState(() => _browsingEssentials = true),
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                  label: Text('product.essentials.browse'.tr()),
+                ),
             ],
           ),
         const Divider(),
@@ -710,23 +714,27 @@ class _ProductFormContentState extends State<_ProductFormContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: _suggestGuard.busy,
-                  builder: (context, suggesting, _) => OutlinedButton.icon(
-                    onPressed: suggesting ? null : _suggestGlobal,
-                    icon: suggesting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.public),
-                    label: Text('product.suggestGlobal.action'.tr()),
+              if (FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.sharedCatalog,
+              ))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _suggestGuard.busy,
+                    builder: (context, suggesting, _) => OutlinedButton.icon(
+                      onPressed: suggesting ? null : _suggestGlobal,
+                      icon: suggesting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.public),
+                      label: Text('product.suggestGlobal.action'.tr()),
+                    ),
                   ),
                 ),
-              ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: OutlinedButton.icon(

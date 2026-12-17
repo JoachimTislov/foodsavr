@@ -26,6 +26,10 @@ class FeatureModulesSection extends StatelessWidget {
       'settings.modules.barcodeScan'.tr(),
       Icons.qr_code_scanner,
     ),
+    FeatureModuleIds.sharedCatalog => (
+      'settings.modules.sharedCatalog'.tr(),
+      Icons.public_outlined,
+    ),
     FeatureModuleIds.receiptScan => (
       'settings.modules.receiptScan'.tr(),
       Icons.receipt_long_outlined,

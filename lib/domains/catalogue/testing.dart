@@ -4,6 +4,8 @@ library;
 import '../../contracts/ids.dart';
 import 'api.dart';
 
+export 'src/memory_shared_catalog_api.dart' show MemorySharedCatalogApi;
+
 /// An in-memory [CatalogueApi] for tests.
 ///
 /// `lookupBarcode` keeps the real precedence: the owner's personal registry,

@@ -845,6 +845,7 @@
       "title": "Features",
       "inventory": "Inventory",
       "barcodeScan": "Barcode scanning",
+      "sharedCatalog": "Shared product catalog",
       "receiptScan": "Receipt scanning"
     },
     "domains": {

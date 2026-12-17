@@ -20,7 +20,7 @@ domains:
   - id: catalogue
     label: domain/catalogue
     path: lib/domains/catalogue
-    responsibility: Global and personal product registry, enrichment, and regional lookup providers
+    responsibility: Personal catalogue and shared (GTIN) catalog, enrichment jobs target, and regional lookup providers
     collections:
       - owners/{ownerId}/catalogue
       - owners/{ownerId}/candidates

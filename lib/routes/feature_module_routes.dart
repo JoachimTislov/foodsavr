@@ -6,7 +6,10 @@ import '../services/feature_module_registry.dart';
 import '../services/feature_module_resolver.dart';
 
 /// The feature module each module-gated route belongs to.
-const featureModuleRoutes = {'/barcode-scan': FeatureModuleIds.barcodeScan};
+const featureModuleRoutes = {
+  '/barcode-scan': FeatureModuleIds.barcodeScan,
+  '/dashboard/registry': FeatureModuleIds.sharedCatalog,
+};
 
 /// Closes an open page whose feature module went off, as by a Remote Config
 /// kill switch. The router refreshes when [modules] changes, but a refresh

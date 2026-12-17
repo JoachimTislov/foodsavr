@@ -108,6 +108,7 @@ flutter:
     - assets/.env
     - assets/changelog/
     - assets/legal/
+    - assets/seed/
     - assets/translations/
     - specs/registries/feature-modules.yaml
     - path: assets/logos/

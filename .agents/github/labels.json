@@ -32,7 +32,7 @@
     {"name": "area/agents", "color": "8d80e9", "description": "Agent orchestration and provider setup"},
     {"name": "risk/security", "color": "b60205", "description": "Security-sensitive change"},
     {"name": "domain/intake", "color": "f9a825", "description": "External intake: receipt OCR, barcode, loyalty adapters, session-only review"},
-    {"name": "domain/catalogue", "color": "2e7d32", "description": "Product registry, enrichment, and lookup providers"},
+    {"name": "domain/catalogue", "color": "2e7d32", "description": "Personal and shared catalogs, enrichment, and lookup providers"},
     {"name": "domain/inventory", "color": "1565c0", "description": "Current stock and expiry, and the stock-effect idempotency ledger"},
     {"name": "domain/shopping-lists", "color": "6a1b9a", "description": "Shopping lists, the buying workflow, and the paused-inventory outbox"},
     {"name": "domain/history", "color": "795548", "description": "Append-only internal event log"},
