@@ -198,7 +198,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   label: 'dashboard.createInventory'.tr(),
                   onTap: creating ? null : _createInventory,
                 ),
-              if (inventory)
+              if (inventory && enabled(FeatureModuleIds.sharedCatalog))
                 DashboardActionButton(
                   icon: Icons.public_outlined,
                   label: 'dashboard.globalProducts'.tr(),

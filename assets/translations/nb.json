@@ -845,6 +845,7 @@
       "title": "Funksjoner",
       "inventory": "Beholdning",
       "barcodeScan": "Strekkodeskanning",
+      "sharedCatalog": "Delt produktkatalog",
       "receiptScan": "Kvitteringsskanning"
     },
     "domains": {

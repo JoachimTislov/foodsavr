@@ -77,6 +77,18 @@ String? barcodeScanRedirect(BuildContext context, GoRouterState state) =>
     ? '/dashboard'
     : null;
 
+/// Redirects `/dashboard/registry` away while shared-catalog present is off.
+String? sharedCatalogRegistryRedirect(
+  BuildContext context,
+  GoRouterState state,
+) =>
+    getIt.isRegistered<FeatureModuleResolver>() &&
+        !getIt<FeatureModuleResolver>().isEnabled(
+          FeatureModuleIds.sharedCatalog,
+        )
+    ? '/dashboard'
+    : null;
+
 /// The public entry: the landing page and the sign-in it links to.
 final List<RouteBase> landingRoutes = [
   GoRoute(
@@ -192,6 +204,7 @@ final List<StatefulShellBranch> shellBranches = [
           ),
           GoRoute(
             path: 'registry',
+            redirect: sharedCatalogRegistryRedirect,
             builder: (context, state) =>
                 const ProductListView(showGlobalProducts: true),
           ),

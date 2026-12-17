@@ -1,9 +1,17 @@
 /// The catalogue domain's public boundary (ADR 0013, #766).
 ///
-/// The catalogue owns the personal product registry at
-/// `owners/{ownerId}/catalogue` and the global product registry, plus the
-/// pluggable regional lookup providers such as Open Food Facts. It never
-/// owns stock or expiry: those belong to the inventory domain.
+/// Two catalogues live here:
+///
+/// - **Personal catalogue** — [CatalogueApi] / [CatalogueEntry] at
+///   `owners/{ownerId}/catalogue` (what this owner registered).
+/// - **Shared catalog** — [SharedCatalogApi] / [SharedCatalogRecord],
+///   GTIN-keyed facts for everyone, always with provenance (no prices).
+///
+/// Regional lookup providers (for example Open Food Facts) plug into
+/// [CatalogueApi]. The legacy global-registry suggest/review path on
+/// [CatalogueApi] is a transitional publication feed into the shared catalog:
+/// browse/present is gated by feature module `sharedCatalog`; admin review
+/// stays `roles/admins`-only. Stock and expiry belong to inventory.
 ///
 /// Storage is the `src/` adapter's private concern: a backend swap changes
 /// neither a contract here nor a caller.
@@ -11,8 +19,14 @@ library;
 
 import '../../contracts/ids.dart';
 import '../../contracts/product_snapshot.dart';
+import '../../contracts/shared_catalog.dart';
+import '../../contracts/shared_catalog_command.dart';
 
-/// One product of the registries, personal or global.
+export '../../contracts/shared_catalog.dart';
+export '../../contracts/shared_catalog_command.dart';
+
+/// One entry in the **personal** catalogue (or a transitional global-registry
+/// candidate/document that still uses this shape).
 ///
 /// The fields are bounded by the `owners/{ownerId}/catalogue` document
 /// shape in `firestore.rules`; the adapter writes exactly these keys.
@@ -359,9 +373,12 @@ Uri openFoodFactsContributeUri({String? barcode}) {
   });
 }
 
-/// Reads and writes the product registries for an owner.
+/// Reads and writes the **personal** catalogue (and transitional global-registry
+/// suggest/review that feeds the shared catalog). Shared GTIN facts use
+/// [SharedCatalogApi]. App browse/present of global/shared surfaces is gated
+/// by feature module `sharedCatalog`; enrichment CLI and admin review are not.
 abstract interface class CatalogueApi {
-  /// Every personal entry of [ownerId].
+  /// Every personal-catalogue entry of [ownerId].
   Future<List<CatalogueEntry>> listPersonal(OwnerId ownerId);
 
   /// Every entry of the shared global registry, name first.
@@ -427,4 +444,36 @@ abstract interface class CatalogueApi {
     required bool approve,
     required OwnerId reviewer,
   });
+}
+
+/// The **shared** catalog: GTIN-keyed grocery facts for everyone.
+///
+/// Distinct from the personal catalogue ([CatalogueApi]): records are keyed
+/// by [Gtin], every fact set carries [SharedCatalogProvenance], and
+/// mutations go only through [UpsertSharedCatalogCommand]. No prices or
+/// promotions.
+abstract interface class SharedCatalogApi {
+  /// Applies [command]: insert or replace the record for its GTIN.
+  ///
+  /// Idempotent on [UpsertSharedCatalogCommand.operationId]: repeating the
+  /// same operation returns the same outcome without a second write.
+  Future<SharedCatalogOutcome> upsert(UpsertSharedCatalogCommand command);
+
+  /// The record for [gtin], or null when the shared catalog has none.
+  Future<SharedCatalogRecord?> getByGtin(Gtin gtin);
+
+  /// Every stored record, GTIN ascending. [limit] caps the result when set.
+  Future<List<SharedCatalogRecord>> list({int? limit});
+
+  /// Loads seed records that already carry provenance (ingestion / tests).
+  ///
+  /// Each record must include source and confidence; blank names and missing
+  /// provenance are skipped. Existing GTINs are replaced.
+  Future<int> loadSeed(Iterable<SharedCatalogRecord> records);
+
+  /// Events published by successful upserts, in order (in-memory adapters).
+  ///
+  /// Persistence adapters may leave this empty until a shared-catalog bus
+  /// exists.
+  List<SharedCatalogUpsertedEvent> get publishedEvents;
 }
