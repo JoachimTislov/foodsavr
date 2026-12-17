@@ -4,7 +4,7 @@ import 'package:foodsavr/constants/stock_status.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/stocked_product.dart';
 
-const _catalogue = Product(
+const _catalog = Product(
   id: '1',
   name: 'Milk',
   description: '',
@@ -14,7 +14,7 @@ const _catalogue = Product(
 StockedProduct _expiringIn(int days) {
   final now = DateTime.now();
   return StockedProduct(
-    product: _catalogue,
+    product: _catalog,
     expiries: [
       ExpiryEntry(
         quantity: 1,
@@ -25,7 +25,7 @@ StockedProduct _expiringIn(int days) {
 }
 
 StockedProduct _expiringOn(DateTime date) => StockedProduct(
-  product: _catalogue,
+  product: _catalog,
   expiries: [ExpiryEntry(quantity: 1, expirationDate: date)],
 );
 
@@ -97,7 +97,7 @@ void main() {
 
     test('daysUntilFirstExpiry uses the given time', () {
       final product = StockedProduct(
-        product: _catalogue,
+        product: _catalog,
         expiries: [
           ExpiryEntry(quantity: 1, expirationDate: DateTime(2026, 3, 8)),
           ExpiryEntry(quantity: 1, expirationDate: DateTime(2026, 3, 13)),

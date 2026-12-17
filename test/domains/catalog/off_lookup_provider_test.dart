@@ -6,8 +6,8 @@ import 'package:logger/logger.dart';
 import 'package:openfoodfacts/openfoodfacts.dart' as off;
 
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/src/off_lookup_provider.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/src/off_lookup_provider.dart';
 
 /// A well-formed Open Food Facts product.
 off.Product offProduct({
@@ -54,8 +54,8 @@ void main() {
 
     final outcome = await provider.lookupBarcode('4006381333931');
 
-    expect(outcome, isA<CatalogueLookupFound>());
-    final entry = (outcome as CatalogueLookupFound).entry;
+    expect(outcome, isA<CatalogLookupFound>());
+    final entry = (outcome as CatalogLookupFound).entry;
     expect(entry.id, '4006381333931');
     expect(entry.ownerId, const OwnerId('global'));
     expect(entry.name, 'Milk');
@@ -74,7 +74,7 @@ void main() {
 
     expect(
       await provider.lookupBarcode('4006381333931'),
-      isA<CatalogueLookupNotFound>(),
+      isA<CatalogLookupNotFound>(),
     );
   });
 
@@ -88,11 +88,11 @@ void main() {
 
     expect(
       await nameless.lookupBarcode('4006381333931'),
-      isA<CatalogueLookupNotFound>(),
+      isA<CatalogLookupNotFound>(),
     );
     expect(
       await codeless.lookupBarcode('4006381333931'),
-      isA<CatalogueLookupNotFound>(),
+      isA<CatalogLookupNotFound>(),
     );
   });
 
@@ -103,7 +103,7 @@ void main() {
 
     expect(
       await provider.lookupBarcode('4006381333931'),
-      isA<CatalogueLookupUnavailable>(),
+      isA<CatalogLookupUnavailable>(),
     );
   });
 
@@ -112,7 +112,7 @@ void main() {
       fetch: () async => throw StateError('should not be called'),
     );
 
-    expect(await provider.lookupBarcode('  '), isA<CatalogueLookupNotFound>());
+    expect(await provider.lookupBarcode('  '), isA<CatalogLookupNotFound>());
   });
 
   test('a search maps every resolvable product', () async {
@@ -126,8 +126,8 @@ void main() {
 
     final outcome = await provider.search('milk');
 
-    expect(outcome, isA<CatalogueSearchFound>());
-    final entries = (outcome as CatalogueSearchFound).entries;
+    expect(outcome, isA<CatalogSearchFound>());
+    final entries = (outcome as CatalogSearchFound).entries;
     expect(entries.map((entry) => entry.name), ['Milk', 'Juice']);
   });
 
@@ -137,7 +137,7 @@ void main() {
       search: () async => offSearch(const []),
     );
 
-    expect(await provider.search('nothing'), isA<CatalogueSearchEmpty>());
+    expect(await provider.search('nothing'), isA<CatalogSearchEmpty>());
   });
 
   test('an unreachable search is unavailable', () async {
@@ -146,7 +146,7 @@ void main() {
       search: () async => throw http.ClientException('offline'),
     );
 
-    expect(await provider.search('milk'), isA<CatalogueSearchUnavailable>());
+    expect(await provider.search('milk'), isA<CatalogSearchUnavailable>());
   });
 
   test('a blank query is an empty search without a request', () async {
@@ -155,6 +155,6 @@ void main() {
       search: () => throw StateError('should not be called'),
     );
 
-    expect(await provider.search('  '), isA<CatalogueSearchEmpty>());
+    expect(await provider.search('  '), isA<CatalogSearchEmpty>());
   });
 }

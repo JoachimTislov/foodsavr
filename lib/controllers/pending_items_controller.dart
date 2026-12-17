@@ -51,7 +51,7 @@ class PendingItem {
   /// True once the user chose to create a new product over the suggestion.
   bool _createNew = false;
 
-  /// Keeps [productId] after the catalogue write so a failed batch retry
+  /// Keeps [productId] after the catalog write so a failed batch retry
   /// adds stock to that product instead of creating another one.
   void rememberCreated(String productId) {
     _createNew = false;

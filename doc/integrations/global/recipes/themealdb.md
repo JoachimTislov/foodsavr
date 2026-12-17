@@ -30,7 +30,7 @@ Small open recipe database with a free test key and a paid supporter key. Recipe
 
 ## FoodSavr mapping
 
-Low-volume recipe inspiration and filter-by-ingredient; limited catalogue.
+Low-volume recipe inspiration and filter-by-ingredient; limited catalog.
 
 ## Risks and constraints
 

@@ -7,7 +7,7 @@ import 'package:injectable/injectable.dart';
 import '../app/route_intents.dart';
 import '../contracts/contracts.dart';
 import '../controllers/collection_preferences_controller.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../interfaces/i_auth_service.dart';
 import '../models/registration_draft.dart';
 import '../services/camera_capability.dart';
@@ -96,7 +96,7 @@ class ProductAddHelper {
   }) => BatchExpiryView.show(context, collectionId: collectionId);
 
   /// Completes the flow with what the scanner returned: a barcode, a [Gs1Code],
-  /// a chosen [CatalogueEntry] candidate, a [RegistrationDraft], or a
+  /// a chosen [CatalogEntry] candidate, a [RegistrationDraft], or a
   /// [BarcodeScanAction].
   ///
   /// A GS1 code is looked up by [Gs1Code.barcode]. [confirmedExpiry], or the
@@ -113,7 +113,7 @@ class ProductAddHelper {
     if (result == BarcodeScanAction.expiryFirst) {
       return await startExpiryFirstFlow(context, collectionId: collectionId);
     }
-    if (result is CatalogueEntry) {
+    if (result is CatalogEntry) {
       return await ProductFormView.show(
         context,
         candidate: result,

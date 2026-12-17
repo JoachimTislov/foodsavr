@@ -8,7 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../contracts/domain_lifecycle.dart';
 import '../contracts/ids.dart';
 import '../controllers/pwa_install_controller.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../features/third_party_integration/oauth_controller.dart';
 import '../features/third_party_integration/widgets/connections_list.dart';
 import '../interfaces/i_auth_service.dart';
@@ -22,7 +22,7 @@ import '../widgets/common/content_constraint.dart';
 import '../widgets/common/master_detail_layout.dart';
 import '../widgets/settings/about_section.dart';
 import '../widgets/settings/appearance_section.dart';
-import '../widgets/settings/catalogue_review_section.dart';
+import '../widgets/settings/catalog_review_section.dart';
 import '../widgets/settings/data_export_section.dart';
 import '../widgets/settings/functionality_section.dart';
 import '../widgets/settings/settings_hub.dart';
@@ -82,8 +82,8 @@ class _SettingsViewState extends State<SettingsView> {
 
   List<SettingsSectionId> get _sections => [
     for (final section in SettingsSectionId.values)
-      if (section != SettingsSectionId.catalogue ||
-          getIt.isRegistered<CatalogueApi>())
+      if (section != SettingsSectionId.catalog ||
+          getIt.isRegistered<CatalogApi>())
         section,
   ];
 
@@ -207,8 +207,8 @@ class _SettingsViewState extends State<SettingsView> {
       SettingsSectionId.integrations => OAuthConnectionsList(
         controller: getIt<OAuthController>(),
       ),
-      SettingsSectionId.catalogue => CatalogueReviewSection(
-        catalogue: getIt<CatalogueApi>(),
+      SettingsSectionId.catalog => CatalogReviewSection(
+        catalog: getIt<CatalogApi>(),
         viewer: OwnerId(_authService.getUserId() ?? ''),
       ),
       SettingsSectionId.about => AboutSection(

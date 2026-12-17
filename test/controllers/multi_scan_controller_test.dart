@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/multi_scan_controller.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/scan_stock_service.dart';
@@ -12,7 +12,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   MultiScanController buildController() => MultiScanController(
-    getIt<CatalogueApi>(),
+    getIt<CatalogApi>(),
     getIt<InventoryApi>(),
     getIt<ScanStockService>(),
     'user',
@@ -40,8 +40,8 @@ void main() {
 
     final done = await controller.finish(null, (draft) async {
       // The form registered the barcode under the owner, then failed.
-      harness.catalogue.personal.putIfAbsent('user', () => {});
-      harness.catalogue.personal['user']![draft.barcode!] = CatalogueEntry(
+      harness.catalog.personal.putIfAbsent('user', () => {});
+      harness.catalog.personal['user']![draft.barcode!] = CatalogEntry(
         id: draft.barcode!,
         ownerId: const OwnerId('user'),
         name: draft.barcode!,

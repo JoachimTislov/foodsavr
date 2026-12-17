@@ -2,9 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
-import 'package:foodsavr/views/catalogue_review_queue_view.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
+import 'package:foodsavr/views/catalog_review_queue_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_translation_loader.dart';
@@ -16,13 +16,13 @@ void main() {
 
   const reviewer = OwnerId('admin-user');
   late TestTranslationLoader translations;
-  late FakeCatalogueApi catalogue;
+  late FakeCatalogApi catalog;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     translations = TestTranslationLoader();
     await EasyLocalization.ensureInitialized();
-    catalogue = FakeCatalogueApi()..canReview = true;
+    catalog = FakeCatalogApi()..canReview = true;
   });
 
   Future<void> openQueue(WidgetTester tester) async {
@@ -41,10 +41,7 @@ void main() {
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
             locale: context.locale,
-            home: CatalogueReviewQueueView(
-              catalogue: catalogue,
-              viewer: reviewer,
-            ),
+            home: CatalogReviewQueueView(catalog: catalog, viewer: reviewer),
           ),
         ),
       ),
@@ -58,8 +55,8 @@ void main() {
   });
 
   testWidgets('an admin publishes a queued candidate', (tester) async {
-    await catalogue.submitGlobalCandidate(
-      const CatalogueEntry(
+    await catalog.submitGlobalCandidate(
+      const CatalogEntry(
         id: 'cand-1',
         ownerId: OwnerId('owner-1'),
         name: 'Oat drink',
@@ -77,16 +74,13 @@ void main() {
       find.text('"Oat drink" was published to the global registry.'),
       findsOneWidget,
     );
-    expect(catalogue.globalEntries.single.name, 'Oat drink');
-    expect(
-      catalogue.reviewQueue.single.status,
-      CatalogueCandidateStatus.approved,
-    );
+    expect(catalog.globalEntries.single.name, 'Oat drink');
+    expect(catalog.reviewQueue.single.status, CatalogCandidateStatus.approved);
   });
 
   testWidgets('an admin rejection stays unpublished', (tester) async {
-    await catalogue.submitGlobalCandidate(
-      const CatalogueEntry(
+    await catalog.submitGlobalCandidate(
+      const CatalogEntry(
         id: 'cand-1',
         ownerId: OwnerId('owner-1'),
         name: 'Oat drink',
@@ -101,6 +95,6 @@ void main() {
       find.text('"Oat drink" was rejected and stays unpublished.'),
       findsOneWidget,
     );
-    expect(catalogue.globalEntries, isEmpty);
+    expect(catalog.globalEntries, isEmpty);
   });
 }

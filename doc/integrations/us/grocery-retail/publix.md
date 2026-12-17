@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Publix
 
-No public API or open-source client found. Commercial scrapers exist for catalogue data; Publix orders run through Instacart.
+No public API or open-source client found. Commercial scrapers exist for catalog data; Publix orders run through Instacart.
 
 ## Access
 

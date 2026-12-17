@@ -20,7 +20,7 @@ import 'shopping_migration.dart';
 /// Storage is this file's private concern: one document per entry in
 /// `owners/{ownerId}/shopping/{entryId}`, as declared in
 /// `specs/registries/domains.yaml` and guarded by `firestore.rules`. An
-/// entry embeds its product facts, so a deleted catalogue product never
+/// entry embeds its product facts, so a deleted catalog product never
 /// blanks it (#712 AC 2); a free-text entry stores its name alone.
 ///
 /// Buying is a command to `inventory`, never a stock write here:
@@ -458,7 +458,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
   /// The document of one entry, exactly the keys `firestore.rules` allows.
   ///
   /// A free-text entry stores its name only; a product-backed entry also
-  /// stores the snapshot's catalogue id, barcode, category, and unit.
+  /// stores the snapshot's catalog id, barcode, category, and unit.
   Map<String, dynamic> _entryDoc(ShoppingListEntry entry) => <String, dynamic>{
     'id': entry.id.value,
     'ownerId': entry.ownerId.value,
@@ -473,7 +473,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
     'legacyProductId': ?entry.legacyProductId,
     'legacyTextItemId': ?entry.legacyTextItemId,
     if (!_isFreeText(entry)) ...{
-      'catalogueId': entry.product.productId.value,
+      'catalogId': entry.product.productId.value,
       'barcode': ?entry.product.barcode,
       'category': ?entry.product.category,
       'unit': ?entry.product.unit,
@@ -485,15 +485,16 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
     DocumentSnapshot<Map<String, dynamic>> snap,
   ) {
     final data = snap.data()!;
-    final catalogueId = data['catalogueId'] as String?;
+    final catalogId =
+        data['catalogId'] as String? ?? data['catalogueId'] as String?;
     final name = data['name'] as String? ?? '';
-    final product = catalogueId == null
+    final product = catalogId == null
         ? ProductSnapshot(
             productId: ProductId('$freeTextPrefix${snap.id}'),
             name: name,
           )
         : ProductSnapshot(
-            productId: ProductId(catalogueId),
+            productId: ProductId(catalogId),
             name: name,
             barcode: data['barcode'] as String?,
             category: data['category'] as String?,
@@ -518,7 +519,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
     );
   }
 
-  /// Whether [entry] is a free-text entry: no catalogue provenance.
+  /// Whether [entry] is a free-text entry: no catalog provenance.
   bool _isFreeText(ShoppingListEntry entry) =>
       entry.legacyTextItemId != null ||
       entry.product.productId.value.startsWith(freeTextPrefix);

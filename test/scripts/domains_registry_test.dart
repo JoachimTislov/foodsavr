@@ -24,7 +24,7 @@ void main() {
     expect(registry, isNot(contains('status: spec-ahead')));
     for (final path in const [
       'lib/domains/intake',
-      'lib/domains/catalogue',
+      'lib/domains/catalog',
       'lib/domains/inventory',
       'lib/domains/shopping_lists',
       'lib/domains/history',
@@ -64,8 +64,8 @@ void main() {
 
   test('a dependency on a domain outside the registry is reported', () {
     final unknown = registry.replaceFirst(
-      'dependencies: [catalogue, inventory, history]',
-      'dependencies: [catalogue, inventory, orders]',
+      'dependencies: [catalog, inventory, history]',
+      'dependencies: [catalog, inventory, orders]',
     );
 
     expect(domainsRegistryErrors(unknown, schema, labels), isNotEmpty);

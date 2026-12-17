@@ -12,7 +12,7 @@ import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart
 import '../constants/material3_config.dart';
 import '../controllers/multi_scan_controller.dart';
 import '../controllers/collection_preferences_controller.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../services/scan_stock_service.dart';
 import '../widgets/product/multi_scan_panel.dart';
@@ -339,7 +339,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
   /// nobody knows keeps the user here to try again.
   ProductLookupPanel _lookupPanel(String? scanned) => ProductLookupPanel(
     key: ValueKey(scanned),
-    catalogue: getIt<CatalogueApi>(),
+    catalog: getIt<CatalogApi>(),
     authService: getIt<IAuthService>(),
     initialQuery: scanned,
     focusNode: scanned == null ? _lookupFocus : null,
@@ -366,7 +366,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                 if (userId != null) {
                   setState(
                     () => _multi = MultiScanController(
-                      getIt<CatalogueApi>(),
+                      getIt<CatalogApi>(),
                       getIt<InventoryApi>(),
                       getIt<ScanStockService>(),
                       userId,

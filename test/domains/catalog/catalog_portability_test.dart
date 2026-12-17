@@ -1,29 +1,29 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/src/catalogue_portability.dart';
-import 'package:foodsavr/domains/catalogue/src/firestore_catalogue_api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/src/catalog_portability.dart';
+import 'package:foodsavr/domains/catalog/src/firestore_catalog_api.dart';
 
 import 'helpers.dart';
 
 void main() {
   late FakeFirebaseFirestore firestore;
-  late FirestoreCatalogueApi api;
-  late CatalogueExportContributor exporter;
-  late CatalogueErasureHandler eraser;
+  late FirestoreCatalogApi api;
+  late CatalogExportContributor exporter;
+  late CatalogErasureHandler eraser;
 
   setUp(() {
     firestore = FakeFirebaseFirestore();
-    api = FirestoreCatalogueApi.withRegistry(
+    api = FirestoreCatalogApi.withRegistry(
       firestore,
-      CatalogueLookupRegistry([]),
+      CatalogLookupRegistry([]),
     );
-    exporter = CatalogueExportContributor(firestore);
-    eraser = CatalogueErasureHandler(firestore);
+    exporter = CatalogExportContributor(firestore);
+    eraser = CatalogErasureHandler(firestore);
   });
 
-  test('exports the owner personal catalogue as entries', () async {
+  test('exports the owner personal catalog as entries', () async {
     await api.savePersonal(entry('e-1'));
     await api.savePersonal(entry('e-2', name: 'Bread'));
     await api.savePersonal(
@@ -32,7 +32,7 @@ void main() {
 
     final section = await exporter.export(owner);
 
-    expect(section.domain, 'catalogue');
+    expect(section.domain, 'catalog');
     final entries = section.data['entries'] as List;
     expect(entries.map((e) => e['id']), ['e-1', 'e-2']);
     expect(entries.first['name'], 'Milk');
@@ -53,7 +53,7 @@ void main() {
     final remaining = await firestore
         .collection('owners')
         .doc(owner.value)
-        .collection('catalogue')
+        .collection('catalog')
         .get();
     expect(remaining.docs, isEmpty);
 
@@ -63,12 +63,12 @@ void main() {
     final otherOwner = await firestore
         .collection('owners')
         .doc('owner-2')
-        .collection('catalogue')
+        .collection('catalog')
         .get();
     expect(otherOwner.docs, hasLength(1));
   });
 
-  test('erases queued candidates with the personal catalogue', () async {
+  test('erases queued candidates with the personal catalog', () async {
     await api.savePersonal(entry('e-1'));
     await api.submitGlobalCandidate(entry('cand-1'));
 

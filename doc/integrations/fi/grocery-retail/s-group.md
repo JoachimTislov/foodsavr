@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # S-Group
 
-S-kaupat (online shop) and S-mobiili (app with bonus card and, per the app, purchase history; unverified here). A community Python wrapper exists for the catalogue side; no consumer purchase-history client found.
+S-kaupat (online shop) and S-mobiili (app with bonus card and, per the app, purchase history; unverified here). A community Python wrapper exists for the catalog side; no consumer purchase-history client found.
 
 ## Access
 
@@ -34,7 +34,7 @@ Stores, products, prices (sokpy). Purchase history in S-mobiili: unverified.
 
 ## FoodSavr mapping
 
-Catalogue/price enrichment now; purchases only if an export or app client appears.
+Catalog/price enrichment now; purchases only if an export or app client appears.
 
 ## Risks and constraints
 

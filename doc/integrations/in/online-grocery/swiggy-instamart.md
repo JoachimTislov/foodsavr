@@ -26,7 +26,7 @@ Swiggy provides an official MCP server for Instamart (and Food, Dineout, Scenes)
 
 ## Data
 
-Tool-level catalogue/cart/order functions; order-history tool presence unverified.
+Tool-level catalog/cart/order functions; order-history tool presence unverified.
 
 ## FoodSavr mapping
 

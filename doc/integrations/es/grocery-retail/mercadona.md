@@ -35,7 +35,7 @@ Enrichment and prices; account order history only via logged-in session (`mercad
 
 ## Risks and constraints
 
-Unofficial; postal code required for catalogue. Private APIs are undocumented, can change or be blocked without notice, and using them may breach the operator's terms of service. Credentials of the user would be handled by FoodSavr. Purchase data is personal data under GDPR.
+Unofficial; postal code required for catalog. Private APIs are undocumented, can change or be blocked without notice, and using them may breach the operator's terms of service. Credentials of the user would be handled by FoodSavr. Purchase data is personal data under GDPR.
 
 ## Existing work
 

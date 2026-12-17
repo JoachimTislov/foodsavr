@@ -1,18 +1,18 @@
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 
-/// The owner most catalogue tests act as.
+/// The owner most catalog tests act as.
 const owner = OwnerId('owner-1');
 
 /// One well-formed personal entry; only the named parts differ per test.
-CatalogueEntry entry(
+CatalogEntry entry(
   String id, {
   String name = 'Milk',
   String? barcode = '4006381333931',
   OwnerId ownerId = owner,
   DateTime? createdAt,
-}) => CatalogueEntry(
+}) => CatalogEntry(
   id: id,
   ownerId: ownerId,
   name: name,
@@ -29,7 +29,7 @@ CatalogueEntry entry(
 );
 
 /// A scripted external provider.
-FakeCatalogueLookupProvider provider({
-  Map<String, CatalogueEntry> found = const {},
+FakeCatalogLookupProvider provider({
+  Map<String, CatalogEntry> found = const {},
   bool unavailable = false,
-}) => FakeCatalogueLookupProvider(found: found, unavailable: unavailable);
+}) => FakeCatalogLookupProvider(found: found, unavailable: unavailable);

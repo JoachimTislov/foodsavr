@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../constants/product_categories.dart';
 import '../contracts/ids.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../interfaces/i_auth_service.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
@@ -42,12 +42,12 @@ class AddProductToCollectionView extends StatelessWidget {
 }
 
 class _LoadedRegistry {
-  final List<CatalogueEntry> personal;
-  final List<CatalogueEntry> essentials;
+  final List<CatalogEntry> personal;
+  final List<CatalogEntry> essentials;
 
   const _LoadedRegistry({required this.personal, required this.essentials});
 
-  List<CatalogueEntry> get all => [...personal, ...essentials];
+  List<CatalogEntry> get all => [...personal, ...essentials];
 }
 
 class _AddProductSheet extends StatefulWidget {
@@ -60,7 +60,7 @@ class _AddProductSheet extends StatefulWidget {
 }
 
 class _AddProductSheetState extends State<_AddProductSheet> {
-  late final CatalogueApi _catalogue;
+  late final CatalogApi _catalog;
   late final InventoryEntryApi? _entries;
   late final CollectionService _collectionService;
   late final IAuthService _authService;
@@ -78,7 +78,7 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   @override
   void initState() {
     super.initState();
-    _catalogue = getIt<CatalogueApi>();
+    _catalog = getIt<CatalogApi>();
     _entries = getIt.isRegistered<InventoryEntryApi>()
         ? getIt<InventoryEntryApi>()
         : null;
@@ -110,15 +110,15 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   Future<_LoadedRegistry> _loadProducts({required bool includeGlobal}) async {
     final userId = _authService.getUserId();
     final personal = userId != null
-        ? await _catalogue.listPersonal(OwnerId(userId))
-        : const <CatalogueEntry>[];
+        ? await _catalog.listPersonal(OwnerId(userId))
+        : const <CatalogEntry>[];
     final essentials = includeGlobal
-        ? await _catalogue.listGlobal()
-        : const <CatalogueEntry>[];
+        ? await _catalog.listGlobal()
+        : const <CatalogEntry>[];
     return _LoadedRegistry(personal: personal, essentials: essentials);
   }
 
-  List<CatalogueEntry> _filterProducts(List<CatalogueEntry> entries) {
+  List<CatalogEntry> _filterProducts(List<CatalogEntry> entries) {
     final query = _searchQuery.trim().toLowerCase();
     return [
       for (final entry in entries)
@@ -126,12 +126,12 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     ];
   }
 
-  bool _matchesCategory(CatalogueEntry entry) {
+  bool _matchesCategory(CatalogEntry entry) {
     if (_selectedCategory == null) return true;
     return ProductCategory.normalize(entry.category) == _selectedCategory;
   }
 
-  bool _matchesQuery(CatalogueEntry entry, String query) {
+  bool _matchesQuery(CatalogEntry entry, String query) {
     if (query.isEmpty) return true;
     if (entry.name.toLowerCase().contains(query)) return true;
     final notes = entry.notes;
@@ -171,12 +171,12 @@ class _AddProductSheetState extends State<_AddProductSheet> {
       final stamp = DateTime.now().microsecondsSinceEpoch;
       for (var i = 0; i < selectedEntries.length; i++) {
         final source = selectedEntries[i];
-        final CatalogueEntry registration;
+        final CatalogEntry registration;
         if (source.ownerId == owner) {
           registration = source;
         } else {
-          registration = await _catalogue.savePersonal(
-            CatalogueEntry(
+          registration = await _catalog.savePersonal(
+            CatalogEntry(
               id: '',
               ownerId: owner,
               name: source.name,
@@ -342,10 +342,10 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                   _sourceFilter != _ProductSourceFilter.personal;
               final personal = showPersonal
                   ? _filterProducts(registry.personal)
-                  : const <CatalogueEntry>[];
+                  : const <CatalogEntry>[];
               final essentials = showEssentials
                   ? _filterProducts(registry.essentials)
-                  : const <CatalogueEntry>[];
+                  : const <CatalogEntry>[];
 
               if (personal.isEmpty && essentials.isEmpty) {
                 return Center(
@@ -484,7 +484,7 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _SelectableProductTile extends StatelessWidget {
-  final CatalogueEntry entry;
+  final CatalogEntry entry;
   final bool isSelected;
   final VoidCallback onTap;
 

@@ -2,8 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/widgets/product/global_essentials_picker.dart';
 import 'package:foodsavr/widgets/product/product_icon.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,7 +23,7 @@ void main() {
   });
 
   const essentials = [
-    CatalogueEntry(
+    CatalogEntry(
       id: 'global-milk',
       ownerId: OwnerId('global'),
       name: 'Whole Milk',
@@ -31,7 +31,7 @@ void main() {
       category: 'dairy',
       barcode: '7090000000011',
     ),
-    CatalogueEntry(
+    CatalogEntry(
       id: 'global-apples',
       ownerId: OwnerId('global'),
       name: 'Apples',
@@ -39,7 +39,7 @@ void main() {
       category: 'fruits',
       barcode: '7090000000103',
     ),
-    CatalogueEntry(
+    CatalogEntry(
       id: 'global-bread',
       ownerId: OwnerId('global'),
       name: 'Wholegrain Bread',
@@ -71,28 +71,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-    'loads essentials via CatalogueApi and renders icons & barcodes',
-    (tester) async {
-      CatalogueEntry? picked;
-      await pumpPicker(
-        tester,
-        GlobalEssentialsPicker(
-          catalogue: FakeCatalogueApi(globalEntries: essentials),
-          onSelect: (entry) => picked = entry,
-        ),
-      );
+  testWidgets('loads essentials via CatalogApi and renders icons & barcodes', (
+    tester,
+  ) async {
+    CatalogEntry? picked;
+    await pumpPicker(
+      tester,
+      GlobalEssentialsPicker(
+        catalog: FakeCatalogApi(globalEntries: essentials),
+        onSelect: (entry) => picked = entry,
+      ),
+    );
 
-      expect(find.text('Whole Milk'), findsOneWidget);
-      expect(find.text('Apples'), findsOneWidget);
-      expect(find.text('7090000000011'), findsOneWidget);
-      expect(find.byType(ProductIcon), findsNWidgets(3));
+    expect(find.text('Whole Milk'), findsOneWidget);
+    expect(find.text('Apples'), findsOneWidget);
+    expect(find.text('7090000000011'), findsOneWidget);
+    expect(find.byType(ProductIcon), findsNWidgets(3));
 
-      await tester.tap(find.text('Whole Milk'));
-      await tester.pump();
-      expect(picked?.id, 'global-milk');
-    },
-  );
+    await tester.tap(find.text('Whole Milk'));
+    await tester.pump();
+    expect(picked?.id, 'global-milk');
+  });
 
   testWidgets('filters essentials by search query and category chips', (
     tester,
@@ -123,7 +122,7 @@ void main() {
   });
 
   testWidgets('supports quick-add action button per essential', (tester) async {
-    CatalogueEntry? quickAdded;
+    CatalogEntry? quickAdded;
     await pumpPicker(
       tester,
       GlobalEssentialsPicker(

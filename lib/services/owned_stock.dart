@@ -11,7 +11,7 @@ import '../models/stocked_product.dart';
 /// The owner's stock, read from inventory entries.
 ///
 /// One [StockedProduct] per product identity, with quantity and expiry copied
-/// from the entries. A product that exists only as a catalogue registration
+/// from the entries. A product that exists only as a catalog registration
 /// and an inventory batch is included. Ids removed in this session stay
 /// hidden even when a later read still returns them. The row is not a
 /// `products` document: nothing here is written back onto one.

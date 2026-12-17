@@ -1,12 +1,15 @@
-/// The sign-in coordinator of the #712 legacy migrations (ADR 0013, D14).
+/// The sign-in coordinator of the #712 and #866 legacy migrations
+/// (ADR 0013, D14).
 ///
 /// Existing development and alpha accounts still carry the legacy
 /// `products`-and-`collections` data model; the inventory and
 /// shopping-lists domains each own an idempotent client migration to
-/// independent entries (`migrateLegacyOwner`). This coordinator runs both
-/// once per signed-in owner and remembers that it did in the owner-scoped
-/// local store, so a repeat sign-in is an O(1) no-op and a failure retries
-/// on the next sign-in.
+/// independent entries (`migrateLegacyOwner`). After #866 the catalog
+/// domain also moves `owners/{ownerId}/catalogue` → `catalog` and rewrites
+/// `catalogueId` → `catalogId`. This coordinator runs those migrations once
+/// per signed-in owner and remembers that it did in the owner-scoped local
+/// store, so a repeat sign-in is an O(1) no-op and a failure retries on the
+/// next sign-in.
 library;
 
 import 'dart:async';
@@ -15,26 +18,31 @@ import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
 import '../contracts/ids.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../domains/shopping_lists/api.dart';
 import '../injection.dart';
 import '../platform/storage/local_key_value_store.dart';
 
-/// Runs the legacy-to-entries migrations once per signed-in owner (#712).
+/// Runs the legacy migrations once per signed-in owner (#712, #866).
 class DomainMigrationCoordinator {
-  /// The marker key, namespaced per owner by the scoped store: once it is
-  /// set, both migrations for that owner already ran.
+  /// Marker for the #712 inventory/shopping entry migrations.
   static const String markerKey = 'domain_migration:v1';
+
+  /// Marker for the #866 catalogue→catalog path and field rewrite.
+  static const String catalogPathMarkerKey = 'domain_migration:catalog_path_v1';
 
   DomainMigrationCoordinator({
     required LocalKeyValueStore keyValueStore,
     required Logger logger,
     InventoryApi Function()? inventoryResolver,
     ShoppingListsApi Function()? shoppingResolver,
+    CatalogApi Function()? catalogResolver,
   }) : _keyValueStore = keyValueStore,
        _logger = logger,
        _inventoryResolver = inventoryResolver,
-       _shoppingResolver = shoppingResolver;
+       _shoppingResolver = shoppingResolver,
+       _catalogResolver = catalogResolver;
 
   final LocalKeyValueStore _keyValueStore;
   final Logger _logger;
@@ -45,18 +53,19 @@ class DomainMigrationCoordinator {
   /// actually runs (D7).
   final InventoryApi Function()? _inventoryResolver;
   final ShoppingListsApi Function()? _shoppingResolver;
+  final CatalogApi Function()? _catalogResolver;
 
   /// The migrations in flight, keyed by owner id, so concurrent calls for
   /// one owner share a single run.
   final Map<String, Future<void>> _inFlight = {};
 
-  /// Migrates both legacy models of [ownerId] to independent entries, once.
+  /// Migrates legacy models of [ownerId], once per marker.
   ///
-  /// A [markerKey] marker in the owner-scoped store makes every later call
-  /// for the same owner a no-op. A run that fails writes no marker, so the
-  /// next sign-in tries again — the migrations are idempotent, so a partial
-  /// earlier run costs nothing. Errors are logged by runtime type only,
-  /// never with the owner's id or the error's content.
+  /// Markers in the owner-scoped store make later calls for the same owner
+  /// a no-op. A run that fails writes no marker, so the next sign-in tries
+  /// again — the migrations are idempotent, so a partial earlier run costs
+  /// nothing. Errors are logged by runtime type only, never with the owner's
+  /// id or the error's content.
   Future<void> migrateFor(OwnerId ownerId) {
     final inFlight = _inFlight[ownerId.value];
     if (inFlight != null) return inFlight;
@@ -69,6 +78,14 @@ class DomainMigrationCoordinator {
 
   Future<void> _runFor(OwnerId ownerId) async {
     final scope = _keyValueStore.scopeForOwner('app', ownerId);
+    await _runEntriesMigration(scope, ownerId);
+    await _runCatalogPathMigration(scope, ownerId);
+  }
+
+  Future<void> _runEntriesMigration(
+    ScopedKeyValueStore scope,
+    OwnerId ownerId,
+  ) async {
     if (await scope.getBool(markerKey) == true) return;
 
     var complete = true;
@@ -83,6 +100,30 @@ class DomainMigrationCoordinator {
 
     if (complete) {
       await scope.setBool(markerKey, true);
+    }
+  }
+
+  Future<void> _runCatalogPathMigration(
+    ScopedKeyValueStore scope,
+    OwnerId ownerId,
+  ) async {
+    if (await scope.getBool(catalogPathMarkerKey) == true) return;
+
+    // No catalog in this graph: nothing to migrate; mark done so we do not
+    // re-enter on every sign-in.
+    if (_catalogResolver == null) {
+      await scope.setBool(catalogPathMarkerKey, true);
+      return;
+    }
+
+    final catalog = _resolve(_catalogResolver, 'catalog');
+    if (catalog == null) return;
+    final complete = await _migrate(
+      catalog.migrateLegacyCollectionPath,
+      ownerId,
+    );
+    if (complete) {
+      await scope.setBool(catalogPathMarkerKey, true);
     }
   }
 
@@ -127,5 +168,6 @@ abstract class DomainMigrationModule {
     logger: logger,
     inventoryResolver: () => getIt<InventoryApi>(),
     shoppingResolver: () => getIt<ShoppingListsApi>(),
+    catalogResolver: () => getIt<CatalogApi>(),
   );
 }

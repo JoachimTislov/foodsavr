@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Bring! Shopping List
 
-Collaborative shopping list app with household-shared lists and a fixed item catalogue. FoodSavr could two-way sync its shopping list with Bring, or import what users already put on their lists.
+Collaborative shopping list app with household-shared lists and a fixed item catalog. FoodSavr could two-way sync its shopping list with Bring, or import what users already put on their lists.
 
 ## Access
 
@@ -27,7 +27,7 @@ Collaborative shopping list app with household-shared lists and a fixed item cat
 
 ## Data
 
-Lists (UUID, name), items as `{name, specification}` (specification = free-text quantity/note), purchase vs recently-used sections, translated catalogue item keys with icons. No EAN/GTIN. Items carry no expiry.
+Lists (UUID, name), items as `{name, specification}` (specification = free-text quantity/note), purchase vs recently-used sections, translated catalog item keys with icons. No EAN/GTIN. Items carry no expiry.
 
 ## FoodSavr mapping
 

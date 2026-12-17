@@ -88,7 +88,7 @@ void main() {
           '../../platform/bus.dart',
           'src/impl.dart',
           '../inventory/api.dart',
-          '../catalogue/api.dart',
+          '../catalog/api.dart',
         ]),
         isEmpty,
       );

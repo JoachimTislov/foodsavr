@@ -28,11 +28,11 @@ Same service and access as `nordic/food-delivery/wolt.md`; this entry only recor
 
 ## Data
 
-Order history with venue, items, prices; Apify scrapers list Wolt Market catalogues with EAN ([actor](https://apify.com/studio-amba/wolt-scraper.md)).
+Order history with venue, items, prices; Apify scrapers list Wolt Market catalogs with EAN ([actor](https://apify.com/studio-amba/wolt-scraper.md)).
 
 ## FoodSavr mapping
 
-Grocery orders to purchases; catalogue EAN could enrich matching.
+Grocery orders to purchases; catalog EAN could enrich matching.
 
 ## Risks and constraints
 

@@ -23,7 +23,7 @@ class ImportService implements IImportService {
   final IntakeReceiptLineTracker? _receiptLines;
   final ProductService? _products;
 
-  /// Product id kept when the catalogue write succeeded and the batch did not,
+  /// Product id kept when the catalog write succeeded and the batch did not,
   /// so the next import of that line resumes the batch.
   final Map<String, String> _resumedProductIds = {};
 

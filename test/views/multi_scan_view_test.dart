@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:core/core.dart' show ObservedShelfLife;
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
@@ -136,14 +136,14 @@ void main() {
       ),
     ]);
     const owner = OwnerId('user');
-    harness.catalogue.personal['user'] = {
-      'milk': const CatalogueEntry(
+    harness.catalog.personal['user'] = {
+      'milk': const CatalogEntry(
         id: 'milk',
         ownerId: owner,
         name: 'Milk',
         barcode: '0036000291452',
       ),
-      'bread': const CatalogueEntry(
+      'bread': const CatalogEntry(
         id: 'bread',
         ownerId: owner,
         name: 'Bread',

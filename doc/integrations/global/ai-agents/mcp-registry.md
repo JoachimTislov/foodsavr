@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Official MCP Registry
 
-Public catalogue of MCP servers. FoodSavr can query it to discover grocery/recipe/food servers, and could publish its own MCP server there.
+Public catalog of MCP servers. FoodSavr can query it to discover grocery/recipe/food servers, and could publish its own MCP server there.
 
 ## Access
 

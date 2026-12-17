@@ -1,15 +1,15 @@
-/// The catalogue domain's public boundary (ADR 0013, #766).
+/// The catalog domain's public boundary (ADR 0013, #766).
 ///
-/// Two catalogues live here:
+/// Two catalogs live here:
 ///
-/// - **Personal catalogue** — [CatalogueApi] / [CatalogueEntry] at
-///   `owners/{ownerId}/catalogue` (what this owner registered).
+/// - **Personal catalog** — [CatalogApi] / [CatalogEntry] at
+///   `owners/{ownerId}/catalog` (what this owner registered).
 /// - **Shared catalog** — [SharedCatalogApi] / [SharedCatalogRecord],
 ///   GTIN-keyed facts for everyone, always with provenance (no prices).
 ///
 /// Regional lookup providers (for example Open Food Facts) plug into
-/// [CatalogueApi]. The legacy global-registry suggest/review path on
-/// [CatalogueApi] is a transitional publication feed into the shared catalog:
+/// [CatalogApi]. The legacy global-registry suggest/review path on
+/// [CatalogApi] is a transitional publication feed into the shared catalog:
 /// browse/present is gated by feature module `sharedCatalog`; admin review
 /// stays `roles/admins`-only. Stock and expiry belong to inventory.
 ///
@@ -25,13 +25,13 @@ import '../../contracts/shared_catalog_command.dart';
 export '../../contracts/shared_catalog.dart';
 export '../../contracts/shared_catalog_command.dart';
 
-/// One entry in the **personal** catalogue (or a transitional global-registry
+/// One entry in the **personal** catalog (or a transitional global-registry
 /// candidate/document that still uses this shape).
 ///
-/// The fields are bounded by the `owners/{ownerId}/catalogue` document
+/// The fields are bounded by the `owners/{ownerId}/catalog` document
 /// shape in `firestore.rules`; the adapter writes exactly these keys.
-final class CatalogueEntry {
-  const CatalogueEntry({
+final class CatalogEntry {
+  const CatalogEntry({
     required this.id,
     required this.ownerId,
     required this.name,
@@ -94,7 +94,7 @@ final class CatalogueEntry {
 
   @override
   bool operator ==(Object other) =>
-      other is CatalogueEntry &&
+      other is CatalogEntry &&
       other.id == id &&
       other.ownerId == ownerId &&
       other.name == name &&
@@ -132,8 +132,7 @@ final class CatalogueEntry {
   );
 
   @override
-  String toString() =>
-      'CatalogueEntry($id, $ownerId, $name, barcode: $barcode)';
+  String toString() => 'CatalogEntry($id, $ownerId, $name, barcode: $barcode)';
 
   static bool _sameTags(List<String> a, List<String> b) {
     if (a.length != b.length) return false;
@@ -145,104 +144,104 @@ final class CatalogueEntry {
 }
 
 /// A barcode lookup by one provider: found, honestly unknown, or off air.
-sealed class CatalogueLookupOutcome {
-  const CatalogueLookupOutcome();
+sealed class CatalogLookupOutcome {
+  const CatalogLookupOutcome();
 }
 
 /// The provider knows the barcode and returned its entry.
-final class CatalogueLookupFound extends CatalogueLookupOutcome {
-  const CatalogueLookupFound(this.entry);
+final class CatalogLookupFound extends CatalogLookupOutcome {
+  const CatalogLookupFound(this.entry);
 
-  final CatalogueEntry entry;
+  final CatalogEntry entry;
 }
 
 /// The provider answered and does not know the barcode.
-final class CatalogueLookupNotFound extends CatalogueLookupOutcome {
-  const CatalogueLookupNotFound();
+final class CatalogLookupNotFound extends CatalogLookupOutcome {
+  const CatalogLookupNotFound();
 }
 
 /// The lookup did not reach the provider: no connection or a timeout.
-final class CatalogueLookupUnavailable extends CatalogueLookupOutcome {
-  const CatalogueLookupUnavailable();
+final class CatalogLookupUnavailable extends CatalogLookupOutcome {
+  const CatalogLookupUnavailable();
 }
 
 /// A name search by one provider.
-sealed class CatalogueSearchOutcome {
-  const CatalogueSearchOutcome();
+sealed class CatalogSearchOutcome {
+  const CatalogSearchOutcome();
 }
 
-final class CatalogueSearchFound extends CatalogueSearchOutcome {
-  const CatalogueSearchFound(this.entries);
+final class CatalogSearchFound extends CatalogSearchOutcome {
+  const CatalogSearchFound(this.entries);
 
-  final List<CatalogueEntry> entries;
+  final List<CatalogEntry> entries;
 }
 
-final class CatalogueSearchEmpty extends CatalogueSearchOutcome {
-  const CatalogueSearchEmpty();
+final class CatalogSearchEmpty extends CatalogSearchOutcome {
+  const CatalogSearchEmpty();
 }
 
-final class CatalogueSearchUnavailable extends CatalogueSearchOutcome {
-  const CatalogueSearchUnavailable();
+final class CatalogSearchUnavailable extends CatalogSearchOutcome {
+  const CatalogSearchUnavailable();
 }
 
 /// A pluggable regional product lookup provider (ADR 0013): a provider for
 /// another country plugs in by registering under its own name, and the
-/// catalogue adapter reaches it only through this interface.
-abstract interface class CatalogueLookupProvider {
+/// catalog adapter reaches it only through this interface.
+abstract interface class CatalogLookupProvider {
   /// Identifies the provider in outcomes and registrations.
   String get id;
 
   /// Looks up one barcode.
-  Future<CatalogueLookupOutcome> lookupBarcode(String barcode);
+  Future<CatalogLookupOutcome> lookupBarcode(String barcode);
 
   /// Searches products by name.
-  Future<CatalogueSearchOutcome> search(String query);
+  Future<CatalogSearchOutcome> search(String query);
 }
 
 /// The ordered set of registered lookup providers.
 ///
 /// Barcode lookup resolves across providers in registration order: the first
-/// [CatalogueLookupFound] wins. When no provider knows the barcode but any
+/// [CatalogLookupFound] wins. When no provider knows the barcode but any
 /// provider was unreachable, the honest answer is
-/// [CatalogueLookupUnavailable]; only providers that all answered with
-/// [CatalogueLookupNotFound] give [CatalogueLookupNotFound].
-class CatalogueLookupRegistry {
-  CatalogueLookupRegistry(Iterable<CatalogueLookupProvider> providers)
+/// [CatalogLookupUnavailable]; only providers that all answered with
+/// [CatalogLookupNotFound] give [CatalogLookupNotFound].
+class CatalogLookupRegistry {
+  CatalogLookupRegistry(Iterable<CatalogLookupProvider> providers)
     : providers = List.unmodifiable(providers);
 
-  final List<CatalogueLookupProvider> providers;
+  final List<CatalogLookupProvider> providers;
 
   /// Resolves [barcode] across every provider, in order.
-  Future<CatalogueLookupOutcome> lookupBarcode(String barcode) async {
+  Future<CatalogLookupOutcome> lookupBarcode(String barcode) async {
     var unavailable = false;
     for (final provider in providers) {
       final outcome = await provider.lookupBarcode(barcode);
-      if (outcome is CatalogueLookupFound) return outcome;
-      if (outcome is CatalogueLookupUnavailable) unavailable = true;
+      if (outcome is CatalogLookupFound) return outcome;
+      if (outcome is CatalogLookupUnavailable) unavailable = true;
     }
     return unavailable
-        ? const CatalogueLookupUnavailable()
-        : const CatalogueLookupNotFound();
+        ? const CatalogLookupUnavailable()
+        : const CatalogLookupNotFound();
   }
 
   /// Searches [query] across every provider, in order: the first answer
   /// with results wins, and an unreachable provider makes the whole search
   /// honestly unavailable.
-  Future<CatalogueSearchOutcome> search(String query) async {
+  Future<CatalogSearchOutcome> search(String query) async {
     var unavailable = false;
     for (final provider in providers) {
       switch (await provider.search(query)) {
-        case final CatalogueSearchFound found:
+        case final CatalogSearchFound found:
           return found;
-        case CatalogueSearchEmpty():
+        case CatalogSearchEmpty():
           continue;
-        case CatalogueSearchUnavailable():
+        case CatalogSearchUnavailable():
           unavailable = true;
       }
     }
     return unavailable
-        ? const CatalogueSearchUnavailable()
-        : const CatalogueSearchEmpty();
+        ? const CatalogSearchUnavailable()
+        : const CatalogSearchEmpty();
   }
 }
 
@@ -255,7 +254,7 @@ sealed class GlobalPublicationOutcome {
 final class GlobalPublicationApproved extends GlobalPublicationOutcome {
   const GlobalPublicationApproved(this.published);
 
-  final CatalogueEntry published;
+  final CatalogEntry published;
 }
 
 /// A provider already knows the barcode: the candidate is a duplicate.
@@ -266,7 +265,7 @@ final class GlobalPublicationDuplicateFound extends GlobalPublicationOutcome {
   final String providerId;
 
   /// The entry the provider already holds for the same barcode.
-  final CatalogueEntry existing;
+  final CatalogEntry existing;
 }
 
 /// A duplicate check could not run: the candidate stays unpublished, because
@@ -291,16 +290,16 @@ final class GlobalPublicationRejected extends GlobalPublicationOutcome {
 final class GlobalPublicationPendingReview extends GlobalPublicationOutcome {
   const GlobalPublicationPendingReview(this.candidate);
 
-  final CatalogueCandidate candidate;
+  final CatalogCandidate candidate;
 }
 
 /// The quality-review state of a submitted global-registry candidate.
-enum CatalogueCandidateStatus { pending, unverified, approved, rejected }
+enum CatalogCandidateStatus { pending, unverified, approved, rejected }
 
 /// A submitted candidate for the global registry, unpublished until an
 /// admin publishes it.
-final class CatalogueCandidate {
-  const CatalogueCandidate({
+final class CatalogCandidate {
+  const CatalogCandidate({
     required this.id,
     required this.entry,
     required this.status,
@@ -311,22 +310,22 @@ final class CatalogueCandidate {
   });
 
   final String id;
-  final CatalogueEntry entry;
-  final CatalogueCandidateStatus status;
+  final CatalogEntry entry;
+  final CatalogCandidateStatus status;
   final DateTime submittedAt;
   final DateTime? reviewedAt;
   final String? reviewedBy;
   final String? reviewNote;
 
-  CatalogueCandidate copyWith({
+  CatalogCandidate copyWith({
     String? id,
-    CatalogueEntry? entry,
-    CatalogueCandidateStatus? status,
+    CatalogEntry? entry,
+    CatalogCandidateStatus? status,
     DateTime? submittedAt,
     DateTime? reviewedAt,
     String? reviewedBy,
     String? reviewNote,
-  }) => CatalogueCandidate(
+  }) => CatalogCandidate(
     id: id ?? this.id,
     entry: entry ?? this.entry,
     status: status ?? this.status,
@@ -338,7 +337,7 @@ final class CatalogueCandidate {
 
   @override
   bool operator ==(Object other) =>
-      other is CatalogueCandidate &&
+      other is CatalogCandidate &&
       other.id == id &&
       other.entry == entry &&
       other.status == status &&
@@ -360,7 +359,7 @@ final class CatalogueCandidate {
   );
 
   @override
-  String toString() => 'CatalogueCandidate($id, $status, ${entry.name})';
+  String toString() => 'CatalogCandidate($id, $status, ${entry.name})';
 }
 
 /// The Open Food Facts product-add page so the user can submit there
@@ -373,28 +372,28 @@ Uri openFoodFactsContributeUri({String? barcode}) {
   });
 }
 
-/// Reads and writes the **personal** catalogue (and transitional global-registry
+/// Reads and writes the **personal** catalog (and transitional global-registry
 /// suggest/review that feeds the shared catalog). Shared GTIN facts use
 /// [SharedCatalogApi]. App browse/present of global/shared surfaces is gated
 /// by feature module `sharedCatalog`; enrichment CLI and admin review are not.
-abstract interface class CatalogueApi {
-  /// Every personal-catalogue entry of [ownerId].
-  Future<List<CatalogueEntry>> listPersonal(OwnerId ownerId);
+abstract interface class CatalogApi {
+  /// Every personal-catalog entry of [ownerId].
+  Future<List<CatalogEntry>> listPersonal(OwnerId ownerId);
 
   /// Every entry of the shared global registry, name first.
   ///
   /// The registry is read-only for owners: a new entry joins it only through
   /// the publication gate of [submitGlobalCandidate].
-  Future<List<CatalogueEntry>> listGlobal();
+  Future<List<CatalogEntry>> listGlobal();
 
   /// The personal entry [entryId] of [ownerId], or null when missing.
-  Future<CatalogueEntry?> getPersonal(OwnerId ownerId, String entryId);
+  Future<CatalogEntry?> getPersonal(OwnerId ownerId, String entryId);
 
   /// Creates or updates [entry] in its owner's personal registry.
   ///
   /// The entry's `ownerId` decides whose registry it belongs to; `createdAt`
   /// is set on the first save and `updatedAt` on every one.
-  Future<CatalogueEntry> savePersonal(CatalogueEntry entry);
+  Future<CatalogEntry> savePersonal(CatalogEntry entry);
 
   /// Deletes the personal entry [entryId] of [ownerId].
   Future<void> deletePersonal(OwnerId ownerId, String entryId);
@@ -402,7 +401,7 @@ abstract interface class CatalogueApi {
   /// Looks a barcode up, closest first: the owner's personal registry when
   /// [ownerId] is given, then the global registry, then the registered
   /// external providers.
-  Future<CatalogueLookupOutcome> lookupBarcode(
+  Future<CatalogLookupOutcome> lookupBarcode(
     String barcode, {
     OwnerId? ownerId,
   });
@@ -411,24 +410,24 @@ abstract interface class CatalogueApi {
   ///
   /// The first provider that answers with results wins; when none does but
   /// any provider was unreachable, the honest answer is
-  /// [CatalogueSearchUnavailable], and only providers that all answered
-  /// empty give [CatalogueSearchEmpty].
-  Future<CatalogueSearchOutcome> searchProviders(String query);
+  /// [CatalogSearchUnavailable], and only providers that all answered
+  /// empty give [CatalogSearchEmpty].
+  Future<CatalogSearchOutcome> searchProviders(String query);
 
   /// Proposes [candidate] for the global registry (#758).
   ///
   /// The gate validates the candidate, then checks the global registry and
   /// every registered external provider for a duplicate barcode. A duplicate
   /// is not queued; an unreachable provider stores the candidate unpublished
-  /// as [CatalogueCandidateStatus.unverified]; a clean candidate is queued
+  /// as [CatalogCandidateStatus.unverified]; a clean candidate is queued
   /// for admin review as [GlobalPublicationPendingReview] and is not
   /// published until [reviewCandidate] approves it.
   Future<GlobalPublicationOutcome> submitGlobalCandidate(
-    CatalogueEntry candidate,
+    CatalogEntry candidate,
   );
 
   /// Unpublished candidates waiting for an admin, oldest first.
-  Future<List<CatalogueCandidate>> listReviewQueue();
+  Future<List<CatalogCandidate>> listReviewQueue();
 
   /// Whether [viewer] is listed in `roles/admins` and may review candidates.
   Future<bool> canReviewGlobalCandidates(OwnerId viewer);
@@ -444,11 +443,18 @@ abstract interface class CatalogueApi {
     required bool approve,
     required OwnerId reviewer,
   });
+
+  /// Copies `owners/{ownerId}/catalogue` → `catalog` and rewrites
+  /// `catalogueId` → `catalogId` on inventory/shopping docs (#866).
+  ///
+  /// Idempotent: a second run copies and rewrites nothing. Returns the
+  /// number of personal registry documents copied into `catalog`.
+  Future<int> migrateLegacyCollectionPath(OwnerId ownerId);
 }
 
 /// The **shared** catalog: GTIN-keyed grocery facts for everyone.
 ///
-/// Distinct from the personal catalogue ([CatalogueApi]): records are keyed
+/// Distinct from the personal catalog ([CatalogApi]): records are keyed
 /// by [Gtin], every fact set carries [SharedCatalogProvenance], and
 /// mutations go only through [UpsertSharedCatalogCommand]. No prices or
 /// promotions.

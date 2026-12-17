@@ -5,7 +5,7 @@
 /// an [AddStockCommand] named by an [OperationId] — the command, not this
 /// domain, moves stock — and every entry embeds its [ProductSnapshot], so
 /// an entry stays readable and operable after its product leaves the
-/// catalogue (#712 AC 2).
+/// catalog (#712 AC 2).
 library;
 
 import '../../contracts/ids.dart';
@@ -17,7 +17,7 @@ import '../../contracts/stock_outcome.dart';
 
 /// One entry on one of the owner's shopping lists.
 ///
-/// A free-text entry ([ShoppingListsApi.addFreeTextEntry]) has no catalogue
+/// A free-text entry ([ShoppingListsApi.addFreeTextEntry]) has no catalog
 /// provenance: its [product] is synthetic, carrying the typed name and an
 /// id derived from the entry itself, and its [legacyTextItemId] names the
 /// legacy free-text item it was migrated from (#712).
@@ -215,7 +215,7 @@ abstract class ShoppingListsApi {
     String? notes,
   });
 
-  /// Adds a free-text entry to [listId]: a typed name with no catalogue
+  /// Adds a free-text entry to [listId]: a typed name with no catalog
   /// provenance (#712).
   Future<ShoppingListEntry> addFreeTextEntry(
     OwnerId ownerId, {

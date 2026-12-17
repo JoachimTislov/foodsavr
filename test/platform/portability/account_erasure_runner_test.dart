@@ -3,7 +3,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/portability.dart';
-import 'package:foodsavr/domains/catalogue/src/catalogue_portability.dart';
+import 'package:foodsavr/domains/catalog/src/catalog_portability.dart';
 import 'package:foodsavr/domains/history/src/firestore_opener.dart';
 import 'package:foodsavr/domains/history/src/history_portability.dart';
 import 'package:foodsavr/domains/inventory/src/inventory_portability.dart';
@@ -23,7 +23,7 @@ const ownerCollections = [
   'effects',
   'shopping',
   'pending',
-  'catalogue',
+  'catalog',
   'history',
   'rawEvents',
 ];
@@ -35,7 +35,7 @@ List<Object> realHandlers(
 ) => [
   InventoryErasureHandler(firestore),
   ShoppingErasureHandler(firestore),
-  CatalogueErasureHandler(firestore),
+  CatalogErasureHandler(firestore),
   HistoryErasureHandler(FixedFirestoreOpener(firestore), store),
 ];
 

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
@@ -38,8 +38,8 @@ void main() {
     harness = AddProductHarness();
     await harness.register();
     const owner = OwnerId('user');
-    const milk = CatalogueEntry(id: 'p1', ownerId: owner, name: 'Milk');
-    harness.catalogue.personal['user'] = {'p1': milk};
+    const milk = CatalogEntry(id: 'p1', ownerId: owner, name: 'Milk');
+    harness.catalog.personal['user'] = {'p1': milk};
     await harness.inventory.addEntry(
       owner,
       product: milk.toSnapshot(),
@@ -139,7 +139,7 @@ void main() {
     await tester.tap(find.text('Save and add next'));
     await tester.pumpAndSettle();
 
-    final created = harness.catalogue.personal['user']!.values
+    final created = harness.catalog.personal['user']!.values
         .where((entry) => entry.name == 'Oat drink')
         .single;
     expect(created.name, 'Oat drink');

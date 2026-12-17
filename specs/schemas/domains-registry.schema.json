@@ -32,7 +32,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "enum": ["intake", "catalogue", "inventory", "shopping_lists", "history", "suggestions", "insights"],
+          "enum": ["intake", "catalog", "inventory", "shopping_lists", "history", "suggestions", "insights"],
           "description": "Domain folder name under lib/domains/; `intake` is not `import`, a Dart reserved word"
         },
         "label": {

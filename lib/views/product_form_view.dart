@@ -8,7 +8,7 @@ import '../controllers/collection_preferences_controller.dart';
 import '../contracts/ids.dart';
 import '../contracts/stock_command.dart';
 import '../contracts/stock_line.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../models/registration_draft.dart';
 import '../service_locator.dart';
@@ -31,15 +31,15 @@ import '../utils/user_error.dart';
 class ProductFormView extends StatelessWidget {
   /// The existing registration being edited. Mutually exclusive with
   /// [prefill] and [candidate].
-  final CatalogueEntry? product;
+  final CatalogEntry? product;
 
   /// An unsaved registration (for example from a barcode scan) that
   /// prefills the form; saving it creates a new registration with its
   /// stock.
   final RegistrationDraft? prefill;
 
-  /// A catalogue match that prefills a new registration.
-  final CatalogueEntry? candidate;
+  /// A catalog match that prefills a new registration.
+  final CatalogEntry? candidate;
   final String? initialCollectionId;
 
   const ProductFormView({
@@ -61,9 +61,9 @@ class ProductFormView extends StatelessWidget {
   /// catalog match. Returns `true` when a registration was saved.
   static Future<bool?> show(
     BuildContext context, {
-    CatalogueEntry? product,
+    CatalogEntry? product,
     RegistrationDraft? prefill,
-    CatalogueEntry? candidate,
+    CatalogEntry? candidate,
     String? collectionId,
     Future<bool> Function(Uri uri)? openUrl,
   }) async {
@@ -100,9 +100,9 @@ class ProductFormView extends StatelessWidget {
 }
 
 class _ProductFormContent extends StatefulWidget {
-  final CatalogueEntry? product;
+  final CatalogEntry? product;
   final RegistrationDraft? prefill;
-  final CatalogueEntry? candidate;
+  final CatalogEntry? candidate;
   final String? initialCollectionId;
   final Future<bool> Function(Uri uri)? openUrl;
 
@@ -120,7 +120,7 @@ class _ProductFormContent extends StatefulWidget {
 
 class _ProductFormContentState extends State<_ProductFormContent> {
   final _formKey = GlobalKey<FormState>();
-  late final CatalogueApi _catalogue = getIt<CatalogueApi>();
+  late final CatalogApi _catalog = getIt<CatalogApi>();
   late final InventoryApi _inventory = getIt<InventoryApi>();
   InventoryEntryApi get _entries => _inventory as InventoryEntryApi;
   late final CollectionService _collectionService = getIt<CollectionService>();
@@ -145,7 +145,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   final _saveGuard = InFlightGuard();
   final _suggestGuard = InFlightGuard();
   bool _browsingEssentials = false;
-  CatalogueEntry? _selectedEssential;
+  CatalogEntry? _selectedEssential;
   String? _barcode;
   String? _imageUrl;
   List<String> _tags = const [];
@@ -162,7 +162,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
 
   /// The registration an earlier attempt saved; a retry only repeats its
   /// stock writes, which the inventory ledger makes idempotent.
-  CatalogueEntry? _created;
+  CatalogEntry? _created;
 
   bool get _isEditing => widget.product != null;
 
@@ -210,7 +210,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     super.dispose();
   }
 
-  void _applyEssential(CatalogueEntry essential) {
+  void _applyEssential(CatalogEntry essential) {
     setState(() {
       _selectedEssential = essential;
       _nameController.text = essential.name;
@@ -230,8 +230,8 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     });
   }
 
-  /// Prefills the form with a catalogue match, replacing an earlier choice.
-  void _fillFrom(CatalogueEntry candidate) {
+  /// Prefills the form with a catalog match, replacing an earlier choice.
+  void _fillFrom(CatalogEntry candidate) {
     _selectedEssential = null;
     if (candidate.name.trim().isNotEmpty) {
       _nameController.text = candidate.name;
@@ -258,7 +258,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     }
   }
 
-  Future<void> _quickAddEssential(CatalogueEntry essential) async {
+  Future<void> _quickAddEssential(CatalogEntry essential) async {
     final userId = _userId;
     if (userId == null || _isSaving) return;
 
@@ -332,8 +332,8 @@ class _ProductFormContentState extends State<_ProductFormContent> {
       final essential = _selectedEssential;
       final edited = widget.product;
       if (edited != null) {
-        await _catalogue.savePersonal(
-          CatalogueEntry(
+        await _catalog.savePersonal(
+          CatalogEntry(
             id: edited.id,
             ownerId: edited.ownerId,
             name: _nameController.text,
@@ -384,9 +384,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     }
   });
 
-  /// Registers the draft as one personal catalogue entry and places its
+  /// Registers the draft as one personal catalog entry and places its
   /// units as inventory batches: undated units in one entry, each dated
-  /// batch in its own. Nothing here is written onto the catalogue document.
+  /// batch in its own. Nothing here is written onto the catalog document.
   ///
   /// Every write keys an operation id off the registration, so a retry after
   /// a partial failure applies nothing twice.
@@ -414,8 +414,8 @@ class _ProductFormContentState extends State<_ProductFormContent> {
       }
     }
 
-    final created = _created ??= await _catalogue.savePersonal(
-      CatalogueEntry(
+    final created = _created ??= await _catalog.savePersonal(
+      CatalogEntry(
         id: '',
         ownerId: OwnerId(userId),
         name: name,
@@ -467,8 +467,8 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   Future<void> _suggestGlobal() => _suggestGuard.run(() async {
     final userId = _userId;
     if (userId == null) return;
-    final outcome = await _catalogue.submitGlobalCandidate(
-      CatalogueEntry(
+    final outcome = await _catalog.submitGlobalCandidate(
+      CatalogEntry(
         id: '',
         ownerId: OwnerId(userId),
         name: _nameController.text,
@@ -550,7 +550,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
           SizedBox(
             height: 400,
             child: GlobalEssentialsPicker(
-              catalogue: _catalogue,
+              catalog: _catalog,
               onSelect: _applyEssential,
               onQuickAdd: _isSaving ? null : _quickAddEssential,
             ),
@@ -606,7 +606,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
               children: [
                 if (!_isEditing) ...[
                   ProductLookupPanel(
-                    catalogue: _catalogue,
+                    catalog: _catalog,
                     authService: _authService,
                     keepBarcodeLabel: 'product.lookup.keepBarcode'.tr(),
                     onCandidate: (candidate) =>

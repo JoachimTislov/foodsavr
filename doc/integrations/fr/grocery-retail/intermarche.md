@@ -18,11 +18,11 @@ last_verified: 2026-11-21
 
 # Intermarché
 
-Intermarché in France. No public consumer API found; hosted scrapers cover public catalogue and prices. Account purchase history via app/export (unverified).
+Intermarché in France. No public consumer API found; hosted scrapers cover public catalog and prices. Account purchase history via app/export (unverified).
 
 ## Access
 
-- **bot** — public catalogue scrapers (see Existing work).
+- **bot** — public catalog scrapers (see Existing work).
 - **export** — GDPR/GDPR-style data-access request (Art. 15/20) to the operator; format and item-level detail vary and delivery can take up to a month (unverified per operator).
 
 ## Data

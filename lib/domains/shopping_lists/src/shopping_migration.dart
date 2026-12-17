@@ -179,7 +179,7 @@ class ShoppingLegacyMigration {
       'quantity': quantity < 1 ? 1 : quantity,
       'schemaVersion': _schemaVersion,
       if (productId != null) ...{
-        'catalogueId': productId,
+        'catalogId': productId,
         'legacyProductId': productId,
         'barcode': ?(product!['barcode'] as String?),
         'category': ?(product['category'] as String?),

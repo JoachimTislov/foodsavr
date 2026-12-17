@@ -30,7 +30,7 @@ class ReceiptIngestionService {
   final IngestionPipeline _pipeline;
   final IntakeReceiptLineTracker? _receiptLines;
 
-  /// Product id kept when the catalogue write succeeded and the batch did not,
+  /// Product id kept when the catalog write succeeded and the batch did not,
   /// so the next ingest of that line resumes the batch.
   final Map<String, String> _resumedProductIds = {};
 
@@ -369,7 +369,7 @@ class ReceiptIngestionService {
     return quantity != null && quantity > 0 ? quantity : 1;
   }
 
-  /// Saves the catalogue product, then its units as an inventory batch.
+  /// Saves the catalog product, then its units as an inventory batch.
   ///
   /// [resumeKey] keeps the saved id when the batch write fails, so a retry
   /// adds the batch to that product instead of creating another one.

@@ -45,7 +45,7 @@ Orders -> purchases with `LineItem` per product; name/quantity/price known, no E
 - [gbbirkisson/mcp-oda](https://github.com/gbbirkisson/mcp-oda) — MCP/CLI, deprecated.
 - [frefrik/python-kolonial](https://awesome.ecosyste.ms/projects/github.com%2Ffrefrik%2Fpython-kolonial) — Python wrapper, last push Dec 2020.
 - [khaffner/kolonial](https://github.com/khaffner/kolonial) — wrapper requiring API access.
-- [jens-ox/oda](https://github.com/jens-ox/oda) — nightly public catalogue dump.
+- [jens-ox/oda](https://github.com/jens-ox/oda) — nightly public catalog dump.
 - [Apify oda-scraper](https://apify.com/studio-amba/oda-scraper) — public search scraper.
 
 ## Sources

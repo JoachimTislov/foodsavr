@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Matprat
 
-Norwegian recipe site with large recipe catalogue; listed as supported by recipe-scrapers.
+Norwegian recipe site with large recipe catalog; listed as supported by recipe-scrapers.
 
 ## Access
 

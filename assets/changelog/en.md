@@ -1,9 +1,13 @@
+## 2026-12-17
+
+- Product registry wording now uses “catalog” consistently (including the Settings review section). Old `/settings/catalogue-review` links still open the review queue.
+
 ## 2026-12-16
 
 - Marking a product as Used or Thrown away now takes from the soonest-expiring batch first (then undated stock), and items whose stock reaches zero stay visible as out of stock after reload.
 - Deleting a product, deleting an inventory with its items, bulk-deleting items (with Undo), and reverting an imported receipt now keep your inventory in sync so removed items do not reappear.
 - Using, discarding, undoing, or adding an expiry date on a product now updates inventory directly, including items that exist only in inventory.
-- Adding products to an inventory, moving bought items from a shopping list, and reviewing estimated dates now read and save directly through the catalogue and inventory, and the empty-inventory prompt hides once an inventory holds more than three items.
+- Adding products to an inventory, moving bought items from a shopping list, and reviewing estimated dates now read and save directly through the catalog and inventory, and the empty-inventory prompt hides once an inventory holds more than three items.
 - Editing an inventory batch expiry date now offers camera expiry scanning alongside the calendar picker on supported devices.
 - Deep-linking directly to products, receipts, purchase history, waste, activity, inventories, or shopping lists on the web now keeps the startup loader visible until the destination finishes its first load.
 - The dashboard collection add button now shows progress while a collection is being created, expiring and expired insight tiles open sorted by soonest expiry, and shopping list quantity buttons include accessible tooltips.
@@ -11,7 +15,7 @@
 ## 2026-12-12
 
 - Creating an account from a guest session now finishes sign-up, or shows an error you can retry, instead of staying on the sign-up screen.
-- Dating stock from the product form or the dashboard saves those units as inventory batches. The catalogue entry keeps the name and barcode, and the dashboard talks about stock you have rather than an expiry on the product.
+- Dating stock from the product form or the dashboard saves those units as inventory batches. The catalog entry keeps the name and barcode, and the dashboard talks about stock you have rather than an expiry on the product.
 - Opening the terms or privacy notice from a link keeps that notice open, instead of leaving you on the dashboard.
 - On a wide window, the language button is named Switch language, and a breadcrumb that returns to a section is named Back to that section.
 
@@ -19,7 +23,7 @@
 
 - List and view buttons now sit together on one edge. In Settings, under Functionality, you can keep them on the trailing edge or move them to the leading edge.
 - The inventory list and the dashboard show the units saved in inventory, including a product you just scanned. Deleting an item removes it from the list immediately, and deleting it again does not report an error.
-- Registering or scanning a product saves it in your catalogue and puts the units in inventory, including a date read from the code.
+- Registering or scanning a product saves it in your catalog and puts the units in inventory, including a date read from the code.
 - Matching a barcode to a receipt line no longer closes leftover units, and confirming an estimated date keeps that line open until you match it. You can pick a receipt line beyond the three suggestions.
 - You can suggest a private product for the global registry (an admin reviews it before it is published) or open Open Food Facts to submit it there yourself.
 - Quick Actions now sit at the top of the dashboard, so they stay on the first screen on phones.

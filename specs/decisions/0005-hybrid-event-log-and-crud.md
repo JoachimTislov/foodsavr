@@ -23,7 +23,7 @@ Plain CRUD loses history and lets user edits collide with re-imports. Full event
 | Raw input | receipts, loyalty transactions, store events, orders, scans, free text, user commands | Inbox: create-only, idempotent, unordered | Create only |
 | Domain events | purchased, consumed, discarded, transferred, confirmed, corrected, dismissed | Ordered event log per owner | Never |
 | Derived state | inventory, consumption history, expiry, shopping list, activity feed | Projections rebuilt from the event log | Never (read only) |
-| User-authored | recipes, meal plans, groups, preferences, collection names, product catalogue notes | CRUD | Read/write |
+| User-authored | recipes, meal plans, groups, preferences, collection names, product catalog notes | CRUD | Read/write |
 
 Shapes: [contracts/raw-event.schema.json](../contracts/raw-event.schema.json) and [contracts/domain-event.schema.json](../contracts/domain-event.schema.json).
 
@@ -98,7 +98,7 @@ The transition ends, and `products` stops being edited by the client (rule 1 app
 1. The worker (#321) runs on Cloud Run on Blaze.
 2. The worker has replayed the inbox into `events`, and an `inventory` projection matches the `products` rows for the owner; a mismatch caused by a lost `products` update (rule 3) is resolved in favour of the projection.
 3. The app reads inventory and consumption from projections, and user edits to derived data go through commands (`corrected`, `dismissed`).
-4. `products` is split into a derived inventory projection and a user-authored catalogue (see Consequences).
+4. `products` is split into a derived inventory projection and a user-authored catalog (see Consequences).
 
 ### Firestore rules
 
@@ -114,7 +114,7 @@ The transition ends, and `products` stops being edited by the client (rule 1 app
 
 ## Consequences
 
-- `products` today mixes imported rows with user-edited data. It splits into a derived inventory projection and a user-authored product catalogue. Migration is tracked separately and needs approval (ADR 0003).
+- `products` today mixes imported rows with user-edited data. It splits into a derived inventory projection and a user-authored product catalog. Migration is tracked separately and needs approval (ADR 0003).
 - New spec-ahead shapes live in `contracts/` and are not validated by `check_shape_sync.dart`. Each moves to `schemas/` with a code anchor once implemented.
 - Firestore rules must enforce: inbox create-only for owners; events and projections read-only for clients. During the transition phase only the inbox rule is required.
 - Cloud Functions support for Dart was not verified. If it becomes usable, the worker could move there without changing these rules.

@@ -12,7 +12,7 @@ enum SettingsSectionId {
   changelog('changelog', Icons.new_releases_outlined),
   legal('legal', Icons.policy_outlined),
   integrations('integrations', Icons.storefront_outlined),
-  catalogue('catalogue', Icons.fact_check_outlined),
+  catalog('catalog', Icons.fact_check_outlined),
   about('about', Icons.info_outline);
 
   const SettingsSectionId(this.path, this.icon);
@@ -33,7 +33,7 @@ enum SettingsSectionId {
     SettingsSectionId.changelog => 'changelog.title'.tr(),
     SettingsSectionId.legal => 'settings.sections.legal'.tr(),
     SettingsSectionId.integrations => 'settings.integrations.title'.tr(),
-    SettingsSectionId.catalogue => 'settings.catalogueReview.section'.tr(),
+    SettingsSectionId.catalog => 'settings.catalogReview.section'.tr(),
     SettingsSectionId.about => 'settings.about'.tr(),
   };
 }

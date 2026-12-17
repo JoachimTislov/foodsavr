@@ -10,7 +10,7 @@ import '../constants/adaptive_layout.dart';
 import '../constants/product_categories.dart';
 import '../contracts/ids.dart';
 import '../controllers/collection_preferences_controller.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/intake/api.dart';
 import '../domains/inventory/api.dart';
 import '../models/product_model.dart';
@@ -104,12 +104,12 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     final product = _currentProduct;
     final userId = _authService.getUserId();
     if (userId == null) return;
-    final catalogue = getIt.isRegistered<CatalogueApi>()
-        ? getIt<CatalogueApi>()
+    final catalog = getIt.isRegistered<CatalogApi>()
+        ? getIt<CatalogApi>()
         : null;
-    if (catalogue == null) return;
+    if (catalog == null) return;
     final registration = await registrationOfLegacyProduct(
-      catalogue: catalogue,
+      catalog: catalog,
       ownerId: OwnerId(userId),
       product: product.product,
     );
@@ -132,16 +132,16 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     }
   }
 
-  /// Shows [catalogue] with its inventory batches when stock is available.
-  Future<void> _show(Product catalogue) async {
-    var stocked = StockedProduct(product: catalogue);
+  /// Shows [catalog] with its inventory batches when stock is available.
+  Future<void> _show(Product catalog) async {
+    var stocked = StockedProduct(product: catalog);
     if (getIt.isRegistered<OwnedStock>()) {
       final rows = await getIt<OwnedStock>().list(
-        catalogue.userId,
+        catalog.userId,
         forceRefresh: true,
       );
       stocked =
-          rows.where((row) => row.id == catalogue.id).firstOrNull ?? stocked;
+          rows.where((row) => row.id == catalog.id).firstOrNull ?? stocked;
     }
     if (!mounted) return;
     setState(() => _currentProduct = stocked);

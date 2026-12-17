@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/utils/barcode_scan_action.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
@@ -116,7 +116,7 @@ void main() {
     expect(find.text('Brand 0 · 7040000000000'), findsOneWidget);
     await press(tester, find.text('Helmelk'));
 
-    final picked = result as CatalogueEntry;
+    final picked = result as CatalogEntry;
     expect(picked.name, 'Helmelk');
     expect(picked.barcode, '7040000000001');
   }, variant: desktop);

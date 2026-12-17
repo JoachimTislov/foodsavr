@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Blinkit
 
-Blinkit (quick commerce) has no public API. Only commercial or hobby scrapers for catalogue data. Zepto and Zomato-group MCP integrations were reported in press but not verified for Blinkit.
+Blinkit (quick commerce) has no public API. Only commercial or hobby scrapers for catalog data. Zepto and Zomato-group MCP integrations were reported in press but not verified for Blinkit.
 
 ## Access
 

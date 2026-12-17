@@ -327,8 +327,8 @@ void main() async {
         ]) {
           expect(find.text(label), findsOneWidget, reason: label);
         }
-        // registerAppFlows wires CatalogueApi, so the hub lists Catalogue review.
-        expect(find.text('Catalogue'), findsOneWidget);
+        // registerAppFlows wires CatalogApi, so the hub lists Catalog review.
+        expect(find.text('Catalog'), findsOneWidget);
         expect(find.text('BEHAVIOR'), findsOneWidget);
         expect(find.text('FEATURES'), findsOneWidget);
         expect(find.text('Barcode scanning'), findsOneWidget);

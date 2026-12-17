@@ -1,7 +1,7 @@
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 
 /// What a purchase source can deliver.
-enum SourceCapability { purchaseHistory, productCatalogue, offers }
+enum SourceCapability { purchaseHistory, productCatalog, offers }
 
 /// Why a source could not answer.
 enum SourceErrorKind {

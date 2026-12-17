@@ -1,9 +1,9 @@
 /// Seed / dry-run CLI for the shared catalog.
 ///
 /// Usage:
-///   dart run scripts/catalogue/seed_shared_catalog.dart --fixture
-///   dart run scripts/catalogue/seed_shared_catalog.dart --off [--limit=50]
-///   dart run scripts/catalogue/seed_shared_catalog.dart --matvaretabellen
+///   dart run scripts/catalog/seed_shared_catalog.dart --fixture
+///   dart run scripts/catalog/seed_shared_catalog.dart --off [--limit=50]
+///   dart run scripts/catalog/seed_shared_catalog.dart --matvaretabellen
 library;
 
 import 'dart:convert';
@@ -12,7 +12,7 @@ import 'dart:io';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/shared_catalog.dart';
 import 'package:foodsavr/contracts/shared_catalog_command.dart';
-import 'package:foodsavr/domains/catalogue/src/memory_shared_catalog_api.dart';
+import 'package:foodsavr/domains/catalog/src/memory_shared_catalog_api.dart';
 import 'package:http/http.dart' as http;
 
 Future<void> main(List<String> args) async {
@@ -24,13 +24,13 @@ Future<void> main(List<String> args) async {
   if (!fixture && !off && !matvare) {
     stderr.writeln(
       'Specify --fixture, --off, and/or --matvaretabellen. See '
-      'doc/catalogue/shared-catalog.md',
+      'doc/catalog/shared-catalog.md',
     );
     exitCode = 64;
     return;
   }
 
-  final catalogue = MemorySharedCatalogApi();
+  final catalog = MemorySharedCatalogApi();
   var upserted = 0;
 
   if (fixture) {
@@ -39,21 +39,21 @@ Future<void> main(List<String> args) async {
     final products = (json['products'] as List<dynamic>)
         .cast<Map<String, dynamic>>()
         .map(SharedCatalogRecord.fromJson);
-    upserted += await catalogue.loadSeed(products);
+    upserted += await catalog.loadSeed(products);
     stdout.writeln('Fixture: loaded $upserted records');
   }
 
   if (off) {
-    upserted += await _seedOpenFoodFacts(catalogue, limit: limit);
+    upserted += await _seedOpenFoodFacts(catalog, limit: limit);
   }
 
   if (matvare) {
     await _exportMatvaretabellenReference();
   }
 
-  final listed = await catalogue.list(limit: 1);
+  final listed = await catalog.list(limit: 1);
   if (listed.isNotEmpty) {
-    final sample = await catalogue.getByGtin(listed.first.gtin);
+    final sample = await catalog.getByGtin(listed.first.gtin);
     if (sample != null) {
       stdout.writeln(
         'Sample query ${sample.gtin.value}: ${sample.name} '
@@ -62,7 +62,7 @@ Future<void> main(List<String> args) async {
       );
     }
   }
-  stdout.writeln('Shared catalog size: ${(await catalogue.list()).length}');
+  stdout.writeln('Shared catalog size: ${(await catalog.list()).length}');
 }
 
 int? _intFlag(List<String> args, String name) {
@@ -75,7 +75,7 @@ int? _intFlag(List<String> args, String name) {
 }
 
 Future<int> _seedOpenFoodFacts(
-  MemorySharedCatalogApi catalogue, {
+  MemorySharedCatalogApi catalog, {
   required int limit,
 }) async {
   final uri = Uri.https('world.openfoodfacts.org', '/cgi/search.pl', {
@@ -141,7 +141,7 @@ Future<int> _seedOpenFoodFacts(
         retrievedAt: now,
       ),
     );
-    final outcome = await catalogue.upsert(
+    final outcome = await catalog.upsert(
       UpsertSharedCatalogCommand(
         operationId: OperationId('off:$code'),
         record: record,
@@ -192,7 +192,7 @@ Future<void> _exportMatvaretabellenReference() async {
     stderr.writeln('Matvaretabellen HTTP ${response.statusCode}');
     return;
   }
-  final out = Directory('build/catalogue_seed')..createSync(recursive: true);
+  final out = Directory('build/catalog_seed')..createSync(recursive: true);
   final file = File('${out.path}/matvaretabellen_foods_nb.json');
   await file.writeAsString(response.body);
   final decoded = jsonDecode(response.body);

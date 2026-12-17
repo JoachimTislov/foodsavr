@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Tjek (eTilbudsavis)
 
-Flyer and offer aggregator behind eTilbudsavis (DK) and Mattilbud (NO). Exposes current catalogues and offers per retailer ("dealer") and store. Gives FoodSavr a Nordic-wide offers feed, not purchases.
+Flyer and offer aggregator behind eTilbudsavis (DK) and Mattilbud (NO). Exposes current catalogs and offers per retailer ("dealer") and store. Gives FoodSavr a Nordic-wide offers feed, not purchases.
 
 ## Access
 
@@ -29,7 +29,7 @@ Flyer and offer aggregator behind eTilbudsavis (DK) and Mattilbud (NO). Exposes 
 
 ## Data
 
-Catalogues, pages, offers (heading, price, validity, dealer, store). Product details per offer via RPC. EAN presence unknown. Current offers only, no history.
+Catalogs, pages, offers (heading, price, validity, dealer, store). Product details per offer via RPC. EAN presence unknown. Current offers only, no history.
 
 ## FoodSavr mapping
 
