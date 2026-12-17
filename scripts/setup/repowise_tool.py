@@ -43,6 +43,52 @@ def installed(root):
     return result.returncode == 0 and result.stdout.strip() == f"repowise, version {VERSION}"
 
 
+def main_worktree(root):
+    """Absolute path of the repository's primary worktree, or None outside git."""
+    result = subprocess.run(
+        ["git", "-C", str(root), "worktree", "list", "--porcelain"],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        return None
+    for line in result.stdout.splitlines():
+        if line.startswith("worktree "):
+            return Path(line.removeprefix("worktree "))
+    return None
+
+
+def share_cli_from_main(root):
+    """Symlink the pinned CLI/venv from the main checkout when this worktree lacks one."""
+    if installed(root):
+        return True
+    target = root / TOOL_DIR
+    if target.exists() or target.is_symlink():
+        return installed(root)
+    main = main_worktree(root)
+    if main is None or main.resolve() == root.resolve():
+        return False
+    source = main / TOOL_DIR
+    if not (source / "bin/repowise").is_file():
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.symlink_to(source)
+    return installed(root)
+
+
+def healthy(root):
+    """True when the pinned CLI and a non-empty index are present (no MCP smoke)."""
+    if not installed(root):
+        return False
+    db_path = root / ".repowise/wiki.db"
+    if not (root / STATE).is_file() or not db_path.is_file():
+        return False
+    try:
+        with sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True) as db:
+            return db.execute("SELECT 1 FROM repositories LIMIT 1").fetchone() is not None
+    except sqlite3.Error:
+        return False
+
+
 def install(root):
     if not installed(root):
         venv = root / TOOL_DIR
@@ -56,6 +102,33 @@ def install(root):
         raise RuntimeError(f"Repowise {VERSION} installation failed")
     subprocess.run([cli(root), "telemetry", "disable"], cwd=root, env=ENV, check=True)
     refresh(root, initialize=True)
+
+
+def ensure(root, *, soft=False):
+    """Idempotent CLI+index for worktree creation (post-checkout / make worktree).
+
+    Shares the main checkout's CLI when possible, then installs or rebuilds the
+    local index. With soft=True (git hooks), failures warn and return instead of
+    aborting the checkout.
+    """
+    try:
+        if healthy(root):
+            return
+        share_cli_from_main(root)
+        if not installed(root) or not (root / STATE).is_file() or not (root / ".repowise/wiki.db").is_file():
+            install(root)
+        elif not healthy(root):
+            refresh(root, initialize=True)
+        if not healthy(root):
+            raise RuntimeError("Repowise ensure left an unusable index. Run make knowledge-setup.")
+        if not soft:
+            check(root)
+    except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError) as exc:
+        if soft:
+            print(f"repowise ensure (soft): {exc}", file=sys.stderr)
+            print("Worktree checkout continues; run make knowledge-setup to repair.", file=sys.stderr)
+            return
+        raise
 
 
 def refresh(root, *, initialize=False):
@@ -132,14 +205,24 @@ async def smoke():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["setup", "refresh", "check", "mcp", "smoke"])
+    parser.add_argument(
+        "action",
+        choices=["setup", "ensure", "refresh", "check", "mcp", "smoke"],
+    )
     parser.add_argument("--no-refresh", action="store_true", help="Launch MCP against the existing index")
+    parser.add_argument(
+        "--soft",
+        action="store_true",
+        help="For ensure: warn on failure instead of exiting non-zero (git hooks)",
+    )
     args = parser.parse_args()
     action = args.action
     try:
         if action == "setup":
             install(ROOT)
             check(ROOT)
+        elif action == "ensure":
+            ensure(ROOT, soft=args.soft)
         elif action == "refresh":
             refresh(ROOT)
         elif action == "check":
