@@ -448,6 +448,7 @@ void main() {
   for (final (module, hiddenLabel) in [
     (FeatureModuleIds.receiptScan, 'Scan Receipt'),
     (FeatureModuleIds.expiryTracking, 'Date stock'),
+    (FeatureModuleIds.sharedCatalog, 'Product registry'),
   ]) {
     testWidgets('disabling $module hides only $hiddenLabel', (tester) async {
       await pump(tester, modules: without(module));
@@ -476,6 +477,7 @@ void main() {
       modules: FeatureModuleRegistry([
         module(FeatureModuleIds.inventory, const []),
         module(FeatureModuleIds.expiryTracking, const []),
+        module(FeatureModuleIds.sharedCatalog, const []),
         module(FeatureModuleIds.receiptScan, const [
           FeatureModuleIds.expiryTracking,
         ]),

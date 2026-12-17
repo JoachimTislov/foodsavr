@@ -10,10 +10,17 @@ abstract final class FeatureModuleIds {
   static const inventoryData = 'inventoryData';
   static const inventory = 'inventory';
   static const barcodeScan = 'barcodeScan';
+  static const sharedCatalog = 'sharedCatalog';
   static const receiptScan = 'receiptScan';
   static const expiryTracking = 'expiryTracking';
 
-  static const wired = [inventory, barcodeScan, receiptScan, expiryTracking];
+  static const wired = [
+    inventory,
+    barcodeScan,
+    sharedCatalog,
+    receiptScan,
+    expiryTracking,
+  ];
 }
 
 /// One catalog entry; its fields are the schema's `module` properties.

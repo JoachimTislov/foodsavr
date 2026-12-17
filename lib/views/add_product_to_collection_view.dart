@@ -6,8 +6,10 @@ import '../contracts/ids.dart';
 import '../domains/catalogue/api.dart';
 import '../domains/inventory/api.dart';
 import '../interfaces/i_auth_service.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
+import '../services/feature_module_registry.dart';
 import '../widgets/common/adaptive_sheet.dart';
 import '../widgets/product/product_icon.dart';
 
@@ -70,6 +72,8 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   String? _selectedCategory;
   _ProductSourceFilter _sourceFilter = _ProductSourceFilter.all;
   bool _isSaving = false;
+  bool _startedLoad = false;
+  bool _sharedPresent = false;
 
   @override
   void initState() {
@@ -80,7 +84,21 @@ class _AddProductSheetState extends State<_AddProductSheet> {
         : null;
     _collectionService = getIt<CollectionService>();
     _authService = getIt<IAuthService>();
-    _registryFuture = _loadProducts();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_startedLoad) return;
+    _startedLoad = true;
+    _sharedPresent = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.sharedCatalog,
+    );
+    if (!_sharedPresent && _sourceFilter == _ProductSourceFilter.essentials) {
+      _sourceFilter = _ProductSourceFilter.personal;
+    }
+    _registryFuture = _loadProducts(includeGlobal: _sharedPresent);
   }
 
   @override
@@ -89,16 +107,15 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     super.dispose();
   }
 
-  Future<_LoadedRegistry> _loadProducts() async {
+  Future<_LoadedRegistry> _loadProducts({required bool includeGlobal}) async {
     final userId = _authService.getUserId();
-    final results = await Future.wait([
-      if (userId != null)
-        _catalogue.listPersonal(OwnerId(userId))
-      else
-        Future.value(const <CatalogueEntry>[]),
-      _catalogue.listGlobal(),
-    ]);
-    return _LoadedRegistry(personal: results[0], essentials: results[1]);
+    final personal = userId != null
+        ? await _catalogue.listPersonal(OwnerId(userId))
+        : const <CatalogueEntry>[];
+    final essentials = includeGlobal
+        ? await _catalogue.listGlobal()
+        : const <CatalogueEntry>[];
+    return _LoadedRegistry(personal: personal, essentials: essentials);
   }
 
   List<CatalogueEntry> _filterProducts(List<CatalogueEntry> entries) {
@@ -253,27 +270,29 @@ class _AddProductSheetState extends State<_AddProductSheet> {
           ),
           onChanged: (value) => setState(() => _searchQuery = value),
         ),
-        const SizedBox(height: 8),
-        SegmentedButton<_ProductSourceFilter>(
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(
-              value: _ProductSourceFilter.all,
-              label: Text('product.essentials.allSources'.tr()),
-            ),
-            ButtonSegment(
-              value: _ProductSourceFilter.personal,
-              label: Text('product.essentials.yourProducts'.tr()),
-            ),
-            ButtonSegment(
-              value: _ProductSourceFilter.essentials,
-              label: Text('product.essentials.title'.tr()),
-            ),
-          ],
-          selected: {_sourceFilter},
-          onSelectionChanged: (selection) =>
-              setState(() => _sourceFilter = selection.first),
-        ),
+        if (_sharedPresent) ...[
+          const SizedBox(height: 8),
+          SegmentedButton<_ProductSourceFilter>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(
+                value: _ProductSourceFilter.all,
+                label: Text('product.essentials.allSources'.tr()),
+              ),
+              ButtonSegment(
+                value: _ProductSourceFilter.personal,
+                label: Text('product.essentials.yourProducts'.tr()),
+              ),
+              ButtonSegment(
+                value: _ProductSourceFilter.essentials,
+                label: Text('product.essentials.title'.tr()),
+              ),
+            ],
+            selected: {_sourceFilter},
+            onSelectionChanged: (selection) =>
+                setState(() => _sourceFilter = selection.first),
+          ),
+        ],
         const SizedBox(height: 8),
         SizedBox(
           height: 40,

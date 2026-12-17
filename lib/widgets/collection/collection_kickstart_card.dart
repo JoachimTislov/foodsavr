@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/feature_module_registry.dart';
 import '../../utils/collection_create_flow.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/product_add_helper.dart';
@@ -64,11 +66,15 @@ class CollectionKickstartCard extends StatelessWidget {
               },
               child: Text('batchExpiry.registerOwned'.tr()),
             ),
-          TextButton.icon(
-            onPressed: () => context.go('/dashboard/registry'),
-            icon: const Icon(Icons.public_outlined),
-            label: Text('kickstart.browseProducts'.tr()),
-          ),
+          if (FeatureModuleScope.isEnabled(
+            context,
+            FeatureModuleIds.sharedCatalog,
+          ))
+            TextButton.icon(
+              onPressed: () => context.go('/dashboard/registry'),
+              icon: const Icon(Icons.public_outlined),
+              label: Text('kickstart.browseProducts'.tr()),
+            ),
           TextButton.icon(
             onPressed: () async {
               final added = await productAdd.startAddProductFlow(context);

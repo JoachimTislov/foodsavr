@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,8 +13,10 @@ import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/product_form_view.dart';
@@ -161,6 +165,53 @@ void main() {
     await openForm(tester);
 
     expect(find.text('Suggest for global registry'), findsNothing);
+  });
+
+  testWidgets('sharedCatalog module off hides suggest-for-global', (
+    tester,
+  ) async {
+    getIt.registerSingleton<CatalogueApi>(catalogue);
+    final modules = FeatureModuleRegistry.parse(
+      File(featureModuleCatalogAsset).readAsStringSync(),
+      remoteEnabled: (key) => key != 'module_shared_catalog',
+    );
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      FeatureModuleScope(
+        modules: modules,
+        child: EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: translations,
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () =>
+                        ProductFormView.show(context, collectionId: 'inv'),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text('open'));
+    await settle(tester);
+
+    expect(find.text('Suggest for global registry'), findsNothing);
+    expect(find.text('Submit on Open Food Facts'), findsOneWidget);
   });
 
   testWidgets('pending: the candidate waits for admin review', (tester) async {

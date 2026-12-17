@@ -46,6 +46,17 @@ modules:
     remoteConfigKey: module_barcode_scan
     status: built
     anchor: lib/views/barcode_scan_view.dart
+  - id: sharedCatalog
+    description: Shared GTIN catalog and transitional global-registry browse/present (not personal catalogue; not admin review; not enrichment CLI)
+    dependencies: []
+    costClass: onDevice
+    entitlement: standard
+    userHideable: true
+    trialable: false
+    remoteConfigKey: module_shared_catalog
+    status: built
+    anchor: lib/app/routes.dart
+    issues: ["#867", "#863", "#866"]
   - id: receiptScan
     description: On-device receipt scanning with per-item confirmation; photos deleted after a successful scan
     dependencies: [inventory]

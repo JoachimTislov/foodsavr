@@ -15,7 +15,7 @@ Each domain owns its data, and that ownership is exclusive: another domain reach
 | Domain | Label | Owns | Does not own |
 |---|---|---|---|
 | `intake` | `domain/intake` | The external boundary: receipt OCR, barcode scanning, loyalty adapters, and the session-only review of what came in | Any stored external data. `intake` is stateless: a review lives for the session, and nothing external is persisted. A future opt-in log of external input stays inside `intake` |
-| `catalogue` | `domain/catalogue` | The global product registry (public shared catalog, publication and duplicate review) and the personal registry at `owners/{ownerId}/catalogue`, plus regional product lookup providers such as Open Food Facts | Stock, quantities, or expiry of what you own |
+| `catalogue` | `domain/catalogue` | Two catalogues: the **personal catalogue** at `owners/{ownerId}/catalogue` (`CatalogueApi` / `CatalogueEntry`), and the **shared catalog** of GTIN-keyed facts for everyone (`SharedCatalogApi` / `SharedCatalogRecord`, provenance required). Also regional lookup providers (e.g. Open Food Facts) and transitional global-registry suggest/review on `CatalogueApi` (publication feed into shared; browse/present gated by feature module `sharedCatalog`) | Stock, quantities, or expiry of what you own; prices or promotions |
 | `inventory` | `domain/inventory` | Current stock and expiry at `owners/{ownerId}/inventory`, and the idempotency ledger of applied stock effects at `owners/{ownerId}/effects` | History of any kind. `inventory` publishes what happened and keeps no event log |
 | `shopping_lists` | `domain/shopping-lists` | Active shopping lists at `owners/{ownerId}/shopping`, the paused-inventory outbox at `owners/{ownerId}/pending`, and the check-off and buying workflow | Stock levels. Buying an item hands stock to `inventory` through a command |
 | `history` | `domain/history` | The internal append-only log at `owners/{ownerId}/history` and its device cache: stock added, consumed, discarded, and reverted; list items bought and buy reverted; and opt-in observed purchases | Decisions. `history` records facts; it never changes stock or lists |
@@ -96,6 +96,7 @@ The names in code, schemas, collection paths, and contracts outlive the product'
 |---|---|---|
 | `owner`, `ownerId`, `group` | `household`, `family`, `pantry` | The owner of data is a person or a group, whatever the product calls them later |
 | `inventory`, `catalogue`, `intake`, `history`, `shopping` | Product or marketing names for the same concepts | A pivot in copy must not require renaming code or data |
+| shared catalog (`SharedCatalog*`) for new shared-surface code; keep existing `catalogue` domain id/path/`Catalogue*` until the spelling-migration issue | mixing `SharedCatalogue*` with new code; inventing a third store name | US `catalog` for new shared APIs; British `catalogue` remains in legacy domain identifiers until migrated |
 | `events`, `history` | `rawEvents`, `raw` as a qualifier | `raw` adds no meaning in a new name; `rawEvents` is only the legacy collection |
 | `core` | `foodsavr_core`, any `foodsavr_` prefix | The project name is temporary and belongs in no identifier |
 | One lowercase word per collection | Compound or prefixed collection names | Short owner-scoped names stay private to one adapter and are quick to read |

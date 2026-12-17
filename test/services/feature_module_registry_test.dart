@@ -204,6 +204,37 @@ void main() {
     expect(redirect(), '/dashboard');
   });
 
+  test(
+    'the shared-catalog registry route redirects while the module is off',
+    () async {
+      addTearDown(getIt.reset);
+      String? redirect() => sharedCatalogRegistryRedirect(_Context(), _State());
+
+      expect(redirect(), isNull);
+
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final enabledResolver = bundledResolver(preferences);
+      addTearDown(enabledResolver.dispose);
+      getIt.registerSingleton(enabledResolver);
+      expect(redirect(), isNull);
+      expect(enabledResolver.isEnabled(FeatureModuleIds.sharedCatalog), isTrue);
+
+      await getIt.reset();
+      final disabledResolver = bundledResolver(
+        preferences,
+        off: {'module_shared_catalog'},
+      );
+      addTearDown(disabledResolver.dispose);
+      getIt.registerSingleton(disabledResolver);
+      expect(redirect(), '/dashboard');
+      expect(
+        disabledResolver.isEnabled(FeatureModuleIds.sharedCatalog),
+        isFalse,
+      );
+    },
+  );
+
   group('resolution order (ADR 0008)', () {
     FeatureModule module(
       String id, {

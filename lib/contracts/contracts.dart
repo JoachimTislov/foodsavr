@@ -10,6 +10,8 @@ export 'domain_event.dart';
 export 'domain_lifecycle.dart';
 export 'ids.dart';
 export 'portability.dart';
+export 'shared_catalog.dart';
+export 'shared_catalog_command.dart';
 export 'product_snapshot.dart';
 export 'purchase_observed.dart';
 export 'route_intent.dart';

@@ -50,10 +50,12 @@ void main() {
     expect(find.text('FEATURES'), findsOneWidget);
     expect(find.text('Inventory'), findsOneWidget);
     expect(find.text('Barcode scanning'), findsOneWidget);
+    expect(find.text('Shared product catalog'), findsOneWidget);
     expect(find.text('Receipt scanning'), findsOneWidget);
-    expect(find.byType(SwitchListTile), findsNWidgets(3));
+    expect(find.byType(SwitchListTile), findsNWidgets(4));
     expect(shown(tester, FeatureModuleIds.barcodeScan), isTrue);
     expect(shown(tester, FeatureModuleIds.inventory), isTrue);
+    expect(shown(tester, FeatureModuleIds.sharedCatalog), isTrue);
   });
 
   testWidgets('turning a module off hides it and syncs the choice', (
@@ -154,7 +156,12 @@ void main() {
   testWidgets('shows nothing when no module can be hidden', (tester) async {
     final resolver = bundledResolver(
       preferences,
-      off: {'module_inventory', 'module_barcode_scan', 'module_receipt_scan'},
+      off: {
+        'module_inventory',
+        'module_barcode_scan',
+        'module_shared_catalog',
+        'module_receipt_scan',
+      },
     );
     addTearDown(resolver.dispose);
     await pumpSettingsWidget(tester, FeatureModulesSection(resolver: resolver));
