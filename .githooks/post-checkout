@@ -1,0 +1,29 @@
+#!/bin/sh
+# Ensure Repowise CLI+index exist when a worktree is created (T3, make worktree,
+# git worktree add). Branch switches are a no-op when the index is already present.
+# Skips CI, detached HEADs (bisect), and FOODSAVR_SKIP_REPOWISE=1.
+# Install: make hooks
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
+prev=$1
+flag=$3
+# Only branch checkouts (not file checkouts).
+[ "$flag" = "1" ] || exit 0
+# CI / explicit skip.
+[ -n "$FOODSAVR_SKIP_REPOWISE" ] && exit 0
+[ -n "$CI" ] && exit 0
+[ -n "$GITHUB_ACTIONS" ] && exit 0
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+# Detached HEADs are throwaways (bisect); force with FOODSAVR_REPOWISE_DETACHED=1.
+if ! git symbolic-ref -q HEAD >/dev/null 2>&1; then
+	[ -n "$FOODSAVR_REPOWISE_DETACHED" ] || exit 0
+fi
+
+zeros=0000000000000000000000000000000000000000
+# Existing worktree branch switch: only repair when the install is missing.
+if [ "$prev" != "$zeros" ]; then
+	[ -f "$root/.repowise/wiki.db" ] && [ -e "$root/.agents/state/repowise/bin/repowise" ] && exit 0
+fi
+
+# Soft: never fail the checkout if uv/index is broken; agent can repair later.
+exec python3 "$root/scripts/setup/repowise_tool.py" ensure --soft
