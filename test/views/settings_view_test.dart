@@ -1,11 +1,19 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:foodsavr/contracts/domain_lifecycle.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/oauth_service.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/services/camera_preference_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
@@ -24,6 +32,8 @@ import 'package:foodsavr/controllers/user_controller.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/widgets/settings/about_section.dart';
+import 'package:foodsavr/widgets/settings/domain_lifecycle_section.dart';
+import 'package:foodsavr/widgets/settings/functionality_section.dart';
 import 'package:foodsavr/widgets/settings/settings_section.dart';
 import 'package:foodsavr/widgets/settings/shorthand_toggles.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
@@ -327,8 +337,8 @@ void main() async {
         ]) {
           expect(find.text(label), findsOneWidget, reason: label);
         }
-        // registerAppFlows wires CatalogApi, so the hub lists Catalog review.
-        expect(find.text('Catalog'), findsOneWidget);
+        // Non-admins must not see the Catalog review section (no blank pane).
+        expect(find.text('Catalog'), findsNothing);
         expect(find.text('BEHAVIOR'), findsOneWidget);
         expect(find.text('FEATURES'), findsOneWidget);
         expect(find.text('Barcode scanning'), findsOneWidget);
@@ -845,5 +855,70 @@ void main() async {
         expect(signedOut, isTrue);
       });
     });
+
+    testWidgets(
+      'shows Catalog section for admins and hides Grocery integrations when storePurchaseSync is off',
+      (tester) async {
+        final catalog = FakeCatalogApi()..canReview = true;
+        if (getIt.isRegistered<CatalogApi>()) {
+          await getIt.unregister<CatalogApi>();
+        }
+        getIt.registerSingleton<CatalogApi>(catalog);
+        final modules = FeatureModuleRegistry.parse(
+          File(featureModuleCatalogAsset).readAsStringSync(),
+        );
+        await tester.runAsync(() async {
+          await tester.pumpWidget(
+            EasyLocalization(
+              supportedLocales: const [Locale('en'), Locale('nb')],
+              path: 'assets/translations',
+              fallbackLocale: const Locale('en'),
+              child: FeatureModuleScope(
+                modules: modules,
+                child: const _TestWrapper(child: SettingsView()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Catalog'), findsOneWidget);
+          expect(find.text('Grocery integrations'), findsNothing);
+        });
+      },
+    );
+
+    testWidgets('hides DomainLifecycleSection in production builds', (
+      tester,
+    ) async {
+      final lifecycle = _MockDomainLifecycle();
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          EasyLocalization(
+            supportedLocales: const [Locale('en'), Locale('nb')],
+            path: 'assets/translations',
+            fallbackLocale: const Locale('en'),
+            child: _TestWrapper(
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: FunctionalitySection(
+                    camera: getIt<CameraPreferenceService>(),
+                    logger: getIt<Logger>(),
+                    collections: mockCollectionService,
+                    auth: mockAuthService,
+                    lifecycle: lifecycle,
+                    isProduction: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(DomainLifecycleSection), findsNothing);
+      });
+    });
   });
 }
+
+class _MockDomainLifecycle extends Mock implements DomainLifecycle {}

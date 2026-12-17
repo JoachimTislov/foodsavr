@@ -8,10 +8,12 @@ import '../../contracts/domain_lifecycle.dart';
 import '../../controllers/collection_preferences_controller.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../models/collection_model.dart';
+import '../../register_module.dart';
 import '../../services/camera_preference_service.dart';
 import '../../services/collection_service.dart';
 import '../../services/feature_module_resolver.dart';
 import '../../utils/collection_types.dart';
+import '../../utils/config.dart';
 import 'action_edge_section.dart';
 import 'camera_access_tile.dart';
 import 'domain_lifecycle_section.dart';
@@ -29,6 +31,10 @@ class FunctionalitySection extends StatelessWidget {
   final FeatureModuleResolver? modules;
   final DomainLifecycle? lifecycle;
 
+  /// Overrides production detection in tests; defaults to production build
+  /// configuration (`FLAVOR=production` or `DEPLOY_ENVIRONMENT=production`).
+  final bool? isProduction;
+
   const FunctionalitySection({
     super.key,
     required this.camera,
@@ -37,7 +43,12 @@ class FunctionalitySection extends StatelessWidget {
     required this.auth,
     this.modules,
     this.lifecycle,
+    this.isProduction,
   });
+
+  bool get _hideDomainLifecycle =>
+      isProduction ??
+      (Config.isProduction || deployEnvironment == 'production');
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +63,7 @@ class FunctionalitySection extends StatelessWidget {
         const ActionEdgeSettings(),
         gap,
         if (modules != null) ...[FeatureModulesSection(resolver: modules), gap],
-        if (lifecycle != null) ...[
+        if (lifecycle != null && !_hideDomainLifecycle) ...[
           DomainLifecycleSection(lifecycle: lifecycle),
           gap,
         ],

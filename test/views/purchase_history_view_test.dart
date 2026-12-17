@@ -341,21 +341,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('hides receipt scanning while that module is off', (
-    tester,
-  ) async {
-    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
-    await pump(
-      tester,
-      modules: FeatureModuleRegistry.parse(
-        catalog,
-        remoteEnabled: (key) => key != 'module_receipt_scan',
-      ),
-    );
+  testWidgets(
+    'hides receipt scanning and store sync while those modules are off',
+    (tester) async {
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      await pump(
+        tester,
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_receipt_scan',
+        ),
+      );
 
-    expect(find.text('No purchases yet'), findsOneWidget);
-    expect(find.text('Scan Receipt'), findsNothing);
-    expect(find.text('Connect a store'), findsOneWidget);
-    expectNoAdvice();
-  });
+      expect(find.text('No purchases yet'), findsOneWidget);
+      expect(find.text('Scan Receipt'), findsNothing);
+      expect(find.text('Connect a store'), findsNothing);
+      expectNoAdvice();
+    },
+  );
 }

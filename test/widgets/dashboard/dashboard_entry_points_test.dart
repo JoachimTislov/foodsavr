@@ -458,6 +458,40 @@ void main() {
     });
   }
 
+  testWidgets(
+    'disabling transfers hides Transfer even when canTransfer is true',
+    (tester) async {
+      await pump(
+        tester,
+        canTransfer: true,
+        modules: without(FeatureModuleIds.transfers),
+      );
+
+      expect(find.text('Transfer'), findsNothing);
+      expect(find.byType(DashboardActionButton), findsNWidgets(9));
+    },
+  );
+
+  testWidgets('integrations stay hidden when storePurchaseSync is disabled', (
+    tester,
+  ) async {
+    when(() => oauth.getConnection(any())).thenAnswer(
+      (invocation) async =>
+          invocation.positionalArguments.single == Provider.coop
+          ? const Connection(sourceId: 'coop')
+          : null,
+    );
+    getIt.registerSingleton(OAuthController(oauth, Logger(level: Level.off)));
+    await pump(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        File(featureModuleCatalogAsset).readAsStringSync(),
+      ),
+    );
+
+    expect(find.text('Integrations'), findsNothing);
+  });
+
   testWidgets('a module depending on a disabled one is hidden with it', (
     tester,
   ) async {
@@ -478,6 +512,10 @@ void main() {
         module(FeatureModuleIds.inventory, const []),
         module(FeatureModuleIds.expiryTracking, const []),
         module(FeatureModuleIds.sharedCatalog, const []),
+        module(FeatureModuleIds.transfers, const [FeatureModuleIds.inventory]),
+        module(FeatureModuleIds.storePurchaseSync, const [
+          FeatureModuleIds.inventory,
+        ]),
         module(FeatureModuleIds.receiptScan, const [
           FeatureModuleIds.expiryTracking,
         ]),

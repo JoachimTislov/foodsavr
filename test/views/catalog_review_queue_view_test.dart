@@ -97,4 +97,33 @@ void main() {
     );
     expect(catalog.globalEntries, isEmpty);
   });
+
+  testWidgets('shows an error state with retry when loading the queue fails', (
+    tester,
+  ) async {
+    final flaky = _FlakyCatalogApi()..failListOnce = true;
+    catalog = flaky;
+    await openQueue(tester);
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Try Again'), findsOneWidget);
+
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No products are waiting for review.'), findsOneWidget);
+  });
+}
+
+class _FlakyCatalogApi extends FakeCatalogApi {
+  bool failListOnce = false;
+
+  @override
+  Future<List<CatalogCandidate>> listReviewQueue() async {
+    if (failListOnce) {
+      failListOnce = false;
+      throw StateError('permission-denied');
+    }
+    return super.listReviewQueue();
+  }
 }

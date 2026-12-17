@@ -225,7 +225,12 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
               onTap: () => context.go('/dashboard/waste'),
             ),
           ],
-          if (suggestions != null && suggestions.isNotEmpty) ...[
+          if (FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.autoShoppingList,
+              ) &&
+              suggestions != null &&
+              suggestions.isNotEmpty) ...[
             const SizedBox(height: Material3Config.spacing8),
             _SuggestionsCard(suggestions: suggestions),
           ],
