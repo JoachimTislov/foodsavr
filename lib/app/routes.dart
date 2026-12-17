@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/legal_docs.dart';
 import 'package:foodsavr/constants/public_routes.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/list_query.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/features/third_party_integration/widgets/web_view.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/injection.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
@@ -70,24 +73,45 @@ Page<void> changelogPage(BuildContext context, GoRouterState state) =>
       child: const ChangelogView(),
     );
 
+/// Redirects a module-gated route to [fallback] while [moduleId] is off.
+String? Function(BuildContext context, GoRouterState state)
+featureModuleRedirect(String moduleId, {String fallback = '/dashboard'}) =>
+    (BuildContext context, GoRouterState state) =>
+        getIt.isRegistered<FeatureModuleResolver>() &&
+            !getIt<FeatureModuleResolver>().isEnabled(moduleId)
+        ? fallback
+        : null;
+
 /// Redirects `/barcode-scan` away while its feature module is off.
 String? barcodeScanRedirect(BuildContext context, GoRouterState state) =>
-    getIt.isRegistered<FeatureModuleResolver>() &&
-        !getIt<FeatureModuleResolver>().isEnabled(FeatureModuleIds.barcodeScan)
-    ? '/dashboard'
-    : null;
+    featureModuleRedirect(FeatureModuleIds.barcodeScan)(context, state);
 
 /// Redirects `/dashboard/registry` away while shared-catalog present is off.
 String? sharedCatalogRegistryRedirect(
   BuildContext context,
   GoRouterState state,
-) =>
-    getIt.isRegistered<FeatureModuleResolver>() &&
-        !getIt<FeatureModuleResolver>().isEnabled(
-          FeatureModuleIds.sharedCatalog,
-        )
-    ? '/dashboard'
-    : null;
+) => featureModuleRedirect(FeatureModuleIds.sharedCatalog)(context, state);
+
+/// Redirects admin catalog review routes to `/settings` for non-admin users.
+Future<String?> catalogReviewRedirect(
+  BuildContext context,
+  GoRouterState state,
+) async {
+  if (!getIt.isRegistered<CatalogApi>() ||
+      !getIt.isRegistered<IAuthService>()) {
+    return '/settings';
+  }
+  final userId = getIt<IAuthService>().getUserId();
+  if (userId == null || userId.isEmpty) return '/settings';
+  try {
+    final allowed = await getIt<CatalogApi>().canReviewGlobalCandidates(
+      OwnerId(userId),
+    );
+    return allowed ? null : '/settings';
+  } catch (_) {
+    return '/settings';
+  }
+}
 
 /// The public entry: the landing page and the sign-in it links to.
 final List<RouteBase> landingRoutes = [
@@ -140,6 +164,7 @@ final List<RouteBase> captureRoutes = [
   ),
   GoRoute(
     path: '/select-products',
+    redirect: featureModuleRedirect(FeatureModuleIds.transfers),
     builder: (context, state) {
       final extra = state.extra as Map<String, String>? ?? {};
       return SelectProductsView(
@@ -190,6 +215,7 @@ final List<StatefulShellBranch> shellBranches = [
         routes: [
           GoRoute(
             path: 'my-products',
+            redirect: featureModuleRedirect(FeatureModuleIds.inventory),
             builder: (context, state) => ProductListView(
               key: ValueKey(state.uri.query),
               initialSort: ListSort.values
@@ -210,14 +236,17 @@ final List<StatefulShellBranch> shellBranches = [
           ),
           GoRoute(
             path: 'receipts',
+            redirect: featureModuleRedirect(FeatureModuleIds.receiptScan),
             builder: (context, state) => const ReceiptListView(),
           ),
           GoRoute(
             path: PurchaseHistoryView.segment,
+            redirect: featureModuleRedirect(FeatureModuleIds.purchaseHistory),
             builder: (context, state) => const PurchaseHistoryView(),
           ),
           GoRoute(
             path: 'transfer',
+            redirect: featureModuleRedirect(FeatureModuleIds.transfers),
             builder: (context, state) => const TransferManagementView(),
           ),
           GoRoute(
@@ -237,6 +266,7 @@ final List<StatefulShellBranch> shellBranches = [
     routes: [
       GoRoute(
         path: '/my-inventory',
+        redirect: featureModuleRedirect(FeatureModuleIds.inventory),
         builder: (context, state) =>
             const DynamicCollectionView(type: CollectionType.inventory),
       ),
@@ -271,10 +301,18 @@ final List<StatefulShellBranch> shellBranches = [
           for (final section in SettingsSectionId.values)
             GoRoute(
               path: section.path,
+              redirect: switch (section) {
+                SettingsSectionId.integrations => featureModuleRedirect(
+                  FeatureModuleIds.storePurchaseSync,
+                ),
+                SettingsSectionId.catalog => catalogReviewRedirect,
+                _ => null,
+              },
               builder: (context, state) => SettingsView(section: section),
             ),
           GoRoute(
             path: 'catalog-review',
+            redirect: catalogReviewRedirect,
             builder: (context, state) => const CatalogReviewQueueView(),
           ),
           // Legacy British path (#866); keep bookmarks working.
@@ -284,6 +322,7 @@ final List<StatefulShellBranch> shellBranches = [
           ),
           GoRoute(
             path: 'web-view',
+            redirect: featureModuleRedirect(FeatureModuleIds.storePurchaseSync),
             builder: (context, state) => WebView(
               sourceId:
                   state.uri.queryParameters['source'] ??

@@ -12,10 +12,12 @@ import '../domains/catalog/api.dart';
 import '../features/third_party_integration/oauth_controller.dart';
 import '../features/third_party_integration/widgets/connections_list.dart';
 import '../interfaces/i_auth_service.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/camera_preference_service.dart';
 import '../services/collection_service.dart';
 import '../services/data_export_service.dart';
+import '../services/feature_module_registry.dart';
 import '../services/feature_module_resolver.dart';
 import '../utils/theme_notifier.dart';
 import '../widgets/common/content_constraint.dart';
@@ -49,6 +51,7 @@ class _SettingsViewState extends State<SettingsView> {
   PwaInstallController? _pwaInstallController;
   String? _version;
   SettingsSectionId? _selected;
+  bool _canReviewCatalog = false;
 
   @override
   void initState() {
@@ -61,12 +64,29 @@ class _SettingsViewState extends State<SettingsView> {
     if (getIt.isRegistered<PwaInstallController>()) {
       _pwaInstallController = getIt<PwaInstallController>();
     }
+    _probeCatalogReviewAccess();
   }
 
   @override
   void didUpdateWidget(covariant SettingsView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.section != oldWidget.section) _selected = widget.section;
+  }
+
+  Future<void> _probeCatalogReviewAccess() async {
+    if (!getIt.isRegistered<CatalogApi>()) return;
+    final userId = _authService.getUserId();
+    if (userId == null || userId.isEmpty) return;
+    try {
+      final allowed = await getIt<CatalogApi>().canReviewGlobalCandidates(
+        OwnerId(userId),
+      );
+      if (mounted && allowed != _canReviewCatalog) {
+        setState(() => _canReviewCatalog = allowed);
+      }
+    } catch (_) {
+      // Non-admins and offline probes stay hidden rather than showing a blank pane.
+    }
   }
 
   Future<void> _loadVersion() async {
@@ -80,17 +100,23 @@ class _SettingsViewState extends State<SettingsView> {
     }
   }
 
-  List<SettingsSectionId> get _sections => [
-    for (final section in SettingsSectionId.values)
-      if (section != SettingsSectionId.catalog ||
-          getIt.isRegistered<CatalogApi>())
-        section,
-  ];
+  List<SettingsSectionId> _visibleSections(BuildContext context) {
+    final storeSyncEnabled = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.storePurchaseSync,
+    );
+    return [
+      for (final section in SettingsSectionId.values)
+        if ((section != SettingsSectionId.catalog || _canReviewCatalog) &&
+            (section != SettingsSectionId.integrations || storeSyncEnabled))
+          section,
+    ];
+  }
 
   /// The open sub-section. A wide window shows functionality until one is
   /// chosen, so the detail pane is never an empty column.
-  SettingsSectionId? _shown(bool split) {
-    if (_selected != null) return _selected;
+  SettingsSectionId? _shown(bool split, List<SettingsSectionId> sections) {
+    if (_selected != null && sections.contains(_selected)) return _selected;
     if (split) return SettingsSectionId.functionality;
     return null;
   }
@@ -119,10 +145,11 @@ class _SettingsViewState extends State<SettingsView> {
     // that is not const.
     context.locale;
     final split = MasterDetailLayout.isSplit(context);
-    final shown = _shown(split);
+    final sections = _visibleSections(context);
+    final shown = _shown(split, sections);
     final drilledIn = shown != null && !split;
     final hub = SettingsHub(
-      sections: _sections,
+      sections: sections,
       selected: shown,
       onSelect: _open,
     );

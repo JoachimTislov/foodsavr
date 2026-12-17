@@ -13,6 +13,10 @@ abstract final class FeatureModuleIds {
   static const sharedCatalog = 'sharedCatalog';
   static const receiptScan = 'receiptScan';
   static const expiryTracking = 'expiryTracking';
+  static const transfers = 'transfers';
+  static const purchaseHistory = 'purchaseHistory';
+  static const autoShoppingList = 'autoShoppingList';
+  static const storePurchaseSync = 'storePurchaseSync';
 
   static const wired = [
     inventory,
@@ -20,6 +24,8 @@ abstract final class FeatureModuleIds {
     sharedCatalog,
     receiptScan,
     expiryTracking,
+    transfers,
+    purchaseHistory,
   ];
 }
 
@@ -34,6 +40,7 @@ class FeatureModule {
   final bool trialable;
   final bool killSwitchable;
   final String? remoteConfigKey;
+  final bool? productionDefault;
   final String status;
   final String? anchor;
   final List<String> issues;
@@ -49,6 +56,7 @@ class FeatureModule {
     this.description,
     required this.killSwitchable,
     this.remoteConfigKey,
+    this.productionDefault,
     this.anchor,
     this.issues = const [],
   });
@@ -63,6 +71,7 @@ class FeatureModule {
     trialable: yaml['trialable'] as bool,
     killSwitchable: yaml['killSwitchable'] as bool? ?? true,
     remoteConfigKey: yaml['remoteConfigKey'] as String?,
+    productionDefault: yaml['productionDefault'] as bool?,
     status: yaml['status'] as String,
     anchor: yaml['anchor'] as String?,
     issues: List<String>.from(yaml['issues'] as List? ?? const []),
@@ -162,11 +171,14 @@ class FeatureModuleRegistry {
       (throw ArgumentError.value(id, 'id', 'unknown feature module'));
 
   /// Bundled Remote Config defaults, so an unreachable Remote Config keeps
-  /// standard modules on and, in [production], paid modules off until the
-  /// pre-paid-launch sign-off (ADR 0008, ADR 0009).
+  /// standard modules on (unless `productionDefault: false` is declared) and,
+  /// in [production], paid modules off until the pre-paid-launch sign-off
+  /// (ADR 0008, ADR 0009).
   Map<String, bool> remoteConfigDefaults({required bool production}) => {
     for (final module in modules)
-      ?module.remoteConfigKey: module.entitlement == 'standard' || !production,
+      ?module.remoteConfigKey:
+          !production ||
+          (module.productionDefault ?? module.entitlement == 'standard'),
   };
 
   /// True when the module passes the ADR 0008 resolution order (built, not

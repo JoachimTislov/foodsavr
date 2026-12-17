@@ -115,6 +115,10 @@ class _PurchaseHistoryViewState extends State<PurchaseHistoryView> {
       context,
       FeatureModuleIds.receiptScan,
     );
+    final storeSyncEnabled = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.storePurchaseSync,
+    );
     return RetryScaffold(
       appBar: AppBar(
         title: Text('purchaseHistory.title'.tr()),
@@ -140,11 +144,12 @@ class _PurchaseHistoryViewState extends State<PurchaseHistoryView> {
                     icon: const Icon(Icons.document_scanner_outlined),
                     label: Text('purchaseHistory.scanReceipt'.tr()),
                   ),
-                OutlinedButton.icon(
-                  onPressed: () => context.go('/settings'),
-                  icon: const Icon(Icons.hub_outlined),
-                  label: Text('purchaseHistory.connectStore'.tr()),
-                ),
+                if (storeSyncEnabled)
+                  OutlinedButton.icon(
+                    onPressed: () => context.go('/settings'),
+                    icon: const Icon(Icons.hub_outlined),
+                    label: Text('purchaseHistory.connectStore'.tr()),
+                  ),
               ],
             )
           : ListView(

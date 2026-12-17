@@ -51,7 +51,11 @@
         "remoteConfigKey": {
           "type": "string",
           "pattern": "^module_[a-z0-9_]+$",
-          "description": "Remote Config boolean parameter: kill switch and rollout gate. Bundled default: true for standard modules; for automation and cloud modules false in production until the pre-paid-launch sign-off is recorded (ADR 0009), true in other environments. Required unless killSwitchable is false"
+          "description": "Remote Config boolean parameter: kill switch and rollout gate. Bundled default: productionDefault if set, else true for standard modules and false for automation/cloud modules in production (ADR 0009), true in other environments. Required unless killSwitchable is false"
+        },
+        "productionDefault": {
+          "type": "boolean",
+          "description": "Optional bundled Remote Config default in production. Overrides the entitlement-based default (true for standard, false for automation/cloud) so unfinished standard modules stay off in production while staying on in development/test"
         },
         "status": { "type": "string", "enum": ["built", "spec-ahead"] },
         "anchor": { "type": "string", "description": "Repository path of the code that implements a built module" },

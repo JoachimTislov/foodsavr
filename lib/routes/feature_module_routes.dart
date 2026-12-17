@@ -8,7 +8,15 @@ import '../services/feature_module_resolver.dart';
 /// The feature module each module-gated route belongs to.
 const featureModuleRoutes = {
   '/barcode-scan': FeatureModuleIds.barcodeScan,
+  '/dashboard/my-products': FeatureModuleIds.inventory,
   '/dashboard/registry': FeatureModuleIds.sharedCatalog,
+  '/dashboard/receipts': FeatureModuleIds.receiptScan,
+  '/dashboard/purchases': FeatureModuleIds.purchaseHistory,
+  '/dashboard/transfer': FeatureModuleIds.transfers,
+  '/select-products': FeatureModuleIds.transfers,
+  '/my-inventory': FeatureModuleIds.inventory,
+  '/settings/integrations': FeatureModuleIds.storePurchaseSync,
+  '/settings/web-view': FeatureModuleIds.storePurchaseSync,
 };
 
 /// Closes an open page whose feature module went off, as by a Remote Config

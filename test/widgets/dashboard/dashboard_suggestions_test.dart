@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/domain_lifecycle.dart';
@@ -6,9 +8,11 @@ import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/domains/suggestions/api.dart';
 import 'package:foodsavr/domains/suggestions/testing.dart';
 import 'package:foodsavr/models/dashboard_insights.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 
@@ -114,6 +118,43 @@ void main() {
 
   testWidgets('stays hidden without a suggestions api', (tester) async {
     await pump(tester, null);
+
+    expect(find.text('Suggested for your shopping list'), findsNothing);
+    expect(find.byType(Chip), findsNothing);
+  });
+
+  testWidgets('stays hidden when autoShoppingList module is disabled', (
+    tester,
+  ) async {
+    final api = FakeSuggestionsApi()
+      ..suggestionsByOwner['user'] = [_suggestion('Milk', 2)];
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final modules = FeatureModuleRegistry.parse(
+      File(featureModuleCatalogAsset).readAsStringSync(),
+    );
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: modules,
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: DashboardInsightsSection(
+              actions: _Actions(),
+              camera: CameraCapability(
+                CameraPreferenceService(),
+                CameraPermissionService(CameraPreferenceService()),
+              ),
+              insights: const DashboardInsights(productCount: 3),
+              suggestionsApi: api,
+              userId: 'user',
+              onChanged: () async {},
+            ),
+          ),
+        ),
+      ),
+    );
 
     expect(find.text('Suggested for your shopping list'), findsNothing);
     expect(find.byType(Chip), findsNothing);
