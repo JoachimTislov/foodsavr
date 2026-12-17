@@ -1,0 +1,7 @@
+# Package-level analysis options. Pure Dart — use the Dart-only lints ruleset
+# (same base as flutter_lints) so there are no Flutter-specific expectations.
+include: package:lints/recommended.yaml
+
+linter:
+  rules:
+    prefer_single_quotes: true

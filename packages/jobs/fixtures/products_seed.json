@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "description": "CI/local fixture only. Synthetic GTIN rows with sourceId=fixture. Not production catalog data.",
+  "products": [
+    {
+      "gtin": "7038010009457",
+      "name": "Fixture dairy drink",
+      "brand": "Fixture Brand",
+      "category": "Dairy drinks",
+      "netContent": 1000,
+      "unit": "ml",
+      "provenance": {
+        "sourceId": "fixture",
+        "confidence": 1.0,
+        "license": "internal-fixture",
+        "retrievedAt": "2026-03-17T00:00:00.000Z"
+      }
+    },
+    {
+      "gtin": "7035620058468",
+      "name": "Fixture bread",
+      "brand": "Fixture Brand",
+      "category": "Bread",
+      "netContent": 750,
+      "unit": "g",
+      "provenance": {
+        "sourceId": "fixture",
+        "confidence": 1.0,
+        "license": "internal-fixture",
+        "retrievedAt": "2026-03-17T00:00:00.000Z"
+      }
+    },
+    {
+      "gtin": "4006381333931",
+      "name": "Fixture coffee",
+      "brand": "Fixture Brand",
+      "category": "Coffee",
+      "netContent": 250,
+      "unit": "g",
+      "provenance": {
+        "sourceId": "fixture",
+        "confidence": 1.0,
+        "license": "internal-fixture",
+        "retrievedAt": "2026-03-17T00:00:00.000Z"
+      }
+    }
+  ]
+}
