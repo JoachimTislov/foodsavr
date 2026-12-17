@@ -1,0 +1,52 @@
+# Job owned by packages/jobs. Domains reference JobIds.discounts.
+# System runs on behalf of a user, period-gated, seeded from product SQL rows.
+id: discounts
+domain: catalog
+kind: discounts
+enabled: true
+description: >
+  Fetch observed discounts/offers for products already in shared_catalog_facts.
+  Runnable by the system on behalf of a user (--owner=). Period setting gates
+  re-runs (default weekly). Live observations come from SerpAPI shopping
+  (ToS-licensed aggregator); fixture covers offline checks.
+  Never invent prices. Not a public bulk price portal (#861).
+
+scope:
+  market: no
+  categories:
+    - grocery
+
+schedule:
+  runAs: system_on_behalf_of_user
+  period: weekly
+  seedFrom: shared_catalog_facts
+
+filters:
+  markets:
+    - no
+
+legal:
+  - User-scoped observations only — no public chain×SKU dump (Konkurransetilsynet).
+  - SerpAPI (ToS-licensed aggregator) for live offer observations; fixture is not market truth.
+  - Only legal free/open data or ToS-licensed aggregators. Never invent prices.
+  - Honor robots.txt and TDM reservations.
+  - No private loyalty API reverse-engineering.
+  - Label freshness/confidence; never present fixture/stale data as live truth.
+  - Do not auto-publish into the personal catalog or user-facing global registry.
+
+sources:
+  - id: fixture
+    kind: fixture
+    license: internal-fixture
+    enabledByDefault: true
+    notes: Offline validation only — not live market data.
+
+  - id: serpapi
+    kind: http_api
+    license: serpapi-tos
+    requiresApiKey: SERPAPI_API_KEY
+    rateLimitPerMinute: 30
+    honorRobotsTxt: true
+    honorTdmReservation: true
+    enabledByDefault: true
+    notes: Google Shopping offers for seed product name/brand/EAN (gl=no).
