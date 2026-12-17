@@ -9,7 +9,7 @@ auth: unknown
 data: [prices, products, offers, purchases]
 item_level: false
 cost: unknown
-user_base: France #1 grocery share; independent centres; E.Leclerc app
+user_base: France #1 grocery share; independent centers; E.Leclerc app
 tos_risk: medium
 fit: 2
 status: researched

@@ -71,7 +71,7 @@ class AuthErrorHandler {
       error is! FirebaseAuthException || !_unreportedCodes.contains(error.code);
 
   /// Explains why signing in with [provider] failed, or returns null when the
-  /// user cancelled and there is nothing to report.
+  /// user canceled and there is nothing to report.
   static String? getProviderErrorMessage(
     SignInProvider provider,
     Object error,

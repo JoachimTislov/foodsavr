@@ -1,8 +1,8 @@
-# Compute and money cost: small specialised code models vs frontier APIs and subscriptions
+# Compute and money cost: small specialized code models vs frontier APIs and subscriptions
 
 Researched 2026-12-02. All prices USD. "Secondary" means an aggregator, blog or search summary that was not checked against the primary page. Findings without a "fetched" mark come from search-result summaries; verify before relying on exact numbers.
 
-## Which open small code models (about 0.5B-30B) are current, with licences, scores and hardware needs?
+## Which open small code models (about 0.5B-30B) are current, with licenses, scores and hardware needs?
 
 ### Takeaway
 The strongest current small option found is Qwen3.8-27B (Apache 2.0, about August 2026, fits a 24 GB GPU at 4-bit); Mellum2.1 12B-A2.5B (Apache 2.0) is a current small code-focused MoE. All scores are vendor-reported and use different harnesses.
@@ -23,10 +23,10 @@ The strongest current small option found is Qwen3.8-27B (Apache 2.0, about Augus
 - Very small models (0.5B-3B) are mainly candidates for narrow tasks (completion, classification, apply/edit), not agent work.
 
 ### Gaps
-- No current (late 2026) sub-8B code-specific model with verified benchmarks, licence and VRAM was confirmed.
-- gpt-oss-20b and Devstral Small coding scores not found. Search summaries did not attribute each licence claim to a specific page; check model cards.
+- No current (late 2026) sub-8B code-specific model with verified benchmarks, license and VRAM was confirmed.
+- gpt-oss-20b and Devstral Small coding scores not found. Search summaries did not attribute each license claim to a specific page; check model cards.
 
-## Does specialisation allow a smaller model at equal quality?
+## Does specialization allow a smaller model at equal quality?
 
 ### Takeaway
 Yes for narrow, well-defined tasks with enough verified training data (API calls, DSLs); no solid evidence that fine-tuning makes a small model match frontier models on general agentic coding, and there are counterexamples.
@@ -117,7 +117,7 @@ Assumptions, not sourced: 75 tok/s single stream (midpoint of reported 71-84); 4
 
 | Setup | Throughput | Marginal $/M output |
 |---|---|---|
-| Rented 5090 community $0.69/h, single | 0.27 M/h | $2.56 (fully utilised) |
+| Rented 5090 community $0.69/h, single | 0.27 M/h | $2.56 (fully utilized) |
 | Rented 5090 secure $1.39/h, single | 0.27 M/h | $5.15 |
 | Rented 5090 community, 4 concurrent | 1.53 M/h | $0.45 |
 | Rented 5090 secure, 4 concurrent | 1.53 M/h | $0.91 |
@@ -125,7 +125,7 @@ Assumptions, not sourced: 75 tok/s single stream (midpoint of reported 71-84); 4
 | Owned 5090, electricity only, single | 0.27 M/h | $0.65 |
 | Owned 5090, electricity only, 4 concurrent | 1.53 M/h | $0.11 |
 
-- Rented costs assume 100% utilisation. A pod left on 8 h x 22 days costs $121 (community) or $245 (secure) per month regardless of tokens; at 24/7, $504 or $1,015.
+- Rented costs assume 100% utilization. A pod left on 8 h x 22 days costs $121 (community) or $245 (secure) per month regardless of tokens; at 24/7, $504 or $1,015.
 - Owned fixed cost: $6,500 / 36 = about $180/month, above a $100 subscription before electricity.
 - Break-even, owned single-stream vs hosted Qwen at $3.20: 180 / (3.20 - 0.65) = about 71M output tokens/month, i.e. about 260 GPU-hours of continuous generation (36% duty cycle).
 - vs Sonnet 5.5 output $10: 180 / (10 - 0.65) = about 19M output tokens/month (about 70 GPU-hours), but this compares unequal quality.
@@ -146,7 +146,7 @@ Yes. Anthropic, OpenAI and Google all prohibit using their outputs or services t
 ### Cited Findings
 - Anthropic support (fetched): "You can use Claude's Outputs to train models that don't compete with Anthropic's own models" (examples: sentiment analysis, semantic search, anomaly detection). Listed as not allowed: general-purpose chatbots, models designed for open-ended text generation, "Using Outputs as training targets for models", reverse engineering. — [Claude support](https://support.claude.com/en/articles/12326764-can-i-use-my-outputs-to-train-an-ai-model)
 - Anthropic Commercial Terms: customer owns Outputs but may not access the Services to build a competing product, including to train competing AI models, without approval. — [Commercial terms](https://www.anthropic.com/legal/commercial-terms)
-- OpenAI: may not use Output to develop AI models that compete with OpenAI, except a "Permitted Exception": models primarily to categorise/classify/organise data (not distributed or sold), and fine-tuning within OpenAI's services. — [OpenAI Services Agreement PDF](https://cdn.openai.com/osa/openai-services-agreement.pdf), [Business terms](https://openai.com/policies/business-terms)
+- OpenAI: may not use Output to develop AI models that compete with OpenAI, except a "Permitted Exception": models primarily to categorize/classify/organize data (not distributed or sold), and fine-tuning within OpenAI's services. — [OpenAI Services Agreement PDF](https://cdn.openai.com/osa/openai-services-agreement.pdf), [Business terms](https://openai.com/policies/business-terms)
 - Google Gemini API: may not use the Services to develop models that compete with them, nor attempt to extract or replicate the underlying models (archived May 2024/2025 versions). — [Gemini API terms archive](https://ai.google.dev/gemini-api/terms-archive/terms_05_20_25)
 
 ### Inferences
@@ -155,4 +155,4 @@ Yes. Anthropic, OpenAI and Google all prohibit using their outputs or services t
 
 ### Gaps
 - Anthropic and OpenAI consumer (subscription) terms were not fetched. Current in-force Gemini terms not confirmed.
-- DeepSeek, Qwen and gpt-oss clauses on using outputs for training were not retrieved (Apache 2.0 / MIT themselves are the licence on weights; check model cards and usage policies).
+- DeepSeek, Qwen and gpt-oss clauses on using outputs for training were not retrieved (Apache 2.0 / MIT themselves are the license on weights; check model cards and usage policies).

@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Too Good To Go
 
-Surplus-food 'Magic Bag' marketplace. No public API; community clients use the mobile app's private API (email login code flow) for store listings, favourites and orders.
+Surplus-food 'Magic Bag' marketplace. No public API; community clients use the mobile app's private API (email login code flow) for store listings, favorites and orders.
 
 ## Access
 
@@ -31,7 +31,7 @@ Stores, items available, price, pickup window, orders; no ingredient-level conte
 
 ## FoodSavr mapping
 
-Orders/offers; a bag is not itemised, so only as 'surplus meal acquired' event.
+Orders/offers; a bag is not itemized, so only as 'surplus meal acquired' event.
 
 ## Risks and constraints
 

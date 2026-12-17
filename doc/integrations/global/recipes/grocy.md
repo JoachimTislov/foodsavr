@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Grocy
 
-Self-hosted groceries and household management: stock with best-before dates, locations, shopping lists, recipes with stock fulfilment, meal plan, barcodes, chores. Closest functional analogue to FoodSavr; users can sync inventory both ways.
+Self-hosted groceries and household management: stock with best-before dates, locations, shopping lists, recipes with stock fulfillment, meal plan, barcodes, chores. Closest functional analog to FoodSavr; users can sync inventory both ways.
 
 ## Access
 
@@ -27,7 +27,7 @@ Self-hosted groceries and household management: stock with best-before dates, lo
 
 ## Data
 
-Stock entries with `amount`, `best_before_date`, `location_id`, `price`, `purchased_date`, product barcodes, quantity units and conversions; shopping list; recipes with fulfilment.
+Stock entries with `amount`, `best_before_date`, `location_id`, `price`, `purchased_date`, product barcodes, quantity units and conversions; shopping list; recipes with fulfillment.
 
 ## FoodSavr mapping
 

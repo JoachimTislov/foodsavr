@@ -116,7 +116,7 @@ final class ShoppingListEntry {
 /// While `inventory` is paused, a checked-off entry does not hand its units
 /// over yet: the buy waits at `owners/{ownerId}/pending/{operationId}` as one
 /// create-only operation and applies once when inventory resumes — or is
-/// cancelled by unchecking the entry before that.
+/// canceled by unchecking the entry before that.
 final class PendingBuyOperation {
   const PendingBuyOperation({
     required this.operationId,
@@ -185,7 +185,7 @@ final class BuyEntryOutcome {
   final bool duplicate;
 
   /// True when the buy was queued in the paused-inventory outbox instead of
-  /// being applied: it applies once inventory resumes, or is cancelled by
+  /// being applied: it applies once inventory resumes, or is canceled by
   /// unchecking the entry before that (D8).
   final bool queued;
 
@@ -247,7 +247,7 @@ abstract class ShoppingListsApi {
   /// Undoes the entry's buy: the stock effect is reverted and the entry
   /// returns to its list unchecked. A later buy starts a fresh operation.
   ///
-  /// A buy that is still queued in the paused-inventory outbox is cancelled
+  /// A buy that is still queued in the paused-inventory outbox is canceled
   /// instead: its pending operation is deleted and no stock effect is
   /// reverted, because none was applied yet.
   Future<RevertOutcome> revertBuy(OwnerId ownerId, ListEntryId entryId);

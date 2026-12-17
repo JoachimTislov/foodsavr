@@ -21,7 +21,7 @@ Only likelier / can backfire:
 - Token boundaries cause traps: a model preferring a merged token the grammar disallows can loop endlessly; naive jump-forward appending can distort next-token probabilities. — [LMSYS blog](https://www.lmsys.org/blog/2024-02-05-compressed-fsm)
 
 ### Inferences
-- Ladder of guarantees: (1) closed choice / template slots: shape and allowed identifiers fixed; (2) CFG/DSL: parses; (3) sound type constraint: no type errors within the supported subset, if it terminates; (4) tests/behaviour: no guarantee at any level.
+- Ladder of guarantees: (1) closed choice / template slots: shape and allowed identifiers fixed; (2) CFG/DSL: parses; (3) sound type constraint: no type errors within the supported subset, if it terminates; (4) tests/behavior: no guarantee at any level.
 - Templates and small DSLs are the easiest route to a strong guarantee, because the DSL can be designed so the grammar is complete (the alignment condition) and invalid operations are inexpressible. I found no controlled study quantifying templates specifically.
 - A "stop" caused by a token or time limit voids the guarantee; production use still needs a compiler check.
 
@@ -101,7 +101,7 @@ Masking logits does not reduce model compute: the forward pass is the same and t
 ### Inferences
 - Restricting vocabulary at runtime with a mask saves nothing in the transformer layers. Computing only the allowed rows of the LM head is possible in principle but depends on engine support; its ceiling is the head's share of compute, which is small for large models.
 - Jump-forward helps most on boilerplate-heavy formats (JSON keys, fixed templates). Code has fewer long forced spans. Code templates where the harness supplies the fixed text (model generates only slots) remove those output tokens altogether and are probably the largest and most reliable saving. This is reasoning, not a measured result.
-- A code-only trimmed vocabulary risks rare identifiers, natural-language strings and non-English text (relevant to localised apps).
+- A code-only trimmed vocabulary risks rare identifiers, natural-language strings and non-English text (relevant to localized apps).
 
 ### Gaps
 - No measurement found of LM-head share for large code models, or of jump-forward speedup on general-purpose code generation.

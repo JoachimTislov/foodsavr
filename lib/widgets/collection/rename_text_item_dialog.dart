@@ -7,7 +7,7 @@ class RenameTextItemDialog extends StatefulWidget {
 
   const RenameTextItemDialog._(this.name);
 
-  /// Returns the new name, or null when it was cancelled or left blank.
+  /// Returns the new name, or null when it was canceled or left blank.
   static Future<String?> show(BuildContext context, String name) async {
     final result = await showDialog<String>(
       context: context,

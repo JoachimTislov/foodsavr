@@ -23,7 +23,7 @@ Discount grocery chain and web shop (willys.se) in the Axfood group. No official
 ## Access
 
 - **api-private** — `ErikHellman/willys-agent` (TypeScript CLI/library): login with personnummer+password (cookie/CSRF session, AES-encrypted credentials), product search, category tree, cart add/remove/clear. No purchase history in its README.
-- **api-private (receipts)** — `khessman/matmetrics` crate `kvitto-willys`: BankID login (a WAF blocks plain HTTP clients and headless browsers, so it drives a visible Chromium) and fetches receipts for Willys and Hemköp on the shared Axfood/Hybris backend. Article numbers and normalised names are used; EAN and quantity fields were not confirmed.
+- **api-private (receipts)** — `khessman/matmetrics` crate `kvitto-willys`: BankID login (a WAF blocks plain HTTP clients and headless browsers, so it drives a visible Chromium) and fetches receipts for Willys and Hemköp on the shared Axfood/Hybris backend. Article numbers and normalized names are used; EAN and quantity fields were not confirmed.
 - **mcp / agent skills** — willys-agent ships Claude Code skills; `simonnordberg/veckomenyn` is a meal planner with a Willys.se backend.
 - **bot** — hosted Apify actor for products and prices (name, brand, price, unit price, weight, category; EAN not listed).
 

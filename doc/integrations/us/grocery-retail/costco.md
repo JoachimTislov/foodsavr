@@ -27,11 +27,11 @@ No public API. Members' in-warehouse and online receipts are reachable through C
 
 ## Data
 
-Warehouse receipts with itemised lines (item number, description, price), tax, warehouse. No EAN observed (unverified).
+Warehouse receipts with itemized lines (item number, description, price), tax, warehouse. No EAN observed (unverified).
 
 ## FoodSavr mapping
 
-Receipts to `LineItem` through user-triggered extension or manual file; bulk packs and abbreviated descriptions need normalisation.
+Receipts to `LineItem` through user-triggered extension or manual file; bulk packs and abbreviated descriptions need normalization.
 
 ## Risks and constraints
 

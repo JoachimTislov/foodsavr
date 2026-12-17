@@ -37,7 +37,7 @@ Receipt -> purchase; lines -> `LineItem` (name, quantity, price). Lines are chai
 ## Risks and constraints
 
 - The partner agreement is the gate. The audience is PSPs and banks; whether a consumer-consent flow for third-party apps exists is unknown (unverified).
-- Receipts reveal location and habits: GDPR consent and data minimisation.
+- Receipts reveal location and habits: GDPR consent and data minimization.
 - Participating chains differ per country; check coverage per market.
 
 ## Existing work

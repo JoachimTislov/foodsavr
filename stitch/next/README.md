@@ -141,7 +141,7 @@ Drawn in the pilot: 31 components (catalog light and dark), 7 screens with 26 st
 3. The caution color for "expires soon" (`--caution-container`) is proposed, not in the theme. Add a caution role to `app_theme.dart`, or use an existing role?
 4. "Plan it" adds missing ingredients by default (switch on). Keep that zero-tap default?
 5. A suggestion's Dismiss hides it this time; "Stop suggesting" in the Why sheet stops it for good. Is that split right?
-6. Approve uses an add-to-cart icon button; a labelled "Add" button would be clearer but wider.
+6. Approve uses an add-to-cart icon button; a labeled "Add" button would be clearer but wider.
 7. Resolved: `dist/renders/` is committed; the rest of `dist/` is ignored. Run the build before opening previews.
 
 ### Not verified

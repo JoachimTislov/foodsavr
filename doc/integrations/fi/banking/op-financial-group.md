@@ -36,7 +36,7 @@ Spend and merchant signals only; "shopped at K/S-store" nudges.
 
 ## Risks and constraints
 
-TPP licence or aggregator; SCA renewals; GDPR financial data.
+TPP license or aggregator; SCA renewals; GDPR financial data.
 
 ## Existing work
 

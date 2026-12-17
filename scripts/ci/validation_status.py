@@ -43,7 +43,7 @@ def decide_start() -> tuple[str, str]:
 
 
 def decide_final(results: dict[str, str]) -> tuple[str, str] | None:
-    """Aggregate needed-job results; None when the run was cancelled."""
+    """Aggregate needed-job results; None when the run was canceled."""
     results = {k: v for k, v in results.items() if k not in IGNORED_JOBS}
     values = set(results.values())
     if "cancelled" in values:

@@ -55,7 +55,7 @@ def unquote(literal: str) -> str:
 
 
 def parse_catalog(source: str) -> list[dict[str, str]]:
-    """The maps returned by getProducts. Anything unrecognised is an error, never skipped."""
+    """The maps returned by getProducts. Anything unrecognized is an error, never skipped."""
     found = re.search(r"getProducts\(\)\s*\{\s*return\s*\[(.*?)\n\s*\];", source, re.S)
     if not found:
         raise ValueError("cannot find the list returned by getProducts()")

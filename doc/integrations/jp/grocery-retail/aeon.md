@@ -22,7 +22,7 @@ No public API or client found. A METI digital-receipt standard effort exists but
 
 ## Access
 
-- **none** found. METI study mentions standardised digital receipt API (garbled source, unverified).
+- **none** found. METI study mentions standardized digital receipt API (garbled source, unverified).
 
 ## Data
 

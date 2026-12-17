@@ -102,7 +102,7 @@ class LocalCiTest(unittest.TestCase):
         self.assertIn("env.CONTENT_EVENT == 'true' && env.AUTO_VALIDATE != 'true'", text)
         self.assertIn('validate="$AUTO_VALIDATE"', text)
         self.assertNotIn("HAS_AUTO", text)
-        # A draft turned ready must start Validation, without cancelling the running suites.
+        # A draft turned ready must start Validation, without canceling the running suites.
         self.assertIn("types: [opened, synchronize, reopened, ready_for_review, edited]", text)
         self.assertIn("github.event.action != 'ready_for_review'", text)
 

@@ -22,7 +22,7 @@ Uber Eats Marketplace APIs serve restaurants and POS vendors (menus, orders, sto
 
 ## Access
 
-- **api-partner** — developer.uber.com/docs/eats; NDA and API licence required, whitelisting, sandbox available.
+- **api-partner** — developer.uber.com/docs/eats; NDA and API license required, whitelisting, sandbox available.
 - **export** — Uber privacy 'download your data' (unverified).
 
 ## Data

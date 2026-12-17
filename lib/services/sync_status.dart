@@ -7,7 +7,7 @@ import 'package:logger/logger.dart';
 /// Counts local writes that the backend has not acknowledged yet.
 ///
 /// Firestore applies a write to its local cache at once and completes the
-/// write's Future only on server acknowledgement, which never happens while
+/// write's Future only on server acknowledgment, which never happens while
 /// offline. [queue] lets callers continue after a short wait and keeps the
 /// write counted until it is acknowledged.
 @lazySingleton
@@ -27,7 +27,7 @@ class SyncStatus extends ChangeNotifier {
   int get pendingWrites => _pendingWrites;
 
   /// Starts [write] and returns once it is acknowledged, or after the
-  /// acknowledgement timeout while it stays queued. An error raised before the
+  /// acknowledgment timeout while it stays queued. An error raised before the
   /// timeout is rethrown; a later rejection is logged, and Firestore rolls the
   /// write back in its local cache, and [onRejected] is called so the caller
   /// can undo what it derived from the write. It is not called after an app

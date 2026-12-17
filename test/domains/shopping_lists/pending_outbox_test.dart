@@ -277,7 +277,7 @@ void main() {
         expect(await inventory.listEntries(owner), isEmpty);
         expect(bus.events, isEmpty);
 
-        // Resuming applies nothing: the buy was cancelled, not queued.
+        // Resuming applies nothing: the buy was canceled, not queued.
         await lifecycle.setMode('inventory', DomainMode.active);
         expect(await shopping.replayPending(owner), 0);
         expect(await inventory.listEntries(owner), isEmpty);

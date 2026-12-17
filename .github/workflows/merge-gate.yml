@@ -57,7 +57,7 @@ jobs:
       (github.event_name != 'workflow_run' ||
        (github.event.workflow_run.event == 'pull_request' &&
         github.event.workflow_run.conclusion == 'success'))
-    # No concurrency group: cancelled queued runs would mark develop red. The
+    # No concurrency group: canceled queued runs would mark develop red. The
     # script serializes instead (older runs finish first, superseded ones exit).
     permissions:
       contents: read

@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Tasty API (BuzzFeed, via RapidAPI)
 
-Unofficial-distribution API for BuzzFeed Tasty recipes (with video) sold through RapidAPI. Not an official BuzzFeed developer programme (unverified).
+Unofficial-distribution API for BuzzFeed Tasty recipes (with video) sold through RapidAPI. Not an official BuzzFeed developer program (unverified).
 
 ## Access
 

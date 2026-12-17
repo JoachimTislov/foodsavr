@@ -23,7 +23,7 @@ Swedbank offers PSD2 Account Information (AISP) and Payment Initiation (PISP) AP
 ## Access
 
 - **api-public (regulated)** — free for FSA-regulated third parties; needs eIDAS certificates and registration in the developer portal; sandbox available. Documentation sits behind portal login. The accounts/transactions endpoint supports `pageSize` pagination (December 2024 news).
-- Indirect access through aggregators (Tink, Enable Banking and similar) is the realistic route for an app without a PSD2 licence; see `eu` scope.
+- Indirect access through aggregators (Tink, Enable Banking and similar) is the realistic route for an app without a PSD2 license; see `eu` scope.
 
 ## Data
 
@@ -35,7 +35,7 @@ Merchant-level purchase signal (grocery totals, delivery services) to prompt rec
 
 ## Risks and constraints
 
-Direct access requires an AISP/TPP licence or an aggregator contract; consent expiry applies (length unverified).
+Direct access requires an AISP/TPP license or an aggregator contract; consent expiry applies (length unverified).
 
 ## Existing work
 

@@ -23,7 +23,7 @@ Walmart's developer portal serves Marketplace sellers, advertisers (Walmart Conn
 ## Access
 
 - **api-partner** — developer.walmart.com: Marketplace APIs (OAuth 2.0, 15 min tokens; Item Search by UPC/GTIN/EAN via `GET /v3/items/walmart/search`) are for sellers. Walmart Connect ads APIs restricted to partners.
-- **api-partner** — Affiliate programme gives product feed/links via a network (details unverified).
+- **api-partner** — Affiliate program gives product feed/links via a network (details unverified).
 - **export** — account data download for purchase history (not verified).
 - **bot** — hosted/OSS scrapers for product data only.
 

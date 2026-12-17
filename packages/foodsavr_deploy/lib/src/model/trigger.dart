@@ -1,6 +1,6 @@
 import 'level.dart';
 
-/// Pluggable metric source for a trigger (KEDA scaler analogue).
+/// Pluggable metric source for a trigger (KEDA scaler analog).
 class ScalerSpec {
   const ScalerSpec({required this.type, this.params = const {}});
 

@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Kesko K-Ruoka
 
-Kesko runs the K-Ruoka web shop and app, the K-Plussa loyalty programme and the K-Ostokset purchase-history service, which Kesko says shows nutritional values of grocery purchases ([Kesko news 2020](https://www.kesko.fi/en/media/news-and-releases/news/2020/k-group-introduces-new-service-k-ostokset-now-shows-the-nutritional-values-of-your-grocery-purchases)). Item-level purchase data exists but no consumer-facing API was found.
+Kesko runs the K-Ruoka web shop and app, the K-Plussa loyalty program and the K-Ostokset purchase-history service, which Kesko says shows nutritional values of grocery purchases ([Kesko news 2020](https://www.kesko.fi/en/media/news-and-releases/news/2020/k-group-introduces-new-service-k-ostokset-now-shows-the-nutritional-values-of-your-grocery-purchases)). Item-level purchase data exists but no consumer-facing API was found.
 
 ## Access
 

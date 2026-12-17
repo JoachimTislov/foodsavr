@@ -219,7 +219,7 @@ class ProductRepository implements IProductRepository {
 
     final product = Product.fromJson(snapshot.data()!);
     // Discovery can use the local cache. The batch queues offline and its
-    // Future completes on server acknowledgement.
+    // Future completes on server acknowledgment.
     // A collection created after discovery, or written by a legacy client, is
     // repaired on read (see CollectionService.loadContents).
     final collections = product.isGlobal

@@ -145,9 +145,9 @@ def effective_runs(contexts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     skipped, the latest skipped one is used. A key with any run lacking startedAt keeps all of
     its runs, so callers whose query omits startedAt evaluate every run as before.
 
-    A CANCELLED run is dropped when a newer run of the same workflow (higher workflow-run
+    A CANCELED run is dropped when a newer run of the same workflow (higher workflow-run
     databaseId on this head) exists: concurrency cancellation supersedes it, even if the newer
-    run skipped that job. A CANCELLED run with no newer workflow run still counts as cancelled.
+    run skipped that job. A CANCELED run with no newer workflow run still counts as canceled.
     """
     groups: dict[tuple[str | None, ...], list[dict[str, Any]]] = {}
     for c in contexts:

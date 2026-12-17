@@ -35,11 +35,11 @@ Grocery-merchant transactions -> "purchase happened" nudges and spend stats; can
 
 ## Risks and constraints
 
-TPP licence or aggregator contract; PSD2 SCA consent renewal; GDPR financial data.
+TPP license or aggregator contract; PSD2 SCA consent renewal; GDPR financial data.
 
 ## Existing work
 
-Official Python examples under the NordeaOB GitHub organisation, per a [Home Assistant thread](https://community.home-assistant.io/t/finance-nordea-bank-documented-and-supported-api-with-python-example-code/137324).
+Official Python examples under the NordeaOB GitHub organization, per a [Home Assistant thread](https://community.home-assistant.io/t/finance-nordea-bank-documented-and-supported-api-with-python-example-code/137324).
 
 ## Sources
 

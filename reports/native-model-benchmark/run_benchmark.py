@@ -437,7 +437,7 @@ def classify_failure(timed_out, quota, cli_rc, cli_err, lib_changed, lib_errors,
         # Extract failing test line
         fail_lines = [l.strip() for l in test_out.splitlines() if "[E]" in l or "Expected:" in l or "Actual:" in l or "RenderFlex overflowed" in l]
         detail = " | ".join(fail_lines[:3]) if fail_lines else test_out.strip().splitlines()[-1] if test_out.strip() else "test failed"
-        return "wrong behaviour", detail[:250]
+        return "wrong behavior", detail[:250]
 
     return None, None
 

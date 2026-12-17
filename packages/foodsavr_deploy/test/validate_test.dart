@@ -25,9 +25,9 @@ void main() {
   group('structure', () {
     test('unknown and missing keys are reported with paths', () {
       final m = baseManifest();
-      (m['levels'] as List)[0]['colour'] = 'red';
+      (m['levels'] as List)[0]['color'] = 'red';
       (m['levels'] as List)[1].remove('plan');
-      expect(errorsOf(m), hasError('levels[0].colour: unknown key'));
+      expect(errorsOf(m), hasError('levels[0].color: unknown key'));
       expect(errorsOf(m), hasError('levels[1].plan: required'));
     });
 

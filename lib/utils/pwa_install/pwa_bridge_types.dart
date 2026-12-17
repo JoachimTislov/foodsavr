@@ -59,7 +59,7 @@ enum PwaPromptResult {
   /// User accepted the native install prompt.
   accepted,
 
-  /// User dismissed or cancelled the native install prompt.
+  /// User dismissed or canceled the native install prompt.
   dismissed,
 
   /// Native install prompt was not available; caller should show manual guide.

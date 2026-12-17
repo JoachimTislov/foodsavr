@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Fetch Rewards
 
-Receipt-scanning rewards app. Holds itemised scanned receipts but no developer API was found.
+Receipt-scanning rewards app. Holds itemized scanned receipts but no developer API was found.
 
 ## Access
 
@@ -26,7 +26,7 @@ Receipt-scanning rewards app. Holds itemised scanned receipts but no developer A
 
 ## Data
 
-Itemised receipts, brand/product categories (unverified).
+Itemized receipts, brand/product categories (unverified).
 
 ## FoodSavr mapping
 
@@ -42,4 +42,4 @@ Terms unreviewed.
 
 ## Sources
 
-- https://providers.apievangelist.com/providers/ibotta/ — comparable programme (Ibotta); no Fetch result found
+- https://providers.apievangelist.com/providers/ibotta/ — comparable program (Ibotta); no Fetch result found

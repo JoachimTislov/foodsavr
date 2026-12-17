@@ -32,7 +32,7 @@ import 'shopping_migration.dart';
 /// [ItemBuyRejected] and rethrows. A paused inventory queues the buy in the
 /// `owners/{ownerId}/pending` outbox instead (D8): create-only, applied
 /// once by [PendingOutboxApi.replayPending] when inventory resumes, and
-/// cancelled by [revertBuy] deleting it before that. [revertBuy] reverts an
+/// canceled by [revertBuy] deleting it before that. [revertBuy] reverts an
 /// applied effect and provisions the next buy's operation id, so buying
 /// again after a revert adds fresh stock instead of colliding with the
 /// reverted ledger entry.
