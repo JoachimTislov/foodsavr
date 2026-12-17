@@ -69,6 +69,12 @@ DART_BIN="$(dirname "$(readlink -f "$FLUTTER_BIN")")/dart"
     exit 1
 }
 
+echo "Installing Repowise index for this worktree..."
+make -C "$TARGET_DIR" -s knowledge-setup || {
+    echo "knowledge-setup failed; worktree exists at $TARGET_DIR. Rerun 'make knowledge-setup' there." >&2
+    exit 1
+}
+
 echo "Worktree ready at $TARGET_DIR"
 
 if [[ -n "$TASK_DESC" ]]; then

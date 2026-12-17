@@ -72,7 +72,16 @@ def refresh(root, *, initialize=False):
             ]
         else:
             raise RuntimeError("Repowise index missing. Run make knowledge-setup.")
-        subprocess.run([cli(root), *args, root], cwd=root, env=ENV, check=True, stdout=sys.stdout)
+        # Repowise 0.61 exits 2 with "Finished with gaps" after a usable index when
+        # non-fatal indexing warnings occur (e.g. truncated embeddings). Accept that
+        # only when the index artifacts exist afterward.
+        result = subprocess.run([cli(root), *args, root], cwd=root, env=ENV, stdout=sys.stdout)
+        if result.returncode not in (0, 2):
+            raise RuntimeError(f"Repowise {' '.join(args)} failed with exit {result.returncode}")
+        if result.returncode == 2 and (
+            not (root / STATE).is_file() or not (root / ".repowise/wiki.db").is_file()
+        ):
+            raise RuntimeError("Repowise finished with gaps and left no usable index")
 
 
 def check(root):
@@ -100,7 +109,12 @@ async def smoke():
     config = json.loads((ROOT / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["repowise"]
     gemini = json.loads((ROOT / ".gemini/settings.json").read_text(encoding="utf-8"))
     codex = tomllib.loads((ROOT / ".codex/config.toml").read_text(encoding="utf-8"))
-    for other in [gemini["mcpServers"]["repowise"], codex["mcp_servers"]["repowise"]]:
+    grok = tomllib.loads((ROOT / ".grok/config.toml").read_text(encoding="utf-8"))
+    for other in [
+        gemini["mcpServers"]["repowise"],
+        codex["mcp_servers"]["repowise"],
+        grok["mcp_servers"]["repowise"],
+    ]:
         if any(other[key] != config[key] for key in ("command", "args")):
             raise RuntimeError("Tracked Repowise MCP launcher settings differ between clients")
     async with stdio_client(StdioServerParameters(
