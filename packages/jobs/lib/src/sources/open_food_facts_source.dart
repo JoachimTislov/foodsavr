@@ -12,7 +12,7 @@ import 'source.dart';
 
 final class OpenFoodFactsProductSource implements ProductSource {
   OpenFoodFactsProductSource({http.Client? client})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   final http.Client _client;
 
