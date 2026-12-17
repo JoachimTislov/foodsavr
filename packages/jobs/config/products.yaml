@@ -1,0 +1,69 @@
+# Job owned by packages/jobs. Domains reference JobIds.products.
+# Goal: virtually every grocery product available in Norway (extensible categories).
+id: products
+domain: catalog
+kind: products
+enabled: true
+description: >
+  Fetch GTIN-keyed shared-catalog facts for the Norway market. Scoped to
+  groceries first; add categories under scope.categories to extend
+  (e.g. household, pharmacy). Prefer Open Food Facts (ODbL dumps for bulk)
+  and SerpAPI (terms of service) only when a GTIN is already present.
+  Fixture covers offline checks. Never invent barcodes or prices.
+
+scope:
+  market: no
+  categories:
+    - grocery
+
+schedule:
+  runAs: system
+  period: weekly
+
+filters:
+  countries:
+    - norway
+  languages:
+    - nb
+    - no
+    - en
+
+legal:
+  - Open Food Facts under ODbL; prefer dumps for bulk coverage.
+  - SerpAPI is a ToS-licensed search aggregator — honor its terms and rate limits.
+  - Honor robots.txt and machine-readable TDM reservations on any crawl path.
+  - No private loyalty API reverse-engineering.
+  - Matvaretabellen has no EAN — do not invent GTINs or prices.
+  - Only legal free/open data or ToS-licensed aggregators.
+  - Do not auto-publish into the personal catalog or user-facing global registry.
+
+sources:
+  - id: fixture
+    kind: fixture
+    license: internal-fixture
+    path: fixtures/products_seed.json
+    enabledByDefault: true
+    notes: CI/local synthetic rows only; sourceId=fixture.
+
+  - id: openfoodfacts
+    kind: http_api
+    license: ODbL
+    rateLimitPerMinute: 10
+    honorRobotsTxt: true
+    honorTdmReservation: true
+    enabledByDefault: true
+    notes: >
+      Primary bulk GTIN seed for Norway. Pass --live to fetch. Paginate /
+      raise --limit for near-complete coverage.
+
+  - id: serpapi
+    kind: http_api
+    license: serpapi-tos
+    requiresApiKey: SERPAPI_API_KEY
+    rateLimitPerMinute: 30
+    honorRobotsTxt: true
+    honorTdmReservation: true
+    enabledByDefault: true
+    notes: >
+      Google Shopping (gl=no) discovery. Only upserts rows that already carry
+      a GTIN/EAN in the payload — never invent barcodes.

@@ -75,6 +75,9 @@ gha-creds-*.json
 # core local package build artifacts
 packages/core/.dart_tool/
 packages/core/.packages
+packages/jobs/.dart_tool/
+packages/jobs/.packages
+packages/jobs/.data/
 .firebase/
 infra/terraform/**/.terraform/
 infra/terraform/**/*.tfstate*
