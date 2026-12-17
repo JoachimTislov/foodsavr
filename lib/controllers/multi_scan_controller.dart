@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../contracts/ids.dart';
 import '../contracts/stock_command.dart';
 import '../contracts/stock_line.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../models/registration_draft.dart';
 import '../services/scan_stock_service.dart';
@@ -25,7 +25,7 @@ class ScannedBatch {
   bool saved = false;
 
   /// The registration the barcode resolved to, when one did.
-  CatalogueEntry? resolved;
+  CatalogEntry? resolved;
 }
 
 /// Holds the camera session in memory until Done. Successful writes are kept
@@ -36,14 +36,9 @@ class ScannedBatch {
 /// the owner's confirmed shelf life, and saved at Done without the form; an
 /// unresolved one is registered manually through the product form (#797).
 class MultiScanController extends ChangeNotifier {
-  MultiScanController(
-    this._catalogue,
-    this._inventory,
-    this._scans,
-    this.userId,
-  );
+  MultiScanController(this._catalog, this._inventory, this._scans, this.userId);
 
-  final CatalogueApi _catalogue;
+  final CatalogApi _catalog;
   final InventoryApi _inventory;
   final ScanStockService _scans;
   final String userId;
@@ -98,11 +93,11 @@ class MultiScanController extends ChangeNotifier {
 
   Future<void> _resolve(ScannedBatch batch) async {
     try {
-      final outcome = await _catalogue.lookupBarcode(
+      final outcome = await _catalog.lookupBarcode(
         batch.barcode,
         ownerId: _owner,
       );
-      if (outcome case CatalogueLookupFound(:final entry)) {
+      if (outcome case CatalogLookupFound(:final entry)) {
         batch
           ..resolved = entry
           ..name = entry.name
@@ -179,7 +174,7 @@ class MultiScanController extends ChangeNotifier {
   /// [collectionId] when there is one.
   Future<void> _writeKnown(
     List<ScannedBatch> rows,
-    CatalogueEntry entry,
+    CatalogEntry entry,
     String? collectionId,
   ) async {
     final snapshot = entry.toSnapshot();
@@ -249,11 +244,11 @@ class MultiScanController extends ChangeNotifier {
     if (!await editUnknown(draft)) {
       // The form can register and still report failure; the rows must not
       // be applied again on retry.
-      final resolved = await _catalogue.lookupBarcode(
+      final resolved = await _catalog.lookupBarcode(
         first.barcode,
         ownerId: _owner,
       );
-      if (resolved case CatalogueLookupFound(
+      if (resolved case CatalogLookupFound(
         :final entry,
       ) when entry.ownerId == _owner) {
         for (final b in rows) {

@@ -36,7 +36,7 @@ Managed classification labels (`type/`, `priority/`, `area/`, `risk/`, `domain/`
 
 - **Type (`type/`)**: `type/bug`, `type/feature`, `type/improvement`, `type/architecture`, `type/domain`, `type/refactor`, `type/task`, `type/documentation`, `type/dependency`.
 - **Priority (`priority/`)**: `priority/high`, `priority/medium`, `priority/low`.
-- **Domain (`domain/`)**: one label per business domain, `domain/intake`, `domain/catalogue`, `domain/inventory`, `domain/shopping-lists`, `domain/history`, `domain/suggestions`, `domain/insights`. On a pull request the workflow derives them from the changed files (several when the PR crosses domains); the four non-domain layers `lib/contracts/`, `lib/platform/`, `lib/ui/`, and `lib/app/` get none. A `domain/*` label you apply to an issue is preserved.
+- **Domain (`domain/`)**: one label per business domain, `domain/intake`, `domain/catalog`, `domain/inventory`, `domain/shopping-lists`, `domain/history`, `domain/suggestions`, `domain/insights`. On a pull request the workflow derives them from the changed files (several when the PR crosses domains); the four non-domain layers `lib/contracts/`, `lib/platform/`, `lib/ui/`, and `lib/app/` get none. A `domain/*` label you apply to an issue is preserved.
 
 Triage state labels use the unmanaged `triage/` prefix, created on first use with `gh label create`:
 

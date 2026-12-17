@@ -693,7 +693,7 @@ describe('owners/{uid}/inventory', () => {
   test('optional bounded fields are accepted', async () => {
     const ref = aliceDb().doc(`owners/${ALICE}/inventory/i2`);
     await assertSucceeds(ref.set(inventoryEntry('i2', ALICE, {
-      catalogueId: 'c1',
+      catalogId: 'c1',
       barcode: '123',
       category: 'dairy',
       unit: 'liter',
@@ -767,7 +767,7 @@ describe('owners/{uid}/shopping', () => {
   test('optional bounded fields are accepted', async () => {
     const ref = aliceDb().doc(`owners/${ALICE}/shopping/s2`);
     await assertSucceeds(ref.set(shoppingEntry('s2', ALICE, {
-      catalogueId: 'c1',
+      catalogId: 'c1',
       barcode: '123',
       category: 'bakery',
       unit: 'piece',
@@ -871,8 +871,8 @@ describe('owners/{uid}/pending', () => {
   });
 });
 
-describe('owners/{uid}/catalogue', () => {
-  function catalogueEntry(id, ownerId, extra = {}) {
+describe('owners/{uid}/catalog', () => {
+  function catalogEntry(id, ownerId, extra = {}) {
     return {
       id,
       ownerId,
@@ -883,17 +883,17 @@ describe('owners/{uid}/catalogue', () => {
   }
 
   test('owner creates, reads, updates and deletes their entry', async () => {
-    const ref = aliceDb().doc(`owners/${ALICE}/catalogue/c1`);
-    await assertSucceeds(ref.set(catalogueEntry('c1', ALICE)));
+    const ref = aliceDb().doc(`owners/${ALICE}/catalog/c1`);
+    await assertSucceeds(ref.set(catalogEntry('c1', ALICE)));
     await assertSucceeds(ref.get());
-    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/catalogue`).get());
-    await assertSucceeds(ref.set(catalogueEntry('c1', ALICE, { name: 'Skimmed milk' })));
+    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/catalog`).get());
+    await assertSucceeds(ref.set(catalogEntry('c1', ALICE, { name: 'Skimmed milk' })));
     await assertSucceeds(ref.delete());
   });
 
   test('optional bounded fields are accepted', async () => {
-    const ref = aliceDb().doc(`owners/${ALICE}/catalogue/c2`);
-    await assertSucceeds(ref.set(catalogueEntry('c2', ALICE, {
+    const ref = aliceDb().doc(`owners/${ALICE}/catalog/c2`);
+    await assertSucceeds(ref.set(catalogEntry('c2', ALICE, {
       barcode: '123',
       brand: 'Brand',
       category: 'dairy',
@@ -911,31 +911,58 @@ describe('owners/{uid}/catalogue', () => {
   });
 
   test('an update cannot change id or ownerId', async () => {
-    await seedDoc(`owners/${ALICE}/catalogue/c3`, catalogueEntry('c3', ALICE));
-    const ref = aliceDb().doc(`owners/${ALICE}/catalogue/c3`);
-    await assertFails(ref.set(catalogueEntry('other', ALICE)));
-    await assertFails(ref.set(catalogueEntry('c3', BOB)));
+    await seedDoc(`owners/${ALICE}/catalog/c3`, catalogEntry('c3', ALICE));
+    const ref = aliceDb().doc(`owners/${ALICE}/catalog/c3`);
+    await assertFails(ref.set(catalogEntry('other', ALICE)));
+    await assertFails(ref.set(catalogEntry('c3', BOB)));
   });
 
   test('foreign owners and unauthenticated users are denied', async () => {
-    const path = `owners/${ALICE}/catalogue/c4`;
-    await assertFails(bobDb().doc(path).set(catalogueEntry('c4', ALICE)));
+    const path = `owners/${ALICE}/catalog/c4`;
+    await assertFails(bobDb().doc(path).set(catalogEntry('c4', ALICE)));
     await assertFails(bobDb().doc(path).get());
-    await assertFails(bobDb().collection(`owners/${ALICE}/catalogue`).get());
+    await assertFails(bobDb().collection(`owners/${ALICE}/catalog`).get());
     await assertFails(unauthDb().doc(path).get());
-    await assertFails(unauthDb().doc(path).set(catalogueEntry('c4', ALICE)));
-    await assertFails(aliceDb().doc(path).set(catalogueEntry('c4', BOB)));
+    await assertFails(unauthDb().doc(path).set(catalogEntry('c4', ALICE)));
+    await assertFails(aliceDb().doc(path).set(catalogEntry('c4', BOB)));
   });
 
   test('malformed entries are denied', async () => {
     const db = aliceDb();
-    const base = `owners/${ALICE}/catalogue`;
-    await assertFails(db.doc(`${base}/x`).set(catalogueEntry('other', ALICE)));
-    await assertFails(db.doc(`${base}/x`).set(catalogueEntry('x', ALICE, { junk: 1 })));
-    await assertFails(db.doc(`${base}/x`).set(catalogueEntry('x', ALICE, { name: 'n'.repeat(201) })));
-    await assertFails(db.doc(`${base}/x`).set(catalogueEntry('x', ALICE, { schemaVersion: 0 })));
-    const { name, ...withoutName } = catalogueEntry('x', ALICE);
+    const base = `owners/${ALICE}/catalog`;
+    await assertFails(db.doc(`${base}/x`).set(catalogEntry('other', ALICE)));
+    await assertFails(db.doc(`${base}/x`).set(catalogEntry('x', ALICE, { junk: 1 })));
+    await assertFails(db.doc(`${base}/x`).set(catalogEntry('x', ALICE, { name: 'n'.repeat(201) })));
+    await assertFails(db.doc(`${base}/x`).set(catalogEntry('x', ALICE, { schemaVersion: 0 })));
+    const { name, ...withoutName } = catalogEntry('x', ALICE);
     await assertFails(db.doc(`${base}/x`).set(withoutName));
+  });
+});
+
+describe('owners/{uid}/catalogue (legacy path, #866)', () => {
+  test('owner may read and delete but not create or update', async () => {
+    await seedDoc(`owners/${ALICE}/catalogue/legacy1`, {
+      id: 'legacy1',
+      ownerId: ALICE,
+      name: 'Legacy milk',
+      schemaVersion: 1,
+    });
+    const ref = aliceDb().doc(`owners/${ALICE}/catalogue/legacy1`);
+    await assertSucceeds(ref.get());
+    await assertSucceeds(aliceDb().collection(`owners/${ALICE}/catalogue`).get());
+    await assertFails(ref.set({
+      id: 'legacy1',
+      ownerId: ALICE,
+      name: 'Changed',
+      schemaVersion: 1,
+    }));
+    await assertFails(aliceDb().doc(`owners/${ALICE}/catalogue/new`).set({
+      id: 'new',
+      ownerId: ALICE,
+      name: 'New',
+      schemaVersion: 1,
+    }));
+    await assertSucceeds(ref.delete());
   });
 });
 
@@ -1134,7 +1161,7 @@ describe('_migrations and unknown paths', () => {
 
 describe('Chunked >500-doc personal account erasure (ADR 0013 D7/B1)', () => {
   const OWNER_COLLECTIONS = [
-    'inventory', 'effects', 'shopping', 'pending', 'catalogue', 'candidates',
+    'inventory', 'effects', 'shopping', 'pending', 'catalog', 'candidates',
     'history', 'rawEvents',
   ];
 

@@ -9,7 +9,7 @@ auth: api-key
 data: [recipes, nutrition]
 item_level: true
 cost: freemium
-user_base: Global; recipe/video catalogue
+user_base: Global; recipe/video catalog
 tos_risk: medium
 fit: 2
 status: researched

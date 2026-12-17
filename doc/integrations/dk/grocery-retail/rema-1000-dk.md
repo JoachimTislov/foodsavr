@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # REMA 1000 Denmark
 
-Danish arm of Rema 1000. It is not the Norwegian Æ app that FoodSavr already supports (`no/grocery-retail/rema-1000.md`). Only catalogue and offer data found for DK; no purchase history.
+Danish arm of Rema 1000. It is not the Norwegian Æ app that FoodSavr already supports (`no/grocery-retail/rema-1000.md`). Only catalog and offer data found for DK; no purchase history.
 
 ## Access
 

@@ -9,7 +9,7 @@ import '../constants/product_categories.dart';
 import '../constants/stock_status.dart';
 import '../contracts/ids.dart';
 import '../controllers/collection_preferences_controller.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
@@ -57,7 +57,7 @@ class _EntryDetailViewState extends State<EntryDetailView> {
 
   late final InventoryApi _inventory = getIt<InventoryApi>();
   InventoryEntryApi get _entries => _inventory as InventoryEntryApi;
-  late final CatalogueApi _catalogue = getIt<CatalogueApi>();
+  late final CatalogApi _catalog = getIt<CatalogApi>();
   late final CollectionService _collections = getIt<CollectionService>();
   late final IAuthService _auth = getIt<IAuthService>();
   late final UserErrors _errors = getIt<UserErrors>();
@@ -260,7 +260,7 @@ class _EntryDetailViewState extends State<EntryDetailView> {
   Future<void> _editRegistration() async {
     final entry = _entry;
     if (entry == null) return;
-    final registration = await _catalogue.getPersonal(
+    final registration = await _catalog.getPersonal(
       widget.ownerId,
       entry.product.productId.value,
     );

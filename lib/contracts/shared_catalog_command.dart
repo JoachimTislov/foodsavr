@@ -1,4 +1,4 @@
-/// Commands and outcomes for the shared (everyone) catalogue.
+/// Commands and outcomes for the shared (everyone) catalog.
 ///
 /// Callers mutate the shared catalog only through these commands on
 /// `SharedCatalogApi`. Events stay separate from [DomainEvent] so seed
@@ -98,7 +98,7 @@ final class SharedCatalogRejected extends SharedCatalogOutcome {
   String toString() => 'SharedCatalogRejected($reason)';
 }
 
-/// A fact the catalogue domain publishes after a successful shared upsert.
+/// A fact the catalog domain publishes after a successful shared upsert.
 ///
 /// Not a [DomainEvent]: must not be written to `owners/{ownerId}/history`.
 final class SharedCatalogUpsertedEvent {

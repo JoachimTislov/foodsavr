@@ -73,7 +73,7 @@ void main() {
     expect(data['name'], 'Milk');
     expect(data['quantity'], 4);
     expect(data['schemaVersion'], 1);
-    expect(data['catalogueId'], 'milk');
+    expect(data['catalogId'], 'milk');
     expect(data['createdAt'], isA<Timestamp>());
   });
 
@@ -603,7 +603,7 @@ void main() {
     test(
       'entries survive the underlying product disappearing (#712 AC 2)',
       () async {
-        // A legacy catalogue document the entry does not depend on.
+        // A legacy catalog document the entry does not depend on.
         await firestore.collection('products').doc('milk').set({
           'id': 'milk',
           'name': 'Milk',

@@ -3,7 +3,7 @@
 /// Suggestions owns only derived, replaceable caches: smart shopping
 /// suggestions and shelf life learned from history. It owns no source data
 /// and no collection of its own — it reads through the history, inventory,
-/// and catalogue APIs, and its caches live in the local key-value store,
+/// and catalog APIs, and its caches live in the local key-value store,
 /// where they can be deleted and rebuilt at any time.
 library;
 
@@ -33,7 +33,7 @@ final class ShoppingSuggestion {
     this.lastConsumedAt,
   });
 
-  /// The product to buy, with its catalogue-enriched facts.
+  /// The product to buy, with its catalog-enriched facts.
   final ProductSnapshot product;
 
   /// How many units to buy; always at least one.

@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Checkers Sixty60
 
-One-hour delivery app. No API or order-history client found; third-party scrapers cover catalogue and prices.
+One-hour delivery app. No API or order-history client found; third-party scrapers cover catalog and prices.
 
 ## Access
 

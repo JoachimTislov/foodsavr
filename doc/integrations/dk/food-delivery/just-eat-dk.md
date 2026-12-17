@@ -22,7 +22,7 @@ Takeaway marketplace. Restaurant orders are not grocery inventory, so value is l
 
 ## Access
 
-- **api-partner** — Just Eat publishes partner/restaurant APIs; the catalogue lists a server `i18n.api.just-eat.io` for DK, ES, IE, IT and NO. A consumer orders endpoint is documented in the UK API (`GET /consumer/me/orders/uk`, user JWT required). A DK consumer-orders endpoint was not confirmed. ([apis.io](https://apis.io/providers/just-eat/), [apis.guru](https://apis.guru/apis/just-eat.co.uk))
+- **api-partner** — Just Eat publishes partner/restaurant APIs; the catalog lists a server `i18n.api.just-eat.io` for DK, ES, IE, IT and NO. A consumer orders endpoint is documented in the UK API (`GET /consumer/me/orders/uk`, user JWT required). A DK consumer-orders endpoint was not confirmed. ([apis.io](https://apis.io/providers/just-eat/), [apis.guru](https://apis.guru/apis/just-eat.co.uk))
 - **api-private** — No Danish community client found.
 - No MCP server found.
 

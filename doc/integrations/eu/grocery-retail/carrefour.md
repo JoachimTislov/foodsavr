@@ -39,7 +39,7 @@ Partner access is for suppliers/sellers. DataDome anti-bot on carrefour.fr. Priv
 
 ## Existing work
 
-No unofficial GitHub client for consumer accounts found. Hosted scrapers (Apify, parse.bot) cover catalogue, prices, EAN, promotions.
+No unofficial GitHub client for consumer accounts found. Hosted scrapers (Apify, parse.bot) cover catalog, prices, EAN, promotions.
 
 ## Sources
 

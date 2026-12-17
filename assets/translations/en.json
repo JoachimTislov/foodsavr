@@ -195,7 +195,7 @@
       }
     }
   },
-  "catalogue": {
+  "catalog": {
     "review": {
       "title": "Global registry review",
       "empty": "No products are waiting for review.",
@@ -836,8 +836,8 @@
       "actionEdgeTrailing": "Trailing",
       "actionEdgeLeading": "Leading"
     },
-    "catalogueReview": {
-      "section": "Catalogue",
+    "catalogReview": {
+      "section": "Catalog",
       "title": "Review global candidates",
       "subtitle": "Publish or reject products suggested for the global registry."
     },

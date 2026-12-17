@@ -33,7 +33,7 @@ DateTime utcCalendarDay(DateTime date) =>
 /// One owned batch of one product: quantity, expiry, and its own identity.
 ///
 /// An entry embeds the [ProductSnapshot] it was created with, so it stays
-/// readable and operable after the product leaves the catalogue (#712 AC 2).
+/// readable and operable after the product leaves the catalog (#712 AC 2).
 /// The same product can have several entries, each with a distinct
 /// [InventoryEntryId] (#712 AC 1).
 final class InventoryEntry {

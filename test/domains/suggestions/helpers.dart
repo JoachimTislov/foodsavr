@@ -3,8 +3,8 @@ import 'package:foodsavr/contracts/domain_event.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/contracts/stock_line.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/history/api.dart';
 import 'package:foodsavr/domains/history/testing.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
@@ -122,12 +122,12 @@ class SuggestionsHarness {
     rawHistory = FakeHistoryApi();
     history = CountingHistoryApi(rawHistory);
     inventory = FakeInventoryApi();
-    catalogue = FakeCatalogueApi();
+    catalog = FakeCatalogApi();
     store = InMemoryLocalKeyValueStore();
     api = DerivedSuggestionsApi(
       history,
       inventory,
-      catalogue,
+      catalog,
       store,
       clock: Clock.fixed(now),
     );
@@ -136,19 +136,19 @@ class SuggestionsHarness {
   late final FakeHistoryApi rawHistory;
   late final CountingHistoryApi history;
   late final FakeInventoryApi inventory;
-  late final FakeCatalogueApi catalogue;
+  late final FakeCatalogApi catalog;
   late final LocalKeyValueStore store;
   late final DerivedSuggestionsApi api;
 
-  /// Adds one personal catalogue entry for [ownerId] under [id].
-  void addCatalogueEntry(
+  /// Adds one personal catalog entry for [ownerId] under [id].
+  void addCatalogEntry(
     String ownerId,
     String id,
     String name, {
     String? category,
     String? unit,
   }) {
-    catalogue.personal.putIfAbsent(ownerId, () => {})[id] = CatalogueEntry(
+    catalog.personal.putIfAbsent(ownerId, () => {})[id] = CatalogEntry(
       id: id,
       ownerId: OwnerId(ownerId),
       name: name,

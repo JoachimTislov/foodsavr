@@ -1,10 +1,10 @@
-/// The [CatalogueApi] adapter over Firestore (ADR 0013, #766).
+/// The [CatalogApi] adapter over Firestore (ADR 0013, #766).
 ///
 /// Storage is this file's private concern: the personal registry lives under
-/// the adapter-private `owners/{ownerId}/catalogue/{entryId}` documents and
+/// the adapter-private `owners/{ownerId}/catalog/{entryId}` documents and
 /// the global registry in the legacy `products` collection, both declared in
 /// `specs/registries/domains.yaml`. The document shapes match
-/// `validCatalogueEntry` and `validGlobalProduct` in `firestore.rules`, so a
+/// `validCatalogEntry` and `validGlobalProduct` in `firestore.rules`, so a
 /// rule change and this adapter move together.
 library;
 
@@ -15,8 +15,9 @@ import 'package:logger/logger.dart';
 
 import '../../../contracts/ids.dart';
 import '../api.dart';
+import 'catalog_path_migration.dart';
 
-/// Version of the personal catalogue document shape.
+/// Version of the personal catalog document shape.
 const _schemaVersion = 1;
 
 /// The owner of global registry documents, fixed by `firestore.rules`.
@@ -26,18 +27,18 @@ const _globalUserId = 'global';
 final OwnerId _globalOwner = const OwnerId(_globalUserId);
 
 /// Reads and writes the registries in Firestore.
-@LazySingleton(as: CatalogueApi)
-class FirestoreCatalogueApi implements CatalogueApi {
-  FirestoreCatalogueApi(
+@LazySingleton(as: CatalogApi)
+class FirestoreCatalogApi implements CatalogApi {
+  FirestoreCatalogApi(
     FirebaseFirestore firestore,
-    @Named('openfoodfacts') CatalogueLookupProvider external,
-  ) : this.withRegistry(firestore, CatalogueLookupRegistry([external]));
+    @Named('openfoodfacts') CatalogLookupProvider external,
+  ) : this.withRegistry(firestore, CatalogLookupRegistry([external]));
 
   /// The adapter over [firestore] with an explicit provider [registry], for
   /// tests and for compositions with more than one regional provider.
-  FirestoreCatalogueApi.withRegistry(
+  FirestoreCatalogApi.withRegistry(
     FirebaseFirestore firestore,
-    CatalogueLookupRegistry registry, {
+    CatalogLookupRegistry registry, {
     Clock clock = const Clock(),
     Logger? logger,
   }) : _firestore = firestore,
@@ -53,15 +54,12 @@ class FirestoreCatalogueApi implements CatalogueApi {
   static final _barcodePattern = RegExp(r'^[0-9]{8,14}$');
 
   final FirebaseFirestore _firestore;
-  final CatalogueLookupRegistry _registry;
+  final CatalogLookupRegistry _registry;
   final Clock _clock;
   final Logger? _logger;
 
   CollectionReference<Map<String, dynamic>> _personal(OwnerId ownerId) =>
-      _firestore
-          .collection('owners')
-          .doc(ownerId.value)
-          .collection('catalogue');
+      _firestore.collection('owners').doc(ownerId.value).collection('catalog');
 
   CollectionReference<Map<String, dynamic>> _candidates(OwnerId ownerId) =>
       _firestore
@@ -70,9 +68,9 @@ class FirestoreCatalogueApi implements CatalogueApi {
           .collection('candidates');
 
   @override
-  Future<List<CatalogueEntry>> listPersonal(OwnerId ownerId) async {
+  Future<List<CatalogEntry>> listPersonal(OwnerId ownerId) async {
     final snapshot = await _personal(ownerId).get();
-    final entries = <CatalogueEntry>[];
+    final entries = <CatalogEntry>[];
     for (final doc in snapshot.docs) {
       final entry = _entryOf(doc);
       if (entry != null) entries.add(entry);
@@ -81,12 +79,12 @@ class FirestoreCatalogueApi implements CatalogueApi {
   }
 
   @override
-  Future<List<CatalogueEntry>> listGlobal() async {
+  Future<List<CatalogEntry>> listGlobal() async {
     final snapshot = await _firestore
         .collection('products')
         .where('isGlobal', isEqualTo: true)
         .get();
-    final entries = <CatalogueEntry>[];
+    final entries = <CatalogEntry>[];
     for (final doc in snapshot.docs) {
       final entry = _globalEntry(doc);
       if (entry != null) entries.add(entry);
@@ -99,13 +97,13 @@ class FirestoreCatalogueApi implements CatalogueApi {
   }
 
   @override
-  Future<CatalogueEntry?> getPersonal(OwnerId ownerId, String entryId) async {
+  Future<CatalogEntry?> getPersonal(OwnerId ownerId, String entryId) async {
     final doc = await _personal(ownerId).doc(entryId).get();
     return _entryOf(doc);
   }
 
   @override
-  Future<CatalogueEntry> savePersonal(CatalogueEntry entry) async {
+  Future<CatalogEntry> savePersonal(CatalogEntry entry) async {
     final name = entry.name.trim();
     if (name.isEmpty) {
       throw ArgumentError.value(entry.name, 'name', 'must not be blank');
@@ -123,7 +121,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
     final id = entry.id.trim().isEmpty
         ? _personal(entry.ownerId).doc().id
         : entry.id.trim();
-    final saved = CatalogueEntry(
+    final saved = CatalogEntry(
       id: id,
       ownerId: entry.ownerId,
       name: name,
@@ -149,7 +147,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
       _personal(ownerId).doc(entryId).delete();
 
   @override
-  Future<CatalogueLookupOutcome> lookupBarcode(
+  Future<CatalogLookupOutcome> lookupBarcode(
     String barcode, {
     OwnerId? ownerId,
   }) async {
@@ -159,7 +157,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
       ).where('barcode', isEqualTo: barcode).limit(1).get();
       if (personal.docs.isNotEmpty) {
         final entry = _entryOf(personal.docs.first);
-        if (entry != null) return CatalogueLookupFound(entry);
+        if (entry != null) return CatalogLookupFound(entry);
       }
     }
 
@@ -173,19 +171,19 @@ class FirestoreCatalogueApi implements CatalogueApi {
         .get();
     if (global.docs.isNotEmpty) {
       final entry = _globalEntry(global.docs.first);
-      if (entry != null) return CatalogueLookupFound(entry);
+      if (entry != null) return CatalogLookupFound(entry);
     }
 
     return _registry.lookupBarcode(barcode);
   }
 
   @override
-  Future<CatalogueSearchOutcome> searchProviders(String query) =>
+  Future<CatalogSearchOutcome> searchProviders(String query) =>
       _registry.search(query);
 
   @override
   Future<GlobalPublicationOutcome> submitGlobalCandidate(
-    CatalogueEntry candidate,
+    CatalogEntry candidate,
   ) async {
     final gate = await _publicationGate(candidate);
     switch (gate) {
@@ -194,26 +192,26 @@ class FirestoreCatalogueApi implements CatalogueApi {
       case final GlobalPublicationDuplicateFound duplicate:
         return duplicate;
       case final GlobalPublicationVerificationUnavailable unavailable:
-        await _queueCandidate(candidate, CatalogueCandidateStatus.unverified);
+        await _queueCandidate(candidate, CatalogCandidateStatus.unverified);
         return unavailable;
       case GlobalPublicationApproved() ||
           GlobalPublicationPendingReview() ||
           null:
         final queued = await _queueCandidate(
           candidate,
-          CatalogueCandidateStatus.pending,
+          CatalogCandidateStatus.pending,
         );
         return GlobalPublicationPendingReview(queued);
     }
   }
 
   @override
-  Future<List<CatalogueCandidate>> listReviewQueue() async {
+  Future<List<CatalogCandidate>> listReviewQueue() async {
     try {
-      final queued = <CatalogueCandidate>[];
+      final queued = <CatalogCandidate>[];
       for (final status in [
-        CatalogueCandidateStatus.pending,
-        CatalogueCandidateStatus.unverified,
+        CatalogCandidateStatus.pending,
+        CatalogCandidateStatus.unverified,
       ]) {
         final snapshot = await _firestore
             .collectionGroup('candidates')
@@ -258,7 +256,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
     if (!approve) {
       await _writeCandidate(
         stored.copyWith(
-          status: CatalogueCandidateStatus.rejected,
+          status: CatalogCandidateStatus.rejected,
           reviewedAt: _clock.now().toUtc(),
           reviewedBy: reviewer.value,
         ),
@@ -271,7 +269,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
       case final GlobalPublicationDuplicateFound duplicate:
         await _writeCandidate(
           stored.copyWith(
-            status: CatalogueCandidateStatus.rejected,
+            status: CatalogCandidateStatus.rejected,
             reviewedAt: _clock.now().toUtc(),
             reviewedBy: reviewer.value,
             reviewNote: 'duplicate',
@@ -291,7 +289,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
     final published = await _publishGlobal(stored.entry);
     await _writeCandidate(
       stored.copyWith(
-        status: CatalogueCandidateStatus.approved,
+        status: CatalogCandidateStatus.approved,
         reviewedAt: _clock.now().toUtc(),
         reviewedBy: reviewer.value,
       ),
@@ -299,11 +297,17 @@ class FirestoreCatalogueApi implements CatalogueApi {
     return GlobalPublicationApproved(published);
   }
 
+  @override
+  Future<int> migrateLegacyCollectionPath(OwnerId ownerId) async {
+    final report = await CatalogPathMigration(_firestore).migrateOwner(ownerId);
+    return report.copied;
+  }
+
   /// Validates [candidate] and checks the global registry plus every
   /// registered provider for a duplicate barcode. Null means the candidate
   /// may be queued or published.
   Future<GlobalPublicationOutcome?> _publicationGate(
-    CatalogueEntry candidate,
+    CatalogEntry candidate,
   ) async {
     final name = candidate.name.trim();
     if (name.isEmpty) {
@@ -326,11 +330,11 @@ class FirestoreCatalogueApi implements CatalogueApi {
     String? unavailableProvider;
     for (final provider in _registry.providers) {
       switch (await provider.lookupBarcode(barcode)) {
-        case final CatalogueLookupFound found:
+        case final CatalogLookupFound found:
           return GlobalPublicationDuplicateFound(provider.id, found.entry);
-        case CatalogueLookupUnavailable():
+        case CatalogLookupUnavailable():
           unavailableProvider ??= provider.id;
-        case CatalogueLookupNotFound():
+        case CatalogLookupNotFound():
           break;
       }
     }
@@ -340,7 +344,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
     return null;
   }
 
-  Future<CatalogueEntry?> _globalByBarcode(String barcode) async {
+  Future<CatalogEntry?> _globalByBarcode(String barcode) async {
     final global = await _firestore
         .collection('products')
         .where('isGlobal', isEqualTo: true)
@@ -351,17 +355,17 @@ class FirestoreCatalogueApi implements CatalogueApi {
     return _globalEntry(global.docs.first);
   }
 
-  Future<CatalogueCandidate> _queueCandidate(
-    CatalogueEntry candidate,
-    CatalogueCandidateStatus status,
+  Future<CatalogCandidate> _queueCandidate(
+    CatalogEntry candidate,
+    CatalogCandidateStatus status,
   ) async {
     final now = _clock.now().toUtc();
     final id = candidate.id.trim().isEmpty
         ? _candidates(candidate.ownerId).doc().id
         : candidate.id.trim();
-    final queued = CatalogueCandidate(
+    final queued = CatalogCandidate(
       id: id,
-      entry: CatalogueEntry(
+      entry: CatalogEntry(
         id: id,
         ownerId: candidate.ownerId,
         name: candidate.name.trim(),
@@ -385,16 +389,16 @@ class FirestoreCatalogueApi implements CatalogueApi {
     return queued;
   }
 
-  Future<void> _writeCandidate(CatalogueCandidate candidate) => _candidates(
+  Future<void> _writeCandidate(CatalogCandidate candidate) => _candidates(
     candidate.entry.ownerId,
   ).doc(candidate.id).set(candidateJson(candidate));
 
-  Future<CatalogueEntry> _publishGlobal(CatalogueEntry candidate) async {
+  Future<CatalogEntry> _publishGlobal(CatalogEntry candidate) async {
     final now = _clock.now().toUtc();
     final id = candidate.id.trim().isEmpty
         ? _firestore.collection('products').doc().id
         : candidate.id.trim();
-    final published = CatalogueEntry(
+    final published = CatalogEntry(
       id: id,
       ownerId: _globalOwner,
       name: candidate.name.trim(),
@@ -419,8 +423,8 @@ class FirestoreCatalogueApi implements CatalogueApi {
   }
 
   /// The candidate document, exactly the bounded field set of
-  /// `validCatalogueCandidate` in `firestore.rules`.
-  static Map<String, dynamic> candidateJson(CatalogueCandidate candidate) => {
+  /// `validCatalogCandidate` in `firestore.rules`.
+  static Map<String, dynamic> candidateJson(CatalogCandidate candidate) => {
     ...personalJson(candidate.entry),
     'id': candidate.id,
     'status': candidate.status.name,
@@ -432,7 +436,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
   };
 
   /// Rebuilds a queued candidate from a document, defensively.
-  static CatalogueCandidate? parseCandidate(
+  static CatalogCandidate? parseCandidate(
     DocumentSnapshot<Map<String, dynamic>> doc, {
     Logger? logger,
   }) {
@@ -440,15 +444,15 @@ class FirestoreCatalogueApi implements CatalogueApi {
     if (data == null) return null;
     final entry = parseEntry(doc, logger: logger);
     if (entry == null) return null;
-    final status = CatalogueCandidateStatus.values
+    final status = CatalogCandidateStatus.values
         .where((value) => value.name == data['status'])
         .firstOrNull;
     final submittedAt = _date(data['submittedAt']);
     if (status == null || submittedAt == null) {
-      logger?.w('Skipped a malformed catalogue candidate: FormatException');
+      logger?.w('Skipped a malformed catalog candidate: FormatException');
       return null;
     }
-    return CatalogueCandidate(
+    return CatalogCandidate(
       id: data['id'] as String? ?? doc.id,
       entry: entry,
       status: status,
@@ -460,8 +464,8 @@ class FirestoreCatalogueApi implements CatalogueApi {
   }
 
   /// The personal document, exactly the bounded field set of
-  /// `validCatalogueEntry` in `firestore.rules`.
-  static Map<String, dynamic> personalJson(CatalogueEntry entry) => {
+  /// `validCatalogEntry` in `firestore.rules`.
+  static Map<String, dynamic> personalJson(CatalogEntry entry) => {
     'id': entry.id,
     'ownerId': entry.ownerId.value,
     'name': entry.name,
@@ -485,21 +489,20 @@ class FirestoreCatalogueApi implements CatalogueApi {
 
   /// The global document: the entry's fields plus the ownership `products`
   /// carries, `isGlobal: true` and `userId: 'global'`.
-  Map<String, dynamic> _globalJson(CatalogueEntry entry) => {
+  Map<String, dynamic> _globalJson(CatalogEntry entry) => {
     ...personalJson(entry),
     'userId': _globalUserId,
   };
 
-  CatalogueEntry? _entryOf(DocumentSnapshot<Map<String, dynamic>> doc) =>
+  CatalogEntry? _entryOf(DocumentSnapshot<Map<String, dynamic>> doc) =>
       parseEntry(doc, logger: _logger);
 
-  CatalogueEntry? _globalEntry(
-    QueryDocumentSnapshot<Map<String, dynamic>> doc,
-  ) => parseEntry(doc, requiredOwner: _globalUserId, logger: _logger);
+  CatalogEntry? _globalEntry(QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+      parseEntry(doc, requiredOwner: _globalUserId, logger: _logger);
 
   /// Rebuilds an entry from a document, defensively: a malformed document is
   /// skipped with a log of the failure's kind only, never its content.
-  static CatalogueEntry? parseEntry(
+  static CatalogEntry? parseEntry(
     DocumentSnapshot<Map<String, dynamic>> doc, {
     String? requiredOwner,
     Logger? logger,
@@ -510,12 +513,10 @@ class FirestoreCatalogueApi implements CatalogueApi {
       final name = data['name'];
       final ownerId = data['ownerId'] as String? ?? requiredOwner;
       if (ownerId == null || name is! String || name.isEmpty) {
-        throw const FormatException(
-          'A catalogue entry needs an owner and name',
-        );
+        throw const FormatException('A catalog entry needs an owner and name');
       }
       final tags = data['tags'];
-      return CatalogueEntry(
+      return CatalogEntry(
         id: data['id'] as String? ?? doc.id,
         ownerId: OwnerId.fromJson(ownerId),
         name: name,
@@ -526,7 +527,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
         unit: data['unit'] as String?,
         imageUrl: data['imageUrl'] as String?,
         source: data['source'] as String?,
-        // A global-registry document written before the catalogue domain
+        // A global-registry document written before the catalog domain
         // keeps its descriptive text under `description`.
         notes: data['notes'] as String? ?? data['description'] as String?,
         tags: tags == null
@@ -537,7 +538,7 @@ class FirestoreCatalogueApi implements CatalogueApi {
         updatedAt: _date(data['updatedAt']),
       );
     } on Object catch (error) {
-      logger?.w('Skipped a malformed catalogue document: ${error.runtimeType}');
+      logger?.w('Skipped a malformed catalog document: ${error.runtimeType}');
       return null;
     }
   }

@@ -240,7 +240,8 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'ownerId', 'name', 'quantity',
                                  'schemaVersion']) &&
         data.keys().hasOnly(['id', 'ownerId', 'name', 'quantity',
-                             'catalogueId', 'barcode', 'category', 'unit',
+                             'catalogId', 'catalogueId', 'barcode',
+                             'category', 'unit',
                              'locationId', 'batches', 'expiryDate',
                              'estimated', 'estimatedFromHistory',
                              'registeredAt', 'notes',
@@ -275,7 +276,8 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'ownerId', 'listId', 'name',
                                  'checked', 'quantity', 'schemaVersion']) &&
         data.keys().hasOnly(['id', 'ownerId', 'listId', 'name', 'checked',
-                             'quantity', 'catalogueId', 'barcode', 'category',
+                             'quantity', 'catalogId', 'catalogueId',
+                             'barcode', 'category',
                              'unit', 'notes', 'pendingOperationId',
                              'boughtAt', 'createdAt', 'updatedAt',
                              'legacyProductId', 'legacyTextItemId',
@@ -332,9 +334,12 @@ service cloud.firestore {
       allow delete: if isOwner(ownerId);
     }
 
-    // ---- owners/{uid}/catalogue: personal product registry -------------
+    // ---- owners/{uid}/catalog: personal product registry (#866) -------
+    // Canonical US path after the spelling migration. The British
+    // `catalogue` path below stays readable/deletable so the client can
+    // copy then erase legacy docs.
 
-    function validCatalogueEntry(entryId, ownerId, data) {
+    function validCatalogEntry(entryId, ownerId, data) {
       return data.keys().hasAll(['id', 'ownerId', 'name', 'schemaVersion']) &&
         data.keys().hasOnly(['id', 'ownerId', 'name', 'barcode', 'brand',
                              'category', 'defaultShelfLifeDays', 'unit',
@@ -347,14 +352,21 @@ service cloud.firestore {
         data.schemaVersion is int && data.schemaVersion >= 1;
     }
 
-    match /owners/{ownerId}/catalogue/{entryId} {
+    match /owners/{ownerId}/catalog/{entryId} {
       allow get, list: if isOwner(ownerId);
       allow create: if isOwner(ownerId) &&
-        validCatalogueEntry(entryId, ownerId, request.resource.data);
+        validCatalogEntry(entryId, ownerId, request.resource.data);
       allow update: if isOwner(ownerId) &&
-        validCatalogueEntry(entryId, ownerId, request.resource.data) &&
+        validCatalogEntry(entryId, ownerId, request.resource.data) &&
         resource.data.id == request.resource.data.id &&
         resource.data.ownerId == request.resource.data.ownerId;
+      allow delete: if isOwner(ownerId);
+    }
+
+    // Legacy British path: migration-only read/delete (#866).
+    match /owners/{ownerId}/catalogue/{entryId} {
+      allow get, list: if isOwner(ownerId);
+      allow create, update: if false;
       allow delete: if isOwner(ownerId);
     }
 
@@ -362,7 +374,7 @@ service cloud.firestore {
     // Users submit pending or unverified candidates. Admins review them
     // and are the only writers of the published `products` global docs.
 
-    function validCatalogueCandidate(candidateId, ownerId, data) {
+    function validCatalogCandidate(candidateId, ownerId, data) {
       return data.keys().hasAll(['id', 'ownerId', 'name', 'schemaVersion',
                                  'status', 'submittedAt']) &&
         data.keys().hasOnly(['id', 'ownerId', 'name', 'barcode', 'brand',
@@ -382,12 +394,12 @@ service cloud.firestore {
     match /owners/{ownerId}/candidates/{candidateId} {
       allow get, list: if isOwner(ownerId) || isAdmin();
       allow create: if isOwner(ownerId) &&
-        validCatalogueCandidate(candidateId, ownerId, request.resource.data) &&
+        validCatalogCandidate(candidateId, ownerId, request.resource.data) &&
         request.resource.data.status in ['pending', 'unverified'] &&
         !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt',
                                               'reviewNote']);
       allow update: if isAdmin() &&
-        validCatalogueCandidate(candidateId, ownerId, request.resource.data) &&
+        validCatalogCandidate(candidateId, ownerId, request.resource.data) &&
         resource.data.id == request.resource.data.id &&
         resource.data.ownerId == request.resource.data.ownerId &&
         request.resource.data.reviewedBy == request.auth.uid;

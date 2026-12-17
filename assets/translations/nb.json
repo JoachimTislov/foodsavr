@@ -195,7 +195,7 @@
       }
     }
   },
-  "catalogue": {
+  "catalog": {
     "review": {
       "title": "Gjennomgang av det globale registeret",
       "empty": "Ingen produkter venter på gjennomgang.",
@@ -836,7 +836,7 @@
       "actionEdgeTrailing": "Etter innholdet",
       "actionEdgeLeading": "Før innholdet"
     },
-    "catalogueReview": {
+    "catalogReview": {
       "section": "Katalog",
       "title": "Gjennomgå globale kandidater",
       "subtitle": "Publiser eller avvis produkter som er foreslått til det globale registeret."

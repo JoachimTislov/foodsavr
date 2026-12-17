@@ -25,7 +25,7 @@ Sainsbury's groceries online plus Nectar loyalty. Community tools use the undocu
 - **mcp** — `henryjcee/sainsburys-mcp` (fills basket, never orders), `jbeshir/supermarkets-uk-mcp` (prices), `abracadabra50/uk-grocery-cli` (CLI/MCP).
 - **api-private** — undocumented site API.
 - **export** — Nectar/GDPR data request (unverified).
-- **bot** — Apify scrapers (public catalogue).
+- **bot** — Apify scrapers (public catalog).
 
 ## Data
 

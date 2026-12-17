@@ -190,7 +190,7 @@ class InventoryLegacyMigration {
       'name': product['name'] as String? ?? productId,
       'quantity': quantity,
       'schemaVersion': _schemaVersion,
-      'catalogueId': productId,
+      'catalogId': productId,
       'legacyProductId': productId,
       'barcode': ?(product['barcode'] as String?),
       'category': ?(product['category'] as String?),

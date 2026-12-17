@@ -1,8 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
@@ -154,7 +154,7 @@ void main() {
       ..registerSingleton<PreferencesController>(preferences)
       ..registerSingleton<CollectionPreferencesController>(domainPreferences)
       ..registerSingleton<OAuthController>(OAuthController(oauth, logger))
-      ..registerSingleton<CatalogueApi>(FakeCatalogueApi())
+      ..registerSingleton<CatalogApi>(FakeCatalogApi())
       ..registerSingleton<InventoryApi>(inventory)
       ..registerSingleton<InventoryEntryApi>(inventory)
       ..registerSingleton<DashboardController>(

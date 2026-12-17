@@ -142,7 +142,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Add Product'));
     await tester.pumpAndSettle();
 
-    expect(harness.catalogue.personal['user']!.values.single.name, 'Milk');
+    expect(harness.catalog.personal['user']!.values.single.name, 'Milk');
     expect(find.byType(ReceiptScanView), findsNothing);
     expect(result, isTrue);
   }, variant: unsupported);

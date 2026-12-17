@@ -28,11 +28,11 @@ Wolt's home market. Same access story as `nordic/food-delivery/wolt.md`; this en
 
 ## Data
 
-Grocery catalogue with EAN and unit prices from partner supermarkets ([Apify](https://apify.com/studio-amba/wolt-scraper.md)); personal order history only via private API/export.
+Grocery catalog with EAN and unit prices from partner supermarkets ([Apify](https://apify.com/studio-amba/wolt-scraper.md)); personal order history only via private API/export.
 
 ## FoodSavr mapping
 
-Grocery orders to purchases; catalogue EAN for matching.
+Grocery orders to purchases; catalog EAN for matching.
 
 ## Risks and constraints
 

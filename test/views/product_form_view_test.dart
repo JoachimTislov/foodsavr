@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
@@ -45,7 +45,7 @@ void main() {
 
   const userId = 'user-1';
   const owner = OwnerId(userId);
-  late FakeCatalogueApi catalogue;
+  late FakeCatalogApi catalog;
   late FakeInventoryApi inventory;
   late _MockCollectionService collectionService;
 
@@ -54,7 +54,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
 
-    catalogue = FakeCatalogueApi();
+    catalog = FakeCatalogApi();
     inventory = FakeInventoryApi();
     final repository = FakeProductRepository();
     getIt.registerSingleton<ProductService>(
@@ -85,12 +85,12 @@ void main() {
     ).thenAnswer((_) async => null);
     when(() => preferences.expiringSoonDays).thenReturn(6);
     getIt.registerSingleton<CollectionPreferencesController>(preferences);
-    getIt.registerSingleton<CatalogueApi>(catalogue);
+    getIt.registerSingleton<CatalogApi>(catalog);
     getIt.registerSingleton<InventoryApi>(inventory);
     getIt.registerSingleton<InventoryEntryApi>(inventory);
     getIt.registerSingleton<ScanStockService>(
       ScanStockService(
-        catalogue,
+        catalog,
         inventory,
         inventory,
         BarcodeLookupQueue.memory(),
@@ -108,7 +108,7 @@ void main() {
 
   Future<void> openForm(
     WidgetTester tester, {
-    CatalogueEntry? product,
+    CatalogEntry? product,
     RegistrationDraft? prefill,
     String? collectionId,
     FeatureModuleRegistry? modules,
@@ -162,8 +162,8 @@ void main() {
     undatedQuantity: 1,
   );
 
-  Map<String, CatalogueEntry> personal() =>
-      catalogue.personal.putIfAbsent(userId, () => <String, CatalogueEntry>{});
+  Map<String, CatalogEntry> personal() =>
+      catalog.personal.putIfAbsent(userId, () => <String, CatalogEntry>{});
 
   Future<List<InventoryEntry>> entriesOfOwner() => inventory.listEntries(owner);
 
@@ -243,7 +243,7 @@ void main() {
   testWidgets('B: editing keeps barcode, image and tags; rescan increments', (
     tester,
   ) async {
-    final known = const CatalogueEntry(
+    final known = const CatalogEntry(
       id: 'p1',
       ownerId: owner,
       name: 'Milk',

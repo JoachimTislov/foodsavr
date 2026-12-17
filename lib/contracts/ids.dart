@@ -33,7 +33,7 @@ final class OwnerId {
   String toJson() => value;
 }
 
-/// A product in the catalogue.
+/// A product in the catalog.
 final class ProductId {
   const ProductId(this.value);
 

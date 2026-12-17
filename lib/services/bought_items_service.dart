@@ -4,7 +4,7 @@ import 'package:injectable/injectable.dart';
 
 import '../constants/product_categories.dart';
 import '../contracts/ids.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
@@ -19,19 +19,19 @@ class BoughtItemsService {
   final ProductService _products;
   final ShelfLifeService _shelfLife;
   final InventoryEntryApi? _entries;
-  final CatalogueApi? _catalogue;
+  final CatalogApi? _catalog;
 
   BoughtItemsService(
     this._collections,
     this._products,
     this._shelfLife, {
     InventoryEntryApi? entries,
-    CatalogueApi? catalogue,
+    CatalogApi? catalog,
   }) : _entries = entries,
-       _catalogue = catalogue;
+       _catalog = catalog;
 
   /// Moves [item] of the shopping [list] into the inventory [inventoryId].
-  /// A free-text item becomes a personal catalogue entry with a dated inventory
+  /// A free-text item becomes a personal catalog entry with a dated inventory
   /// batch. Undated quantity gets the estimated expiry date, if there is one;
   /// existing dates are kept. A failed or rejected move leaves the item as it
   /// was.
@@ -79,11 +79,11 @@ class BoughtItemsService {
 
     final category = ProductCategory.inferFromName(textItem.name);
     final Product created;
-    final bool createdInCatalogue;
-    final catalogue = _catalogue;
-    if (catalogue != null) {
-      final saved = await catalogue.savePersonal(
-        CatalogueEntry(
+    final bool createdInCatalog;
+    final catalog = _catalog;
+    if (catalog != null) {
+      final saved = await catalog.savePersonal(
+        CatalogEntry(
           id: '',
           ownerId: OwnerId(list.userId),
           name: textItem.name,
@@ -97,7 +97,7 @@ class BoughtItemsService {
         userId: list.userId,
         category: saved.category,
       );
-      createdInCatalogue = true;
+      createdInCatalog = true;
     } else {
       created = await _products.createProduct(
         Product(
@@ -108,7 +108,7 @@ class BoughtItemsService {
           category: category,
         ),
       );
-      createdInCatalogue = false;
+      createdInCatalog = false;
     }
 
     final placed = await _place(
@@ -120,8 +120,8 @@ class BoughtItemsService {
       if (placed != null) {
         await _entries?.deleteEntry(OwnerId(created.userId), placed.id);
       }
-      if (createdInCatalogue) {
-        await catalogue!.deletePersonal(OwnerId(created.userId), created.id);
+      if (createdInCatalog) {
+        await catalog!.deletePersonal(OwnerId(created.userId), created.id);
       } else {
         await _products.deleteProduct(created.id);
       }
@@ -140,9 +140,9 @@ class BoughtItemsService {
   }
 
   Future<Product?> _lookupProduct(String userId, Product item) async {
-    final catalogue = _catalogue;
-    if (catalogue != null) {
-      final entry = await catalogue.getPersonal(OwnerId(userId), item.id);
+    final catalog = _catalog;
+    if (catalog != null) {
+      final entry = await catalog.getPersonal(OwnerId(userId), item.id);
       if (entry != null) {
         return Product(
           id: entry.id,

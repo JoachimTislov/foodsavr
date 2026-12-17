@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
@@ -41,9 +41,9 @@ class _Preferences extends Mock implements CollectionPreferencesController {}
 
 class _ExpiryScanner extends Mock implements ExpiryScannerService {}
 
-/// The catalogue domain's Open Food Facts provider over the scripted
+/// The catalog domain's Open Food Facts provider over the scripted
 /// [FakeOpenFoodFacts] catalog.
-class HarnessOffProvider implements CatalogueLookupProvider {
+class HarnessOffProvider implements CatalogLookupProvider {
   HarnessOffProvider(this.facts);
 
   final FakeOpenFoodFacts facts;
@@ -52,13 +52,13 @@ class HarnessOffProvider implements CatalogueLookupProvider {
   String get id => 'openfoodfacts';
 
   @override
-  Future<CatalogueLookupOutcome> lookupBarcode(String barcode) async {
-    if (facts.offline) return const CatalogueLookupUnavailable();
+  Future<CatalogLookupOutcome> lookupBarcode(String barcode) async {
+    if (facts.offline) return const CatalogLookupUnavailable();
     facts.lookups.add(barcode);
     final name = facts.known[barcode];
-    if (name == null) return const CatalogueLookupNotFound();
-    return CatalogueLookupFound(
-      CatalogueEntry(
+    if (name == null) return const CatalogLookupNotFound();
+    return CatalogLookupFound(
+      CatalogEntry(
         id: barcode,
         ownerId: const OwnerId('global'),
         name: name,
@@ -70,13 +70,13 @@ class HarnessOffProvider implements CatalogueLookupProvider {
   }
 
   @override
-  Future<CatalogueSearchOutcome> search(String query) async {
-    if (facts.offline) return const CatalogueSearchUnavailable();
+  Future<CatalogSearchOutcome> search(String query) async {
+    if (facts.offline) return const CatalogSearchUnavailable();
     facts.searches.add(query);
-    if (facts.searchable.isEmpty) return const CatalogueSearchEmpty();
-    return CatalogueSearchFound([
+    if (facts.searchable.isEmpty) return const CatalogSearchEmpty();
+    return CatalogSearchFound([
       for (final (index, name) in facts.searchable.indexed)
-        CatalogueEntry(
+        CatalogEntry(
           id: '704000000000$index',
           ownerId: const OwnerId('global'),
           name: name,
@@ -96,9 +96,9 @@ class AddProductHarness {
   final camera = FakeCameraAccess();
   final preference = CameraPreferenceService();
 
-  /// The owner's catalogue and inventory domains, behind their shared fakes.
-  /// Assigned by [register], which wires the catalogue's provider.
-  late final FakeCatalogueApi catalogue;
+  /// The owner's catalog and inventory domains, behind their shared fakes.
+  /// Assigned by [register], which wires the catalog's provider.
+  late final FakeCatalogApi catalog;
   late final FakeInventoryApi inventory;
 
   /// The session's open receipt lines (S4): shared by the services
@@ -142,7 +142,7 @@ class AddProductHarness {
     when(scanner.close).thenAnswer((_) async {});
 
     final off = HarnessOffProvider(openFoodFacts);
-    catalogue = FakeCatalogueApi(registry: CatalogueLookupRegistry([off]));
+    catalog = FakeCatalogApi(registry: CatalogLookupRegistry([off]));
     inventory = FakeInventoryApi();
     final layoutPreferences = PreferencesController(
       auth,
@@ -173,13 +173,13 @@ class AddProductHarness {
           entries: inventory,
         ),
       )
-      ..registerSingleton<CatalogueApi>(catalogue)
+      ..registerSingleton<CatalogApi>(catalog)
       ..registerSingleton<InventoryApi>(inventory)
       ..registerSingleton<InventoryEntryApi>(inventory)
       ..registerSingleton<OwnedStock>(OwnedStock(inventory))
       ..registerSingleton<ScanStockService>(
         ScanStockService(
-          catalogue,
+          catalog,
           inventory,
           inventory,
           BarcodeLookupQueue.memory(),

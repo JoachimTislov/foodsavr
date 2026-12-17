@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/batch_expiry_controller.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/utils/expiry_capture.dart';
 import 'package:foodsavr/widgets/expiry/batch_expiry_step.dart';
@@ -32,7 +32,7 @@ void main() {
     await harness.register();
     addTearDown(getIt.reset);
     const owner = OwnerId('user');
-    final known = CatalogueEntry(
+    final known = CatalogEntry(
       id: 'known',
       ownerId: owner,
       name: 'Milk',
@@ -40,9 +40,9 @@ void main() {
     );
     final lines = [
       for (final name in ['Coffee', 'Bread', 'Apple', 'Milk'])
-        CatalogueEntry(id: name, ownerId: owner, name: name),
+        CatalogEntry(id: name, ownerId: owner, name: name),
     ];
-    harness.catalogue.personal['user'] = {
+    harness.catalog.personal['user'] = {
       for (final entry in [known, ...lines]) entry.id: entry,
     };
     for (final entry in [known, ...lines]) {
@@ -62,7 +62,7 @@ void main() {
       );
     }
     final controller = BatchExpiryController(
-      catalogue: getIt(),
+      catalog: getIt(),
       inventory: getIt(),
       preferences: getIt(),
       auth: getIt(),

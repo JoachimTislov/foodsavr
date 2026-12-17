@@ -128,7 +128,7 @@ void main() {
       expect(await api.listEntries(owner), isEmpty);
     });
 
-    test('a free-text entry has no catalogue provenance (#712)', () async {
+    test('a free-text entry has no catalog provenance (#712)', () async {
       final api = buildApi();
       final entry = await api.addFreeTextEntry(
         owner,
@@ -147,7 +147,7 @@ void main() {
                   .doc(entry.id.value)
                   .get())
               .data()!;
-      expect(doc['catalogueId'], isNull);
+      expect(doc['catalogId'], isNull);
       expect(doc['name'], 'Hand soap');
 
       final read = await api.getEntry(owner, entry.id);

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/batch_expiry_controller.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
@@ -15,13 +15,13 @@ void main() {
   const owner = OwnerId('user');
   final scanned = DateTime(2027, 1, 1);
 
-  CatalogueEntry registration(
+  CatalogEntry registration(
     String id,
     String name,
     String barcode, {
     String? category,
     int? defaultShelfLifeDays,
-  }) => CatalogueEntry(
+  }) => CatalogEntry(
     id: id,
     ownerId: owner,
     name: name,
@@ -34,7 +34,7 @@ void main() {
     harness = AddProductHarness();
     await harness.register();
     controller = BatchExpiryController(
-      catalogue: getIt<CatalogueApi>(),
+      catalog: getIt<CatalogApi>(),
       inventory: getIt<InventoryEntryApi>(),
       preferences: getIt<CollectionPreferencesController>(),
       auth: getIt(),
@@ -42,12 +42,12 @@ void main() {
     addTearDown(controller.dispose);
   });
 
-  void seedRegistration(CatalogueEntry entry) {
-    harness.catalogue.personal.putIfAbsent('user', () => {})[entry.id] = entry;
+  void seedRegistration(CatalogEntry entry) {
+    harness.catalog.personal.putIfAbsent('user', () => {})[entry.id] = entry;
   }
 
   Future<void> seedStock(
-    CatalogueEntry entry, {
+    CatalogEntry entry, {
     DateTime? expiryDate,
     bool estimated = false,
     DateTime? registeredAt,
@@ -150,7 +150,7 @@ void main() {
         await controller.load();
 
         controller.select(
-          harness.catalogue.personal['user']!.values
+          harness.catalog.personal['user']!.values
               .where((entry) => entry.id == milk.id)
               .single,
         );

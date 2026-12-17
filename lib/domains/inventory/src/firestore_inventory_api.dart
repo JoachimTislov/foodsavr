@@ -143,7 +143,7 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
           'name': product.name,
           'quantity': quantity,
           'schemaVersion': schemaVersion,
-          'catalogueId': product.productId.value,
+          'catalogId': product.productId.value,
           'barcode': ?product.barcode,
           'category': ?product.category,
           'unit': ?product.unit,
@@ -280,7 +280,7 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
         'name': entry.product.name,
         'quantity': entry.quantity,
         'schemaVersion': schemaVersion,
-        'catalogueId': entry.product.productId.value,
+        'catalogId': entry.product.productId.value,
         'barcode': ?entry.product.barcode,
         'category': ?entry.product.category,
         'unit': ?entry.product.unit,
@@ -481,7 +481,9 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     for (final doc in snap.docs) {
       final data = doc.data();
       final productId =
-          data['catalogueId'] as String? ?? data['legacyProductId'] as String?;
+          data['catalogId'] as String? ??
+          data['catalogueId'] as String? ??
+          data['legacyProductId'] as String?;
       if (productId != null) {
         byProduct.putIfAbsent(productId, () => []).add(doc.id);
       }
@@ -863,11 +865,12 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     );
   }
 
-  /// The snapshot an entry doc embeds: the catalogue id, or the legacy
+  /// The snapshot an entry doc embeds: the catalog id, or the legacy
   /// product id, or the entry itself, so a deleted product never blanks an
   /// entry (#712 AC 2).
   ProductSnapshot _productOf(String entryId, Map<String, dynamic> data) {
     final productId =
+        data['catalogId'] as String? ??
         data['catalogueId'] as String? ??
         data['legacyProductId'] as String? ??
         entryId;
@@ -1110,7 +1113,7 @@ final class _ProductState {
         'name': product.name,
         'quantity': 0,
         'schemaVersion': FirestoreInventoryApi.schemaVersion,
-        'catalogueId': productId,
+        'catalogId': productId,
         if (product.barcode != null) 'barcode': product.barcode,
         if (product.category != null) 'category': product.category,
         if (product.unit != null) 'unit': product.unit,

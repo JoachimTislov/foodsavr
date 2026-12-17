@@ -28,13 +28,13 @@ void main() {
     final bundle = await runner([
       const _Section('shopping_lists', {'entries': 3}),
       const _Section('inventory', {'entries': 1}),
-      const _Section('catalogue', {'entries': 2}),
+      const _Section('catalog', {'entries': 2}),
     ]).exportOwner(u1);
 
     // The map iterates in sorted domain order, so serialization is
     // deterministic however the contributors were registered.
     expect(bundle.sections.keys.toList(), [
-      'catalogue',
+      'catalog',
       'inventory',
       'shopping_lists',
     ]);

@@ -23,7 +23,7 @@ No public API. Gists document Android-app endpoints including previous purchases
 ## Access
 
 - **api-private** — Arefu gists (Foodstuffs North Island API): cart, previous product purchases, shopping lists, product search.
-- **bot** — nz-supermarket-scraper (Playwright, guest catalogue only).
+- **bot** — nz-supermarket-scraper (Playwright, guest catalog only).
 
 ## Data
 

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
@@ -28,13 +28,13 @@ class _MockPreferencesController extends Mock
 
 void main() {
   late TestTranslationLoader translations;
-  late FakeCatalogueApi catalogue;
+  late FakeCatalogApi catalog;
   late FakeInventoryApi inventory;
   late _MockCollectionService collectionService;
 
   const userId = 'user-1';
   const owner = OwnerId(userId);
-  const wholeMilk = CatalogueEntry(
+  const wholeMilk = CatalogEntry(
     id: 'global-milk-whole',
     ownerId: OwnerId('global'),
     name: 'Whole Milk',
@@ -42,7 +42,7 @@ void main() {
     category: 'dairy',
     barcode: '7090000000011',
   );
-  const apples = CatalogueEntry(
+  const apples = CatalogEntry(
     id: 'global-apples',
     ownerId: OwnerId('global'),
     name: 'Apples',
@@ -62,7 +62,7 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    catalogue = FakeCatalogueApi(globalEntries: const [wholeMilk, apples]);
+    catalog = FakeCatalogApi(globalEntries: const [wholeMilk, apples]);
     inventory = FakeInventoryApi();
     final auth = _MockAuthService();
     when(auth.getUserId).thenReturn(userId);
@@ -83,7 +83,7 @@ void main() {
     when(() => preferences.expiringSoonDays).thenReturn(6);
 
     getIt
-      ..registerSingleton<CatalogueApi>(catalogue)
+      ..registerSingleton<CatalogApi>(catalog)
       ..registerSingleton<InventoryApi>(inventory)
       ..registerSingleton<InventoryEntryApi>(inventory)
       ..registerSingleton<CollectionService>(collectionService)
@@ -96,7 +96,7 @@ void main() {
 
   Future<void> openForm(
     WidgetTester tester, {
-    CatalogueEntry? product,
+    CatalogEntry? product,
     RegistrationDraft? prefill,
     String? collectionId,
   }) async {
@@ -139,7 +139,7 @@ void main() {
     tester.takeException();
   }
 
-  CatalogueEntry created() => catalogue.personal[userId]!.values.single;
+  CatalogEntry created() => catalog.personal[userId]!.values.single;
 
   testWidgets(
     'browsing essentials prefills name, category, description, barcode, and expiry',
@@ -232,7 +232,7 @@ void main() {
   testWidgets('hides Browse essentials when editing an existing product', (
     tester,
   ) async {
-    const existing = CatalogueEntry(id: 'p1', ownerId: owner, name: 'Milk');
+    const existing = CatalogEntry(id: 'p1', ownerId: owner, name: 'Milk');
     await openForm(tester, product: existing);
 
     expect(find.text('Browse essentials'), findsNothing);

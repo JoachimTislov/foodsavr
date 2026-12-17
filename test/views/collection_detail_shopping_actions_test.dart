@@ -9,8 +9,8 @@ import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -619,9 +619,9 @@ void main() {
     await tester.tap(find.text('Duplicate'));
     await tester.pumpAndSettle();
 
-    final catalogue = getIt<CatalogueApi>() as FakeCatalogueApi;
-    expect(catalogue.deleted, hasLength(1));
-    expect(await catalogue.listPersonal(const OwnerId(userId)), isEmpty);
+    final catalog = getIt<CatalogApi>() as FakeCatalogApi;
+    expect(catalog.deleted, hasLength(1));
+    expect(await catalog.listPersonal(const OwnerId(userId)), isEmpty);
     expect(
       (await inventoryApi.listEntries(
         const OwnerId(userId),
@@ -656,10 +656,8 @@ void main() {
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
 
-    final catalogue = getIt<CatalogueApi>() as FakeCatalogueApi;
-    final created = (await catalogue.listPersonal(
-      const OwnerId(userId),
-    )).single;
+    final catalog = getIt<CatalogApi>() as FakeCatalogApi;
+    final created = (await catalog.listPersonal(const OwnerId(userId))).single;
     expect(created.name, 'Eggs');
     expect(repository.added, isEmpty);
     expect(members, ['milk', created.id]);

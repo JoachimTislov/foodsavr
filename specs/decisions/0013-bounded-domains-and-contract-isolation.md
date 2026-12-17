@@ -21,7 +21,7 @@ Two earlier issues approach the same problem. #503 proposes a feature-first layo
 
 ### Seven business domains and four non-domain layers
 
-Only business domains live in `lib/domains/<domain>/` and carry a `domain/*` label. The seven domains are `intake`, `catalogue`, `inventory`, `shopping_lists`, `history`, `suggestions`, and `insights`. Their responsibilities, the data each owns, and what each does not own are defined in [domains.md](../domains.md).
+Only business domains live in `lib/domains/<domain>/` and carry a `domain/*` label. The seven domains are `intake`, `catalog`, `inventory`, `shopping_lists`, `history`, `suggestions`, and `insights`. Their responsibilities, the data each owns, and what each does not own are defined in [domains.md](../domains.md).
 
 Four layers are not domains and carry no `domain/*` label:
 
@@ -36,11 +36,11 @@ The allowed imports of each domain and layer form an acyclic graph. A domain imp
 
 | Domain | May import |
 |---|---|
-| `catalogue`, `history` | No other domain |
-| `inventory` | `catalogue` |
-| `shopping_lists` | `catalogue`, `inventory` |
-| `intake` | `catalogue`, `inventory`, `shopping_lists` |
-| `suggestions` | `catalogue`, `inventory`, `history` |
+| `catalog`, `history` | No other domain |
+| `inventory` | `catalog` |
+| `shopping_lists` | `catalog`, `inventory` |
+| `intake` | `catalog`, `inventory`, `shopping_lists` |
+| `suggestions` | `catalog`, `inventory`, `history` |
 | `insights` | `inventory`, `history` |
 
 All domains may import `lib/contracts/`, `lib/ui/`, and `lib/platform/`, and none may import `lib/app/`. `scripts/ci/check_domain_imports.dart` enforces the graph (Phase 1, S2).
@@ -48,7 +48,7 @@ All domains may import `lib/contracts/`, `lib/ui/`, and `lib/platform/`, and non
 ### Naming
 
 - Rename `packages/foodsavr_core/` to `packages/core/` in S0, and use no `foodsavr_` prefix in new code.
-- Use no vertical or product term (`household`, `family`, `pantry`) in code, schemas, or contracts. Use `owner`/`ownerId`, `group`, `inventory`, `catalogue`, `intake`, and `history` instead, so the product wording can change without a rename of code or data.
+- Use no vertical or product term (`household`, `family`, `pantry`) in code, schemas, or contracts. Use `owner`/`ownerId`, `group`, `inventory`, `catalog`, `intake`, and `history` instead, so the product wording can change without a rename of code or data. Domain id, folder, personal types, and the owner-scoped collection path use US `catalog` / `Catalog*` after #866 (legacy British `catalogue` is migrated by an idempotent client path rewrite).
 - Avoid redundant qualifiers. Write `events` in a new name; `rawEvents` is named only where the legacy Firestore collection already exists.
 - The vocabulary table is in [domains.md](../domains.md#neutral-vocabulary).
 

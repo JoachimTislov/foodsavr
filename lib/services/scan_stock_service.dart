@@ -9,7 +9,7 @@ import 'package:logger/logger.dart';
 import '../contracts/ids.dart';
 import '../contracts/stock_command.dart';
 import '../contracts/stock_line.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import 'barcode_lookup_queue.dart';
 
@@ -28,7 +28,7 @@ final class ScanStockAdded extends ScanAddOutcome {
   });
 
   /// The registration facts the barcode resolved to.
-  final CatalogueEntry entry;
+  final CatalogEntry entry;
 
   /// The inventory entry the scan wrote; a product's undated pool has the
   /// deterministic id `p_<productId>`.
@@ -59,10 +59,10 @@ final class ScanStockQueuedOffline extends ScanAddOutcome {
   const ScanStockQueuedOffline({required this.placeholder});
 
   /// The personal registration the scan saved under the barcode itself.
-  final CatalogueEntry placeholder;
+  final CatalogEntry placeholder;
 }
 
-/// Writes the stock a scanned barcode stands for, through the catalogue and
+/// Writes the stock a scanned barcode stands for, through the catalog and
 /// inventory domains.
 ///
 /// A scan resolves the barcode against the owner's personal registry, the
@@ -76,7 +76,7 @@ final class ScanStockQueuedOffline extends ScanAddOutcome {
 @lazySingleton
 class ScanStockService {
   ScanStockService(
-    this._catalogue,
+    this._catalog,
     this._inventory,
     this._entries,
     this._queue, {
@@ -85,7 +85,7 @@ class ScanStockService {
   }) : _clock = clock ?? const Clock(),
        _logger = logger;
 
-  final CatalogueApi _catalogue;
+  final CatalogApi _catalog;
   final InventoryApi _inventory;
 
   /// The same adapter's entry-scoped surface, resolved beside [InventoryApi]
@@ -119,8 +119,8 @@ class ScanStockService {
     }
     final now = _clock.now();
 
-    switch (await _catalogue.lookupBarcode(normalized, ownerId: ownerId)) {
-      case final CatalogueLookupFound found:
+    switch (await _catalog.lookupBarcode(normalized, ownerId: ownerId)) {
+      case final CatalogLookupFound found:
         final entry = found.entry;
         if (confirmedExpiry != null) {
           final written = await _addDated(
@@ -167,16 +167,16 @@ class ScanStockService {
           matchedExisting: entry.ownerId == ownerId,
           estimatedDays: estimate.days,
         );
-      case CatalogueLookupNotFound():
+      case CatalogLookupNotFound():
         return ScanStockUnknown(
           barcode: normalized,
           confirmedExpiry: confirmedExpiry,
         );
-      case CatalogueLookupUnavailable():
+      case CatalogLookupUnavailable():
         // Save the barcode now and resolve its facts once a provider is
         // reachable again.
-        final placeholder = await _catalogue.savePersonal(
-          CatalogueEntry(
+        final placeholder = await _catalog.savePersonal(
+          CatalogEntry(
             id: '',
             ownerId: ownerId,
             name: normalized,
@@ -212,7 +212,7 @@ class ScanStockService {
   /// name rules. Null when none of them has a number of days.
   Future<({int days, bool fromHistory})?> estimatedExpiryDays({
     required OwnerId ownerId,
-    required CatalogueEntry entry,
+    required CatalogEntry entry,
     required DateTime at,
   }) async {
     final entries = await _entries.listEntries(ownerId);
@@ -276,12 +276,12 @@ class ScanStockService {
   Future<int> _replayQueuedLookups(OwnerId ownerId) async {
     var resolved = 0;
     for (final queued in _queue.entries) {
-      switch (await _catalogue.lookupBarcode(queued.barcode)) {
-        case CatalogueLookupUnavailable():
+      switch (await _catalog.lookupBarcode(queued.barcode)) {
+        case CatalogLookupUnavailable():
           return resolved;
-        case final CatalogueLookupFound found:
+        case final CatalogLookupFound found:
           try {
-            final placeholder = await _catalogue.getPersonal(
+            final placeholder = await _catalog.getPersonal(
               ownerId,
               queued.entryId,
             );
@@ -289,8 +289,8 @@ class ScanStockService {
             // meantime.
             if (placeholder != null && placeholder.name == queued.barcode) {
               final facts = found.entry;
-              await _catalogue.savePersonal(
-                CatalogueEntry(
+              await _catalog.savePersonal(
+                CatalogEntry(
                   id: placeholder.id,
                   ownerId: placeholder.ownerId,
                   name: facts.name,
@@ -319,7 +319,7 @@ class ScanStockService {
               'Failed to fill a queued placeholder: ${error.runtimeType}',
             );
           }
-        case CatalogueLookupNotFound():
+        case CatalogLookupNotFound():
           break;
       }
       await _queue.remove(queued);
@@ -332,7 +332,7 @@ class ScanStockService {
 
   Future<InventoryEntry> _addDated(
     OwnerId ownerId, {
-    required CatalogueEntry entry,
+    required CatalogEntry entry,
     required int quantity,
     required DateTime expiryDate,
     required bool estimated,
@@ -353,7 +353,7 @@ class ScanStockService {
 
   Future<void> _addUndated(
     OwnerId ownerId,
-    CatalogueEntry entry,
+    CatalogEntry entry,
     int quantity,
     DateTime now,
   ) => _inventory.applyStock(
@@ -367,7 +367,7 @@ class ScanStockService {
     ),
   );
 
-  static InventoryEntryId _undatedEntryId(CatalogueEntry entry) =>
+  static InventoryEntryId _undatedEntryId(CatalogEntry entry) =>
       InventoryEntryId('p_${entry.id}');
 
   static String _newOperationId() => List.generate(

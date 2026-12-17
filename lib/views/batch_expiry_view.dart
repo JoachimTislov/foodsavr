@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../constants/adaptive_layout.dart';
 import '../controllers/batch_expiry_controller.dart';
 import '../controllers/collection_preferences_controller.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../domains/intake/api.dart';
 import '../interfaces/i_auth_service.dart';
@@ -63,7 +63,7 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
   void initState() {
     super.initState();
     _controller = BatchExpiryController(
-      catalogue: getIt<CatalogueApi>(),
+      catalog: getIt<CatalogApi>(),
       inventory: getIt<InventoryApi>() as InventoryEntryApi,
       preferences: getIt<CollectionPreferencesController>(),
       auth: getIt<IAuthService>(),

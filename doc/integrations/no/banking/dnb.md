@@ -23,7 +23,7 @@ DNB publishes PSD2 APIs for registered third-party providers. Account informatio
 ## Access
 
 - **api-public** (regulated) — developer portal `https://developer.dnb.no/`; DNB's PSD2 page points developers there. Live account-information access needs TPP status: an AISP licence/registration and eIDAS certificate (general PSD2 rule; Norway-specific steps unverified). Sandbox for non-licensed developers: unverified.
-- Easier route for FoodSavr: a licensed aggregator (Tink, Neonomics, Enable Banking, etc.; covered under `nordic/` or `eu/` if catalogued).
+- Easier route for FoodSavr: a licensed aggregator (Tink, Neonomics, Enable Banking, etc.; covered under `nordic/` or `eu/` if cataloged).
 
 ## Data
 

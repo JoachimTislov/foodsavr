@@ -5,7 +5,7 @@ import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
@@ -292,7 +292,7 @@ void main() {
       tester,
       (context) => helper.finishAddProductFlow(
         context,
-        const CatalogueEntry(
+        const CatalogEntry(
           id: '7038010009457',
           ownerId: OwnerId('global'),
           name: 'Lettmelk',
@@ -306,7 +306,7 @@ void main() {
     await tester.tap(addButton);
     await tester.pumpAndSettle();
 
-    final saved = harness.catalogue.personal['user']!.values.single;
+    final saved = harness.catalog.personal['user']!.values.single;
     expect(saved.name, 'Lettmelk');
     expect(saved.barcode, '7038010009457');
     expect(saved.category, 'dairy');

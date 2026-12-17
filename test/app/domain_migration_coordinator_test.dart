@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/app/domain_migration_coordinator.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/domains/shopping_lists/testing.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
@@ -40,6 +41,19 @@ class _ScriptedShopping extends FakeShoppingListsApi {
   }
 }
 
+/// A catalog whose path migration the test scripts.
+class _ScriptedCatalog extends FakeCatalogApi {
+  int calls = 0;
+  Object? error;
+
+  @override
+  Future<int> migrateLegacyCollectionPath(OwnerId ownerId) async {
+    calls++;
+    if (error != null) throw error!;
+    return 3;
+  }
+}
+
 /// Captures what the logger printed, to prove privacy-safe logging.
 class _MemoryOutput extends LogOutput {
   final List<String> lines = [];
@@ -56,6 +70,7 @@ void main() {
 
   late _ScriptedInventory inventory;
   late _ScriptedShopping shopping;
+  late _ScriptedCatalog catalog;
   late _MemoryOutput logs;
   late DomainMigrationCoordinator coordinator;
 
@@ -65,6 +80,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
     inventory = _ScriptedInventory();
     shopping = _ScriptedShopping();
+    catalog = _ScriptedCatalog();
     logs = _MemoryOutput();
     coordinator = DomainMigrationCoordinator(
       keyValueStore: SharedPreferencesLocalKeyValueStore(
@@ -73,22 +89,39 @@ void main() {
       logger: Logger(output: logs, level: Level.all),
       inventoryResolver: () => inventory,
       shoppingResolver: () => shopping,
+      catalogResolver: () => catalog,
     );
   });
 
-  test('runs both migrations once and skips forever after', () async {
+  test('runs all migrations once and skips forever after', () async {
     await coordinator.migrateFor(owner);
     expect(inventory.calls, 1);
     expect(shopping.calls, 1);
+    expect(catalog.calls, 1);
 
-    // The marker makes every later sign-in an O(1) no-op.
+    // The markers make every later sign-in an O(1) no-op.
     await coordinator.migrateFor(owner);
     await coordinator.migrateFor(owner);
     expect(inventory.calls, 1);
     expect(shopping.calls, 1);
+    expect(catalog.calls, 1);
   });
 
-  test('skips an owner whose marker is already set', () async {
+  test('skips an owner whose markers are already set', () async {
+    final scope = SharedPreferencesLocalKeyValueStore(
+      SharedPreferencesAsync(),
+    ).scopeForOwner('app', owner);
+    await scope.setBool(DomainMigrationCoordinator.markerKey, true);
+    await scope.setBool(DomainMigrationCoordinator.catalogPathMarkerKey, true);
+
+    await coordinator.migrateFor(owner);
+
+    expect(inventory.calls, 0);
+    expect(shopping.calls, 0);
+    expect(catalog.calls, 0);
+  });
+
+  test('runs catalog path migration when only the v1 marker is set', () async {
     await SharedPreferencesLocalKeyValueStore(SharedPreferencesAsync())
         .scopeForOwner('app', owner)
         .setBool(DomainMigrationCoordinator.markerKey, true);
@@ -97,6 +130,7 @@ void main() {
 
     expect(inventory.calls, 0);
     expect(shopping.calls, 0);
+    expect(catalog.calls, 1);
   });
 
   test('migrates each owner independently', () async {
@@ -105,6 +139,7 @@ void main() {
 
     expect(inventory.calls, 2);
     expect(shopping.calls, 2);
+    expect(catalog.calls, 2);
   });
 
   test('deduplicates concurrent calls for one owner', () async {
@@ -117,6 +152,7 @@ void main() {
 
     expect(inventory.calls, 1);
     expect(shopping.calls, 1);
+    expect(catalog.calls, 1);
   });
 
   test('retries after a failure and logs the runtime type only', () async {
@@ -124,10 +160,13 @@ void main() {
 
     await coordinator.migrateFor(owner);
     expect(inventory.calls, 1);
-    // A failed run leaves no marker: the next sign-in tries again.
+    // A failed entries run leaves no v1 marker: the next sign-in tries again.
+    // Catalog path still completes and marks on the first pass.
+    expect(catalog.calls, 1);
     inventory.error = null;
     await coordinator.migrateFor(owner);
     expect(inventory.calls, 2);
+    expect(catalog.calls, 1);
 
     // The log names the failure's kind, never its content or the owner.
     final logged = logs.lines.join('\n');
@@ -164,15 +203,18 @@ void main() {
       logger: Logger(level: Level.off),
       inventoryResolver: () => throw StateError('not registered'),
       shoppingResolver: () => shopping,
+      catalogResolver: () => catalog,
     );
 
     await solo.migrateFor(owner);
 
     expect(shopping.calls, 1);
+    expect(catalog.calls, 1);
 
     // The completed shopping migration alone still marks the owner: the
     // inventory was never part of this graph.
     await solo.migrateFor(owner);
     expect(shopping.calls, 1);
+    expect(catalog.calls, 1);
   });
 }

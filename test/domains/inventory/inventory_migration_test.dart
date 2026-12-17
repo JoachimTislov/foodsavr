@@ -109,7 +109,7 @@ void main() {
     final undated = byId['m-milk-x']!;
     expect(undated['name'], 'Milk');
     expect(undated['ownerId'], owner.value);
-    expect(undated['catalogueId'], 'milk');
+    expect(undated['catalogId'], 'milk');
     expect(undated['legacyProductId'], 'milk');
     expect(undated['category'], 'Dairy');
     expect(undated['barcode'], '1234');

@@ -6,7 +6,7 @@ import 'package:injectable/injectable.dart';
 /// Camera capability detection and ML Kit barcode frame decoding.
 ///
 /// Live barcode scans resolve exact codes directly through
-/// `CatalogueApi.lookupBarcode` and `ScanStockService` rather than the
+/// `CatalogApi.lookupBarcode` and `ScanStockService` rather than the
 /// text-oriented `IngestionPipeline` (#192).
 @injectable
 class BarcodeScannerService {

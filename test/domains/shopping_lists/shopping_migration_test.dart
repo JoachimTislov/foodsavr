@@ -74,18 +74,18 @@ void main() {
       expect(milk['quantity'], 1);
       expect(milk['checked'], false);
       expect(milk['schemaVersion'], FirestoreShoppingListsApi.schemaVersion);
-      expect(milk['catalogueId'], 'milk');
+      expect(milk['catalogId'], 'milk');
       expect(milk['legacyProductId'], 'milk');
       expect(milk['barcode'], '1234');
       expect(milk['category'], 'Dairy');
 
       // Free-text items carry their typed names and quantities, with no
-      // catalogue provenance.
+      // catalog provenance.
       final soap = byId['s-groceries-text_1']!;
       expect(soap['name'], 'Hand soap');
       expect(soap['quantity'], 2);
       expect(soap['legacyTextItemId'], 'text_1');
-      expect(soap.containsKey('catalogueId'), false);
+      expect(soap.containsKey('catalogId'), false);
       final sponges = byId['s-groceries-text_2']!;
       expect(sponges['name'], 'Sponges');
 
