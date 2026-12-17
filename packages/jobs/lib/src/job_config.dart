@@ -55,10 +55,7 @@ final class JobSourceConfig {
 
 /// Market / category scope — groceries first, extensible.
 final class JobScope {
-  const JobScope({
-    required this.market,
-    this.categories = const ['grocery'],
-  });
+  const JobScope({required this.market, this.categories = const ['grocery']});
 
   factory JobScope.fromMap(Map<dynamic, dynamic>? map) {
     if (map == null) {
@@ -101,9 +98,7 @@ final class JobSchedule {
     final periodRaw = map['period'] as String?;
     return JobSchedule(
       runAs: (map['runAs'] as String? ?? 'system').trim(),
-      period: periodRaw == null
-          ? JobPeriod.weekly
-          : JobPeriod.parse(periodRaw),
+      period: periodRaw == null ? JobPeriod.weekly : JobPeriod.parse(periodRaw),
       seedFrom: map['seedFrom'] as String?,
     );
   }
@@ -151,8 +146,9 @@ final class JobConfig {
     final filtersRaw = map['filters'];
     final filters = <String, Object?>{};
     if (filtersRaw is YamlMap || filtersRaw is Map) {
-      for (final entry
-          in Map<dynamic, dynamic>.from(filtersRaw as Map).entries) {
+      for (final entry in Map<dynamic, dynamic>.from(
+        filtersRaw as Map,
+      ).entries) {
         filters[entry.key.toString()] = entry.value;
       }
     }
@@ -218,12 +214,13 @@ final class JobConfigRegistry {
       throw StateError('config directory missing: $configDir');
     }
     final configs = <String, JobConfig>{};
-    final files = dir
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.yaml') || f.path.endsWith('.yml'))
-        .toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
+    final files =
+        dir
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.yaml') || f.path.endsWith('.yml'))
+            .toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
     for (final file in files) {
       final config = JobConfig.fromYaml(file.readAsStringSync());
       configs[config.id.value] = config;
@@ -251,9 +248,9 @@ final class JobConfigRegistry {
   }
 
   List<JobConfig> forDomain(String domainId) => [
-        for (final config in configs.values)
-          if (config.domain == domainId) config,
-      ];
+    for (final config in configs.values)
+      if (config.domain == domainId) config,
+  ];
 
   static String _guessPackageRoot() {
     final candidates = [
