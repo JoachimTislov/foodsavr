@@ -352,7 +352,18 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     );
     if (!mounted) return;
     final result = await ProductFormView.show(context, product: registration);
-    if (result == true && mounted) await refreshCollectionAndProducts();
+    if (!mounted) return;
+    // `true` is a saved edit and the only result that reloads details.
+    // `false` is an explicit cancel. `null` is a barrier, drag, or back
+    // dismissal. A failed save stays on the sheet, which reports it, and
+    // does not complete as a success.
+    switch (result) {
+      case true:
+        await refreshCollectionAndProducts();
+      case false:
+      case null:
+        return;
+    }
   }
 
   Future<void> moveProduct(StockedProduct product) async {
