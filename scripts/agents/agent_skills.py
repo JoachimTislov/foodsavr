@@ -36,7 +36,7 @@ OPTIONAL_ENTRYPOINTS = ("GROK.md", "AGENT.md", "Agents.md", "Claude.md", "GEMINI
 # Agent instructions and skills are never authored here.
 HARNESS_TREES: dict[str, tuple[set[str], set[str]]] = {
     ".claude": ({"skills"}, set()),
-    ".grok": ({"skills"}, set()),
+    ".grok": ({"skills"}, {"config.toml"}),
     ".vibe": ({"skills"}, set()),
     ".gemini": ({"skills", "commands"}, {"config.yaml", "settings.json"}),
     ".cursor": (set(), set()),

@@ -37,6 +37,9 @@ LINK_MAP=(
     "android/app/google-services.json:$MAIN_DIR/android/app/google-services.json"
     "ios/Runner/GoogleService-Info.plist:$MAIN_DIR/ios/Runner/GoogleService-Info.plist"
     "macos/Runner/GoogleService-Info.plist:$MAIN_DIR/macos/Runner/GoogleService-Info.plist"
+    # Share the pinned Repowise CLI/venv from the main clone; each worktree still
+    # builds its own .repowise/ index via make knowledge-setup.
+    ".agents/state/repowise:$MAIN_DIR/.agents/state/repowise"
 )
 
 for entry in "${LINK_MAP[@]}"; do
