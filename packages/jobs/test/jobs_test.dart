@@ -76,10 +76,7 @@ void main() {
 
     final gated = await runner.run(
       JobIds.discounts,
-      options: const JobRunOptions(
-        ownerId: 'user-1',
-        sourceIds: ['fixture'],
-      ),
+      options: const JobRunOptions(ownerId: 'user-1', sourceIds: ['fixture']),
     );
     expect(gated.status, 'skipped_period');
   });

@@ -28,11 +28,11 @@ enum JobPeriod {
   }
 
   Duration get duration => switch (this) {
-        JobPeriod.daily => const Duration(days: 1),
-        JobPeriod.weekly => const Duration(days: 7),
-        JobPeriod.biweekly => const Duration(days: 14),
-        JobPeriod.monthly => const Duration(days: 30),
-      };
+    JobPeriod.daily => const Duration(days: 1),
+    JobPeriod.weekly => const Duration(days: 7),
+    JobPeriod.biweekly => const Duration(days: 14),
+    JobPeriod.monthly => const Duration(days: 30),
+  };
 }
 
 /// Options passed when running a [JobId].
