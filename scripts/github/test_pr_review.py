@@ -569,6 +569,102 @@ class QuotaDegradationTest(unittest.TestCase):
         self.assertEqual(review["event"], "COMMENT")
         self.assertIn("2026-11-26T20:00:00Z", review["body"])
 
+    def test_weekly_window_at_99_percent_with_threshold_95_is_not_selected(self):
+        # 5h headroom must not admit a provider whose weekly window is at or above 95% (#492).
+        import agentctl
+
+        self.assertEqual(agentctl.hu.DEFAULT_EXHAUSTION_THRESHOLD, 95.0)
+        future = "2099-01-01T00:00:00Z"
+
+        def claude(weekly):
+            return agentctl.hu.HarnessUsageSnapshot("claude", "ok", (
+                agentctl.hu.UsageWindow("5h", "5h", 10, resets_at=future),
+                agentctl.hu.UsageWindow("7d", "weekly", weekly, window_duration_mins=10080, resets_at=future),
+            ))
+
+        codex = agentctl.hu.HarnessUsageSnapshot(
+            "codex", "ok", (agentctl.hu.UsageWindow("5h", "5h", 40, resets_at=future),),
+        )
+        specs = agentctl.provider_specs()
+        workflow = json.loads(pr_review.DEFAULT_WORKFLOW.read_text())
+        router = {"decision_provider": {"enabled": False}}
+        selected = pr_review.select_review_plan(
+            workflow, "deep", ["claude", "codex"], specs, router,
+            {"claude": claude(99), "codex": codex},
+        )
+        self.assertIsNotNone(selected)
+        self.assertEqual(selected[1], "codex")
+        self.assertIsNone(pr_review.select_review_plan(
+            workflow, "fast", ["claude"], specs, router, {"claude": claude(95)},
+        ))
+        under = pr_review.select_review_plan(
+            workflow, "fast", ["claude"], specs, router, {"claude": claude(94)},
+        )
+        self.assertIsNotNone(under)
+        self.assertEqual(under[1], "claude")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = []
+
+            def outcome(*_args):
+                calls.append("ran")
+                return {"status": "succeeded"}
+
+            plan = self._prepare(Path(tmp), ["claude"], outcome, {"claude": claude(99)})
+            self.assertEqual(calls, [])
+            self.assertFalse(plan["run_model"])
+            self.assertEqual(plan["reason"], "quota-exhausted")
+            self.assertEqual(plan["resets_at"], future)
+            self.assertIn("claude", plan["skip_reason"])
+
+    def test_empty_quota_cache_probes_and_keeps_unknown_usage_eligible(self):
+        # CI has no local quota cache. A miss probes the usage endpoint (fail-open when
+        # that probe is unavailable). A measured weekly window at 99% is still excluded.
+        import agentctl
+
+        future = "2099-01-01T00:00:00Z"
+        weekly = agentctl.hu.HarnessUsageSnapshot("claude", "ok", (
+            agentctl.hu.UsageWindow("5h", "5h", 10, resets_at=future),
+            agentctl.hu.UsageWindow("7d", "weekly", 99, window_duration_mins=10080, resets_at=future),
+        ))
+        unknown = agentctl.hu.HarnessUsageSnapshot("claude", "unavailable", error="no usage endpoint")
+
+        def prepare(snapshot):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                cache = root / "quota"
+                cache.mkdir()
+                self.assertEqual(list(cache.glob("*.json")), [])
+                path = root / "workflow.json"
+                path.write_text(pr_review.DEFAULT_WORKFLOW.read_text())
+                probed = []
+
+                def probe_provider(provider, **_kwargs):
+                    probed.append(provider)
+                    return snapshot
+
+                output = io.StringIO()
+                with patch.object(agentctl, "QUOTA_CACHE", cache), \
+                     patch.object(agentctl, "available_providers", return_value=["claude"]), \
+                     patch.object(agentctl, "provider_is_safe", return_value=True), \
+                     patch.object(agentctl.hu, "probe_provider", side_effect=probe_provider), \
+                     contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(pr_review.main([
+                        "prepare-review", "--workflow", str(path), "--required-tier", "fast",
+                        "--provider", "claude",
+                    ]), 0)
+                self.assertEqual(probed, ["claude"])
+                self.assertTrue((cache / "claude.json").is_file())
+                return json.loads(output.getvalue()), json.loads(path.read_text())
+
+        plan, prepared = prepare(unknown)
+        self.assertEqual(plan, {"tier": "fast", "run_model": True})
+        self.assertIn("claude", prepared["steps"][-1]["providers"])
+        skipped, _ = prepare(weekly)
+        self.assertFalse(skipped["run_model"])
+        self.assertEqual(skipped["reason"], "quota-exhausted")
+        self.assertEqual(skipped["resets_at"], future)
+
     def test_pre_run_exhaustion_reports_quota_and_drops_invalid_reset(self):
         import agentctl
 

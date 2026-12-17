@@ -904,6 +904,76 @@ class AgentctlTest(unittest.TestCase):
             )
             self.assertEqual(json.loads(review.stdout)["attestation_marker"]["status"], "skipped")
 
+    def test_weekly_window_at_or_above_threshold_excludes_provider_before_execution(self) -> None:
+        # A healthy 5h window must not hide a weekly window at the 95% threshold (#492).
+        module = load_agentctl_module()
+        self.assertEqual(module.hu.DEFAULT_EXHAUSTION_THRESHOLD, 95.0)
+        future = module.hu.iso_utc(module.hu.utc_now() + timedelta(days=2))
+
+        def snapshot(name: str, weekly: float):
+            return module.hu.HarnessUsageSnapshot(name, "ok", (
+                module.hu.UsageWindow("5h", "5h", 10, resets_at=future),
+                module.hu.UsageWindow("7d", "weekly", weekly, window_duration_mins=10080, resets_at=future),
+            ))
+
+        workflow = {
+            "id": "implement-issue",
+            "permissions": {"filesystem": "workspace-write", "network": "none", "git": "branch-write", "github": "none"},
+        }
+        step = {"id": "implement", "role": "engineer", "prompt": "implement feature"}
+        specs = module.provider_specs()
+        router = module.load_json(module.ROUTER)
+        peers = {"claude": snapshot("claude", 99), "codex": snapshot("codex", 40)}
+        decision, _, _ = module.resolve_step_route(
+            workflow, step, ["claude", "codex"], specs, router, quota_snapshots=peers,
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.provider, "codex")
+        blocked, _, reason = module.resolve_step_route(
+            workflow, step, ["claude"], specs, router, quota_snapshots={"claude": snapshot("claude", 95)},
+        )
+        self.assertIsNone(blocked)
+        self.assertEqual(reason, "all-providers-quota-exhausted")
+        below, _, _ = module.resolve_step_route(
+            workflow, step, ["claude"], specs, router, quota_snapshots={"claude": snapshot("claude", 94)},
+        )
+        self.assertIsNotNone(below)
+        assert below is not None
+        self.assertEqual(below.provider, "claude")
+
+        run_workflow = {
+            "schema_version": 1, "id": "quota-weekly", "objective": "skip a full weekly window", "context": {},
+            "steps": [{
+                "id": "run", "role": "test", "prompt": "run", "providers": ["claude"],
+                "acceptance": ["command passes"], "acceptance_commands": ["true"],
+            }],
+            "limits": {"max_attempts": 1, "timeout_seconds": 5},
+            "permissions": {"filesystem": "read-only", "network": "none", "git": "read-only", "github": "none"},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "workflow.json"
+            path.write_text(json.dumps(run_workflow))
+            output = io.StringIO()
+            with patch.object(module, "available_providers", return_value=["claude"]), \
+                 patch.object(module, "provider_is_safe", return_value=True), \
+                 patch.object(module.hu, "probe_all", return_value={"claude": snapshot("claude", 99)}), \
+                 patch.object(module, "resolve_workflow_context", return_value=""), \
+                 patch.object(module, "provider_command") as command, \
+                 contextlib.redirect_stdout(output):
+                status = module.workflow_run(argparse.Namespace(
+                    path=str(path), provider="auto", execute=True, database=str(root / "knowledge.sqlite3"),
+                ))
+            self.assertEqual(status, 0)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["reason"], "quota-exhausted")
+            self.assertEqual(result["failure_kind"], "quota_exhausted")
+            self.assertEqual(result["resets_at"], future)
+            self.assertEqual(result["steps"][0]["route_reason"], "all-providers-quota-exhausted")
+            command.assert_not_called()
+
     def run_quota_workflow(self, module, probe) -> tuple[dict, list[dict]]:
         """Execute a one-step codex/claude workflow with a scripted quota probe."""
         workflow = {
