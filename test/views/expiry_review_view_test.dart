@@ -17,7 +17,7 @@ void main() {
   ) async {
     final harness = AddProductHarness();
     await harness.register();
-    const catalogue = Product(
+    const catalog = Product(
       id: 'milk',
       name: 'Milk',
       description: '',
@@ -26,7 +26,7 @@ void main() {
     final registered = DateTime.now();
     await harness.inventory.addEntry(
       const OwnerId('user'),
-      product: catalogue.snapshot,
+      product: catalog.snapshot,
       quantity: 2,
       operationId: const OperationId('estimate'),
       expiryDate: registered,
@@ -37,7 +37,7 @@ void main() {
       const OwnerId('user'),
     )).single;
     final product = StockedProduct(
-      product: catalogue,
+      product: catalog,
       expiries: [
         ExpiryEntry(
           quantity: 2,
@@ -48,7 +48,7 @@ void main() {
         ),
       ],
     );
-    harness.repository.products.add(catalogue);
+    harness.repository.products.add(catalog);
     await pumpLocalized(
       tester,
       ExpiryReviewView(products: [product], service: getIt(), capture: getIt()),

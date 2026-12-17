@@ -2,8 +2,8 @@ import 'package:clock/clock.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/src/firestore_catalogue_api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/src/firestore_catalog_api.dart';
 
 import 'helpers.dart';
 
@@ -25,25 +25,25 @@ void main() {
   });
 
   late FakeFirebaseFirestore firestore;
-  late FirestoreCatalogueApi api;
+  late FirestoreCatalogApi api;
 
   setUp(() {
     firestore = FakeFirebaseFirestore();
-    api = FirestoreCatalogueApi.withRegistry(
+    api = FirestoreCatalogApi.withRegistry(
       firestore,
-      CatalogueLookupRegistry([]),
+      CatalogLookupRegistry([]),
       clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
     );
   });
 
   group('personal CRUD', () {
-    test('saves under owners/{ownerId}/catalogue in the rules shape', () async {
+    test('saves under owners/{ownerId}/catalog in the rules shape', () async {
       await api.savePersonal(entry('e-1', barcode: '4006381333931'));
 
       final doc = await firestore
           .collection('owners')
           .doc(owner.value)
-          .collection('catalogue')
+          .collection('catalog')
           .doc('e-1')
           .get();
 
@@ -79,7 +79,7 @@ void main() {
       final docs = await firestore
           .collection('owners')
           .doc(owner.value)
-          .collection('catalogue')
+          .collection('catalog')
           .get();
       expect(docs.docs, hasLength(1));
       expect(docs.docs.single.id, saved.id);
@@ -112,7 +112,7 @@ void main() {
         (await firestore
                 .collection('owners')
                 .doc(owner.value)
-                .collection('catalogue')
+                .collection('catalog')
                 .doc('e-1')
                 .get())
             .exists,
@@ -161,9 +161,9 @@ void main() {
       final external = provider(
         found: {'4006381333931': entry('ext-1', name: 'External milk')},
       );
-      api = FirestoreCatalogueApi.withRegistry(
+      api = FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([external]),
+        CatalogLookupRegistry([external]),
         clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
       );
       await firestore.collection('products').doc('global-1').set({
@@ -177,8 +177,8 @@ void main() {
 
       final outcome = await api.lookupBarcode('4006381333931', ownerId: owner);
 
-      expect(outcome, isA<CatalogueLookupFound>());
-      final found = outcome as CatalogueLookupFound;
+      expect(outcome, isA<CatalogLookupFound>());
+      final found = outcome as CatalogLookupFound;
       expect(found.entry.id, 'e-1');
       expect(external.lookupCalls, isEmpty);
     });
@@ -194,8 +194,8 @@ void main() {
 
       final outcome = await api.lookupBarcode('4006381333931', ownerId: owner);
 
-      expect(outcome, isA<CatalogueLookupFound>());
-      expect((outcome as CatalogueLookupFound).entry.id, 'global-1');
+      expect(outcome, isA<CatalogLookupFound>());
+      expect((outcome as CatalogLookupFound).entry.id, 'global-1');
       expect((outcome).entry.ownerId, const OwnerId('global'));
     });
 
@@ -226,28 +226,28 @@ void main() {
       final external = provider(
         found: {'4006381333931': entry('ext-1', name: 'External milk')},
       );
-      api = FirestoreCatalogueApi.withRegistry(
+      api = FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([external]),
+        CatalogLookupRegistry([external]),
         clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
       );
 
       final outcome = await api.lookupBarcode('4006381333931');
 
-      expect(outcome, isA<CatalogueLookupFound>());
-      expect((outcome as CatalogueLookupFound).entry.name, 'External milk');
+      expect(outcome, isA<CatalogLookupFound>());
+      expect((outcome as CatalogLookupFound).entry.name, 'External milk');
     });
 
     test('an unreachable provider reports unavailable honestly', () async {
-      api = FirestoreCatalogueApi.withRegistry(
+      api = FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([provider(unavailable: true)]),
+        CatalogLookupRegistry([provider(unavailable: true)]),
         clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
       );
 
       expect(
         await api.lookupBarcode('4006381333931'),
-        isA<CatalogueLookupUnavailable>(),
+        isA<CatalogLookupUnavailable>(),
       );
     });
   });
@@ -256,45 +256,45 @@ void main() {
     test('the first provider that knows the barcode wins', () async {
       final first = provider(found: {'1': entry('a', name: 'First')});
       final second = provider(found: {'1': entry('b', name: 'Second')});
-      final registry = CatalogueLookupRegistry([first, second]);
+      final registry = CatalogLookupRegistry([first, second]);
 
       final outcome = await registry.lookupBarcode('1');
 
-      expect((outcome as CatalogueLookupFound).entry.name, 'First');
+      expect((outcome as CatalogLookupFound).entry.name, 'First');
       expect(second.lookupCalls, isEmpty);
     });
 
     test('providers that all answer unknown give not found', () async {
-      final registry = CatalogueLookupRegistry([
+      final registry = CatalogLookupRegistry([
         provider(found: const {}),
         provider(found: const {}),
       ]);
 
-      expect(await registry.lookupBarcode('1'), isA<CatalogueLookupNotFound>());
+      expect(await registry.lookupBarcode('1'), isA<CatalogLookupNotFound>());
     });
 
     test(
       'one unreachable provider makes the honest answer unavailable',
       () async {
-        final registry = CatalogueLookupRegistry([
+        final registry = CatalogLookupRegistry([
           provider(found: const {}),
           provider(unavailable: true),
         ]);
 
         expect(
           await registry.lookupBarcode('1'),
-          isA<CatalogueLookupUnavailable>(),
+          isA<CatalogLookupUnavailable>(),
         );
       },
     );
 
     test('a later find beats an earlier unavailability', () async {
-      final registry = CatalogueLookupRegistry([
+      final registry = CatalogLookupRegistry([
         provider(unavailable: true),
         provider(found: {'1': entry('b', name: 'Second')}),
       ]);
 
-      expect(await registry.lookupBarcode('1'), isA<CatalogueLookupFound>());
+      expect(await registry.lookupBarcode('1'), isA<CatalogLookupFound>());
     });
   });
 
@@ -306,7 +306,7 @@ void main() {
 
       expect(outcome, isA<GlobalPublicationPendingReview>());
       final pending = outcome as GlobalPublicationPendingReview;
-      expect(pending.candidate.status, CatalogueCandidateStatus.pending);
+      expect(pending.candidate.status, CatalogCandidateStatus.pending);
       expect(pending.candidate.entry.ownerId, owner);
 
       final queued = await firestore
@@ -327,9 +327,9 @@ void main() {
     });
 
     test('a duplicate barcode is rejected and never written', () async {
-      api = FirestoreCatalogueApi.withRegistry(
+      api = FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([
+        CatalogLookupRegistry([
           provider(
             found: {'4006381333931': entry('known-1', name: 'Known milk')},
           ),
@@ -354,9 +354,9 @@ void main() {
     test(
       'an unavailable duplicate check keeps the candidate unpublished',
       () async {
-        api = FirestoreCatalogueApi.withRegistry(
+        api = FirestoreCatalogApi.withRegistry(
           firestore,
-          CatalogueLookupRegistry([provider(unavailable: true)]),
+          CatalogLookupRegistry([provider(unavailable: true)]),
           clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
         );
 
@@ -386,9 +386,9 @@ void main() {
     test(
       'a known duplicate beats another provider being unavailable',
       () async {
-        api = FirestoreCatalogueApi.withRegistry(
+        api = FirestoreCatalogApi.withRegistry(
           firestore,
-          CatalogueLookupRegistry([
+          CatalogLookupRegistry([
             provider(unavailable: true),
             provider(
               found: {'4006381333931': entry('known-1', name: 'Known milk')},
@@ -408,9 +408,9 @@ void main() {
 
     test('a blank name is rejected before any provider is asked', () async {
       final external = provider(unavailable: true);
-      api = FirestoreCatalogueApi.withRegistry(
+      api = FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([external]),
+        CatalogLookupRegistry([external]),
         clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
       );
 
@@ -437,9 +437,9 @@ void main() {
     });
 
     test('a candidate without a barcode needs no duplicate check', () async {
-      api = FirestoreCatalogueApi.withRegistry(
+      api = FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([provider(unavailable: true)]),
+        CatalogLookupRegistry([provider(unavailable: true)]),
         clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
       );
 
@@ -542,9 +542,9 @@ void main() {
 
     test('approval re-runs the duplicate gate', () async {
       await api.submitGlobalCandidate(entry('cand-1'));
-      api = FirestoreCatalogueApi.withRegistry(
+      api = FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([
+        CatalogLookupRegistry([
           provider(
             found: {'4006381333931': entry('known-1', name: 'Known milk')},
           ),
@@ -568,9 +568,9 @@ void main() {
 
     test('an unreachable check on approval stays unpublished', () async {
       await api.submitGlobalCandidate(entry('cand-1'));
-      api = FirestoreCatalogueApi.withRegistry(
+      api = FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([provider(unavailable: true)]),
+        CatalogLookupRegistry([provider(unavailable: true)]),
         clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
       );
 
@@ -591,24 +591,24 @@ void main() {
     test('the review queue lists pending and unverified only', () async {
       await firestore.doc('roles/admins').set({reviewer.value: true});
       await api.submitGlobalCandidate(entry('cand-1'));
-      api = FirestoreCatalogueApi.withRegistry(
+      api = FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([provider(unavailable: true)]),
+        CatalogLookupRegistry([provider(unavailable: true)]),
         clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
       );
       await api.submitGlobalCandidate(
         entry('cand-2', barcode: '4006381333932'),
       );
-      await FirestoreCatalogueApi.withRegistry(
+      await FirestoreCatalogApi.withRegistry(
         firestore,
-        CatalogueLookupRegistry([]),
+        CatalogLookupRegistry([]),
         clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
       ).reviewCandidate(owner, 'cand-1', approve: false, reviewer: reviewer);
 
       final queued = await api.listReviewQueue();
 
       expect(queued.map((c) => c.id), ['cand-2']);
-      expect(queued.single.status, CatalogueCandidateStatus.unverified);
+      expect(queued.single.status, CatalogCandidateStatus.unverified);
       expect(await api.canReviewGlobalCandidates(reviewer), isTrue);
       expect(await api.canReviewGlobalCandidates(owner), isFalse);
     });

@@ -1,7 +1,7 @@
-/// Shared (everyone) catalogue value types — GTIN-keyed facts, no prices.
+/// Shared (everyone) catalog value types — GTIN-keyed facts, no prices.
 ///
-/// The catalogue domain has two catalogues:
-/// - **Personal** — owner-scoped entries (`CatalogueEntry` / `CatalogueApi`).
+/// The catalog domain has two catalogs:
+/// - **Personal** — owner-scoped entries (`CatalogEntry` / `CatalogApi`).
 /// - **Shared** — GTIN-keyed facts for everyone (`SharedCatalogRecord` /
 ///   `SharedCatalogApi`), always with provenance.
 ///

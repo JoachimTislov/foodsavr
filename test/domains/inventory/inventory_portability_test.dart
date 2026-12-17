@@ -18,7 +18,7 @@ Future<void> seed(FakeFirebaseFirestore firestore) async {
     'name': 'Milk',
     'quantity': 2,
     'schemaVersion': 1,
-    'catalogueId': 'milk',
+    'catalogId': 'milk',
   });
   await firestore
       .collection('owners')

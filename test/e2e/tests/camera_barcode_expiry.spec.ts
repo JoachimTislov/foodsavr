@@ -53,7 +53,7 @@ async function deleteDocs(docs: OwnedDocument[]): Promise<void> {
 
 async function deleteTestOwned(): Promise<void> {
   if (!devUid) return;
-  await deleteDocs(namedE2E(await listCollection(`owners/${devUid}/catalogue`)));
+  await deleteDocs(namedE2E(await listCollection(`owners/${devUid}/catalog`)));
   await deleteDocs(namedE2E(await listCollection(`owners/${devUid}/inventory`)));
   await deleteDocs(namedE2E(await listCollection('products')));
 }
@@ -183,7 +183,7 @@ test('without live scanning, the Add Product modal can find and save a product b
 
   await expect
     .poll(async () =>
-      namedE2E(await listCollection(`owners/${devUid}/catalogue`)).map(
+      namedE2E(await listCollection(`owners/${devUid}/catalog`)).map(
         (doc) => doc.fields?.barcode?.stringValue,
       ),
     )
@@ -240,8 +240,8 @@ test('starts with the expiry date and asks for the details afterwards', async ({
         .map(unitsOf),
     )
     .toEqual([1]);
-  const catalogue = namedE2E(
-    await listCollection(`owners/${devUid}/catalogue`),
+  const catalog = namedE2E(
+    await listCollection(`owners/${devUid}/catalog`),
   ).find((doc) => doc.fields?.name?.stringValue === 'E2E Yoghurt');
-  expect(catalogue?.fields?.expiries).toBeUndefined();
+  expect(catalog?.fields?.expiries).toBeUndefined();
 });

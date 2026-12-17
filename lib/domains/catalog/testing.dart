@@ -1,4 +1,4 @@
-/// Shared fakes for the catalogue domain, for the tests of other domains.
+/// Shared fakes for the catalog domain, for the tests of other domains.
 library;
 
 import '../../contracts/ids.dart';
@@ -6,32 +6,30 @@ import 'api.dart';
 
 export 'src/memory_shared_catalog_api.dart' show MemorySharedCatalogApi;
 
-/// An in-memory [CatalogueApi] for tests.
+/// An in-memory [CatalogApi] for tests.
 ///
 /// `lookupBarcode` keeps the real precedence: the owner's personal registry,
 /// then [globalEntries], then the [registry] of external providers. The
 /// publication gate here is permissive: a fake records what a caller asks it
 /// to; the real gate's behaviour is tested against the Firestore adapter.
-class FakeCatalogueApi implements CatalogueApi {
-  FakeCatalogueApi({
-    this.registry,
-    List<CatalogueEntry> globalEntries = const [],
-  }) : globalEntries = [...globalEntries];
+class FakeCatalogApi implements CatalogApi {
+  FakeCatalogApi({this.registry, List<CatalogEntry> globalEntries = const []})
+    : globalEntries = [...globalEntries];
 
   /// The external providers barcode lookup falls back to.
-  final CatalogueLookupRegistry? registry;
+  final CatalogLookupRegistry? registry;
 
   /// The global-registry entries barcode lookup falls back to.
-  final List<CatalogueEntry> globalEntries;
+  final List<CatalogEntry> globalEntries;
 
   /// The personal registries, keyed by owner id, then entry id.
-  final Map<String, Map<String, CatalogueEntry>> personal = {};
+  final Map<String, Map<String, CatalogEntry>> personal = {};
 
   /// Every submitted global candidate, in call order.
-  final List<CatalogueEntry> submitted = [];
+  final List<CatalogEntry> submitted = [];
 
   /// Queued global-registry candidates, including unpublished ones.
-  final List<CatalogueCandidate> reviewQueue = [];
+  final List<CatalogCandidate> reviewQueue = [];
 
   /// When true, [canReviewGlobalCandidates] succeeds for any viewer.
   bool canReview = false;
@@ -39,13 +37,16 @@ class FakeCatalogueApi implements CatalogueApi {
   /// Every deleted entry id, in call order.
   final List<(OwnerId, String)> deleted = [];
 
+  /// Owners for whom [migrateLegacyCollectionPath] ran.
+  final List<OwnerId> migratedOwners = [];
+
   @override
-  Future<List<CatalogueEntry>> listPersonal(OwnerId ownerId) async => [
+  Future<List<CatalogEntry>> listPersonal(OwnerId ownerId) async => [
     ...(personal[ownerId.value] ?? const {}).values,
   ];
 
   @override
-  Future<List<CatalogueEntry>> listGlobal() async {
+  Future<List<CatalogEntry>> listGlobal() async {
     final entries = [...globalEntries]
       ..sort((a, b) {
         final byName = a.name.compareTo(b.name);
@@ -55,11 +56,11 @@ class FakeCatalogueApi implements CatalogueApi {
   }
 
   @override
-  Future<CatalogueEntry?> getPersonal(OwnerId ownerId, String entryId) async =>
+  Future<CatalogEntry?> getPersonal(OwnerId ownerId, String entryId) async =>
       personal[ownerId.value]?[entryId];
 
   @override
-  Future<CatalogueEntry> savePersonal(CatalogueEntry entry) async {
+  Future<CatalogEntry> savePersonal(CatalogEntry entry) async {
     final name = entry.name.trim();
     if (name.isEmpty) {
       throw ArgumentError.value(entry.name, 'name', 'must not be blank');
@@ -68,7 +69,7 @@ class FakeCatalogueApi implements CatalogueApi {
     final id = entry.id.trim().isEmpty
         ? 'fake-${ownerEntries.length + 1}'
         : entry.id.trim();
-    final saved = CatalogueEntry(
+    final saved = CatalogEntry(
       id: id,
       ownerId: entry.ownerId,
       name: name,
@@ -96,7 +97,7 @@ class FakeCatalogueApi implements CatalogueApi {
   }
 
   @override
-  Future<CatalogueLookupOutcome> lookupBarcode(
+  Future<CatalogLookupOutcome> lookupBarcode(
     String barcode, {
     OwnerId? ownerId,
   }) async {
@@ -104,25 +105,25 @@ class FakeCatalogueApi implements CatalogueApi {
       final entry = (personal[ownerId.value] ?? const {}).values
           .where((entry) => entry.barcode == barcode)
           .firstOrNull;
-      if (entry != null) return CatalogueLookupFound(entry);
+      if (entry != null) return CatalogLookupFound(entry);
     }
     final global = globalEntries
         .where((entry) => entry.barcode == barcode)
         .firstOrNull;
-    if (global != null) return CatalogueLookupFound(global);
-    return registry?.lookupBarcode(barcode) ?? const CatalogueLookupNotFound();
+    if (global != null) return CatalogLookupFound(global);
+    return registry?.lookupBarcode(barcode) ?? const CatalogLookupNotFound();
   }
 
   @override
-  Future<CatalogueSearchOutcome> searchProviders(String query) async {
+  Future<CatalogSearchOutcome> searchProviders(String query) async {
     final registry = this.registry;
-    if (registry == null) return const CatalogueSearchEmpty();
+    if (registry == null) return const CatalogSearchEmpty();
     return registry.search(query);
   }
 
   @override
   Future<GlobalPublicationOutcome> submitGlobalCandidate(
-    CatalogueEntry candidate,
+    CatalogEntry candidate,
   ) async {
     final name = candidate.name.trim();
     if (name.isEmpty) return const GlobalPublicationRejected('blank name');
@@ -136,15 +137,15 @@ class FakeCatalogueApi implements CatalogueApi {
       }
       if (registry != null) {
         final outcome = await registry!.lookupBarcode(candidate.barcode!);
-        if (outcome is CatalogueLookupFound) {
+        if (outcome is CatalogLookupFound) {
           return GlobalPublicationDuplicateFound(
             registry!.providers.first.id,
             outcome.entry,
           );
         }
-        if (outcome is CatalogueLookupUnavailable) {
+        if (outcome is CatalogLookupUnavailable) {
           reviewQueue.add(
-            _queued(candidate, CatalogueCandidateStatus.unverified),
+            _queued(candidate, CatalogCandidateStatus.unverified),
           );
           return GlobalPublicationVerificationUnavailable(
             registry!.providers.first.id,
@@ -152,16 +153,16 @@ class FakeCatalogueApi implements CatalogueApi {
         }
       }
     }
-    final queued = _queued(candidate, CatalogueCandidateStatus.pending);
+    final queued = _queued(candidate, CatalogCandidateStatus.pending);
     reviewQueue.add(queued);
     return GlobalPublicationPendingReview(queued);
   }
 
   @override
-  Future<List<CatalogueCandidate>> listReviewQueue() async => [
+  Future<List<CatalogCandidate>> listReviewQueue() async => [
     for (final candidate in reviewQueue)
-      if (candidate.status == CatalogueCandidateStatus.pending ||
-          candidate.status == CatalogueCandidateStatus.unverified)
+      if (candidate.status == CatalogCandidateStatus.pending ||
+          candidate.status == CatalogCandidateStatus.unverified)
         candidate,
   ];
 
@@ -185,16 +186,16 @@ class FakeCatalogueApi implements CatalogueApi {
     final stored = reviewQueue[index];
     if (!approve) {
       reviewQueue[index] = stored.copyWith(
-        status: CatalogueCandidateStatus.rejected,
+        status: CatalogCandidateStatus.rejected,
         reviewedBy: reviewer.value,
       );
       return const GlobalPublicationRejected('rejected by reviewer');
     }
     if (stored.entry.barcode != null && registry != null) {
       final outcome = await registry!.lookupBarcode(stored.entry.barcode!);
-      if (outcome is CatalogueLookupFound) {
+      if (outcome is CatalogLookupFound) {
         reviewQueue[index] = stored.copyWith(
-          status: CatalogueCandidateStatus.rejected,
+          status: CatalogCandidateStatus.rejected,
           reviewedBy: reviewer.value,
         );
         return GlobalPublicationDuplicateFound(
@@ -202,13 +203,13 @@ class FakeCatalogueApi implements CatalogueApi {
           outcome.entry,
         );
       }
-      if (outcome is CatalogueLookupUnavailable) {
+      if (outcome is CatalogLookupUnavailable) {
         return GlobalPublicationVerificationUnavailable(
           registry!.providers.first.id,
         );
       }
     }
-    final published = CatalogueEntry(
+    final published = CatalogEntry(
       id: stored.entry.id,
       ownerId: const OwnerId('global'),
       name: stored.entry.name,
@@ -225,18 +226,24 @@ class FakeCatalogueApi implements CatalogueApi {
     );
     globalEntries.add(published);
     reviewQueue[index] = stored.copyWith(
-      status: CatalogueCandidateStatus.approved,
+      status: CatalogCandidateStatus.approved,
       reviewedBy: reviewer.value,
     );
     return GlobalPublicationApproved(published);
   }
 
-  CatalogueCandidate _queued(
-    CatalogueEntry candidate,
-    CatalogueCandidateStatus status,
-  ) => CatalogueCandidate(
+  @override
+  Future<int> migrateLegacyCollectionPath(OwnerId ownerId) async {
+    migratedOwners.add(ownerId);
+    return 0;
+  }
+
+  CatalogCandidate _queued(
+    CatalogEntry candidate,
+    CatalogCandidateStatus status,
+  ) => CatalogCandidate(
     id: candidate.id,
-    entry: CatalogueEntry(
+    entry: CatalogEntry(
       id: candidate.id,
       ownerId: candidate.ownerId,
       name: candidate.name.trim(),
@@ -256,12 +263,12 @@ class FakeCatalogueApi implements CatalogueApi {
   );
 }
 
-/// A scripted [CatalogueLookupProvider] for tests.
-class FakeCatalogueLookupProvider implements CatalogueLookupProvider {
-  FakeCatalogueLookupProvider({
+/// A scripted [CatalogLookupProvider] for tests.
+class FakeCatalogLookupProvider implements CatalogLookupProvider {
+  FakeCatalogLookupProvider({
     this.id = 'fake-lookup',
-    Map<String, CatalogueEntry> found = const {},
-    Map<String, CatalogueEntry> searchResults = const {},
+    Map<String, CatalogEntry> found = const {},
+    Map<String, CatalogEntry> searchResults = const {},
     bool unavailable = false,
   }) : _found = {...found},
        _searchResults = {...searchResults},
@@ -270,8 +277,8 @@ class FakeCatalogueLookupProvider implements CatalogueLookupProvider {
   @override
   final String id;
 
-  final Map<String, CatalogueEntry> _found;
-  final Map<String, CatalogueEntry> _searchResults;
+  final Map<String, CatalogEntry> _found;
+  final Map<String, CatalogEntry> _searchResults;
   final bool _unavailable;
 
   /// Every barcode this provider was asked to look up, in call order.
@@ -281,22 +288,22 @@ class FakeCatalogueLookupProvider implements CatalogueLookupProvider {
   final List<String> searchCalls = [];
 
   @override
-  Future<CatalogueLookupOutcome> lookupBarcode(String barcode) async {
+  Future<CatalogLookupOutcome> lookupBarcode(String barcode) async {
     lookupCalls.add(barcode);
-    if (_unavailable) return const CatalogueLookupUnavailable();
+    if (_unavailable) return const CatalogLookupUnavailable();
     final entry = _found[barcode];
     return entry == null
-        ? const CatalogueLookupNotFound()
-        : CatalogueLookupFound(entry);
+        ? const CatalogLookupNotFound()
+        : CatalogLookupFound(entry);
   }
 
   @override
-  Future<CatalogueSearchOutcome> search(String query) async {
+  Future<CatalogSearchOutcome> search(String query) async {
     searchCalls.add(query);
-    if (_unavailable) return const CatalogueSearchUnavailable();
+    if (_unavailable) return const CatalogSearchUnavailable();
     final entry = _searchResults[query];
     return entry == null
-        ? const CatalogueSearchEmpty()
-        : CatalogueSearchFound([entry]);
+        ? const CatalogSearchEmpty()
+        : CatalogSearchFound([entry]);
   }
 }

@@ -1,3 +1,7 @@
+## 2026-12-17
+
+- Produktregisteret bruker nå konsekvent «katalog» (inkludert gjennomgangsseksjonen i Innstillinger). Gamle `/settings/catalogue-review`-lenker åpner fortsatt gjennomgangskøen.
+
 ## 2026-12-16
 
 - Når du markerer en vare som brukt eller kastet, tas det nå fra partiet som utløper først (og deretter udatert beholdning), og varer med null i beholdning forblir synlige som utsolgt etter oppdatering.

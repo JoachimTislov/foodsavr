@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/views/product_form_view.dart';
 
@@ -22,7 +22,7 @@ void main() {
   final addButton = find.widgetWithText(FilledButton, 'Add Product');
   final nameField = find.widgetWithText(TextFormField, 'Product Name');
 
-  Future<void> open(WidgetTester tester, {CatalogueEntry? product}) async {
+  Future<void> open(WidgetTester tester, {CatalogEntry? product}) async {
     harness.useTallWindow(tester);
     await pumpLocalized(
       tester,
@@ -65,7 +65,7 @@ void main() {
 
     // Stored on the personal registration, so a later scan finds it.
     expect(
-      harness.catalogue.personal['user']!.values.single.barcode,
+      harness.catalog.personal['user']!.values.single.barcode,
       '0000096385074',
     );
   });
@@ -82,7 +82,7 @@ void main() {
     await tester.tap(addButton);
     await tester.pumpAndSettle();
 
-    expect(harness.catalogue.personal['user']!.values.single.barcode, isNull);
+    expect(harness.catalog.personal['user']!.values.single.barcode, isNull);
   });
 
   testWidgets('a partial search prefills name, category, barcode, expiry', (
@@ -101,7 +101,7 @@ void main() {
     await tester.tap(addButton);
     await tester.pumpAndSettle();
 
-    final saved = harness.catalogue.personal['user']!.values.single;
+    final saved = harness.catalog.personal['user']!.values.single;
     expect(saved.name, 'Grovbrød');
     expect(saved.category, 'bakery');
     expect(saved.barcode, '7040000000000');
@@ -127,7 +127,7 @@ void main() {
   testWidgets('editing a product offers no lookup', (tester) async {
     await open(
       tester,
-      product: const CatalogueEntry(
+      product: const CatalogEntry(
         id: 'p1',
         ownerId: OwnerId('user'),
         name: 'Milk',

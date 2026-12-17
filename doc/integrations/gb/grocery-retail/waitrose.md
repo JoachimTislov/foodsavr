@@ -22,7 +22,7 @@ Waitrose and Partners grocery chain in the UK. No public developer API found. Po
 
 ## Access
 
-- **bot** — price scrapers cover public catalogue where listed under Existing work.
+- **bot** — price scrapers cover public catalog where listed under Existing work.
 - **export** — GDPR/GDPR-style data-access request (Art. 15/20) to the operator; format and item-level detail vary and delivery can take up to a month (unverified per operator).
 
 ## Data

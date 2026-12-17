@@ -36,7 +36,7 @@ class DraftBatch {
 
 /// An unsaved registration with the stock its scan captured, prefilled by a
 /// flow and completed in the product form: saving it writes one
-/// [CatalogueEntry] through the catalogue domain and one inventory entry per
+/// [CatalogEntry] through the catalog domain and one inventory entry per
 /// batch through the inventory domain (#797).
 class RegistrationDraft {
   const RegistrationDraft({

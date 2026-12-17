@@ -3,26 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../contracts/ids.dart';
-import '../../domains/catalogue/api.dart';
+import '../../domains/catalog/api.dart';
 import 'settings_section.dart';
 import 'settings_tile.dart';
 
 /// Settings entry to the global-registry review queue, visible to admins.
-class CatalogueReviewSection extends StatefulWidget {
-  const CatalogueReviewSection({
+class CatalogReviewSection extends StatefulWidget {
+  const CatalogReviewSection({
     super.key,
-    required this.catalogue,
+    required this.catalog,
     required this.viewer,
   });
 
-  final CatalogueApi catalogue;
+  final CatalogApi catalog;
   final OwnerId viewer;
 
   @override
-  State<CatalogueReviewSection> createState() => _CatalogueReviewSectionState();
+  State<CatalogReviewSection> createState() => _CatalogReviewSectionState();
 }
 
-class _CatalogueReviewSectionState extends State<CatalogueReviewSection> {
+class _CatalogReviewSectionState extends State<CatalogReviewSection> {
   bool _visible = false;
 
   @override
@@ -32,7 +32,7 @@ class _CatalogueReviewSectionState extends State<CatalogueReviewSection> {
   }
 
   Future<void> _probe() async {
-    final allowed = await widget.catalogue.canReviewGlobalCandidates(
+    final allowed = await widget.catalog.canReviewGlobalCandidates(
       widget.viewer,
     );
     if (mounted) setState(() => _visible = allowed);
@@ -45,14 +45,14 @@ class _CatalogueReviewSectionState extends State<CatalogueReviewSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SettingsSection(
-          title: 'settings.catalogueReview.section'.tr(),
+          title: 'settings.catalogReview.section'.tr(),
           children: [
             SettingsTile(
               icon: Icons.fact_check_outlined,
-              title: 'settings.catalogueReview.title'.tr(),
-              subtitle: 'settings.catalogueReview.subtitle'.tr(),
+              title: 'settings.catalogReview.title'.tr(),
+              subtitle: 'settings.catalogReview.subtitle'.tr(),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go('/settings/catalogue-review'),
+              onTap: () => context.go('/settings/catalog-review'),
             ),
           ],
         ),

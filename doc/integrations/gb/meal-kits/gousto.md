@@ -28,7 +28,7 @@ UK recipe-box service. Public recipe pages are backed by an undocumented CMS rea
 
 ## Data
 
-Recipe: title, ingredients with quantities, steps, nutrition, ratings. Catalogue of several thousand recipes.
+Recipe: title, ingredients with quantities, steps, nutrition, ratings. Catalog of several thousand recipes.
 
 ## FoodSavr mapping
 

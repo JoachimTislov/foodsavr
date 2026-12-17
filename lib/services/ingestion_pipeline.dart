@@ -480,7 +480,7 @@ class IngestionPipeline {
     return ingest(input, catalog: catalog);
   }
 
-  /// Converts a valid [evaluated] item into a catalogue [Product] plus the
+  /// Converts a valid [evaluated] item into a catalog [Product] plus the
   /// inventory batch its quantity and expiry belong on.
   ///
   /// Throws [StateError] if [evaluated] was rejected as invalid (has no
@@ -636,7 +636,7 @@ class IngestionPipeline {
   }
 }
 
-/// A catalogue product and the inventory batch that holds its units.
+/// A catalog product and the inventory batch that holds its units.
 ///
 /// The batch is not written onto the product document.
 class IngestedDraft {

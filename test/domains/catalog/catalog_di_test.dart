@@ -3,9 +3,9 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/src/firestore_catalogue_api.dart';
-import 'package:foodsavr/domains/catalogue/src/off_lookup_provider.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/src/firestore_catalog_api.dart';
+import 'package:foodsavr/domains/catalog/src/off_lookup_provider.dart';
 import 'package:foodsavr/injection.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -26,11 +26,11 @@ void main() {
 
   tearDown(() => getIt.reset());
 
-  test('configureDependencies resolves the catalogue domain cleanly', () async {
-    final api = getIt<CatalogueApi>();
-    expect(api, isA<FirestoreCatalogueApi>());
+  test('configureDependencies resolves the catalog domain cleanly', () async {
+    final api = getIt<CatalogApi>();
+    expect(api, isA<FirestoreCatalogApi>());
 
-    final provider = getIt<CatalogueLookupProvider>(
+    final provider = getIt<CatalogLookupProvider>(
       instanceName: 'openfoodfacts',
     );
     expect(provider, isA<OpenFoodFactsLookupProvider>());
@@ -38,7 +38,7 @@ void main() {
     // The resolved graph really works: a save reaches the backend the adapter
     // was handed and reads back through the api.
     final saved = await api.savePersonal(
-      CatalogueEntry(
+      CatalogEntry(
         id: 'e-1',
         ownerId: const OwnerId('owner-1'),
         name: 'Milk',

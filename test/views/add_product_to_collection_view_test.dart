@@ -2,8 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
@@ -22,20 +22,20 @@ class _MockCollectionService extends Mock implements CollectionService {}
 
 void main() {
   late TestTranslationLoader translations;
-  late FakeCatalogueApi catalogue;
+  late FakeCatalogApi catalog;
   late FakeInventoryApi inventory;
   late _MockCollectionService collectionService;
 
   const userId = 'user-1';
   const owner = OwnerId(userId);
-  const personalItem = CatalogueEntry(
+  const personalItem = CatalogEntry(
     id: 'personal-oat',
     ownerId: owner,
     name: 'Oat Barista',
     notes: 'Favorite oat milk',
     category: 'dairy',
   );
-  const essentialMilk = CatalogueEntry(
+  const essentialMilk = CatalogEntry(
     id: 'global-milk',
     ownerId: OwnerId('global'),
     name: 'Whole Milk',
@@ -43,7 +43,7 @@ void main() {
     category: 'dairy',
     barcode: '7090000000011',
   );
-  const essentialApples = CatalogueEntry(
+  const essentialApples = CatalogEntry(
     id: 'global-apples',
     ownerId: OwnerId('global'),
     name: 'Apples',
@@ -63,10 +63,8 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    catalogue = FakeCatalogueApi(
-      globalEntries: [essentialMilk, essentialApples],
-    );
-    await catalogue.savePersonal(personalItem);
+    catalog = FakeCatalogApi(globalEntries: [essentialMilk, essentialApples]);
+    await catalog.savePersonal(personalItem);
     inventory = FakeInventoryApi();
     final auth = _MockAuthService();
     when(auth.getUserId).thenReturn(userId);
@@ -76,7 +74,7 @@ void main() {
     ).thenAnswer((_) async {});
 
     getIt
-      ..registerSingleton<CatalogueApi>(catalogue)
+      ..registerSingleton<CatalogApi>(catalog)
       ..registerSingleton<InventoryEntryApi>(inventory)
       ..registerSingleton<CollectionService>(collectionService)
       ..registerSingleton<IAuthService>(auth);
@@ -137,7 +135,7 @@ void main() {
     await tester.tap(find.text('Add 1 item'));
     await tester.pumpAndSettle();
 
-    final personal = await catalogue.listPersonal(owner);
+    final personal = await catalog.listPersonal(owner);
     final added = personal.singleWhere((e) => e.name == 'Apples');
     expect(added.barcode, '7090000000103');
     expect(added.globalProductId, 'global-apples');

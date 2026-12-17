@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/batch_expiry_controller.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
@@ -12,7 +12,7 @@ import '../support/add_product_harness.dart';
 /// The controller of [harness], sharing its session receipt-line tracker.
 BatchExpiryController controllerOf(AddProductHarness harness) =>
     BatchExpiryController(
-      catalogue: getIt<CatalogueApi>(),
+      catalog: getIt<CatalogApi>(),
       inventory: getIt<InventoryEntryApi>(),
       preferences: getIt<CollectionPreferencesController>(),
       auth: getIt(),
@@ -21,16 +21,16 @@ BatchExpiryController controllerOf(AddProductHarness harness) =>
 
 const owner = OwnerId('user');
 
-CatalogueEntry registration(String id, String name, {String? barcode}) =>
-    CatalogueEntry(id: id, ownerId: owner, name: name, barcode: barcode);
+CatalogEntry registration(String id, String name, {String? barcode}) =>
+    CatalogEntry(id: id, ownerId: owner, name: name, barcode: barcode);
 
-void seedRegistration(AddProductHarness harness, CatalogueEntry entry) {
-  harness.catalogue.personal.putIfAbsent('user', () => {})[entry.id] = entry;
+void seedRegistration(AddProductHarness harness, CatalogEntry entry) {
+  harness.catalog.personal.putIfAbsent('user', () => {})[entry.id] = entry;
 }
 
 Future<void> seedStock(
   AddProductHarness harness,
-  CatalogueEntry entry, {
+  CatalogEntry entry, {
   int quantity = 1,
 }) => harness.inventory.addEntry(
   owner,
@@ -126,7 +126,7 @@ void main() {
     ]);
     expect(harness.openFoodFacts.lookups, isEmpty);
     controller.chooseReceiptLine(
-      harness.catalogue.personal['user']!.values
+      harness.catalog.personal['user']!.values
           .where((entry) => entry.id == lines.last.id)
           .single,
       controller.draftBarcode!,
@@ -173,7 +173,7 @@ void main() {
       expect(controller.receiptCandidates.map((e) => e.id), [line.id]);
 
       controller.chooseReceiptLine(
-        harness.catalogue.personal['user']!.values
+        harness.catalog.personal['user']!.values
             .where((entry) => entry.id == line.id)
             .single,
         '7038010000065',
@@ -210,7 +210,7 @@ void main() {
     );
     expect(harness.openFoodFacts.lookups, isEmpty);
     controller.chooseReceiptLine(
-      harness.catalogue.personal['user']!.values
+      harness.catalog.personal['user']!.values
           .where((entry) => entry.id == second.id)
           .single,
       controller.draftBarcode!,
@@ -250,7 +250,7 @@ void main() {
       expect(harness.openFoodFacts.lookups, isEmpty);
       expect(harness.openFoodFacts.searches, isEmpty);
       await controller.handleScan(
-        const CatalogueEntry(
+        const CatalogEntry(
           id: '',
           ownerId: OwnerId('global'),
           name: 'Catalog name',
@@ -260,7 +260,7 @@ void main() {
       );
       expect(controller.draftName, isEmpty);
       controller.chooseReceiptLine(
-        harness.catalogue.personal['user']!.values
+        harness.catalog.personal['user']!.values
             .where((entry) => entry.id == line.id)
             .single,
         code,

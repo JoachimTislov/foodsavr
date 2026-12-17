@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/multi_scan_controller.dart';
-import 'package:foodsavr/domains/catalogue/api.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/scan_stock_service.dart';
@@ -25,11 +25,15 @@ void main() {
       ('7038010000065', 'Milk'),
       ('7038010000072', 'Bread'),
     ]) {
-      harness.catalogue.personal.putIfAbsent('user', () => {})[id] =
-          CatalogueEntry(id: id, ownerId: owner, name: name, barcode: id);
+      harness.catalog.personal.putIfAbsent('user', () => {})[id] = CatalogEntry(
+        id: id,
+        ownerId: owner,
+        name: name,
+        barcode: id,
+      );
     }
     final controller = MultiScanController(
-      getIt<CatalogueApi>(),
+      getIt<CatalogApi>(),
       getIt<InventoryApi>(),
       getIt<ScanStockService>(),
       'user',

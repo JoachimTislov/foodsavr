@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/material3_config.dart';
 import '../../contracts/ids.dart';
-import '../../domains/catalogue/api.dart';
+import '../../domains/catalog/api.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../utils/barcode_validator.dart';
 import '../common/inline_submit_field.dart';
@@ -18,27 +18,27 @@ class _PanelResult {
     this.offline = false,
   });
 
-  final List<CatalogueEntry> candidates;
+  final List<CatalogEntry> candidates;
   final bool exact;
   final bool owned;
   final bool offline;
 }
 
 /// Looks products up by barcode or by name, as many times as the user wants,
-/// and lists the catalogue and Open Food Facts candidates.
+/// and lists the catalog and Open Food Facts candidates.
 class ProductLookupPanel extends StatefulWidget {
   /// Looked up as soon as the panel appears, for example a scanned barcode.
   final String? initialQuery;
 
   /// The user picked one of the listed registrations.
-  final ValueChanged<CatalogueEntry> onCandidate;
+  final ValueChanged<CatalogEntry> onCandidate;
 
   /// The user keeps a barcode that no listed product stands for.
   final ValueChanged<String> onKeepBarcode;
   final String keepBarcodeLabel;
 
   /// When set, a barcode that can be added straight away (already owned,
-  /// known to the catalogue, or impossible to check) goes here without a
+  /// known to the catalog, or impossible to check) goes here without a
   /// list.
   final ValueChanged<String>? onBarcodeMatched;
 
@@ -46,13 +46,13 @@ class ProductLookupPanel extends StatefulWidget {
   /// compact and the search button sits inside the field.
   final String? barcodeActionLabel;
   final FocusNode? focusNode;
-  final CatalogueApi catalogue;
+  final CatalogApi catalog;
   final IAuthService authService;
 
   const ProductLookupPanel({
     super.key,
     this.initialQuery,
-    required this.catalogue,
+    required this.catalog,
     required this.authService,
     required this.onCandidate,
     required this.onKeepBarcode,
@@ -160,33 +160,33 @@ class _ProductLookupPanelState extends State<ProductLookupPanel>
 
   /// Null when the lookup could not run at all.
   Future<_PanelResult?> _find(String query, String? barcode) async {
-    final catalogue = widget.catalogue;
+    final catalog = widget.catalog;
     try {
       if (barcode == null) {
-        return switch (await catalogue.searchProviders(query)) {
-          CatalogueSearchFound(:final entries) => _PanelResult(
+        return switch (await catalog.searchProviders(query)) {
+          CatalogSearchFound(:final entries) => _PanelResult(
             candidates: entries,
           ),
-          CatalogueSearchEmpty() => const _PanelResult(candidates: []),
-          CatalogueSearchUnavailable() => const _PanelResult(
+          CatalogSearchEmpty() => const _PanelResult(candidates: []),
+          CatalogSearchUnavailable() => const _PanelResult(
             candidates: [],
             offline: true,
           ),
         };
       }
       final userId = widget.authService.getUserId();
-      final outcome = await catalogue.lookupBarcode(
+      final outcome = await catalog.lookupBarcode(
         barcode,
         ownerId: userId == null ? null : OwnerId(userId),
       );
       return switch (outcome) {
-        CatalogueLookupFound(:final entry) => _PanelResult(
+        CatalogLookupFound(:final entry) => _PanelResult(
           candidates: [entry],
           exact: true,
           owned: entry.ownerId.value == userId,
         ),
-        CatalogueLookupNotFound() => const _PanelResult(candidates: []),
-        CatalogueLookupUnavailable() => const _PanelResult(
+        CatalogLookupNotFound() => const _PanelResult(candidates: []),
+        CatalogLookupUnavailable() => const _PanelResult(
           candidates: [],
           offline: true,
         ),

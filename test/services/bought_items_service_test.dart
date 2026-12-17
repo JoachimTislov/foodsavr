@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -160,13 +160,13 @@ void main() {
     });
   }
 
-  group('with CatalogueApi registered (#797)', () {
-    late FakeCatalogueApi catalogue;
-    late BoughtItemsService catalogueService;
+  group('with CatalogApi registered (#797)', () {
+    late FakeCatalogApi catalog;
+    late BoughtItemsService catalogService;
 
     setUp(() {
-      catalogue = FakeCatalogueApi();
-      catalogueService = BoughtItemsService(
+      catalog = FakeCatalogApi();
+      catalogService = BoughtItemsService(
         collections,
         ProductService(
           repository,
@@ -175,21 +175,21 @@ void main() {
         ),
         ShelfLifeService(),
         entries: inventory,
-        catalogue: catalogue,
+        catalog: catalog,
       );
     });
 
     test(
-      'free-text move creates personal CatalogueEntry + InventoryEntry with locationId and zero legacy products writes',
+      'free-text move creates personal CatalogEntry + InventoryEntry with locationId and zero legacy products writes',
       () async {
-        await catalogueService.moveToInventory(
+        await catalogService.moveToInventory(
           list: list,
           inventoryId: 'inventory',
           item: textRow,
         );
 
         expect(repository.added, isEmpty);
-        final personal = await catalogue.listPersonal(const OwnerId('user'));
+        final personal = await catalog.listPersonal(const OwnerId('user'));
         expect(personal, hasLength(1));
         expect(personal.single.name, 'Milk');
 
@@ -204,12 +204,12 @@ void main() {
     );
 
     test(
-      'failed free-text move rolls back personal CatalogueEntry and InventoryEntry',
+      'failed free-text move rolls back personal CatalogEntry and InventoryEntry',
       () async {
         failure = StateError('denied');
 
         await expectLater(
-          catalogueService.moveToInventory(
+          catalogService.moveToInventory(
             list: list,
             inventoryId: 'inventory',
             item: textRow,
@@ -218,7 +218,7 @@ void main() {
         );
 
         expect(repository.added, isEmpty);
-        expect(await catalogue.listPersonal(const OwnerId('user')), isEmpty);
+        expect(await catalog.listPersonal(const OwnerId('user')), isEmpty);
         final entries = await inventory.listEntries(const OwnerId('user'));
         expect(entries, hasLength(1));
         expect(entries.single.product.productId.value, 'milk');
@@ -226,10 +226,10 @@ void main() {
     );
 
     test(
-      'rejected free-text move rolls back personal CatalogueEntry and InventoryEntry',
+      'rejected free-text move rolls back personal CatalogEntry and InventoryEntry',
       () async {
         var reported = false;
-        await catalogueService.moveToInventory(
+        await catalogService.moveToInventory(
           list: list,
           inventoryId: 'inventory',
           item: textRow,
@@ -240,7 +240,7 @@ void main() {
         await pumpEventQueue();
 
         expect(reported, isTrue);
-        expect(await catalogue.listPersonal(const OwnerId('user')), isEmpty);
+        expect(await catalog.listPersonal(const OwnerId('user')), isEmpty);
         final entries = await inventory.listEntries(const OwnerId('user'));
         expect(entries, hasLength(1));
         expect(entries.single.product.productId.value, 'milk');

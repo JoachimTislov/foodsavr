@@ -1,7 +1,7 @@
 /// An immutable copy of the product facts a record must keep.
 ///
 /// History, inventory, and lists store a snapshot so a record stays readable
-/// after the product is renamed or deleted from the catalogue.
+/// after the product is renamed or deleted from the catalog.
 library;
 
 import 'ids.dart';

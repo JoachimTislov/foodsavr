@@ -1,8 +1,8 @@
 /// The Open Food Facts lookup provider (ADR 0013, #766).
 ///
-/// One implementation of the catalogue domain's pluggable regional lookup
-/// (see `CatalogueLookupProvider`). It calls `package:openfoodfacts`
-/// directly: the catalogue domain never depends on the legacy client, so the
+/// One implementation of the catalog domain's pluggable regional lookup
+/// (see `CatalogLookupProvider`). It calls `package:openfoodfacts`
+/// directly: the catalog domain never depends on the legacy client, so the
 /// provider can move with the domain and another country's provider plugs in
 /// beside it under its own name.
 library;
@@ -34,11 +34,11 @@ const _globalOwner = OwnerId('global');
 /// The Open Food Facts regional lookup provider.
 ///
 /// Lookups and searches time out honestly: an unreachable provider answers
-/// [CatalogueLookupUnavailable] or [CatalogueSearchUnavailable] instead of
+/// [CatalogLookupUnavailable] or [CatalogSearchUnavailable] instead of
 /// pretending the product is unknown.
 @Named('openfoodfacts')
-@LazySingleton(as: CatalogueLookupProvider)
-class OpenFoodFactsLookupProvider implements CatalogueLookupProvider {
+@LazySingleton(as: CatalogLookupProvider)
+class OpenFoodFactsLookupProvider implements CatalogLookupProvider {
   OpenFoodFactsLookupProvider(this._logger)
     : _fetch = off.OpenFoodAPIClient.getProductV3,
       _search = _searchOpenFoodFacts,
@@ -77,9 +77,9 @@ class OpenFoodFactsLookupProvider implements CatalogueLookupProvider {
   String get id => 'openfoodfacts';
 
   @override
-  Future<CatalogueLookupOutcome> lookupBarcode(String barcode) async {
+  Future<CatalogLookupOutcome> lookupBarcode(String barcode) async {
     final code = barcode.trim();
-    if (code.isEmpty) return const CatalogueLookupNotFound();
+    if (code.isEmpty) return const CatalogLookupNotFound();
     final configuration = off.ProductQueryConfiguration(
       code,
       language: _language(languageCode: _languageCode),
@@ -96,23 +96,23 @@ class OpenFoodFactsLookupProvider implements CatalogueLookupProvider {
           _blankToNull(product.barcode) == null) {
         // A product without a name and a barcode cannot become a registry
         // entry, so Open Food Facts effectively does not know it.
-        return const CatalogueLookupNotFound();
+        return const CatalogLookupNotFound();
       }
-      return CatalogueLookupFound(_entry(product, name));
+      return CatalogLookupFound(_entry(product, name));
     } on Object catch (error) {
       if (isOfflineError(error)) {
         _logger.w('Open Food Facts lookup unavailable: ${error.runtimeType}');
-        return const CatalogueLookupUnavailable();
+        return const CatalogLookupUnavailable();
       }
       _logger.e('Open Food Facts lookup failed: ${error.runtimeType}');
-      return const CatalogueLookupNotFound();
+      return const CatalogLookupNotFound();
     }
   }
 
   @override
-  Future<CatalogueSearchOutcome> search(String query) async {
+  Future<CatalogSearchOutcome> search(String query) async {
     final terms = query.trim();
-    if (terms.isEmpty) return const CatalogueSearchEmpty();
+    if (terms.isEmpty) return const CatalogSearchEmpty();
     final configuration = off.ProductSearchQueryConfiguration(
       parametersList: [
         off.SearchTerms(terms: [terms]),
@@ -124,7 +124,7 @@ class OpenFoodFactsLookupProvider implements CatalogueLookupProvider {
     );
     try {
       final result = await _search(configuration).timeout(_timeout);
-      final entries = <CatalogueEntry>[];
+      final entries = <CatalogEntry>[];
       for (final product in result.products ?? const <off.Product>[]) {
         final name = _blankToNull(product.productName);
         if (name == null || _blankToNull(product.barcode) == null) continue;
@@ -134,24 +134,24 @@ class OpenFoodFactsLookupProvider implements CatalogueLookupProvider {
         entries.removeRange(pageSize, entries.length);
       }
       return entries.isEmpty
-          ? const CatalogueSearchEmpty()
-          : CatalogueSearchFound(entries);
+          ? const CatalogSearchEmpty()
+          : CatalogSearchFound(entries);
     } on Object catch (error) {
       if (isOfflineError(error) ||
           error is off.TooManyRequestsException ||
           error is off.HttpStatusException) {
         _logger.w('Open Food Facts search unavailable: ${error.runtimeType}');
-        return const CatalogueSearchUnavailable();
+        return const CatalogSearchUnavailable();
       }
       _logger.e('Open Food Facts search failed: ${error.runtimeType}');
-      return const CatalogueSearchEmpty();
+      return const CatalogSearchEmpty();
     }
   }
 
   /// How many search results one page holds.
   static const pageSize = 8;
 
-  CatalogueEntry _entry(off.Product product, String name) => CatalogueEntry(
+  CatalogEntry _entry(off.Product product, String name) => CatalogEntry(
     id: product.barcode!.trim(),
     ownerId: _globalOwner,
     name: name,

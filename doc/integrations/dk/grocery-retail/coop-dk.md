@@ -24,12 +24,12 @@ Danish cooperative grocery group. The Coop app offers Scan & Pay and member offe
 
 - **none official** — no developer portal found; the app listing gives only a feedback address ([App Store DK](https://apps.apple.com/dk/app/id698632628)).
 - **feed** — Offers flow through the Tjek API, which an Apify actor uses for Kvickly, SuperBrugsen, Brugsen and 365discount ([Apify](https://apify.com/studio-amba/coop-scraper.md)). See `nordic/prices-offers/tjek-etilbudsavis.md`.
-- **bot** — Catalogue scrapers for coop365.dk exist on Apify ([coop365 scraper](https://apify.com/blackfalcondata/coop365-scraper.md)).
+- **bot** — Catalog scrapers for coop365.dk exist on Apify ([coop365 scraper](https://apify.com/blackfalcondata/coop365-scraper.md)).
 - Reverse-engineering exists only for Coop Norway (Auth0/OIDC, [gist](https://gist.github.com/HelgeSverre/80a7f34f874336324184a0c513c2e6a2)). Whether the Danish app shares that backend is unverified.
 
 ## Data
 
-Public offers and catalogue prices. Purchase history or receipts in the app: access path unknown.
+Public offers and catalog prices. Purchase history or receipts in the app: access path unknown.
 
 ## FoodSavr mapping
 

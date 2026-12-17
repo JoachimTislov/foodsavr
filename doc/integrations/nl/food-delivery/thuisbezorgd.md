@@ -43,4 +43,4 @@ None found.
 
 ## Sources
 
-- https://apis.io/providers/just-eat/ — API catalogue
+- https://apis.io/providers/just-eat/ — API catalog

@@ -1,5 +1,5 @@
 /// The [SuggestionsApi] adapter that derives its caches from history,
-/// inventory, and the catalogue (ADR 0013, #766).
+/// inventory, and the catalog (ADR 0013, #766).
 ///
 /// The domain owns no source data: every read goes through the public APIs
 /// of the domains that own the facts, through `HistoryApi`'s single-field
@@ -19,7 +19,7 @@ import '../../../contracts/domain_event.dart';
 import '../../../contracts/ids.dart';
 import '../../../contracts/product_snapshot.dart';
 import '../../../platform/storage/local_key_value_store.dart';
-import '../../catalogue/api.dart';
+import '../../catalog/api.dart';
 import '../../history/api.dart';
 import '../../inventory/api.dart';
 import '../api.dart';
@@ -41,7 +41,7 @@ class DerivedSuggestionsApi implements SuggestionsApi {
   DerivedSuggestionsApi(
     this._history,
     this._inventory,
-    this._catalogue,
+    this._catalog,
     this._store, {
     Clock? clock,
     Logger? logger,
@@ -50,7 +50,7 @@ class DerivedSuggestionsApi implements SuggestionsApi {
 
   final HistoryApi _history;
   final InventoryEntryApi _inventory;
-  final CatalogueApi _catalogue;
+  final CatalogApi _catalog;
   final LocalKeyValueStore _store;
   final Clock _clock;
   final Logger? _logger;
@@ -114,15 +114,15 @@ class DerivedSuggestionsApi implements SuggestionsApi {
       ),
     );
     final entries = await _inventory.listEntries(ownerId);
-    final catalogue = await _catalogue.listPersonal(ownerId);
+    final catalog = await _catalog.listPersonal(ownerId);
 
     final now = _clock.now().toUtc();
     final products = _ProductFacts.collect(
       events,
       entries,
       now: now,
-      catalogueByProduct: {
-        for (final entry in catalogue) ProductId(entry.id): entry,
+      catalogByProduct: {
+        for (final entry in catalog) ProductId(entry.id): entry,
       },
     );
     final suggestions = <ShoppingSuggestion>[];
@@ -341,7 +341,7 @@ int _median(List<int> sorted) {
   return ((sorted[middle - 1] + sorted[middle]) / 2).ceil();
 }
 
-/// Every fact history, inventory, and the catalogue teach about one product.
+/// Every fact history, inventory, and the catalog teach about one product.
 class _ProductFacts {
   _ProductFacts(this.productId);
 
@@ -368,8 +368,8 @@ class _ProductFacts {
   /// The earliest non-expired dated expiry among positive-stock entries.
   DateTime? earliestExpiry;
 
-  /// The owner's personal catalogue entry, when the registry has one.
-  CatalogueEntry? catalogueEntry;
+  /// The owner's personal catalog entry, when the registry has one.
+  CatalogEntry? catalogEntry;
 
   void _recordHistorySnapshot(ProductSnapshot candidate, DateTime occurredAt) {
     final at = occurredAt.toUtc();
@@ -384,7 +384,7 @@ class _ProductFacts {
     List<DomainEvent> events,
     List<InventoryEntry> inventoryEntries, {
     required DateTime now,
-    required Map<ProductId, CatalogueEntry> catalogueByProduct,
+    required Map<ProductId, CatalogEntry> catalogByProduct,
   }) {
     final products = <ProductId, _ProductFacts>{};
     _ProductFacts factsOf(ProductId productId) =>
@@ -444,8 +444,8 @@ class _ProductFacts {
       }
     }
 
-    for (final MapEntry(key: productId, :value) in catalogueByProduct.entries) {
-      factsOf(productId).catalogueEntry = value;
+    for (final MapEntry(key: productId, :value) in catalogByProduct.entries) {
+      factsOf(productId).catalogEntry = value;
     }
     return products;
   }
@@ -499,7 +499,7 @@ class _ProductFacts {
   }
 
   ProductSnapshot _enrichedSnapshot() {
-    final entry = catalogueEntry;
+    final entry = catalogEntry;
     if (entry == null) return snapshot;
     return ProductSnapshot(
       productId: productId,

@@ -44,6 +44,6 @@ Community wrappers exist (e.g. @datafire/just_eat) and are stale (unverified).
 
 ## Sources
 
-- https://apis.io/providers/just-eat/ — API catalogue
+- https://apis.io/providers/just-eat/ — API catalog
 - https://apitracker.io/a/just-eat/developers — developer overview
 - https://business.just-eat.co.uk/on-demand-delivery — JET Go

@@ -16,7 +16,7 @@ import '../models/stocked_product.dart';
 import '../constants/product_categories.dart';
 import '../app/route_intents.dart';
 import '../contracts/contracts.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/intake/api.dart';
 import '../domains/inventory/api.dart';
 import '../service_locator.dart';
@@ -341,12 +341,12 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   }
 
   Future<void> editProduct(StockedProduct product) async {
-    final catalogue = getIt.isRegistered<CatalogueApi>()
-        ? getIt<CatalogueApi>()
+    final catalog = getIt.isRegistered<CatalogApi>()
+        ? getIt<CatalogApi>()
         : null;
-    if (catalogue == null) return;
+    if (catalog == null) return;
     final registration = await registrationOfLegacyProduct(
-      catalogue: catalogue,
+      catalog: catalog,
       ownerId: OwnerId(currentCollection.userId),
       product: product.product,
     );
@@ -430,18 +430,18 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     });
   }
 
-  /// Saves [draft] as a personal catalogue entry in [collectionId]. It is
+  /// Saves [draft] as a personal catalog entry in [collectionId]. It is
   /// deleted again if it cannot be added, so a retry leaves no stray copy.
   Future<Product> createInCollection(
     Product draft,
     String collectionId, {
     bool? isInventory,
   }) async {
-    if (getIt.isRegistered<CatalogueApi>()) {
-      final catalogue = getIt<CatalogueApi>();
+    if (getIt.isRegistered<CatalogApi>()) {
+      final catalog = getIt<CatalogApi>();
       final owner = OwnerId(draft.userId);
-      final saved = await catalogue.savePersonal(
-        CatalogueEntry(
+      final saved = await catalog.savePersonal(
+        CatalogEntry(
           id: '',
           ownerId: owner,
           name: draft.name,
@@ -473,7 +473,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
         if (placed != null) {
           await inventoryEntries!.deleteEntry(owner, placed.id);
         }
-        await catalogue.deletePersonal(owner, saved.id);
+        await catalog.deletePersonal(owner, saved.id);
         rethrow;
       }
       return product;

@@ -15,14 +15,14 @@ domains:
     path: lib/domains/intake
     responsibility: External boundary (receipt OCR, barcode, loyalty adapters, session-only review); stateless, with zero persisted external data
     collections: []
-    dependencies: [catalogue, inventory, shopping_lists]
+    dependencies: [catalog, inventory, shopping_lists]
     status: built
-  - id: catalogue
-    label: domain/catalogue
-    path: lib/domains/catalogue
-    responsibility: Personal catalogue and shared (GTIN) catalog, enrichment jobs target, and regional lookup providers
+  - id: catalog
+    label: domain/catalog
+    path: lib/domains/catalog
+    responsibility: Personal catalog and shared (GTIN) catalog, enrichment jobs target, and regional lookup providers
     collections:
-      - owners/{ownerId}/catalogue
+      - owners/{ownerId}/catalog
       - owners/{ownerId}/candidates
     dependencies: []
     status: built
@@ -33,7 +33,7 @@ domains:
     collections:
       - owners/{ownerId}/inventory
       - owners/{ownerId}/effects
-    dependencies: [catalogue]
+    dependencies: [catalog]
     status: built
   - id: shopping_lists
     label: domain/shopping-lists
@@ -42,7 +42,7 @@ domains:
     collections:
       - owners/{ownerId}/shopping
       - owners/{ownerId}/pending
-    dependencies: [catalogue, inventory]
+    dependencies: [catalog, inventory]
     status: built
   - id: history
     label: domain/history
@@ -57,7 +57,7 @@ domains:
     path: lib/domains/suggestions
     responsibility: Replaceable derived caches (smart shopping suggestions, shelf life learned from history)
     collections: []
-    dependencies: [catalogue, inventory, history]
+    dependencies: [catalog, inventory, history]
     status: built
   - id: insights
     label: domain/insights

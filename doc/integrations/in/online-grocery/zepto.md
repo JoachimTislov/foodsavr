@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Zepto
 
-Zepto (quick commerce) has no public API. Only commercial or hobby scrapers for catalogue data. Zepto and Zomato-group MCP integrations were reported in press but not verified for Zepto.
+Zepto (quick commerce) has no public API. Only commercial or hobby scrapers for catalog data. Zepto and Zomato-group MCP integrations were reported in press but not verified for Zepto.
 
 ## Access
 

@@ -271,7 +271,7 @@ void main() {
       domainExportRunner: DataExportRunner(
         contributors: () => [
           const _Section('inventory', {'entries': 1}),
-          const _Section('catalogue', {'entries': 2}),
+          const _Section('catalog', {'entries': 2}),
         ],
         clock: Clock(() => DateTime.utc(2026, 11, 28, 12)),
       ),
@@ -288,7 +288,7 @@ void main() {
     expect(data['collections'], hasLength(3));
     expect(data['products'], hasLength(3));
     expect(data['savedProducts'], hasLength(1));
-    expect((data['domains'] as Map).keys.toList(), ['catalogue', 'inventory']);
+    expect((data['domains'] as Map).keys.toList(), ['catalog', 'inventory']);
     expect(data['domains']['inventory'], {'entries': 1});
   });
 

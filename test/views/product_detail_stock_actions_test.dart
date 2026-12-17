@@ -37,18 +37,18 @@ void main() {
     List<ExpiryEntry> expiries = const [],
     int undated = 0,
   }) async {
-    const catalogue = Product(
+    const catalog = Product(
       id: 'milk',
       name: 'Milk',
       description: '',
       userId: 'user',
     );
-    harness.repository.products.add(catalogue);
+    harness.repository.products.add(catalog);
     const owner = OwnerId('user');
     if (undated > 0) {
       await harness.inventory.addEntry(
         owner,
-        product: catalogue.snapshot,
+        product: catalog.snapshot,
         quantity: undated,
         operationId: const OperationId('undated'),
       );
@@ -56,7 +56,7 @@ void main() {
     for (var i = 0; i < expiries.length; i++) {
       await harness.inventory.addEntry(
         owner,
-        product: catalogue.snapshot,
+        product: catalog.snapshot,
         quantity: expiries[i].quantity,
         operationId: OperationId('batch-$i'),
         expiryDate: expiries[i].expirationDate,
@@ -223,7 +223,7 @@ void main() {
     'inventory-only product runs Used, Undo, and Add expiry without legacy products doc (#844)',
     (tester) async {
       harness.useTallWindow(tester);
-      const catalogue = Product(
+      const catalog = Product(
         id: 'inv-only-oats',
         name: 'Oat Drink',
         description: '',
@@ -232,7 +232,7 @@ void main() {
       // Intentionally do NOT insert into harness.repository.products.
       await harness.inventory.addEntry(
         const OwnerId('user'),
-        product: catalogue.snapshot,
+        product: catalog.snapshot,
         quantity: 2,
         operationId: const OperationId('seed-inv-only'),
         expiryDate: soon,

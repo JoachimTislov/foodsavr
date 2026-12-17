@@ -5,13 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/shared_catalog.dart';
 import 'package:foodsavr/contracts/shared_catalog_command.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 
 void main() {
-  late MemorySharedCatalogApi catalogue;
+  late MemorySharedCatalogApi catalog;
 
   setUp(() {
-    catalogue = MemorySharedCatalogApi();
+    catalog = MemorySharedCatalogApi();
   });
 
   group('SharedCatalogApi seed and GTIN query', () {
@@ -26,11 +26,11 @@ void main() {
           .map(SharedCatalogRecord.fromJson)
           .toList();
 
-      final loaded = await catalogue.loadSeed(records);
+      final loaded = await catalog.loadSeed(records);
       expect(loaded, records.length);
 
       final gtin = Gtin('7038010009457');
-      final found = await catalogue.getByGtin(gtin);
+      final found = await catalog.getByGtin(gtin);
       expect(found, isNotNull);
       expect(found!.gtin, gtin);
       expect(found.name, isNotEmpty);
@@ -57,21 +57,18 @@ void main() {
         occurredAt: DateTime.utc(2026, 3, 17),
       );
 
-      final first = await catalogue.upsert(command);
-      final second = await catalogue.upsert(command);
+      final first = await catalog.upsert(command);
+      final second = await catalog.upsert(command);
 
       expect(first, isA<SharedCatalogUpserted>());
       expect((first as SharedCatalogUpserted).created, isTrue);
       expect(second, same(first));
-      expect(catalogue.publishedEvents, hasLength(1));
-      expect(
-        catalogue.publishedEvents.single.record.gtin.value,
-        '4006381333931',
-      );
+      expect(catalog.publishedEvents, hasLength(1));
+      expect(catalog.publishedEvents.single.record.gtin.value, '4006381333931');
     });
 
     test('rejects records without usable provenance confidence', () async {
-      final outcome = await catalogue.upsert(
+      final outcome = await catalog.upsert(
         UpsertSharedCatalogCommand(
           operationId: const OperationId('bad'),
           record: SharedCatalogRecord(
@@ -86,11 +83,11 @@ void main() {
         ),
       );
       expect(outcome, isA<SharedCatalogRejected>());
-      expect(await catalogue.getByGtin(Gtin('7035620058468')), isNull);
+      expect(await catalog.getByGtin(Gtin('7035620058468')), isNull);
     });
 
     test('list returns records sorted by GTIN', () async {
-      await catalogue.loadSeed([
+      await catalog.loadSeed([
         SharedCatalogRecord(
           gtin: Gtin('7038010009457'),
           name: 'B',
@@ -108,7 +105,7 @@ void main() {
           ),
         ),
       ]);
-      final listed = await catalogue.list();
+      final listed = await catalog.list();
       expect(listed.map((r) => r.gtin.value), [
         '4006381333931',
         '7038010009457',

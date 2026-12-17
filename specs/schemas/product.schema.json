@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "foodsavr://product",
   "title": "Product",
-  "description": "Catalogue product (freezed). Quantity and expiry live on inventory entries. Code anchor: lib/models/product_model.dart. Firestore collection: products",
+  "description": "Catalog product (freezed). Quantity and expiry live on inventory entries. Code anchor: lib/models/product_model.dart. Firestore collection: products",
   "type": "object",
   "required": ["id", "name", "description", "userId"],
   "properties": {

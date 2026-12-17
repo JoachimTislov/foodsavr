@@ -16,7 +16,7 @@ import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:foodsavr/views/activity_view.dart';
 import 'package:foodsavr/views/auth_view.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
-import 'package:foodsavr/views/catalogue_review_queue_view.dart';
+import 'package:foodsavr/views/catalog_review_queue_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/views/dynamic_collection_view.dart';
@@ -274,8 +274,13 @@ final List<StatefulShellBranch> shellBranches = [
               builder: (context, state) => SettingsView(section: section),
             ),
           GoRoute(
+            path: 'catalog-review',
+            builder: (context, state) => const CatalogReviewQueueView(),
+          ),
+          // Legacy British path (#866); keep bookmarks working.
+          GoRoute(
             path: 'catalogue-review',
-            builder: (context, state) => const CatalogueReviewQueueView(),
+            redirect: (context, state) => '/settings/catalog-review',
           ),
           GoRoute(
             path: 'web-view',

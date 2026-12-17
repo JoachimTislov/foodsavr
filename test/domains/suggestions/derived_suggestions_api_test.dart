@@ -6,7 +6,7 @@ import 'package:foodsavr/contracts/domain_event.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/contracts/stock_command.dart';
-import 'package:foodsavr/domains/catalogue/testing.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/history/api.dart';
 import 'package:foodsavr/domains/history/src/history_event_subscriber.dart';
 import 'package:foodsavr/domains/history/testing.dart';
@@ -196,9 +196,9 @@ void main() {
       expect(suggestions.single.suggestedQuantity, 1);
     });
 
-    test('the personal catalogue enriches name and category', () async {
+    test('the personal catalog enriches name and category', () async {
       final h = SuggestionsHarness();
-      h.addCatalogueEntry(
+      h.addCatalogEntry(
         'owner-a',
         'p-milk',
         'Whole milk',
@@ -564,7 +564,7 @@ void main() {
         final api = DerivedSuggestionsApi(
           rawHistory,
           inventory,
-          FakeCatalogueApi(),
+          FakeCatalogApi(),
           InMemoryLocalKeyValueStore(),
           clock: clock.Clock.fixed(now),
         );
@@ -681,7 +681,7 @@ void main() {
         final api = DerivedSuggestionsApi(
           slowHistory,
           FakeInventoryApi(),
-          FakeCatalogueApi(),
+          FakeCatalogApi(),
           store,
           clock: clock.Clock.fixed(now),
         );

@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../contracts/ids.dart';
 import '../controllers/collection_preferences_controller.dart';
-import '../domains/catalogue/api.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../domains/intake/api.dart';
 import '../interfaces/i_auth_service.dart';
@@ -47,9 +47,9 @@ enum ExpiryEstimateBasis {
 /// The products offered are the owner's registrations that hold stock, and
 /// every save writes one independent dated inventory entry through the
 /// inventory domain (#797); registering a new one writes a personal
-/// catalogue entry through the catalogue domain.
+/// catalog entry through the catalog domain.
 class BatchExpiryController extends ChangeNotifier {
-  final CatalogueApi _catalogue;
+  final CatalogApi _catalog;
   final InventoryEntryApi _inventory;
   final CollectionPreferencesController _preferences;
   final IAuthService _auth;
@@ -61,30 +61,30 @@ class BatchExpiryController extends ChangeNotifier {
   final String? collectionId;
 
   BatchExpiryController({
-    required CatalogueApi catalogue,
+    required CatalogApi catalog,
     required InventoryEntryApi inventory,
     required CollectionPreferencesController preferences,
     required IAuthService auth,
     this.receiptLines,
     this.collectionId,
-  }) : _catalogue = catalogue,
+  }) : _catalog = catalog,
        _inventory = inventory,
        _preferences = preferences,
        _auth = auth;
 
   /// Units of [product]'s open receipt line; 0 when it is not a tracked
   /// line of this session.
-  int openReceiptUnitsOf(CatalogueEntry product) =>
+  int openReceiptUnitsOf(CatalogEntry product) =>
       receiptLines?.openUnitsFor(product.id) ?? 0;
 
   /// The chain [product]'s receipt line was bought at, when it is tracked.
-  String? receiptChainOf(CatalogueEntry product) =>
+  String? receiptChainOf(CatalogEntry product) =>
       receiptLines?.entryFor(product.id)?.chain;
 
   /// The same registration with [barcode] remembered, so the next scan of
   /// that code finds this receipt line.
-  CatalogueEntry _withBarcode(CatalogueEntry product, String barcode) =>
-      CatalogueEntry(
+  CatalogEntry _withBarcode(CatalogEntry product, String barcode) =>
+      CatalogEntry(
         id: product.id,
         ownerId: product.ownerId,
         name: product.name,
@@ -104,7 +104,7 @@ class BatchExpiryController extends ChangeNotifier {
 
   /// Open receipt lines of this session, including ones outside the three
   /// barcode-less suggestions.
-  List<CatalogueEntry> get openReceiptLines {
+  List<CatalogEntry> get openReceiptLines {
     final lines = [
       for (final product in owned)
         if (openReceiptUnitsOf(product) > 0) product,
@@ -119,12 +119,12 @@ class BatchExpiryController extends ChangeNotifier {
   }
 
   /// The owner's registrations that hold stock, name first.
-  List<CatalogueEntry> owned = [];
-  CatalogueEntry? selected;
+  List<CatalogEntry> owned = [];
+  CatalogEntry? selected;
   bool creating = false;
   String draftName = '';
   String? draftBarcode;
-  List<CatalogueEntry> receiptCandidates = const [];
+  List<CatalogEntry> receiptCandidates = const [];
   String? receiptBarcode;
   List<String> draftTags = const [];
   DateTime? date;
@@ -190,14 +190,14 @@ class BatchExpiryController extends ChangeNotifier {
     final owner = _owner;
     if (owner != null) {
       final entries = await _inventory.listEntries(owner);
-      final registrations = await _catalogue.listPersonal(owner);
+      final registrations = await _catalog.listPersonal(owner);
       final byId = {for (final r in registrations) r.id: r};
       final seen = <String>{};
       owned = [
         for (final entry in entries)
           if (seen.add(entry.product.productId.value))
             byId[entry.product.productId.value] ??
-                CatalogueEntry(
+                CatalogEntry(
                   id: entry.product.productId.value,
                   ownerId: owner,
                   name: entry.product.name,
@@ -273,7 +273,7 @@ class BatchExpiryController extends ChangeNotifier {
   }
 
   /// Own registrations whose name or barcode contains [query].
-  List<CatalogueEntry> matches(String query) {
+  List<CatalogEntry> matches(String query) {
     final needle = query.trim().toLowerCase();
     if (needle.isEmpty) return const [];
     return [
@@ -284,7 +284,7 @@ class BatchExpiryController extends ChangeNotifier {
     ];
   }
 
-  void select(CatalogueEntry product) {
+  void select(CatalogEntry product) {
     receiptCandidates = const [];
     receiptBarcode = null;
     selected = product;
@@ -407,7 +407,7 @@ class BatchExpiryController extends ChangeNotifier {
       case Gs1Code code:
         await _handleBarcode(code.barcode, languageCode);
         if (code.bestExpiry case final expiry?) setDate(expiry);
-      case CatalogueEntry(:final barcode, :final name, :final tags):
+      case CatalogEntry(:final barcode, :final name, :final tags):
         if (barcode == null) {
           startNew(name, tags: tags);
         } else {
@@ -428,7 +428,7 @@ class BatchExpiryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void chooseReceiptLine(CatalogueEntry product, String barcode) {
+  void chooseReceiptLine(CatalogEntry product, String barcode) {
     final at = scannedAt;
     // A suggested receipt line can replace the product from the current
     // scan.
@@ -468,10 +468,10 @@ class BatchExpiryController extends ChangeNotifier {
     }
 
     var resolved = storeCode ? null : name;
-    CatalogueEntry? existing;
+    CatalogEntry? existing;
     if (!storeCode) {
-      switch (await _catalogue.lookupBarcode(normalized, ownerId: owner)) {
-        case final CatalogueLookupFound found:
+      switch (await _catalog.lookupBarcode(normalized, ownerId: owner)) {
+        case final CatalogLookupFound found:
           if (found.entry.ownerId == owner) {
             existing = found.entry;
             resolved = existing.name;
@@ -479,8 +479,8 @@ class BatchExpiryController extends ChangeNotifier {
             resolved = found.entry.name;
             tags = found.entry.tags;
           }
-        case CatalogueLookupNotFound():
-        case CatalogueLookupUnavailable():
+        case CatalogLookupNotFound():
+        case CatalogLookupUnavailable():
           break;
       }
     }
@@ -537,7 +537,7 @@ class BatchExpiryController extends ChangeNotifier {
     final locationId =
         collectionId ?? await _preferences.resolveDefaultInventoryId();
     try {
-      final CatalogueEntry saved;
+      final CatalogEntry saved;
       final entry = selected;
       if (entry case final product?) {
         final chain = receiptBarcode == null ? null : receiptChainOf(product);
@@ -550,7 +550,7 @@ class BatchExpiryController extends ChangeNotifier {
         var current = product;
         final matchedBarcode = receiptBarcode;
         if (matchedBarcode != null && current.barcode != matchedBarcode) {
-          current = await _catalogue.savePersonal(
+          current = await _catalog.savePersonal(
             _withBarcode(current, matchedBarcode),
           );
         }
@@ -591,8 +591,8 @@ class BatchExpiryController extends ChangeNotifier {
           }
         }
       } else {
-        final registered = await _catalogue.savePersonal(
-          CatalogueEntry(
+        final registered = await _catalog.savePersonal(
+          CatalogEntry(
             id: '',
             ownerId: owner,
             name: draftName.trim(),

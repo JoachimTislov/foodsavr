@@ -47,7 +47,7 @@ modules:
     status: built
     anchor: lib/views/barcode_scan_view.dart
   - id: sharedCatalog
-    description: Shared GTIN catalog and transitional global-registry browse/present (not personal catalogue; not admin review; not enrichment CLI)
+    description: Shared GTIN catalog and transitional global-registry browse/present (not personal catalog; not admin review; not enrichment CLI)
     dependencies: []
     costClass: onDevice
     entitlement: standard

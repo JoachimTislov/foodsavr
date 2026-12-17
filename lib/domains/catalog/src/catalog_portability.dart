@@ -1,4 +1,4 @@
-/// The catalogue domain's part of export and erasure (D7 / B1, ADR 0013).
+/// The catalog domain's part of export and erasure (D7 / B1, ADR 0013).
 library;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -7,17 +7,17 @@ import 'package:logger/logger.dart';
 
 import '../../../contracts/ids.dart';
 import '../../../contracts/portability.dart';
-import 'firestore_catalogue_api.dart';
+import 'firestore_catalog_api.dart';
 
 /// A Firestore batch holds at most this many operations, so erasure deletes
 /// in chunks of at most 500 operations, whatever the registry size.
 const maxErasureBatch = 500;
 
-/// Contributes an owner's personal catalogue to their data export.
-@Named('catalogue')
+/// Contributes an owner's personal catalog to their data export.
+@Named('catalog')
 @LazySingleton(as: ExportContributor)
-class CatalogueExportContributor implements ExportContributor {
-  CatalogueExportContributor(this._firestore, {Logger? logger})
+class CatalogExportContributor implements ExportContributor {
+  CatalogExportContributor(this._firestore, {Logger? logger})
     : _logger = logger;
 
   final FirebaseFirestore _firestore;
@@ -29,16 +29,16 @@ class CatalogueExportContributor implements ExportContributor {
     var malformed = 0;
     final entries = <Map<String, dynamic>>[];
     for (final doc in snapshot.docs) {
-      final entry = FirestoreCatalogueApi.parseEntry(doc, logger: _logger);
+      final entry = FirestoreCatalogApi.parseEntry(doc, logger: _logger);
       if (entry == null) {
         malformed++;
         continue;
       }
-      entries.add(FirestoreCatalogueApi.personalJson(entry));
+      entries.add(FirestoreCatalogApi.personalJson(entry));
     }
     final candidates = <Map<String, dynamic>>[];
     for (final doc in (await _candidates(ownerId).get()).docs) {
-      final candidate = FirestoreCatalogueApi.parseCandidate(
+      final candidate = FirestoreCatalogApi.parseCandidate(
         doc,
         logger: _logger,
       );
@@ -46,22 +46,19 @@ class CatalogueExportContributor implements ExportContributor {
         malformed++;
         continue;
       }
-      candidates.add(FirestoreCatalogueApi.candidateJson(candidate));
+      candidates.add(FirestoreCatalogApi.candidateJson(candidate));
     }
     if (malformed > 0) {
-      _logger?.w('Skipped $malformed malformed catalogue documents');
+      _logger?.w('Skipped $malformed malformed catalog documents');
     }
     return ExportSection(
-      domain: 'catalogue',
+      domain: 'catalog',
       data: {'entries': entries, 'candidates': candidates},
     );
   }
 
   CollectionReference<Map<String, dynamic>> _personal(OwnerId ownerId) =>
-      _firestore
-          .collection('owners')
-          .doc(ownerId.value)
-          .collection('catalogue');
+      _firestore.collection('owners').doc(ownerId.value).collection('catalog');
 
   CollectionReference<Map<String, dynamic>> _candidates(OwnerId ownerId) =>
       _firestore
@@ -70,18 +67,18 @@ class CatalogueExportContributor implements ExportContributor {
           .collection('candidates');
 }
 
-/// Erases an owner's personal catalogue, completely and repeatable.
-@Named('catalogue')
+/// Erases an owner's personal catalog, completely and repeatable.
+@Named('catalog')
 @LazySingleton(as: ErasureHandler)
-class CatalogueErasureHandler implements ErasureHandler {
-  CatalogueErasureHandler(this._firestore, {Logger? logger}) : _logger = logger;
+class CatalogErasureHandler implements ErasureHandler {
+  CatalogErasureHandler(this._firestore, {Logger? logger}) : _logger = logger;
 
   final FirebaseFirestore _firestore;
   final Logger? _logger;
 
   @override
   Future<void> erase(OwnerId ownerId) async {
-    await _eraseCollection(ownerId, 'catalogue');
+    await _eraseCollection(ownerId, 'catalog');
     await _eraseCollection(ownerId, 'candidates');
   }
 
@@ -101,7 +98,7 @@ class CatalogueErasureHandler implements ErasureHandler {
         batch.delete(doc.reference);
       }
       await batch.commit();
-      _logger?.d('Erased ${snapshot.docs.length} catalogue $name documents');
+      _logger?.d('Erased ${snapshot.docs.length} catalog $name documents');
     }
   }
 }
