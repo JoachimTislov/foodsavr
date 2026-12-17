@@ -67,6 +67,16 @@ jobs:
       - name: Analyze code
         run: flutter analyze --fatal-infos --fatal-warnings --no-pub
 
+      # Standalone package (excluded from root analyze); own pub get + suite.
+      - name: Analyze and test packages/jobs
+        if: hashFiles('packages/jobs/pubspec.yaml') != ''
+        working-directory: packages/jobs
+        run: |
+          dart pub get
+          dart format --output=none --set-exit-if-changed .
+          dart analyze --fatal-infos
+          dart test
+
       - name: Localization check
         run: dart run scripts/locale/check_localizations.dart
 
