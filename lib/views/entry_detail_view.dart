@@ -38,13 +38,17 @@ class EntryDetailView extends WatchingStatefulWidget {
   final InventoryEntryId entryId;
 
   /// When set, the view is embedded beside a list: it has no back button and
-  /// reports a change, or null once the entry was deleted.
+  /// calls this instead of popping once the entry was deleted.
+  final VoidCallback? onDeleted;
+
+  /// Called after stock was updated (`true`) or deleted (`null`).
   final ValueChanged<bool?>? onChanged;
 
   const EntryDetailView({
     super.key,
     required this.ownerId,
     required this.entryId,
+    this.onDeleted,
     this.onChanged,
   });
 
@@ -310,6 +314,11 @@ class _EntryDetailViewState extends State<EntryDetailView> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('inventory.detail.deleted'.tr())));
+      if (widget.onDeleted != null) {
+        widget.onDeleted!();
+      } else if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      }
     } catch (error, stack) {
       _showError(error, stack);
     } finally {
@@ -356,7 +365,7 @@ class _EntryDetailViewState extends State<EntryDetailView> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading:
-            widget.onChanged == null && !AppBreadcrumbs.handlesBack(context),
+            widget.onDeleted == null && !AppBreadcrumbs.handlesBack(context),
       ),
       body: SingleChildScrollView(
         child: ContentConstraint(
@@ -665,7 +674,7 @@ class _ExpiryRow extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.event_busy),
             tooltip: 'inventory.detail.clearDate'.tr(),
-            onPressed: busy ? onClear : null,
+            onPressed: busy ? null : onClear,
           ),
       ],
     );
@@ -709,7 +718,7 @@ class _LocationRow extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.drive_file_move_outline),
           tooltip: 'inventory.detail.moveTooltip'.tr(),
-          onPressed: busy ? onMove : null,
+          onPressed: busy ? null : onMove,
         ),
       ],
     );

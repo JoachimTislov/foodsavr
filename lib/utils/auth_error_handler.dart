@@ -100,6 +100,7 @@ class AuthErrorHandler {
       'popup-blocked' => tr('auth.error.popup_blocked'),
       'web-storage-unsupported' => tr('auth.error.web_storage_unsupported'),
       'network-request-failed' => tr('auth.error.network'),
+      'too-many-requests' => tr('auth.error.too_many_requests'),
       _accountExistsCode => tr('auth.error.account_exists'),
       'user-disabled' => tr('auth.error.user_disabled'),
       _ => switch (provider) {
@@ -118,6 +119,9 @@ class AuthErrorHandler {
           return 'auth.error.user_not_found'.tr();
         case 'wrong-password':
           return 'auth.error.wrong_password'.tr();
+        case 'invalid-credential':
+        case 'invalid-login-credentials':
+          return 'auth.error.invalid_credential'.tr();
         case 'email-already-in-use':
           return 'auth.error.email_already_in_use'.tr();
         case 'invalid-email':
@@ -128,6 +132,8 @@ class AuthErrorHandler {
           return 'auth.error.operation_not_allowed'.tr();
         case 'user-disabled':
           return 'auth.error.user_disabled'.tr();
+        case 'too-many-requests':
+          return 'auth.error.too_many_requests'.tr();
         case 'network-request-failed':
           return 'auth.error.network'.tr();
         case 'requires-recent-login':

@@ -11,6 +11,7 @@ import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
@@ -163,32 +164,90 @@ void main() {
     expect(find.text('Milk'), findsOneWidget);
   });
 
-  testWidgets('independent entries are listed with entry-only copy', (
-    tester,
-  ) async {
-    await seedEntries();
-    getIt.registerSingleton<InventoryApi>(domainInventory);
-    await pumpInventory(tester);
+  testWidgets(
+    'independent entries are listed with entry-only copy without duplicating legacy cards',
+    (tester) async {
+      await seedEntries();
+      getIt.registerSingleton<InventoryApi>(domainInventory);
+      await pumpInventory(tester);
 
-    expect(find.text('Independent entries'), findsOneWidget);
-    // Two Milk batches coexist, each with its own identity (#712 AC 1).
-    expect(find.text('Milk'), findsAtLeastNWidgets(3));
-    // The copy spells out that a discard never deletes the registration.
-    expect(
-      find.textContaining('never deletes the product registration'),
-      findsOneWidget,
-    );
-    expect(
-      find.byTooltip(
-        'Discard this entry only — the product registration stays',
-      ),
-      findsNWidgets(2),
-    );
-    expect(
-      find.byTooltip('Consume one unit of this entry only'),
-      findsNWidgets(2),
-    );
-  });
+      expect(find.text('Independent entries'), findsOneWidget);
+      // Two Milk batches coexist, each with its own identity (#712 AC 1), and
+      // the legacy Milk card is not duplicated underneath.
+      expect(find.text('Milk'), findsNWidgets(2));
+      // The copy spells out that a discard never deletes the registration.
+      expect(
+        find.textContaining('never deletes the product registration'),
+        findsOneWidget,
+      );
+      expect(
+        find.byTooltip(
+          'Discard this entry only — the product registration stays',
+        ),
+        findsNWidgets(2),
+      );
+      expect(
+        find.byTooltip('Consume one unit of this entry only'),
+        findsNWidgets(2),
+      );
+    },
+  );
+
+  testWidgets(
+    'entries without a locationId or in another location do not leak into this inventory',
+    (tester) async {
+      await seedEntries();
+      await domainInventory.addEntry(
+        const OwnerId(userId),
+        product: const ProductSnapshot(
+          productId: ProductId('eggs'),
+          name: 'Eggs',
+        ),
+        quantity: 6,
+        operationId: const OperationId('seed-unassigned'),
+      );
+      await domainInventory.addEntry(
+        const OwnerId(userId),
+        product: const ProductSnapshot(
+          productId: ProductId('pasta'),
+          name: 'Pasta',
+        ),
+        quantity: 1,
+        operationId: const OperationId('seed-other-location'),
+        locationId: 'inv-2',
+      );
+      getIt.registerSingleton<InventoryApi>(domainInventory);
+      await pumpInventory(tester);
+
+      expect(find.text('Milk'), findsNWidgets(2));
+      expect(find.text('Eggs'), findsNothing);
+      expect(find.text('Pasta'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'when OwnedStock is registered items render once without the duplicate Independent entries section',
+    (tester) async {
+      await seedEntries();
+      await domainInventory.addEntry(
+        const OwnerId(userId),
+        product: const ProductSnapshot(
+          productId: ProductId('eggs'),
+          name: 'Eggs',
+        ),
+        quantity: 6,
+        operationId: const OperationId('seed-unassigned'),
+      );
+      getIt
+        ..registerSingleton<InventoryApi>(domainInventory)
+        ..registerSingleton<OwnedStock>(OwnedStock(domainInventory));
+      await pumpInventory(tester);
+
+      expect(find.text('Independent entries'), findsNothing);
+      expect(find.text('Milk'), findsOneWidget);
+      expect(find.text('Eggs'), findsNothing);
+    },
+  );
 
   testWidgets('discarding one expired entry leaves the rest intact', (
     tester,

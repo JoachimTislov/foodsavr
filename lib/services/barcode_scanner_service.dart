@@ -17,9 +17,13 @@ class BarcodeScannerService {
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
 
+  @visibleForTesting
+  static bool? debugSupportsWebScanningOverride;
+
   /// Whether browsers scan barcodes live, through the web scanner. Text
   /// recognition (expiry dates, receipts) has no web implementation.
-  static bool get supportsWebScanning => kIsWeb;
+  static bool get supportsWebScanning =>
+      debugSupportsWebScanningOverride ?? kIsWeb;
 
   /// Whether a live barcode scanner exists on this platform.
   static bool get supportsLiveScanning =>

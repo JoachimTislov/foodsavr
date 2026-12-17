@@ -8,8 +8,10 @@ import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/expiry_capture.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/views/entry_detail_view.dart';
@@ -102,4 +104,158 @@ void main() {
     final updated = await inventory.getEntry(owner, added.id);
     expect(updated?.expiryDate, scanned);
   });
+
+  testWidgets('clear expiry button is enabled when idle and clears date', (
+    tester,
+  ) async {
+    const owner = OwnerId('user');
+    final added = await inventory.addEntry(
+      owner,
+      product: const ProductSnapshot(
+        productId: ProductId('milk'),
+        name: 'Milk',
+      ),
+      quantity: 1,
+      operationId: const OperationId('seed-clear'),
+      expiryDate: DateTime.utc(2026, 12, 20),
+    );
+
+    await pumpLocalized(
+      tester,
+      EntryDetailView(ownerId: owner, entryId: added.id),
+    );
+    await tester.pumpAndSettle();
+
+    final clearIcon = find.byIcon(Icons.event_busy);
+    expect(clearIcon, findsOneWidget);
+    await tester.tap(clearIcon);
+    await tester.pumpAndSettle();
+
+    final updated = await inventory.getEntry(owner, added.id);
+    expect(updated?.expiryDate, isNull);
+  });
+
+  testWidgets('move location button is enabled when idle and moves entry', (
+    tester,
+  ) async {
+    const owner = OwnerId('user');
+    final added = await inventory.addEntry(
+      owner,
+      product: const ProductSnapshot(
+        productId: ProductId('milk'),
+        name: 'Milk',
+      ),
+      quantity: 1,
+      operationId: const OperationId('seed-move'),
+      locationId: 'inv-1',
+    );
+    final collections = getIt<CollectionService>() as _Collections;
+    when(() => collections.getCollection('inv-1')).thenAnswer(
+      (_) async => const Collection(
+        id: 'inv-1',
+        name: 'Fridge',
+        productIds: [],
+        userId: 'user',
+      ),
+    );
+    when(() => collections.getCollection('inv-2')).thenAnswer(
+      (_) async => const Collection(
+        id: 'inv-2',
+        name: 'Pantry',
+        productIds: [],
+        userId: 'user',
+      ),
+    );
+    when(
+      () => collections.getCollectionsForUser(
+        'user',
+        type: CollectionType.inventory,
+      ),
+    ).thenAnswer(
+      (_) async => const [
+        Collection(id: 'inv-1', name: 'Fridge', productIds: [], userId: 'user'),
+        Collection(id: 'inv-2', name: 'Pantry', productIds: [], userId: 'user'),
+      ],
+    );
+
+    await pumpLocalized(
+      tester,
+      EntryDetailView(ownerId: owner, entryId: added.id),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.drive_file_move_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pantry'));
+    await tester.pumpAndSettle();
+
+    final updated = await inventory.getEntry(owner, added.id);
+    expect(updated?.locationId, 'inv-2');
+  });
+
+  testWidgets(
+    'deleting a pushed entry detail pops back even when onChanged is set',
+    (tester) async {
+      const owner = OwnerId('user');
+      final added = await inventory.addEntry(
+        owner,
+        product: const ProductSnapshot(
+          productId: ProductId('milk'),
+          name: 'Milk',
+        ),
+        quantity: 1,
+        operationId: const OperationId('seed-delete'),
+      );
+      var onChangedCalled = false;
+      bool? reported = true;
+
+      await pumpLocalized(
+        tester,
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () {
+                Navigator.of(context).push<bool>(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => EntryDetailView(
+                      ownerId: owner,
+                      entryId: added.id,
+                      onChanged: (changed) {
+                        onChangedCalled = true;
+                        reported = changed;
+                      },
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Open entry'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open entry'));
+      await tester.pumpAndSettle();
+
+      // Pushed route keeps a back button even when onChanged is passed.
+      expect(find.byType(BackButton), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.byIcon(Icons.delete), 200);
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(onChangedCalled, isTrue);
+      expect(reported, isNull);
+      expect(find.text('Open entry'), findsOneWidget);
+      expect(await inventory.getEntry(owner, added.id), isNull);
+    },
+  );
 }

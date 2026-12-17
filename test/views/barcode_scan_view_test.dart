@@ -4,11 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
+import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
+import 'package:foodsavr/widgets/product/multi_scan_panel.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -22,6 +27,9 @@ class _ProductService extends Mock implements ProductService {}
 
 class _CollectionService extends Mock implements CollectionService {}
 
+class _CameraPermissionService extends Mock
+    implements CameraPermissionService {}
+
 void main() {
   setUp(() {
     getIt
@@ -29,7 +37,10 @@ void main() {
       ..registerSingleton<ProductService>(_ProductService());
     registerAppFlows();
   });
-  tearDown(getIt.reset);
+  tearDown(() async {
+    BarcodeScannerService.debugSupportsWebScanningOverride = null;
+    await getIt.reset();
+  });
 
   const cameraChannel = MethodChannel('plugins.flutter.io/camera');
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -154,4 +165,53 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets(
+    'web live scanner exposes multi-scan mode when allowSeveral is true',
+    (tester) async {
+      BarcodeScannerService.debugSupportsWebScanningOverride = true;
+      when(
+        (getIt<IAuthService>() as _AuthService).getUserId,
+      ).thenReturn('user-1');
+      if (getIt.isRegistered<InventoryApi>()) {
+        await getIt.unregister<InventoryApi>();
+      }
+      getIt.registerSingleton<InventoryApi>(FakeInventoryApi());
+      final access = _CameraPermissionService();
+      when(access.check).thenAnswer((_) async => CameraAccessStatus.granted);
+      if (getIt.isRegistered<CameraPermissionService>()) {
+        await getIt.unregister<CameraPermissionService>();
+      }
+      getIt.registerSingleton<CameraPermissionService>(access);
+
+      final router = GoRouter(
+        initialLocation: '/barcode-scan',
+        routes: [
+          GoRoute(
+            path: '/barcode-scan',
+            builder: (context, state) => BarcodeScanView(
+              webScannerBuilder: (onBarcodes, onError) =>
+                  const SizedBox(key: ValueKey('fake-web-scanner')),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('fake-web-scanner')), findsOneWidget);
+      final scanSeveral = find.widgetWithText(
+        TextButton,
+        'product.scanSeveral',
+      );
+      expect(scanSeveral, findsOneWidget);
+
+      await tester.tap(scanSeveral);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MultiScanPanel), findsOneWidget);
+    },
+  );
 }

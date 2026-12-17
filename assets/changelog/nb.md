@@ -1,6 +1,9 @@
 ## 2026-12-17
 
 - Produktregisteret bruker nå konsekvent «katalog» (inkludert gjennomgangsseksjonen i Innstillinger). Gamle `/settings/catalogue-review`-lenker åpner fortsatt gjennomgangskøen.
+- Lagerlister viser ikke lenger varer dobbelt og lekker ikke beholdning uten plassering inn i et bestemt lager.
+- Å fjerne en utløpsdato, flytte en oppføring til et annet lager og slette en oppføring fra detaljvisningen fungerer nå som forventet og går tilbake til forrige visning etter sletting.
+- Eksport av data til JSON serialiserer nå tidsstempler uten feil, innlogging med feil påloggingsinformasjon eller for mange forsøk viser tydelige feilmeldinger, frakoblet strekkodeskanning med bekreftet dato teller ikke lenger beholdning dobbelt, og direkte strekkodeskanning på nett tilbyr nå flerskanning.
 
 ## 2026-12-16
 
