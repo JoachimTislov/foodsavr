@@ -1,6 +1,9 @@
 ## 2026-12-17
 
 - Product registry wording now uses “catalog” consistently (including the Settings review section). Old `/settings/catalogue-review` links still open the review queue.
+- Inventory lists no longer duplicate items or leak unassigned stock into a specific location.
+- Clearing an expiry date, moving an entry to another inventory, and deleting an entry from its detail view now work reliably and return to the previous view on delete.
+- Exporting your data to JSON now serializes timestamps cleanly, signing in with wrong credentials or after too many attempts shows clear error messages, offline barcode scans with a confirmed date no longer double-count stock, and web live barcode scanning now offers multi-scan mode.
 
 ## 2026-12-16
 

@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
@@ -19,6 +22,8 @@ Future<void> seed(FakeFirebaseFirestore firestore) async {
     'quantity': 2,
     'schemaVersion': 1,
     'catalogId': 'milk',
+    'createdAt': Timestamp.fromDate(DateTime.utc(2026, 12, 9, 10, 30)),
+    'updatedAt': Timestamp.fromDate(DateTime.utc(2026, 12, 10, 12, 0)),
   });
   await firestore
       .collection('owners')
@@ -30,7 +35,7 @@ Future<void> seed(FakeFirebaseFirestore firestore) async {
         'ownerId': owner.value,
         'operationId': 'op-1',
         'kind': 'add',
-        'appliedAt': '2026-12-09T00:00:00.000Z',
+        'appliedAt': Timestamp.fromDate(DateTime.utc(2026, 12, 9)),
         'quantity': 2,
         'lines': [
           {'entryId': 'e1', 'productId': 'milk', 'quantity': 2},
@@ -51,20 +56,30 @@ Future<void> seed(FakeFirebaseFirestore firestore) async {
 }
 
 void main() {
-  test('exports the inventory and effects of the owner only', () async {
-    final firestore = FakeFirebaseFirestore();
-    await seed(firestore);
+  test(
+    'exports the inventory and effects of the owner only as JSON-safe data',
+    () async {
+      final firestore = FakeFirebaseFirestore();
+      await seed(firestore);
 
-    final section = await InventoryExportContributor(firestore).export(owner);
+      final section = await InventoryExportContributor(firestore).export(owner);
 
-    expect(section.domain, 'inventory');
-    final inventory = section.data['inventory'] as List;
-    final effects = section.data['effects'] as List;
-    expect(inventory, hasLength(1));
-    expect((inventory.single as Map)['id'], 'e1');
-    expect(effects, hasLength(1));
-    expect((effects.single as Map)['operationId'], 'op-1');
-  });
+      expect(section.domain, 'inventory');
+      final encoded = jsonEncode(section.data);
+      final decoded = jsonDecode(encoded) as Map<String, dynamic>;
+      final inventory = decoded['inventory'] as List;
+      final effects = decoded['effects'] as List;
+      expect(inventory, hasLength(1));
+      expect((inventory.single as Map)['id'], 'e1');
+      expect(
+        (inventory.single as Map)['createdAt'],
+        '2026-12-09T10:30:00.000Z',
+      );
+      expect(effects, hasLength(1));
+      expect((effects.single as Map)['operationId'], 'op-1');
+      expect((effects.single as Map)['appliedAt'], '2026-12-09T00:00:00.000Z');
+    },
+  );
 
   test('erases every document of the owner, chunked past 500', () async {
     final firestore = FakeFirebaseFirestore();

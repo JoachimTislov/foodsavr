@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
@@ -8,7 +11,7 @@ const other = OwnerId('owner-2');
 
 void main() {
   test(
-    'exports the shopping and pending collections of the owner only',
+    'exports the shopping and pending collections of the owner only as JSON-safe data',
     () async {
       final firestore = FakeFirebaseFirestore();
       final shopping = firestore
@@ -23,6 +26,7 @@ void main() {
         'checked': false,
         'quantity': 1,
         'schemaVersion': 1,
+        'updatedAt': Timestamp.fromDate(DateTime.utc(2026, 12, 9, 8, 15)),
       });
       await firestore
           .collection('owners')
@@ -35,7 +39,7 @@ void main() {
             'listEntryId': 'e1',
             'kind': 'add',
             'lines': const [],
-            'createdAt': '2026-12-09T00:00:00.000Z',
+            'createdAt': Timestamp.fromDate(DateTime.utc(2026, 12, 9)),
             'schemaVersion': 1,
           });
       await firestore
@@ -56,9 +60,19 @@ void main() {
       final section = await ShoppingExportContributor(firestore).export(owner);
 
       expect(section.domain, 'shopping_lists');
-      expect(section.data['shopping'] as List, hasLength(1));
-      expect(section.data['pending'] as List, hasLength(1));
-      expect(((section.data['shopping'] as List).single as Map)['id'], 'e1');
+      final encoded = jsonEncode(section.data);
+      final decoded = jsonDecode(encoded) as Map<String, dynamic>;
+      expect(decoded['shopping'] as List, hasLength(1));
+      expect(decoded['pending'] as List, hasLength(1));
+      expect(((decoded['shopping'] as List).single as Map)['id'], 'e1');
+      expect(
+        ((decoded['shopping'] as List).single as Map)['updatedAt'],
+        '2026-12-09T08:15:00.000Z',
+      );
+      expect(
+        ((decoded['pending'] as List).single as Map)['createdAt'],
+        '2026-12-09T00:00:00.000Z',
+      );
     },
   );
 

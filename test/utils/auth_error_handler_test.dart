@@ -104,5 +104,37 @@ void main() {
         );
       }
     });
+
+    test('maps too-many-requests to the rate-limit message', () {
+      expect(
+        AuthErrorHandler.getProviderErrorMessage(
+          SignInProvider.google,
+          FirebaseAuthException(code: 'too-many-requests'),
+          identity,
+        ),
+        'auth.error.too_many_requests',
+      );
+    });
+  });
+
+  group('AuthErrorHandler.getErrorMessage', () {
+    test('maps invalid-credential and invalid-login-credentials cleanly', () {
+      for (final code in ['invalid-credential', 'invalid-login-credentials']) {
+        expect(
+          AuthErrorHandler.getErrorMessage(FirebaseAuthException(code: code)),
+          'auth.error.invalid_credential',
+          reason: code,
+        );
+      }
+    });
+
+    test('maps too-many-requests cleanly', () {
+      expect(
+        AuthErrorHandler.getErrorMessage(
+          FirebaseAuthException(code: 'too-many-requests'),
+        ),
+        'auth.error.too_many_requests',
+      );
+    });
   });
 }

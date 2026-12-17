@@ -42,6 +42,8 @@
       "user_not_found": "Ingen bruker funnet for denne e-posten.",
       "weak_password": "Passordet er for svakt.",
       "wrong_password": "Feil passord oppgitt for denne brukeren.",
+      "invalid_credential": "Feil e-postadresse eller passord.",
+      "too_many_requests": "For mange innloggingsforsøk. Vent litt og prøv igjen.",
       "google_unavailable": "Innlogging med Google er utilgjengelig. Du kan logge inn med e-post i stedet.",
       "google_failed": "Innlogging med Google mislyktes. Prøv igjen eller logg inn med e-post.",
       "guest_unavailable": "Gjestetilgang er ikke tilgjengelig her ennå. Opprett en konto eller logg inn i stedet.",
