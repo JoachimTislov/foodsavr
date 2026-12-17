@@ -53,6 +53,7 @@ modules:
     entitlement: standard
     userHideable: true
     trialable: false
+    productionDefault: false
     remoteConfigKey: module_shared_catalog
     status: built
     anchor: lib/app/routes.dart
@@ -78,6 +79,28 @@ modules:
     remoteConfigKey: module_expiry_tracking
     status: built
     anchor: lib/views/batch_expiry_view.dart
+  - id: transfers
+    description: Transfer stock between inventories (mocked stub; disabled in production until backed by real inventory writes)
+    dependencies: [inventory]
+    costClass: onDevice
+    entitlement: standard
+    userHideable: false
+    trialable: false
+    productionDefault: false
+    remoteConfigKey: module_transfers
+    status: built
+    anchor: lib/views/transfer_management_view.dart
+  - id: purchaseHistory
+    description: Purchase history view backed by local and recorded purchases (disabled in production while store sync is gated)
+    dependencies: [inventory]
+    costClass: onDevice
+    entitlement: standard
+    userHideable: false
+    trialable: false
+    productionDefault: false
+    remoteConfigKey: module_purchase_history
+    status: built
+    anchor: lib/views/purchase_history_view.dart
   - id: reminders
     description: Default and custom expiry reminders as local notifications
     dependencies: [expiryTracking]

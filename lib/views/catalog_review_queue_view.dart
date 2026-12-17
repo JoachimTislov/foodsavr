@@ -25,6 +25,7 @@ class _CatalogReviewQueueViewState extends State<CatalogReviewQueueView> {
   final _guard = InFlightGuard();
   List<CatalogCandidate> _queue = const [];
   bool _loading = true;
+  Object? _error;
 
   @override
   void initState() {
@@ -41,40 +42,66 @@ class _CatalogReviewQueueViewState extends State<CatalogReviewQueueView> {
   }
 
   Future<void> _reload() async {
-    final queue = await _catalog.listReviewQueue();
-    if (!mounted) return;
-    setState(() {
-      _queue = queue;
-      _loading = false;
-    });
+    try {
+      final queue = await _catalog.listReviewQueue();
+      if (!mounted) return;
+      setState(() {
+        _queue = queue;
+        _error = null;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
   }
 
-  Future<void> _review(CatalogCandidate candidate, {required bool approve}) =>
-      _guard.run(() async {
-        final outcome = await _catalog.reviewCandidate(
-          candidate.entry.ownerId,
-          candidate.id,
-          approve: approve,
-          reviewer: _viewer,
-        );
-        if (!mounted) return;
-        final message = switch (outcome) {
-          GlobalPublicationApproved(:final published) =>
-            'catalog.review.approved'.tr(namedArgs: {'name': published.name}),
-          GlobalPublicationPendingReview() => 'catalog.review.pendingKept'.tr(),
-          GlobalPublicationDuplicateFound(:final providerId) =>
-            'catalog.review.duplicate'.tr(namedArgs: {'provider': providerId}),
-          GlobalPublicationVerificationUnavailable() =>
-            'catalog.review.verificationUnavailable'.tr(),
-          GlobalPublicationRejected() => 'catalog.review.rejected'.tr(
-            namedArgs: {'name': candidate.entry.name},
-          ),
-        };
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
-        await _reload();
-      });
+  void _retry() {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    _reload();
+  }
+
+  Future<void> _review(
+    CatalogCandidate candidate, {
+    required bool approve,
+  }) => _guard.run(() async {
+    try {
+      final outcome = await _catalog.reviewCandidate(
+        candidate.entry.ownerId,
+        candidate.id,
+        approve: approve,
+        reviewer: _viewer,
+      );
+      if (!mounted) return;
+      final message = switch (outcome) {
+        GlobalPublicationApproved(:final published) =>
+          'catalog.review.approved'.tr(namedArgs: {'name': published.name}),
+        GlobalPublicationPendingReview() => 'catalog.review.pendingKept'.tr(),
+        GlobalPublicationDuplicateFound(:final providerId) =>
+          'catalog.review.duplicate'.tr(namedArgs: {'provider': providerId}),
+        GlobalPublicationVerificationUnavailable() =>
+          'catalog.review.verificationUnavailable'.tr(),
+        GlobalPublicationRejected() => 'catalog.review.rejected'.tr(
+          namedArgs: {'name': candidate.entry.name},
+        ),
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      await _reload();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('common.somethingWentWrong'.tr())));
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +110,27 @@ class _CatalogReviewQueueViewState extends State<CatalogReviewQueueView> {
       body: ContentConstraint(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
+            : _error != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'common.error_loading_data'.tr(),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _retry,
+                        icon: const Icon(Icons.refresh),
+                        label: Text('common.tryAgain'.tr()),
+                      ),
+                    ],
+                  ),
+                ),
+              )
             : _queue.isEmpty
             ? Center(child: Text('catalog.review.empty'.tr()))
             : ListView.separated(

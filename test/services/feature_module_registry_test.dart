@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/app/routes.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/testing.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +19,8 @@ import '../helpers/in_memory_preferences_repository.dart';
 class _Context extends Mock implements BuildContext {}
 
 class _State extends Mock implements GoRouterState {}
+
+class _Auth extends Mock implements IAuthService {}
 
 /// A catalog of kill-switchable built modules, one per `id: dependencies`.
 String _catalog(Map<String, List<String>> modules) => [
@@ -413,19 +418,87 @@ void main() {
     });
 
     for (final production in [true, false]) {
-      test('keep standard modules on and paid modules '
-          '${production ? 'off' : 'on'} '
+      test('respect productionDefault and keep standard modules on and paid '
+          'modules ${production ? 'off' : 'on'} '
           '${production ? 'in' : 'outside'} production', () {
         final defaults = registry.remoteConfigDefaults(production: production);
         for (final m in registry.modules.where((m) => m.killSwitchable)) {
-          expect(
-            defaults[m.remoteConfigKey],
-            m.entitlement == 'standard' || !production,
-            reason: m.id,
-          );
+          final expected =
+              !production ||
+              (m.productionDefault ?? m.entitlement == 'standard');
+          expect(defaults[m.remoteConfigKey], expected, reason: m.id);
         }
       });
     }
+
+    test(
+      'unfinished standard modules default off in production and on in dev',
+      () {
+        final prodDefaults = registry.remoteConfigDefaults(production: true);
+        final devDefaults = registry.remoteConfigDefaults(production: false);
+        for (final key in [
+          'module_shared_catalog',
+          'module_transfers',
+          'module_purchase_history',
+        ]) {
+          expect(prodDefaults[key], isFalse, reason: '$key in prod');
+          expect(devDefaults[key], isTrue, reason: '$key in dev');
+        }
+        expect(prodDefaults['module_inventory'], isTrue);
+        expect(prodDefaults['module_barcode_scan'], isTrue);
+        expect(prodDefaults['module_receipt_scan'], isTrue);
+      },
+    );
+  });
+
+  test('featureModuleRedirect redirects gated modules when disabled', () async {
+    addTearDown(getIt.reset);
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final resolver = bundledResolver(
+      preferences,
+      off: {'module_transfers', 'module_purchase_history'},
+    );
+    addTearDown(resolver.dispose);
+    getIt.registerSingleton(resolver);
+
+    expect(
+      featureModuleRedirect(FeatureModuleIds.transfers)(_Context(), _State()),
+      '/dashboard',
+    );
+    expect(
+      featureModuleRedirect(FeatureModuleIds.purchaseHistory)(
+        _Context(),
+        _State(),
+      ),
+      '/dashboard',
+    );
+    expect(
+      featureModuleRedirect(FeatureModuleIds.storePurchaseSync)(
+        _Context(),
+        _State(),
+      ),
+      '/dashboard',
+    );
+    expect(
+      featureModuleRedirect(FeatureModuleIds.inventory)(_Context(), _State()),
+      isNull,
+    );
+  });
+
+  test('catalogReviewRedirect blocks non-admins and permits admins', () async {
+    addTearDown(getIt.reset);
+    final auth = _Auth();
+    when(auth.getUserId).thenReturn('user-1');
+    final catalog = FakeCatalogApi();
+    getIt
+      ..registerSingleton<IAuthService>(auth)
+      ..registerSingleton<CatalogApi>(catalog);
+
+    expect(await catalogReviewRedirect(_Context(), _State()), '/settings');
+
+    catalog.canReview = true;
+    expect(await catalogReviewRedirect(_Context(), _State()), isNull);
   });
 
   test('an unknown module id is an error', () {

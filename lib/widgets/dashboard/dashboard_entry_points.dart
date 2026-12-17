@@ -149,7 +149,8 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                       ? 'dashboard.noCameraHint'.tr()
                       : null,
                 ),
-              if (_integrations?.connections.isNotEmpty ?? false)
+              if (enabled(FeatureModuleIds.storePurchaseSync) &&
+                  (_integrations?.connections.isNotEmpty ?? false))
                 DashboardActionButton(
                   icon: Icons.hub_outlined,
                   label: 'dashboard.integrations'.tr(),
@@ -209,7 +210,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                 label: 'activity.title'.tr(),
                 onTap: () => context.go('/dashboard/activity'),
               ),
-              if (inventory && widget.canTransfer)
+              if (enabled(FeatureModuleIds.transfers) && widget.canTransfer)
                 DashboardActionButton(
                   icon: Icons.move_up,
                   label: 'dashboard.transfer'.tr(),
