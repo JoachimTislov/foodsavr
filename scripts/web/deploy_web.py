@@ -110,7 +110,7 @@ def build_defines(environment: str, recaptcha: str = "", reporter: str = "", end
     if recaptcha:
         defines.append(f"--dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY={recaptcha}")
     else:
-        warn("RECAPTCHA_ENTERPRISE_SITE_KEY is missing; App Check uses a placeholder key.")
+        warn("RECAPTCHA_ENTERPRISE_SITE_KEY is missing; Web App Check will be skipped.")
     if reporter:
         defines.append(f"--dart-define=ERROR_REPORTER={reporter}")
     if endpoint:

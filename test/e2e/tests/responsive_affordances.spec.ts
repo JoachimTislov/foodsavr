@@ -28,7 +28,9 @@ test.describe('Responsive design system and platform affordances (#532)', () => 
       exact: true,
     });
     await expect(dashboardCrumb).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Back', exact: true }),
+    ).toHaveCount(0);
     await dashboardCrumb.click();
 
     await expect(page.getByText('Quick Actions')).toBeVisible({ timeout: 15_000 });
@@ -45,7 +47,9 @@ test.describe('Responsive design system and platform affordances (#532)', () => 
     await page.getByRole('button', { name: 'Product registry', exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard\/registry$/, { timeout: 15_000 });
 
-    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(1);
+    await expect(
+      page.getByRole('button', { name: 'Back', exact: true }),
+    ).toHaveCount(1);
     await expect(
       page.getByRole('button', { name: 'Back to Dashboard', exact: true }),
     ).toHaveCount(0);

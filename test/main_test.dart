@@ -82,6 +82,63 @@ void main() {
     test('dummyOptions uses demo project ID', () {
       expect(dummyOptions.projectId, 'demo-project');
     });
+
+    test('shouldActivateAppCheck skips blank keys on web and emulators', () {
+      expect(
+        shouldActivateAppCheck(
+          useEmulators: false,
+          alreadyInitialized: false,
+          isWeb: true,
+          recaptchaKey: '',
+        ),
+        isFalse,
+      );
+      expect(
+        shouldActivateAppCheck(
+          useEmulators: false,
+          alreadyInitialized: false,
+          isWeb: true,
+          recaptchaKey: '   ',
+        ),
+        isFalse,
+      );
+      expect(
+        shouldActivateAppCheck(
+          useEmulators: false,
+          alreadyInitialized: false,
+          isWeb: true,
+          recaptchaKey: 'site-key-123',
+        ),
+        isTrue,
+      );
+      expect(
+        shouldActivateAppCheck(
+          useEmulators: false,
+          alreadyInitialized: false,
+          isWeb: false,
+          recaptchaKey: '',
+        ),
+        isTrue,
+      );
+      expect(
+        shouldActivateAppCheck(
+          useEmulators: true,
+          alreadyInitialized: false,
+          isWeb: true,
+          recaptchaKey: 'site-key-123',
+        ),
+        isFalse,
+      );
+      expect(
+        shouldActivateAppCheck(
+          useEmulators: false,
+          alreadyInitialized: true,
+          isWeb: true,
+          recaptchaKey: 'site-key-123',
+        ),
+        isFalse,
+      );
+    });
   });
 
   group('MyApp Widget', () {

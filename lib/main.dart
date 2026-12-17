@@ -49,6 +49,23 @@ const dummyOptions = FirebaseOptions(
 
 var initializedAppCheck = false;
 
+/// Whether Firebase App Check should be activated for this startup.
+///
+/// On web, passing an empty site key to `ReCaptchaEnterpriseProvider` breaks
+/// requests when App Check is unconfigured, so web activation is skipped
+/// whenever `RECAPTCHA_ENTERPRISE_SITE_KEY` is blank.
+@visibleForTesting
+bool shouldActivateAppCheck({
+  required bool useEmulators,
+  required bool alreadyInitialized,
+  required bool isWeb,
+  required String recaptchaKey,
+}) {
+  if (useEmulators || alreadyInitialized) return false;
+  if (isWeb && recaptchaKey.trim().isEmpty) return false;
+  return true;
+}
+
 /// Firebase options of [environment]: the production project's for
 /// `production`, the tracked test project's otherwise. Production without
 /// configured options throws rather than falling back to test.
@@ -185,18 +202,28 @@ Future<void> _startApp() async {
   }
 
   if (!Config.useEmulators && !initializedAppCheck) {
-    if (Config.isProduction && kIsWeb && recaptchaKey.isEmpty) {
-      logger.w('RECAPTCHA_ENTERPRISE_SITE_KEY is not set.');
+    if (shouldActivateAppCheck(
+      useEmulators: Config.useEmulators,
+      alreadyInitialized: initializedAppCheck,
+      isWeb: kIsWeb,
+      recaptchaKey: recaptchaKey,
+    )) {
+      await FirebaseAppCheck.instance.activate(
+        providerWeb: recaptchaKey.trim().isNotEmpty
+            ? ReCaptchaEnterpriseProvider(recaptchaKey.trim())
+            : null,
+        // Debug builds get no Play Integrity verdict; they log a debug token
+        // to register under App Check > Manage debug tokens.
+        providerAndroid: kDebugMode
+            ? AndroidDebugProvider()
+            : AndroidPlayIntegrityProvider(),
+      );
+      initializedAppCheck = true;
+    } else if (kIsWeb && recaptchaKey.trim().isEmpty) {
+      logger.w(
+        'RECAPTCHA_ENTERPRISE_SITE_KEY is not set; skipping Web App Check activation.',
+      );
     }
-    await FirebaseAppCheck.instance.activate(
-      providerWeb: ReCaptchaEnterpriseProvider(recaptchaKey),
-      // Debug builds get no Play Integrity verdict; they log a debug token
-      // to register under App Check > Manage debug tokens.
-      providerAndroid: kDebugMode
-          ? AndroidDebugProvider()
-          : AndroidPlayIntegrityProvider(),
-    );
-    initializedAppCheck = true;
   }
 
   await EasyLocalization.ensureInitialized();
