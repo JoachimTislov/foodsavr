@@ -79,13 +79,13 @@ final class SharedCatalogProvenance {
   final DateTime? retrievedAt;
 
   Map<String, dynamic> toJson() => {
-        'sourceId': sourceId,
-        'confidence': confidence,
-        if (sourceUrl != null) 'sourceUrl': sourceUrl,
-        if (license != null) 'license': license,
-        if (retrievedAt != null)
-          'retrievedAt': retrievedAt!.toUtc().toIso8601String(),
-      };
+    'sourceId': sourceId,
+    'confidence': confidence,
+    if (sourceUrl != null) 'sourceUrl': sourceUrl,
+    if (license != null) 'license': license,
+    if (retrievedAt != null)
+      'retrievedAt': retrievedAt!.toUtc().toIso8601String(),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -98,13 +98,13 @@ final class SharedCatalogProvenance {
 
   @override
   int get hashCode => Object.hash(
-        runtimeType,
-        sourceId,
-        confidence,
-        sourceUrl,
-        license,
-        retrievedAt?.toUtc(),
-      );
+    runtimeType,
+    sourceId,
+    confidence,
+    sourceUrl,
+    license,
+    retrievedAt?.toUtc(),
+  );
 }
 
 /// GTIN-keyed shared-catalog product fact (no prices).
@@ -152,14 +152,14 @@ final class SharedCatalogRecord {
   final SharedCatalogProvenance provenance;
 
   Map<String, dynamic> toJson() => {
-        'gtin': gtin.toJson(),
-        'name': name,
-        if (brand != null) 'brand': brand,
-        if (category != null) 'category': category,
-        if (netContent != null) 'netContent': netContent,
-        if (unit != null) 'unit': unit,
-        'provenance': provenance.toJson(),
-      };
+    'gtin': gtin.toJson(),
+    'name': name,
+    if (brand != null) 'brand': brand,
+    if (category != null) 'category': category,
+    if (netContent != null) 'netContent': netContent,
+    if (unit != null) 'unit': unit,
+    'provenance': provenance.toJson(),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -174,15 +174,15 @@ final class SharedCatalogRecord {
 
   @override
   int get hashCode => Object.hash(
-        runtimeType,
-        gtin,
-        name,
-        brand,
-        category,
-        netContent,
-        unit,
-        provenance,
-      );
+    runtimeType,
+    gtin,
+    name,
+    brand,
+    category,
+    netContent,
+    unit,
+    provenance,
+  );
 
   static String? _optionalTrim(String? value) {
     final trimmed = value?.trim();

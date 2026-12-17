@@ -17,7 +17,7 @@ import 'source.dart';
 
 final class SerpApiProductSource implements ProductSource {
   SerpApiProductSource({http.Client? client})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   final http.Client _client;
 
@@ -69,9 +69,8 @@ final class SerpApiProductSource implements ProductSource {
         );
       }
       final body = jsonDecode(response.body) as Map<String, dynamic>;
-      final shopping =
-          (body['shopping_results'] as List<dynamic>? ?? const [])
-              .cast<Map<String, dynamic>>();
+      final shopping = (body['shopping_results'] as List<dynamic>? ?? const [])
+          .cast<Map<String, dynamic>>();
       for (final item in shopping) {
         if (records.length >= limit) break;
         final gtinRaw = _extractGtin(item);
@@ -100,8 +99,8 @@ final class SerpApiProductSource implements ProductSource {
             provenance: SharedCatalogProvenance(
               sourceId: 'serpapi',
               confidence: 0.55,
-              sourceUrl: item['product_link'] as String? ??
-                  item['link'] as String?,
+              sourceUrl:
+                  item['product_link'] as String? ?? item['link'] as String?,
               license: 'serpapi-tos',
               retrievedAt: now,
             ),
@@ -152,7 +151,7 @@ final class SerpApiProductSource implements ProductSource {
 
 final class SerpApiDiscountSource implements DiscountSource {
   SerpApiDiscountSource({http.Client? client})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   final http.Client _client;
 
@@ -225,7 +224,8 @@ final class SerpApiDiscountSource implements DiscountSource {
           provenance: SharedCatalogProvenance(
             sourceId: 'serpapi',
             confidence: 0.5,
-            sourceUrl: item['product_link'] as String? ?? item['link'] as String?,
+            sourceUrl:
+                item['product_link'] as String? ?? item['link'] as String?,
             license: 'serpapi-tos',
             retrievedAt: now,
           ),

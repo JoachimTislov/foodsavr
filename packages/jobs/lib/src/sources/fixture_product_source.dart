@@ -45,11 +45,9 @@ final class FixtureProductSource implements ProductSource {
       }
     }
     final limit = options.limit;
-    final sliced =
-        limit == null ? records : records.take(limit).toList(growable: false);
-    return ProductSourceBatch(
-      records: sliced,
-      message: 'fixture ${file.path}',
-    );
+    final sliced = limit == null
+        ? records
+        : records.take(limit).toList(growable: false);
+    return ProductSourceBatch(records: sliced, message: 'fixture ${file.path}');
   }
 }

@@ -22,10 +22,7 @@ final class ProductSourceBatch {
 
 /// Result batch from a discount source for one seed product.
 final class DiscountSourceBatch {
-  const DiscountSourceBatch({
-    required this.facts,
-    this.message,
-  });
+  const DiscountSourceBatch({required this.facts, this.message});
 
   final List<DiscountFact> facts;
   final String? message;

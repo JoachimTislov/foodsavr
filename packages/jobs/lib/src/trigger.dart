@@ -5,18 +5,10 @@ import 'job_id.dart';
 import 'run_options.dart';
 import 'runner.dart';
 
-enum JobTriggerKind {
-  system,
-  admin,
-  user,
-}
+enum JobTriggerKind { system, admin, user }
 
 final class JobTriggerContext {
-  const JobTriggerContext({
-    required this.kind,
-    this.actorId,
-    this.requestedAt,
-  });
+  const JobTriggerContext({required this.kind, this.actorId, this.requestedAt});
 
   final JobTriggerKind kind;
   final String? actorId;

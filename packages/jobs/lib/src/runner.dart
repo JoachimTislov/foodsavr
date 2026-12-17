@@ -48,7 +48,8 @@ final class JobsRunner {
     Map<String, ProductSource>? productSources,
     Map<String, DiscountSource>? discountSources,
   }) : packageRoot = packageRoot ?? _guessPackageRoot(),
-       productSources = productSources ??
+       productSources =
+           productSources ??
            {
              'fixture': FixtureProductSource(
                packageRoot: packageRoot ?? _guessPackageRoot(),
@@ -56,7 +57,8 @@ final class JobsRunner {
              'openfoodfacts': OpenFoodFactsProductSource(),
              'serpapi': SerpApiProductSource(),
            },
-       discountSources = discountSources ??
+       discountSources =
+           discountSources ??
            {
              'serpapi': SerpApiDiscountSource(),
              'fixture': const _FixtureDiscountSource(),
@@ -138,7 +140,8 @@ final class JobsRunner {
     JobConfig config,
     JobRunOptions options,
   ) async {
-    final sourceIds = options.sourceIds ??
+    final sourceIds =
+        options.sourceIds ??
         [
           for (final source in config.sources)
             if (source.enabledByDefault) source.id,
@@ -205,8 +208,7 @@ final class JobsRunner {
         status: 'error',
         rowsWritten: 0,
         rowsRejected: 0,
-        message:
-            'discounts runs system_on_behalf_of_user; pass --owner=<uid>',
+        message: 'discounts runs system_on_behalf_of_user; pass --owner=<uid>',
       );
     }
 
@@ -241,7 +243,8 @@ final class JobsRunner {
       );
     }
 
-    final sourceIds = options.sourceIds ??
+    final sourceIds =
+        options.sourceIds ??
         [
           for (final source in config.sources)
             if (source.enabledByDefault) source.id,
@@ -317,10 +320,7 @@ final class JobsRunner {
       return const [];
     }
     final scope = config.scope.categories.first;
-    return store.listSharedCatalog(
-      limit: options.limit,
-      categoryScope: scope,
-    );
+    return store.listSharedCatalog(limit: options.limit, categoryScope: scope);
   }
 
   static String _guessPackageRoot() {
