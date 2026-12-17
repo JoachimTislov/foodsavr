@@ -9,6 +9,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 - Be minimal. Write nothing beyond what the user strictly needs to know.
 - Put decisions and verification in commit messages, GitHub issues or PRs, and specs as appropriate.
 - Keep comments and console output professional; no emojis.
+- Write plain US English.
 - Do not stop for a question you can answer: with a strong recommendation and a low-risk, reversible change, make it and report it.
 - A question that must be asked blocks only the work that depends on its answer; start or continue everything else before ending the turn.
 - Use UTF-8 JSONL for repository-maintained logs, one object per line, with a final newline and no blank lines.
