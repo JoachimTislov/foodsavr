@@ -34,7 +34,7 @@ Unlocks `bot` access to sites without APIs (retailer order history, loyalty port
 
 ## Risks and constraints
 
-- AGPL obligations if self-hosted and modified (verify licence).
+- AGPL obligations if self-hosted and modified (verify license).
 
 ## Existing work
 

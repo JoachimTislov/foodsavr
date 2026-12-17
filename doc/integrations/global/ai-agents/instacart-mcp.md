@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Instacart MCP server (official)
 
-Instacart publishes an MCP server that lets assistants check which stores fulfil an order, find retailer inventory for a recipe's ingredients, and add, swap or remove products and track the current order. Primarily for building carts, not reading order history.
+Instacart publishes an MCP server that lets assistants check which stores fulfill an order, find retailer inventory for a recipe's ingredients, and add, swap or remove products and track the current order. Primarily for building carts, not reading order history.
 
 ## Access
 

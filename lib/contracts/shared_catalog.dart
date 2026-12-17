@@ -93,7 +93,7 @@ final class SharedCatalogProvenance {
   /// Optional URL of the source record.
   final String? sourceUrl;
 
-  /// Optional licence marker, for example `CC-BY-4.0` or `ODbL`.
+  /// Optional license marker, for example `CC-BY-4.0` or `ODbL`.
   final String? license;
 
   /// When the fact was retrieved from the source.

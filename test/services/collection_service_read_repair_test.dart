@@ -134,16 +134,16 @@ void main() {
   });
 
   test('a queued repair does not delay a read', () async {
-    final acknowledgement = Completer<void>();
-    addTearDown(acknowledgement.complete);
+    final acknowledgment = Completer<void>();
+    addTearDown(acknowledgment.complete);
     when(
       () => repository.pruneMissingProducts(any(), any()),
-    ).thenAnswer((_) => acknowledgement.future);
+    ).thenAnswer((_) => acknowledgment.future);
 
     final (_, visible) = await service.loadContents(collection);
     expect(visible.map((product) => product.id), ['a', 'b']);
     expect(await service.resolveCounts('u1', [collection]), {'c1': 2});
-    expect(acknowledgement.isCompleted, isFalse);
+    expect(acknowledgment.isCompleted, isFalse);
   });
 
   test('a failed repair never fails the read', () async {

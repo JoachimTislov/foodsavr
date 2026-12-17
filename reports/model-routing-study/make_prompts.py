@@ -201,7 +201,7 @@ To keep shopping-list checkoffs responsive offline, `SyncStatus.queue` returns o
    - `SyncStatus.queue(Future<void> Function() write, {void Function()? onRejected})`
    - `ICollectionRepository.removeProduct` and `ICollectionRepository.removeProducts` (and `CollectionRepository` implementation)
    - `CollectionService.removeProductFromCollection` (and batch removal if applicable)
-2. In `SyncStatus.queue`: invoke `onRejected` **only** when a write fails **after** the acknowledgement timeout (not when it succeeds, and not when it throws synchronously/before the timeout where the caller already receives the rethrown error). Still decrement `pendingWrites` cleanly.
+2. In `SyncStatus.queue`: invoke `onRejected` **only** when a write fails **after** the acknowledgment timeout (not when it succeeds, and not when it throws synchronously/before the timeout where the caller already receives the rethrown error). Still decrement `pendingWrites` cleanly.
 3. In `PurchaseHistoryService`: support withdrawing a previously recorded purchase entry (serialized with record operations so concurrent writes do not race).
 4. In `CollectionDetailView`: when checking off a shopping-list item, wire `onRejected` on `removeProductFromCollection` so that if the server rejects the removal later, the recorded purchase is withdrawn from `PurchaseHistoryService` and the UI updates to no longer show that withdrawn purchase.
 5. Add or update unit/widget tests under `test/` covering `SyncStatus` late-rejection reporting and shopping purchase withdrawal.""",
@@ -212,7 +212,7 @@ Shopping list removals return early while queued offline, and the bought item ge
 
 **Acceptance Criteria**
 1. Add optional named `void Function()? onRejected` to `SyncStatus.queue`, `ICollectionRepository.removeProduct` / `removeProducts`, `CollectionRepository`, and `CollectionService.removeProductFromCollection`.
-2. `SyncStatus.queue` calls `onRejected` only when a queued write fails after the acknowledgement timeout (not on success, and not when an error is rethrown before timeout).
+2. `SyncStatus.queue` calls `onRejected` only when a queued write fails after the acknowledgment timeout (not on success, and not when an error is rethrown before timeout).
 3. `PurchaseHistoryService` can withdraw a recorded purchase cleanly (serialized with recording).
 4. When a shopping-list checkoff removal is rejected later, `CollectionDetailView` withdraws the recorded purchase so it disappears from history.
 5. Add or update unit/widget tests under `test/` covering late rejection and purchase withdrawal.""",

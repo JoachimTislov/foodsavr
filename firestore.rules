@@ -305,7 +305,7 @@ service cloud.firestore {
 
     // ---- owners/{uid}/pending: paused-inventory outbox (D8) -----------
     // One create-only operation per id, applied once when inventory resumes
-    // and cancelled by deleting it (an unchecked item) before that. It never
+    // and canceled by deleting it (an unchecked item) before that. It never
     // changes: what was queued is what applies.
 
     function validPendingOperation(operationId, ownerId, data) {

@@ -34,7 +34,7 @@ Accounts, balances, transactions (booking date, amount, currency, counterparty/m
 
 ## Risks and constraints
 
-- Commercial agreement; AIS licence or sponsorship needed.
+- Commercial agreement; AIS license or sponsorship needed.
 
 ## Existing work
 

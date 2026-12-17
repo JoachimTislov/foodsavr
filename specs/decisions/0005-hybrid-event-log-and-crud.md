@@ -96,7 +96,7 @@ Rule 6 needs a server runtime (#321), so the worker cannot exist on Spark. Waiti
 The transition ends, and `products` stops being edited by the client (rule 1 applies in full), when all of these hold:
 
 1. The worker (#321) runs on Cloud Run on Blaze.
-2. The worker has replayed the inbox into `events`, and an `inventory` projection matches the `products` rows for the owner; a mismatch caused by a lost `products` update (rule 3) is resolved in favour of the projection.
+2. The worker has replayed the inbox into `events`, and an `inventory` projection matches the `products` rows for the owner; a mismatch caused by a lost `products` update (rule 3) is resolved in favor of the projection.
 3. The app reads inventory and consumption from projections, and user edits to derived data go through commands (`corrected`, `dismissed`).
 4. `products` is split into a derived inventory projection and a user-authored catalog (see Consequences).
 

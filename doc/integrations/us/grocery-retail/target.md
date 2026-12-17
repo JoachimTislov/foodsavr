@@ -27,7 +27,7 @@ Target's website uses an internal aggregation API (RedSky). It is usable for pro
 
 ## Data
 
-Product (TCIN, UPC), price, promotions, store fulfilment.
+Product (TCIN, UPC), price, promotions, store fulfillment.
 
 ## FoodSavr mapping
 

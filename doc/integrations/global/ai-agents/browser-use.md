@@ -38,7 +38,7 @@ Unlocks `bot` access to sites without APIs (retailer order history, loyalty port
 
 ## Existing work
 
-- Open-source (licence unverified).
+- Open-source (license unverified).
 
 ## Sources
 

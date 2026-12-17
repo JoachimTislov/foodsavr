@@ -1231,7 +1231,7 @@ def gate_runs(repo: str, token: str) -> list[dict[str, Any]]:
 def supersession(runs: list[dict[str, Any]], me: int) -> str | None:
     """'exit' when a newer gate run will act, 'wait' while an older one acts, else None.
 
-    Replaces a concurrency group: cancelled queued runs would mark develop's
+    Replaces a concurrency group: canceled queued runs would mark develop's
     checks as failing, and the newest event's run always executes.
     """
     active = [r for r in runs if r["status"] in ACTIVE and r["id"] != me and r["event"] != "pull_request_target"

@@ -22,7 +22,7 @@ SEB runs developer.sebgroup.com with account information and payment APIs. Merch
 
 ## Access
 
-- **api-public (regulated)** — portal opened publicly in 2018 with sandbox data for account information and payments; production data requires a PSD2 licence from a national authority; customer consent through Mobile BankID. Current endpoint details not verified (sources are 2018-2019).
+- **api-public (regulated)** — portal opened publicly in 2018 with sandbox data for account information and payments; production data requires a PSD2 license from a national authority; customer consent through Mobile BankID. Current endpoint details not verified (sources are 2018-2019).
 - Aggregator route recommended for an unlicensed app.
 
 ## Data
@@ -35,7 +35,7 @@ Merchant-level purchases; same as `se-swedbank`.
 
 ## Risks and constraints
 
-PSD2 licence or aggregator contract; consent renewal.
+PSD2 license or aggregator contract; consent renewal.
 
 ## Existing work
 
@@ -43,5 +43,5 @@ None reviewed.
 
 ## Sources
 
-- https://sebgroup.com/press/news/devportal — portal launch, sandbox, licence and BankID consent
+- https://sebgroup.com/press/news/devportal — portal launch, sandbox, license and BankID consent
 - https://sebgroup.com/press/news/seb-releases-first-live-data-for-psd2-apis — live data release

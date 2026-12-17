@@ -22,7 +22,7 @@ Danish banks expose PSD2 account-information APIs. Merchant-level data only: sho
 
 ## Access
 
-- **api-partner** — Danske Bank documents PSD2 APIs for Denmark; production requires a QWAC and QSEAL from a QTSP and PSD2 TPP authorisation ([Danske regulatory APIs](https://developers.danskebank.com/regulatory-apis)). Danish production access is restricted to authorised TPPs per a Danish portal snippet (BEC portal: [apiportal00041.prod.bec.dk](https://apiportal00041.prod.bec.dk/openbanking/sandbox/node/36)). Jyske and Sydbank run on Bankdata; Nykredit, Spar Nord and Arbejdernes Landsbank on BEC ([Enable Banking DK](https://enablebanking.com/docs/markets/dk/)). Sandboxes: Nordea, Saxo, VestjyskBank via Enable Banking; others per bank portal (unverified).
+- **api-partner** — Danske Bank documents PSD2 APIs for Denmark; production requires a QWAC and QSEAL from a QTSP and PSD2 TPP authorization ([Danske regulatory APIs](https://developers.danskebank.com/regulatory-apis)). Danish production access is restricted to authorized TPPs per a Danish portal snippet (BEC portal: [apiportal00041.prod.bec.dk](https://apiportal00041.prod.bec.dk/openbanking/sandbox/node/36)). Jyske and Sydbank run on Bankdata; Nykredit, Spar Nord and Arbejdernes Landsbank on BEC ([Enable Banking DK](https://enablebanking.com/docs/markets/dk/)). Sandboxes: Nordea, Saxo, VestjyskBank via Enable Banking; others per bank portal (unverified).
 - Via an aggregator (Enable Banking lists Danske, Nordea, Jyske, Sydbank, Nykredit, Spar Nord, Arbejdernes Landsbank) — simpler than per-bank onboarding ([Enable Banking DK](https://enablebanking.com/docs/markets/dk/)).
 - Auth: redirect OAuth 2.0; MitID SCA (app-to-app redirect for Danske and Nykredit group).
 
@@ -36,7 +36,7 @@ Grocery-merchant transactions as "purchase happened" nudges and spend stats. No 
 
 ## Risks and constraints
 
-TPP licence or aggregator contract; SCA re-consent; GDPR financial data; bank-specific quirks.
+TPP license or aggregator contract; SCA re-consent; GDPR financial data; bank-specific quirks.
 
 ## Existing work
 

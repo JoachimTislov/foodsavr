@@ -16,7 +16,7 @@ Across **110 non-quota benchmark runs** (+1 quota halt) covering **16 validated 
   - `gpt-6-luna` (`codex`, cheap): **13 / 16** pass, **15 / 16** analyze clean, **22.7 s** median wall time — **achieved completely blind**, because Codex's `workspace-write` sandbox blocked writes to Flutter's SDK cache (`engine.realm` / `lockfile`), preventing both `dart analyze` and `flutter test` during its turn.
   - `gemini-4-neon-medium` (`agy`, strong): **13 / 16** pass, **16 / 16** analyze clean, **199.1 s** median wall time.
 - **Cheap-tier models matched or beat strong-tier siblings** on this small-change dataset (`gpt-6-luna` 13/16 vs `gpt-6.2-astra` 10/16; `gemini-4-hydrogen-low` 13/16 vs `gemini-4-neon-medium` 13/16; `claude-haiku-5-5` 11/16 at $0.098 list-price equivalent vs `claude-opus-5-5` 12/16 at $3.112 — **32× cheaper**). Given small sample sizes (`n = 16`, ±2–3 tasks is within noise), treat top models as statistically tied rather than strictly ordered.
-- **78.6% of all failures (22 / 28) were `wrong behaviour`**, not Dart syntax, type, or symbol mistakes. The dominant root causes were:
+- **78.6% of all failures (22 / 28) were `wrong behavior`**, not Dart syntax, type, or symbol mistakes. The dominant root causes were:
   1. **Underspecified requirements** (`T04`: 0/7 passed because the commit silently removed Retry on `disabledInSettings` without stating it in the commit message; `T14`: flagships chose `"Expired"` instead of `"Expired 1 day ago"`).
   2. **Flutter widget-tree runtime invariants invisible to `dart analyze`** (`T16`: 3 models replaced `Row` with `Wrap` around `DashboardActionChip` which internally used `Expanded`, causing `ParentDataWidget` runtime crashes; `T15`: 49 px `RenderFlex` overflow at 2× text scale; `T02`: strict `<` edge check in `Rect.contains(banner.bottomRight)`).
   3. **Agent timeouts** (`4 / 28` failures: `glm-5.3` timed out at 540 s on 2/4 tasks, `qwen4-max` on 1/10, `claude-opus-5-5` on 1/16).
@@ -31,13 +31,13 @@ Across **110 non-quota benchmark runs** (+1 quota halt) covering **16 validated 
 
 | Model | CLI (Provider) | Tier | `n` | Analyze Clean | Hidden Tests Pass | Overall Pass | Pass (excl. T04) | Median Wall | Median Input Tok | Median Output Tok | Reported Cost (USD) | Failures |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `gemini-4-hydrogen-low` | `agy` (google) | cheap | 16 | 16/16 (100%) | 13/16 | **13/16 (81.2%)** | 13/15 (86.7%) | 64.4 s | 139,808 | 3,083 | n/a | 3 wrong behaviour |
-| `gpt-6-luna` | `codex` (openai) | cheap | 16 | 15/16 (94%) | 13/16 | **13/16 (81.2%)** | 13/15 (86.7%) | **22.7 s** | 97,256 | 799 | n/a | 2 wrong behaviour, 1 unknown symbol |
-| `gemini-4-neon-medium` | `agy` (google) | strong | 16 | 16/16 (100%) | 13/16 | **13/16 (81.2%)** | 13/15 (86.7%) | 199.1 s | 502,016 | 10,204 | n/a | 3 wrong behaviour |
-| `claude-opus-5-5` | `claude` (anthropic) | strong | 16 | 15/16 (94%) | 12/16 | **12/16 (75.0%)** | 12/15 (80.0%) | 53.2 s | 117,624 | 2,101 | $3.112* | 3 wrong behaviour, 1 timeout |
-| `claude-haiku-5-5` | `claude` (anthropic) | cheap | 16 | 16/16 (100%) | 11/16 | **11/16 (68.8%)** | 11/15 (73.3%) | 30.4 s | 111,729 | 3,353 | $0.098* | 5 wrong behaviour |
-| `gpt-6.2-astra` | `codex` (openai) | strong | 16 | 16/16 (100%) | 10/16 | **10/16 (62.5%)** | 10/15 (66.7%) | 26.8 s | 98,224 | 514 | n/a | 5 wrong behaviour, 1 type error |
-| `qwen4-max` | `opencode` (opencode-go) | strong | 10† | 9/10 (90%) | 8/10 | **8/10 (80.0%)** | 8/9 (88.9%) | 144.9 s | 385,529 | 7,925 | $0.000‡ | 1 wrong behaviour, 1 timeout (+1 quota halt) |
+| `gemini-4-hydrogen-low` | `agy` (google) | cheap | 16 | 16/16 (100%) | 13/16 | **13/16 (81.2%)** | 13/15 (86.7%) | 64.4 s | 139,808 | 3,083 | n/a | 3 wrong behavior |
+| `gpt-6-luna` | `codex` (openai) | cheap | 16 | 15/16 (94%) | 13/16 | **13/16 (81.2%)** | 13/15 (86.7%) | **22.7 s** | 97,256 | 799 | n/a | 2 wrong behavior, 1 unknown symbol |
+| `gemini-4-neon-medium` | `agy` (google) | strong | 16 | 16/16 (100%) | 13/16 | **13/16 (81.2%)** | 13/15 (86.7%) | 199.1 s | 502,016 | 10,204 | n/a | 3 wrong behavior |
+| `claude-opus-5-5` | `claude` (anthropic) | strong | 16 | 15/16 (94%) | 12/16 | **12/16 (75.0%)** | 12/15 (80.0%) | 53.2 s | 117,624 | 2,101 | $3.112* | 3 wrong behavior, 1 timeout |
+| `claude-haiku-5-5` | `claude` (anthropic) | cheap | 16 | 16/16 (100%) | 11/16 | **11/16 (68.8%)** | 11/15 (73.3%) | 30.4 s | 111,729 | 3,353 | $0.098* | 5 wrong behavior |
+| `gpt-6.2-astra` | `codex` (openai) | strong | 16 | 16/16 (100%) | 10/16 | **10/16 (62.5%)** | 10/15 (66.7%) | 26.8 s | 98,224 | 514 | n/a | 5 wrong behavior, 1 type error |
+| `qwen4-max` | `opencode` (opencode-go) | strong | 10† | 9/10 (90%) | 8/10 | **8/10 (80.0%)** | 8/9 (88.9%) | 144.9 s | 385,529 | 7,925 | $0.000‡ | 1 wrong behavior, 1 timeout (+1 quota halt) |
 | `glm-5.3` | `opencode` (opencode-go) | mid | 4† | 2/4 (50%) | 2/4 | **2/4 (50.0%)** | 2/4 (50.0%) | 419.2 s | 1,589,418 | 7,139 | $0.000‡ | 2 timeout |
 
 \* `claude` reports list-price API equivalent (`total_cost_usd`) even on a subscription plan.  
@@ -49,7 +49,7 @@ Across **110 non-quota benchmark runs** (+1 quota halt) covering **16 validated 
 
 ## Per-Task Pass Matrix
 
-`PASS` = analyze clean + all hidden tests pass · `BEHAV` = wrong behaviour · `TYPE` = runtime `TypeError` · `SYMB` = `unknown symbol` (`undefined_identifier`) · `TIME` = 540 s CLI timeout · `QUOTA` = provider quota halt · `--` = not run after provider halt.
+`PASS` = analyze clean + all hidden tests pass · `BEHAV` = wrong behavior · `TYPE` = runtime `TypeError` · `SYMB` = `unknown symbol` (`undefined_identifier`) · `TIME` = 540 s CLI timeout · `QUOTA` = provider quota halt · `--` = not run after provider halt.
 
 | Task | `opus` | `haiku` | `astra` | `luna` | `neon` | `hydro` | `qwen4` | `glm53` | Pass/Att | Commit Subject |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|---:|---|
@@ -78,7 +78,7 @@ Ten of the 16 tasks (`T01`, `T03`, `T05`–`T09`, `T11`–`T13`) had near-100% p
 
 | Failure Class | Count | Share | Where It Happened | Concrete Root Cause |
 |---|---:|---:|---|---|
-| **Wrong behaviour** | 22 | 78.6% | `T04` (7), `T02` (5), `T14` (3), `T16` (3), `T10` (2), `T09` (1), `T15` (1) | Spec ambiguity (10), Flutter layout/ParentData runtime invariants (9), missed UI/logic edge cases (3). |
+| **Wrong behavior** | 22 | 78.6% | `T04` (7), `T02` (5), `T14` (3), `T16` (3), `T10` (2), `T09` (1), `T15` (1) | Spec ambiguity (10), Flutter layout/ParentData runtime invariants (9), missed UI/logic edge cases (3). |
 | **Timeout (540 s)** | 4 | 14.3% | `glm-5.3` (`T01`, `T02`), `qwen4-max` (`T02`), `claude-opus-5-5` (`T15`) | Long exploratory/test loops (`qwen4-max` ran 49 tool calls debugging `T02` via scratch widget tests; `glm-5.3` accumulated >1.5M input tokens). |
 | **Type error (runtime)** | 1 | 3.6% | `gpt-6.2-astra` (`T10`) | `Future.timeout` `onTimeout` callback returned `Future<StateError?>` instead of `Future<Never>` — passed `dart analyze`, threw `_TypeError` at runtime; Codex sandbox blocked `flutter test`. |
 | **Unknown symbol** | 1 | 3.6% | `gpt-6-luna` (`T10`) | Leftover `stagedWrites = true` (`undefined_identifier`) in `collection_repository.dart:201` — Codex sandbox blocked `dart analyze`, so the typo was never caught before submission. |

@@ -23,7 +23,7 @@ One member app (Coop medlem) covers Obs, Extra, Coop Prix, Coop Mega, Coop Marke
 ## Access
 
 - **api-private** — reverse-engineered REST at `api.coop.no` (a staging host is mentioned in the gist). Login: OpenID Connect via Auth0 at `login.coop.no`, Authorization Code + PKCE (S256). Payment step-up uses the Aera SDK (Coopay); not needed for read-only history.
-- No official developer API or partner programme found.
+- No official developer API or partner program found.
 
 ## Data
 

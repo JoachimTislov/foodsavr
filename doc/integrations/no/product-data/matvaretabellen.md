@@ -35,7 +35,7 @@ Enrichment for generic items without barcode (e.g. 'melk, lett'): nutrition and 
 
 ## Risks and constraints
 
-- No formal licence stated on the API page; it asks users to credit Matvaretabellen as the source.
+- No formal license stated on the API page; it asks users to credit Matvaretabellen as the source.
 - Generic foods only; Norwegian/English names.
 
 ## Existing work

@@ -133,7 +133,7 @@ Owner decision (2026-12-02, #594). Supersedes the review-switch part of the Nove
 - **`AUTO_REVIEW`** replaces both `SELF_MANAGED_MERGE` and `AGENT_AUTO_REVIEW_ENABLED`, which gave four states for two modes. Any value other than `false` (case-insensitive) is auto: automatic reviews run and the merge gate requires a head-bound attestation. Unset, empty or `false` is manual: no automatic review and no attestation requirement. Structural blockers and explicit human holds stay in both modes ([agent-system.md](../agent-system.md#31-trusted-author-auto-merge--adaptive-review-policy)).
 - **Validation is not a review setting**: every non-draft `develop` PR runs smoke Validation, whatever the review mode, and `merge/auto` still starts it on a draft ([ci-workflows.md](../ci-workflows.md)).
 - **Kill-switch**: `AUTO_REVIEW` is a live operational toggle, so Terraform rejects it in `actions_variables` and `environment_variables`. The owner switches with `make review-mode MODE=auto|manual`.
-- **Migration**: leave `AUTO_REVIEW` unset (manual, the live behaviour), deploy, then delete `SELF_MANAGED_MERGE` and `AGENT_AUTO_REVIEW_ENABLED`.
+- **Migration**: leave `AUTO_REVIEW` unset (manual, the live behavior), deploy, then delete `SELF_MANAGED_MERGE` and `AGENT_AUTO_REVIEW_ENABLED`.
 
 ## Amendment — December 8, 2026: label-free merge gate
 

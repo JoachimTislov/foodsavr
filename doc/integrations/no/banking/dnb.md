@@ -22,7 +22,7 @@ DNB publishes PSD2 APIs for registered third-party providers. Account informatio
 
 ## Access
 
-- **api-public** (regulated) — developer portal `https://developer.dnb.no/`; DNB's PSD2 page points developers there. Live account-information access needs TPP status: an AISP licence/registration and eIDAS certificate (general PSD2 rule; Norway-specific steps unverified). Sandbox for non-licensed developers: unverified.
+- **api-public** (regulated) — developer portal `https://developer.dnb.no/`; DNB's PSD2 page points developers there. Live account-information access needs TPP status: an AISP license/registration and eIDAS certificate (general PSD2 rule; Norway-specific steps unverified). Sandbox for non-licensed developers: unverified.
 - Easier route for FoodSavr: a licensed aggregator (Tink, Neonomics, Enable Banking, etc.; covered under `nordic/` or `eu/` if cataloged).
 
 ## Data
@@ -36,7 +36,7 @@ Merchant-level purchases: detect grocery visits (Rema, Kiwi...) to prompt "add w
 ## Risks and constraints
 
 - Regulatory burden of becoming an AISP, or dependence on an aggregator (cost, GDPR processor terms).
-- Consent re-authorisation every 90-180 days (PSD2 SCA rules; verify current).
+- Consent re-authorization every 90-180 days (PSD2 SCA rules; verify current).
 
 ## Existing work
 

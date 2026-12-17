@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Migros (Cumulus)
 
-Swiss retailer whose Cumulus programme keeps digital receipts. Migros staff say there is no public API. Community projects read receipts from cumulus.migros.ch.
+Swiss retailer whose Cumulus program keeps digital receipts. Migros staff say there is no public API. Community projects read receipts from cumulus.migros.ch.
 
 ## Access
 

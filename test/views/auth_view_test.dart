@@ -491,7 +491,7 @@ void main() {
     expect(find.text('page /dashboard'), findsOneWidget);
   });
 
-  testWidgets('hanging Facebook sign-in can be cancelled on AuthView', (
+  testWidgets('hanging Facebook sign-in can be canceled on AuthView', (
     tester,
   ) async {
     final completer = Completer<UserCredential>();

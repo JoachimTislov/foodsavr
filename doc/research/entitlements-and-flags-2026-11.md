@@ -18,7 +18,7 @@ Confidence markers: **[V]** official source confirms it. **[P]** partly verified
 | Plain Firestore doc (`config/flags`, `users/{uid}/…`) | Counts against 50k reads per day on Spark **[V]** | Official `cloud_firestore`, good on both platforms | Offline cache (web persistence must be enabled) | Exact per-UID docs that only an admin can write. This is a real security boundary when rules check it | About 1 s with a listener. Each change costs 1 read per connected client | $0 / $0 (about 13% of the daily read quota) / about $1.2 per month on Blaze (2M reads at ≤$0.06 per 100k **[U]**). Above roughly 66k flag reads per day, it alone exceeds Spark |
 | GrowthBook | Cloud Starter: 3 users, unlimited flags **[V]**. About 1M CDN requests per month **[U]**. OSS self-host is free | `growthbook_sdk_flutter` v4.x, lists web. SSE streaming via `backgroundSync` **[P]** | Cached payload | Rich attribute targeting, evaluated locally | Seconds with SSE (Cloud or proxy) | $0 / $0 / $0–40 (Pro is $40 per seat if the CDN cap is hit **[U]**) |
 | Unleash | OSS self-host is free (1 project, 2 envs) **[P]**. Cloud is about $75 per seat **[U]** | Frontend SDK needs Unleash Edge or the frontend API (that is a server). Flutter SDK quality not verified **[U]** | Bootstrap and cache | Strategies and constraints | Polling (about 15 s default) **[U]** | Self-host plus a server / same / same. Cloud from $75 per month |
-| Flagsmith | 50k requests per month, 1 seat **[V]** | `flagsmith` 6.x, Android plus web **[P]**. Offline behaviour not documented **[U]** | Cache API exists **[P]** | Identities and traits, segments | Polling. Real-time is a higher tier **[U]** | $0 / $45 (Start-Up, 1M) / about $45 plus overage or a higher plan **[P]** |
+| Flagsmith | 50k requests per month, 1 seat **[V]** | `flagsmith` 6.x, Android plus web **[P]**. Offline behavior not documented **[U]** | Cache API exists **[P]** | Identities and traits, segments | Polling. Real-time is a higher tier **[U]** | $0 / $45 (Start-Up, 1M) / about $45 plus overage or a higher plan **[P]** |
 | PostHog | 1M `/flags` requests per month free **[V]** | `posthog_flutter` 5.x supports iOS, Android and web **[P]** | Persists the last flags | Person properties and cohorts | Next reload (app start or `reloadFeatureFlags`). No client streaming **[U]** | $0 / $0 / about $100 (1M paid × $0.0001) **[V for rate]** |
 | LaunchDarkly | Developer: 1k client-side MAU **[P]** | `launchdarkly_flutter_client_sdk` 4.x, web plus WASM since 4.11 **[P]** | Persisted cache | Strongest (contexts, segments) | Streaming, sub-second | $0 / about $90–100 / about $900–1,000 per month at about $10 per 1k MAU **[P]** |
 
@@ -137,7 +137,7 @@ Store fees dominate: 15% of a NOK 39 plan is about NOK 6, which is more than the
 | Auth (Identity Platform) | 3k DAU on Spark (50k MAU free on Blaze); legacy Auth has no cap **[P]** |
 | Hosting | 10 GB storage; 360 MB per day transfer (sources conflict) **[P]** |
 | Unavailable | Functions, Cloud Run, Pub/Sub **[V]**; new Cloud Storage buckets (Blaze since 2024-10-30), and legacy Spark bucket access ended 2026-02-03 **[V]** |
-| Over-quota behaviour | The product shuts off for the rest of the period **[V]** |
+| Over-quota behavior | The product shuts off for the rest of the period **[V]** |
 
 **Read ceiling:** about 1,000 DAU at 50 reads per user-day (roughly 3–5k MAU). Writes cap near 2,000 DAU.
 

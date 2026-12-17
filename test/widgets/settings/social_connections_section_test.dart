@@ -104,7 +104,7 @@ void main() {
     });
   }
 
-  testWidgets('hanging Facebook link can be cancelled immediately', (
+  testWidgets('hanging Facebook link can be canceled immediately', (
     tester,
   ) async {
     useUser(signedInUser([providerInfo('password')]));

@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Żabka and Żappka
 
-Convenience chain with the Żappka app. No unofficial client found; a 2023 report describes an API flaw in the vendor system (Synerise) exploited for points, so treat access with caution. Loyalty programme closure was reported (date unverified).
+Convenience chain with the Żappka app. No unofficial client found; a 2023 report describes an API flaw in the vendor system (Synerise) exploited for points, so treat access with caution. Loyalty program closure was reported (date unverified).
 
 ## Access
 

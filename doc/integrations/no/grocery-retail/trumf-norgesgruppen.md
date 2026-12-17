@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Trumf (NorgesGruppen)
 
-Trumf is the shared bonus programme and app for NorgesGruppen chains: Kiwi, Meny, Spar, Joker, Nærbutikken, Jacobs, CC Mat. One account covers all chains, so a single entry is used; Kiwi (Kiwi PLUSS) and Spar have their own apps, but no separate APIs were found. The Trumf app offers digital receipts for partner stores covering the past 12 months (third-party listing) and Trumf Pay (since Aug 2024).
+Trumf is the shared bonus program and app for NorgesGruppen chains: Kiwi, Meny, Spar, Joker, Nærbutikken, Jacobs, CC Mat. One account covers all chains, so a single entry is used; Kiwi (Kiwi PLUSS) and Spar have their own apps, but no separate APIs were found. The Trumf app offers digital receipts for partner stores covering the past 12 months (third-party listing) and Trumf Pay (since Aug 2024).
 
 ## Access
 

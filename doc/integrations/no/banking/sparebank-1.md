@@ -35,7 +35,7 @@ Same as `dnb.md`: merchant-level grocery spend hints only.
 
 ## Risks and constraints
 
-AISP registration or aggregator dependency; consent renewal; one enrolment covering many banks must be verified.
+AISP registration or aggregator dependency; consent renewal; one enrollment covering many banks must be verified.
 
 ## Existing work
 
@@ -43,6 +43,6 @@ None specific to FoodSavr.
 
 ## Sources
 
-- https://www.bits.no/?p=2161 — portal list and shared enrolment
+- https://www.bits.no/?p=2161 — portal list and shared enrollment
 - https://psd2.soa.sparebank1.no/developer/getting-started — getting started
 - https://psd2.soa.sparebank1.no/developer/docs/documentation — documentation

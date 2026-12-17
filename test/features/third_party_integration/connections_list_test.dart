@@ -188,7 +188,7 @@ REMA_REVOCATION_URL=https://store.example/revoke
     },
   );
 
-  testWidgets('cancelling the confirmation keeps the connection', (
+  testWidgets('canceling the confirmation keeps the connection', (
     tester,
   ) async {
     await arrange();

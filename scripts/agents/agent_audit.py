@@ -566,7 +566,7 @@ def count_behind(merge, candidates):
 def job_log(repo, job_id):
     """Return a job's log text and whether log access is forbidden."""
     endpoint = api_path(repo, f"actions/jobs/{job_id}/logs")
-    # Job logs carry ANSI colour codes, which recent gh refuses to print without this flag.
+    # Job logs carry ANSI color codes, which recent gh refuses to print without this flag.
     logs = subprocess.run(["gh", "api", "--allow-escape-sequences", endpoint],
                           stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if logs.returncode and "unknown flag" in logs.stderr:

@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Zomato (Eternal)
 
-Zomato publishes an official MCP server manifest; no current public REST developer programme found.
+Zomato publishes an official MCP server manifest; no current public REST developer program found.
 
 ## Access
 

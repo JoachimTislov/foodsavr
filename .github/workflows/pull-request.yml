@@ -319,7 +319,7 @@ jobs:
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-  # Required check: the verdict of `Dart checks`. `always()` so a cancelled or failed
+  # Required check: the verdict of `Dart checks`. `always()` so a canceled or failed
   # suite fails it; a skipped required check run would count as passing.
   check:
     name: Check & Test

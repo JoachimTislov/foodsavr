@@ -84,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"merge-gate pause not confirmed: {error}", file=sys.stderr)
         return 1
     if cancelled:
-        print(f"merge-gate paused; cancelled and drained {len(cancelled)} active run(s)")
+        print(f"merge-gate paused; canceled and drained {len(cancelled)} active run(s)")
     else:
         print("merge-gate paused; no active runs")
     return 0
