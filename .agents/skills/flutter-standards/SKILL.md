@@ -40,7 +40,7 @@ A new feature follows that order: model → interface → repository → service
 - **UI guidelines.** Follow [the spec's UI guidelines](../../../specs/user-stories.md#ui-guidelines): sizes from `AppSizes`, inline add fields through `InlineSubmitField`.
 - **Material 3 through the theme.** Colors from `ColorScheme.fromSeed`; component styles and typography in the central `ThemeData` (`lib/utils/app_theme.dart`, `lib/constants/material3_config.dart`); light, dark, and system modes.
 - **No hard-coded values.** Constants in `lib/constants/`; user-facing strings through `easy_localization`.
-- **Errors** are logged with `logger` and surfaced with an informative snackbar.
+- **Errors** are logged with `logger` and surfaced with an informative snackbar, or an inline live-region banner when the error occurs inside a modal.
 - **Encapsulation**: keep markup in the file that uses it until a second user exists; extract only verified duplication.
 - **Style**: Effective Dart; `snake_case` files, `PascalCase` types, `camelCase` members, `_private`; `const` constructors and immutable widgets where possible; flat control flow (records, pattern matching, collection `if`/spread) over deep nesting.
 - **Tooling** for the app is Dart in `scripts/`; agent and CI tooling under `scripts/agents/`, `scripts/github/`, and `scripts/secrets/` is Python.

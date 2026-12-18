@@ -7,24 +7,10 @@ metadata:
 
 # Bug Fix
 
-Chains diagnosis, tracker filing, implementation, and escape-gap follow-up into one end-to-end pass. Each phase delegates its mechanics to the named skill instead of restating them.
+Run these phases in order through the named skills; each skill owns its mechanics.
 
-1. **Reproduce and prove root cause** (`diagnosing-bugs`):
-   - Build a tight, red-capable loop in the reported environment (against the named hosted environment when reported on test/staging/production, otherwise locally) with all tokens, keys, and raw user IDs redacted.
-   - Minimize the scenario and run falsification probes until every causal layer is proven, including deployment/config/rules drift and silent client error swallowing.
-   - *Done when*: one reproducible command goes red on the user's exact symptom and the root cause is proven by probe output rather than code reading alone.
-
-2. **Record the bug** (`issue`):
-   - Deduplicate across open and closed issues (`gh issue list --state all`) so prior closed fixes with similar symptoms are distinguished rather than reopened by mistake.
-   - File (or comment/enrich on an exact open match) the bug issue with environment and revision, minimal steps to reproduce, expected vs actual behavior, proven root cause, and checkable acceptance criteria.
-   - *Done when*: one canonical bug issue number exists with checkable acceptance criteria covering every causal layer from step 1.
-
-3. **Fix, verify, and open the PR** (`implement`):
-   - Run the one-ticket `implement` path against the bug issue (`Closes: #<n>`): lock down red-green regression tests at the real seams before applying the fix, re-run the step 1 loop where reachable, pass `make check`, review the diff, commit, open and link the PR, and hand off to merge.
-   - When an environment state (such as live security rules, schema migration, or IAM) lags Hosting deploys across shared channels, make the fix safe across the rollout window and state any one-line manual bypass if an owner-only infra step remains.
-   - *Done when*: the regression tests and `make check` are green, and the PR closing the bug issue is open, linked, and ready for the merge gate (or its owner-merge hold is named).
-
-4. **Track test and monitoring escape gaps** (`issue`):
-   - Audit every gate the defect escaped: unit/widget/E2E coverage, CI-to-live deployment parity (rules, indexes, config), client error surfacing and `IErrorReporter` telemetry, and post-deploy synthetic monitoring.
-   - Deduplicate against the backlog and file (or enrich) a follow-up issue cross-linked to the bug issue for structural coverage, pipeline, or monitoring gaps outside the fix PR's blast radius.
-   - *Done when*: every gate the bug escaped is either covered by regression tests in the fix PR or tracked in a deduplicated issue with checkable acceptance criteria.
+1. **Reproduce and prove root cause** (`diagnosing-bugs`): work in the reported environment when named, otherwise locally, and redact credentials and raw IDs. Done when one reproducible command goes red on the user's exact symptom and probe output proves every causal layer, including deployment/rules drift and silent client error swallowing.
+2. **Record the bug** (`issue`): deduplicate across open and closed issues and file or enrich one canonical bug issue whose checkable acceptance criteria cover every causal layer from step 1.
+3. **Fix, verify, and open the PR** (`implement`, one issue): keep the fix safe across the rollout window when deployed rules, schema, or IAM lag hosting deploys, and name any owner-only manual step. Done when regression tests and `make check` are green and the PR closing the bug issue is open, linked, and ready for the merge gate or its owner-merge hold is named.
+4. **Track escape gaps** (`issue`): audit coverage, CI-to-live deployment parity, client telemetry/`IErrorReporter`, and post-deploy monitoring. Done when every gate the bug escaped is covered by the fix PR or tracked in a deduplicated follow-up issue cross-linked to the bug issue.
+5. **Land and close** (`pr-merge`): finish review and CI, mark the PR ready, and verify the gate merges it and closes the bug issue; for an owner-merge PR, hand it to the owner with its remaining blocker named.
