@@ -3,6 +3,7 @@
 - Facebook-knappen ved innlogging og valget for å koble til Facebook i Innstillinger forblir skjult til Facebook-innlogging er slått på.
 - Å legge til et produkt lagres nå fortsatt når de utrullede Firestore-reglene henger etter appen, og lagringsfeil vises i det åpne skjemaet i stedet for bak det.
 - Handlelister, lager og produkter bruker nå kompakte overskrifter, så tittelen og de samme kontrollene tar mindre plass på telefon og i brede vinduer.
+- Hurtighandlinger på dashbordet følger nå handlingene du lar stå på under Innstillinger, Funksjonalitet. Importer vises alltid.
 
 ## 2026-12-17
 

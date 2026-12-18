@@ -12,6 +12,7 @@ import 'package:foodsavr/features/third_party_integration/models/provider_model.
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/models/dashboard_entry_action.dart';
 import 'package:foodsavr/models/dashboard_insights.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
@@ -323,6 +324,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BatchExpiryView), findsOneWidget);
+  });
+
+  testWidgets('a default action stays visible and Import stays', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    expect(find.text('Add Product'), findsOneWidget);
+    expect(find.text('Import'), findsOneWidget);
+    expect(find.text('Export'), findsOneWidget);
+  });
+
+  testWidgets('a user-hidden action stays hidden', (tester) async {
+    await getIt<PreferencesController>().setDashboardActionShown(
+      DashboardEntryAction.addProduct,
+      false,
+    );
+    await pump(tester);
+
+    expect(find.text('Add Product'), findsNothing);
+    expect(find.text('Import'), findsOneWidget);
+    expect(find.text('Date stock'), findsOneWidget);
+  });
+
+  testWidgets('an insight action stays hidden even when the user left it on', (
+    tester,
+  ) async {
+    await pump(tester, hidden: {DashboardAction.addProduct});
+
+    expect(find.text('Add Product'), findsNothing);
+    expect(find.text('Date stock'), findsOneWidget);
+    expect(find.text('Import'), findsOneWidget);
   });
 
   testWidgets('actions offered by an insight tile are not repeated', (

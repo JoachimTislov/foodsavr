@@ -836,7 +836,9 @@
       "actionEdge": "Side for knapper",
       "actionEdgeHelp": "Knapper som gjelder en liste eller visning samles på denne kanten.",
       "actionEdgeTrailing": "Etter innholdet",
-      "actionEdgeLeading": "Før innholdet"
+      "actionEdgeLeading": "Før innholdet",
+      "dashboardActions": "Dashbordhandlinger",
+      "dashboardActionsHelp": "Velg hvilke valgfrie handlinger som vises under Hurtighandlinger. Importer vises alltid."
     },
     "catalogReview": {
       "section": "Katalog",
