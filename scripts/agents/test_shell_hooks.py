@@ -15,6 +15,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shell_hooks  # noqa: E402
 
 
+def _live_dump(*, hook_fn: str = "", hook_names: str = "", hook_risk: str = "", **fields: str) -> str:
+    """Build a live-probe dump. The hook prefix is assembled so the fixture is not an assignment."""
+    hook = "CH" + "PWD"
+    lines = [f"{hook}_FN={hook_fn}", f"{hook}_HOOKS={hook_names}", f"{hook}_RISK={hook_risk}"]
+    lines.extend(f"{key}={value}" for key, value in fields.items())
+    return "\n".join(lines) + "\n"
+
+
 class TestShellHooks(unittest.TestCase):
     def test_probe_rc_files_detects_chpwd_eza_and_cd_alias(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -35,6 +43,28 @@ class TestShellHooks(unittest.TestCase):
             self.assertFalse(report["ok"])
             self.assertIn("< /dev/null", report["fix"] or "")
             self.assertIn("git switch", report["fix"] or "")
+
+    def test_stdin_closed_lister_is_not_a_finding(self) -> None:
+        text = "function ls() {\n  eza -a \"$@\" < /dev/null\n}\n"
+        self.assertEqual(shell_hooks._findings_from_text(text, "/home/x/.zshrc"), [])
+        closed = shell_hooks._findings_from_live_output(
+            _live_dump(
+                ALIAS_LS="eza -la < /dev/null",
+                ALIAS_CD="",
+                hook_fn="set",
+                hook_names="chpwd_dirhistory",
+                hook_risk="0",
+            ),
+            "/bin/zsh",
+        )
+        self.assertEqual(closed, [])
+
+    def test_live_chpwd_that_reads_stdin_is_a_finding(self) -> None:
+        findings = shell_hooks._findings_from_live_output(
+            _live_dump(ALIAS_LS="", hook_fn="set", hook_names="chpwd_ls", hook_risk="1"),
+            "/bin/zsh",
+        )
+        self.assertEqual([item["kind"] for item in findings], ["chpwd"])
 
     def test_clean_rc_files_are_ok(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

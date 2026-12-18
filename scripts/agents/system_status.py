@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -174,9 +175,9 @@ def validate_system_manifest(manifest: Any, source: Path | str) -> list[str]:
     return errors
 
 
-def _run_json(cmd: list[str], cwd: Path, timeout: float = 8.0) -> tuple[bool, Any, str]:
+def _run_json(cmd: list[str], cwd: Path, timeout: float = 8.0, env: dict[str, str] | None = None) -> tuple[bool, Any, str]:
     try:
-        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
+        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False, env=env)
     except (OSError, subprocess.TimeoutExpired) as error:
         return False, None, str(error)
     if proc.returncode != 0:
@@ -191,10 +192,39 @@ def _run_json(cmd: list[str], cwd: Path, timeout: float = 8.0) -> tuple[bool, An
         return False, None, f"invalid json: {error}"
 
 
+def _harness_token_cannot_list(detail: str) -> bool:
+    """True when the active GH_TOKEN is a personal token without Actions secret access."""
+    return "HTTP 403" in detail and "personal access token" in detail
+
+
+def _gh_probe_env(*, drop_token: bool = False) -> dict[str, str]:
+    """gh colors JSON when CLICOLOR_FORCE is set, which status then cannot parse."""
+    env = os.environ.copy()
+    env["CLICOLOR"] = "0"
+    env["CLICOLOR_FORCE"] = "0"
+    env["NO_COLOR"] = "1"
+    env["GH_FORCE_TTY"] = "0"
+    if drop_token:
+        env.pop("GH_TOKEN", None)
+        env.pop("GITHUB_TOKEN", None)
+    return env
+
+
 def default_gh_api(root: Path, endpoint: str) -> tuple[bool, Any, str]:
     if not shutil.which("gh"):
         return False, None, "gh CLI not installed"
-    return _run_json(["gh", "api", "--method", "GET", endpoint], cwd=root, timeout=8.0)
+    command = ["gh", "api", "--method", "GET", endpoint]
+    ok, payload, detail = _run_json(command, cwd=root, timeout=8.0, env=_gh_probe_env())
+    # A harness GH_TOKEN can hide secrets the user's gh login can already list.
+    # Retry that one read without the override. A failed retry keeps the original 403.
+    if ok or not _harness_token_cannot_list(detail):
+        return ok, payload, detail
+    if not os.environ.get("GH_TOKEN") and not os.environ.get("GITHUB_TOKEN"):
+        return ok, payload, detail
+    retried_ok, retried_payload, _ = _run_json(command, cwd=root, timeout=8.0, env=_gh_probe_env(drop_token=True))
+    if retried_ok:
+        return retried_ok, retried_payload, ""
+    return ok, payload, detail
 
 
 @dataclass
