@@ -354,7 +354,8 @@
       "one": "{count} item in the last {days} days",
       "other": "{count} items in the last {days} days"
     },
-    "suggestionsTitle": "Suggested for your shopping list"
+    "suggestionsTitle": "Suggested for your shopping list",
+    "useSoonTitle": "Use these soon"
   },
   "inventory": {
     "entries": {

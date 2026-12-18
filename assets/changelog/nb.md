@@ -4,6 +4,7 @@
 - Å legge til et produkt lagres nå fortsatt når de utrullede Firestore-reglene henger etter appen, og lagringsfeil vises i det åpne skjemaet i stedet for bak det.
 - Handlelister, lager og produkter bruker nå kompakte overskrifter, så tittelen og de samme kontrollene tar mindre plass på telefon og i brede vinduer.
 - Hurtighandlinger på dashbordet følger nå handlingene du lar stå på under Innstillinger, Funksjonalitet. Importer vises alltid.
+- Dashbordet viser nå «Bruk disse snart» først for varer i utløpsvinduet ditt, de som går ut først øverst, og setter ikke handlelisteforslag først på den stien. Listen er skjult når ingenting er i vinduet, og den legger aldri disse varene på en handleliste.
 
 ## 2026-12-17
 

@@ -41,6 +41,10 @@ class DashboardInsightsSection extends StatefulWidget {
   /// Null leaves the section as statistics only.
   final Widget? banner;
 
+  /// The use-first path (a registered expiry, or the less-waste ask). The
+  /// shopping-suggestion strip is not the lead on this path.
+  final bool useFirst;
+
   const DashboardInsightsSection({
     super.key,
     required this.actions,
@@ -51,6 +55,7 @@ class DashboardInsightsSection extends StatefulWidget {
     this.userId,
     required this.onChanged,
     this.banner,
+    this.useFirst = false,
   });
 
   @override
@@ -72,6 +77,14 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
     _loadSuggestions();
   }
 
+  @override
+  void didUpdateWidget(covariant DashboardInsightsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.useFirst && !widget.useFirst) {
+      _loadSuggestions();
+    }
+  }
+
   Future<void> _detectCamera() async {
     final hasCamera = await widget.camera.canScanReceipts();
     if (mounted && hasCamera != _hasCamera) {
@@ -82,6 +95,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
   /// Loads the shopping suggestions; every failure keeps the strip hidden, so
   /// the dashboard never breaks on the derived cache.
   Future<void> _loadSuggestions() async {
+    if (widget.useFirst) return;
     final api = widget.suggestionsApi;
     final userId = widget.userId;
     if (api == null || userId == null) return;
@@ -225,7 +239,8 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
               onTap: () => context.go('/dashboard/waste'),
             ),
           ],
-          if (FeatureModuleScope.isEnabled(
+          if (!widget.useFirst &&
+              FeatureModuleScope.isEnabled(
                 context,
                 FeatureModuleIds.autoShoppingList,
               ) &&
