@@ -79,8 +79,11 @@ def main():
         if not apk_url.startswith("https://"):
             raise SystemExit("ANDROID_APK_URL must be an https URL")
         hosting["redirects"] = [{"source": "/android", "destination": apk_url, "type": 302}]
+    firebase_config = {"hosting": hosting}
+    if os.path.isfile("firestore.rules"):
+        firebase_config["firestore"] = {"rules": "firestore.rules"}
     with open("firebase.json", "w") as out:
-        json.dump({"hosting": hosting}, out, indent=2)
+        json.dump(firebase_config, out, indent=2)
 
 
 if __name__ == "__main__":

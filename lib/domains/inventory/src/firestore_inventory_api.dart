@@ -130,49 +130,51 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
       _requirePositive(quantity);
       final effectRef = _effectRef(ownerId, operationId);
       final entryId = InventoryEntryId(_inventoryCollection(ownerId).doc().id);
-      final created = await _firestore.runTransaction((tx) async {
-        final effectSnap = await tx.get(effectRef);
-        if (effectSnap.exists) {
-          final existingId = _firstEntryId(effectSnap.data()?['lines']);
-          return (duplicate: true, id: existingId);
-        }
-        final now = _nowIso();
-        final doc = <String, dynamic>{
-          'id': entryId.value,
-          'ownerId': ownerId.value,
-          'name': product.name,
-          'quantity': quantity,
-          'schemaVersion': schemaVersion,
-          'catalogId': product.productId.value,
-          'barcode': ?product.barcode,
-          'category': ?product.category,
-          'unit': ?product.unit,
-          'expiryDate': ?(expiryDate == null
-              ? null
-              : _dateIso(utcCalendarDay(expiryDate))),
-          if (estimated && expiryDate != null) 'estimated': true,
-          if (estimated && estimatedFromHistory == true && expiryDate != null)
-            'estimatedFromHistory': true,
-          if (registeredAt != null) 'registeredAt': _dateIso(registeredAt),
-          'locationId': ?locationId,
-          'notes': ?notes,
-          if (tags.isNotEmpty) 'tags': List<String>.of(tags),
-          'createdAt': now,
-          'updatedAt': now,
-        };
-        tx.set(_entryRef(ownerId, entryId), doc);
-        tx.set(
-          effectRef,
-          _effectDoc(
-            ownerId: ownerId,
-            operationId: operationId,
-            kind: 'add',
-            quantity: quantity,
-            lines: [_ledgerLine(entryId.value, product, quantity)],
-          ),
-        );
-        return (duplicate: false, id: entryId.value);
-      });
+      final created = await _withCatalogIdFallback(
+        (catalogIdKey) => _firestore.runTransaction((tx) async {
+          final effectSnap = await tx.get(effectRef);
+          if (effectSnap.exists) {
+            final existingId = _firstEntryId(effectSnap.data()?['lines']);
+            return (duplicate: true, id: existingId);
+          }
+          final now = _nowIso();
+          final doc = <String, dynamic>{
+            'id': entryId.value,
+            'ownerId': ownerId.value,
+            'name': product.name,
+            'quantity': quantity,
+            'schemaVersion': schemaVersion,
+            catalogIdKey: product.productId.value,
+            'barcode': ?product.barcode,
+            'category': ?product.category,
+            'unit': ?product.unit,
+            'expiryDate': ?(expiryDate == null
+                ? null
+                : _dateIso(utcCalendarDay(expiryDate))),
+            if (estimated && expiryDate != null) 'estimated': true,
+            if (estimated && estimatedFromHistory == true && expiryDate != null)
+              'estimatedFromHistory': true,
+            if (registeredAt != null) 'registeredAt': _dateIso(registeredAt),
+            'locationId': ?locationId,
+            'notes': ?notes,
+            if (tags.isNotEmpty) 'tags': List<String>.of(tags),
+            'createdAt': now,
+            'updatedAt': now,
+          };
+          tx.set(_entryRef(ownerId, entryId), doc);
+          tx.set(
+            effectRef,
+            _effectDoc(
+              ownerId: ownerId,
+              operationId: operationId,
+              kind: 'add',
+              quantity: quantity,
+              lines: [_ledgerLine(entryId.value, product, quantity)],
+            ),
+          );
+          return (duplicate: false, id: entryId.value);
+        }),
+      );
 
       if (created.duplicate) {
         // The first application owns the entry; report what it created. If
@@ -274,33 +276,37 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
       final expiry = entry.expiryDate == null
           ? null
           : utcCalendarDay(entry.expiryDate!);
-      final doc = <String, dynamic>{
-        'id': entry.id.value,
-        'ownerId': entry.ownerId.value,
-        'name': entry.product.name,
-        'quantity': entry.quantity,
-        'schemaVersion': schemaVersion,
-        'catalogId': entry.product.productId.value,
-        'barcode': ?entry.product.barcode,
-        'category': ?entry.product.category,
-        'unit': ?entry.product.unit,
-        'expiryDate': ?(expiry == null ? null : _dateIso(expiry)),
-        if (entry.estimated && expiry != null) 'estimated': true,
-        if (entry.estimated &&
-            entry.estimatedFromHistory == true &&
-            expiry != null)
-          'estimatedFromHistory': true,
-        if (entry.registeredAt != null)
-          'registeredAt': _dateIso(entry.registeredAt!),
-        'locationId': ?entry.locationId,
-        'notes': ?entry.notes,
-        if (entry.tags.isNotEmpty) 'tags': List<String>.of(entry.tags),
-        'legacyProductId': ?entry.legacyProductId,
-        'createdAt': entry.createdAt == null ? now : _dateIso(entry.createdAt!),
-        'updatedAt': now,
-      };
-      await _entryRef(entry.ownerId, entry.id).set(doc);
-      return _entryOfDoc(entry.ownerId, entry.id.value, doc);
+      return _withCatalogIdFallback((catalogIdKey) async {
+        final doc = <String, dynamic>{
+          'id': entry.id.value,
+          'ownerId': entry.ownerId.value,
+          'name': entry.product.name,
+          'quantity': entry.quantity,
+          'schemaVersion': schemaVersion,
+          catalogIdKey: entry.product.productId.value,
+          'barcode': ?entry.product.barcode,
+          'category': ?entry.product.category,
+          'unit': ?entry.product.unit,
+          'expiryDate': ?(expiry == null ? null : _dateIso(expiry)),
+          if (entry.estimated && expiry != null) 'estimated': true,
+          if (entry.estimated &&
+              entry.estimatedFromHistory == true &&
+              expiry != null)
+            'estimatedFromHistory': true,
+          if (entry.registeredAt != null)
+            'registeredAt': _dateIso(entry.registeredAt!),
+          'locationId': ?entry.locationId,
+          'notes': ?entry.notes,
+          if (entry.tags.isNotEmpty) 'tags': List<String>.of(entry.tags),
+          'legacyProductId': ?entry.legacyProductId,
+          'createdAt': entry.createdAt == null
+              ? now
+              : _dateIso(entry.createdAt!),
+          'updatedAt': now,
+        };
+        await _entryRef(entry.ownerId, entry.id).set(doc);
+        return _entryOfDoc(entry.ownerId, entry.id.value, doc);
+      });
     });
   }
 
@@ -499,8 +505,9 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     OwnerId ownerId,
     String productId,
     ProductSnapshot? snapshot,
-    List<String> listedIds,
-  ) async {
+    List<String> listedIds, {
+    String catalogIdKey = 'catalogId',
+  }) async {
     final ids = <String>{...listedIds, '$_undatedEntryPrefix$productId'};
     final entries = <_EntryState>[];
     for (final id in ids) {
@@ -513,6 +520,7 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
       snapshot,
       entries,
       (id) => _entryRef(ownerId, InventoryEntryId(id)),
+      catalogIdKey: catalogIdKey,
     );
   }
 
@@ -523,81 +531,85 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     final effectRef = _effectRef(command.ownerId, command.operationId);
     final listed = await _entryIdsByProduct(command.ownerId);
     final appliedPerLine = <double>[];
-    final outcome = await _firestore.runTransaction((tx) async {
-      // Firestore transactions require all reads before any writes.
-      final effectSnap = await tx.get(effectRef);
-      final states = <String, _ProductState>{};
-      for (final line in command.lines) {
-        final productId = line.product.productId.value;
-        if (!states.containsKey(productId)) {
-          states[productId] = await _readProduct(
-            tx,
-            command.ownerId,
-            productId,
-            line.product,
-            listed[productId] ?? const [],
+    final outcome = await _withCatalogIdFallback((catalogIdKey) async {
+      appliedPerLine.clear();
+      return _firestore.runTransaction((tx) async {
+        // Firestore transactions require all reads before any writes.
+        final effectSnap = await tx.get(effectRef);
+        final states = <String, _ProductState>{};
+        for (final line in command.lines) {
+          final productId = line.product.productId.value;
+          if (!states.containsKey(productId)) {
+            states[productId] = await _readProduct(
+              tx,
+              command.ownerId,
+              productId,
+              line.product,
+              listed[productId] ?? const [],
+              catalogIdKey: catalogIdKey,
+            );
+          }
+        }
+
+        if (effectSnap.exists) {
+          return (
+            duplicate: true,
+            entries: [
+              for (final line in command.lines)
+                StockEntry(
+                  product: line.product,
+                  quantity: states[line.product.productId.value]!.total
+                      .toDouble(),
+                ),
+            ],
           );
         }
-      }
 
-      if (effectSnap.exists) {
-        return (
-          duplicate: true,
-          entries: [
-            for (final line in command.lines)
-              StockEntry(
-                product: line.product,
-                quantity: states[line.product.productId.value]!.total
-                    .toDouble(),
-              ),
-          ],
-        );
-      }
-
-      final ledgerLines = <Map<String, dynamic>>[];
-      final outcomeEntries = <StockEntry>[];
-      for (var i = 0; i < command.lines.length; i++) {
-        final line = command.lines[i];
-        final state = states[line.product.productId.value]!;
-        final touched = command is AddStockCommand
-            ? state.add(quantities[i])
-            : state.remove(quantities[i]);
-        ledgerLines.addAll([
-          for (final (entry, quantity) in touched)
-            _ledgerLine(entry.id, line.product, quantity),
-        ]);
-        appliedPerLine.add(
-          touched.fold<double>(0, (total, taken) => total + taken.$2),
-        );
-        outcomeEntries.add(
-          StockEntry(product: line.product, quantity: state.total.toDouble()),
-        );
-      }
-      if (ledgerLines.length > _maxEffectLines) {
-        throw ArgumentError.value(
-          ledgerLines.length,
-          'lines',
-          'A stock effect touches at most $_maxEffectLines entries '
-              '(firestore.rules)',
-        );
-      }
-      for (final state in states.values) {
-        state.write(tx);
-      }
-      tx.set(
-        effectRef,
-        _effectDoc(
-          ownerId: command.ownerId,
-          operationId: command.operationId,
-          kind: command.type,
-          quantity: appliedPerLine.fold<int>(
-            0,
-            (total, applied) => total + applied.toInt(),
+        final ledgerLines = <Map<String, dynamic>>[];
+        final outcomeEntries = <StockEntry>[];
+        for (var i = 0; i < command.lines.length; i++) {
+          final line = command.lines[i];
+          final state = states[line.product.productId.value]!;
+          final touched = command is AddStockCommand
+              ? state.add(quantities[i])
+              : state.remove(quantities[i]);
+          ledgerLines.addAll([
+            for (final (entry, quantity) in touched)
+              _ledgerLine(entry.id, line.product, quantity),
+          ]);
+          appliedPerLine.add(
+            touched.fold<double>(0, (total, taken) => total + taken.$2),
+          );
+          outcomeEntries.add(
+            StockEntry(product: line.product, quantity: state.total.toDouble()),
+          );
+        }
+        if (ledgerLines.length > _maxEffectLines) {
+          throw ArgumentError.value(
+            ledgerLines.length,
+            'lines',
+            'A stock effect touches at most $_maxEffectLines entries '
+                '(firestore.rules)',
+          );
+        }
+        for (final state in states.values) {
+          state.write(tx);
+        }
+        tx.set(
+          effectRef,
+          _effectDoc(
+            ownerId: command.ownerId,
+            operationId: command.operationId,
+            kind: command.type,
+            quantity: appliedPerLine.fold<int>(
+              0,
+              (total, applied) => total + applied.toInt(),
+            ),
+            lines: ledgerLines,
           ),
-          lines: ledgerLines,
-        ),
-      );
-      return (duplicate: false, entries: outcomeEntries);
+        );
+        return (duplicate: false, entries: outcomeEntries);
+      });
     });
 
     final result = StockOutcome(
@@ -617,89 +629,92 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
   ) async {
     final effectRef = _effectRef(ownerId, operationId);
     final listed = await _entryIdsByProduct(ownerId);
-    final result = await _firestore.runTransaction((tx) async {
-      final effect = await tx.get(effectRef);
-      final data = effect.data();
-      if (!effect.exists || data == null || data['revertedAt'] != null) {
-        return (reverted: false, shortfall: 0, kind: null);
-      }
-
-      final kind = data['kind'];
-      if (kind != 'add' && kind != 'consume' && kind != 'discard') {
-        throw FormatException(
-          'Invalid stock effect kind "$kind" for ${operationId.value}',
-        );
-      }
-      final parsedLines = _parseLedgerLines(data['lines'], operationId);
-
-      // Read every affected entry before applying any transaction writes.
-      final entriesById = <String, _EntryState?>{};
-      final products = <String, _ProductState>{};
-      for (final line in parsedLines) {
-        if (line.entryId != null) {
-          if (!entriesById.containsKey(line.entryId)) {
-            final snap = await tx.get(
-              _entryRef(ownerId, InventoryEntryId(line.entryId!)),
-            );
-            entriesById[line.entryId!] = snap.exists
-                ? _EntryState.fromSnap(snap)
-                : null;
-          }
-          continue;
+    final result = await _withCatalogIdFallback(
+      (catalogIdKey) => _firestore.runTransaction((tx) async {
+        final effect = await tx.get(effectRef);
+        final data = effect.data();
+        if (!effect.exists || data == null || data['revertedAt'] != null) {
+          return (reverted: false, shortfall: 0, kind: null);
         }
-        // A ledger line without an entry id predates #712; it names a
-        // product, so the revert routes through that product's entries.
-        if (!products.containsKey(line.productId)) {
-          products[line.productId] = await _readProduct(
-            tx,
-            ownerId,
-            line.productId,
-            ProductSnapshot(
-              productId: ProductId(line.productId),
-              name: line.name ?? line.productId,
-            ),
-            listed[line.productId] ?? const [],
+
+        final kind = data['kind'];
+        if (kind != 'add' && kind != 'consume' && kind != 'discard') {
+          throw FormatException(
+            'Invalid stock effect kind "$kind" for ${operationId.value}',
           );
         }
-      }
+        final parsedLines = _parseLedgerLines(data['lines'], operationId);
 
-      final isAdd = kind == 'add';
-      var shortfall = 0;
-      for (final line in parsedLines) {
-        if (line.entryId != null) {
-          final state = entriesById[line.entryId!];
-          if (state == null) {
-            // The entry is gone: its units are unrestorable (D6).
-            shortfall += line.quantity;
-          } else if (isAdd) {
-            shortfall += line.quantity - state.removeUnits(line.quantity);
-          } else {
-            state.addUnits(line.quantity);
+        // Read every affected entry before applying any transaction writes.
+        final entriesById = <String, _EntryState?>{};
+        final products = <String, _ProductState>{};
+        for (final line in parsedLines) {
+          if (line.entryId != null) {
+            if (!entriesById.containsKey(line.entryId)) {
+              final snap = await tx.get(
+                _entryRef(ownerId, InventoryEntryId(line.entryId!)),
+              );
+              entriesById[line.entryId!] = snap.exists
+                  ? _EntryState.fromSnap(snap)
+                  : null;
+            }
+            continue;
           }
-          continue;
+          // A ledger line without an entry id predates #712; it names a
+          // product, so the revert routes through that product's entries.
+          if (!products.containsKey(line.productId)) {
+            products[line.productId] = await _readProduct(
+              tx,
+              ownerId,
+              line.productId,
+              ProductSnapshot(
+                productId: ProductId(line.productId),
+                name: line.name ?? line.productId,
+              ),
+              listed[line.productId] ?? const [],
+              catalogIdKey: catalogIdKey,
+            );
+          }
         }
-        final state = products[line.productId]!;
-        if (isAdd) {
-          final removed = state
-              .remove(line.quantity)
-              .fold<int>(0, (total, taken) => total + taken.$2);
-          shortfall += line.quantity - removed;
-        } else {
-          state.add(line.quantity);
+
+        final isAdd = kind == 'add';
+        var shortfall = 0;
+        for (final line in parsedLines) {
+          if (line.entryId != null) {
+            final state = entriesById[line.entryId!];
+            if (state == null) {
+              // The entry is gone: its units are unrestorable (D6).
+              shortfall += line.quantity;
+            } else if (isAdd) {
+              shortfall += line.quantity - state.removeUnits(line.quantity);
+            } else {
+              state.addUnits(line.quantity);
+            }
+            continue;
+          }
+          final state = products[line.productId]!;
+          if (isAdd) {
+            final removed = state
+                .remove(line.quantity)
+                .fold<int>(0, (total, taken) => total + taken.$2);
+            shortfall += line.quantity - removed;
+          } else {
+            state.add(line.quantity);
+          }
         }
-      }
-      for (final state in entriesById.values) {
-        state?.write(tx);
-      }
-      for (final state in products.values) {
-        state.write(tx);
-      }
-      tx.update(effectRef, {
-        'revertedAt': FieldValue.serverTimestamp(),
-        'revertShortfall': shortfall,
-      });
-      return (reverted: true, shortfall: shortfall, kind: kind);
-    });
+        for (final state in entriesById.values) {
+          state?.write(tx);
+        }
+        for (final state in products.values) {
+          state.write(tx);
+        }
+        tx.update(effectRef, {
+          'revertedAt': FieldValue.serverTimestamp(),
+          'revertShortfall': shortfall,
+        });
+        return (reverted: true, shortfall: shortfall, kind: kind);
+      }),
+    );
 
     final outcome = RevertOutcome(
       operationId: operationId,
@@ -759,6 +774,24 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
         ),
       },
     );
+  }
+
+  /// Runs [op] with the canonical `catalogId` key and retries with the
+  /// legacy `catalogueId` key when pre-#866 rules reject the write.
+  Future<T> _withCatalogIdFallback<T>(
+    Future<T> Function(String catalogIdKey) op,
+  ) async {
+    try {
+      return await op('catalogId');
+    } on FirebaseException catch (primaryError) {
+      if (primaryError.code != 'permission-denied') rethrow;
+      try {
+        return await op('catalogueId');
+      } on FirebaseException catch (legacyError) {
+        if (legacyError.code == 'permission-denied') throw primaryError;
+        rethrow;
+      }
+    }
   }
 
   /// Runs [change] after every earlier change of the same owner finished,
@@ -1084,8 +1117,9 @@ final class _ProductState {
     this.productId,
     this.snapshot,
     this.entries,
-    this._refOf,
-  );
+    this._refOf, {
+    this.catalogIdKey = 'catalogId',
+  });
 
   final OwnerId ownerId;
   final String productId;
@@ -1094,6 +1128,9 @@ final class _ProductState {
   final ProductSnapshot? snapshot;
   final List<_EntryState> entries;
   final DocumentReference<Map<String, dynamic>> Function(String entryId) _refOf;
+
+  /// The product reference key accepted by the deployed rules.
+  final String catalogIdKey;
 
   /// The quantity in stock now.
   int get total =>
@@ -1113,7 +1150,7 @@ final class _ProductState {
         'name': product.name,
         'quantity': 0,
         'schemaVersion': FirestoreInventoryApi.schemaVersion,
-        'catalogId': productId,
+        catalogIdKey: productId,
         if (product.barcode != null) 'barcode': product.barcode,
         if (product.category != null) 'category': product.category,
         if (product.unit != null) 'unit': product.unit,

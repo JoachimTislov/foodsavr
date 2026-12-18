@@ -59,7 +59,16 @@ class FirestoreCatalogApi implements CatalogApi {
   final Logger? _logger;
 
   CollectionReference<Map<String, dynamic>> _personal(OwnerId ownerId) =>
-      _firestore.collection('owners').doc(ownerId.value).collection('catalog');
+      _firestore
+          .collection('owners')
+          .doc(ownerId.value)
+          .collection(CatalogPathMigration.canonicalCollection);
+
+  CollectionReference<Map<String, dynamic>> _legacyPersonal(OwnerId ownerId) =>
+      _firestore
+          .collection('owners')
+          .doc(ownerId.value)
+          .collection(CatalogPathMigration.legacyCollection);
 
   CollectionReference<Map<String, dynamic>> _candidates(OwnerId ownerId) =>
       _firestore
@@ -67,13 +76,59 @@ class FirestoreCatalogApi implements CatalogApi {
           .doc(ownerId.value)
           .collection('candidates');
 
+  Future<T> _withLegacyPersonalFallback<T>(
+    OwnerId ownerId,
+    Future<T> Function(CollectionReference<Map<String, dynamic>> collection) op,
+  ) async {
+    try {
+      return await op(_personal(ownerId));
+    } on FirebaseException catch (primaryError) {
+      if (primaryError.code != 'permission-denied') rethrow;
+      try {
+        return await op(_legacyPersonal(ownerId));
+      } on FirebaseException catch (legacyError) {
+        if (legacyError.code == 'permission-denied') throw primaryError;
+        rethrow;
+      }
+    }
+  }
+
+  Future<T?> _readLegacyIfPermitted<T>(
+    OwnerId ownerId,
+    Future<T?> Function(CollectionReference<Map<String, dynamic>> collection)
+    op,
+  ) async {
+    try {
+      return await op(_legacyPersonal(ownerId));
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') return null;
+      rethrow;
+    }
+  }
+
   @override
   Future<List<CatalogEntry>> listPersonal(OwnerId ownerId) async {
-    final snapshot = await _personal(ownerId).get();
+    var usedFallback = false;
+    final snapshot = await _withLegacyPersonalFallback(ownerId, (col) {
+      if (col.path.endsWith('/${CatalogPathMigration.legacyCollection}')) {
+        usedFallback = true;
+      }
+      return col.get();
+    });
     final entries = <CatalogEntry>[];
+    final seenIds = <String>{};
     for (final doc in snapshot.docs) {
       final entry = _entryOf(doc);
-      if (entry != null) entries.add(entry);
+      if (entry != null && seenIds.add(entry.id)) entries.add(entry);
+    }
+    if (!usedFallback) {
+      final legacy = await _readLegacyIfPermitted(ownerId, (col) => col.get());
+      if (legacy != null) {
+        for (final doc in legacy.docs) {
+          final entry = _entryOf(doc);
+          if (entry != null && seenIds.add(entry.id)) entries.add(entry);
+        }
+      }
     }
     return entries;
   }
@@ -98,8 +153,19 @@ class FirestoreCatalogApi implements CatalogApi {
 
   @override
   Future<CatalogEntry?> getPersonal(OwnerId ownerId, String entryId) async {
-    final doc = await _personal(ownerId).doc(entryId).get();
-    return _entryOf(doc);
+    var usedFallback = false;
+    final doc = await _withLegacyPersonalFallback(ownerId, (col) {
+      if (col.path.endsWith('/${CatalogPathMigration.legacyCollection}')) {
+        usedFallback = true;
+      }
+      return col.doc(entryId).get();
+    });
+    final entry = _entryOf(doc);
+    if (entry != null || usedFallback) return entry;
+    return _readLegacyIfPermitted(
+      ownerId,
+      (col) async => _entryOf(await col.doc(entryId).get()),
+    );
   }
 
   @override
@@ -138,13 +204,27 @@ class FirestoreCatalogApi implements CatalogApi {
       createdAt: entry.createdAt ?? now,
       updatedAt: now,
     );
-    await _personal(entry.ownerId).doc(id).set(personalJson(saved));
+    final payload = personalJson(saved);
+    await _withLegacyPersonalFallback(
+      entry.ownerId,
+      (col) => col.doc(id).set(payload),
+    );
     return saved;
   }
 
   @override
-  Future<void> deletePersonal(OwnerId ownerId, String entryId) =>
-      _personal(ownerId).doc(entryId).delete();
+  Future<void> deletePersonal(OwnerId ownerId, String entryId) async {
+    var usedFallback = false;
+    await _withLegacyPersonalFallback(ownerId, (col) {
+      if (col.path.endsWith('/${CatalogPathMigration.legacyCollection}')) {
+        usedFallback = true;
+      }
+      return col.doc(entryId).delete();
+    });
+    if (!usedFallback) {
+      await _readLegacyIfPermitted(ownerId, (col) => col.doc(entryId).delete());
+    }
+  }
 
   @override
   Future<CatalogLookupOutcome> lookupBarcode(
@@ -152,12 +232,26 @@ class FirestoreCatalogApi implements CatalogApi {
     OwnerId? ownerId,
   }) async {
     if (ownerId != null) {
-      final personal = await _personal(
-        ownerId,
-      ).where('barcode', isEqualTo: barcode).limit(1).get();
+      var usedFallback = false;
+      final personal = await _withLegacyPersonalFallback(ownerId, (col) {
+        if (col.path.endsWith('/${CatalogPathMigration.legacyCollection}')) {
+          usedFallback = true;
+        }
+        return col.where('barcode', isEqualTo: barcode).limit(1).get();
+      });
       if (personal.docs.isNotEmpty) {
         final entry = _entryOf(personal.docs.first);
         if (entry != null) return CatalogLookupFound(entry);
+      }
+      if (!usedFallback) {
+        final legacyEntry = await _readLegacyIfPermitted(ownerId, (col) async {
+          final snap = await col
+              .where('barcode', isEqualTo: barcode)
+              .limit(1)
+              .get();
+          return snap.docs.isEmpty ? null : _entryOf(snap.docs.first);
+        });
+        if (legacyEntry != null) return CatalogLookupFound(legacyEntry);
       }
     }
 

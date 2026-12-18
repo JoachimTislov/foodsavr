@@ -1,10 +1,12 @@
 import 'package:clock/clock.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/catalog/src/firestore_catalog_api.dart';
 
+import '../rule_gated_firestore.dart';
 import 'helpers.dart';
 
 void main() {
@@ -612,5 +614,136 @@ void main() {
       expect(await api.canReviewGlobalCandidates(reviewer), isTrue);
       expect(await api.canReviewGlobalCandidates(owner), isFalse);
     });
+  });
+
+  group('legacy catalogue rules fallback (#897)', () {
+    test(
+      'personal CRUD and barcode lookup fall back to catalogue when catalog denies permission',
+      () async {
+        final gated = RuleGatedFirestore(firestore, (op, path, data) {
+          if (path == 'owners/${owner.value}/catalog' ||
+              path.startsWith('owners/${owner.value}/catalog/')) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          }
+        });
+        final laggingApi = FirestoreCatalogApi.withRegistry(
+          gated,
+          CatalogLookupRegistry([]),
+          clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
+        );
+
+        final saved = await laggingApi.savePersonal(
+          entry('', barcode: '4006381333931'),
+        );
+        expect(saved.id, isNotEmpty);
+
+        final legacyDoc = await firestore
+            .collection('owners')
+            .doc(owner.value)
+            .collection('catalogue')
+            .doc(saved.id)
+            .get();
+        expect(legacyDoc.exists, isTrue);
+
+        expect(await laggingApi.getPersonal(owner, saved.id), saved);
+        expect((await laggingApi.listPersonal(owner)).map((e) => e.id), [
+          saved.id,
+        ]);
+
+        final lookup = await laggingApi.lookupBarcode(
+          '4006381333931',
+          ownerId: owner,
+        );
+        expect(lookup, isA<CatalogLookupFound>());
+        expect((lookup as CatalogLookupFound).entry.id, saved.id);
+
+        await laggingApi.deletePersonal(owner, saved.id);
+        expect(await laggingApi.getPersonal(owner, saved.id), isNull);
+      },
+    );
+
+    test(
+      'reads and deletes bridge unmigrated catalogue entries after catalog rules catch up',
+      () async {
+        await firestore
+            .collection('owners')
+            .doc(owner.value)
+            .collection('catalogue')
+            .doc('legacy-1')
+            .set(
+              FirestoreCatalogApi.personalJson(
+                entry(
+                  'legacy-1',
+                  name: 'Legacy Milk',
+                  barcode: '4006381333931',
+                ),
+              ),
+            );
+        await firestore
+            .collection('owners')
+            .doc(owner.value)
+            .collection('catalogue')
+            .doc('both-1')
+            .set(
+              FirestoreCatalogApi.personalJson(
+                entry('both-1', name: 'Stale Bread', barcode: '4006381333932'),
+              ),
+            );
+        await api.savePersonal(
+          entry('both-1', name: 'Fresh Bread', barcode: '4006381333932'),
+        );
+
+        expect((await api.getPersonal(owner, 'legacy-1'))?.name, 'Legacy Milk');
+        expect((await api.getPersonal(owner, 'both-1'))?.name, 'Fresh Bread');
+
+        final listed = await api.listPersonal(owner);
+        expect(
+          {for (final e in listed) e.id: e.name},
+          {'both-1': 'Fresh Bread', 'legacy-1': 'Legacy Milk'},
+        );
+
+        final found = await api.lookupBarcode('4006381333931', ownerId: owner);
+        expect(found, isA<CatalogLookupFound>());
+        expect((found as CatalogLookupFound).entry.id, 'legacy-1');
+
+        await api.deletePersonal(owner, 'legacy-1');
+        expect(await api.getPersonal(owner, 'legacy-1'), isNull);
+      },
+    );
+
+    test(
+      'rethrows permission-denied when both catalog and catalogue deny writes',
+      () async {
+        final gated = RuleGatedFirestore(firestore, (op, path, data) {
+          if (op == 'set' &&
+              (path.startsWith('owners/${owner.value}/catalog/') ||
+                  path.startsWith('owners/${owner.value}/catalogue/'))) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          }
+        });
+        final deniedApi = FirestoreCatalogApi.withRegistry(
+          gated,
+          CatalogLookupRegistry([]),
+          clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
+        );
+
+        await expectLater(
+          deniedApi.savePersonal(entry('e-1')),
+          throwsA(
+            isA<FirebaseException>().having(
+              (e) => e.code,
+              'code',
+              'permission-denied',
+            ),
+          ),
+        );
+      },
+    );
   });
 }

@@ -10,6 +10,8 @@ import 'package:foodsavr/contracts/stock_line.dart';
 import 'package:foodsavr/domains/inventory/src/firestore_inventory_api.dart';
 import 'package:foodsavr/platform/events/domain_event_bus.dart';
 
+import '../rule_gated_firestore.dart';
+
 const owner = OwnerId('owner-1');
 const milk = ProductSnapshot(
   productId: ProductId('milk'),
@@ -633,6 +635,96 @@ void main() {
           operationId: const OperationId('consume-1'),
         );
         expect(consumed.entries.single.quantity, 1);
+      },
+    );
+  });
+
+  group('legacy catalogueId rules fallback (#897)', () {
+    test(
+      'applyStock, addEntry, and restoreEntry retry with catalogueId when rules reject catalogId',
+      () async {
+        final gated = RuleGatedFirestore(firestore, (op, path, data) {
+          if (op == 'set' &&
+              path.startsWith('owners/${owner.value}/inventory/') &&
+              data != null &&
+              data.containsKey('catalogId')) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          }
+        });
+        final api = FirestoreInventoryApi(
+          gated,
+          eventBus: bus,
+          clock: Clock.fixed(DateTime.utc(2026, 12, 9, 12)),
+        );
+
+        final stockOutcome = await api.applyStock(addStock('op-stock-1', 3));
+        expect(stockOutcome.entries.single.quantity, 3);
+
+        final undatedDoc = await inventoryOf(owner.value).doc('p_milk').get();
+        expect(undatedDoc.exists, isTrue);
+        expect(undatedDoc.data()!['catalogueId'], 'milk');
+        expect(undatedDoc.data()!.containsKey('catalogId'), isFalse);
+
+        final addedEvents = bus.events.whereType<StockAdded>().toList();
+        expect(addedEvents, hasLength(1));
+        expect(addedEvents.single.lines, hasLength(1));
+        expect(addedEvents.single.lines.single.quantity, 3);
+
+        final dated = await api.addEntry(
+          owner,
+          product: milk,
+          quantity: 2,
+          operationId: const OperationId('op-dated-1'),
+          expiryDate: expirySoon,
+        );
+        final datedDoc = await inventoryOf(
+          owner.value,
+        ).doc(dated.id.value).get();
+        expect(datedDoc.data()!['catalogueId'], 'milk');
+        expect(datedDoc.data()!.containsKey('catalogId'), isFalse);
+
+        await api.deleteEntry(owner, dated.id);
+        final restored = await api.restoreEntry(dated);
+        expect(restored.product.productId, const ProductId('milk'));
+        final restoredDoc = await inventoryOf(
+          owner.value,
+        ).doc(dated.id.value).get();
+        expect(restoredDoc.data()!['catalogueId'], 'milk');
+        expect(restoredDoc.data()!.containsKey('catalogId'), isFalse);
+      },
+    );
+
+    test(
+      'rethrows permission-denied when both catalogId and catalogueId are rejected',
+      () async {
+        final gated = RuleGatedFirestore(firestore, (op, path, data) {
+          if (op == 'set' &&
+              path.startsWith('owners/${owner.value}/inventory/')) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          }
+        });
+        final api = FirestoreInventoryApi(
+          gated,
+          eventBus: bus,
+          clock: Clock.fixed(DateTime.utc(2026, 12, 9, 12)),
+        );
+
+        await expectLater(
+          api.applyStock(addStock('op-denied', 1)),
+          throwsA(
+            isA<FirebaseException>().having(
+              (e) => e.code,
+              'code',
+              'permission-denied',
+            ),
+          ),
+        );
       },
     );
   });

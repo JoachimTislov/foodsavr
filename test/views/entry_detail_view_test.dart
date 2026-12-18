@@ -10,6 +10,7 @@ import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/error_reporting_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/expiry_capture.dart';
@@ -58,7 +59,9 @@ void main() {
     getIt.registerSingleton<CatalogApi>(FakeCatalogApi());
     getIt.registerSingleton<CollectionService>(_Collections());
     getIt.registerSingleton<IAuthService>(auth);
-    getIt.registerSingleton<UserErrors>(UserErrors(Logger(level: Level.off)));
+    getIt.registerSingleton<UserErrors>(
+      UserErrors(Logger(level: Level.off), const NoopErrorReporter()),
+    );
     getIt.registerSingleton<CollectionPreferencesController>(preferences);
     getIt.registerSingleton<ExpiryCapture>(capture);
   });
