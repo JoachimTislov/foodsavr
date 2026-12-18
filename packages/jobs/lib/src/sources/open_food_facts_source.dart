@@ -33,96 +33,164 @@ final class OpenFoodFactsProductSource implements ProductSource {
     }
 
     final limit = options.limit ?? 100;
-    final pageSize = limit.clamp(1, 100);
-    final uri = Uri.https('world.openfoodfacts.org', '/cgi/search.pl', {
-      'action': 'process',
-      'tagtype_0': 'countries',
-      'tag_contains_0': 'contains',
-      'tag_0': 'norway',
-      'page_size': '$pageSize',
-      'page': '1',
-      'json': '1',
-      'fields':
-          'code,product_name,product_name_nb,brands,quantity,categories_tags',
-    });
-
-    final response = await _client.get(
-      uri,
-      headers: {
-        'User-Agent': 'FoodSavrJobs/0.1 (shared-catalog enrichment; local)',
-        'Accept': 'application/json',
+    final pageSize = (limit > 50 ? 50 : limit).clamp(1, 100);
+    // Several Norway-oriented queries so one live run covers more than page 1.
+    final queries = <Map<String, String>>[
+      {
+        'tagtype_0': 'countries',
+        'tag_contains_0': 'contains',
+        'tag_0': 'norway',
       },
-    );
-    if (response.statusCode != 200) {
-      return ProductSourceBatch(
-        records: const [],
-        message: 'openfoodfacts HTTP ${response.statusCode}',
-      );
-    }
+      {
+        'tagtype_0': 'brands',
+        'tag_contains_0': 'contains',
+        'tag_0': 'tine',
+        'tagtype_1': 'countries',
+        'tag_contains_1': 'contains',
+        'tag_1': 'norway',
+      },
+      {
+        'tagtype_0': 'brands',
+        'tag_contains_0': 'contains',
+        'tag_0': 'mills',
+        'tagtype_1': 'countries',
+        'tag_contains_1': 'contains',
+        'tag_1': 'norway',
+      },
+      {
+        'tagtype_0': 'brands',
+        'tag_contains_0': 'contains',
+        'tag_0': 'first-price',
+        'tagtype_1': 'countries',
+        'tag_contains_1': 'contains',
+        'tag_1': 'norway',
+      },
+      {
+        'tagtype_0': 'brands',
+        'tag_contains_0': 'contains',
+        'tag_0': 'rema-1000',
+      },
+    ];
 
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-    final products = (body['products'] as List<dynamic>? ?? const [])
-        .cast<Map<String, dynamic>>();
     final records = <SharedCatalogRecord>[];
+    final seen = <String>{};
     var skipped = 0;
+    final messages = <String>[];
     final now = DateTime.now().toUtc();
 
-    for (final product in products) {
+    for (final query in queries) {
       if (records.length >= limit) break;
-      final code = (product['code'] as String?)?.trim() ?? '';
-      if (code.isEmpty) {
-        skipped++;
-        continue;
-      }
-      Gtin gtin;
-      try {
-        gtin = Gtin(code);
-      } on FormatException {
-        skipped++;
-        continue;
-      }
-      final name = _pickName(product);
-      if (name == null) {
-        skipped++;
-        continue;
-      }
-      final brandRaw = product['brands'] as String?;
-      final brand = brandRaw == null || brandRaw.trim().isEmpty
-          ? null
-          : brandRaw.split(',').first.trim();
-      final category = _groceryCategory(product['categories_tags']);
-      // Scope: groceries first — skip clear non-food when grocery is in scope.
-      if (config.scope.includesCategory('grocery') &&
-          _clearlyNonFood(product['categories_tags'])) {
-        skipped++;
-        continue;
-      }
-      final quantity = product['quantity'] as String?;
-      final parsedQty = _parseQuantity(quantity);
-      records.add(
-        SharedCatalogRecord(
-          gtin: gtin,
-          name: name,
-          brand: brand,
-          category: category,
-          netContent: parsedQty?.$1,
-          unit: parsedQty?.$2,
-          provenance: SharedCatalogProvenance(
-            sourceId: 'openfoodfacts',
-            confidence: _confidence(product),
-            sourceUrl: 'https://world.openfoodfacts.org/product/$code',
-            license: 'ODbL',
-            retrievedAt: now,
-          ),
-        ),
+      final params = <String, String>{
+        'action': 'process',
+        'page_size': '$pageSize',
+        'page': '1',
+        'json': '1',
+        'fields':
+            'code,product_name,product_name_nb,brands,quantity,categories_tags',
+        ...query,
+      };
+      final uri = Uri.https(
+        'world.openfoodfacts.org',
+        '/cgi/search.pl',
+        params,
       );
+      final response = await _getWithRetry(uri);
+      if (response == null || response.statusCode != 200) {
+        messages.add('off HTTP ${response?.statusCode ?? 'timeout'}');
+        continue;
+      }
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final products = (body['products'] as List<dynamic>? ?? const [])
+          .cast<Map<String, dynamic>>();
+      messages.add('off q=${query['tag_0']} n=${products.length}');
+      for (final product in products) {
+        if (records.length >= limit) break;
+        final code = (product['code'] as String?)?.trim() ?? '';
+        if (code.isEmpty || !seen.add(code)) {
+          skipped++;
+          continue;
+        }
+        Gtin gtin;
+        try {
+          gtin = Gtin(code);
+        } on FormatException {
+          skipped++;
+          continue;
+        }
+        final name = _pickName(product);
+        if (name == null) {
+          skipped++;
+          continue;
+        }
+        final brandRaw = product['brands'] as String?;
+        final brand = brandRaw == null || brandRaw.trim().isEmpty
+            ? null
+            : brandRaw.split(',').first.trim();
+        final category = _groceryCategory(product['categories_tags']);
+        if (config.scope.includesCategory('grocery') &&
+            _clearlyNonFood(product['categories_tags'])) {
+          skipped++;
+          continue;
+        }
+        final quantity = product['quantity'] as String?;
+        final parsedQty = _parseQuantity(quantity);
+        records.add(
+          SharedCatalogRecord(
+            gtin: gtin,
+            name: name,
+            brand: brand,
+            category: category,
+            netContent: parsedQty?.$1,
+            unit: parsedQty?.$2,
+            provenance: SharedCatalogProvenance(
+              sourceId: 'openfoodfacts',
+              confidence: _confidence(product),
+              sourceUrl: 'https://world.openfoodfacts.org/product/$code',
+              license: 'ODbL',
+              retrievedAt: now,
+            ),
+          ),
+        );
+      }
+      // Be polite between OFF search queries.
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
     }
 
     return ProductSourceBatch(
       records: records,
       skippedWithoutGtin: skipped,
-      message: 'openfoodfacts norway page_size=$pageSize',
+      message: messages.isEmpty
+          ? 'openfoodfacts empty'
+          : 'openfoodfacts ${messages.join('; ')}',
     );
+  }
+
+  Future<http.Response?> _getWithRetry(Uri uri) async {
+    http.Response? response;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      try {
+        response = await _client
+            .get(
+              uri,
+              headers: {
+                'User-Agent':
+                    'FoodSavrJobs/0.1 (shared-catalog enrichment; local)',
+                'Accept': 'application/json',
+              },
+            )
+            .timeout(const Duration(seconds: 45));
+        if (response.statusCode == 200) return response;
+        if (response.statusCode != 503 &&
+            response.statusCode != 504 &&
+            response.statusCode != 429) {
+          return response;
+        }
+      } on Exception {
+        response = null;
+      }
+      await Future<void>.delayed(Duration(seconds: 2 * (attempt + 1)));
+    }
+    return response;
   }
 
   static String? _pickName(Map<String, dynamic> product) {

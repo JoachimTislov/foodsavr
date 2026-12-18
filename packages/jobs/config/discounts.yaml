@@ -7,8 +7,8 @@ enabled: true
 description: >
   Fetch observed discounts/offers for products already in shared_catalog_facts.
   Runnable by the system on behalf of a user (--owner=). Period setting gates
-  re-runs (default weekly). Live observations come from SerpAPI shopping
-  (ToS-licensed aggregator); fixture covers offline checks.
+  re-runs (default weekly). Live observations come from Open Prices (free ODbL);
+  fixture covers offline checks. SerpAPI is optional paid and off by default.
   Never invent prices. Not a public bulk price portal (#861).
 
 scope:
@@ -27,8 +27,8 @@ filters:
 
 legal:
   - User-scoped observations only — no public chain×SKU dump (Konkurransetilsynet).
-  - SerpAPI (ToS-licensed aggregator) for live offer observations; fixture is not market truth.
-  - Only legal free/open data or ToS-licensed aggregators. Never invent prices.
+  - Open Prices (ODbL) for free crowd-sourced NOK observations; fixture is not market truth.
+  - Only legal free/open data by default. Paid aggregators stay optional/off.
   - Honor robots.txt and TDM reservations.
   - No private loyalty API reverse-engineering.
   - Label freshness/confidence; never present fixture/stale data as live truth.
@@ -41,6 +41,26 @@ sources:
     enabledByDefault: true
     notes: Offline validation only — not live market data.
 
+  - id: openprices_dump
+    kind: dump
+    license: ODbL
+    path: .data/openprices_no_discounts.json
+    enabledByDefault: true
+    notes: >
+      Free Open Prices parquet dump extract (discounted NOK/NO). Preferred
+      when the live API is unreachable.
+
+  - id: openprices
+    kind: http_api
+    license: ODbL
+    rateLimitPerMinute: 30
+    honorRobotsTxt: true
+    honorTdmReservation: true
+    enabledByDefault: true
+    notes: >
+      Free Open Prices live API by product_code. No API key. May timeout;
+      fall back to openprices_dump.
+
   - id: serpapi
     kind: http_api
     license: serpapi-tos
@@ -48,5 +68,5 @@ sources:
     rateLimitPerMinute: 30
     honorRobotsTxt: true
     honorTdmReservation: true
-    enabledByDefault: true
-    notes: Google Shopping offers for seed product name/brand/EAN (gl=no).
+    enabledByDefault: false
+    notes: OPTIONAL paid Google Shopping offers (gl=no).

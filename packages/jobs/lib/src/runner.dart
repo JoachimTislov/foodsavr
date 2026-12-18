@@ -12,6 +12,8 @@ import 'repository.dart';
 import 'run_options.dart';
 import 'sources/fixture_product_source.dart';
 import 'sources/open_food_facts_source.dart';
+import 'sources/open_prices_dump_source.dart';
+import 'sources/open_prices_source.dart';
 import 'sources/serpapi_source.dart';
 import 'sources/source.dart';
 import 'trigger.dart';
@@ -55,11 +57,19 @@ final class JobsRunner {
                packageRoot: packageRoot ?? _guessPackageRoot(),
              ),
              'openfoodfacts': OpenFoodFactsProductSource(),
+             'openprices': OpenPricesProductSource(),
+             'openprices_dump': OpenPricesDumpProductSource(
+               packageRoot: packageRoot ?? _guessPackageRoot(),
+             ),
              'serpapi': SerpApiProductSource(),
            },
        discountSources =
            discountSources ??
            {
+             'openprices': OpenPricesDiscountSource(),
+             'openprices_dump': OpenPricesDumpDiscountSource(
+               packageRoot: packageRoot ?? _guessPackageRoot(),
+             ),
              'serpapi': SerpApiDiscountSource(),
              'fixture': const _FixtureDiscountSource(),
            };
