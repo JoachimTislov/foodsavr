@@ -7,6 +7,7 @@ import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/models/dashboard_entry_action.dart';
 import 'package:foodsavr/models/user_preferences_model.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
@@ -133,6 +134,80 @@ void main() {
       expect(preferences.actionEdge, ActionEdge.leading);
       expect(repository.remote['user-1']!.actionEdge, ActionEdge.leading);
     });
+
+    test('dashboard actions stay shown until the user hides one', () async {
+      controller = create();
+      await settle();
+      expect(preferences.preferences.shownDashboardActions, isNull);
+      expect(
+        preferences.showsDashboardAction(DashboardEntryAction.addProduct),
+        isTrue,
+      );
+
+      await preferences.setDashboardActionShown(
+        DashboardEntryAction.addProduct,
+        false,
+      );
+
+      expect(
+        preferences.showsDashboardAction(DashboardEntryAction.addProduct),
+        isFalse,
+      );
+      expect(
+        preferences.showsDashboardAction(DashboardEntryAction.exportData),
+        isTrue,
+      );
+      expect(
+        repository.remote['user-1']!.shownDashboardActions,
+        DashboardEntryAction.defaultIds.difference({'addProduct'}),
+      );
+    });
+
+    test('a stored dashboard action from a newer client is kept', () async {
+      repository.remote['user-1'] = const UserPreferences(
+        shownDashboardActions: {'addProduct', 'futureAction'},
+      );
+      controller = create();
+      await settle();
+      expect(
+        preferences.showsDashboardAction(DashboardEntryAction.exportData),
+        isFalse,
+      );
+
+      await preferences.setDashboardActionShown(
+        DashboardEntryAction.activity,
+        true,
+      );
+
+      expect(repository.remote['user-1']!.shownDashboardActions, {
+        'addProduct',
+        'futureAction',
+        'activity',
+      });
+    });
+
+    test(
+      'choosing a dashboard action during the first load keeps the stored set',
+      () async {
+        repository.remote['user-1'] = const UserPreferences(
+          shownDashboardActions: {'activity'},
+        );
+        repository.loadGate = Completer<void>();
+        controller = create();
+
+        final edit = preferences.setDashboardActionShown(
+          DashboardEntryAction.addProduct,
+          true,
+        );
+        repository.loadGate!.complete();
+        await edit;
+
+        expect(preferences.preferences.shownDashboardActions, {
+          'activity',
+          'addProduct',
+        });
+      },
+    );
   });
 
   group('CollectionPreferencesController', () {

@@ -7,6 +7,7 @@ import 'package:logger/logger.dart';
 import '../interfaces/i_auth_service.dart';
 import '../interfaces/i_preferences_repository.dart';
 import '../models/action_edge.dart';
+import '../models/dashboard_entry_action.dart';
 import '../models/user_preferences_model.dart';
 
 /// Holds the signed-in user's [UserPreferences] and keeps them in sync with
@@ -50,6 +51,34 @@ class PreferencesController extends ChangeNotifier {
 
   Future<void> setActionEdge(ActionEdge edge) =>
       update((current) => current.copyWith(actionEdge: edge));
+
+  /// Whether [action] belongs in Quick Actions. An unset preference uses
+  /// [DashboardEntryAction.shownByDefault]; a stored set is taken as written.
+  bool showsDashboardAction(DashboardEntryAction action) {
+    final chosen = _preferences.shownDashboardActions;
+    if (chosen == null) return action.shownByDefault;
+    return chosen.contains(action.name);
+  }
+
+  /// Records that the user wants [action] shown, or not. Waits out a load
+  /// still in flight so the edit applies to the stored set rather than
+  /// replacing it with the defaults.
+  Future<void> setDashboardActionShown(
+    DashboardEntryAction action,
+    bool shown,
+  ) async {
+    final pendingLoad = _initialLoad;
+    final userId = _userId;
+    if (pendingLoad != null) {
+      await pendingLoad;
+      if (_userId != userId) return;
+    }
+    final next = {
+      ..._preferences.shownDashboardActions ?? DashboardEntryAction.defaultIds,
+    };
+    shown ? next.add(action.name) : next.remove(action.name);
+    return _update(_preferences.copyWith(shownDashboardActions: next));
+  }
 
   Future<void> setModuleHidden(String moduleId, bool hidden) async {
     final pendingLoad = _initialLoad;

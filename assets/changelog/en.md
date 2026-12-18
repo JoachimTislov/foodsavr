@@ -3,6 +3,7 @@
 - The Facebook sign-in button and the Facebook connect option in Settings stay hidden until Facebook sign-in is switched on.
 - Adding a product now still saves when the deployed Firestore rules lag behind the app, and save failures appear inside the open form instead of behind it.
 - Shopping lists, inventories, and products now use compact headers, so the title and the same controls take less space on phones and wide windows.
+- Quick Actions on the dashboard now follow the actions you leave on under Settings, Functionality. Import always stays.
 
 ## 2026-12-17
 
