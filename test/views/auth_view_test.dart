@@ -333,8 +333,8 @@ void main() {
     (
       'a rejected App Check token',
       'firebase-app-check-token-is-invalid.',
-      'We could not verify this app or browser, so sign-in was blocked. '
-          'Reload and try again, or try another browser.',
+      'We could not verify this app, so sign-in was blocked. '
+          'Reload and try again.',
     ),
   ]) {
     testWidgets('landing guest sign-in: $name shows an error and retries', (

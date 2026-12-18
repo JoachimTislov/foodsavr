@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 enum SignInProvider { google, facebook, guest }
 
@@ -70,6 +71,11 @@ class AuthErrorHandler {
   static bool isReportable(Object error) =>
       error is! FirebaseAuthException || !_unreportedCodes.contains(error.code);
 
+  static String _appCheckMessage(String Function(String) tr) {
+    if (kIsWeb) return tr('auth.error.app_check');
+    return tr('auth.error.app_check_native');
+  }
+
   /// Explains why signing in with [provider] failed, or returns null when the
   /// user canceled and there is nothing to report.
   static String? getProviderErrorMessage(
@@ -79,7 +85,7 @@ class AuthErrorHandler {
   ) {
     final code = error is FirebaseAuthException ? error.code : null;
     if (_cancelledCodes.contains(code)) return null;
-    if (isAppCheckFailure(error)) return tr('auth.error.app_check');
+    if (isAppCheckFailure(error)) return _appCheckMessage(tr);
     // Firebase appends the full explanation to the invalid API key code.
     if (_setupErrorCodes.contains(code) ||
         (code?.startsWith('api-key-not-valid') ?? false)) {
@@ -112,7 +118,9 @@ class AuthErrorHandler {
   }
 
   static String getErrorMessage(Object error) {
-    if (isAppCheckFailure(error)) return 'auth.error.app_check'.tr();
+    if (isAppCheckFailure(error)) {
+      return _appCheckMessage((key) => key.tr());
+    }
     if (error is FirebaseAuthException) {
       switch (error.code) {
         case 'user-not-found':

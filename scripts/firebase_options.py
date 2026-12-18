@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -145,6 +146,21 @@ def regenerate(path, project, web_app, *, read=firebase_cli):
     with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
         temporary.write(content)
     Path(temporary.name).replace(path)
+
+
+DEBUG_TOKEN = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+
+def merge_android_app_check_token(source: Path, target: Path, token: str) -> None:
+    """Write the defines for the test APK with the validated debug token, mode 0600."""
+    cleaned = token.strip()
+    if not DEBUG_TOKEN.match(cleaned):
+        raise ValueError("ANDROID_APP_CHECK_DEBUG_TOKEN must be the UUID debug token registered for the Android app.")
+    defines = validate(Path(source).read_bytes())
+    defines["ANDROID_APP_CHECK_DEBUG_TOKEN"] = cleaned
+    target = Path(target)
+    target.write_text(json.dumps(defines, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    target.chmod(0o600)
 
 
 def main():

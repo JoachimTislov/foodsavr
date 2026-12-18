@@ -39,12 +39,14 @@ jobs:
       GOOGLE_DRIVE_OAUTH_JSON: ${{ secrets.GOOGLE_DRIVE_OAUTH_JSON }}
       APP_ENV: ${{ vars.APP_ENV }}
       ANDROID_ENV_B64: ${{ secrets.ANDROID_ENV_B64 }}
+      ANDROID_APP_CHECK_DEBUG_TOKEN: ${{ secrets.ANDROID_APP_CHECK_DEBUG_TOKEN }}
       FIREBASE_DEFINES: ${{ vars.FIREBASE_DEFINES_TEST }}
     steps:
-      - name: Check Drive configuration
+      - name: Check manual tools configuration
         run: |
           test -n "$GOOGLE_DRIVE_FOLDER_ID" || { echo '::error::Missing GOOGLE_DRIVE_FOLDER_ID'; exit 1; }
           test -n "$GOOGLE_DRIVE_OAUTH_JSON" || { echo '::error::Missing GOOGLE_DRIVE_OAUTH_JSON'; exit 1; }
+          test -n "$ANDROID_APP_CHECK_DEBUG_TOKEN" || { echo '::error::Missing ANDROID_APP_CHECK_DEBUG_TOKEN (run scripts/human/firebase/create-android-app-check-token.sh)'; exit 1; }
 
       - uses: actions/checkout@v6
         with:

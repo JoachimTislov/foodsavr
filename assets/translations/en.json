@@ -53,6 +53,7 @@
       "network": "Could not reach the sign-in service. Check your connection and try again.",
       "account_exists": "An account with this email already uses another sign-in method. Sign in with that method instead.",
       "app_check": "We could not verify this app or browser, so sign-in was blocked. Reload and try again, or try another browser.",
+      "app_check_native": "We could not verify this app, so sign-in was blocked. Reload and try again.",
       "guest_upgrade_incomplete": "Could not finish creating your account. Try again."
     },
     "form": {

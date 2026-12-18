@@ -62,6 +62,22 @@ class FirebaseOptionsTest(unittest.TestCase):
             self.assertTrue(firebase_options.fingerprint(path, PROJECT, WEB_ID))
         read.assert_called_with(PROJECT, "apps:sdkconfig", "ANDROID", ANDROID_ID)
 
+    def test_android_app_check_token_merge_validates_and_keeps_private_mode(self):
+        token = "12345678-1234-4123-8123-123456789abc"
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "firebase.defines.json"
+            source.write_bytes(firebase_options.render({"web": WEB}))
+            target = Path(directory) / "android.defines.json"
+            for bad in ("", "   ", "not-a-uuid"):
+                with self.assertRaises(ValueError):
+                    firebase_options.merge_android_app_check_token(source, target, bad)
+                self.assertFalse(target.exists())
+            firebase_options.merge_android_app_check_token(source, target, f"  {token}  ")
+            defines = json.loads(target.read_text())
+            self.assertEqual(defines["ANDROID_APP_CHECK_DEBUG_TOKEN"], token)
+            self.assertEqual(defines["FIREBASE_PROJECT_ID"], PROJECT)
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+
     def test_tracked_dart_options_hold_no_project_values(self):
         source = (ROOT / "lib/firebase_options.dart").read_text()
         self.assertRegex(source, r"String\.fromEnvironment\(\s*'FIREBASE_PROJECT_ID'")
