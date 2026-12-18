@@ -2,11 +2,12 @@
 
 `.agents/skills/<name>/SKILL.md` is the single source. Everything else is derived:
 
-- `.claude/skills/` (Claude Code, OpenCode, Copilot): one directory symlink per skill.
-- `.grok/skills/` (Grok): one directory symlink per skill.
-- `.vibe/skills/` (Mistral Vibe): one directory symlink per skill.
-- `.gemini/skills/`: one directory symlink per agent skill; `.gemini/commands/<name>.toml`
-  wrappers expose human skills as slash commands.
+- `.claude/skills/` (Claude Code, OpenCode, Copilot): one symlink to the whole skills tree.
+- `.grok/skills/` (Grok): one symlink to the whole skills tree.
+- `.vibe/skills/` (Mistral Vibe): one symlink to the whole skills tree.
+- `.gemini/skills/`: one directory symlink per agent skill, because human skills must stay
+  out of Gemini's model-invocable set; `.gemini/commands/<name>.toml` wrappers expose human
+  skills as slash commands.
 - `agents/openai.yaml` policy (Codex, Vibe): implicit invocation disabled for human skills.
 - `.agents/skills/README.md`: the generated catalog, split by audience.
 
@@ -369,11 +370,11 @@ def catalog(skills: list[Skill]) -> str:
         "", "## Harness projections", "",
         "| Harness | Discovers | Human skills |", "|---|---|---|",
         "| Codex | `.agents/skills/` | `agents/openai.yaml` policy |",
-        "| Vibe | `.agents/skills/`, `.vibe/skills/` (symlinks) | `agents/openai.yaml` policy |",
-        "| Claude Code, OpenCode | `.claude/skills/` (symlinks) | `disable-model-invocation` |",
-        "| Grok | `.grok/skills/` (symlinks) | `disable-model-invocation` |",
+        "| Vibe | `.agents/skills/`, `.vibe/skills/` (symlinked tree) | `agents/openai.yaml` policy |",
+        "| Claude Code, OpenCode | `.claude/skills/` (symlinked tree) | `disable-model-invocation` |",
+        "| Grok | `.grok/skills/` (symlinked tree) | `disable-model-invocation` |",
         "| Copilot | `.agents/skills/`, `.claude/skills/` | `disable-model-invocation` |",
-        "| Gemini | `.gemini/skills/` (agent skills) | `.gemini/commands/<name>.toml` |",
+        "| Gemini | `.gemini/skills/` (agent skills only, one symlink each) | `.gemini/commands/<name>.toml` |",
         "| Copilot code review | `.github/instructions/<name>.instructions.md` for skills with `metadata.paths` | not projected |",
         "", "Always-loaded context is `AGENTS.md` only; `CLAUDE.md` and `GEMINI.md` are symlinks to it, and `.github/copilot-instructions.md` is a generated pointer.",
         "Author skills only under `.agents/skills/` and agent instructions only in `AGENTS.md`; harness trees are generated projections, never a second source.", "",
@@ -384,18 +385,14 @@ def catalog(skills: list[Skill]) -> str:
 def expected_state(root: Path, skills: list[Skill]) -> dict[Path, tuple[str, str]]:
     """Map each derived path to ("link", target) or ("file", content)."""
     state: dict[Path, tuple[str, str]] = {}
+    source_root = root / ".agents/skills"
+    for harness in WHOLE_TREE_PROJECTIONS:
+        link = root / harness / "skills"
+        state[link] = ("link", os.path.relpath(source_root, link.parent))
     for skill in skills:
         source_dir = skill.path.parent
-        targets = [
-            (".claude/skills", True),
-            (".grok/skills", True),
-            (".vibe/skills", True),
-            (".gemini/skills", skill.audience == "agent"),
-        ]
-        for projection, wanted in targets:
-            if not wanted:
-                continue
-            link = root / projection / skill.name
+        if skill.audience == "agent":
+            link = root / ".gemini/skills" / skill.name
             state[link] = ("link", os.path.relpath(source_dir, link.parent))
         if skill.audience == "human":
             state[root / ".gemini/commands" / f"{skill.name}.toml"] = ("file", gemini_command(skill))
@@ -420,6 +417,9 @@ MANAGED_DIRS = (
     ".github/instructions",
 )
 
+# Harnesses that read every skill and take the source tree as one symlink.
+WHOLE_TREE_PROJECTIONS = (".claude", ".grok", ".vibe")
+
 
 def drift(root: Path, skills: list[Skill]) -> list[str]:
     state = expected_state(root, skills)
@@ -432,15 +432,26 @@ def drift(root: Path, skills: list[Skill]) -> list[str]:
         elif not path.exists() or path.is_symlink() or path.read_text(encoding="utf-8") != value:
             problems.append(f"{relative}: generated file missing or stale")
     for managed in MANAGED_DIRS:
-        for path in sorted((root / managed).rglob("*")) if (root / managed).exists() else []:
+        base = root / managed
+        if not base.exists() or base.is_symlink():
+            continue
+        for path in sorted(base.rglob("*")):
             if (path.is_symlink() or path.is_file()) and path not in state:
                 problems.append(f"{path.relative_to(root)}: not derived from a skill")
     return problems
 
 
+def remove(path: Path) -> None:
+    """Remove a generated path, whether it is a directory or a symlink to one."""
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 def sync(root: Path, skills: list[Skill]) -> list[str]:
     for managed in MANAGED_DIRS:
-        shutil.rmtree(root / managed, ignore_errors=True)
+        remove(root / managed)
     written = []
     for path, (kind, value) in sorted(expected_state(root, skills).items()):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -496,15 +507,15 @@ def harness_layout_errors(root: Path) -> list[str]:
             continue
         for child in sorted(base.iterdir()):
             name = child.name
-            if child.is_dir() and not child.is_symlink():
-                if name not in allowed_dirs:
+            if child.is_symlink() or not child.is_dir():
+                if name not in allowed_dirs and name not in allowed_files:
                     errors.append(
-                        f"{harness}/{name}: not part of the shared skill standard; "
-                        "author under .agents/skills/ (or AGENTS.md) and let skills sync project"
+                        f"{harness}/{name}: harness-local agent config is forbidden; "
+                        "use AGENTS.md / .agents/skills/ and project via skills sync"
                     )
-            elif name not in allowed_files:
+            elif name not in allowed_dirs:
                 errors.append(
-                    f"{harness}/{name}: harness-local agent config is forbidden; "
-                    "use AGENTS.md / .agents/skills/ and project via skills sync"
+                    f"{harness}/{name}: not part of the shared skill standard; "
+                    "author under .agents/skills/ (or AGENTS.md) and let skills sync project"
                 )
     return errors
