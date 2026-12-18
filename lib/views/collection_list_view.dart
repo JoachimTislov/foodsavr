@@ -156,35 +156,25 @@ class _CollectionListViewState extends State<CollectionListView> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
-              child: Container(
+              child: Padding(
                 padding: EdgeInsets.only(
-                  left: 24,
-                  top: MediaQuery.of(context).padding.top + 16,
-                  right: 16,
-                  bottom: 16,
+                  left: Material3Config.spacing16,
+                  top:
+                      MediaQuery.paddingOf(context).top +
+                      Material3Config.spacing8,
+                  right: Material3Config.spacing16,
+                  bottom: Material3Config.spacing8,
                 ),
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                  borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(24),
+                child: Text(
+                  widget.typeFilter == CollectionType.shoppingList
+                      ? 'dashboard.shoppingList'.tr()
+                      : 'dashboard.myInventory'.tr(),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurface,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        widget.typeFilter == CollectionType.shoppingList
-                            ? 'dashboard.shoppingList'.tr()
-                            : 'dashboard.myInventory'.tr(),
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),

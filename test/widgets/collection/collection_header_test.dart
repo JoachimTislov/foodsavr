@@ -197,6 +197,68 @@ void main() {
       expect((badge.center.dy - title.center.dy).abs(), lessThan(8));
       expect(find.byIcon(Icons.edit), findsNothing);
     });
+
+    testWidgets('the header is a compact band without a decorative surface', (
+      tester,
+    ) async {
+      const described = Collection(
+        id: 'c',
+        name: 'Pantry',
+        userId: 'user',
+        type: CollectionType.inventory,
+        productIds: [],
+        description: 'Dry goods',
+      );
+      await pump(
+        tester,
+        CollectionHeader(
+          collection: described,
+          productCount: 3,
+          onDelete: () {},
+          onBack: () {},
+          trailing: const Text('Soonest expiry'),
+        ),
+      );
+
+      expect(find.text('Pantry'), findsOneWidget);
+      expect(find.text('3 items'), findsOneWidget);
+      expect(find.text('Soonest expiry'), findsOneWidget);
+      expect(find.text('Dry goods'), findsOneWidget);
+      expect(find.text('My Inventory'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(
+        _decorativeBanners(tester, find.byType(CollectionHeader)),
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a wide window keeps the actions on the title line', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        CollectionHeader(
+          collection: _collection,
+          productCount: 3,
+          onDelete: () {},
+          onBack: () {},
+          trailing: const Text('Soonest expiry'),
+        ),
+      );
+      tester.view.physicalSize = const Size(1200, 800);
+      await tester.pumpAndSettle();
+
+      final title = tester.getRect(find.text('Pantry'));
+      final trailing = tester.getRect(find.text('Soonest expiry'));
+      expect((trailing.center.dy - title.center.dy).abs(), lessThan(8));
+      expect(trailing.left, greaterThan(title.right));
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(find.text('3 items'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('CollectionCard shows the count badge beside the title', (
@@ -234,6 +296,22 @@ void main() {
 
     expect(tester.getSize(find.byType(Card)).width, 400);
   });
+}
+
+/// Full-width rounded banner inside [scope]. A small count chip is not one.
+Iterable<Container> _decorativeBanners(WidgetTester tester, Finder scope) {
+  return tester
+      .widgetList<Container>(
+        find.descendant(of: scope, matching: find.byType(Container)),
+      )
+      .where((container) {
+        final decoration = container.decoration;
+        if (decoration is! BoxDecoration) return false;
+        final radius = decoration.borderRadius;
+        return radius is BorderRadius &&
+            radius.topLeft.x == 0 &&
+            radius.bottomLeft.x >= 16;
+      });
 }
 
 class _ProductAdd extends Mock implements ProductAddHelper {}

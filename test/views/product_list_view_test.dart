@@ -83,6 +83,29 @@ void main() {
     expectCluster(ActionEdge.leading);
   });
 
+  testWidgets('the products header is a compact band on phone and desktop', (
+    tester,
+  ) async {
+    for (final size in [const Size(360, 800), const Size(1200, 900)]) {
+      await pump(tester, without('none'));
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+
+      final title = find.text('My products');
+      expect(title, findsOneWidget);
+      expect(find.byType(ListSortMenu), findsOneWidget);
+      expect(find.byType(ViewModeToggle), findsOneWidget);
+      expect(decorativeBanners(tester, title), isEmpty);
+      expect(
+        (tester.getRect(title).center.dy -
+                tester.getRect(find.byType(ListSortMenu)).center.dy)
+            .abs(),
+        lessThan(12),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('offers both scanners while their modules are on', (
     tester,
   ) async {
@@ -125,4 +148,20 @@ void main() {
     expect(find.byType(ReceiptScanView), findsNothing);
     expect(find.text('Scan Barcode'), findsOneWidget);
   }, variant: android);
+}
+
+/// Full-width rounded banner behind [title].
+Iterable<Container> decorativeBanners(WidgetTester tester, Finder title) {
+  return tester
+      .widgetList<Container>(
+        find.ancestor(of: title, matching: find.byType(Container)),
+      )
+      .where((container) {
+        final decoration = container.decoration;
+        if (decoration is! BoxDecoration) return false;
+        final radius = decoration.borderRadius;
+        return radius is BorderRadius &&
+            radius.topLeft.x == 0 &&
+            radius.bottomLeft.x >= 16;
+      });
 }
