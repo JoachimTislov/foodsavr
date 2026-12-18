@@ -503,6 +503,22 @@ class DeployTest(unittest.TestCase):
             hosting = json.loads((Path(tmp) / "firebase.json").read_text())["hosting"]
             self.assertIn("**/*.js.map", hosting["ignore"])
 
+    def test_web_config_includes_firestore_rules_config_when_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "lib").mkdir()
+            config = '{"result":{"sdkConfig":{"projectId":"selected"}}}'
+            subprocess.run([sys.executable, str(ROOT / "scripts/web/write_web_config.py")], cwd=tmp,
+                           input=config, text=True, check=True)
+            self.assertNotIn("firestore", json.loads((Path(tmp) / "firebase.json").read_text()))
+
+            (Path(tmp) / "firestore.rules").write_text("rules_version = '2';\n")
+            subprocess.run([sys.executable, str(ROOT / "scripts/web/write_web_config.py")], cwd=tmp,
+                           input=config, text=True, check=True)
+            self.assertEqual(
+                json.loads((Path(tmp) / "firebase.json").read_text())["firestore"],
+                {"rules": "firestore.rules"},
+            )
+
 
 RELEASE = ROOT / ".github/workflows/release.yml"
 
@@ -531,6 +547,39 @@ class LiveUrlOutputTest(unittest.TestCase):
                         self.assertRaises(subprocess.CalledProcessError):
                     dw.cmd_deploy()
                 self.assertFalse(output.exists())
+
+
+class FirestoreRulesDeployTest(unittest.TestCase):
+    def test_live_deploy_pushes_firestore_rules(self):
+        calls = []
+        with patch.dict(os.environ, {"PROJECT_ID": "proj", "TARGET": "live", "GITHUB_OUTPUT": "",
+                                     "GITHUB_STEP_SUMMARY": ""}, clear=True), \
+                patch.object(dw, "run", side_effect=lambda cmd, **kwargs: calls.append(cmd)), \
+                redirect_stdout(StringIO()):
+            dw.cmd_deploy()
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0][-5:], ["--only", "hosting", "--project", "proj", "--non-interactive"])
+        self.assertEqual(calls[1][-6:], ["deploy", "--only", "firestore:rules", "--project", "proj", "--non-interactive"])
+
+    def test_live_deploy_warns_with_remediation_when_rules_permission_is_denied(self):
+        def fake_run(cmd, **kwargs):
+            if "firestore:rules" in cmd:
+                raise subprocess.CalledProcessError(
+                    1, cmd, output="Error: Request had insufficient authentication scopes.",
+                    stderr="HTTP 403 PERMISSION_DENIED",
+                )
+
+        output = StringIO()
+        with patch.dict(os.environ, {"PROJECT_ID": "proj", "TARGET": "live", "FLAVOR": "test",
+                                     "GITHUB_OUTPUT": "", "GITHUB_STEP_SUMMARY": ""}, clear=True), \
+                patch.object(dw, "run", side_effect=fake_run), \
+                patch.object(dw, "warn") as warn, redirect_stdout(output):
+            dw.cmd_deploy()
+        warn.assert_called_once()
+        message = warn.call_args[0][0]
+        self.assertIn("make infra-gcp-apply", message)
+        self.assertIn("make deploy-firestore-rules", message)
+        self.assertIn("Live (test): https://proj.web.app", output.getvalue())
 
 
 class WorkflowContractTest(unittest.TestCase):

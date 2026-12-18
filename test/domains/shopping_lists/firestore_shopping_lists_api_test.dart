@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/domain_event.dart';
@@ -14,6 +15,8 @@ import 'package:foodsavr/domains/shopping_lists/api.dart';
 import 'package:foodsavr/domains/shopping_lists/testing.dart';
 import 'package:foodsavr/domains/shopping_lists/src/firestore_shopping_lists_api.dart';
 import 'package:foodsavr/platform/events/domain_event_bus.dart';
+
+import '../rule_gated_firestore.dart';
 
 const owner = OwnerId('owner-1');
 const milk = ProductSnapshot(
@@ -467,6 +470,96 @@ void main() {
       );
       expect((await shopping.getEntry(owner, entry.id))!.checked, false);
     });
+  });
+
+  group('legacy catalogueId rules fallback (#897)', () {
+    test(
+      'addEntry and updateEntry retry with catalogueId when rules reject catalogId',
+      () async {
+        final raw = FakeFirebaseFirestore();
+        final gated = RuleGatedFirestore(raw, (op, path, data) {
+          if (op == 'set' &&
+              path.startsWith('owners/${owner.value}/shopping/') &&
+              data != null &&
+              data.containsKey('catalogId')) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          }
+        });
+        final shopping = FirestoreShoppingListsApi(
+          gated,
+          FakeInventoryApi(),
+          eventBus: RecordingBus(),
+        );
+
+        final created = await shopping.addEntry(
+          owner,
+          listId: 'list-1',
+          product: milk,
+          quantity: 2,
+        );
+        expect(created.product.productId, const ProductId('milk'));
+
+        final stored = await raw
+            .collection('owners')
+            .doc(owner.value)
+            .collection('shopping')
+            .doc(created.id.value)
+            .get();
+        expect(stored.data()!['catalogueId'], 'milk');
+        expect(stored.data()!.containsKey('catalogId'), isFalse);
+
+        final updated = await shopping.updateEntry(
+          created.copyWithForTest(quantity: 5, notes: '2%'),
+        );
+        expect(updated.quantity, 5);
+        expect(updated.notes, '2%');
+        expect(updated.product.productId, const ProductId('milk'));
+
+        final storedAfter = await raw
+            .collection('owners')
+            .doc(owner.value)
+            .collection('shopping')
+            .doc(created.id.value)
+            .get();
+        expect(storedAfter.data()!['catalogueId'], 'milk');
+        expect(storedAfter.data()!.containsKey('catalogId'), isFalse);
+      },
+    );
+
+    test(
+      'rethrows permission-denied when both catalogId and catalogueId are rejected',
+      () async {
+        final raw = FakeFirebaseFirestore();
+        final gated = RuleGatedFirestore(raw, (op, path, data) {
+          if (op == 'set' &&
+              path.startsWith('owners/${owner.value}/shopping/')) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          }
+        });
+        final shopping = FirestoreShoppingListsApi(
+          gated,
+          FakeInventoryApi(),
+          eventBus: RecordingBus(),
+        );
+
+        await expectLater(
+          shopping.addEntry(owner, listId: 'list-1', product: milk),
+          throwsA(
+            isA<FirebaseException>().having(
+              (e) => e.code,
+              'code',
+              'permission-denied',
+            ),
+          ),
+        );
+      },
+    );
   });
 }
 

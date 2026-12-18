@@ -300,6 +300,31 @@ def append_summary(line: str) -> None:
             out.write(line + "\n")
 
 
+def deploy_firestore_rules(project: str) -> None:
+    if not (ROOT / "firestore.rules").is_file():
+        warn("firestore.rules is missing; skipped deploying Firestore rules.")
+        return
+    try:
+        run(
+            firebase(
+                "deploy", "--only", "firestore:rules", "--project", project, "--non-interactive"
+            ),
+            capture_output=True,
+            text=True,
+        )
+    except subprocess.CalledProcessError as error:
+        output = f"{error.stdout or ''}\n{error.stderr or ''}".lower()
+        if any(hint in output for hint in ("permission_denied", "permission denied", "http 403", "insufficient")):
+            warn(
+                "Firestore rules deploy was denied; grant roles/firebaserules.admin to the deploy "
+                "service account with `make infra-gcp-apply`, or deploy manually with "
+                "`make deploy-firestore-rules ENV=<env>`."
+            )
+            return
+        raise
+    print("Firestore rules: deployed.")
+
+
 def cmd_deploy() -> None:
     project, target = required("PROJECT_ID"), os.environ.get("TARGET", "live")
     if target == "preview":
@@ -314,6 +339,7 @@ def cmd_deploy() -> None:
             comment_on_pr(os.environ.get("BRANCH", ""), expires, url)
         return
     run(firebase("deploy", "--only", "hosting", "--project", project, "--non-interactive"))
+    deploy_firestore_rules(project)
     site = os.environ.get("SITE_ID") or project
     channel = os.environ.get("RELEASE_CHANNEL", "")
     url = f"https://{site}.web.app"

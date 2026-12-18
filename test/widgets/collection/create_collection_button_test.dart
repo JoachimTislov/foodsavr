@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/services/error_reporting_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/utils/collection_create_flow.dart';
 import 'package:foodsavr/utils/collection_types.dart';
@@ -44,7 +45,7 @@ void main() {
     final flow = CollectionCreateFlow(
       auth,
       collections,
-      UserErrors(Logger(level: Level.off)),
+      UserErrors(Logger(level: Level.off), const NoopErrorReporter()),
       _Routes(),
     );
     var created = 0;
