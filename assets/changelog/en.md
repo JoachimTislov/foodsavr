@@ -1,3 +1,7 @@
+## 2026-12-19
+
+- Web updates now invalidate cached files and the service worker, so Firefox and other browsers load the new version on the next visit.
+
 ## 2026-12-18
 
 - The Facebook sign-in button and the Facebook connect option in Settings stay hidden until Facebook sign-in is switched on.
