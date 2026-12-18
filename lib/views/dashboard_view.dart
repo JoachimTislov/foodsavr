@@ -98,6 +98,9 @@ class DashboardView extends WatchingWidget {
         : Material3Config.spacing24;
     const gap = SizedBox(height: Material3Config.spacing24);
     final estimated = controller.estimatedProducts;
+    // A registered expiry is the use-first behavior trigger: the use-soon
+    // list leads, and the shopping-suggestion strip is not the default.
+    final useFirst = insights.hasExpiries;
     final insightsSection = DashboardInsightsSection(
       actions: getIt<DashboardActions>(),
       camera: getIt<CameraCapability>(),
@@ -108,6 +111,7 @@ class DashboardView extends WatchingWidget {
           : null,
       userId: getIt<IAuthService>().getUserId(),
       onChanged: reload,
+      useFirst: useFirst,
       banner: estimated.isEmpty
           ? null
           : EstimatedCountBanner(
@@ -249,19 +253,36 @@ class DashboardView extends WatchingWidget {
                 AccountKickstartCard(onRegisterOwned: registerOwned),
                 gap,
               ],
+              if (useFirst) ...[
+                if (window.isCompact) ...[
+                  if (expiredSection != null) ...[expiredSection, gap],
+                  if (expiringSection != null) ...[expiringSection, gap],
+                ] else if (expiredSection != null ||
+                    expiringSection != null) ...[
+                  DashboardSectionGrid(
+                    rows: [
+                      [?expiredSection, ?expiringSection],
+                    ],
+                  ),
+                  gap,
+                ],
+              ],
               insightsSection,
               gap,
               if (registerOwnedCard != null) ...[registerOwnedCard, gap],
               if (window.isCompact) ...[
-                if (expiredSection != null) ...[expiredSection, gap],
-                if (expiringSection != null) ...[expiringSection, gap],
+                if (!useFirst) ...[
+                  if (expiredSection != null) ...[expiredSection, gap],
+                  if (expiringSection != null) ...[expiringSection, gap],
+                ],
                 inventorySection,
                 gap,
                 shoppingLists,
               ] else
                 DashboardSectionGrid(
                   rows: [
-                    if (expiredSection != null || expiringSection != null)
+                    if (!useFirst &&
+                        (expiredSection != null || expiringSection != null))
                       [?expiredSection, ?expiringSection],
                     [inventorySection, shoppingLists],
                   ],

@@ -57,7 +57,11 @@ ShoppingSuggestion _suggestion(String name, int quantity) => ShoppingSuggestion(
 void main() {
   setUpAll(setUpLocalizedApp);
 
-  Future<void> pump(WidgetTester tester, SuggestionsApi? api) async {
+  Future<void> pump(
+    WidgetTester tester,
+    SuggestionsApi? api, {
+    bool useFirst = false,
+  }) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -73,6 +77,7 @@ void main() {
             ),
             insights: const DashboardInsights(productCount: 3),
             suggestionsApi: api,
+            useFirst: useFirst,
             userId: api == null ? null : 'user',
             onChanged: () async {},
           ),
@@ -96,6 +101,20 @@ void main() {
     expect(find.text('Bread ×1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'use-first path does not lead with the shopping suggestion strip',
+    (tester) async {
+      final api = FakeSuggestionsApi()
+        ..suggestionsByOwner['user'] = [_suggestion('Milk', 2)];
+      await pump(tester, api, useFirst: true);
+
+      expect(find.text('Insights'), findsOneWidget);
+      expect(find.text('Suggested for your shopping list'), findsNothing);
+      expect(find.text('Milk ×2'), findsNothing);
+      expect(find.byIcon(Icons.shopping_basket_outlined), findsNothing);
+    },
+  );
 
   testWidgets('stays hidden when the domain has no suggestions', (
     tester,
