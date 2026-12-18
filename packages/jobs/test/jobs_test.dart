@@ -16,13 +16,17 @@ void main() {
     final products = registry.require(JobIds.products);
     expect(products.scope.market, 'no');
     expect(products.scope.categories, contains('grocery'));
-    expect(products.sourceById('serpapi'), isNotNull);
     expect(products.sourceById('openfoodfacts'), isNotNull);
+    expect(products.sourceById('openprices_dump'), isNotNull);
+    expect(products.sourceById('openprices'), isNotNull);
+    expect(products.sourceById('serpapi')!.enabledByDefault, isFalse);
 
     final discounts = registry.require(JobIds.discounts);
     expect(discounts.schedule.runAs, 'system_on_behalf_of_user');
     expect(discounts.schedule.period, JobPeriod.weekly);
     expect(discounts.schedule.seedFrom, 'shared_catalog_facts');
+    expect(discounts.sourceById('openprices_dump')!.enabledByDefault, isTrue);
+    expect(discounts.sourceById('serpapi')!.enabledByDefault, isFalse);
   });
 
   test('products job writes fixture rows into shared_catalog_facts', () async {
