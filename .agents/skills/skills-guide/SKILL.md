@@ -21,7 +21,8 @@ You state the input and the outcome you want; the agent picks the path from `AGE
 | open PRs to sort out | `pr-integrate [label]` | a map of each PR's owner session, blockers, and next actor |
 | the next batch to plan | `queue-planner [label]` | a `queue:batch` issue with lanes and integration order |
 | an idea to sharpen | `/grilling`, then `spec` | a decision in `specs/` |
-| a bug | `diagnosing-bugs` | a fix with a regression test |
+| a bug to track, fix, and close escape gaps | `bug-fix` | bug issue, fix PR, and coverage/monitoring gap issue |
+| a bug to diagnose in place | `diagnosing-bugs` | a fix with a regression test |
 | a disagreement | `conflict` or `decision` | agreed terms, or one question to you |
 | a work handoff | `onboard` | a package another agent or person can start from |
 | "what is going on" | `introspect` | the instructions and state behind an action |
