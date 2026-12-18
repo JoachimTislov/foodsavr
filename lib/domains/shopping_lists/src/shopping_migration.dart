@@ -2,6 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../contracts/ids.dart';
+import '../../../platform/firestore/legacy_catalog_fallback.dart';
+import '../../../platform/storage/domain_migration_markers.dart';
+import '../../../platform/storage/local_key_value_store.dart';
 
 /// What one owner's legacy shopping-list migration did (#712, D14).
 final class ShoppingMigrationReport {
@@ -51,9 +54,11 @@ const int _schemaVersion = 1;
 /// operations, the Firestore limit.
 @injectable
 class ShoppingLegacyMigration {
-  ShoppingLegacyMigration(this._firestore);
+  ShoppingLegacyMigration(this._firestore, {LocalKeyValueStore? store})
+    : _store = store;
 
   final FirebaseFirestore _firestore;
+  final LocalKeyValueStore? _store;
 
   /// The prefix of a migrated entry id, before the legacy ids.
   static const String idPrefix = 's-';
@@ -194,7 +199,7 @@ class ShoppingLegacyMigration {
   Future<void> _writeInChunks(
     OwnerId ownerId,
     Map<String, Map<String, dynamic>> docs,
-  ) async {
+  ) => withLegacyCatalogIdFallback((catalogIdKey) async {
     var batch = _firestore.batch();
     var ops = 0;
     final collection = _firestore
@@ -202,7 +207,10 @@ class ShoppingLegacyMigration {
         .doc(ownerId.value)
         .collection('shopping');
     for (final entry in docs.entries) {
-      batch.set(collection.doc(entry.key), entry.value);
+      batch.set(
+        collection.doc(entry.key),
+        withCatalogIdKey(entry.value, catalogIdKey),
+      );
       if (++ops >= _maxBatchSize) {
         await batch.commit();
         batch = _firestore.batch();
@@ -210,5 +218,5 @@ class ShoppingLegacyMigration {
       }
     }
     if (ops > 0) await batch.commit();
-  }
+  }, onLegacyWrite: () => clearCatalogPathMarker(_store, ownerId));
 }

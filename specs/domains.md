@@ -15,7 +15,7 @@ Each domain owns its data, and that ownership is exclusive: another domain reach
 | Domain | Label | Owns | Does not own |
 |---|---|---|---|
 | `intake` | `domain/intake` | The external boundary: receipt OCR, barcode scanning, loyalty adapters, and the session-only review of what came in | Any stored external data. `intake` is stateless: a review lives for the session, and nothing external is persisted. A future opt-in log of external input stays inside `intake` |
-| `catalog` | `domain/catalog` | Two catalogs: the **personal catalog** at `owners/{ownerId}/catalog` (`CatalogApi` / `CatalogEntry`), and the **shared catalog** of GTIN-keyed facts for everyone (`SharedCatalogApi` / `SharedCatalogRecord`, provenance required). Also regional lookup providers (e.g. Open Food Facts) and transitional global-registry suggest/review on `CatalogApi` (publication feed into shared; browse/present gated by feature module `sharedCatalog`) | Stock, quantities, or expiry of what you own; prices or promotions |
+| `catalog` | `domain/catalog` | Two catalogs: the **personal catalog** at `owners/{ownerId}/catalog` (`CatalogApi` / `CatalogEntry`), with a transitional `owners/{ownerId}/catalogue` fallback while deployed rules lag #866, and the **shared catalog** of GTIN-keyed facts for everyone (`SharedCatalogApi` / `SharedCatalogRecord`, provenance required). Also regional lookup providers (e.g. Open Food Facts) and transitional global-registry suggest/review on `CatalogApi` (publication feed into shared; browse/present gated by feature module `sharedCatalog`) | Stock, quantities, or expiry of what you own; prices or promotions |
 | `inventory` | `domain/inventory` | Current stock and expiry at `owners/{ownerId}/inventory`, and the idempotency ledger of applied stock effects at `owners/{ownerId}/effects` | History of any kind. `inventory` publishes what happened and keeps no event log |
 | `shopping_lists` | `domain/shopping-lists` | Active shopping lists at `owners/{ownerId}/shopping`, the paused-inventory outbox at `owners/{ownerId}/pending`, and the check-off and buying workflow | Stock levels. Buying an item hands stock to `inventory` through a command |
 | `history` | `domain/history` | The internal append-only log at `owners/{ownerId}/history` and its device cache: stock added, consumed, discarded, and reverted; list items bought and buy reverted; and opt-in observed purchases | Decisions. `history` records facts; it never changes stock or lists |
@@ -77,7 +77,7 @@ A change to the persistence backend must require no change to a contract or to a
 
 New owner-scoped collections use one lowercase word each, directly under the owner: `owners/{ownerId}/inventory`, `owners/{ownerId}/effects`, `owners/{ownerId}/shopping`, `owners/{ownerId}/pending`, `owners/{ownerId}/catalog`, `owners/{ownerId}/candidates`, and `owners/{ownerId}/history`.
 
-The legacy collection `owners/{ownerId}/rawEvents` keeps its name. It is the one place the qualifier `raw` remains, and only because the collection already exists.
+The legacy collection `owners/{ownerId}/rawEvents` keeps its name. It is the one place the qualifier `raw` remains, and only because the collection already exists. During the #866 rules rollout, the personal catalog also reads and, when `catalog` writes are denied, writes the legacy `owners/{ownerId}/catalogue` path, while inventory and shopping entries retry with `catalogueId`; both legacy names stay declared in the registry until canonical rules are deployed everywhere.
 
 ## Runtime durability and conventional agility
 

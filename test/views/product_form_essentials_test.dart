@@ -8,6 +8,7 @@ import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/interfaces/i_error_reporter.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/registration_draft.dart';
 import 'package:foodsavr/service_locator.dart';
@@ -18,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_translation_loader.dart';
 import '../support/app_flows.dart';
+import '../support/recording_error_reporter.dart';
 
 class _MockAuthService extends Mock implements IAuthService {}
 
@@ -31,6 +33,7 @@ void main() {
   late FakeCatalogApi catalog;
   late FakeInventoryApi inventory;
   late _MockCollectionService collectionService;
+  late RecordingErrorReporter reporter;
 
   const userId = 'user-1';
   const owner = OwnerId(userId);
@@ -89,6 +92,8 @@ void main() {
       ..registerSingleton<CollectionService>(collectionService)
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<CollectionPreferencesController>(preferences);
+    reporter = RecordingErrorReporter();
+    getIt.registerSingleton<IErrorReporter>(reporter);
     registerAppFlows();
   });
 
@@ -227,6 +232,45 @@ void main() {
     expect(stock.single.expiryDate, isNull);
     expect(stock.single.quantity, 2);
     expect(stock.single.locationId, 'inv');
+  });
+
+  testWidgets('a failed quick-add shows an inline error and keeps browsing', (
+    tester,
+  ) async {
+    when(
+      () => collectionService.getCollection('inv'),
+    ).thenThrow(Exception('offline'));
+    await openForm(tester, collectionId: 'inv');
+
+    await tester.tap(find.text('Browse essentials'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Whole Milk'),
+        matching: find.byTooltip('Quick add'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final banner = find.byKey(const ValueKey('product-save-error'));
+    expect(
+      find.descendant(of: find.byType(Dialog), matching: banner),
+      findsOneWidget,
+    );
+    expect(find.text('Could not save the product. Try again.'), findsOneWidget);
+    expect(find.textContaining('offline'), findsNothing);
+    expect(find.text('Whole Milk'), findsOneWidget);
+    expect(catalog.personal, isEmpty);
+    expect(reporter.recorded, hasLength(1));
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(banner),
+      isSemantics(
+        label: 'Could not save the product. Try again.',
+        isLiveRegion: true,
+      ),
+    );
+    semantics.dispose();
   });
 
   testWidgets('hides Browse essentials when editing an existing product', (

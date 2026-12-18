@@ -12,6 +12,9 @@ import '../../../contracts/stock_command.dart';
 import '../../../contracts/stock_line.dart';
 import '../../../contracts/stock_outcome.dart';
 import '../../../platform/events/domain_event_bus.dart';
+import '../../../platform/firestore/legacy_catalog_fallback.dart';
+import '../../../platform/storage/domain_migration_markers.dart';
+import '../../../platform/storage/local_key_value_store.dart';
 import '../api.dart';
 import 'inventory_migration.dart';
 
@@ -45,14 +48,17 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     DomainEventBus? eventBus,
     DomainLifecycle? lifecycle,
     Clock? clock,
+    LocalKeyValueStore? store,
   }) : _bus = eventBus,
        _lifecycle = lifecycle,
-       _clock = clock ?? const Clock();
+       _clock = clock ?? const Clock(),
+       _store = store;
 
   final FirebaseFirestore _firestore;
   final DomainEventBus? _bus;
   final DomainLifecycle? _lifecycle;
   final Clock _clock;
+  final LocalKeyValueStore? _store;
 
   /// Version of the inventory entry document shape.
   static const int schemaVersion = 1;
@@ -87,6 +93,7 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
   Future<int> migrateLegacyOwner(OwnerId ownerId) async {
     final report = await InventoryLegacyMigration(
       _firestore,
+      store: _store,
     ).migrateOwner(ownerId);
     return report.entriesWritten;
   }
@@ -131,6 +138,7 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
       final effectRef = _effectRef(ownerId, operationId);
       final entryId = InventoryEntryId(_inventoryCollection(ownerId).doc().id);
       final created = await _withCatalogIdFallback(
+        ownerId,
         (catalogIdKey) => _firestore.runTransaction((tx) async {
           final effectSnap = await tx.get(effectRef);
           if (effectSnap.exists) {
@@ -276,7 +284,7 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
       final expiry = entry.expiryDate == null
           ? null
           : utcCalendarDay(entry.expiryDate!);
-      return _withCatalogIdFallback((catalogIdKey) async {
+      return _withCatalogIdFallback(entry.ownerId, (catalogIdKey) async {
         final doc = <String, dynamic>{
           'id': entry.id.value,
           'ownerId': entry.ownerId.value,
@@ -531,7 +539,9 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     final effectRef = _effectRef(command.ownerId, command.operationId);
     final listed = await _entryIdsByProduct(command.ownerId);
     final appliedPerLine = <double>[];
-    final outcome = await _withCatalogIdFallback((catalogIdKey) async {
+    final outcome = await _withCatalogIdFallback(command.ownerId, (
+      catalogIdKey,
+    ) async {
       appliedPerLine.clear();
       return _firestore.runTransaction((tx) async {
         // Firestore transactions require all reads before any writes.
@@ -630,6 +640,7 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     final effectRef = _effectRef(ownerId, operationId);
     final listed = await _entryIdsByProduct(ownerId);
     final result = await _withCatalogIdFallback(
+      ownerId,
       (catalogIdKey) => _firestore.runTransaction((tx) async {
         final effect = await tx.get(effectRef);
         final data = effect.data();
@@ -776,23 +787,15 @@ class FirestoreInventoryApi implements InventoryApi, InventoryEntryApi {
     );
   }
 
-  /// Runs [op] with the canonical `catalogId` key and retries with the
-  /// legacy `catalogueId` key when pre-#866 rules reject the write.
+  /// Retries a legacy write and clears the catalog-path marker so the next
+  /// sign-in migrates the created `catalogueId` field.
   Future<T> _withCatalogIdFallback<T>(
+    OwnerId ownerId,
     Future<T> Function(String catalogIdKey) op,
-  ) async {
-    try {
-      return await op('catalogId');
-    } on FirebaseException catch (primaryError) {
-      if (primaryError.code != 'permission-denied') rethrow;
-      try {
-        return await op('catalogueId');
-      } on FirebaseException catch (legacyError) {
-        if (legacyError.code == 'permission-denied') throw primaryError;
-        rethrow;
-      }
-    }
-  }
+  ) => withLegacyCatalogIdFallback(
+    op,
+    onLegacyWrite: () => clearCatalogPathMarker(_store, ownerId),
+  );
 
   /// Runs [change] after every earlier change of the same owner finished,
   /// whether it succeeded or failed.

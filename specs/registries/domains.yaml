@@ -23,6 +23,9 @@ domains:
     responsibility: Personal catalog and shared (GTIN) catalog, enrichment jobs target, and regional lookup providers
     collections:
       - owners/{ownerId}/catalog
+      # Transitional #866 fallback while deployed rules lag; removed once
+      # canonical rules are deployed everywhere.
+      - owners/{ownerId}/catalogue
       - owners/{ownerId}/candidates
     dependencies: []
     status: built

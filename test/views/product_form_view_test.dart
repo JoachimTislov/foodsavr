@@ -30,6 +30,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_product_repository.dart';
+import '../support/recording_error_reporter.dart';
 import '../support/app_flows.dart';
 
 class _MockAuthService extends Mock implements IAuthService {}
@@ -38,33 +39,6 @@ class _MockCollectionService extends Mock implements CollectionService {}
 
 class _MockPreferencesController extends Mock
     implements CollectionPreferencesController {}
-
-class _RecordingErrorReporter implements IErrorReporter {
-  final recorded = <(Object, StackTrace?, String?)>[];
-
-  @override
-  String get name => 'recording';
-
-  @override
-  bool get isEnabled => true;
-
-  @override
-  Future<void> recordError(
-    Object error,
-    StackTrace? stack, {
-    String? reason,
-    bool fatal = false,
-    Map<String, Object?> context = const {},
-  }) async {
-    recorded.add((error, stack, reason));
-  }
-
-  @override
-  Future<void> recordFlutterError(
-    FlutterErrorDetails details, {
-    bool fatal = false,
-  }) async {}
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -76,7 +50,7 @@ void main() {
   late FakeCatalogApi catalog;
   late FakeInventoryApi inventory;
   late _MockCollectionService collectionService;
-  late _RecordingErrorReporter reporter;
+  late RecordingErrorReporter reporter;
 
   setUp(() async {
     await getIt.reset();
@@ -125,7 +99,7 @@ void main() {
         BarcodeLookupQueue.memory(),
       ),
     );
-    reporter = _RecordingErrorReporter();
+    reporter = RecordingErrorReporter();
     getIt.registerSingleton<IErrorReporter>(reporter);
     registerAppFlows();
   });

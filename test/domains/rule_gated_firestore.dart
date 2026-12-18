@@ -36,6 +36,67 @@ class RuleGatedFirestore extends Fake implements FirebaseFirestore {
     timeout: timeout,
     maxAttempts: maxAttempts,
   );
+
+  @override
+  WriteBatch batch() => _RuleGatedWriteBatch(_inner.batch(), _check);
+}
+
+class _RuleGatedWriteBatch extends Fake implements WriteBatch {
+  _RuleGatedWriteBatch(this._inner, this._check);
+
+  final WriteBatch _inner;
+  final FirestoreRuleCheck _check;
+  final List<void Function()> _stagedChecks = [];
+  final List<void Function()> _stagedWrites = [];
+
+  DocumentReference<T> _unwrap<T>(DocumentReference<T> ref) {
+    if (ref case final RuleGatedDocument gated) {
+      return gated._inner as DocumentReference<T>;
+    }
+    return ref;
+  }
+
+  @override
+  void set<T>(
+    DocumentReference<T> documentReference,
+    T data, [
+    SetOptions? options,
+  ]) {
+    final payload = data is Map ? Map<String, dynamic>.from(data) : null;
+    _stagedChecks.add(() => _check('set', documentReference.path, payload));
+    final unwrapped = _unwrap(documentReference);
+    _stagedWrites.add(() => _inner.set(unwrapped, data, options));
+  }
+
+  @override
+  void update<T>(DocumentReference<T> documentReference, T data) {
+    final payload = data is Map
+        ? <String, dynamic>{
+            for (final entry in data.entries) entry.key.toString(): entry.value,
+          }
+        : null;
+    _stagedChecks.add(() => _check('update', documentReference.path, payload));
+    final unwrapped = _unwrap(documentReference);
+    _stagedWrites.add(() => _inner.update(unwrapped, data));
+  }
+
+  @override
+  void delete(DocumentReference documentReference) {
+    _stagedChecks.add(() => _check('delete', documentReference.path, null));
+    final unwrapped = _unwrap(documentReference);
+    _stagedWrites.add(() => _inner.delete(unwrapped));
+  }
+
+  @override
+  Future<void> commit() async {
+    for (final check in _stagedChecks) {
+      check();
+    }
+    for (final write in _stagedWrites) {
+      write();
+    }
+    await _inner.commit();
+  }
 }
 
 class _RuleGatedTransaction extends Fake implements Transaction {
