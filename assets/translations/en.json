@@ -836,7 +836,9 @@
       "actionEdge": "Action side",
       "actionEdgeHelp": "Buttons that act on a list or view group on this edge.",
       "actionEdgeTrailing": "Trailing",
-      "actionEdgeLeading": "Leading"
+      "actionEdgeLeading": "Leading",
+      "dashboardActions": "Dashboard actions",
+      "dashboardActionsHelp": "Choose which optional actions appear under Quick Actions. Import always stays."
     },
     "catalogReview": {
       "section": "Catalog",

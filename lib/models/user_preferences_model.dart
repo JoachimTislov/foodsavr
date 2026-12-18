@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../constants/preferences_config.dart';
 import 'action_edge.dart';
 import 'collection_model.dart';
+import 'dashboard_entry_action.dart';
 
 part 'user_preferences_model.freezed.dart';
 part 'user_preferences_model.g.dart';
@@ -40,6 +41,13 @@ abstract class UserPreferences with _$UserPreferences {
     @JsonKey(unknownEnumValue: ActionEdge.trailing)
     @Default(ActionEdge.trailing)
     ActionEdge actionEdge,
+
+    /// Optional dashboard actions the user wants under Quick Actions (#810).
+    ///
+    /// Null means every [DashboardEntryAction] stays shown. An explicit set,
+    /// including an empty one, replaces that default. Ids this client does
+    /// not know are kept so a newer client's choices survive a round trip.
+    Set<String>? shownDashboardActions,
   }) = _UserPreferences;
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>

@@ -16,6 +16,7 @@ import '../../utils/collection_types.dart';
 import '../../utils/config.dart';
 import 'action_edge_section.dart';
 import 'camera_access_tile.dart';
+import 'dashboard_action_section.dart';
 import 'domain_lifecycle_section.dart';
 import 'feature_modules_section.dart';
 import 'settings_section.dart';
@@ -61,6 +62,8 @@ class FunctionalitySection extends StatelessWidget {
         BehaviorSettings(collections: collections, auth: auth, logger: logger),
         gap,
         const ActionEdgeSettings(),
+        gap,
+        const DashboardActionSettings(),
         gap,
         if (modules != null) ...[FeatureModulesSection(resolver: modules), gap],
         if (lifecycle != null && !_hideDomainLifecycle) ...[

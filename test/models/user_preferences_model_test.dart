@@ -13,6 +13,7 @@ void main() {
       expect(prefs.expiringSoonDays, 6);
       expect(prefs.defaultInventoryId, isNull);
       expect(prefs.actionEdge, ActionEdge.trailing);
+      expect(prefs.shownDashboardActions, isNull);
     });
 
     test('JSON round trip preserves every field', () {
@@ -22,8 +23,22 @@ void main() {
         moveBoughtImmediately: true,
         hiddenModules: {'barcodeScan'},
         actionEdge: ActionEdge.leading,
+        shownDashboardActions: {'addProduct', 'activity'},
       );
       expect(UserPreferences.fromJson(prefs.toJson()), prefs);
+    });
+
+    test('shown dashboard actions are a list, and null means the defaults', () {
+      const prefs = UserPreferences(shownDashboardActions: {'activity'});
+      expect(prefs.toJson()['shownDashboardActions'], ['activity']);
+      expect(const UserPreferences().shownDashboardActions, isNull);
+      expect(UserPreferences.fromJson({}).shownDashboardActions, isNull);
+      expect(
+        UserPreferences.fromJson({
+          'shownDashboardActions': <String>[],
+        }).shownDashboardActions,
+        isEmpty,
+      );
     });
 
     test('hidden modules are stored as a Firestore-compatible list', () {

@@ -90,6 +90,7 @@ void main() {
 
     expect(find.text('Action side'), findsOneWidget);
     expect(find.byType(ActionEdgeSettings), findsOneWidget);
+    expect(find.text('DASHBOARD ACTIONS'), findsOneWidget);
     behavior.dispose();
   });
 }
