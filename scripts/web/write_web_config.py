@@ -73,6 +73,19 @@ def main():
         "public": "build/web",
         "ignore": ["firebase.json", "**/node_modules/**", "**/*.js.map"],
         "rewrites": [{"source": "**", "destination": "/index.html"}],
+        # Flutter web files keep stable names across deploys; revalidate every
+        # file so Firefox/Chrome HTTP caches cannot serve the previous build.
+        "headers": [
+            {
+                "source": "**",
+                "headers": [
+                    {
+                        "key": "Cache-Control",
+                        "value": "no-cache, max-age=0, must-revalidate",
+                    }
+                ],
+            }
+        ],
     }
     apk_url = os.environ.get("ANDROID_APK_URL", "").strip()
     if apk_url:

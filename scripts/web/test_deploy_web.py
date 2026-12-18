@@ -337,11 +337,18 @@ class DotenvTest(unittest.TestCase):
     def test_release_metadata_identifies_the_bundle(self):
         bundle = b"compiled app"
         (dw.ROOT / "main.dart.js").write_bytes(bundle)
+        (dw.ROOT / "sw.js").write_text("const CACHE_NAME = 'foodsavr-pwa-__BUILD_ID__';\n")
         dw.write_release_metadata(dw.ROOT, "a" * 40)
+        digest = hashlib.sha256(bundle).hexdigest()
         self.assertEqual(json.loads((dw.ROOT / "release.json").read_text()), {
             "revision": "a" * 40,
-            "main_bundle_sha256": hashlib.sha256(bundle).hexdigest(),
+            "main_bundle_sha256": digest,
         })
+        self.assertEqual(
+            (dw.ROOT / "sw.js").read_text(),
+            f"const CACHE_NAME = 'foodsavr-pwa-{digest[:12]}';\n",
+        )
+        self.assertNotIn("__BUILD_ID__", (dw.ROOT / "sw.js").read_text())
 
     def test_write_landing_config_follows_the_environment(self):
         about_dir = dw.ROOT / "build/web/about"
@@ -502,6 +509,13 @@ class DeployTest(unittest.TestCase):
                            input='{"result":{"sdkConfig":{"projectId":"selected"}}}', text=True, check=True)
             hosting = json.loads((Path(tmp) / "firebase.json").read_text())["hosting"]
             self.assertIn("**/*.js.map", hosting["ignore"])
+            self.assertEqual(hosting["headers"], [{
+                "source": "**",
+                "headers": [{
+                    "key": "Cache-Control",
+                    "value": "no-cache, max-age=0, must-revalidate",
+                }],
+            }])
 
     def test_web_config_includes_firestore_rules_config_when_present(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -164,6 +164,15 @@ class LandingPageTest(unittest.TestCase):
         for token in ("3 inventories", "200 items", "199 NOK", "349 NOK", "499 NOK", "Coming soon", "Kommer snart"):
             self.assertIn(token, js_text)
 
+    def test_service_worker_and_registration_invalidate_stale_caches(self) -> None:
+        html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+        sw = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("updateViaCache: 'none'", html)
+        self.assertIn("controllerchange", html)
+        self.assertIn("__BUILD_ID__", sw)
+        self.assertIn("cache: 'no-cache'", sw)
+        self.assertIn("cache: 'reload'", sw)
+
     def test_write_landing_config_handles_environments_and_android_url(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "about" / "config.js"
