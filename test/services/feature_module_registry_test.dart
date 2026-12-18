@@ -440,6 +440,7 @@ void main() {
           'module_shared_catalog',
           'module_transfers',
           'module_purchase_history',
+          'module_facebook_auth',
         ]) {
           expect(prodDefaults[key], isFalse, reason: '$key in prod');
           expect(devDefaults[key], isTrue, reason: '$key in dev');

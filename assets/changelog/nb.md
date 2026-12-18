@@ -1,3 +1,7 @@
+## 2026-12-18
+
+- Facebook-knappen ved innlogging og valget for å koble til Facebook i Innstillinger forblir skjult til Facebook-innlogging er slått på.
+
 ## 2026-12-17
 
 - Produktregisteret bruker nå konsekvent «katalog» (inkludert gjennomgangsseksjonen i Innstillinger). Gamle `/settings/catalogue-review`-lenker åpner fortsatt gjennomgangskøen.

@@ -101,6 +101,18 @@ modules:
     remoteConfigKey: module_purchase_history
     status: built
     anchor: lib/views/purchase_history_view.dart
+  - id: facebookAuth
+    description: Facebook sign-in and account linking (off in production until the Meta app and Firebase facebook.com provider are verified)
+    dependencies: []
+    costClass: onDevice
+    entitlement: standard
+    userHideable: false
+    trialable: false
+    productionDefault: false
+    remoteConfigKey: module_facebook_auth
+    status: built
+    anchor: lib/widgets/auth/social_auth_section.dart
+    issues: ["#880", "#601"]
   - id: reminders
     description: Default and custom expiry reminders as local notifications
     dependencies: [expiryTracking]
