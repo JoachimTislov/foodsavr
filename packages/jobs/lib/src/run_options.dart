@@ -47,7 +47,7 @@ final class JobRunOptions {
     this.force = false,
   });
 
-  /// When true, network sources (OFF, SerpAPI) may run.
+  /// When true, network sources (OFF, Open Prices; optional SerpAPI) may run.
   final bool live;
 
   /// Cap rows fetched/processed for this run (local safety).
