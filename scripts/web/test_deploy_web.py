@@ -9,9 +9,10 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from unittest.mock import DEFAULT, MagicMock, Mock, call, patch
+from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy_web as dw  # noqa: E402
@@ -538,12 +539,14 @@ class LiveUrlOutputTest(unittest.TestCase):
                 output = Path(directory) / "output"
                 env = {"PROJECT_ID": "proj", "SITE_ID": site, "TARGET": "live", "GITHUB_OUTPUT": str(output),
                        "GITHUB_STEP_SUMMARY": ""}
-                with patch.dict(os.environ, env), patch.object(dw, "run"), redirect_stdout(StringIO()):
+                with patch.dict(os.environ, env), patch.object(dw, "run"), \
+                        patch.object(dw, "google_access_token", return_value=""), redirect_stdout(StringIO()):
                     dw.cmd_deploy()
                 self.assertEqual(output.read_text(), f"url={expected}\n")
                 output.unlink()
                 failure = subprocess.CalledProcessError(1, "firebase")
                 with patch.dict(os.environ, env), patch.object(dw, "run", side_effect=failure), \
+                        patch.object(dw, "google_access_token", return_value=""), \
                         self.assertRaises(subprocess.CalledProcessError):
                     dw.cmd_deploy()
                 self.assertFalse(output.exists())
@@ -555,31 +558,66 @@ class FirestoreRulesDeployTest(unittest.TestCase):
         with patch.dict(os.environ, {"PROJECT_ID": "proj", "TARGET": "live", "GITHUB_OUTPUT": "",
                                      "GITHUB_STEP_SUMMARY": ""}, clear=True), \
                 patch.object(dw, "run", side_effect=lambda cmd, **kwargs: calls.append(cmd)), \
+                patch.object(dw, "google_access_token", return_value=""), \
                 redirect_stdout(StringIO()):
             dw.cmd_deploy()
         self.assertEqual(len(calls), 2)
         self.assertEqual(calls[0][-5:], ["--only", "hosting", "--project", "proj", "--non-interactive"])
         self.assertEqual(calls[1][-6:], ["deploy", "--only", "firestore:rules", "--project", "proj", "--non-interactive"])
 
-    def test_live_deploy_warns_with_remediation_when_rules_permission_is_denied(self):
+    def test_cli_rules_failure_prints_firebase_output_and_fails(self):
+        firebase_error = (
+            "Error: Authorization failed. This account is missing the following required "
+            "permissions on project proj:\n\n  datastore.indexes.create"
+        )
+
         def fake_run(cmd, **kwargs):
             if "firestore:rules" in cmd:
-                raise subprocess.CalledProcessError(
-                    1, cmd, output="Error: Request had insufficient authentication scopes.",
-                    stderr="HTTP 403 PERMISSION_DENIED",
-                )
+                raise subprocess.CalledProcessError(1, cmd, output=firebase_error, stderr="")
 
         output = StringIO()
         with patch.dict(os.environ, {"PROJECT_ID": "proj", "TARGET": "live", "FLAVOR": "test",
                                      "GITHUB_OUTPUT": "", "GITHUB_STEP_SUMMARY": ""}, clear=True), \
                 patch.object(dw, "run", side_effect=fake_run), \
-                patch.object(dw, "warn") as warn, redirect_stdout(output):
+                patch.object(dw, "google_access_token", return_value=""), \
+                redirect_stdout(output), self.assertRaises(SystemExit) as error:
             dw.cmd_deploy()
-        warn.assert_called_once()
-        message = warn.call_args[0][0]
-        self.assertIn("make infra-gcp-apply", message)
-        self.assertIn("make deploy-firestore-rules", message)
-        self.assertIn("Live (test): https://proj.web.app", output.getvalue())
+        printed = output.getvalue()
+        self.assertIn("datastore.indexes.create", printed)
+        self.assertIn("make infra-gcp-apply", str(error.exception))
+        self.assertNotIn("Live (test):", printed)
+
+    def test_api_rules_deploy_releases_the_tracked_file(self):
+        calls = []
+
+        def fake_request(method, url, token, project, body=None):
+            calls.append((method, url, body))
+            if method == "POST":
+                return {"name": "projects/proj/rulesets/abc"}
+            return {"name": "projects/proj/releases/cloud.firestore"}
+
+        with patch.object(dw, "rules_request", side_effect=fake_request), redirect_stdout(StringIO()):
+            dw.deploy_firestore_rules_api("proj", "token")
+        self.assertEqual(calls[0][0], "POST")
+        self.assertTrue(calls[0][1].endswith("/projects/proj/rulesets"))
+        self.assertEqual(calls[0][2]["source"]["files"][0]["name"], "firestore.rules")
+        self.assertEqual(calls[1][0], "PATCH")
+        self.assertTrue(calls[1][1].endswith("/projects/proj/releases/cloud.firestore"))
+        self.assertEqual(calls[1][2]["release"]["rulesetName"], "projects/proj/rulesets/abc")
+
+    def test_api_rules_permission_denial_prints_the_response_and_fails(self):
+        denied = HTTPError(
+            "https://firebaserules.googleapis.com/v1/projects/proj/rulesets",
+            403, "Forbidden", hdrs=None,
+            fp=BytesIO(b'{"error":{"status":"PERMISSION_DENIED","message":"The caller does not have permission"}}'),
+        )
+        output = StringIO()
+        with patch.object(dw, "urlopen", side_effect=denied), redirect_stdout(output), \
+                self.assertRaises(SystemExit) as error:
+            dw.rules_request("POST", "https://firebaserules.googleapis.com/v1/projects/proj/rulesets", "token", "proj", {})
+        self.assertIn("PERMISSION_DENIED", output.getvalue())
+        self.assertIn("HTTP 403", str(error.exception))
+        self.assertIn("make infra-gcp-apply", str(error.exception))
 
 
 class WorkflowContractTest(unittest.TestCase):

@@ -18,12 +18,12 @@ Only the test environment exists today. It holds no production data.
 
 - Track `firestore.rules` at the repository root. The rules are reviewed in pull requests like code.
 - The `Firestore security rules` job (`validation.yml` then, `pull-request.yml` since #496) tests the tracked file in the Firestore emulator. A change to `firestore.rules` or `firestore-rules/**` triggers it. The `FIRESTORE_RULES_B64` secret and the skip-when-unset branch are removed.
-- Live web deploys through `scripts/web/deploy_web.py` also release the tracked file with `firebase deploy --only firestore:rules` when `firebase.json` includes the Firestore rules config (2026-12-18, #897). If the deploy identity lacks `roles/firebaserules.admin`, the live deploy warns with the remediation and still deploys Hosting. `make infra-gcp-apply ENV=<environment>` releases the tracked file through Terraform (`infra/terraform/gcp/firestore.tf`), and `make deploy-firestore-rules ENV=<environment>` remains the manual bypass for the environment in `deploy/instance.yaml`.
+- Live web deploys through `scripts/web/deploy_web.py` also release the tracked file (2026-12-18, #897). The deploy uses the Firebase Rules API when a Google access token is available, otherwise `firebase deploy --only firestore:rules`. A rules release failure prints the Firebase response and fails the live deploy. The deploy identity needs `roles/firebaserules.admin`; `make infra-gcp-apply ENV=<environment>` grants that role and can also release the tracked file through Terraform (`infra/terraform/gcp/firestore.tf`). `make deploy-firestore-rules ENV=<environment>` remains the manual bypass for the environment in `deploy/instance.yaml`.
 
 ## Consequences
 
 - The rules are public. This is acceptable while only the test environment exists, because the rules protect by authentication and ownership, not by being secret.
-- The tracked file, the CI test and the deployed rules can still drift while a release identity lacks `roles/firebaserules.admin` or before a live deploy runs; live deploys release the rules when allowed, and the manual commands above repair a denial.
+- The tracked file, the CI test and the deployed rules can still drift until the deploy identity has `roles/firebaserules.admin` and a live deploy succeeds; a missing grant fails that deploy, and the manual commands above repair it.
 - Rules paths follow the app: `products`, `collections`, `users/{uid}/**`, `owners/{uid}/rawEvents` (create-only, ADR 0005), `runtime_errors` (create-only) and `roles` (admins read, nobody writes). Everything else is denied.
 - The GitHub secret `FIRESTORE_RULES_B64` is unused; the owner can delete it.
 

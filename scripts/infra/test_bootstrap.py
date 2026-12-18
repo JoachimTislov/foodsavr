@@ -623,8 +623,10 @@ class TerraformRootStructureTests(unittest.TestCase):
         # Ensure deploy_live does not receive telemetry-only roles and telemetry_ro has no write admin roles.
         deploy_section, telemetry_section = gcp_main.split('resource "google_service_account" "telemetry_ro"')
         self.assertNotIn('roles/datastore.viewer', deploy_section)
+        self.assertIn('roles/firebaserules.admin', deploy_section)
         self.assertNotIn('roles/firebasehosting.admin', telemetry_section)
         self.assertNotIn('roles/firebaseauth.admin', telemetry_section)
+        self.assertNotIn('roles/firebaserules.admin', telemetry_section)
 
 
 if __name__ == '__main__':
