@@ -9,6 +9,8 @@ import 'package:foodsavr/contracts/stock_command.dart';
 import 'package:foodsavr/contracts/stock_line.dart';
 import 'package:foodsavr/domains/inventory/src/firestore_inventory_api.dart';
 import 'package:foodsavr/platform/events/domain_event_bus.dart';
+import 'package:foodsavr/platform/storage/domain_migration_markers.dart';
+import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 
 import '../rule_gated_firestore.dart';
 
@@ -654,14 +656,25 @@ void main() {
             );
           }
         });
+        final store = InMemoryLocalKeyValueStore();
+        final scope = store.scopeForOwner(
+          DomainMigrationMarkers.ownerScope,
+          owner,
+        );
+        await scope.setBool(DomainMigrationMarkers.catalogPath, true);
         final api = FirestoreInventoryApi(
           gated,
           eventBus: bus,
           clock: Clock.fixed(DateTime.utc(2026, 12, 9, 12)),
+          store: store,
         );
 
         final stockOutcome = await api.applyStock(addStock('op-stock-1', 3));
         expect(stockOutcome.entries.single.quantity, 3);
+        expect(
+          await scope.getBool(DomainMigrationMarkers.catalogPath),
+          isFalse,
+        );
 
         final undatedDoc = await inventoryOf(owner.value).doc('p_milk').get();
         expect(undatedDoc.exists, isTrue);
@@ -725,6 +738,43 @@ void main() {
             ),
           ),
         );
+      },
+    );
+
+    test(
+      'rethrows non-permission errors without retrying with catalogueId',
+      () async {
+        var legacyAttempted = false;
+        final gated = RuleGatedFirestore(firestore, (op, path, data) {
+          if (data != null && data.containsKey('catalogueId')) {
+            legacyAttempted = true;
+          }
+          if (op == 'set' &&
+              path.startsWith('owners/${owner.value}/inventory/')) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'unavailable',
+            );
+          }
+        });
+        final api = FirestoreInventoryApi(
+          gated,
+          eventBus: bus,
+          clock: Clock.fixed(DateTime.utc(2026, 12, 9, 12)),
+        );
+
+        await expectLater(
+          api.applyStock(addStock('op-unavailable', 1)),
+          throwsA(
+            isA<FirebaseException>().having(
+              (e) => e.code,
+              'code',
+              'unavailable',
+            ),
+          ),
+        );
+        expect(legacyAttempted, isFalse);
+        expect((await inventoryOf(owner.value).get()).docs, isEmpty);
       },
     );
   });

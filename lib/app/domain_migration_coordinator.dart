@@ -22,15 +22,16 @@ import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../domains/shopping_lists/api.dart';
 import '../injection.dart';
+import '../platform/storage/domain_migration_markers.dart';
 import '../platform/storage/local_key_value_store.dart';
 
 /// Runs the legacy migrations once per signed-in owner (#712, #866).
 class DomainMigrationCoordinator {
   /// Marker for the #712 inventory/shopping entry migrations.
-  static const String markerKey = 'domain_migration:v1';
+  static const String markerKey = DomainMigrationMarkers.entries;
 
   /// Marker for the #866 catalogue→catalog path and field rewrite.
-  static const String catalogPathMarkerKey = 'domain_migration:catalog_path_v1';
+  static const String catalogPathMarkerKey = DomainMigrationMarkers.catalogPath;
 
   DomainMigrationCoordinator({
     required LocalKeyValueStore keyValueStore,
@@ -77,7 +78,10 @@ class DomainMigrationCoordinator {
   }
 
   Future<void> _runFor(OwnerId ownerId) async {
-    final scope = _keyValueStore.scopeForOwner('app', ownerId);
+    final scope = _keyValueStore.scopeForOwner(
+      DomainMigrationMarkers.ownerScope,
+      ownerId,
+    );
     await _runEntriesMigration(scope, ownerId);
     await _runCatalogPathMigration(scope, ownerId);
   }

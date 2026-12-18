@@ -21,6 +21,7 @@ import '../views/expiry_scan_view.dart';
 import '../widgets/product/expiries_section.dart';
 import '../widgets/product/global_essentials_picker.dart';
 import '../widgets/product/product_lookup_panel.dart';
+import '../widgets/product/product_save_error_banner.dart';
 import '../widgets/common/adaptive_sheet.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../utils/expiry_date_picker.dart';
@@ -517,53 +518,14 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     );
   }
 
-  Widget? _saveErrorBanner(ThemeData theme) {
-    final message = _saveError;
-    if (message == null) return null;
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Semantics(
-        liveRegion: true,
-        container: true,
-        child: Container(
-          key: const ValueKey('product-save-error'),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: colors.errorContainer,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(
-                child: Icon(
-                  Icons.error_outline,
-                  size: 20,
-                  color: colors.onErrorContainer,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  message,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onErrorContainer,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
-    final errorBanner = _saveErrorBanner(theme);
+    final errorBanner = switch (_saveError) {
+      final message? => ProductSaveErrorBanner(message: message),
+      null => null,
+    };
 
     if (!_isEditing && _browsingEssentials) {
       return Column(

@@ -1,9 +1,14 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/domains/shopping_lists/src/firestore_shopping_lists_api.dart';
 import 'package:foodsavr/domains/shopping_lists/src/shopping_migration.dart';
+import 'package:foodsavr/platform/storage/domain_migration_markers.dart';
+import 'package:foodsavr/platform/storage/local_key_value_store.dart';
+
+import '../rule_gated_firestore.dart';
 
 const owner = OwnerId('owner-1');
 
@@ -126,4 +131,47 @@ void main() {
     expect(soap.product.productId.value.startsWith('text:'), true);
     expect(soap.quantity, 2);
   });
+
+  test(
+    'retries migration writes with catalogueId under lagging rules and clears the marker',
+    () async {
+      final firestore = FakeFirebaseFirestore();
+      await seedLegacy(firestore);
+      final gated = RuleGatedFirestore(firestore, (op, path, data) {
+        if (op == 'set' &&
+            path.startsWith('owners/${owner.value}/shopping/') &&
+            data != null &&
+            data.containsKey('catalogId')) {
+          throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          );
+        }
+      });
+      final store = InMemoryLocalKeyValueStore();
+      final scope = store.scopeForOwner(
+        DomainMigrationMarkers.ownerScope,
+        owner,
+      );
+      await scope.setBool(DomainMigrationMarkers.catalogPath, true);
+
+      final report = await ShoppingLegacyMigration(
+        gated,
+        store: store,
+      ).migrateOwner(owner);
+
+      expect(report.entriesWritten, 4);
+      expect(await scope.getBool(DomainMigrationMarkers.catalogPath), isFalse);
+      final entries = await firestore
+          .collection('owners')
+          .doc(owner.value)
+          .collection('shopping')
+          .get();
+      final byId = {for (final doc in entries.docs) doc.id: doc.data()};
+      expect(byId['s-groceries-milk']!['catalogueId'], 'milk');
+      expect(byId['s-groceries-milk']!.containsKey('catalogId'), isFalse);
+      expect(byId['s-groceries-text_1']!.containsKey('catalogId'), isFalse);
+      expect(byId['s-groceries-text_1']!.containsKey('catalogueId'), isFalse);
+    },
+  );
 }

@@ -10,6 +10,9 @@ import '../../../contracts/stock_command.dart';
 import '../../../contracts/stock_line.dart';
 import '../../../contracts/stock_outcome.dart';
 import '../../../platform/events/domain_event_bus.dart';
+import '../../../platform/firestore/legacy_catalog_fallback.dart';
+import '../../../platform/storage/domain_migration_markers.dart';
+import '../../../platform/storage/local_key_value_store.dart';
 import '../../inventory/api.dart';
 import '../api.dart';
 import 'pending_outbox.dart';
@@ -47,10 +50,12 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
     DomainLifecycle? lifecycle,
     PendingOutboxTracker? outboxTracker,
     Clock? clock,
+    LocalKeyValueStore? store,
   }) : _bus = eventBus,
        _lifecycle = lifecycle,
        _outboxTracker = outboxTracker,
-       _clock = clock ?? const Clock();
+       _clock = clock ?? const Clock(),
+       _store = store;
 
   final FirebaseFirestore _firestore;
   final InventoryApi _inventory;
@@ -58,6 +63,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
   final DomainLifecycle? _lifecycle;
   final PendingOutboxTracker? _outboxTracker;
   final Clock _clock;
+  final LocalKeyValueStore? _store;
 
   /// Version of the shopping entry document shape.
   static const int schemaVersion = 1;
@@ -151,7 +157,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
           );
         }
         final now = _nowIso();
-        await _setEntryWithCatalogIdFallback(ref, {
+        await _setEntryWithCatalogIdFallback(entry.ownerId, ref, {
           ..._entryDoc(entry),
           'createdAt':
               existing.data()?['createdAt'] as String? ??
@@ -318,6 +324,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
   Future<int> migrateLegacyOwner(OwnerId ownerId) async {
     final report = await ShoppingLegacyMigration(
       _firestore,
+      store: _store,
     ).migrateOwner(ownerId);
     return report.entriesWritten;
   }
@@ -451,7 +458,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
       createdAt: _parseDate(now),
       updatedAt: _parseDate(now),
     );
-    await _setEntryWithCatalogIdFallback(ref, {
+    await _setEntryWithCatalogIdFallback(ownerId, ref, {
       ..._entryDoc(entry),
       'createdAt': now,
       'updatedAt': now,
@@ -462,36 +469,13 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
   /// Writes [data] with the canonical `catalogId` key and retries with the
   /// legacy `catalogueId` key when pre-#866 rules reject the write.
   Future<void> _setEntryWithCatalogIdFallback(
+    OwnerId ownerId,
     DocumentReference<Map<String, dynamic>> ref,
     Map<String, dynamic> data,
-  ) => _withCatalogIdFallback((catalogIdKey) {
-    final payload = catalogIdKey == 'catalogId'
-        ? data
-        : <String, dynamic>{
-            for (final entry in data.entries)
-              if (entry.key == 'catalogId')
-                catalogIdKey: entry.value
-              else
-                entry.key: entry.value,
-          };
-    return ref.set(payload);
-  });
-
-  Future<T> _withCatalogIdFallback<T>(
-    Future<T> Function(String catalogIdKey) op,
-  ) async {
-    try {
-      return await op('catalogId');
-    } on FirebaseException catch (primaryError) {
-      if (primaryError.code != 'permission-denied') rethrow;
-      try {
-        return await op('catalogueId');
-      } on FirebaseException catch (legacyError) {
-        if (legacyError.code == 'permission-denied') throw primaryError;
-        rethrow;
-      }
-    }
-  }
+  ) => withLegacyCatalogIdFallback(
+    (catalogIdKey) => ref.set(withCatalogIdKey(data, catalogIdKey)),
+    onLegacyWrite: () => clearCatalogPathMarker(_store, ownerId),
+  );
 
   /// The document of one entry, exactly the keys `firestore.rules` allows.
   ///
