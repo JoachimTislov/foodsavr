@@ -348,6 +348,15 @@ needs = "Node and Playwright (installed on first run); gh login"
 vars = [{ name = "URL", prompt = "URL (empty: MONITOR_TARGET_URL)" }]
 apply_assign = "APPLY=1"
 
+[[entry]]
+id = "agent-audit"
+group = "observe"
+title = "Dispatch the nightly agent-system audit"
+target = "agent-audit"
+step = "agent-ops.yml / audit"
+needs = "gh login"
+vars = [{ name = "REF", prompt = "Ref (empty: develop)" }]
+
 # --- variants of discovered scripts (script + args instead of target) -------
 
 [[entry]]

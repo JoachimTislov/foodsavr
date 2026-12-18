@@ -1,4 +1,4 @@
-.PHONY: pr-merge merge-gate validate dispatch build-remote promote deploy-web release-candidate android-apk docs-build docs-publish deployment-poll monitor-web agent-review review-mode
+.PHONY: pr-merge merge-gate validate dispatch build-remote promote deploy-web release-candidate android-apk docs-build docs-publish deployment-poll monitor-web agent-review agent-audit review-mode
 
 # Manual bypass for every automated pipeline step: each target runs the script the
 # workflow runs (or dispatches the workflow) with your own gh / firebase / gcloud
@@ -114,6 +114,11 @@ monitor-web:
 agent-review:
 	@test -n "$(PR)" || { echo "Usage: make agent-review PR=<number>" >&2; exit 1; }
 	@python3 scripts/github/dispatch_workflow.py agent-ops --ref "$(or $(REF),develop)" --input operation=review --input pr="$(PR)"
+
+# Dispatch the nightly agent-system audit (agent-ops.yml, operation=audit).
+# Usage: make agent-audit [REF=develop]
+agent-audit:
+	@python3 scripts/github/dispatch_workflow.py agent-ops --ref "$(or $(REF),develop)" --input operation=audit
 
 # Choose automatic or manual reviews (#594): auto sets repository variable AUTO_REVIEW=true,
 # manual deletes it, cancels and drains active merge-gate runs, then confirms the pause.

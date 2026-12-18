@@ -872,5 +872,13 @@ class TestObserveAgentSystem(unittest.TestCase):
             self.assertNotIn("\nReconcile:", proc_strict.stdout)
 
 
+class TestGhProbe(unittest.TestCase):
+    def test_personal_token_403_is_the_secrets_retry_signal(self) -> None:
+        self.assertTrue(ss._harness_token_cannot_list(
+            "gh: Resource not accessible by personal access token (HTTP 403)"))
+        self.assertFalse(ss._harness_token_cannot_list("invalid json: Expecting value"))
+        self.assertFalse(ss._harness_token_cannot_list("HTTP 403"))
+
+
 if __name__ == "__main__":
     unittest.main()

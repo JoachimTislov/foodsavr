@@ -36,6 +36,8 @@ SESSION_ENV: list[tuple[str, str, str]] = [
     ("T3CODE_THREAD_ID", "t3-code", "unknown"),
     ("CLAUDE_CODE_SESSION_ID", "claude-code", "anthropic"),
     ("CODEX_THREAD_ID", "codex", "openai"),
+    # T3 Code's Grok runner sets this and not T3CODE_THREAD_ID. A real T3 thread id still wins.
+    ("GROK_SESSION_ID", "grok", "grok"),
 ]
 OVERRIDE_ENV = "AGENT_SESSION_ID"
 MODEL_ENV = (

@@ -56,8 +56,8 @@ Merges of opted-in PRs by the merge gate are autonomous. Other default-branch wr
 
 ## Consequences
 
-- Authors' only integration step is the label; ordering, updating, and merging need no coordinating session.
+- Authors hand a non-draft pull request to the merge gate. Ordering and merging need no coordinating session. Converting the pull request to draft is the hold (the December 8, 2026 amendment; the label sentences above describe the earlier flow).
 - Every merged head carries an auditable review attestation at its risk-adjusted tier, and post-merge regressions automatically harden future review requirements for affected paths.
-- An author resuming work removes the label first and fetches, since the gate may have rebased the branch.
+- An author resuming work converts the pull request to draft and fetches, since the gate may have rebased the branch.
 - Integration halts visibly (failed gate runs) when `MERGE_GATE_TOKEN` is missing or expired.
 - Merges of application code start the existing release-candidate pipeline, as owner-configured; a revert produces a new candidate.
