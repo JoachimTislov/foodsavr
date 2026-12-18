@@ -142,6 +142,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   List<DraftBatch> _batches = [];
 
   bool _isSaving = false;
+  String? _saveError;
   final _saveGuard = InFlightGuard();
   final _suggestGuard = InFlightGuard();
   bool _browsingEssentials = false;
@@ -262,7 +263,10 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     final userId = _userId;
     if (userId == null || _isSaving) return;
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
     try {
       final normalizedCategory = ProductCategory.normalize(essential.category);
       final estimate = _shelfLife.estimate(
@@ -306,15 +310,12 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         Navigator.of(context).pop(true);
       }
     } catch (e, stack) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              getIt<UserErrors>().message(e, 'product.saveError'.tr(), stack),
-            ),
-          ),
-        );
-      }
+      final message = getIt<UserErrors>().message(
+        e,
+        'product.saveError'.tr(),
+        stack,
+      );
+      if (mounted) setState(() => _saveError = message);
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -326,7 +327,10 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     final userId = _userId;
     if (!_formKey.currentState!.validate() || userId == null) return;
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
 
     try {
       final essential = _selectedEssential;
@@ -368,15 +372,12 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         Navigator.of(context).pop(true);
       }
     } catch (e, stack) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              getIt<UserErrors>().message(e, 'product.saveError'.tr(), stack),
-            ),
-          ),
-        );
-      }
+      final message = getIt<UserErrors>().message(
+        e,
+        'product.saveError'.tr(),
+        stack,
+      );
+      if (mounted) setState(() => _saveError = message);
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -516,10 +517,53 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     );
   }
 
+  Widget? _saveErrorBanner(ThemeData theme) {
+    final message = _saveError;
+    if (message == null) return null;
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Semantics(
+        liveRegion: true,
+        container: true,
+        child: Container(
+          key: const ValueKey('product-save-error'),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: colors.errorContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.error_outline,
+                  size: 20,
+                  color: colors.onErrorContainer,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onErrorContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
+    final errorBanner = _saveErrorBanner(theme);
 
     if (!_isEditing && _browsingEssentials) {
       return Column(
@@ -546,6 +590,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
             ],
           ),
           const Divider(),
+          ?errorBanner,
           const SizedBox(height: 8),
           SizedBox(
             height: 400,
@@ -597,6 +642,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
             ],
           ),
         const Divider(),
+        ?errorBanner,
         Flexible(
           child: Form(
             key: _formKey,

@@ -11,6 +11,7 @@ import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/interfaces/i_error_reporter.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/registration_draft.dart';
 import 'package:foodsavr/service_locator.dart';
@@ -38,6 +39,33 @@ class _MockCollectionService extends Mock implements CollectionService {}
 class _MockPreferencesController extends Mock
     implements CollectionPreferencesController {}
 
+class _RecordingErrorReporter implements IErrorReporter {
+  final recorded = <(Object, StackTrace?, String?)>[];
+
+  @override
+  String get name => 'recording';
+
+  @override
+  bool get isEnabled => true;
+
+  @override
+  Future<void> recordError(
+    Object error,
+    StackTrace? stack, {
+    String? reason,
+    bool fatal = false,
+    Map<String, Object?> context = const {},
+  }) async {
+    recorded.add((error, stack, reason));
+  }
+
+  @override
+  Future<void> recordFlutterError(
+    FlutterErrorDetails details, {
+    bool fatal = false,
+  }) async {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   EasyLocalization.logger.enableBuildModes = [];
@@ -48,6 +76,7 @@ void main() {
   late FakeCatalogApi catalog;
   late FakeInventoryApi inventory;
   late _MockCollectionService collectionService;
+  late _RecordingErrorReporter reporter;
 
   setUp(() async {
     await getIt.reset();
@@ -96,6 +125,8 @@ void main() {
         BarcodeLookupQueue.memory(),
       ),
     );
+    reporter = _RecordingErrorReporter();
+    getIt.registerSingleton<IErrorReporter>(reporter);
     registerAppFlows();
   });
 
@@ -310,7 +341,9 @@ void main() {
     expect(await entriesOfOwner(), isEmpty);
   });
 
-  testWidgets('a failed save shows the localized error', (tester) async {
+  testWidgets('a failed save shows an inline error inside the dialog', (
+    tester,
+  ) async {
     when(
       () => collectionService.getCollection('inv'),
     ).thenThrow(Exception('offline'));
@@ -320,8 +353,29 @@ void main() {
     await tester.tap(addButton);
     await settle(tester);
 
+    final banner = find.byKey(const ValueKey('product-save-error'));
+    expect(
+      find.descendant(of: find.byType(Dialog), matching: banner),
+      findsOneWidget,
+    );
     expect(find.text('Could not save the product. Try again.'), findsOneWidget);
     expect(find.textContaining('offline'), findsNothing);
+    expect(find.widgetWithText(TextFormField, 'Oat drink'), findsOneWidget);
+    expect(reporter.recorded, hasLength(1));
+    expect(reporter.recorded.single.$1, isA<Exception>());
+    expect(
+      reporter.recorded.single.$3,
+      'Could not save the product. Try again.',
+    );
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(banner),
+      isSemantics(
+        label: 'Could not save the product. Try again.',
+        isLiveRegion: true,
+      ),
+    );
+    semantics.dispose();
   });
 
   testWidgets('choosing Dairy pre-fills an estimated expiry', (tester) async {

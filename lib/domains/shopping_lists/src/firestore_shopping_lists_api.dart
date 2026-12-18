@@ -151,7 +151,7 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
           );
         }
         final now = _nowIso();
-        await ref.set({
+        await _setEntryWithCatalogIdFallback(ref, {
           ..._entryDoc(entry),
           'createdAt':
               existing.data()?['createdAt'] as String? ??
@@ -451,8 +451,46 @@ class FirestoreShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
       createdAt: _parseDate(now),
       updatedAt: _parseDate(now),
     );
-    await ref.set({..._entryDoc(entry), 'createdAt': now, 'updatedAt': now});
+    await _setEntryWithCatalogIdFallback(ref, {
+      ..._entryDoc(entry),
+      'createdAt': now,
+      'updatedAt': now,
+    });
     return entry;
+  }
+
+  /// Writes [data] with the canonical `catalogId` key and retries with the
+  /// legacy `catalogueId` key when pre-#866 rules reject the write.
+  Future<void> _setEntryWithCatalogIdFallback(
+    DocumentReference<Map<String, dynamic>> ref,
+    Map<String, dynamic> data,
+  ) => _withCatalogIdFallback((catalogIdKey) {
+    final payload = catalogIdKey == 'catalogId'
+        ? data
+        : <String, dynamic>{
+            for (final entry in data.entries)
+              if (entry.key == 'catalogId')
+                catalogIdKey: entry.value
+              else
+                entry.key: entry.value,
+          };
+    return ref.set(payload);
+  });
+
+  Future<T> _withCatalogIdFallback<T>(
+    Future<T> Function(String catalogIdKey) op,
+  ) async {
+    try {
+      return await op('catalogId');
+    } on FirebaseException catch (primaryError) {
+      if (primaryError.code != 'permission-denied') rethrow;
+      try {
+        return await op('catalogueId');
+      } on FirebaseException catch (legacyError) {
+        if (legacyError.code == 'permission-denied') throw primaryError;
+        rethrow;
+      }
+    }
   }
 
   /// The document of one entry, exactly the keys `firestore.rules` allows.

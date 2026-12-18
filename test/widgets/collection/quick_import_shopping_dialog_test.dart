@@ -5,6 +5,7 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/error_reporting_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
@@ -86,7 +87,10 @@ void main() {
                     result = await QuickImportShopping(
                       getIt(),
                       getIt(),
-                      UserErrors(Logger(level: Level.off)),
+                      UserErrors(
+                        Logger(level: Level.off),
+                        const NoopErrorReporter(),
+                      ),
                     ).show(context, collectionId: collectionId);
                   },
                   child: const Text('open'),
