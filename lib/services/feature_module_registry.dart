@@ -15,6 +15,7 @@ abstract final class FeatureModuleIds {
   static const expiryTracking = 'expiryTracking';
   static const transfers = 'transfers';
   static const purchaseHistory = 'purchaseHistory';
+  static const facebookAuth = 'facebookAuth';
   static const autoShoppingList = 'autoShoppingList';
   static const storePurchaseSync = 'storePurchaseSync';
 
@@ -26,6 +27,7 @@ abstract final class FeatureModuleIds {
     expiryTracking,
     transfers,
     purchaseHistory,
+    facebookAuth,
   ];
 }
 

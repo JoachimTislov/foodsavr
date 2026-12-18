@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 
 import '../../interfaces/i_auth_service.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/facebook_auth_availability.dart';
 import '../../utils/auth_error_handler.dart';
 import 'settings_action_row.dart';
 import 'settings_section.dart';
@@ -18,11 +20,15 @@ class SocialConnectionsSection extends StatefulWidget {
   /// Called after a provider was linked.
   final VoidCallback? onChanged;
 
+  /// Overrides the Android credential check. Null reads the bundled env.
+  final bool? credentialsConfigured;
+
   const SocialConnectionsSection({
     super.key,
     required this.authService,
     required this.logger,
     this.onChanged,
+    this.credentialsConfigured,
   });
 
   @override
@@ -90,10 +96,26 @@ class _SocialConnectionsSectionState extends State<SocialConnectionsSection> {
     }
   }
 
+  bool _facebookOffered(BuildContext context) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<FeatureModuleScope>();
+    return facebookAuthOffered(
+      moduleEnabled: facebookModuleEnabled(scope?.modules),
+      credentialsConfigured: widget.credentialsConfigured,
+    );
+  }
+
+  bool _facebookLinked(User? account) =>
+      account?.providerData.any(
+        (info) => info.providerId == FacebookAuthProvider.PROVIDER_ID,
+      ) ??
+      false;
+
   @override
   Widget build(BuildContext context) {
     final user = _authService.currentUser;
     final account = user == null || user.isAnonymous ? null : user;
+    final showFacebook = _facebookOffered(context) || _facebookLinked(account);
     final providers = [
       (
         provider: SignInProvider.google,
@@ -102,13 +124,14 @@ class _SocialConnectionsSectionState extends State<SocialConnectionsSection> {
         logo: 'assets/logos/google.svg',
         link: _authService.linkGoogleProvider,
       ),
-      (
-        provider: SignInProvider.facebook,
-        id: FacebookAuthProvider.PROVIDER_ID,
-        name: 'Facebook',
-        logo: 'assets/logos/facebook.svg',
-        link: _authService.linkFacebookProvider,
-      ),
+      if (showFacebook)
+        (
+          provider: SignInProvider.facebook,
+          id: FacebookAuthProvider.PROVIDER_ID,
+          name: 'Facebook',
+          logo: 'assets/logos/facebook.svg',
+          link: _authService.linkFacebookProvider,
+        ),
     ];
 
     return SettingsSection(

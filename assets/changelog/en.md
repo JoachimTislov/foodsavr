@@ -1,3 +1,7 @@
+## 2026-12-18
+
+- The Facebook sign-in button and the Facebook connect option in Settings stay hidden until Facebook sign-in is switched on.
+
 ## 2026-12-17
 
 - Product registry wording now uses “catalog” consistently (including the Settings review section). Old `/settings/catalogue-review` links still open the review queue.

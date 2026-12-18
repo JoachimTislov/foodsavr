@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../constants/public_routes.dart';
-import '../service_locator.dart';
 import '../controllers/user_controller.dart';
+import '../service_locator.dart';
+import '../services/feature_module_resolver.dart';
 import '../utils/config.dart';
 import '../widgets/auth/auth_form_fields.dart';
 import '../widgets/auth/auth_header.dart';
@@ -154,6 +155,10 @@ class _AuthViewState extends State<AuthView> {
                       onFacebookPressed: _signInWithFacebook,
                       onCancel: _controller.isSocialSignInLoading
                           ? _controller.cancelSocialSignIn
+                          : null,
+                      moduleResolver:
+                          getIt.isRegistered<FeatureModuleResolver>()
+                          ? getIt<FeatureModuleResolver>()
                           : null,
                     ),
                     const SizedBox(height: 24.0),
