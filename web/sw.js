@@ -1,4 +1,6 @@
-const CACHE_NAME = 'foodsavr-pwa-v2';
+// Stamped with the bundle digest at deploy time so every build installs a new
+// worker and removes the previous cache on activate.
+const CACHE_NAME = 'foodsavr-pwa-__BUILD_ID__';
 const APP_SHELL = [
   './',
   'index.html',
@@ -15,7 +17,13 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) =>
-        Promise.allSettled(APP_SHELL.map((asset) => cache.add(asset))),
+        Promise.allSettled(
+          APP_SHELL.map((asset) =>
+            fetch(new Request(asset, { cache: 'reload' })).then((response) => {
+              if (response.ok) return cache.put(asset, response);
+            }),
+          ),
+        ),
       )
       .then(() => self.skipWaiting()),
   );
@@ -69,7 +77,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: 'no-cache' })
       .then((response) => {
         if (shouldCache(request, response)) {
           const clone = response.clone();

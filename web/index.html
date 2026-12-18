@@ -343,7 +343,20 @@
       function registerServiceWorker() {
         if (!('serviceWorker' in navigator) || registerServiceWorker.done) return;
         registerServiceWorker.done = true;
-        navigator.serviceWorker.register('sw.js').catch(function () {});
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          // A new deploy activated while this page was already controlled;
+          // reload once so the open tab uses the new bundle.
+          if (!hadController || registerServiceWorker.reloaded) return;
+          registerServiceWorker.reloaded = true;
+          window.location.reload();
+        });
+        navigator.serviceWorker
+          .register('sw.js', { updateViaCache: 'none' })
+          .then(function (registration) {
+            registration.update().catch(function () {});
+          })
+          .catch(function () {});
       }
       // Claiming the page on `load` intercepts in-flight Flutter/CanvasKit
       // requests and can leave the engine with no root mount (#705).

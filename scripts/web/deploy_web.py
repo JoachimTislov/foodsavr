@@ -254,6 +254,20 @@ def write_release_metadata(build_dir: Path, revision: str) -> None:
     (build_dir / "release.json").write_text(
         json.dumps({"revision": revision, "main_bundle_sha256": digest}) + "\n", encoding="utf-8"
     )
+    stamp_service_worker(build_dir, digest[:12])
+
+
+def stamp_service_worker(build_dir: Path, version: str) -> None:
+    """Make sw.js byte-different per build so browsers install the new worker."""
+    worker = build_dir / "sw.js"
+    if not worker.is_file():
+        return
+    content = worker.read_text(encoding="utf-8")
+    placeholder = "__BUILD_ID__"
+    if placeholder not in content:
+        warn("build/web/sw.js is missing the __BUILD_ID__ cache version placeholder.")
+        return
+    worker.write_text(content.replace(placeholder, version), encoding="utf-8")
 
 
 def cmd_sourcemaps() -> None:

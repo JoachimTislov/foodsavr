@@ -1,3 +1,7 @@
+## 2026-12-19
+
+- Nettoppdateringer ugyldiggjør nå hurtigbufrede filer og service workeren, så Firefox og andre nettlesere laster den nye versjonen ved neste besøk.
+
 ## 2026-12-18
 
 - Facebook-knappen ved innlogging og valget for å koble til Facebook i Innstillinger forblir skjult til Facebook-innlogging er slått på.
