@@ -2522,7 +2522,7 @@ class AgentctlTest(unittest.TestCase):
                 self.assertEqual(module.parse_review_verdict(sample), expected)
 
 
-SESSION_ENV_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "T3CODE_THREAD_ID", "AGENT_SESSION_ID", "AGENT_HARNESS",
+SESSION_ENV_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "T3CODE_THREAD_ID", "GROK_SESSION_ID", "AGENT_SESSION_ID", "AGENT_HARNESS",
                     "AGENT_PROVIDER", "AGENT_MODEL", "T3CODE_MODEL", "GROK_MODEL", "ANTHROPIC_MODEL", "CLAUDE_MODEL",
                     "CODEX_MODEL", "OPENAI_MODEL", "AGENT_SESSION_REGISTRY",
                     "GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_REPOSITORY", "PR_BODY", "PR_AUTHOR")
@@ -2584,6 +2584,10 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual((both.session_id, both.related), ("claude-code:abc-1", ["codex:019e"]))
         self.assertEqual(tr.detect_session({"CODEX_THREAD_ID": "019e"}).session_id, "codex:019e")
         self.assertEqual(tr.detect_session({"T3CODE_THREAD_ID": "th-9"}).session_id, "t3-code:th-9")
+        grok = tr.detect_session({"GROK_SESSION_ID": "5f6a487f-ebfa-4e0b-85a1-3bd7d6bc7de5"})
+        self.assertEqual(grok.session_id, "grok:5f6a487f-ebfa-4e0b-85a1-3bd7d6bc7de5")
+        self.assertEqual(grok.harness, "grok")
+        self.assertEqual(tr.detect_session({"T3CODE_THREAD_ID": "th-9", "GROK_SESSION_ID": "abc-1"}).session_id, "t3-code:th-9")
         override = tr.detect_session({"AGENT_SESSION_ID": "vibe:s1", "T3CODE_THREAD_ID": "th-9", "CLAUDE_CODE_SESSION_ID": "abc-1"})
         self.assertEqual((override.session_id, override.related), ("vibe:s1", ["t3-code:th-9", "claude-code:abc-1"]))
         self.assertEqual(tr.detect_session({"AGENT_SESSION_ID": "bare", "AGENT_HARNESS": "mine"}).session_id, "mine:bare")

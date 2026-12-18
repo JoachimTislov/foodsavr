@@ -112,7 +112,8 @@ Full hands-free PR integration tracks these open items (#303):
 
 - **Live runner wakeups & single-writer lease (#256)**: inbound authenticated signaling so CI completion, PR readiness, or merge-gate rebases alert running T3 Code / local / Actions sessions without branch races.
 - **Autonomous remediation dispatch**: dispatching a write-scoped agent repair workflow when `merge_gate.py` reports a ready PR blocked by merge conflicts, failing checks, or unresolved review threads.
-- **Default-branch trailer enforcement (#277)** and **central GCS transcript archiving (#278)**.
+- **Default-branch trailer enforcement (#277)**: pull requests already fail closed in the base-branch `agentctl check-pr` preflight and in `check-push`. The open remainder is a ruleset check on `main` (issue #277).
+- **Central GCS transcript archiving (#278)**.
 
 ### 3.6 Agent telemetry
 
@@ -126,7 +127,7 @@ Telemetry records how agent work ran: time per operation, tokens, cost and usage
 
 ## Nightly agent-system audit
 
-The `audit` operation of the [Agent Ops workflow](../../.github/workflows/agent-ops.yml) runs at midnight Europe/Oslo, following local daylight saving time. You can also dispatch it manually.
+The `audit` operation of the [Agent Ops workflow](../../.github/workflows/agent-ops.yml) runs at midnight Europe/Oslo, following local daylight saving time. Dispatch it manually with `make agent-audit`.
 
 ### Inputs
 
