@@ -174,11 +174,11 @@ graph LR
 | Harness | Discovers | Human skills |
 |---|---|---|
 | Codex | `.agents/skills/` | `agents/openai.yaml` policy |
-| Vibe | `.agents/skills/`, `.vibe/skills/` (symlinks) | `agents/openai.yaml` policy |
-| Claude Code, OpenCode | `.claude/skills/` (symlinks) | `disable-model-invocation` |
-| Grok | `.grok/skills/` (symlinks) | `disable-model-invocation` |
+| Vibe | `.agents/skills/`, `.vibe/skills/` (symlinked tree) | `agents/openai.yaml` policy |
+| Claude Code, OpenCode | `.claude/skills/` (symlinked tree) | `disable-model-invocation` |
+| Grok | `.grok/skills/` (symlinked tree) | `disable-model-invocation` |
 | Copilot | `.agents/skills/`, `.claude/skills/` | `disable-model-invocation` |
-| Gemini | `.gemini/skills/` (agent skills) | `.gemini/commands/<name>.toml` |
+| Gemini | `.gemini/skills/` (agent skills only, one symlink each) | `.gemini/commands/<name>.toml` |
 | Copilot code review | `.github/instructions/<name>.instructions.md` for skills with `metadata.paths` | not projected |
 
 Always-loaded context is `AGENTS.md` only; `CLAUDE.md` and `GEMINI.md` are symlinks to it, and `.github/copilot-instructions.md` is a generated pointer.
