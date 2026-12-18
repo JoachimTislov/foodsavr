@@ -1,48 +1,21 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/interfaces/i_error_reporter.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/validation/validation_error.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../support/recording_error_reporter.dart';
+
 class _Logger extends Mock implements Logger {}
-
-class _RecordingErrorReporter implements IErrorReporter {
-  final recorded = <(Object, StackTrace?, String?)>[];
-
-  @override
-  String get name => 'recording';
-
-  @override
-  bool get isEnabled => true;
-
-  @override
-  Future<void> recordError(
-    Object error,
-    StackTrace? stack, {
-    String? reason,
-    bool fatal = false,
-    Map<String, Object?> context = const {},
-  }) async {
-    recorded.add((error, stack, reason));
-  }
-
-  @override
-  Future<void> recordFlutterError(
-    FlutterErrorDetails details, {
-    bool fatal = false,
-  }) async {}
-}
 
 void main() {
   late _Logger logger;
-  late _RecordingErrorReporter reporter;
+  late RecordingErrorReporter reporter;
   late UserErrors errors;
 
   setUp(() {
     logger = _Logger();
-    reporter = _RecordingErrorReporter();
+    reporter = RecordingErrorReporter();
     errors = UserErrors(logger, reporter);
   });
 

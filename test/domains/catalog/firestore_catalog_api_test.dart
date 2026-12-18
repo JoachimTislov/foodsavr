@@ -4,7 +4,10 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/domains/catalog/src/catalog_path_migration.dart';
 import 'package:foodsavr/domains/catalog/src/firestore_catalog_api.dart';
+import 'package:foodsavr/platform/storage/domain_migration_markers.dart';
+import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 
 import '../rule_gated_firestore.dart';
 import 'helpers.dart';
@@ -629,16 +632,27 @@ void main() {
             );
           }
         });
+        final store = InMemoryLocalKeyValueStore();
+        final scope = store.scopeForOwner(
+          DomainMigrationMarkers.ownerScope,
+          owner,
+        );
+        await scope.setBool(DomainMigrationMarkers.catalogPath, true);
         final laggingApi = FirestoreCatalogApi.withRegistry(
           gated,
           CatalogLookupRegistry([]),
           clock: Clock.fixed(DateTime.utc(2026, 12, 10, 8)),
+          store: store,
         );
 
         final saved = await laggingApi.savePersonal(
           entry('', barcode: '4006381333931'),
         );
         expect(saved.id, isNotEmpty);
+        expect(
+          await scope.getBool(DomainMigrationMarkers.catalogPath),
+          isFalse,
+        );
 
         final legacyDoc = await firestore
             .collection('owners')
@@ -743,6 +757,142 @@ void main() {
             ),
           ),
         );
+      },
+    );
+
+    test(
+      'rejects personal reads, lists, lookups, and deletes when both paths deny permission',
+      () async {
+        final gated = RuleGatedFirestore(firestore, (op, path, data) {
+          final canonical =
+              path == 'owners/${owner.value}/catalog' ||
+              path.startsWith('owners/${owner.value}/catalog/');
+          final legacy =
+              path == 'owners/${owner.value}/catalogue' ||
+              path.startsWith('owners/${owner.value}/catalogue/');
+          if (canonical || legacy) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          }
+        });
+        final deniedApi = FirestoreCatalogApi.withRegistry(
+          gated,
+          CatalogLookupRegistry([]),
+        );
+        final denied = throwsA(
+          isA<FirebaseException>().having(
+            (e) => e.code,
+            'code',
+            'permission-denied',
+          ),
+        );
+
+        await expectLater(deniedApi.listPersonal(owner), denied);
+        await expectLater(deniedApi.getPersonal(owner, 'e-1'), denied);
+        await expectLater(
+          deniedApi.lookupBarcode('4006381333931', ownerId: owner),
+          denied,
+        );
+        await expectLater(deniedApi.deletePersonal(owner, 'e-1'), denied);
+      },
+    );
+
+    test(
+      'tolerates denied legacy reads after catalog rules catch up',
+      () async {
+        final gated = RuleGatedFirestore(firestore, (op, path, data) {
+          if ((op == 'get' || op == 'list') &&
+              path.startsWith('owners/${owner.value}/catalogue')) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          }
+        });
+        final currentApi = FirestoreCatalogApi.withRegistry(
+          gated,
+          CatalogLookupRegistry([]),
+        );
+        await currentApi.savePersonal(entry('e-1', barcode: '4006381333931'));
+
+        expect(await currentApi.getPersonal(owner, 'e-1'), isNotNull);
+        expect((await currentApi.listPersonal(owner)).map((e) => e.id), [
+          'e-1',
+        ]);
+        expect(
+          await currentApi.lookupBarcode('4006381333931', ownerId: owner),
+          isA<CatalogLookupFound>(),
+        );
+        await currentApi.deletePersonal(owner, 'e-1');
+        expect(await currentApi.getPersonal(owner, 'e-1'), isNull);
+      },
+    );
+
+    test(
+      'rethrows non-permission errors without trying the legacy path',
+      () async {
+        var legacyTouched = false;
+        final gated = RuleGatedFirestore(firestore, (op, path, data) {
+          if (path.contains('/${CatalogPathMigration.legacyCollection}')) {
+            legacyTouched = true;
+          }
+          if (path.startsWith('owners/${owner.value}/catalog')) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'unavailable',
+            );
+          }
+        });
+        final failingApi = FirestoreCatalogApi.withRegistry(
+          gated,
+          CatalogLookupRegistry([]),
+        );
+
+        await expectLater(
+          failingApi.savePersonal(entry('e-1')),
+          throwsA(
+            isA<FirebaseException>().having(
+              (e) => e.code,
+              'code',
+              'unavailable',
+            ),
+          ),
+        );
+        expect(legacyTouched, isFalse);
+        expect(
+          (await firestore
+                  .collection('owners')
+                  .doc(owner.value)
+                  .collection('catalogue')
+                  .get())
+              .docs,
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'the canonical entry wins over a stale legacy entry with the same barcode',
+      () async {
+        await firestore
+            .collection('owners')
+            .doc(owner.value)
+            .collection('catalogue')
+            .doc('legacy-1')
+            .set(
+              FirestoreCatalogApi.personalJson(
+                entry('legacy-1', name: 'Old Milk', barcode: '4006381333931'),
+              ),
+            );
+        await api.savePersonal(
+          entry('canonical-1', name: 'New Milk', barcode: '4006381333931'),
+        );
+
+        final found = await api.lookupBarcode('4006381333931', ownerId: owner);
+        expect(found, isA<CatalogLookupFound>());
+        expect((found as CatalogLookupFound).entry.id, 'canonical-1');
       },
     );
   });

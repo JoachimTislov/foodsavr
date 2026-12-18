@@ -15,6 +15,8 @@ import 'package:foodsavr/domains/shopping_lists/api.dart';
 import 'package:foodsavr/domains/shopping_lists/testing.dart';
 import 'package:foodsavr/domains/shopping_lists/src/firestore_shopping_lists_api.dart';
 import 'package:foodsavr/platform/events/domain_event_bus.dart';
+import 'package:foodsavr/platform/storage/domain_migration_markers.dart';
+import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 
 import '../rule_gated_firestore.dart';
 
@@ -488,10 +490,17 @@ void main() {
             );
           }
         });
+        final store = InMemoryLocalKeyValueStore();
+        final scope = store.scopeForOwner(
+          DomainMigrationMarkers.ownerScope,
+          owner,
+        );
+        await scope.setBool(DomainMigrationMarkers.catalogPath, true);
         final shopping = FirestoreShoppingListsApi(
           gated,
           FakeInventoryApi(),
           eventBus: RecordingBus(),
+          store: store,
         );
 
         final created = await shopping.addEntry(
@@ -501,6 +510,10 @@ void main() {
           quantity: 2,
         );
         expect(created.product.productId, const ProductId('milk'));
+        expect(
+          await scope.getBool(DomainMigrationMarkers.catalogPath),
+          isFalse,
+        );
 
         final stored = await raw
             .collection('owners')
@@ -558,6 +571,49 @@ void main() {
             ),
           ),
         );
+      },
+    );
+
+    test(
+      'rethrows non-permission errors without retrying with catalogueId',
+      () async {
+        var legacyAttempted = false;
+        final raw = FakeFirebaseFirestore();
+        final gated = RuleGatedFirestore(raw, (op, path, data) {
+          if (data != null && data.containsKey('catalogueId')) {
+            legacyAttempted = true;
+          }
+          if (op == 'set' &&
+              path.startsWith('owners/${owner.value}/shopping/')) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'unavailable',
+            );
+          }
+        });
+        final shopping = FirestoreShoppingListsApi(
+          gated,
+          FakeInventoryApi(),
+          eventBus: RecordingBus(),
+        );
+
+        await expectLater(
+          shopping.addEntry(owner, listId: 'list-1', product: milk),
+          throwsA(
+            isA<FirebaseException>().having(
+              (e) => e.code,
+              'code',
+              'unavailable',
+            ),
+          ),
+        );
+        expect(legacyAttempted, isFalse);
+        final docs = await raw
+            .collection('owners')
+            .doc(owner.value)
+            .collection('shopping')
+            .get();
+        expect(docs.docs, isEmpty);
       },
     );
   });
