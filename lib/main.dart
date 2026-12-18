@@ -49,6 +49,13 @@ const dummyOptions = FirebaseOptions(
 
 var initializedAppCheck = false;
 
+/// Fixed App Check debug token for internal Android test APKs on the test
+/// backend. It is only passed to debug builds outside production and never to
+/// web or release builds.
+const androidAppCheckDebugToken = String.fromEnvironment(
+  'ANDROID_APP_CHECK_DEBUG_TOKEN',
+);
+
 /// Whether Firebase App Check should be activated for this startup.
 ///
 /// On web, passing an empty site key to `ReCaptchaEnterpriseProvider` breaks
@@ -66,11 +73,76 @@ bool shouldActivateAppCheck({
   return true;
 }
 
+bool isProductionDeployment(String environment) => environment == 'production';
+
+/// The Android App Check provider for this build.
+///
+/// Release builds always use Play Integrity. Debug builds in production keep
+/// the SDK-generated debug token path without accepting a compiled-in token;
+/// other debug builds can use a fixed token registered for the test project's
+/// Android app so the test APK does not depend on per-install registration.
+AndroidAppCheckProvider androidAppCheckProvider({
+  required bool debugMode,
+  required String deployEnvironment,
+  required String debugToken,
+}) {
+  if (!debugMode) return const AndroidPlayIntegrityProvider();
+  final token = isProductionDeployment(deployEnvironment)
+      ? ''
+      : debugToken.trim();
+  return token.isEmpty
+      ? const AndroidDebugProvider()
+      : AndroidDebugProvider(debugToken: token);
+}
+
+typedef AppCheckActivator =
+    Future<void> Function(WebProvider? web, AndroidAppCheckProvider android);
+
+/// Activates App Check when the startup platform and configuration need it.
+///
+/// Returns whether activation was attempted; callers use that to set the
+/// one-time startup guard and to log the missing web site key warning.
+Future<bool> activateAppCheck({
+  required bool useEmulators,
+  required bool alreadyInitialized,
+  required bool isWeb,
+  required String recaptchaKey,
+  required bool debugMode,
+  required String deployEnvironment,
+  required String debugToken,
+  AppCheckActivator? activate,
+}) async {
+  if (!shouldActivateAppCheck(
+    useEmulators: useEmulators,
+    alreadyInitialized: alreadyInitialized,
+    isWeb: isWeb,
+    recaptchaKey: recaptchaKey,
+  )) {
+    return false;
+  }
+  final key = recaptchaKey.trim();
+  final web = key.isEmpty ? null : ReCaptchaEnterpriseProvider(key);
+  final android = androidAppCheckProvider(
+    debugMode: debugMode,
+    deployEnvironment: deployEnvironment,
+    debugToken: debugToken,
+  );
+  if (activate != null) {
+    await activate(web, android);
+  } else {
+    await FirebaseAppCheck.instance.activate(
+      providerWeb: web,
+      providerAndroid: android,
+    );
+  }
+  return true;
+}
+
 /// Firebase options of [environment]: the production project's for
 /// `production`, the tracked test project's otherwise. Production without
 /// configured options throws rather than falling back to test.
 FirebaseOptions firebaseOptionsFor(String environment) =>
-    environment == 'production'
+    isProductionDeployment(environment)
     ? ProdFirebaseOptions.currentPlatform
     : DefaultFirebaseOptions.currentPlatform;
 
@@ -202,22 +274,15 @@ Future<void> _startApp() async {
   }
 
   if (!Config.useEmulators && !initializedAppCheck) {
-    if (shouldActivateAppCheck(
+    if (await activateAppCheck(
       useEmulators: Config.useEmulators,
       alreadyInitialized: initializedAppCheck,
       isWeb: kIsWeb,
       recaptchaKey: recaptchaKey,
+      debugMode: kDebugMode,
+      deployEnvironment: deployEnvironment,
+      debugToken: androidAppCheckDebugToken,
     )) {
-      await FirebaseAppCheck.instance.activate(
-        providerWeb: recaptchaKey.trim().isNotEmpty
-            ? ReCaptchaEnterpriseProvider(recaptchaKey.trim())
-            : null,
-        // Debug builds get no Play Integrity verdict; they log a debug token
-        // to register under App Check > Manage debug tokens.
-        providerAndroid: kDebugMode
-            ? AndroidDebugProvider()
-            : AndroidPlayIntegrityProvider(),
-      );
       initializedAppCheck = true;
     } else if (kIsWeb && recaptchaKey.trim().isEmpty) {
       logger.w(

@@ -115,6 +115,20 @@ void main() {
         'auth.error.too_many_requests',
       );
     });
+
+    test('maps App Check failures to the native device message', () {
+      expect(
+        AuthErrorHandler.getProviderErrorMessage(
+          SignInProvider.guest,
+          FirebaseAuthException(
+            code: 'internal-error',
+            message: 'Firebase App Check token is invalid.',
+          ),
+          identity,
+        ),
+        'auth.error.app_check_native',
+      );
+    });
   });
 
   group('AuthErrorHandler.getErrorMessage', () {

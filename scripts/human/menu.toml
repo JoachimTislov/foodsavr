@@ -304,7 +304,7 @@ group = "release"
 title = "Deliver the Android test APK to Google Drive"
 target = "android-apk"
 step = "manual-tools.yml / android-drive-test"
-needs = "gh login; with LOCAL=1 GOOGLE_DRIVE_FOLDER_ID and GOOGLE_DRIVE_OAUTH_JSON"
+needs = "gh login; with LOCAL=1 GOOGLE_DRIVE_FOLDER_ID, GOOGLE_DRIVE_OAUTH_JSON, and ANDROID_APP_CHECK_DEBUG_TOKEN (create with scripts/human/firebase/create-android-app-check-token.sh)"
 vars = [
   { name = "REF", prompt = "Ref (empty: stable)" },
   { name = "LOCAL", prompt = "Build and upload from this machine (1 or empty)" },

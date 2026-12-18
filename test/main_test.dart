@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -139,6 +140,135 @@ void main() {
         isFalse,
       );
     });
+
+    test('androidAppCheckProvider uses the fixed debug token in test', () {
+      final provider = androidAppCheckProvider(
+        debugMode: true,
+        deployEnvironment: 'test',
+        debugToken: ' registered-token ',
+      );
+      expect(provider, isA<AndroidDebugProvider>());
+      expect((provider as AndroidDebugProvider).debugToken, 'registered-token');
+    });
+
+    test(
+      'androidAppCheckProvider keeps the default debug provider when blank',
+      () {
+        final provider = androidAppCheckProvider(
+          debugMode: true,
+          deployEnvironment: 'test',
+          debugToken: '   ',
+        );
+        expect(provider, isA<AndroidDebugProvider>());
+        expect((provider as AndroidDebugProvider).debugToken, isNull);
+      },
+    );
+
+    test('androidAppCheckProvider never ships the token in production', () {
+      final provider = androidAppCheckProvider(
+        debugMode: true,
+        deployEnvironment: 'production',
+        debugToken: 'registered-token',
+      );
+      expect(provider, isA<AndroidDebugProvider>());
+      expect((provider as AndroidDebugProvider).debugToken, isNull);
+    });
+
+    test('androidAppCheckProvider uses Play Integrity for release builds', () {
+      final provider = androidAppCheckProvider(
+        debugMode: false,
+        deployEnvironment: 'test',
+        debugToken: 'registered-token',
+      );
+      expect(provider, isA<AndroidPlayIntegrityProvider>());
+    });
+
+    test(
+      'activateAppCheck passes the fixed token on Android test debug',
+      () async {
+        WebProvider? web;
+        AndroidAppCheckProvider? android;
+        final activated = await activateAppCheck(
+          useEmulators: false,
+          alreadyInitialized: false,
+          isWeb: false,
+          recaptchaKey: 'site-key-123',
+          debugMode: true,
+          deployEnvironment: 'test',
+          debugToken: 'registered-token',
+          activate: (webProvider, androidProvider) async {
+            web = webProvider;
+            android = androidProvider;
+          },
+        );
+        expect(activated, isTrue);
+        expect(web, isA<ReCaptchaEnterpriseProvider>());
+        expect(android, isA<AndroidDebugProvider>());
+        expect(
+          (android as AndroidDebugProvider).debugToken,
+          'registered-token',
+        );
+      },
+    );
+
+    test('activateAppCheck skips emulators and blank web keys', () async {
+      var calls = 0;
+      Future<void> activate(
+        WebProvider? web,
+        AndroidAppCheckProvider android,
+      ) async {
+        calls++;
+      }
+
+      expect(
+        await activateAppCheck(
+          useEmulators: true,
+          alreadyInitialized: false,
+          isWeb: false,
+          recaptchaKey: '',
+          debugMode: true,
+          deployEnvironment: 'test',
+          debugToken: 'registered-token',
+          activate: activate,
+        ),
+        isFalse,
+      );
+      expect(
+        await activateAppCheck(
+          useEmulators: false,
+          alreadyInitialized: false,
+          isWeb: true,
+          recaptchaKey: '   ',
+          debugMode: false,
+          deployEnvironment: 'test',
+          debugToken: '',
+          activate: activate,
+        ),
+        isFalse,
+      );
+      expect(calls, 0);
+    });
+
+    test(
+      'activateAppCheck strips the token for a production debug build',
+      () async {
+        AndroidAppCheckProvider? android;
+        await activateAppCheck(
+          useEmulators: false,
+          alreadyInitialized: false,
+          isWeb: false,
+          recaptchaKey: '',
+          debugMode: true,
+          deployEnvironment: 'production',
+          debugToken: 'registered-token',
+          activate: (web, androidProvider) async {
+            android = androidProvider;
+          },
+        );
+        expect(android, isA<AndroidDebugProvider>());
+        expect((android as AndroidDebugProvider).debugToken, isNull);
+      },
+    );
   });
 
   group('MyApp Widget', () {

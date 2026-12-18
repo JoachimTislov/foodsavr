@@ -76,7 +76,9 @@ release-candidate:
 
 # Android test APK to Google Drive (manual-tools.yml, tool=android-drive-test). Dispatches it, or
 # with LOCAL=1 builds with CI's pinned Flutter and uploads from this machine, which needs
-# GOOGLE_DRIVE_FOLDER_ID and GOOGLE_DRIVE_OAUTH_JSON in the environment.
+# GOOGLE_DRIVE_FOLDER_ID, GOOGLE_DRIVE_OAUTH_JSON, and ANDROID_APP_CHECK_DEBUG_TOKEN in the environment.
+# Get the token with scripts/human/firebase/create-android-app-check-token.sh, or copy the UUID when
+# creating a debug token in the Firebase Console (debug tokens are not readable after creation).
 # Usage: make android-apk [REF=stable] [LOCAL=1]
 android-apk:
 	@if [ -n "$(LOCAL)" ]; then \
