@@ -259,6 +259,7 @@ resource "google_project_iam_member" "deploy_live" {
   provider = google-beta
   for_each = toset([
     "roles/firebasehosting.admin",             # deploy live + preview channels
+    "roles/firebaserules.admin",               # release firestore.rules with live web deploys
     "roles/firebase.viewer",                   # read web SDK config at build time
     "roles/firebaseauth.admin",                # add preview domains to Auth
     "roles/serviceusage.apiKeysViewer",        # resolve web API key

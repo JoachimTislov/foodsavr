@@ -118,8 +118,8 @@ BASE_APIS = {
 BLAZE_APIS = {"firebasetelemetry.googleapis.com", "firebasetelemetryadmin.googleapis.com"}
 APP_CHECK_SERVICES = {"firestore.googleapis.com", "identitytoolkit.googleapis.com", "firebasestorage.googleapis.com"}
 DEPLOY_ROLES = {
-    "roles/firebasehosting.admin", "roles/firebase.viewer", "roles/firebaseauth.admin",
-    "roles/serviceusage.apiKeysViewer", "roles/serviceusage.serviceUsageConsumer",
+    "roles/firebasehosting.admin", "roles/firebaserules.admin", "roles/firebase.viewer",
+    "roles/firebaseauth.admin", "roles/serviceusage.apiKeysViewer", "roles/serviceusage.serviceUsageConsumer",
 }
 TELEMETRY_ROLES = {
     "roles/datastore.viewer", "roles/monitoring.viewer", "roles/firebaseauth.viewer",
