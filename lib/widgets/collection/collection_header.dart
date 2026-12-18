@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../constants/adaptive_layout.dart';
-import '../../constants/collection_config.dart';
 import '../../constants/material3_config.dart';
 import '../../models/action_edge.dart';
 import '../../models/collection_model.dart';
@@ -27,7 +26,9 @@ class CollectionHeader extends StatefulWidget {
   /// Shows a back button, for a pushed page without breadcrumbs.
   final VoidCallback? onBack;
 
-  /// Docked on [actionEdge] on a line below the title, opposite the count.
+  /// Docked on [actionEdge]. On a compact window it sits on the line under
+  /// the title, opposite the count, so the controls stay tappable. On a
+  /// wider window it shares the title line.
   final Widget? trailing;
 
   /// Which edge [trailing] docks to. Trailing unless the user prefers leading.
@@ -102,7 +103,7 @@ class _CollectionHeaderState extends State<CollectionHeader> {
     final colorScheme = theme.colorScheme;
     final titleStyle = theme.textTheme.titleLarge?.copyWith(
       fontWeight: FontWeight.w600,
-      color: colorScheme.onPrimaryContainer,
+      color: colorScheme.onSurface,
     );
     final description = widget.collection.description;
 
@@ -143,50 +144,101 @@ class _CollectionHeaderState extends State<CollectionHeader> {
             ),
           );
 
-    final count = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Material3Config.spacing8,
-        vertical: Material3Config.spacing4,
+    final count = Text(
+      'collection.items_count'.tr(
+        namedArgs: {'count': widget.productCount.toString()},
       ),
-      decoration: BoxDecoration(
-        color: colorScheme.surface.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(Material3Config.radiusSmall),
-      ),
-      child: Text(
-        'collection.items_count'.tr(
-          namedArgs: {'count': widget.productCount.toString()},
-        ),
-        style: theme.textTheme.labelMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: colorScheme.primary,
-        ),
+      style: theme.textTheme.labelMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: colorScheme.primary,
       ),
     );
 
     // Without breadcrumbs, the header names the section the user is in.
-    final sectionLabel = WindowSize.of(context).isCompact
+    final compact = WindowSize.of(context).isCompact;
+    final sectionLabel = compact
         ? switch (widget.collection.type) {
             CollectionType.inventory => 'dashboard.myInventory'.tr(),
             CollectionType.shoppingList => 'dashboard.shoppingList'.tr(),
           }
         : null;
 
-    return Container(
-      width: double.infinity,
+    final back = widget.onBack == null
+        ? null
+        : IconButton(
+            icon: Icon(Icons.arrow_back, color: colorScheme.onSurface),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: widget.onBack,
+          );
+    final delete = widget.onDelete == null
+        ? null
+        : IconButton(
+            icon: Icon(Icons.delete_outline, color: colorScheme.onSurface),
+            tooltip: 'a11y.deleteCollection'.tr(),
+            onPressed: widget.onDelete,
+          );
+
+    final trailing = widget.trailing;
+    // A phone cannot fit the title, the count and a trailing control on one
+    // line without pushing a control off screen. Wider windows can.
+    final Widget controls = compact && trailing != null
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  ?back,
+                  Expanded(child: title),
+                  ?delete,
+                ],
+              ),
+              Padding(
+                padding: EdgeInsets.only(
+                  left: back == null ? 0 : kMinInteractiveDimension,
+                ),
+                child: ActionDock(
+                  edge: widget.actionEdge,
+                  spacing: Material3Config.spacing12,
+                  content: Align(
+                    alignment: widget.actionEdge == ActionEdge.leading
+                        ? AlignmentDirectional.centerEnd
+                        : AlignmentDirectional.centerStart,
+                    child: count,
+                  ),
+                  actions: [trailing],
+                ),
+              ),
+            ],
+          )
+        : Row(
+            children: [
+              ?back,
+              Expanded(
+                child: ActionDock(
+                  edge: widget.actionEdge,
+                  spacing: Material3Config.spacing8,
+                  content: Row(
+                    children: [
+                      Flexible(child: title),
+                      const SizedBox(width: Material3Config.spacing8),
+                      count,
+                    ],
+                  ),
+                  actions: [?trailing],
+                ),
+              ),
+              ?delete,
+            ],
+          );
+
+    return Padding(
       padding: EdgeInsets.only(
-        left: widget.onBack == null
+        left: back == null
             ? Material3Config.spacing16
             : Material3Config.spacing4,
-        top: MediaQuery.of(context).padding.top + Material3Config.spacing12,
+        top: MediaQuery.paddingOf(context).top + Material3Config.spacing4,
         right: Material3Config.spacing8,
-        bottom: Material3Config.spacing16,
-      ),
-      decoration: BoxDecoration(
-        color: CollectionConfig.getColor(widget.collection.type, colorScheme),
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(Material3Config.radiusLarge),
-          bottomRight: Radius.circular(Material3Config.radiusLarge),
-        ),
+        bottom: Material3Config.spacing4,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -194,72 +246,23 @@ class _CollectionHeaderState extends State<CollectionHeader> {
           if (sectionLabel != null)
             Padding(
               padding: EdgeInsets.only(
-                left: widget.onBack == null ? 0 : kMinInteractiveDimension,
+                left: back == null ? 0 : kMinInteractiveDimension,
               ),
               child: Text(
                 sectionLabel,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: colorScheme.onPrimaryContainer,
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
-          Row(
-            children: [
-              if (widget.onBack != null)
-                IconButton(
-                  icon: Icon(
-                    Icons.arrow_back,
-                    color: colorScheme.onPrimaryContainer,
-                  ),
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: widget.onBack,
-                ),
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(child: title),
-                    if (widget.trailing == null) ...[
-                      const SizedBox(width: Material3Config.spacing12),
-                      count,
-                    ],
-                  ],
-                ),
-              ),
-              if (widget.onDelete != null)
-                IconButton(
-                  icon: Icon(
-                    Icons.delete_outline,
-                    color: colorScheme.onPrimaryContainer,
-                  ),
-                  tooltip: 'a11y.deleteCollection'.tr(),
-                  onPressed: widget.onDelete,
-                ),
-            ],
-          ),
-          if (widget.trailing case final trailing?)
-            Padding(
-              padding: EdgeInsets.only(
-                left: widget.onBack == null ? 0 : kMinInteractiveDimension,
-              ),
-              child: ActionDock(
-                edge: widget.actionEdge,
-                spacing: Material3Config.spacing12,
-                content: Align(
-                  alignment: widget.actionEdge == ActionEdge.leading
-                      ? AlignmentDirectional.centerEnd
-                      : AlignmentDirectional.centerStart,
-                  child: count,
-                ),
-                actions: [trailing],
-              ),
-            ),
+          controls,
           if (description != null && description.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: Material3Config.spacing4),
               child: Text(
                 description,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onPrimaryContainer,
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ),

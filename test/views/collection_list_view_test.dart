@@ -14,7 +14,24 @@ import 'package:foodsavr/views/collection_list_view.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/test_translation_loader.dart';
 import '../support/app_flows.dart';
+
+/// Full-width rounded banner behind [title].
+Iterable<Container> _decorativeBanners(WidgetTester tester, Finder title) {
+  return tester
+      .widgetList<Container>(
+        find.ancestor(of: title, matching: find.byType(Container)),
+      )
+      .where((container) {
+        final decoration = container.decoration;
+        if (decoration is! BoxDecoration) return false;
+        final radius = decoration.borderRadius;
+        return radius is BorderRadius &&
+            radius.topLeft.x == 0 &&
+            radius.bottomLeft.x >= 16;
+      });
+}
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -69,6 +86,48 @@ void main() {
   });
 
   tearDown(() => getIt.reset());
+
+  testWidgets('list titles sit in a compact header on phone and desktop', (
+    tester,
+  ) async {
+    when(
+      () => collections.getCollectionsForUser('user'),
+    ).thenAnswer((_) async => []);
+    Future<void> show(Size size, CollectionType type, String title) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: TestTranslationLoader(),
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: CollectionListView(typeFilter: type),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final heading = find.text(title);
+      expect(heading, findsOneWidget);
+      expect(_decorativeBanners(tester, heading), isEmpty);
+      expect(tester.takeException(), isNull);
+    }
+
+    await show(const Size(360, 800), CollectionType.inventory, 'My Inventory');
+    await show(
+      const Size(1200, 900),
+      CollectionType.shoppingList,
+      'Shopping List',
+    );
+  });
 
   FloatingActionButton fab(WidgetTester tester) =>
       tester.widget(find.byType(FloatingActionButton));
