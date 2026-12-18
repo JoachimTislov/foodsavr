@@ -354,7 +354,8 @@
       "one": "{count} vare siste {days} dager",
       "other": "{count} varer siste {days} dager"
     },
-    "suggestionsTitle": "Foreslått til handlelisten din"
+    "suggestionsTitle": "Foreslått til handlelisten din",
+    "useSoonTitle": "Bruk disse snart"
   },
   "inventory": {
     "entries": {

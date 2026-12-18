@@ -7,9 +7,9 @@ import '../../contracts/contracts.dart';
 import '../product/stock_actions.dart';
 import 'expiring_item_card.dart';
 
-/// Products expiring within the user's window, soonest first. Renders nothing
+/// In-window products as a use-first nudge, soonest first. Renders nothing
 /// when [products] is empty: the insight tiles already report the count and
-/// offer to register an expiry.
+/// offer to register an expiry. The list never adds items to a shopping list.
 class ExpiringSoonSection extends StatelessWidget {
   final List<StockedProduct> products;
 
@@ -32,27 +32,28 @@ class ExpiringSoonSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (products.isEmpty) return const SizedBox.shrink();
+    final ordered = [...products]..sort(_soonestFirst);
     final textTheme = Theme.of(context).textTheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'dashboard.expiringSoon'.tr(),
+          'dashboard.useSoonTitle'.tr(),
           style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        for (int i = 0; i < products.length; i++) ...[
+        for (int i = 0; i < ordered.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
           StockActionGestures(
             actions: stockActions,
-            product: products[i],
+            product: ordered[i],
             onChanged: onChanged,
             child: ExpiringItemCard(
-              product: products[i],
+              product: ordered[i],
               onTap: () => routes.open<void>(
                 context,
-                ProductIntent(products[i].snapshot),
+                ProductIntent(ordered[i].snapshot),
                 onChanged: onChanged,
               ),
             ),
@@ -61,4 +62,10 @@ class ExpiringSoonSection extends StatelessWidget {
       ],
     );
   }
+}
+
+int _soonestFirst(StockedProduct a, StockedProduct b) {
+  int rank(StockedProduct product) =>
+      product.daysUntilFirstExpiry(expired: false) ?? 1 << 30;
+  return rank(a).compareTo(rank(b));
 }

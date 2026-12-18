@@ -4,6 +4,7 @@
 - Adding a product now still saves when the deployed Firestore rules lag behind the app, and save failures appear inside the open form instead of behind it.
 - Shopping lists, inventories, and products now use compact headers, so the title and the same controls take less space on phones and wide windows.
 - Quick Actions on the dashboard now follow the actions you leave on under Settings, Functionality. Import always stays.
+- The dashboard now leads with “Use these soon” for stock in your expiry window, soonest first, and does not put shopping-list suggestions first on that path. The list stays hidden when nothing is in the window, and it never adds those items to a shopping list.
 
 ## 2026-12-17
 

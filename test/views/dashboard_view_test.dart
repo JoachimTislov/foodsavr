@@ -9,7 +9,11 @@ import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
+import 'package:foodsavr/domains/suggestions/api.dart';
+import 'package:foodsavr/domains/suggestions/testing.dart';
 import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/service_locator.dart';
@@ -24,6 +28,7 @@ import 'package:foodsavr/widgets/collection/account_kickstart_card.dart';
 import 'package:foodsavr/widgets/collection/collection_card.dart';
 import 'package:foodsavr/widgets/collection/collection_kickstart_card.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_collections_section.dart';
+import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 import 'package:foodsavr/widgets/dashboard/expired_items_section.dart';
 import 'package:foodsavr/widgets/dashboard/expiring_item_card.dart';
 import 'package:foodsavr/widgets/dashboard/expiring_soon_section.dart';
@@ -397,6 +402,58 @@ void main() {
     expect(find.text('Expired'), findsNothing);
     expect(find.byType(ExpiringItemCard), findsNothing);
   });
+
+  testWidgets('empty expiry window omits the use-soon nudge', (tester) async {
+    await pump(tester);
+
+    expect(find.byType(ExpiringSoonSection), findsNothing);
+    expect(find.text('Use these soon'), findsNothing);
+    expect(find.textContaining('nothing expiring'), findsNothing);
+    expect(find.textContaining('go shop'), findsNothing);
+  });
+
+  testWidgets(
+    'use-first path shows soonest-first items above insights and hides shopping suggestions',
+    (tester) async {
+      showStock([_expiringIn('bread', 5), _expiringIn('milk', 1)]);
+      getIt.registerSingleton<SuggestionsApi>(
+        FakeSuggestionsApi()
+          ..suggestionsByOwner['user'] = [
+            const ShoppingSuggestion(
+              product: ProductSnapshot(
+                productId: ProductId('p-rice'),
+                name: 'Rice',
+              ),
+              suggestedQuantity: 1,
+              reason: ShoppingSuggestionReason.depleted,
+              score: 1,
+            ),
+          ],
+      );
+      await pump(tester);
+
+      expect(find.text('Use these soon'), findsOneWidget);
+      expect(find.text('Suggested for your shopping list'), findsNothing);
+      expect(find.text('Rice ×1'), findsNothing);
+      final soonCards = find.descendant(
+        of: find.byType(ExpiringSoonSection),
+        matching: find.byType(ExpiringItemCard),
+      );
+      expect(soonCards, findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: soonCards.first,
+          matching: find.text('Product milk'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.byType(ExpiringSoonSection)).dy,
+        lessThan(tester.getTopLeft(find.byType(DashboardInsightsSection)).dy),
+      );
+      verifyNever(() => collections.addProductToCollection(any(), any()));
+    },
+  );
 
   void stubCollections() {
     const stored = [
