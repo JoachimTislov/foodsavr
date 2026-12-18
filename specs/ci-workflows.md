@@ -141,10 +141,12 @@ Firebase test project and uploads the APK directly to Drive. It does not upload
 an Actions artifact, publish to Play, or write an APK into the repository. The
 automatic Android delivery workflow and Play internal deployment have been
 removed.
-The workflow requires `GOOGLE_DRIVE_FOLDER_ID` and
-`GOOGLE_DRIVE_OAUTH_JSON`. It reads the test project's Firebase defines from the
-`FIREBASE_DEFINES_TEST` variable and derives the matching native Android
-configuration from them (`scripts/ci/write_android_test_config.sh`).
+The workflow requires `GOOGLE_DRIVE_FOLDER_ID`,
+`GOOGLE_DRIVE_OAUTH_JSON`, and `ANDROID_APP_CHECK_DEBUG_TOKEN` (an App Check
+debug token registered for the test project's Android app). It reads the test
+project's Firebase defines from the `FIREBASE_DEFINES_TEST` variable and
+derives the matching native Android configuration from them
+(`scripts/ci/write_android_test_config.sh`).
 `APP_ENV` (the shared public variable, see the web build) or legacy `ANDROID_ENV_B64` may provide the bundled runtime configuration; when absent,
 the workflow uses non-secret API endpoint defaults. It uses the debug signing
 key intended for direct test installation.
@@ -179,6 +181,7 @@ single-line encoded files, for example `base64 -w 0 <file>` on Linux.
 | `ANDROID_FIREBASE_OPTIONS_B64` | Matching test project's generated `firebase_options.dart`, base64 encoded. |
 | `ANDROID_GOOGLE_SERVICES_B64` | Matching test project's `google-services.json` with `com.foodsavr.app`, base64 encoded. |
 | `ANDROID_ENV_B64` | Legacy fallback for variable `APP_ENV`: runtime `assets/.env` configuration, base64 encoded. Its contents are bundled into the app; don't include server credentials. |
+| `ANDROID_APP_CHECK_DEBUG_TOKEN` | UUID App Check debug token for Android app `com.foodsavr.app` in `foodsavr-test`; run `scripts/human/firebase/create-android-app-check-token.sh`. |
 | `GOOGLE_DRIVE_FOLDER_ID` | Destination folder ID, not its full URL. |
 | `GOOGLE_DRIVE_ACCOUNT` | The gcloud account authorized for Drive; used only during setup validation. |
 | `GOOGLE_DRIVE_OAUTH_JSON` | OAuth JSON containing `client_id`, `client_secret`, and `refresh_token` for a user who can write to the folder. |
@@ -210,13 +213,26 @@ project's Authentication providers, Firestore rules/indexes, and test users.
 External grocery integrations also need working runtime configuration.
 The workflow supplies files; it doesn't deploy those backend resources.
 
-The remote-backend app uses Play Integrity for Firebase App Check. Register
-the Play app-signing certificate and verify App Check for internal installs.
-A sideloaded APK is signed with the upload key and may not meet the configured
-Play Integrity policy. Verify that route in the existing Firebase test project
-before relying on it for manual testing. Play and sideloaded APKs may
-have different signing certificates; switching install sources can require
+Release and Play-distributed builds use Play Integrity for Firebase App Check.
+Register the Play app-signing certificate and verify App Check for internal
+installs; a sideloaded release APK signed with the upload key may not meet the
+configured Play Integrity policy, so verify that route in the existing Firebase
+test project before relying on it for manual testing. Play and sideloaded APKs
+may have different signing certificates; switching install sources can require
 uninstalling the existing app, which removes its local data.
+
+The downloadable test APK is a production-flavor debug build signed with a
+development key, so it uses a fixed App Check debug token instead of Play
+Integrity. Create a debug token for Android app `com.foodsavr.app` in the
+`foodsavr-test` project with
+`scripts/human/firebase/create-android-app-check-token.sh` (which stores
+`ANDROID_APP_CHECK_DEBUG_TOKEN` through `scripts/secrets/rotate.py`); the
+manual-tools workflow passes it to the build. The app ignores the token outside
+non-production debug builds, and a missing token fails the test APK build
+instead of producing an APK whose guest and email sign-in cannot pass App
+Check. The token is extractable from distributed test APKs, so treat it as
+public client config for the test project and delete the previous token in the
+Firebase Console when rotating it so old APKs lose access.
 
 After delivery, open the Drive job's summary for **Download Android APK**.
 For Play delivery, testers must join through the internal-testing opt-in link

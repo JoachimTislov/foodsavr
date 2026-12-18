@@ -53,6 +53,7 @@
       "network": "Kunne ikke nå innloggingstjenesten. Sjekk tilkoblingen og prøv igjen.",
       "account_exists": "En konto med denne e-posten bruker allerede en annen innloggingsmetode. Logg inn med den i stedet.",
       "app_check": "Vi kunne ikke bekrefte denne appen eller nettleseren, så innloggingen ble blokkert. Last inn på nytt og prøv igjen, eller prøv en annen nettleser.",
+      "app_check_native": "Vi kunne ikke bekrefte denne appen, så innloggingen ble blokkert. Last inn på nytt og prøv igjen.",
       "guest_upgrade_incomplete": "Kunne ikke fullføre opprettelsen av kontoen. Prøv igjen."
     },
     "form": {

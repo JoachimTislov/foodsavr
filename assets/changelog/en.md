@@ -5,6 +5,7 @@
 - Shopping lists, inventories, and products now use compact headers, so the title and the same controls take less space on phones and wide windows.
 - Quick Actions on the dashboard now follow the actions you leave on under Settings, Functionality. Import always stays.
 - The dashboard now leads with “Use these soon” for stock in your expiry window, soonest first, and does not put shopping-list suggestions first on that path. The list stays hidden when nothing is in the window, and it never adds those items to a shopping list.
+- Android test builds now sign in as a guest on the test backend by using a registered App Check debug token.
 
 ## 2026-12-17
 
