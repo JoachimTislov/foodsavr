@@ -4,7 +4,7 @@ description: Finish a pull request until it can merge: finalize scope, resolve r
 argument-hint: "PR number(s) or objective (default: the current branch's PR)"
 metadata:
   audience: agent
-  chain: "integration-flow"
+  chain: "integration-flow, bug-fix"
 ---
 
 # PR merge

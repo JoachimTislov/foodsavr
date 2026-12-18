@@ -40,7 +40,7 @@ Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is ch
 | [pr](pr/SKILL.md) | Open a pull request and write its body (summary, evidence, door, blast radius). Use when creating a PR or writing or updating a PR body. | ¤ `implement`, `pr-merge`, `feedback` |  |
 | [pr-comments](pr-comments/SKILL.md) | List a pull request's open feedback: unresolved review threads, review summaries, and conversation comments. Use when asked what is left on a PR, before resolving comments, or to check a PR's review state. | ◇ ¤ `pr-resolve`, `pr-merge`, `feedback` |  |
 | [pr-integrate](pr-integrate/SKILL.md) | Map every open pull request to its owner session, its unmet merge requirements, and the next action and actor, as one integration map. Use before finishing or merging several PRs, to see what blocks the PR queue, or to find who owns a PR. | ◇ ¤ `integration-flow`, `pr-merge` |  |
-| [pr-merge](pr-merge/SKILL.md) | Finish a pull request until it can merge: finalize scope, resolve review comments, get CI green, and hand it to the merge gate. Use when a PR should be finalized or merged, for a queue of PRs, and for Dependabot PR updates. | ¤ `integration-flow` |  |
+| [pr-merge](pr-merge/SKILL.md) | Finish a pull request until it can merge: finalize scope, resolve review comments, get CI green, and hand it to the merge gate. Use when a PR should be finalized or merged, for a queue of PRs, and for Dependabot PR updates. | ¤ `integration-flow`, `bug-fix` |  |
 | [pr-quality](pr-quality/SKILL.md) | Review a diff before merge on independent axes (standards, spec, tests, domain) in parallel subagents, reported side by side. Use to review a PR, a branch, work-in-progress changes, or the changes since a ref. | ¤ `pr-merge`, `implement` |  |
 | [pr-resolve](pr-resolve/SKILL.md) | Resolve a pull request's review threads by fixing, replying, and resolving each; all unresolved threads by default, or only those the input names. Use when asked to address PR review feedback or comments. | ¤ `pr-merge` |  |
 | [prototype](prototype/SKILL.md) | Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like. | ◇ ¤ `wayfinder` |  |
@@ -84,6 +84,7 @@ graph LR
   bug-fix --> diagnosing-bugs
   bug-fix --> implement
   bug-fix --> issue
+  bug-fix --> pr-merge
   conflict --> decision
   decision --> knowledge
   diagnosing-bugs --> git-bisect
