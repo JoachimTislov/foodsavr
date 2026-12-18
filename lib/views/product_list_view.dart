@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../constants/material3_config.dart';
 import '../controllers/item_selection_controller.dart';
 import '../controllers/list_query.dart';
 import '../controllers/list_query_state.dart';
@@ -284,18 +285,14 @@ class _ProductListViewState extends State<ProductListView> {
             ),
           ),
         SliverToBoxAdapter(
-          child: Container(
+          child: Padding(
             padding: EdgeInsets.only(
-              left: 16,
-              top: MediaQuery.of(context).padding.top + 16,
-              right: 16,
-              bottom: 16,
-            ),
-            decoration: BoxDecoration(
-              color: colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(24),
-              ),
+              left: AppBreadcrumbs.handlesBack(context)
+                  ? Material3Config.spacing16
+                  : Material3Config.spacing4,
+              top: MediaQuery.paddingOf(context).top + Material3Config.spacing4,
+              right: Material3Config.spacing8,
+              bottom: Material3Config.spacing4,
             ),
             child: Row(
               children: [
@@ -307,15 +304,15 @@ class _ProductListViewState extends State<ProductListView> {
                     ).backButtonTooltip,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: Material3Config.spacing8),
                 ],
                 Expanded(
                   child: ActionDock(
                     edge: _layoutPreferences?.actionEdge ?? ActionEdge.trailing,
                     content: Text(
                       title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
                       maxLines: 1,
