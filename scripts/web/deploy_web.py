@@ -51,6 +51,8 @@ import subprocess
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIREBASE_TOOLS = "firebase-tools@15"
@@ -300,10 +302,66 @@ def append_summary(line: str) -> None:
             out.write(line + "\n")
 
 
-def deploy_firestore_rules(project: str) -> None:
-    if not (ROOT / "firestore.rules").is_file():
-        warn("firestore.rules is missing; skipped deploying Firestore rules.")
-        return
+RULES_API = "https://firebaserules.googleapis.com/v1"
+RULES_REMEDIATION = (
+    "Grant roles/firebaserules.admin to the deploy service account with "
+    "`make infra-gcp-apply ENV=<env>`, or deploy manually with "
+    "`make deploy-firestore-rules ENV=<env>`."
+)
+
+
+def google_access_token() -> str:
+    """Access token for the Rules API. Empty when neither env nor gcloud can supply one."""
+    for key in ("ACCESS_TOKEN", "GOOGLE_OAUTH_ACCESS_TOKEN"):
+        token = os.environ.get(key, "").strip()
+        if token:
+            return token
+    try:
+        return subprocess.check_output(
+            ["gcloud", "auth", "print-access-token"], text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def rules_request(method: str, url: str, token: str, project: str, body: dict | None = None) -> dict:
+    headers = {"Authorization": f"Bearer {token}", "x-goog-user-project": project}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    try:
+        with urlopen(Request(url, data=data, headers=headers, method=method), timeout=30) as response:
+            payload = json.load(response)
+    except HTTPError as error:
+        detail = error.read().decode(errors="replace").strip()
+        error.close()
+        print(detail or f"HTTP {error.code}", flush=True)
+        fail(f"Firestore rules deploy failed (HTTP {error.code}). {RULES_REMEDIATION}")
+    except (OSError, URLError, ValueError) as error:
+        fail(f"Firestore rules deploy failed: {error}. {RULES_REMEDIATION}")
+    return payload if isinstance(payload, dict) else {}
+
+
+def deploy_firestore_rules_api(project: str, token: str) -> None:
+    source = {"files": [{"name": "firestore.rules", "content": (ROOT / "firestore.rules").read_text()}]}
+    created = rules_request(
+        "POST", f"{RULES_API}/projects/{project}/rulesets", token, project, {"source": source}
+    )
+    ruleset = created.get("name") or ""
+    if not ruleset:
+        fail(f"Firestore rules deploy returned no ruleset name. {RULES_REMEDIATION}")
+    release = f"projects/{project}/releases/cloud.firestore"
+    rules_request(
+        "PATCH",
+        f"{RULES_API}/{release}",
+        token,
+        project,
+        {"release": {"name": release, "rulesetName": ruleset}, "updateMask": "rulesetName"},
+    )
+
+
+def deploy_firestore_rules_cli(project: str) -> None:
     try:
         run(
             firebase(
@@ -313,15 +371,21 @@ def deploy_firestore_rules(project: str) -> None:
             text=True,
         )
     except subprocess.CalledProcessError as error:
-        output = f"{error.stdout or ''}\n{error.stderr or ''}".lower()
-        if any(hint in output for hint in ("permission_denied", "permission denied", "http 403", "insufficient")):
-            warn(
-                "Firestore rules deploy was denied; grant roles/firebaserules.admin to the deploy "
-                "service account with `make infra-gcp-apply`, or deploy manually with "
-                "`make deploy-firestore-rules ENV=<env>`."
-            )
-            return
-        raise
+        captured = "\n".join(part for part in (error.stdout, error.stderr) if part).strip()
+        if captured:
+            print(captured, flush=True)
+        fail(f"Firestore rules deploy failed with exit code {error.returncode}. {RULES_REMEDIATION}")
+
+
+def deploy_firestore_rules(project: str) -> None:
+    if not (ROOT / "firestore.rules").is_file():
+        warn("firestore.rules is missing; skipped deploying Firestore rules.")
+        return
+    token = google_access_token()
+    if token:
+        deploy_firestore_rules_api(project, token)
+    else:
+        deploy_firestore_rules_cli(project)
     print("Firestore rules: deployed.")
 
 
