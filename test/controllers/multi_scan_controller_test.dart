@@ -6,6 +6,7 @@ import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/multi_scan_controller.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/models/registration_draft.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
@@ -100,6 +101,36 @@ void main() {
     expect(dated.estimated, isTrue);
     expect(dated.product.name, 'Tine Helmelk');
   });
+
+  test(
+    'an unknown barcode draft carries a human-readable name with scan time',
+    () async {
+      final harness = AddProductHarness();
+      await harness.register();
+      final controller = buildController();
+      addTearDown(controller.dispose);
+
+      await controller.accept(
+        '2098765432101',
+        'en',
+        at: DateTime(2027, 1, 1, 19, 42),
+      );
+
+      RegistrationDraft? captured;
+      expect(
+        await controller.finish(null, (draft) async {
+          captured = draft;
+          return true;
+        }),
+        isTrue,
+      );
+
+      expect(captured, isNotNull);
+      expect(captured!.name, isNotNull);
+      expect(captured!.name!, contains('2098765432101'));
+      expect(captured!.name!, contains('19:42'));
+    },
+  );
 
   test('a resolved scan stays undated while expiry tracking is off', () async {
     final harness = AddProductHarness();
