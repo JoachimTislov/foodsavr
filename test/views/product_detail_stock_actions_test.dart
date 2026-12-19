@@ -431,4 +431,33 @@ void main() {
       expect(await units(), 1);
     },
   );
+
+  testWidgets(
+    'Used writes nothing when inventory turns off while the quantity sheet is open',
+    (tester) async {
+      harness.useTallWindow(tester);
+      final product = await seed(undated: 2);
+      final resolver = liveResolver();
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: ProductDetailView(product: product),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Used'));
+      await tester.pumpAndSettle();
+      expect(find.text('How many?'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+      expect(find.text('How many?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Used').last);
+      await tester.pump();
+
+      expect(await units(), 2);
+    },
+  );
 }

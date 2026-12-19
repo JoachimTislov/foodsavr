@@ -506,4 +506,33 @@ void main() {
       expect(find.byTooltip('Delete'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'discard writes nothing when inventory turns off while the dialog is open',
+    (tester) async {
+      await seedEntries();
+      getIt.registerSingleton<InventoryApi>(domainInventory);
+      final resolver = liveResolver();
+      await pumpInventory(tester, resolver: resolver);
+
+      await tester.tap(
+        find
+            .byTooltip(
+              'Discard this entry only — the product registration stays',
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this entry?'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+      expect(find.text('Discard this entry?'), findsOneWidget);
+      await tester.tap(find.text('Discard entry'));
+      await tester.pump();
+
+      final entries = await domainInventory.listEntries(const OwnerId(userId));
+      expect(entries.fold<int>(0, (sum, entry) => sum + entry.quantity), 3);
+    },
+  );
 }

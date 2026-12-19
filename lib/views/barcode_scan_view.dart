@@ -82,6 +82,10 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
   MultiScanController? _multi;
 
   Future<void> _finishSeveral() async {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory) ||
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.barcodeScan)) {
+      return;
+    }
     final multi = _multi!;
     try {
       final id =
