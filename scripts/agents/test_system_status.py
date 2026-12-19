@@ -403,13 +403,13 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertIn("[agent] observability/web-monitor:", table)
 
     def test_merge_gate_row_reports_the_switches(self) -> None:
-        # #921: AUTO_MERGE and AGENT_REVIEW are reported; RISK_BYPASS_UNTIL defaults unset AUTO_MERGE on.
+        # #921: AUTO_MERGE and AGENT_REVIEW are reported; RISK_BYPASS defaults unset AUTO_MERGE on.
         cases = [
             ("unset-both", {}, "auto-merge=off; agent-review=off"),
             ("explicit", {"AUTO_MERGE": "true", "AGENT_REVIEW": "false"}, "auto-merge=on; agent-review=off"),
-            ("bypass-default", {"RISK_BYPASS_UNTIL": "2999-12-31"}, "auto-merge=defaulted-on; agent-review=off"),
-            ("bypass-paused", {"RISK_BYPASS_UNTIL": "2999-12-31", "AUTO_MERGE": "false"},
-             "auto-merge=off; agent-review=off; RISK_BYPASS_UNTIL active while AUTO_MERGE is off"),
+            ("bypass-default", {"RISK_BYPASS": "medium;2999-12-31"}, "auto-merge=defaulted-on; agent-review=off"),
+            ("bypass-paused", {"RISK_BYPASS": "medium;2999-12-31", "AUTO_MERGE": "false"},
+             "auto-merge=off; agent-review=off; RISK_BYPASS=medium;2999-12-31 active while AUTO_MERGE is off"),
         ]
         for name, variables_added, note in cases:
             with self.subTest(case=name):
