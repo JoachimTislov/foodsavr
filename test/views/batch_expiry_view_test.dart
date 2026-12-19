@@ -5,6 +5,7 @@ import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
@@ -352,6 +353,82 @@ void main() {
     final stored = await harness.inventory.listEntries(const OwnerId('user'));
     expect(stored.where((entry) => entry.expiryDate != null), isEmpty);
   }, variant: desktop);
+
+  testWidgets(
+    'saving writes nothing when tracking turns off while Save is resolving the inventory',
+    (tester) async {
+      final catalog = bundledCatalog();
+      final defaults = catalog.remoteConfigDefaults(production: false);
+      final server = {...defaults};
+      final updates = StreamController<RemoteConfigUpdate>.broadcast();
+      addTearDown(updates.close);
+      final remoteConfig = _RemoteConfig();
+      when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+      when(
+        () => remoteConfig.setConfigSettings(any()),
+      ).thenAnswer((_) async {});
+      when(remoteConfig.fetchAndActivate).thenAnswer((_) async => true);
+      when(remoteConfig.activate).thenAnswer((_) async => true);
+      when(() => remoteConfig.getBool(any())).thenAnswer(
+        (invocation) =>
+            server[invocation.positionalArguments.single as String]!,
+      );
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenAnswer((_) => updates.stream);
+      final remote = FeatureModuleRemoteConfig(
+        remoteConfig,
+        defaults,
+        Logger(level: Level.off),
+      );
+      addTearDown(remote.dispose);
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = FeatureModuleResolver(catalog, remote, preferences);
+      addTearDown(resolver.dispose);
+      await remote.start();
+
+      harness.useTallWindow(tester);
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: const BatchExpiryView(),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'mil');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Milk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Set expiry date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      final gate = Completer<void>();
+      when(
+        () => getIt<CollectionPreferencesController>()
+            .resolveDefaultInventoryId(),
+      ).thenAnswer((_) async {
+        await gate.future;
+        return null;
+      });
+
+      await tester.tap(find.text('Save and add next'));
+      await tester.pump();
+
+      server['module_expiry_tracking'] = false;
+      updates.add(RemoteConfigUpdate({'module_expiry_tracking'}));
+      await tester.pump();
+      gate.complete();
+      await tester.pump();
+
+      final stored = await harness.inventory.listEntries(const OwnerId('user'));
+      expect(stored.where((entry) => entry.expiryDate != null), isEmpty);
+    },
+    variant: desktop,
+  );
 
   testWidgets(
     'show uses the registered resolver when the caller has no module scope',

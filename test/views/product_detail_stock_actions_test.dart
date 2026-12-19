@@ -5,6 +5,7 @@ import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
@@ -442,7 +443,19 @@ void main() {
         tester,
         FeatureModuleResolverScope(
           resolver: resolver,
-          child: ProductDetailView(product: product),
+          child: Scaffold(
+            body: StockActionButtons(
+              actions: StockActions.inventory(
+                getIt<InventoryApi>(),
+                getIt<UserErrors>(),
+                entries: getIt.isRegistered<InventoryEntryApi>()
+                    ? getIt<InventoryEntryApi>()
+                    : null,
+              ),
+              product: product,
+              onChanged: (_) {},
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -454,8 +467,9 @@ void main() {
       await resolver.setHidden(FeatureModuleIds.inventory, true);
       await tester.pump();
       expect(find.text('How many?'), findsOneWidget);
+      expect(find.text('Used'), findsWidgets);
       await tester.tap(find.widgetWithText(FilledButton, 'Used').last);
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(await units(), 2);
     },

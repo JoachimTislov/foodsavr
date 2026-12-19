@@ -525,7 +525,7 @@ class BatchExpiryController extends ChangeNotifier {
 
   /// Saves the expiry on the selected or new registration and resets the
   /// form.
-  Future<void> save() async {
+  Future<void> save({bool Function()? expiryOn}) async {
     final expiry = date;
     if (!canSave || expiry == null) return;
     final owner = _owner;
@@ -536,6 +536,11 @@ class BatchExpiryController extends ChangeNotifier {
     final progressKey = _progressKey;
     final locationId =
         collectionId ?? await _preferences.resolveDefaultInventoryId();
+    if (expiryOn != null && !expiryOn()) {
+      saving = false;
+      notifyListeners();
+      return;
+    }
     try {
       final CatalogEntry saved;
       final entry = selected;
@@ -553,8 +558,10 @@ class BatchExpiryController extends ChangeNotifier {
           current = await _catalog.savePersonal(
             _withBarcode(current, matchedBarcode),
           );
+          if (expiryOn != null && !expiryOn()) return;
         }
         saved = current;
+        if (expiryOn != null && !expiryOn()) return;
         await _inventory.addEntry(
           owner,
           product: current.toSnapshot(),
@@ -600,7 +607,9 @@ class BatchExpiryController extends ChangeNotifier {
             tags: draftTags,
           ),
         );
+        if (expiryOn != null && !expiryOn()) return;
         saved = registered;
+        if (expiryOn != null && !expiryOn()) return;
         await _inventory.addEntry(
           owner,
           product: registered.toSnapshot(),

@@ -8,6 +8,7 @@ import 'package:foodsavr/features/third_party_integration/widgets/web_view.dart'
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/routes/feature_module_routes.dart';
 import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
@@ -85,6 +86,14 @@ featureModuleRedirect(String moduleId, {String fallback = '/dashboard'}) =>
 /// Redirects `/barcode-scan` away while its feature module is off.
 String? barcodeScanRedirect(BuildContext context, GoRouterState state) =>
     featureModuleRedirect(FeatureModuleIds.barcodeScan)(context, state);
+
+/// Redirects a viewing route from the module map, so inventory viewing stays
+/// on [FeatureModuleIds.inventoryData] while `inventory` is off.
+String? mappedFeatureModuleRedirect(BuildContext context, GoRouterState state) {
+  final module = featureModuleRoutes[state.uri.path];
+  if (module == null) return null;
+  return featureModuleRedirect(module)(context, state);
+}
 
 /// Redirects `/dashboard/registry` away while shared-catalog present is off.
 String? sharedCatalogRegistryRedirect(
@@ -239,6 +248,7 @@ final List<StatefulShellBranch> shellBranches = [
         routes: [
           GoRoute(
             path: 'my-products',
+            redirect: mappedFeatureModuleRedirect,
             builder: (context, state) => ProductListView(
               key: ValueKey(state.uri.query),
               initialSort: ListSort.values
@@ -291,6 +301,7 @@ final List<StatefulShellBranch> shellBranches = [
     routes: [
       GoRoute(
         path: '/my-inventory',
+        redirect: mappedFeatureModuleRedirect,
         builder: (context, state) =>
             const DynamicCollectionView(type: CollectionType.inventory),
       ),
