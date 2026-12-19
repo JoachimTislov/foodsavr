@@ -182,40 +182,20 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     final createdEntries =
         <({InventoryEntryId entryId, OperationId operationId})>[];
     var addedToCollection = false;
-    final addedProductIds = <String>[];
+    var addedProductIds = <String>[];
     try {
       final registry = await _registryFuture;
       final selectedEntries = registry.all
           .where((entry) => _selectedIds.contains(entry.id))
           .toList();
       final registrations = <CatalogEntry>[];
-      for (final source in selectedEntries) {
-        final CatalogEntry registration;
-        if (source.ownerId == owner) {
-          registration = source;
-        } else {
-          registration = await _catalog.savePersonal(
-            CatalogEntry(
-              id: '',
-              ownerId: owner,
-              name: source.name,
-              barcode: source.barcode,
-              brand: source.brand,
-              category: source.category,
-              defaultShelfLifeDays: source.defaultShelfLifeDays,
-              unit: source.unit,
-              imageUrl: source.imageUrl,
-              source: source.source,
-              notes: source.notes,
-              tags: source.tags,
-              globalProductId: source.id,
-            ),
-          );
-          createdPersonalIds.add(registration.id);
-        }
-        registrations.add(registration);
-        addedProductIds.add(registration.id);
-      }
+      await _prepareRegistrations(
+        owner,
+        selectedEntries,
+        registrations,
+        createdPersonalIds,
+      );
+      addedProductIds = [for (final entry in registrations) entry.id];
       // Verify and attach collection membership before writing inventory or
       // firing StockAdded domain events, so a failed collection write leaves
       // zero orphaned stock or history events.
@@ -224,24 +204,7 @@ class _AddProductSheetState extends State<_AddProductSheet> {
         addedProductIds,
       );
       addedToCollection = true;
-      final entries = _entries;
-      if (entries != null) {
-        final stamp = DateTime.now().microsecondsSinceEpoch;
-        for (var i = 0; i < registrations.length; i++) {
-          final registration = registrations[i];
-          final operationId = OperationId(
-            'add-col-${widget.collectionId}-${registration.id}-$stamp-$i',
-          );
-          final created = await entries.addEntry(
-            owner,
-            product: registration.toSnapshot(),
-            quantity: 1,
-            operationId: operationId,
-            locationId: widget.collectionId,
-          );
-          createdEntries.add((entryId: created.id, operationId: operationId));
-        }
-      }
+      await _addInventoryEntries(owner, registrations, createdEntries);
       if (mounted) Navigator.of(context).pop(true);
     } catch (error, stack) {
       await _rollbackAdd(
@@ -267,6 +230,67 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     }
   }
 
+  Future<void> _prepareRegistrations(
+    OwnerId owner,
+    List<CatalogEntry> selectedEntries,
+    List<CatalogEntry> registrations,
+    List<String> createdPersonalIds,
+  ) async {
+    for (final source in selectedEntries) {
+      final CatalogEntry registration;
+      if (source.ownerId == owner) {
+        registration = source;
+      } else {
+        registration = await _catalog.savePersonal(
+          _personalCopyOf(source, owner),
+        );
+        createdPersonalIds.add(registration.id);
+      }
+      registrations.add(registration);
+    }
+  }
+
+  CatalogEntry _personalCopyOf(CatalogEntry source, OwnerId owner) =>
+      CatalogEntry(
+        id: '',
+        ownerId: owner,
+        name: source.name,
+        barcode: source.barcode,
+        brand: source.brand,
+        category: source.category,
+        defaultShelfLifeDays: source.defaultShelfLifeDays,
+        unit: source.unit,
+        imageUrl: source.imageUrl,
+        source: source.source,
+        notes: source.notes,
+        tags: source.tags,
+        globalProductId: source.id,
+      );
+
+  Future<void> _addInventoryEntries(
+    OwnerId owner,
+    List<CatalogEntry> registrations,
+    List<({InventoryEntryId entryId, OperationId operationId})> createdEntries,
+  ) async {
+    final entries = _entries;
+    if (entries == null) return;
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    for (var i = 0; i < registrations.length; i++) {
+      final registration = registrations[i];
+      final operationId = OperationId(
+        'add-col-${widget.collectionId}-${registration.id}-$stamp-$i',
+      );
+      final created = await entries.addEntry(
+        owner,
+        product: registration.toSnapshot(),
+        quantity: 1,
+        operationId: operationId,
+        locationId: widget.collectionId,
+      );
+      createdEntries.add((entryId: created.id, operationId: operationId));
+    }
+  }
+
   Future<void> _rollbackAdd(
     OwnerId owner, {
     required List<({InventoryEntryId entryId, OperationId operationId})>
@@ -277,32 +301,32 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     final inventory = _inventory;
     final entries = _entries;
     for (final entry in createdEntries) {
-      try {
+      await _bestEffort(() async {
         if (inventory != null) {
           await inventory.revertEffect(owner, entry.operationId);
         } else if (entries != null) {
           await entries.deleteEntry(owner, entry.entryId);
         }
-      } on Object {
-        // Best-effort cleanup.
-      }
+      });
     }
     for (final productId in addedProductIds) {
-      try {
-        await _collectionService.removeProductFromCollection(
+      await _bestEffort(
+        () => _collectionService.removeProductFromCollection(
           widget.collectionId,
           productId,
-        );
-      } on Object {
-        // Best-effort cleanup.
-      }
+        ),
+      );
     }
     for (final productId in createdPersonalIds) {
-      try {
-        await _catalog.deletePersonal(owner, productId);
-      } on Object {
-        // Best-effort cleanup.
-      }
+      await _bestEffort(() => _catalog.deletePersonal(owner, productId));
+    }
+  }
+
+  Future<void> _bestEffort(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Object {
+      // Best-effort cleanup.
     }
   }
 
