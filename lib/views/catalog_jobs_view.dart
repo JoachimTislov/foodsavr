@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../services/catalog_jobs_service.dart';
@@ -37,7 +38,7 @@ class _CatalogJobsViewState extends State<CatalogJobsView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Catalog enrichment jobs')),
+      appBar: AppBar(title: Text('catalog.jobs.title'.tr())),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -46,13 +47,13 @@ class _CatalogJobsViewState extends State<CatalogJobsView> {
               FilledButton.icon(
                 onPressed: _running ? null : () => _run(),
                 icon: const Icon(Icons.play_arrow),
-                label: const Text('Run products job'),
+                label: Text('catalog.jobs.run'.tr()),
               ),
               const SizedBox(width: 12),
               OutlinedButton.icon(
                 onPressed: _running ? null : () => _run(live: true),
                 icon: const Icon(Icons.cloud_download),
-                label: const Text('Run with live OFF'),
+                label: Text('catalog.jobs.runLive'.tr()),
               ),
             ],
           ),
@@ -60,16 +61,21 @@ class _CatalogJobsViewState extends State<CatalogJobsView> {
           if (_running) const LinearProgressIndicator(),
           if (_error != null)
             Text(
-              'Job run failed: $_error',
+              'catalog.jobs.runFailed'.tr(namedArgs: {'error': '$_error'}),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.error,
               ),
             ),
           if (_result != null) ...[
             Text(
-              'job=${_result!.jobId} status=${_result!.status} '
-              'written=${_result!.rowsWritten} '
-              'rejected=${_result!.rowsRejected}',
+              'catalog.jobs.result'.tr(
+                namedArgs: {
+                  'job': _result!.jobId,
+                  'status': _result!.status,
+                  'written': '${_result!.rowsWritten}',
+                  'rejected': '${_result!.rowsRejected}',
+                },
+              ),
               style: theme.textTheme.titleSmall,
             ),
             const SizedBox(height: 4),
@@ -77,22 +83,32 @@ class _CatalogJobsViewState extends State<CatalogJobsView> {
             if (_result!.message != null)
               Text(_result!.message!, style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
-            Text('Stored facts (source + confidence)', style: theme.textTheme.titleSmall),
+            Text(
+              'catalog.jobs.factsTitle'.tr(),
+              style: theme.textTheme.titleSmall,
+            ),
             for (final fact in _result!.facts.take(20))
               ListTile(
                 dense: true,
                 title: Text(fact.name ?? fact.gtin),
                 subtitle: Text(
-                  'GTIN ${fact.gtin} · ${fact.sourceId} · '
-                  'confidence ${fact.confidence.toStringAsFixed(2)}'
-                  '${fact.license == null ? '' : ' · ${fact.license}'}',
+                  'catalog.jobs.factLine'.tr(
+                    namedArgs: {
+                      'gtin': fact.gtin,
+                      'source': fact.sourceId,
+                      'confidence': fact.confidence.toStringAsFixed(2),
+                      'license': fact.license == null
+                          ? ''
+                          : ' · ${fact.license}',
+                    },
+                  ),
                 ),
               ),
             if (_result!.facts.length > 20)
               Padding(
                 padding: const EdgeInsets.all(8),
                 child: Text(
-                  '+ ${_result!.facts.length - 20} more facts in the store',
+                  'catalog.jobs.moreFacts'.plural(_result!.facts.length - 20),
                   style: theme.textTheme.bodySmall,
                 ),
               ),
