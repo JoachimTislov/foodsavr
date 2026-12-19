@@ -28,11 +28,19 @@ const featureModuleRoutes = {
 /// keeps a page pushed over an unchanged location, so the router goes back to
 /// that location instead; a route that is itself the location redirects away.
 void bindFeatureModuleRoutes(GoRouter router, FeatureModuleResolver modules) {
+  var closingPath = '';
   void apply() {
     // A router that is no longer mounted has no navigator to close pages in.
     if (router.routerDelegate.navigatorKey.currentContext == null) return;
-    final module = featureModuleRoutes[router.state.uri.path];
-    if (module == null || modules.isEnabled(module)) return;
+    final path = router.state.uri.path;
+    final module = featureModuleRoutes[path];
+    if (module == null || modules.isEnabled(module)) {
+      closingPath = '';
+      return;
+    }
+    // A missing redirect leaves this path in place; going again would loop.
+    if (closingPath == path) return;
+    closingPath = path;
     // Going, unlike popping, supersedes a refresh that is still resolving.
     router.go(router.routerDelegate.currentConfiguration.uri.toString());
   }

@@ -159,7 +159,14 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
       return;
     }
     try {
-      await _controller.save();
+      await _controller.save(
+        expiryOn: () =>
+            mounted &&
+            FeatureModuleScope.isEnabled(
+              context,
+              FeatureModuleIds.expiryTracking,
+            ),
+      );
     } catch (e, stack) {
       _report(e, stack);
     }
