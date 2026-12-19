@@ -32,6 +32,10 @@ def workflow_text(workflow: str) -> str:
     return (ROOT / ".github/workflows" / workflow).read_text()
 
 
+def make_file(name: str) -> str:
+    return (ROOT / "make" / name).read_text()
+
+
 def pathspecs(patterns: list[str]) -> set[str]:
     """Glob filter patterns as the git pathspecs already_tested.sh diffs."""
     return {p.removesuffix("/**") for p in patterns}
@@ -458,6 +462,81 @@ class LocalCiTest(unittest.TestCase):
         zero = "0" * 40
         self.assertTrue(ci.pushes_only_deletions(f"(delete) {zero} refs/heads/x abc\n"))
         self.assertFalse(ci.pushes_only_deletions(f"refs/heads/x abc refs/heads/x {zero}\n"))
+
+    def test_check_hash_covers_locks_assets_and_gate_inputs(self):
+        # #930 items 15/18: the make-level cache key must move with
+        # pubspec.lock and assets/**, so a lock-only or asset-only change
+        # cannot stay cached green.
+        cmd = re.search(r"^CHECK_HASH_CMD := (.*)$", make_file("app.mk"), re.M).group(1)
+        self.assertNotIn("-not -name pubspec.lock", cmd)
+        for root in ("assets", "pubspec.lock", "packages", "integration_test", "test_driver",
+                     "scripts/ci", "analysis_options.yaml"):
+            self.assertIn(root, cmd)
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for rel in ("lib/main.dart", "packages/core/pubspec.yaml", "packages/core/pubspec.lock",
+                        "assets/translations/en-US.json", "pubspec.yaml", "analysis_options.yaml"):
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("v1\n", encoding="utf-8")
+            (root / "README.md").write_text("v1\n", encoding="utf-8")
+            shell = cmd.replace("$$", "$")
+
+            def digest() -> str:
+                out = subprocess.run(["bash", "-c", shell], cwd=root, capture_output=True,
+                                     text=True, check=True)
+                return out.stdout.strip()
+
+            base = digest()
+            (root / "packages/core/pubspec.lock").write_text("v2\n", encoding="utf-8")
+            after_lock = digest()
+            self.assertNotEqual(after_lock, base, "a lock-only change must invalidate the cache")
+            (root / "assets/translations/en-US.json").write_text("v2\n", encoding="utf-8")
+            after_asset = digest()
+            self.assertNotEqual(after_asset, after_lock, "an asset-only change must invalidate the cache")
+            (root / "README.md").write_text("v2\n", encoding="utf-8")
+            self.assertEqual(digest(), after_asset, "an unrelated file must not invalidate the cache")
+
+    def test_run_checks_rewrites_before_it_verifies(self):
+        # #930 item 17: fix/fmt run before analyze/test, and `check` stores
+        # the hash only after the checks ran, so the cached hash covers the
+        # tree that was actually verified, not one rewritten afterwards.
+        quality = make_file("quality.mk")
+        prereqs = re.search(r"^_run-checks: (.*)$", quality, re.M).group(1).split()
+        for rewrite in ("fix", "fmt"):
+            for verify in ("analyze", "test"):
+                self.assertLess(prereqs.index(rewrite), prereqs.index(verify), prereqs)
+        self.assertLess(quality.index("local_ci.py --make-check"),
+                        quality.index("$(CHECK_HASH_CMD) > .check.sha256"))
+
+    def test_run_checks_runs_the_ci_dart_checks(self):
+        # #930 item 22: `make check` must not omit checkers CI runs, so green
+        # locally is green on the PR.
+        quality = make_file("quality.mk")
+        prereqs = re.search(r"^_run-checks: (.*)$", quality, re.M).group(1).split()
+        for target in ("analyze", "test", "locale-check", "shape-sync", "di-roots", "domain-imports"):
+            self.assertIn(target, prereqs)
+        for command in ci.GROUPS["dart"].commands:
+            if command[:2] == ["dart", "run"] and command[2].startswith("scripts/"):
+                self.assertIn(command[2], quality, command)
+
+    def test_make_test_uses_the_ci_dart_filter_and_fails_on_empty_selection(self):
+        # #930 items 16/18/22: `make test` decides with the same filter CI
+        # uses, so lock-only and asset-only changes run tests, and an empty
+        # selection exits non-zero instead of passing.
+        quality = make_file("quality.mk")
+        recipe = quality.split("\ntest:", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("ci_filters", recipe)
+        self.assertIn("scripts/ci/select_tests.dart", recipe)
+        self.assertIn("scripts/ci/run_tests.dart", recipe)
+        self.assertIsNotNone(re.search(r'\[ -z "\$\$SELECTED" \][\s\S]*?exit 1', recipe), recipe)
+        for path in ("packages/core/pubspec.lock", "pubspec.lock", "assets/translations/en-US.json",
+                     "assets/logo.png", "lib/main.dart", "integration_test/auth_test.dart",
+                     "scripts/ci/select_tests.dart"):
+            self.assertTrue(ci.ci_filters([path])["dart"], path)
+        self.assertFalse(ci.ci_filters(["README.md"])["dart"])
+        self.assertFalse(ci.ci_filters(["firestore.rules"])["dart"])
 
 
 if __name__ == "__main__":
