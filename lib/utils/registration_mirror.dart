@@ -25,3 +25,18 @@ Future<CatalogEntry> registrationOfLegacyProduct({
         tags: product.tags,
       );
 }
+
+/// Bridges a personal [CatalogEntry] to the legacy [Product] projection used by
+/// collection views and bought-item workflows during the domain cutover.
+Product productFromCatalogEntry(CatalogEntry entry, String userId) => Product(
+  id: entry.id,
+  name: entry.name,
+  description: entry.notes ?? '',
+  userId: userId,
+  barcode: entry.barcode,
+  category: entry.category,
+  imageUrl: entry.imageUrl,
+  tags: entry.tags,
+  createdAt: entry.createdAt,
+  updatedAt: entry.updatedAt,
+);

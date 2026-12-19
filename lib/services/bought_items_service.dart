@@ -8,6 +8,7 @@ import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../utils/registration_mirror.dart';
 import '../utils/shelf_life.dart';
 import 'collection_service.dart';
 import 'product_service.dart';
@@ -143,18 +144,7 @@ class BoughtItemsService {
     final catalog = _catalog;
     if (catalog != null) {
       final entry = await catalog.getPersonal(OwnerId(userId), item.id);
-      if (entry != null) {
-        return Product(
-          id: entry.id,
-          name: entry.name,
-          description: entry.notes ?? '',
-          userId: userId,
-          category: entry.category,
-          barcode: entry.barcode,
-          imageUrl: entry.imageUrl,
-          tags: entry.tags,
-        );
-      }
+      if (entry != null) return productFromCatalogEntry(entry, userId);
     }
     return _products.getProductById(item.id);
   }

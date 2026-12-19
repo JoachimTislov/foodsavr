@@ -288,7 +288,10 @@ class CollectionService {
       final confirmed = await Future.wait(
         missing.map(
           (id) async =>
-              await _collectionRepository.isProductMissingOrUnreadable(id)
+              await _collectionRepository.isProductMissingOrUnreadable(
+                id,
+                ownerId: collection.userId,
+              )
               ? id
               : null,
         ),
