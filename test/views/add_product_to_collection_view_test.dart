@@ -16,8 +16,6 @@ import 'package:foodsavr/domains/inventory/src/firestore_inventory_api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/interfaces/i_error_reporter.dart';
-import 'package:foodsavr/interfaces/i_validator.dart';
-import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/platform/events/domain_event_bus.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 import 'package:foodsavr/repositories/collection_repository.dart';
@@ -26,12 +24,13 @@ import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/sync_status.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/user_error.dart';
-import 'package:foodsavr/validation/validation_result.dart';
 import 'package:foodsavr/views/add_product_to_collection_view.dart';
 import 'package:foodsavr/widgets/product/product_icon.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/catalog_stubs.dart';
 
 import '../helpers/test_translation_loader.dart';
 
@@ -103,24 +102,6 @@ class _RecordingErrorReporter implements IErrorReporter {
   }) async {
     errors.add((error: details.exception, reason: null));
   }
-}
-
-class _EmptyCatalogLookup implements CatalogLookupProvider {
-  @override
-  String get id => 'empty';
-
-  @override
-  Future<CatalogLookupOutcome> lookupBarcode(String barcode) async =>
-      const CatalogLookupNotFound();
-
-  @override
-  Future<CatalogSearchOutcome> search(String query) async =>
-      const CatalogSearchEmpty();
-}
-
-class _PassThroughCollectionValidator implements IValidator<Collection> {
-  @override
-  ValidationResult validate(Collection instance) => const ValidationResult([]);
 }
 
 void main() {
@@ -364,7 +345,7 @@ void main() {
 
       final realCatalog = FirestoreCatalogApi.withRegistry(
         gated,
-        CatalogLookupRegistry([_EmptyCatalogLookup()]),
+        CatalogLookupRegistry([EmptyCatalogLookup()]),
       );
       final created = await realCatalog.savePersonal(
         const CatalogEntry(
@@ -382,7 +363,7 @@ void main() {
       );
       final realCollections = CollectionService(
         repo,
-        _PassThroughCollectionValidator(),
+        PassThroughCollectionValidator(),
         Logger(level: Level.off),
       );
       await gated.collection('collections').doc('shop-1').set({
