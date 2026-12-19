@@ -2815,13 +2815,11 @@ class TraceabilityTest(unittest.TestCase):
     def template_body(self, **parts: str) -> str:
         """A body that follows .github/PULL_REQUEST_TEMPLATE.md; keyword parts override a section."""
         sections = {
-            "summary": "### Summary\n\nDoes the thing.\n\nCloses: #12\n",
+            "summary": (
+                "### Summary\n\nDoes the thing.\n\nCloses: #12\n\n**Model-Used:** grok-4.6\n"
+            ),
             "evidence": "### Evidence\n\n`make check` passes.\n",
             "danger": "### Merge danger\n\n**Door:** two-way\n\n**Blast Radius:** low - docs only\n",
-            "disclosure": (
-                "### AI disclosure\n\nAgent-Session: claude-code:abc\n\n"
-                "**Authored-By:** Agent\n\n**Harness:** claude-code\n\n**Model-Used:** grok-4.6\n"
-            ),
         }
         sections.update(parts)
         return "".join(sections.values())
@@ -2857,9 +2855,8 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(len(json.loads(failed.stdout)["missing"]), 1)
         self.assertIn("::error::", failed.stderr)
         self.assertEqual(self.check_pr(
-            self.template_body(disclosure=(
-                "### AI disclosure\n\nAgent-Session: none (human)\n\n"
-                "**Authored-By:** human\n\n**Harness:** claude-code\n\n**Model-Used:** grok-4.6\n")
+            self.template_body(summary=(
+                "### Summary\n\nDoes the thing.\n\nCloses: #12\n\n**Model-Used:** grok-4.6\n\nAgent-Session: none (human)\n")
             )).returncode, 0)
         informational = self.check_pr("Agent-Session: claude-code:abc\n")  # body session ids no longer exempt anything
         self.assertEqual(informational.returncode, 1)
@@ -2873,33 +2870,27 @@ class TraceabilityTest(unittest.TestCase):
         self.git("commit", "-q", "--amend", "--author", "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>", "--no-edit")
         self.assertEqual(self.check_pr(self.template_body()).returncode, 0)
 
-    def test_check_pr_requires_harness_and_model_used_on_agent_prs(self) -> None:
+    def test_check_pr_requires_model_used_on_agent_prs(self) -> None:
         self.commit("chore: base")
         self.git("checkout", "-q", "-b", "topic")
         self.commit("feat: agent", name="a", env=clean_env(), content="1\n")
         self.git("commit", "-q", "--amend", "-m", "feat: agent\n\nAgent-Session: claude-code:abc")
-        missing = self.check_pr("Summary\nAgent-Session: claude-code:abc\n")
+        missing = self.check_pr(
+            "### Summary\n\nDoes the thing.\n\nCloses: #12\n"
+            "### Evidence\n\n`make check` passes.\n"
+            "### Merge danger\n\n**Door:** two-way\n\n**Blast Radius:** low - docs only\n")
         self.assertEqual(missing.returncode, 1)
         payload = json.loads(missing.stdout)
         self.assertFalse(payload["ok"])
-        self.assertTrue(any("Harness" in error for error in payload["errors"]))
         self.assertTrue(any("Model-Used" in error for error in payload["errors"]))
-        no_harness = self.check_pr("**Model-Used:** grok-4.6\n")
-        self.assertEqual(no_harness.returncode, 1)
-        self.assertTrue(any("Harness" in error for error in json.loads(no_harness.stdout)["errors"]))
-        no_model = self.check_pr("**Harness:** claude-code\n")
-        self.assertEqual(no_model.returncode, 1)
-        self.assertTrue(any("Model-Used" in error for error in json.loads(no_model.stdout)["errors"]))
-        placeholder = self.check_pr("**Harness:** <!-- harness -->\n**Model-Used:** <!-- exact model ID -->\n")
+        placeholder = self.check_pr(self.template_body(summary="### Summary\n\n**Model-Used:** <!-- exact model ID -->\nCloses: #12\n"))
         self.assertEqual(placeholder.returncode, 1)
         filled = self.check_pr(self.template_body())
         self.assertEqual(filled.returncode, 0)
         self.assertEqual(json.loads(filled.stdout)["model_used"], "grok-4.6")
-        self.assertEqual(json.loads(filled.stdout)["harness"], "claude-code")
+        self.assertIsNone(json.loads(filled.stdout)["harness"])  # the trailer carries the harness, not the body
         template = "**Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6; agentctl sessions current / AGENT_MODEL -->"
         self.assertEqual(self.tr.declared_model(template), "")
-        harness_template = "**Harness:** <!-- harness from Agent-Session, e.g. opencode, claude-code or t3-code; agentctl sessions current -->"
-        self.assertEqual(self.tr.declared_harness(harness_template), "")
         for rejected in (
             "*   **Model-Used:** provider session `claude-code:abc`",
             "**Model-Used:** claude-code:abc",
@@ -2908,21 +2899,10 @@ class TraceabilityTest(unittest.TestCase):
             "**Model-Used:** none",
         ):
             self.assertEqual(self.tr.declared_model(rejected), "", rejected)
-            self.assertEqual(self.check_pr(f"**Harness:** claude-code\n{rejected}\n").returncode, 1, rejected)
-        for rejected in (
-            "**Harness:** unknown",
-            "**Harness:** n/a",
-            "**Harness:** none",
-            "**Harness:** OpenCode UI",
-            "**Harness:** claude-code:abc",
-        ):
-            self.assertEqual(self.tr.declared_harness(rejected), "", rejected)
-            self.assertEqual(self.check_pr(f"{rejected}\n**Model-Used:** grok-4.6\n").returncode, 1, rejected)
-        for accepted in ("opencode", "claude-code", "t3-code"):
-            self.assertEqual(self.tr.declared_harness(f"**Harness:** {accepted}"), accepted)
+            self.assertEqual(self.check_pr(f"{rejected}\n").returncode, 1, rejected)
         workflow = (ROOT / ".github/workflows/agent-ops.yml").read_text(encoding="utf-8")
         self.assertNotIn("**Model-Used:** provider session", workflow)
-        self.assertIn("**Harness:** ${harness}", workflow)
+        self.assertIn("**Model-Used:** ${model}", workflow)
 
     def test_check_pr_enforces_the_template_on_agent_prs_of_every_harness(self) -> None:
         self.commit("chore: base")
@@ -2930,17 +2910,18 @@ class TraceabilityTest(unittest.TestCase):
         self.commit("feat: agent", name="a", env=clean_env(), content="1\n")
         self.git("commit", "-q", "--amend", "-m", "feat: agent\n\nAgent-Session: vibe:s1")
         self.assertEqual(self.check_pr(self.template_body()).returncode, 0)
-        missing = self.check_pr("**Harness:** vibe\n**Model-Used:** devstral-2\n")
+        missing = self.check_pr("**Model-Used:** devstral-2\n")
         self.assertEqual(missing.returncode, 1)
         errors = json.loads(missing.stdout)["errors"]
-        for section in ("Summary", "Evidence", "Merge danger", "AI disclosure"):
+        for section in ("Summary", "Evidence", "Merge danger"):
             self.assertTrue(any(section in error for error in errors), section)
-        # A Vibe-style body on the pre-#938 template fails on every dropped or renamed field.
+        # A Vibe-style body on the pre-#938 template fails on every dropped or renamed field,
+        # including the disclosure the commits already carry in the Agent-Session trailer.
         legacy = (
             "### What does this PR do?\n\nAdds `auto-merge: true`.\n\nCloses: #\n\n"
             "### Merge danger\n\n**Door:** two-way\n\n**Blast Radius:** low - CI config only\n\n"
             "---\n\n### Contribution Checklist\n\n- [x] I have read CONTRIBUTING.md.\n\n"
-            "---\n\n### AI Contribution & Experience Disclosure\n\nAgent-Session: t3-code (acpRegistry harness)\n\n"
+            "---\n\n### AI Contribution & Experience Disclosure\n\nAgent-Session: t3-code:abc\n\n"
             "*   **Author-By:** Joachim Tisløv\n*   **Model-Used:** mistral-large-4-0\n"
             "*   **Summary of AI-generated content:** PR body and commit message drafted by the agent.\n"
             "*   **Proof of Experience / Knowledge:**\n    This session has been driving this workflow.\n"
@@ -2949,16 +2930,19 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(stale.returncode, 1)
         stale_errors = json.loads(stale.stdout)["errors"]
         for label in ("what does this pr do", "contribution checklist", "author-by",
-                      "proof of experience", "summary of ai-generated content"):
+                      "ai contribution", "agent-session", "summary of ai-generated content"):
             self.assertTrue(any(label in error for error in stale_errors), label)
-        self.assertTrue(any("Harness" in error for error in stale_errors))
         self.assertTrue(any("issue link" in error for error in stale_errors))
+        self.assertTrue(any("agent-session" in error for error in stale_errors))
         empty_summary = self.check_pr(self.template_body(summary="### Summary\n\nCloses: #12\n"))
         self.assertTrue(any("only the issue link" in error for error in json.loads(empty_summary.stdout)["errors"]))
         for bad, marker in (
             (self.template_body(danger="### Merge danger\n\n**Door:** sometimes\n\n**Blast Radius:** low - x\n"), "Door"),
             (self.template_body(danger="### Merge danger\n\n**Door:** two-way\n\n**Blast Radius:** enormous\n"), "Blast Radius"),
-            (self.template_body(disclosure="### AI disclosure\n\n**Author-By:** typo\n"), "author-by"),
+            (self.template_body(summary=(
+                "### Summary\n\nDoes the thing.\n\nCloses: #12\n\n**Model-Used:** grok-4.6\n\n**Authored-By:** Agent\n")), "authored-by"),
+            (self.template_body(summary=(
+                "### Summary\n\nDoes the thing.\n\nCloses: #12\n\n**Model-Used:** grok-4.6\n\n**Harness:** vibe\n")), "harness"),
         ):
             failed = self.check_pr(bad)
             self.assertEqual(failed.returncode, 1, bad)

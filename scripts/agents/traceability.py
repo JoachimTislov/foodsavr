@@ -230,7 +230,7 @@ def declared_harness(body: str) -> str | None:
 # ----------------------------------------------------------------- template
 
 # Sections every agent PR body must carry, per .github/PULL_REQUEST_TEMPLATE.md (#938).
-TEMPLATE_SECTIONS = ("Summary", "Evidence", "Merge danger", "AI disclosure")
+TEMPLATE_SECTIONS = ("Summary", "Evidence", "Merge danger")
 # Labels the template dropped; an agent body carrying them predates the template (#938).
 LEGACY_TEMPLATE_LABELS = (
     "what does this pr do",
@@ -238,8 +238,12 @@ LEGACY_TEMPLATE_LABELS = (
     "proof of experience",
     "summary of ai-generated content",
     "ai contribution",
+    "ai disclosure",
+    "authored-by",
     "author-by",
 )
+# Field lines the template dropped: the commits carry the session, so the body must not repeat it.
+FIELD_LINE_RE = re.compile(r"^[ \t]*(?:[-*>][ \t]+)?\**(harness|agent-session)\**[ \t]*:[ \t]*(.*)$", re.I | re.M)
 HEADING_RE = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", re.M)
 FENCE_RE = re.compile(r"```.*?(?:```|\Z)", re.S)
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
@@ -315,12 +319,18 @@ def template_errors(body: str) -> list[str]:
             errors.append(f"agent PR body is missing `**{label}:**` ({note})")
         elif not value or not valid.match(value):
             errors.append(f"agent PR body `**{label}:**` must start with {note}, got {value or '<empty>'!r}")
-    for label in ("Authored-By", "Harness", "Model-Used"):
-        value = declared_field(body, label)
-        if value is None:
-            errors.append(f"agent PR body is missing a non-empty `**{label}:**`")
-        elif not value:
-            errors.append(f"agent PR body `**{label}:**` is empty or a placeholder")
+    if not declared_field(body, "Model-Used"):
+        errors.append(
+            "agent PR body is missing a non-empty `**Model-Used:**` with the exact model ID "
+            "(for example claude-opus-5-5 or grok-4.6); the pr skill fills it from "
+            "`agentctl sessions current` / AGENT_MODEL")
+    for line in FIELD_LINE_RE.finditer(body or ""):
+        field = line.group(1).lower()
+        if field == "agent-session" and re.match(r"(?i)none\s*\(\s*human\s*\)", line.group(2).strip()):
+            continue  # a human-only declaration may stay; a session id in the body duplicates the trailer
+        errors.append(
+            f"agent PR body repeats `{field}`; the commits carry the `Agent-Session` trailer, "
+            "the body carries only `**Model-Used:**`")
     return errors
 
 
@@ -1318,17 +1328,8 @@ def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "")
     harness = declared_harness(body)
     agent_pr = any(c["status"] == "session" for c in commits)
     if agent_pr:
+        # template_errors also requires **Model-Used:**; declared_model() above reports its value.
         errors.extend(template_errors(body))
-        if not harness:
-            errors.append(
-                "agent PR body is missing a non-empty Harness naming the agent harness "
-                "(for example opencode, claude-code or t3-code); the pr skill fills it from "
-                "`agentctl sessions current` / the Agent-Session prefix")
-        if not model:
-            errors.append(
-                "agent PR body is missing a non-empty Model-Used with the exact model ID "
-                "(for example claude-opus-5-5 or grok-4.6); the pr skill fills it from "
-                "`agentctl sessions current` / AGENT_MODEL")
     return {"ok": not errors, "commits": commits, "declared_in_body": body_values,
             "harness": harness, "model_used": model,
             "errors": errors, "missing": [c["sha"] for c in missing], "warnings": warnings}

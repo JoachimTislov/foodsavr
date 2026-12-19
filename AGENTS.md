@@ -17,7 +17,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 
 ## Sessions
 
-- Every agent commit carries an `Agent-Session: <harness>:<id>` trailer. Install hooks with `make hooks` (the commit fails, including amend, when an agent session cannot be stamped). A clone without hooks must pass `scripts/agents/agentctl check-push` before push. Set `AGENT_SESSION_ID=<harness>:<id>` if detection is unavailable. CI runs the base branch's `agentctl check-pr`; it enforces the trailer and the PR template (a non-empty `Harness` plus `Model-Used`, `Door`, `Blast Radius`, `Closes: #N` and `Authored-By`) on agent PRs, whatever the harness.
+- Every agent commit carries an `Agent-Session: <harness>:<id>` trailer. Install hooks with `make hooks` (the commit fails, including amend, when an agent session cannot be stamped). A clone without hooks must pass `scripts/agents/agentctl check-push` before push. Set `AGENT_SESSION_ID=<harness>:<id>` if detection is unavailable. CI runs the base branch's `agentctl check-pr`; it enforces the trailer and the PR template (a non-empty `Model-Used`, `Door`, `Blast Radius` and `Closes: #N`) on agent PRs, whatever the harness. The body carries only `Model-Used`: the commits' `Agent-Session` trailer already identifies the session and harness, so the body must not repeat `Agent-Session`, `Harness` or an author field.
 - Use [knowledge](.agents/skills/knowledge/SKILL.md) for code rationale, delivery history and resuming earlier work.
 - Check health with `scripts/agents/agentctl status` or `make agent-status`. Use `--offline` in CI.
 
