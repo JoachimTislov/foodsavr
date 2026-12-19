@@ -39,7 +39,7 @@ HARNESS_TREES: dict[str, tuple[set[str], set[str]]] = {
     ".claude": ({"skills"}, set()),
     ".grok": ({"skills"}, {"config.toml"}),
     ".vibe": ({"skills"}, set()),
-    ".gemini": ({"skills", "commands"}, {"config.yaml", "settings.json"}),
+    ".gemini": ({"skills", "commands", "policies"}, {"config.yaml", "settings.json"}),
     ".cursor": (set(), set()),
 }
 

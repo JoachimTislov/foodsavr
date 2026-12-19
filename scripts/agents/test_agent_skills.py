@@ -172,6 +172,13 @@ class SkillCatalogTest(unittest.TestCase):
         write(self.root / ".gemini/settings.json", "{}\n")
         self.assertEqual([], agent_skills.harness_layout_errors(self.root))
 
+    def test_gemini_policies_symlink_is_allowed(self) -> None:
+        target = self.root / "user-policies"
+        write(target / "tool.toml", "[[rule]]\ntoolName = \"*\"\ndecision = \"deny\"\n")
+        (self.root / ".gemini").mkdir()
+        os.symlink(target, self.root / ".gemini/policies")
+        self.assertEqual([], agent_skills.harness_layout_errors(self.root))
+
     def test_grok_runtime_config_is_allowed(self) -> None:
         write(self.root / ".grok/config.toml", "[mcp_servers.repowise]\ncommand = \"python3\"\n")
         self.assertEqual([], agent_skills.harness_layout_errors(self.root))
