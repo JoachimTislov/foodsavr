@@ -13,6 +13,18 @@ INPUT="$1"
 TARGET_DIR="${2:-}"
 TASK_DESC="${3:-}"
 
+# A new branch must start at the integration branch tip, never at a stale local HEAD.
+echo "Fetching origin..."
+if ! git fetch --quiet origin; then
+    echo "Could not fetch origin; refusing to create a branch from a stale local tip." >&2
+    exit 1
+fi
+BASE_REF="origin/develop"
+if ! git rev-parse --verify --quiet "$BASE_REF" >/dev/null; then
+    echo "Cannot resolve $BASE_REF after fetch; refusing to create a branch from a stale local tip." >&2
+    exit 1
+fi
+
 BRANCH_NAME=""
 CREATE_BRANCH=false
 
@@ -47,7 +59,8 @@ fi
 echo "Creating worktree for branch '$BRANCH_NAME' at '$TARGET_DIR'..."
 
 if [[ "$CREATE_BRANCH" == true ]]; then
-    git worktree add -b "$BRANCH_NAME" "$TARGET_DIR"
+    echo "Creating branch '$BRANCH_NAME' from $BASE_REF ($(git rev-parse --short "$BASE_REF"))..."
+    git worktree add --no-track -b "$BRANCH_NAME" "$TARGET_DIR" "$BASE_REF"
 else
     git worktree add "$TARGET_DIR" "$BRANCH_NAME"
 fi

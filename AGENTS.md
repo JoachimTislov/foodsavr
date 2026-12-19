@@ -31,7 +31,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 ## Workflow
 
 - Task order: (1) existing PRs, (2) open issues, (3) new issues from the `TODO.md` backlog.
-- The main working folder is for meta tasks (agents, docs, research); source-code changes go in a worktree (`make worktree name=<issue>`).
+- The main working folder is for meta tasks (agents, docs, research); source-code changes go in a worktree (`make worktree name=<issue>`), which fetches `origin` and starts a new branch at `origin/develop`.
 - Local shell: run commands with absolute paths, give non-interactive commands `< /dev/null`, bound long `git commit`/`git push` and test suites with `timeout`, and use `git switch` / `git switch -c` for branches.
 - `make check` (analyze, format, test, locale-check) is green before every commit. After two consecutive failures, stop retrying blindly and diagnose. Continue when the cause points to a low-risk, reversible fix; otherwise ask (headless: record the blocker), blocking only the dependent work.
 - Commit and push after each completed task or tight batch.
