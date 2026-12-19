@@ -1,10 +1,15 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
@@ -23,7 +28,11 @@ import 'package:foodsavr/views/entry_detail_view.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/localized_app.dart';
+
+class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -45,6 +54,13 @@ class _BuildContextFake extends Fake implements BuildContext {}
 void main() {
   setUpAll(() async {
     registerFallbackValue(_BuildContextFake());
+    registerFallbackValue(DateTime.utc(2026));
+    registerFallbackValue(
+      RemoteConfigSettings(
+        fetchTimeout: Duration.zero,
+        minimumFetchInterval: Duration.zero,
+      ),
+    );
     await setUpLocalizedApp();
   });
 
@@ -214,6 +230,90 @@ void main() {
     expect(find.byTooltip('Edit product'), findsNothing);
     expect(find.byTooltip('Delete this entry'), findsOneWidget);
   });
+
+  testWidgets(
+    'edit expiry writes nothing when tracking turns off while the sheet is open',
+    (tester) async {
+      const owner = OwnerId('user');
+      final original = DateTime.utc(2026, 12, 20);
+      final added = await inventory.addEntry(
+        owner,
+        product: const ProductSnapshot(
+          productId: ProductId('milk'),
+          name: 'Milk',
+        ),
+        quantity: 1,
+        operationId: const OperationId('seed-edit-live'),
+        expiryDate: original,
+      );
+      final changed = DateTime.utc(2026, 12, 28);
+      when(() => capture.canScanExpiry()).thenAnswer((_) async => false);
+      when(
+        () => capture.pickExpiry(any(), any()),
+      ).thenAnswer((_) async => changed);
+
+      final catalog = bundledCatalog();
+      final defaults = catalog.remoteConfigDefaults(production: false);
+      final server = {...defaults};
+      final updates = StreamController<RemoteConfigUpdate>.broadcast();
+      addTearDown(updates.close);
+      final remoteConfig = _RemoteConfig();
+      when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+      when(
+        () => remoteConfig.setConfigSettings(any()),
+      ).thenAnswer((_) async {});
+      when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.getBool(any())).thenAnswer(
+        (invocation) =>
+            server[invocation.positionalArguments.single as String]!,
+      );
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenAnswer((_) => updates.stream);
+      final remote = FeatureModuleRemoteConfig(
+        remoteConfig,
+        defaults,
+        Logger(level: Level.off),
+      );
+      addTearDown(remote.dispose);
+      final modulePreferences = signedInPreferences(
+        InMemoryPreferencesRepository(),
+      );
+      addTearDown(modulePreferences.dispose);
+      final resolver = FeatureModuleResolver(
+        catalog,
+        remote,
+        modulePreferences,
+      );
+      addTearDown(resolver.dispose);
+      await remote.start();
+
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: EntryDetailView(ownerId: owner, entryId: added.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.event_available));
+      await tester.pumpAndSettle();
+
+      server['module_expiry_tracking'] = false;
+      updates.add(RemoteConfigUpdate({'module_expiry_tracking'}));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.event), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.event));
+      await tester.pumpAndSettle();
+
+      final updated = await inventory.getEntry(owner, added.id);
+      expect(updated?.expiryDate, original);
+    },
+  );
 
   testWidgets('move location button is enabled when idle and moves entry', (
     tester,

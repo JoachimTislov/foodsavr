@@ -381,6 +381,7 @@ class ProductService {
   ) => _serialized(() async {
     final stored = await _productRepository.get(productId);
     if (stored == null) throw StateError('Product no longer exists');
+    if (!_expiryOn) return stored;
     if (!estimate.estimated) throw StateError('Expiry changed');
     final entries = _requireEntries();
     final owner = OwnerId(stored.userId);
