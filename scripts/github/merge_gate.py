@@ -1215,6 +1215,15 @@ class GitHub:
                 subjects.append(subject)
         return subjects
 
+    def rebase_branch(self, pr: PR) -> str:
+        """Rebase the PR branch onto the base via the branch-update mutation (#947)."""
+        mutation = (
+            "mutation($id: ID!, $head: GitObjectID!) { updatePullRequestBranch(input: "
+            "{pullRequestId: $id, expectedHeadOid: $head, updateMethod: REBASE}) { pullRequest { headRefOid } } }"
+        )
+        out = json.loads(self.run("api", "graphql", "-f", f"query={mutation}", "-F", f"id={pr.node_id}", "-F", f"head={pr.head}"))
+        return f"rebased onto {BASE} as {out['data']['updatePullRequestBranch']['pullRequest']['headRefOid'][:7]}"
+
     def execute(self, action: str, pr: PR, bypass: tuple[list[str], date] | None = None) -> str:
         """Run one planned action; ``bypass`` carries the lifted holds and expiry of a bypassed merge."""
         if not self.apply:
@@ -1245,12 +1254,7 @@ class GitHub:
             self.run("pr", "comment", str(pr.number), "--repo", self.repo, "--body", REBASE_COMMAND)
             return "asked Dependabot to rebase"
         if action == "update":
-            mutation = (
-                "mutation($id: ID!, $head: GitObjectID!) { updatePullRequestBranch(input: "
-                "{pullRequestId: $id, expectedHeadOid: $head, updateMethod: REBASE}) { pullRequest { headRefOid } } }"
-            )
-            out = json.loads(self.run("api", "graphql", "-f", f"query={mutation}", "-F", f"id={pr.node_id}", "-F", f"head={pr.head}"))
-            return f"rebased onto {BASE} as {out['data']['updatePullRequestBranch']['pullRequest']['headRefOid'][:7]}"
+            return self.rebase_branch(pr)
         raise ValueError(action)
 
 
@@ -1440,9 +1444,14 @@ def main(argv: list[str] | None = None) -> int:
                         # The branch ruleset requires an up-to-date head (#947): rebase the
                         # candidate the sanctioned way and merge on a later run, instead of
                         # failing the run and stalling the train behind an external rebase.
+                        # A Dependabot PR that already refused a rebase gets the branch
+                        # update directly; another comment would be refused again.
                         rebased.add(pr.number)
                         try:
-                            outcome = f"{gh.execute('update', pr)}; merges on a later run once checks are green"
+                            if pr.dependabot and pr.rebase_refused:
+                                outcome = f"{gh.rebase_branch(pr)}; merges on a later run once checks are green"
+                            else:
+                                outcome = f"{gh.execute('update', pr)}; merges on a later run once checks are green"
                         except RuntimeError as update_error:
                             outcome, status = f"failed: {update_error}", 1
                 else:

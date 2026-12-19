@@ -1851,6 +1851,7 @@ class RefusalRebaseTest(unittest.TestCase):
     def run_main(self, candidate):
         executed = []
         comments = []
+        rebased_branches = []
 
         class FakeGitHub(OfflineGitHub):
             def prs(self):
@@ -1874,6 +1875,10 @@ class RefusalRebaseTest(unittest.TestCase):
                     return "asked Dependabot to rebase"
                 return f"rebased onto develop as {p.head[:7]}"
 
+            def rebase_branch(self, p):
+                rebased_branches.append(p.number)
+                return f"rebased onto develop as {p.head[:7]}"
+
             def train_ref_states(self):
                 return {}
 
@@ -1888,24 +1893,36 @@ class RefusalRebaseTest(unittest.TestCase):
                 mock.patch.dict("os.environ", env, clear=True), \
                 redirect_stdout(stdout):
             rc = gate.main(["--repo", "owner/repo", "--apply"])
-        return rc, executed, comments, stdout.getvalue()
+        return rc, executed, comments, rebased_branches, stdout.getvalue()
 
     def test_refused_dependabot_merge_requests_one_rebase(self):
         candidate = pr(10, files=["docs/a.md"], author="dependabot[bot]", bot=True, author_association="NONE")
-        rc, executed, comments, out = self.run_main(candidate)
+        rc, executed, comments, rebased_branches, out = self.run_main(candidate)
         self.assertEqual(rc, 0)
         self.assertIn("update", [a for a, _ in executed])
         self.assertEqual(comments, ["@dependabot rebase"])
+        self.assertEqual(rebased_branches, [])
         self.assertIn("asked Dependabot to rebase; merges on a later run once checks are green", out)
         self.assertIn("rebase requested this run; waits for the new head's checks", out)
         self.assertNotIn("failed: gh pr failed", out)
 
+    def test_dependabot_that_refused_rebase_gets_the_branch_update(self):
+        # #947: a refusal comment newer than the last rebase request; the gate skips the comment.
+        candidate = pr(10, files=["docs/a.md"], author="dependabot[bot]", bot=True, author_association="NONE",
+                       rebase_refused=True)
+        rc, executed, comments, rebased_branches, out = self.run_main(candidate)
+        self.assertEqual(rc, 0)
+        self.assertEqual(comments, [])
+        self.assertEqual(rebased_branches, [10])
+        self.assertIn("rebased onto develop as 0000010; merges on a later run once checks are green", out)
+
     def test_refused_merge_rebases_via_the_branch_update(self):
         candidate = pr(10, files=["docs/a.md"])
-        rc, executed, comments, out = self.run_main(candidate)
+        rc, executed, comments, rebased_branches, out = self.run_main(candidate)
         self.assertEqual(rc, 0)
         self.assertEqual(comments, [])
         self.assertIn("update", [a for a, _ in executed])
+        self.assertEqual(rebased_branches, [])
         self.assertIn("rebased onto develop as 0000010; merges on a later run once checks are green", out)
 
     def test_other_merge_failures_still_fail_the_run(self):
@@ -1923,6 +1940,9 @@ class RefusalRebaseTest(unittest.TestCase):
 
             def execute(self, action, p, bypass=None):
                 raise RuntimeError("gh pr failed: server error")
+
+            def rebase_branch(self, p):
+                raise AssertionError("a non-refusal failure must not rebase")
 
             def train_ref_states(self):
                 return {}
