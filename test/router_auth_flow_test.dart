@@ -596,7 +596,8 @@ void main() {
         await pumpRouterApp(tester);
 
         router.go(path);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
         expect(location(), '/dashboard', reason: path);
         await tester.pumpWidget(const SizedBox.shrink());
       });
