@@ -548,6 +548,13 @@ void main() {
           'module_transfers',
           'module_purchase_history',
           'module_facebook_auth',
+          'module_rules',
+          'module_auto_shopping_list',
+          'module_smart_expiry',
+          'module_advanced_insights',
+          'module_auto_accept_ingestion',
+          'module_store_purchase_sync',
+          'module_cloud_receipt_reading',
         ]) {
           expect((parameters[key] as Map)['defaultValue'], {
             'value': production ? 'false' : 'true',

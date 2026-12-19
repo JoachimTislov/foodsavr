@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -395,6 +396,42 @@ void main() {
     expect(find.text('Soonest expiry'), findsNothing);
     expect(find.text('Name'), findsOneWidget);
   });
+
+  testWidgets(
+    'expiry tracking off keeps stock visible under a leftover expired filter',
+    (tester) async {
+      const owner = OwnerId(userId);
+      await domainInventory.addEntry(
+        owner,
+        product: const ProductSnapshot(
+          productId: ProductId('milk'),
+          name: 'Milk',
+        ),
+        quantity: 1,
+        operationId: const OperationId('seed-fresh'),
+        expiryDate: DateTime.utc(2027, 1, 15),
+        locationId: 'inv-1',
+      );
+      getIt
+        ..registerSingleton<InventoryApi>(domainInventory)
+        ..registerSingleton<OwnedStock>(OwnedStock(domainInventory));
+      SharedPreferences.setMockInitialValues({
+        'listQuery.collection.$userId.inv-1': jsonEncode({
+          'status': 'expired',
+          'sort': 'original',
+        }),
+      });
+      await pumpInventory(
+        tester,
+        modules: FeatureModuleRegistry.parse(
+          File(featureModuleCatalogAsset).readAsStringSync(),
+          remoteEnabled: (key) => key != 'module_expiry_tracking',
+        ),
+      );
+
+      expect(find.text('Milk'), findsOneWidget);
+    },
+  );
 
   testWidgets('expiry tracking off hides select by status', (tester) async {
     await pumpInventory(

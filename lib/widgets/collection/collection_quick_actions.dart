@@ -4,6 +4,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/collection_model.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/feature_module_registry.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/product_add_helper.dart';
 import '../../views/add_product_to_collection_view.dart';
@@ -42,6 +44,12 @@ class CollectionQuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isShoppingList = collection.type == CollectionType.shoppingList;
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      isShoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
     return QuickActions(
       actions: [
         QuickAction(
@@ -49,20 +57,21 @@ class CollectionQuickActions extends StatelessWidget {
           icon: Icons.open_in_new,
           onSelected: onOpen,
         ),
-        QuickAction(
-          label: 'product.add'.tr(),
-          icon: Icons.add,
-          onSelected: () => unawaited(
-            _run(
-              () => isShoppingList
-                  ? AddProductToCollectionView.show(context, collection.id)
-                  : productAdd.startAddProductFlow(
-                      context,
-                      collectionId: collection.id,
-                    ),
+        if (writesOn)
+          QuickAction(
+            label: 'product.add'.tr(),
+            icon: Icons.add,
+            onSelected: () => unawaited(
+              _run(
+                () => isShoppingList
+                    ? AddProductToCollectionView.show(context, collection.id)
+                    : productAdd.startAddProductFlow(
+                        context,
+                        collectionId: collection.id,
+                      ),
+              ),
             ),
           ),
-        ),
         if (isShoppingList)
           QuickAction(
             label: 'quickActions.import'.tr(),
