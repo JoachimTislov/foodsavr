@@ -323,6 +323,7 @@ jobs:
             "--dart-define=FLAVOR=production"
             "--dart-define=DEPLOY_ENVIRONMENT=$DEPLOY_ENVIRONMENT"
             "--dart-define=LEGAL_ENVIRONMENT=$DEPLOY_ENVIRONMENT"
+            "--dart-define=APP_RELEASE=$GITHUB_SHA"
           )
           [ -n "$RECAPTCHA_ENTERPRISE_SITE_KEY" ] && args+=("--dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY=$RECAPTCHA_ENTERPRISE_SITE_KEY")
           [ -n "$WEB_ACCESS_CODE" ] && args+=("--dart-define=WEB_ACCESS_CODE=$WEB_ACCESS_CODE")

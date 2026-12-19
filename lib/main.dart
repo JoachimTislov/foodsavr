@@ -21,6 +21,7 @@ import 'platform/lifecycle/app_tasks.dart';
 import 'register_module.dart';
 import 'app/router.dart';
 import 'service_locator.dart';
+import 'services/app_update_monitor.dart';
 import 'services/feature_module_remote_config.dart';
 import 'services/feature_module_resolver.dart';
 import 'services/offline_sync.dart';
@@ -35,7 +36,9 @@ import 'utils/config.dart';
 import 'utils/env_loader.dart';
 import 'utils/app_check_storage.dart';
 import 'utils/app_locales.dart';
+import 'utils/app_release.dart';
 import 'utils/startup_loader.dart';
+import 'widgets/common/app_update_banner.dart';
 import 'widgets/common/app_zoom_wrapper.dart';
 
 export 'register_module.dart' show deployEnvironment;
@@ -309,6 +312,13 @@ Future<void> _startApp() async {
       ? WebAccess(Config.webAccessCode, getIt<SharedPreferencesWithCache>())
       : null;
 
+  final updateMonitor = AppUpdateMonitor(
+    loadedRevision: appReleaseRevision,
+    fetchServedRevision: fetchServedReleaseRevision,
+    reload: reloadPage,
+    logger: logger,
+  );
+
   runApp(
     EasyLocalization(
       supportedLocales: supportedAppLocales,
@@ -326,15 +336,18 @@ Future<void> _startApp() async {
           featureModules: getIt<FeatureModuleResolver>(),
           startupLoader: getIt<StartupLoaderGate>(),
         ),
+        updateMonitor: updateMonitor,
       ),
     ),
   );
+  updateMonitor.start();
 }
 
 class MyApp extends StatelessWidget {
   final RouterConfig<Object> router;
+  final AppUpdateMonitor? updateMonitor;
 
-  const MyApp({super.key, required this.router});
+  const MyApp({super.key, required this.router, this.updateMonitor});
 
   @override
   Widget build(BuildContext context) {
@@ -349,8 +362,10 @@ class MyApp extends StatelessWidget {
         darkTheme: AppTheme.darkTheme,
         themeMode: getIt<ThemeNotifier>().themeMode,
         scrollBehavior: const AppScrollBehavior(),
-        builder: (context, child) =>
-            AppZoomWrapper(child: child ?? const SizedBox.shrink()),
+        builder: (context, child) => AppUpdateBanner(
+          monitor: updateMonitor,
+          child: AppZoomWrapper(child: child ?? const SizedBox.shrink()),
+        ),
         routerConfig: router,
       ),
     );

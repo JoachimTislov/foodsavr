@@ -1,6 +1,7 @@
 ## 2026-12-19
 
 - Nettoppdateringer ugyldiggjør nå hurtigbufrede filer og service workeren, så Firefox og andre nettlesere laster den nye versjonen ved neste besøk.
+- Åpne nettfaner oppdager nå en nyere utrullet versjon og tilbyr et oppdateringsfelt på alle skjermer, også på landingssiden og innloggingssidene.
 
 ## 2026-12-18
 
