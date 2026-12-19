@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../interfaces/i_auth_service.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
+import '../services/feature_module_registry.dart';
 import '../services/owned_stock.dart';
 import '../utils/startup_loader.dart';
 import '../controllers/select_products_controller.dart';
@@ -35,6 +37,7 @@ class _SelectProductsViewState extends State<SelectProductsView> {
   late final IAuthService _authService;
   late final SelectProductsController _controller;
   late final TextEditingController _searchController;
+  bool _closingForModule = false;
 
   @override
   void initState() {
@@ -43,6 +46,16 @@ class _SelectProductsViewState extends State<SelectProductsView> {
     _authService = getIt<IAuthService>();
     _controller = SelectProductsController();
     _searchController = TextEditingController();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.transfers)) {
+      _closingForModule = true;
+      scheduleModuleOffPop(context);
+    }
   }
 
   @override
@@ -167,7 +180,15 @@ class _SelectProductsViewState extends State<SelectProductsView> {
               child: SafeArea(
                 child: ElevatedButton(
                   onPressed: _controller.selectedCount > 0
-                      ? () => context.pop()
+                      ? () {
+                          if (!FeatureModuleScope.isEnabled(
+                            context,
+                            FeatureModuleIds.transfers,
+                          )) {
+                            return;
+                          }
+                          context.pop();
+                        }
                       : null,
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size.fromHeight(56),

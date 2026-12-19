@@ -40,6 +40,11 @@ class BoughtItemsService {
   bool get _expiryOn =>
       _modules?.isEnabled(FeatureModuleIds.expiryTracking) ?? true;
 
+  /// Shopping-list writes follow the shopping-lists kill switch. Tests that
+  /// omit the resolver keep the previous fail-open move.
+  bool get _shoppingOn =>
+      _modules?.isEnabled(FeatureModuleIds.shoppingLists) ?? true;
+
   /// Moves [item] of the shopping [list] into the inventory [inventoryId].
   /// A free-text item becomes a personal catalog entry with a dated inventory
   /// batch. Undated quantity gets the estimated expiry date, if there is one;
@@ -52,6 +57,7 @@ class BoughtItemsService {
     required Product item,
     void Function()? onRejected,
   }) async {
+    if (!_shoppingOn) return;
     final textItem = list.textItems[item.id];
     if (textItem == null) {
       final stored = await _lookupProduct(list.userId, item);

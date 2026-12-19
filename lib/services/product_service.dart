@@ -348,8 +348,8 @@ class ProductService {
       ),
       quantity: quantity,
       operationId: OperationId(_newCommandId()),
-      expiryDate: expiry,
-      estimated: estimated,
+      expiryDate: _expiryOn ? expiry : null,
+      estimated: _expiryOn && estimated,
       estimatedFromHistory: fromHistory ? true : null,
       registeredAt: registeredAt,
     );

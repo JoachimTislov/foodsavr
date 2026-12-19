@@ -172,8 +172,14 @@ void main() {
       ),
     );
 
-    final opened = ExpiryScanView.show(tester.element(find.text('start')));
+    var completed = false;
+    final opened = ExpiryScanView.show(tester.element(find.text('start')))
+      ..whenComplete(() => completed = true);
+    await tester.idle();
+    expect(completed, isTrue);
     expect(await opened, isNull);
+    expect(find.byType(ExpiryScanView), findsNothing);
+    await tester.pump();
     expect(find.byType(ExpiryScanView), findsNothing);
   });
 

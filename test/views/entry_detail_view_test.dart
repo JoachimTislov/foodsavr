@@ -394,6 +394,45 @@ void main() {
     },
   );
 
+  testWidgets(
+    'use writes nothing when inventory turns off while the quantity sheet is open',
+    (tester) async {
+      const owner = OwnerId('user');
+      final added = await inventory.addEntry(
+        owner,
+        product: const ProductSnapshot(
+          productId: ProductId('milk'),
+          name: 'Milk',
+        ),
+        quantity: 2,
+        operationId: const OperationId('seed-use-live'),
+      );
+      final resolver = liveResolver();
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: EntryDetailView(ownerId: owner, entryId: added.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Used'));
+      await tester.pumpAndSettle();
+      expect(find.text('How many?'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+
+      expect(find.text('How many?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Used'));
+      await tester.pump();
+
+      final updated = await inventory.getEntry(owner, added.id);
+      expect(updated?.quantity, 2);
+    },
+  );
+
   testWidgets('move location button is enabled when idle and moves entry', (
     tester,
   ) async {
