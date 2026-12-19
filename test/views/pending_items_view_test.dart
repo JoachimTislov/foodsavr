@@ -408,6 +408,45 @@ void main() {
     expect(find.byType(PendingItemsView), findsNothing);
   });
 
+  testWidgets(
+    'save writes nothing when receipt scanning turns off while the review is open',
+    (tester) async {
+      answerSave(
+        () => const ReceiptIngestionResult(savedProducts: [], failedItems: 0),
+      );
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final resolver = liveResolver();
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: const PendingItemsView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await resolver.setHidden(FeatureModuleIds.receiptScan, true);
+      await tester.pump();
+
+      expect(find.text('Add 2 items'), findsOneWidget);
+      await tester.ensureVisible(find.text('Add 2 items'));
+      await tester.tap(find.text('Add 2 items'));
+      await tester.pump();
+
+      verifyNever(
+        () => ingestion.ingestReceiptDetailed(
+          any(),
+          'user',
+          collectionId: any(named: 'collectionId'),
+          excluded: any(named: 'excluded'),
+          lineOverrides: any(named: 'lineOverrides'),
+        ),
+      );
+    },
+  );
+
   testWidgets('an open review closes when receipt scanning turns off', (
     tester,
   ) async {

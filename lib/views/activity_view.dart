@@ -9,7 +9,9 @@ import '../domains/inventory/api.dart';
 import '../interfaces/i_activity_repository.dart';
 import '../interfaces/i_auth_service.dart';
 import '../models/activity_entry.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
+import '../services/feature_module_registry.dart';
 import '../services/product_service.dart';
 import '../utils/startup_loader.dart';
 import '../utils/user_error.dart';
@@ -28,6 +30,8 @@ class ActivityView extends StatefulWidget {
 }
 
 class _ActivityViewState extends State<ActivityView> {
+  bool _closingForModule = false;
+
   late final ActivityController _controller = ActivityController(
     getIt<IActivityRepository>(),
     getIt<ProductService>(),
@@ -39,6 +43,19 @@ class _ActivityViewState extends State<ActivityView> {
         ? getIt<InventoryApi>()
         : null,
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.activity)) {
+      _closingForModule = true;
+      scheduleModuleOffPop(context);
+    }
+  }
+
+  bool get _activityOn =>
+      FeatureModuleScope.isEnabled(context, FeatureModuleIds.activity);
 
   @override
   void dispose() {
@@ -59,6 +76,7 @@ class _ActivityViewState extends State<ActivityView> {
   }
 
   Future<void> _revert(ActivityEntry entry) async {
+    if (!_activityOn) return;
     if (entry is ImportEntry) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -83,11 +101,13 @@ class _ActivityViewState extends State<ActivityView> {
       );
       if (confirmed != true || !mounted) return;
     }
+    if (!_activityOn) return;
     await _guard(() => _controller.revert(entry), 'activity.revertError'.tr());
   }
 
   /// Reverts a domain history entry; a paused domain explains itself.
   Future<void> _revertDomain(DomainActivityRow row) async {
+    if (!_activityOn) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
       await _controller.revertDomain(row.entry);
