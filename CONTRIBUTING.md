@@ -28,6 +28,7 @@ It's 2026, we know a lot of code is written with help from AI. That's awesome! W
 
 *   **Agent-Session:** `none (human)` for human-written commits; agent commits carry the trailer themselves (`make hooks`)
 *   **Authored-By:** Your Name/Handle
+*   **Harness:** the agent harness (e.g. `opencode`, `claude-code`, `t3-code`)
 *   **Model-Used:** exact model ID (e.g. `claude-opus-5-5`, `grok-4.6`)
 
 The Summary and Evidence sections then say what changed and why it works.
