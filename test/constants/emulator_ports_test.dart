@@ -50,4 +50,15 @@ void main() {
     expect(helpers, contains('localhost:${Config.emulatorFirestorePort}'));
     expect(helpers, contains('localhost:${Config.emulatorAuthPort}'));
   });
+
+  test('the rules suite defaults to the app Firestore port', () {
+    final rules = read('firestore-rules/tests/firestore.rules.test.js');
+    expect(
+      rules,
+      contains("'localhost:${Config.emulatorFirestorePort}'"),
+      reason:
+          'the suite reads FIRESTORE_EMULATOR_HOST but falls back to this '
+          'literal when the variable is unset, which is how CI runs it',
+    );
+  });
 }
