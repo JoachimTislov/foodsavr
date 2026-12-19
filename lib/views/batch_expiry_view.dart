@@ -152,6 +152,12 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
 
   Future<void> _save() async {
     if (_completing) return;
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    )) {
+      return;
+    }
     try {
       await _controller.save();
     } catch (e, stack) {
