@@ -71,6 +71,9 @@ class ProductFormView extends StatelessWidget {
     Future<bool> Function(Uri uri)? openUrl,
   }) async {
     assert(product == null || (prefill == null && candidate == null));
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return null;
+    }
     // New stock without a target goes to the default inventory.
     if (product == null && collectionId == null) {
       collectionId = await getIt<CollectionPreferencesController>()

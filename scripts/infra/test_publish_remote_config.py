@@ -114,9 +114,17 @@ class MergeParametersTest(unittest.TestCase):
         self.assertEqual(merged["parameters"], desired["parameters"])
 
     def test_publish_refuses_a_missing_etag(self):
-        with self.assertRaises(publish.ApiError) as raised:
-            publish.publish("foodsavr-test", {"parameters": {}}, None)
-        self.assertIn("ETag", str(raised.exception))
+        def refuse_network(*_args, **_kwargs):
+            raise AssertionError("publish must not call Remote Config without an ETag")
+
+        original = publish.request
+        publish.request = refuse_network
+        try:
+            with self.assertRaises(publish.ApiError) as raised:
+                publish.publish("foodsavr-test", {"parameters": {}}, None)
+            self.assertIn("ETag", str(raised.exception))
+        finally:
+            publish.request = original
 
 
 if __name__ == "__main__":

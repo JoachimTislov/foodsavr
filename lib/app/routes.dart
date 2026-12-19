@@ -216,7 +216,6 @@ final List<StatefulShellBranch> shellBranches = [
         routes: [
           GoRoute(
             path: 'my-products',
-            redirect: featureModuleRedirect(FeatureModuleIds.inventory),
             builder: (context, state) => ProductListView(
               key: ValueKey(state.uri.query),
               initialSort: ListSort.values
@@ -269,7 +268,6 @@ final List<StatefulShellBranch> shellBranches = [
     routes: [
       GoRoute(
         path: '/my-inventory',
-        redirect: featureModuleRedirect(FeatureModuleIds.inventory),
         builder: (context, state) =>
             const DynamicCollectionView(type: CollectionType.inventory),
       ),
