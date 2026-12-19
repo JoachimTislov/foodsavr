@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/collection_model.dart';
@@ -102,10 +103,9 @@ void main() {
         onRejected: onRejected,
       );
 
-  int daysAhead(DateTime date) => date.difference(DateTime.now()).inHours ~/ 24;
-
   test('undated quantity gets the estimated date', () async {
-    final expected = ShelfLifeService().estimateExpiration(milk)!;
+    // Dairy category alias `en:milks` is 10 days in the core shelf-life table.
+    final today = DateTime.now();
 
     await move(milk);
 
@@ -116,7 +116,10 @@ void main() {
     final dated = (await inventory.listEntries(const OwnerId('user'))).single;
     expect(dated.quantity, 3);
     expect(dated.estimated, isTrue);
-    expect(daysAhead(dated.expiryDate!), daysAhead(expected));
+    expect(
+      dated.expiryDate,
+      utcCalendarDay(today.add(const Duration(days: 10))),
+    );
   });
 
   test('a free-text item becomes a dated product', () async {

@@ -158,7 +158,11 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                   actionLabel: 'product.add'.tr(),
                   onTap: () => _run(DashboardAction.addProduct),
                 ),
-              if (insights.hasExpiries) ...[
+              if (insights.hasExpiries &&
+                  FeatureModuleScope.isEnabled(
+                    context,
+                    FeatureModuleIds.basicInsights,
+                  )) ...[
                 if (insights.expiringSoonCount > 0)
                   InsightTile(
                     icon: Icons.schedule,
@@ -177,30 +181,36 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                       '/dashboard/my-products?status=expired&sort=expiry',
                     ),
                   ),
-              ] else if (FeatureModuleScope.isEnabled(
-                context,
-                FeatureModuleIds.expiryTracking,
-              ))
+              ] else if (!insights.hasExpiries &&
+                  FeatureModuleScope.isEnabled(
+                    context,
+                    FeatureModuleIds.expiryTracking,
+                  ))
                 InsightTile(
                   icon: Icons.schedule,
                   label: 'dashboard.expiringSoon'.tr(),
                   actionLabel: 'product.add_expiry'.tr(),
                   onTap: () => _run(DashboardAction.addExpiry),
                 ),
-              if (insights.shoppingListItemCount > 0)
-                InsightTile(
-                  icon: Icons.shopping_cart_outlined,
-                  label: 'dashboard.insightShoppingItems'.tr(),
-                  value: '${insights.shoppingListItemCount}',
-                  onTap: () => context.go('/shopping-lists'),
-                )
-              else if (insights.shoppingListCount == 0)
-                InsightTile(
-                  icon: Icons.shopping_cart_outlined,
-                  label: 'dashboard.insightShoppingItems'.tr(),
-                  actionLabel: 'dashboard.createShoppingList'.tr(),
-                  onTap: () => _run(DashboardAction.createShoppingList),
-                ),
+              if (FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.shoppingLists,
+              )) ...[
+                if (insights.shoppingListItemCount > 0)
+                  InsightTile(
+                    icon: Icons.shopping_cart_outlined,
+                    label: 'dashboard.insightShoppingItems'.tr(),
+                    value: '${insights.shoppingListItemCount}',
+                    onTap: () => context.go('/shopping-lists'),
+                  )
+                else if (insights.shoppingListCount == 0)
+                  InsightTile(
+                    icon: Icons.shopping_cart_outlined,
+                    label: 'dashboard.insightShoppingItems'.tr(),
+                    actionLabel: 'dashboard.createShoppingList'.tr(),
+                    onTap: () => _run(DashboardAction.createShoppingList),
+                  ),
+              ],
               if (insights.receiptCount > 0)
                 InsightTile(
                   icon: Icons.receipt_long,
@@ -232,7 +242,11 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                 ),
             ],
           ),
-          if (waste != null) ...[
+          if (waste != null &&
+              FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.basicInsights,
+              )) ...[
             const SizedBox(height: Material3Config.spacing8),
             WasteInsightCard(
               insight: waste,

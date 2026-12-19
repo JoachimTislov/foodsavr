@@ -482,12 +482,20 @@ void main() {
     (FeatureModuleIds.receiptScan, 'Scan Receipt'),
     (FeatureModuleIds.expiryTracking, 'Date stock'),
     (FeatureModuleIds.sharedCatalog, 'Product registry'),
+    (FeatureModuleIds.shoppingLists, 'New Shopping List'),
+    (FeatureModuleIds.activity, 'Activity'),
   ]) {
     testWidgets('disabling $module hides only $hiddenLabel', (tester) async {
       await pump(tester, modules: without(module));
 
       expect(find.text(hiddenLabel), findsNothing);
-      expect(find.byType(DashboardActionButton), findsNWidgets(8));
+      if (module == FeatureModuleIds.shoppingLists) {
+        expect(find.text('Import'), findsNothing);
+        expect(find.byType(DashboardActionButton), findsNWidgets(7));
+      } else {
+        expect(find.text('Import'), findsOneWidget);
+        expect(find.byType(DashboardActionButton), findsNWidgets(8));
+      }
     });
   }
 
@@ -543,6 +551,10 @@ void main() {
       tester,
       modules: FeatureModuleRegistry([
         module(FeatureModuleIds.inventory, const []),
+        module(FeatureModuleIds.shoppingLists, const [
+          FeatureModuleIds.inventory,
+        ]),
+        module(FeatureModuleIds.activity, const []),
         module(FeatureModuleIds.expiryTracking, const []),
         module(FeatureModuleIds.sharedCatalog, const []),
         module(FeatureModuleIds.transfers, const [FeatureModuleIds.inventory]),

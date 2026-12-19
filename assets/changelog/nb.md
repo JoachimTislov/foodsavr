@@ -3,6 +3,7 @@
 - Produkter du har opprettet selv kan nå legges til i handlelister og lagre, justeres i antall og legges til på nytt fra kjøpshistorikken uten feil.
 - Nettoppdateringer ugyldiggjør nå hurtigbufrede filer og service workeren, så Firefox og andre nettlesere laster den nye versjonen ved neste besøk.
 - Åpne nettfaner oppdager nå en nyere utrullet versjon og tilbyr et oppdateringsfelt på alle skjermer, også på landingssiden og innloggingssidene.
+- Handlelister, aktivitet, innsikt, kvitteringsgjennomgang og satsvis utløpsdato kan nå slås av fra Remote Config, og Innstillinger lar deg skjule handlelister, aktivitet og innsikt. Når sporing av utløpsdato er av, skjules også sortering og filtre for utløpsdato i lagerlister.
 
 ## 2026-12-18
 

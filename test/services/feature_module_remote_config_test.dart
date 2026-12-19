@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_remote_config/firebase_remote_config.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:logger/logger.dart';
@@ -9,6 +10,8 @@ import 'package:mocktail/mocktail.dart';
 class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUpAll(() {
     registerFallbackValue(
       RemoteConfigSettings(
@@ -267,6 +270,76 @@ void main() {
 
       expect(config.isOn('module_a'), isFalse);
       expect(config.isOn('module_b'), isTrue);
+    },
+  );
+
+  test(
+    'refresh fetches again after start so a resume can pick up a kill switch',
+    () async {
+      final config = create(remoteConfig);
+      addTearDown(config.dispose);
+      await config.start();
+
+      server['module_a'] = false;
+      await config.refresh();
+
+      verify(() => remoteConfig.fetchAndActivate()).called(2);
+      expect(config.isOn('module_a'), isFalse);
+    },
+  );
+
+  test('start uses the five-minute fetch interval', () async {
+    final intervals = <Duration>[];
+    when(() => remoteConfig.setConfigSettings(any())).thenAnswer((invocation) {
+      intervals.add(
+        (invocation.positionalArguments.single as RemoteConfigSettings)
+            .minimumFetchInterval,
+      );
+      return Future<void>.value();
+    });
+    final config = create(remoteConfig);
+    addTearDown(config.dispose);
+
+    await config.start();
+
+    expect(intervals, [FeatureModuleRemoteConfig.minimumFetchInterval]);
+    expect(
+      FeatureModuleRemoteConfig.minimumFetchInterval,
+      const Duration(minutes: 5),
+    );
+  });
+
+  test(
+    'resume bypasses the fetch interval and applies a kill switch',
+    () async {
+      final intervals = <Duration>[];
+      when(() => remoteConfig.setConfigSettings(any())).thenAnswer((
+        invocation,
+      ) {
+        intervals.add(
+          (invocation.positionalArguments.single as RemoteConfigSettings)
+              .minimumFetchInterval,
+        );
+        return Future<void>.value();
+      });
+      final config = create(remoteConfig);
+      addTearDown(config.dispose);
+      await config.start();
+
+      server['module_a'] = false;
+      final binding = TestWidgetsFlutterBinding.instance;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await pumpEventQueue();
+
+      verify(() => remoteConfig.fetchAndActivate()).called(2);
+      expect(intervals, contains(Duration.zero));
+      expect(intervals.last, FeatureModuleRemoteConfig.minimumFetchInterval);
+      expect(config.isOn('module_a'), isFalse);
     },
   );
 

@@ -42,7 +42,7 @@ class MenuResolvesTest(unittest.TestCase):
         listed = {e.target for e in self.entries if e.kind == "make"}
         required = {
             "setup", "infra-github-apply", "infra-gcp-apply", "secrets-rotate", "pr-merge", "validate", "promote",
-            "deploy-web", "deploy-firestore-rules", "release-candidate", "android-apk", "docs-publish",
+            "deploy-web", "deploy-firestore-rules", "publish-remote-config", "release-candidate", "android-apk", "docs-publish",
             "deployment-poll", "monitor-web", "merge-gate", "disable-orphaned-workflows",
         }
         self.assertEqual(required - listed, set())

@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
@@ -375,6 +379,26 @@ void main() {
 
     expect(find.byType(BatchExpiryView), findsOneWidget);
   });
+
+  testWidgets(
+    'inventory kickstart hides registration while expiry tracking is off',
+    (tester) async {
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      await pump(
+        tester,
+        FeatureModuleScope(
+          modules: FeatureModuleRegistry.parse(
+            catalog,
+            remoteEnabled: (key) => key != 'module_expiry_tracking',
+          ),
+          child: const CollectionListView(typeFilter: CollectionType.inventory),
+        ),
+      );
+
+      expect(find.byType(CollectionKickstartCard), findsOneWidget);
+      expect(find.text('Register what you already have'), findsNothing);
+    },
+  );
 
   testWidgets('empty dashboard offers each create action once', (tester) async {
     await pump(tester, const Scaffold(body: DashboardView()));

@@ -9,6 +9,7 @@ const featureModuleCatalogAsset = 'specs/registries/feature-modules.yaml';
 abstract final class FeatureModuleIds {
   static const inventoryData = 'inventoryData';
   static const inventory = 'inventory';
+  static const shoppingLists = 'shoppingLists';
   static const barcodeScan = 'barcodeScan';
   static const sharedCatalog = 'sharedCatalog';
   static const receiptScan = 'receiptScan';
@@ -16,11 +17,14 @@ abstract final class FeatureModuleIds {
   static const transfers = 'transfers';
   static const purchaseHistory = 'purchaseHistory';
   static const facebookAuth = 'facebookAuth';
+  static const activity = 'activity';
+  static const basicInsights = 'basicInsights';
   static const autoShoppingList = 'autoShoppingList';
   static const storePurchaseSync = 'storePurchaseSync';
 
   static const wired = [
     inventory,
+    shoppingLists,
     barcodeScan,
     sharedCatalog,
     receiptScan,
@@ -28,6 +32,8 @@ abstract final class FeatureModuleIds {
     transfers,
     purchaseHistory,
     facebookAuth,
+    activity,
+    basicInsights,
   ];
 }
 
@@ -182,6 +188,22 @@ class FeatureModuleRegistry {
           !production ||
           (module.productionDefault ?? module.entitlement == 'standard'),
   };
+
+  /// Client Remote Config template for one environment, matching
+  /// [remoteConfigDefaults]. Publish is an owner step (ADR 0003).
+  Map<String, Object?> remoteConfigTemplate({required bool production}) {
+    final defaults = remoteConfigDefaults(production: production);
+    return {
+      'parameters': {
+        for (final module in modules)
+          ?module.remoteConfigKey: {
+            'defaultValue': {'value': '${defaults[module.remoteConfigKey]}'},
+            'valueType': 'BOOLEAN',
+            'description': ?module.description,
+          },
+      },
+    };
+  }
 
   /// True when the module passes the ADR 0008 resolution order (built, not
   /// switched off remotely, in the plan, not hidden by the user) and so does

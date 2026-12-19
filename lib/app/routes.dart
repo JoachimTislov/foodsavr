@@ -160,6 +160,7 @@ final List<RouteBase> captureRoutes = [
   ),
   GoRoute(
     path: PendingItemsView.path,
+    redirect: featureModuleRedirect(FeatureModuleIds.receiptScan),
     builder: (context, state) => const PendingItemsView(),
   ),
   GoRoute(
@@ -251,10 +252,12 @@ final List<StatefulShellBranch> shellBranches = [
           ),
           GoRoute(
             path: 'waste',
+            redirect: featureModuleRedirect(FeatureModuleIds.basicInsights),
             builder: (context, state) => const WasteInsightView(),
           ),
           GoRoute(
             path: 'activity',
+            redirect: featureModuleRedirect(FeatureModuleIds.activity),
             builder: (context, state) => const ActivityView(),
           ),
         ],
@@ -277,6 +280,7 @@ final List<StatefulShellBranch> shellBranches = [
     routes: [
       GoRoute(
         path: '/shopping-lists',
+        redirect: featureModuleRedirect(FeatureModuleIds.shoppingLists),
         builder: (context, state) =>
             const DynamicCollectionView(type: CollectionType.shoppingList),
       ),

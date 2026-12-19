@@ -5,7 +5,9 @@ import 'package:injectable/injectable.dart';
 import '../../constants/product_categories.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../models/collection_model.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
 import '../../services/collection_service.dart';
+import '../../services/feature_module_registry.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/shopping_list_parser.dart';
 import '../../utils/user_error.dart';
@@ -32,6 +34,12 @@ class QuickImportShopping {
   /// When [collectionId] is omitted, the modal loads the user's shopping lists
   /// so they can choose a target list. Returns `true` when items were imported.
   Future<bool?> show(BuildContext context, {String? collectionId}) {
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.shoppingLists,
+    )) {
+      return Future<bool?>.value();
+    }
     return AdaptiveSheet.show<bool>(
       context,
       builder: (_) => ConstrainedBox(
