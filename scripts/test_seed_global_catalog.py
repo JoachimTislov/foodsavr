@@ -100,7 +100,7 @@ class MainTest(unittest.TestCase):
         return [entry.args[0] for entry in urlopen.call_args_list], output
 
     def test_dry_run_is_the_default_and_neither_writes_nor_authenticates(self):
-        for args in ((), ("--project", "demo-project"), ("--emulator", "localhost:8080", "--dry-run")):
+        for args in ((), ("--project", "demo-project"), ("--emulator", "localhost:8737", "--dry-run")):
             with self.subTest(args=args), patch.object(seeder.urllib.request, "urlopen") as urlopen, \
                     patch.object(seeder, "access_token") as token:
                 code, output = self.run_main(*args)
@@ -117,23 +117,23 @@ class MainTest(unittest.TestCase):
 
     def test_emulator_patches_every_product_without_a_real_token(self):
         with patch.dict(os.environ, {"ACCESS_TOKEN": "real-token"}):
-            requests, _ = self.apply("--emulator", "localhost:8080")
+            requests, _ = self.apply("--emulator", "localhost:8737")
         products = seeder.load_catalog()
         self.assertEqual(len(requests), len(products))
         first = requests[0]
         self.assertEqual(first.get_method(), "PATCH")
-        self.assertEqual(first.full_url, "http://localhost:8080/v1/projects/demo-project/databases/(default)"
+        self.assertEqual(first.full_url, "http://localhost:8737/v1/projects/demo-project/databases/(default)"
                                          f"/documents/products/{products[0]['id']}")
         self.assertEqual(first.get_header("Authorization"), "Bearer owner")
         self.assertEqual(json.loads(first.data), {"fields": seeder.firestore_fields(products[0])})
 
     def test_collection_can_be_overridden(self):
-        requests, _ = self.apply("--emulator", "localhost:8080", "--collection", "global_products")
+        requests, _ = self.apply("--emulator", "localhost:8737", "--collection", "global_products")
         self.assertIn("/documents/global_products/global-", requests[0].full_url)
 
     def test_reruns_send_identical_requests(self):
         def snapshot():
-            return [(r.full_url, r.data) for r in self.apply("--emulator", "localhost:8080")[0]]
+            return [(r.full_url, r.data) for r in self.apply("--emulator", "localhost:8737")[0]]
 
         self.assertEqual(snapshot(), snapshot())
 
@@ -157,14 +157,14 @@ class MainTest(unittest.TestCase):
         with patch.object(seeder, "parse_catalog", return_value=[{**PRODUCT, "barcode": "1"}]), \
                 patch.object(seeder.urllib.request, "urlopen") as urlopen:
             with self.assertRaisesRegex(SystemExit, "invalid EAN-13"):
-                self.run_main("--emulator", "localhost:8080", "--apply")
+                self.run_main("--emulator", "localhost:8737", "--apply")
         urlopen.assert_not_called()
 
     def test_http_error_stops_and_names_the_document(self):
         error = urllib.error.HTTPError("u", 403, "Forbidden", {}, io.BytesIO(b"denied"))
         with patch.object(seeder.urllib.request, "urlopen", side_effect=error) as urlopen:
             with self.assertRaisesRegex(SystemExit, "error: products/global-.*HTTP 403: denied"):
-                self.run_main("--emulator", "localhost:8080", "--apply")
+                self.run_main("--emulator", "localhost:8737", "--apply")
         urlopen.assert_called_once()
 
 

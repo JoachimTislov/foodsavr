@@ -14,8 +14,8 @@ void main() {
       final service = SeedingService(
         projectId: 'demo-project',
         host: 'localhost',
-        authPort: '9099',
-        firestorePort: '8080',
+        authPort: '4337',
+        firestorePort: '8737',
         client: MockClient((request) async {
           requests.add(request);
           return http.Response('{}', 200);

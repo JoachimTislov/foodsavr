@@ -26,6 +26,26 @@ class Config {
     defaultValue: kIsWeb ? 'localhost' : '192.168.0.253',
   );
 
+  /// Local emulator ports. Deliberately off the Firebase defaults (Auth
+  /// 9099, Firestore 8080, UI 4000) and off common dev ports, so a stray
+  /// server on 8080 no longer blocks the emulators or the dev flow.
+  ///
+  /// `make start-firebase-emulators` writes these into `firebase.json` and
+  /// `test/constants/emulator_ports_test.dart` fails when the app, the Make
+  /// target and the CI action disagree.
+  static const int emulatorAuthPort = int.fromEnvironment(
+    'EMULATOR_AUTH_PORT',
+    defaultValue: 4337,
+  );
+  static const int emulatorFirestorePort = int.fromEnvironment(
+    'EMULATOR_FIRESTORE_PORT',
+    defaultValue: 8737,
+  );
+  static const int emulatorUiPort = int.fromEnvironment(
+    'EMULATOR_UI_PORT',
+    defaultValue: 4077,
+  );
+
   static const String testUserEmail = 'bob@example.com';
   static const String testUserPassword = 'password123';
 

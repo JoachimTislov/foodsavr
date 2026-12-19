@@ -40,8 +40,9 @@ publish-remote-config:
 	@python3 scripts/infra/publish_remote_config.py $(if $(filter 1 true yes,$(APPLY)),apply,plan) --env "$(ENV)"
 
 # Same emulator ports as .github/actions/start-firebase-emulators/action.yml.
-# The app hardcodes Auth 9099 and Firestore 8080, so a taken port is reported
-# instead of moving the emulators.
+# Ports are deliberately off the Firebase defaults (Auth 9099, Firestore 8080,
+# UI 4000) so a stray server on 8080 does not block the emulators. The app reads
+# the same numbers from lib/utils/config.dart; keep the three in step.
 define START_EMULATORS
 set -eu
 repo=$$(git rev-parse --show-toplevel)
@@ -66,19 +67,19 @@ if [ ! -e firebase.json ]; then
     '    "rules": "firestore.rules"' \
     '  },' \
     '  "emulators": {' \
-    '    "auth": { "port": 9099 },' \
-    '    "firestore": { "port": 8080 },' \
-    '    "ui": { "enabled": true, "port": 4000 }' \
+    '    "auth": { "port": 4337 },' \
+    '    "firestore": { "port": 8737 },' \
+    '    "ui": { "enabled": true, "port": 4077 }' \
     '  }' \
     '}' > firebase.json
-  echo "Wrote firebase.json emulator config (Auth 9099, Firestore 8080, UI 4000)."
+  echo "Wrote firebase.json emulator config (Auth 4337, Firestore 8737, UI 4077)."
 fi
 status=$$(python3 - <<'PY'
 import shutil, subprocess, sys
 if shutil.which('lsof') is None:
     sys.stderr.write('lsof is required to see which emulator port is in use.\n')
     sys.exit(1)
-ports = [(8080, 'Firestore'), (9099, 'Auth'), (4000, 'emulator UI')]
+ports = [(8737, 'Firestore'), (4337, 'Auth'), (4077, 'emulator UI')]
 emulators = {'java', 'node', 'firebase'}
 
 def listeners(port):
@@ -117,9 +118,9 @@ def hidden_listen_ports():
 
 found = {port: listeners(port) for port, _role in ports}
 hidden = hidden_listen_ports()
-app = found[8080] + found[9099]
+app = found[8737] + found[4337]
 foreign = [name for _pid, name in app if name not in emulators]
-if found[8080] and found[9099] and not foreign:
+if found[8737] and found[4337] and not foreign:
     print('already')
     raise SystemExit(0)
 lines = []
@@ -145,7 +146,7 @@ fi
 if [ "$$kind" = busy ]; then
   echo "Cannot start Firebase emulators. A required port is already in use:" >&2
   printf '%s\n' "$$status" | awk 'NR>1' >&2
-  echo "The app connects to Firestore on 8080 and Auth on 9099 (lib/service_locator.dart and lib/main.dart). dev-chrome does not choose another port." >&2
+  echo "The app connects to Firestore on 8737 and Auth on 4337 (lib/utils/config.dart). dev-chrome does not choose another port." >&2
   echo "Free the port, or stop a previous suite with: make kill-firebase-emulators" >&2
   exit 1
 fi
@@ -160,14 +161,14 @@ ready=0
 i=0
 while [ "$$i" -lt 120 ]; do
   i=$$((i + 1))
-  if lsof -nP -t -iTCP:8080 -sTCP:LISTEN >/dev/null 2>&1 && lsof -nP -t -iTCP:9099 -sTCP:LISTEN >/dev/null 2>&1; then
+  if lsof -nP -t -iTCP:8737 -sTCP:LISTEN >/dev/null 2>&1 && lsof -nP -t -iTCP:4337 -sTCP:LISTEN >/dev/null 2>&1; then
     ready=1
     break
   fi
   if ! kill -0 "$$emu_pid" 2>/dev/null; then
     echo "Firebase emulator process exited during startup." >&2
     if grep -E -i 'port.*taken|already in use|EADDRINUSE' /tmp/firebase-emulators.log >/dev/null 2>&1; then
-      echo "A port was taken while the emulators were starting (Firestore 8080, Auth 9099, UI 4000)." >&2
+      echo "A port was taken while the emulators were starting (Firestore 8737, Auth 4337, UI 4077)." >&2
     fi
     tail -n 20 /tmp/firebase-emulators.log >&2 || true
     exit 1
@@ -187,22 +188,22 @@ start-firebase-emulators: ## Start Firebase emulators
 	@printenv START_EMULATORS | sh
 
 kill-firebase-emulators: ## Stop Firebase emulators
-	@if lsof -t -i:8080 -i:9199 -i:9099 -i:4000 -sTCP:LISTEN > /dev/null; then \
+	@if lsof -t -i:8737 -i:9177 -i:4337 -i:4077 -sTCP:LISTEN > /dev/null; then \
 		echo "Killing Firebase Emulators..."; \
-		lsof -t -i:8080 -i:9199 -i:9099 -i:4000 -sTCP:LISTEN | xargs kill -9; \
+		lsof -t -i:8737 -i:9177 -i:4337 -i:4077 -sTCP:LISTEN | xargs kill -9; \
 	else \
 		echo "No Firebase Emulators running"; \
 	fi
 
 view-emulator:
 	@echo "Opening Firebase Emulator UI in browser..."
-	@# Emulator UI port matches the generated firebase.json and the CI action (4000).
+	@# Emulator UI port matches the generated firebase.json and the CI action (4077).
 	@if [ "$$(uname)" = "Darwin" ]; then \
-		open http://localhost:4000; \
+		open http://localhost:4077; \
 	elif [ "$$(uname)" = "Linux" ]; then \
-		xdg-open http://localhost:4000; \
+		xdg-open http://localhost:4077; \
 	else \
-		start http://localhost:4000; \
+		start http://localhost:4077; \
 	fi
 
 locale-seed: start-firebase-emulators

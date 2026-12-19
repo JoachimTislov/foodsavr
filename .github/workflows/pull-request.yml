@@ -572,8 +572,8 @@ jobs:
           force-avd-creation: ${{ steps.avd-cache.outputs.cache-hit != 'true' }}
           script: |
             bash scripts/ci/android_smoke.sh
-            adb reverse tcp:8080 tcp:8080
-            adb reverse tcp:9099 tcp:9099
+            adb reverse tcp:8737 tcp:8737
+            adb reverse tcp:4337 tcp:4337
             flutter test integration_test/all_tests.dart --flavor development --no-pub
       - name: Upload emulator screenshots and video
         if: always()

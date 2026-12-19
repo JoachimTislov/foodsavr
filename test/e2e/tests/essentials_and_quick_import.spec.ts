@@ -11,7 +11,7 @@ import {
 
 const FIRESTORE_HOST = (() => {
   const value = process.env.FIRESTORE_EMULATOR_HOST;
-  if (!value) return 'http://localhost:8080';
+  if (!value) return 'http://localhost:8737';
   return value.startsWith('http://') || value.startsWith('https://')
     ? value
     : `http://${value}`;

@@ -25,8 +25,8 @@ class StandaloneSeedingService {
   StandaloneSeedingService({
     required this.projectId,
     this.host = 'localhost',
-    this.authPort = '9099',
-    this.firestorePort = '8080',
+    this.authPort = '4337',
+    this.firestorePort = '8737',
     this.apiKey = 'fake-key',
     this.isRemote = false,
     http.Client? client,
