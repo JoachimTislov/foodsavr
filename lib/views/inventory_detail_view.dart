@@ -133,20 +133,25 @@ class _InventoryDetailViewState
   }
 
   @override
-  Widget buildFab(BuildContext context) => AddProductQuickActions(
-    productAdd: getIt<ProductAddHelper>(),
-    quickImport: getIt<QuickImportShopping>(),
-    camera: getIt<CameraCapability>(),
-    collectionId: currentCollection.id,
-    isShoppingList: false,
-    onChanged: reloadAndNotify,
-    child: FloatingActionButton(
-      heroTag: 'collection_detail_fab_${currentCollection.id}',
-      tooltip: 'product.add'.tr(),
-      onPressed: openAddProducts,
-      child: const Icon(Icons.add),
-    ),
-  );
+  Widget buildFab(BuildContext context) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return const SizedBox.shrink();
+    }
+    return AddProductQuickActions(
+      productAdd: getIt<ProductAddHelper>(),
+      quickImport: getIt<QuickImportShopping>(),
+      camera: getIt<CameraCapability>(),
+      collectionId: currentCollection.id,
+      isShoppingList: false,
+      onChanged: reloadAndNotify,
+      child: FloatingActionButton(
+        heroTag: 'collection_detail_fab_${currentCollection.id}',
+        tooltip: 'product.add'.tr(),
+        onPressed: openAddProducts,
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
 
   @override
   Widget buildDetail(BuildContext context) {

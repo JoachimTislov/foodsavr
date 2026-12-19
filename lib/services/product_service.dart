@@ -16,6 +16,8 @@ import '../models/inventory_command.dart';
 import '../contracts/product_snapshot.dart';
 import '../models/product_model.dart';
 import '../interfaces/i_product_repository.dart';
+import 'feature_module_registry.dart';
+import 'feature_module_resolver.dart';
 import 'owned_stock.dart';
 import 'receipt_barcode_mapping.dart';
 
@@ -35,6 +37,7 @@ class ProductService {
   final InventoryApi? _inventory;
   final InventoryEntryApi? _entries;
   final OwnedStock? _stock;
+  final FeatureModuleResolver? _modules;
 
   final Map<String, (DateTime, List<Product>)> _productsCache = {};
   final Map<String, int> _fetchSequence = {};
@@ -51,11 +54,18 @@ class ProductService {
     InventoryApi? inventory,
     InventoryEntryApi? entries,
     OwnedStock? stock,
+    FeatureModuleResolver? modules,
   }) : _clock = clock ?? const Clock(),
        _receiptLines = receiptLines,
        _inventory = inventory,
        _entries = entries,
-       _stock = stock;
+       _stock = stock,
+       _modules = modules;
+
+  /// Dating writes follow the expiry-tracking kill switch. Tests that omit
+  /// the resolver keep the previous fail-open dating.
+  bool get _expiryOn =>
+      _modules?.isEnabled(FeatureModuleIds.expiryTracking) ?? true;
 
   /// The session-only open receipt lines (S4): the tracker the batch expiry
   /// flow matches a scanned barcode against. Null only where a caller wired
@@ -272,9 +282,9 @@ class ProductService {
         product: stored.snapshot,
         quantity: quantity,
         operationId: OperationId(_newCommandId()),
-        expiryDate: date,
-        estimated: estimated,
-        estimatedFromHistory: fromHistory ? true : null,
+        expiryDate: _expiryOn ? date : null,
+        estimated: _expiryOn && estimated,
+        estimatedFromHistory: _expiryOn && fromHistory ? true : null,
         registeredAt: registeredAt,
       );
       return stored;

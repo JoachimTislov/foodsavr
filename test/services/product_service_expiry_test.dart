@@ -6,6 +6,8 @@ import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/fake_product_repository.dart';
 
 void main() {
@@ -47,6 +49,33 @@ void main() {
       )).single.toJson().containsKey('expiries'),
       isFalse,
     );
+  });
+
+  test('addExpiry stays undated while expiry tracking is off', () async {
+    final repository = FakeProductRepository([milk]);
+    final inventory = FakeInventoryApi();
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final modules = bundledResolver(
+      preferences,
+      off: {'module_expiry_tracking'},
+    );
+    addTearDown(modules.dispose);
+    final service = ProductService(
+      repository,
+      ProductModelValidator(),
+      Logger(level: Level.off),
+      inventory: inventory,
+      entries: inventory,
+      modules: modules,
+    );
+
+    await service.addExpiry('p1', DateTime(2027, 3, 4), quantity: 2);
+
+    final entries = await inventory.listEntries(const OwnerId('user-1'));
+    expect(entries, hasLength(1));
+    expect(entries.single.quantity, 2);
+    expect(entries.single.expiryDate, isNull);
   });
 
   test('addExpiry rejects a quantity that is not positive', () async {

@@ -31,6 +31,7 @@ import '../controllers/pwa_install_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../services/feature_module_registry.dart';
+import '../services/feature_module_resolver.dart';
 
 class BarcodeScanView extends StatefulWidget {
   const BarcodeScanView({
@@ -383,6 +384,9 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                         context,
                         FeatureModuleIds.expiryTracking,
                       ),
+                      modules: getIt.isRegistered<FeatureModuleResolver>()
+                          ? getIt<FeatureModuleResolver>()
+                          : null,
                     ),
                   );
                 }

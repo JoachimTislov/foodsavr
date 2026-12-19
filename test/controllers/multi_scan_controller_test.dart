@@ -6,6 +6,8 @@ import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/scan_stock_service.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/add_product_harness.dart';
 
 void main() {
@@ -115,4 +117,38 @@ void main() {
     expect(entries, hasLength(1));
     expect(entries.single.expiryDate, isNull);
   });
+
+  test(
+    'finish asks the resolver so a mid-session kill switch leaves scans undated',
+    () async {
+      final harness = AddProductHarness();
+      await harness.register();
+      harness.openFoodFacts.known['7038010000737'] = 'Tine Helmelk';
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final modules = bundledResolver(
+        preferences,
+        off: {'module_expiry_tracking'},
+      );
+      addTearDown(modules.dispose);
+      final controller = MultiScanController(
+        getIt<CatalogApi>(),
+        getIt<InventoryApi>(),
+        getIt<ScanStockService>(),
+        'user',
+        modules: modules,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.accept('7038010000737', 'en', at: DateTime(2027));
+      expect(controller.batches.single.date, isNull);
+
+      expect(await controller.finish(null, (_) async => true), isTrue);
+      final entries = await harness.inventory.listEntries(
+        const OwnerId('user'),
+      );
+      expect(entries, hasLength(1));
+      expect(entries.single.expiryDate, isNull);
+    },
+  );
 }

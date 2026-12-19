@@ -37,6 +37,12 @@ class CollectionKickstartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isShoppingList = type == CollectionType.shoppingList;
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      isShoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
     return KickstartCard(
       width: fillWidth ? double.infinity : KickstartCard.maxWidth,
       icon: isShoppingList
@@ -49,11 +55,12 @@ class CollectionKickstartCard extends StatelessWidget {
           ? 'kickstart.shoppingList.message'.tr()
           : 'kickstart.inventory.message'.tr(),
       actions: [
-        CreateCollectionButton(
-          type: type,
-          onCreated: onChanged,
-          createFlow: createFlow,
-        ),
+        if (writesOn)
+          CreateCollectionButton(
+            type: type,
+            onCreated: onChanged,
+            createFlow: createFlow,
+          ),
       ],
       secondaryActions: [
         if (!isShoppingList) ...[
@@ -79,14 +86,15 @@ class CollectionKickstartCard extends StatelessWidget {
               icon: const Icon(Icons.public_outlined),
               label: Text('kickstart.browseProducts'.tr()),
             ),
-          TextButton.icon(
-            onPressed: () async {
-              final added = await productAdd.startAddProductFlow(context);
-              if (added == true) await onChanged();
-            },
-            icon: const Icon(Icons.qr_code_scanner),
-            label: Text('product.scanBarcode'.tr()),
-          ),
+          if (writesOn)
+            TextButton.icon(
+              onPressed: () async {
+                final added = await productAdd.startAddProductFlow(context);
+                if (added == true) await onChanged();
+              },
+              icon: const Icon(Icons.qr_code_scanner),
+              label: Text('product.scanBarcode'.tr()),
+            ),
         ],
       ],
     );

@@ -619,6 +619,28 @@ void main() {
     expect(find.byType(AccountKickstartCard), findsNothing);
   });
 
+  testWidgets('inventory off keeps stored inventories and hides writes', (
+    tester,
+  ) async {
+    stubCollections();
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pump(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_inventory',
+      ),
+    );
+
+    expect(find.text('Fridge'), findsOneWidget);
+    expect(find.byTooltip('Add Inventory'), findsNothing);
+    expect(find.text('Add Product'), findsNothing);
+    await tester.longPress(find.text('Fridge'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.text('Add Product'), findsNothing);
+  });
+
   testWidgets('expiry tracking off hides expiry lists and registration', (
     tester,
   ) async {
