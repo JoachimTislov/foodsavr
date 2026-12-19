@@ -218,7 +218,11 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                     onTap: () => _run(DashboardAction.createShoppingList),
                   ),
               ],
-              if (insights.receiptCount > 0)
+              if (insights.receiptCount > 0 &&
+                  FeatureModuleScope.isEnabled(
+                    context,
+                    FeatureModuleIds.receiptScan,
+                  ))
                 InsightTile(
                   icon: Icons.receipt_long,
                   label: 'dashboard.insightReceipts'.tr(),

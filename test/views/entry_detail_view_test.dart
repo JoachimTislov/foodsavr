@@ -315,6 +315,85 @@ void main() {
     },
   );
 
+  testWidgets(
+    'move writes nothing when inventory turns off while the dialog is open',
+    (tester) async {
+      const owner = OwnerId('user');
+      final added = await inventory.addEntry(
+        owner,
+        product: const ProductSnapshot(
+          productId: ProductId('milk'),
+          name: 'Milk',
+        ),
+        quantity: 1,
+        operationId: const OperationId('seed-move-live'),
+        locationId: 'inv-1',
+      );
+      final collections = getIt<CollectionService>() as _Collections;
+      when(() => collections.getCollection('inv-1')).thenAnswer(
+        (_) async => const Collection(
+          id: 'inv-1',
+          name: 'Fridge',
+          productIds: [],
+          userId: 'user',
+        ),
+      );
+      when(() => collections.getCollection('inv-2')).thenAnswer(
+        (_) async => const Collection(
+          id: 'inv-2',
+          name: 'Pantry',
+          productIds: [],
+          userId: 'user',
+        ),
+      );
+      when(
+        () => collections.getCollectionsForUser(
+          'user',
+          type: CollectionType.inventory,
+        ),
+      ).thenAnswer(
+        (_) async => const [
+          Collection(
+            id: 'inv-1',
+            name: 'Fridge',
+            productIds: [],
+            userId: 'user',
+          ),
+          Collection(
+            id: 'inv-2',
+            name: 'Pantry',
+            productIds: [],
+            userId: 'user',
+          ),
+        ],
+      );
+
+      final resolver = liveResolver();
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: EntryDetailView(ownerId: owner, entryId: added.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.drive_file_move_outline));
+      await tester.pumpAndSettle();
+      expect(find.text('Pantry'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+
+      expect(find.text('Pantry'), findsOneWidget);
+      await tester.tap(find.text('Pantry'));
+      await tester.pump();
+
+      final updated = await inventory.getEntry(owner, added.id);
+      expect(updated?.locationId, 'inv-1');
+    },
+  );
+
   testWidgets('move location button is enabled when idle and moves entry', (
     tester,
   ) async {

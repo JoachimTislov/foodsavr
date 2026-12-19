@@ -294,6 +294,65 @@ void main() {
     expect(find.byType(BatchExpiryView), findsNothing);
   });
 
+  testWidgets('saving writes nothing when tracking turns off before Save', (
+    tester,
+  ) async {
+    final catalog = bundledCatalog();
+    final defaults = catalog.remoteConfigDefaults(production: false);
+    final server = {...defaults};
+    final updates = StreamController<RemoteConfigUpdate>.broadcast();
+    addTearDown(updates.close);
+    final remoteConfig = _RemoteConfig();
+    when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+    when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
+    when(remoteConfig.fetchAndActivate).thenAnswer((_) async => true);
+    when(remoteConfig.activate).thenAnswer((_) async => true);
+    when(() => remoteConfig.getBool(any())).thenAnswer(
+      (invocation) => server[invocation.positionalArguments.single as String]!,
+    );
+    when(() => remoteConfig.onConfigUpdated).thenAnswer((_) => updates.stream);
+    final remote = FeatureModuleRemoteConfig(
+      remoteConfig,
+      defaults,
+      Logger(level: Level.off),
+    );
+    addTearDown(remote.dispose);
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final resolver = FeatureModuleResolver(catalog, remote, preferences);
+    addTearDown(resolver.dispose);
+    await remote.start();
+
+    harness.useTallWindow(tester);
+    await pumpLocalized(
+      tester,
+      FeatureModuleResolverScope(
+        resolver: resolver,
+        child: const BatchExpiryView(),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'mil');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Milk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set expiry date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    server['module_expiry_tracking'] = false;
+    updates.add(RemoteConfigUpdate({'module_expiry_tracking'}));
+    await tester.pump();
+
+    expect(find.text('Save and add next'), findsOneWidget);
+    await tester.tap(find.text('Save and add next'));
+    await tester.pump();
+
+    final stored = await harness.inventory.listEntries(const OwnerId('user'));
+    expect(stored.where((entry) => entry.expiryDate != null), isEmpty);
+  }, variant: desktop);
+
   testWidgets(
     'show uses the registered resolver when the caller has no module scope',
     (tester) async {

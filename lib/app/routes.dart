@@ -153,10 +153,19 @@ final List<RouteBase> captureRoutes = [
   GoRoute(
     path: '/barcode-scan',
     redirect: barcodeScanRedirect,
-    builder: (context, state) => BarcodeScanView(
-      collectionId: state.uri.queryParameters['collection'],
-      allowSeveral: state.uri.queryParameters['single'] != '1',
-    ),
+    builder: (context, state) {
+      final view = BarcodeScanView(
+        collectionId: state.uri.queryParameters['collection'],
+        allowSeveral: state.uri.queryParameters['single'] != '1',
+      );
+      // Capture routes sit outside the shell, so they keep the live resolver.
+      return getIt.isRegistered<FeatureModuleResolver>()
+          ? FeatureModuleResolverScope(
+              resolver: getIt<FeatureModuleResolver>(),
+              child: view,
+            )
+          : view;
+    },
   ),
   GoRoute(
     path: PendingItemsView.path,
