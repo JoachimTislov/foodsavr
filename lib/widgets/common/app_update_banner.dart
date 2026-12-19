@@ -58,7 +58,15 @@ class AppUpdateBanner extends StatelessWidget {
                 ),
               ),
             ),
-            Expanded(child: child),
+            // The banner's SafeArea already consumed the top inset, so the
+            // content below must not apply it a second time.
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: child,
+              ),
+            ),
           ],
         );
       },
