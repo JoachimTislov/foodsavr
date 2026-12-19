@@ -20,8 +20,10 @@ name: Pull Request
 #   with coverage and the full Playwright suite (desktop and mobile); `weekly` and
 #   `stable` reuse that evidence for the same SHA, else run it themselves. The suites
 #   live in _reusable-dart-checks.yml and _reusable-web-playwright.yml. Android smoke
-#   + integration run only on manual dispatch
-#   (`make validate`); `Validation result` succeeds without them. `Validation result`
+#   + integration run on manual dispatch (`make validate`) and on PRs whenever the
+#   Dart job runs, so the selected integration_test/ suites execute on PRs;
+#   `Validation result` fails on their failure and succeeds when they are skipped.
+#   `Validation result`
 #   is a commit status, not a check run: GitHub counts a skipped required check run
 #   as passing, but a status that is never posted stays pending
 #   (scripts/ci/validation_status.py).
@@ -519,14 +521,20 @@ jobs:
 
   android-smoke:
     name: Android smoke test
-    needs: changes
-    # Android checks run only on manual dispatch (`make validate`).
-    if: github.event_name == 'workflow_dispatch'
+    needs: [gate, changes]
+    # Manual dispatch (`make validate`) always runs it. On a PR it runs whenever
+    # the Dart job runs: the integration_test/ suites it executes need the
+    # emulators and an emulator, which only this job provides (run_tests.dart
+    # skips them where no emulators answer).
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.gate.outputs.run == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          # select_tests.dart diffs against origin/develop inside the job.
+          fetch-depth: 0
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -574,7 +582,23 @@ jobs:
             bash scripts/ci/android_smoke.sh
             adb reverse tcp:8737 tcp:8737
             adb reverse tcp:4337 tcp:4337
-            flutter test integration_test/all_tests.dart --flavor development --no-pub
+            if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+              flutter test integration_test/all_tests.dart --flavor development --no-pub
+            else
+              # Same selection as the Dart job and local CI: run the
+              # integration_test/ files it selected for this head.
+              dart run scripts/ci/select_tests.dart > selection.txt
+              files=$(grep '^files=' selection.txt | cut -d= -f2-)
+              integration=$(echo "$files" | tr ' ' '\n' | grep '^integration_test/' | tr '\n' ' ')
+              if [ "$files" = ALL ]; then
+                flutter test integration_test/all_tests.dart --flavor development --no-pub
+              elif [ -n "$integration" ]; then
+                echo "Running the selected integration tests: $integration"
+                flutter test $integration --flavor development --no-pub
+              else
+                echo "No integration_test/ files in this selection; nothing to run on the emulator."
+              fi
+            fi
       - name: Upload emulator screenshots and video
         if: always()
         uses: actions/upload-artifact@v4

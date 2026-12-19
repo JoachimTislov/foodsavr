@@ -10,10 +10,22 @@ String get selected => Platform.environment['SELECTED_FILES'] ?? 'ALL';
 bool get forceAll => Platform.environment['FORCE_ALL'] == 'true';
 const hashDir = '.test-hashes';
 const corePackageDir = 'packages/core';
-const testRoots = <String>['test', '$corePackageDir/test'];
+const deployPackageDir = 'packages/foodsavr_deploy';
+const testRoots = <String>[
+  'test',
+  '$corePackageDir/test',
+  'integration_test',
+  '$deployPackageDir/test',
+];
 const corePackageInputs = <String>[
   '$corePackageDir/pubspec.yaml',
   '$corePackageDir/analysis_options.yaml',
+  '$corePackageDir/pubspec.lock',
+];
+const deployPackageInputs = <String>[
+  '$deployPackageDir/pubspec.yaml',
+  '$deployPackageDir/analysis_options.yaml',
+  '$deployPackageDir/pubspec.lock',
 ];
 
 Set<String> transitiveDeps(String entry) {
@@ -79,6 +91,11 @@ Future<String> hashOf(String test) async {
   // them (select_tests.dart) and must therefore invalidate cached-green runs.
   if (test.startsWith('$corePackageDir/')) {
     for (final input in corePackageInputs) {
+      if (File(input).existsSync()) deps.add(input);
+    }
+  }
+  if (test.startsWith('$deployPackageDir/')) {
+    for (final input in deployPackageInputs) {
       if (File(input).existsSync()) deps.add(input);
     }
   }
@@ -151,24 +168,48 @@ Future<void> main() async {
   }
 
   final core = toRun.where((t) => t.startsWith('$corePackageDir/')).toList();
-  final rest = toRun.where((t) => !core.contains(t)).toList();
+  final deploy = toRun
+      .where((t) => t.startsWith('$deployPackageDir/'))
+      .toList();
+  final rest = toRun
+      .where((t) => !core.contains(t) && !deploy.contains(t))
+      .toList();
   final unit = rest.where((t) => !t.startsWith('integration_test')).toList();
   final integration = rest
       .where((t) => t.startsWith('integration_test'))
       .toList();
+  final ran = <String>[];
   if (core.isNotEmpty) {
-    exitCode = await _runCorePackage(core);
+    exitCode = await _runPackage(corePackageDir, core);
+    ran.addAll(core);
+  }
+  if (exitCode == 0 && deploy.isNotEmpty) {
+    exitCode = await _runPackage(deployPackageDir, deploy);
+    ran.addAll(deploy);
   }
   if (exitCode == 0 && unit.isNotEmpty) {
     exitCode = await _runFlutter(unit);
+    ran.addAll(unit);
   }
   if (exitCode == 0 && integration.isNotEmpty) {
-    exitCode = await _runFlutter(integration);
+    if (await _emulatorsReachable()) {
+      exitCode = await _runFlutter(integration);
+      ran.addAll(integration);
+    } else {
+      // Not a pass and not cached green: the suites need the emulators, which
+      // only the Android smoke job (and a local `make start-firebase-emulators`)
+      // provides. They run there, on PRs too.
+      stdout.writeln(
+        'Skipping ${integration.length} integration test(s), no Firebase '
+        'emulators on localhost (Auth 4337, Firestore 8737): '
+        '${integration.join(' ')}',
+      );
+    }
   }
   if (exitCode != 0) {
     exit(exitCode);
   }
-  for (final test in toRun) {
+  for (final test in ran) {
     final hash = await hashOf(test);
     File('$hashDir/$hash.green').writeAsStringSync(
       jsonEncode({
@@ -192,27 +233,44 @@ Future<int> _runFlutter(List<String> tests) async {
   return res.exitCode;
 }
 
-/// Runs the core package tests with `dart test` inside the package,
-/// which is a standalone pure Dart package with its own dependencies.
-Future<int> _runCorePackage(List<String> tests) async {
-  final relative = [
-    for (final t in tests) t.substring('$corePackageDir/'.length),
-  ];
+/// Runs a standalone pure-Dart package's tests with `dart test` inside the
+/// package, after `dart pub get` (the package has its own dependencies).
+Future<int> _runPackage(String packageDir, List<String> tests) async {
+  final relative = [for (final t in tests) t.substring('$packageDir/'.length)];
   var res = await Process.run(
     'dart',
     ['pub', 'get'],
-    workingDirectory: corePackageDir,
+    workingDirectory: packageDir,
     runInShell: true,
   );
   if (res.exitCode == 0) {
     res = await Process.run(
       'dart',
       ['test', ...relative],
-      workingDirectory: corePackageDir,
+      workingDirectory: packageDir,
       runInShell: true,
     );
   }
   stdout.write(res.stdout);
   stderr.write(res.stderr);
   return res.exitCode;
+}
+
+/// Whether the Firebase emulators answer on the app's ports (the same
+/// Auth 4337 / Firestore 8737 that test/constants/emulator_ports_test.dart
+/// pins). The integration_test suites drive them over localhost.
+Future<bool> _emulatorsReachable() async {
+  for (final port in const [4337, 8737]) {
+    try {
+      final socket = await Socket.connect(
+        'localhost',
+        port,
+        timeout: const Duration(seconds: 1),
+      );
+      socket.destroy();
+    } on Exception {
+      return false;
+    }
+  }
+  return true;
 }
