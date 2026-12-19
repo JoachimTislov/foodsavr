@@ -68,7 +68,8 @@ from github_app_key import (  # noqa: E402
 REGISTRY = Path(__file__).with_name("registry.toml")
 NAME_PATTERN = re.compile(r"[A-Z_][A-Z0-9_]*")
 REPO_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-AGENT_ENV_VARS = ("AGENT_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "T3CODE_THREAD_ID", "ANTIGRAVITY_AGENT")
+AGENT_ENV_VARS = ("AGENT_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "T3CODE_THREAD_ID", "GROK_SESSION_ID",
+                  "OPENCODE_SESSION_ID", "COPILOT_AGENT_SESSION_ID", "ANTIGRAVITY_AGENT", "ANTIGRAVITY_CONVERSATION_ID")
 ALPHABETS = {
     "hex": string.hexdigits[:16],
     "alnum": string.ascii_letters + string.digits,
