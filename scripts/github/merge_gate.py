@@ -6,10 +6,15 @@ the next safe step (ADR 0006, ADR 0007). Dry run by default; ``--apply`` mutates
 No label opts a PR in or holds it (#625): every non-draft PR from a trusted author
 in this repository is a candidate, and converting a PR to draft holds it.
 
-Repository variable ``AUTO_REVIEW`` picks the review mode (#594, ADR 0008): unset,
-empty or ``false`` (any case) is manual, and the gate merges nothing, so the owner
-merges directly; any other value is auto, so a head-bound attestation at the
-required tier is required.
+Two repository variables pick the gate's mode (#921). ``AUTO_MERGE`` owns
+integration: unset, empty or ``false`` (any case) is off, and the gate merges
+nothing, so the owner merges directly; any other value is on. While the ADR 0012
+switch below is active, an unset ``AUTO_MERGE`` defaults on, so an explicit
+``AUTO_MERGE=false`` is the emergency pause. ``AGENT_REVIEW`` owns automatic
+reviews: unset, empty or ``false`` (any case) is off, and a merge needs no
+review attestation; any other value is on, so a head-bound attestation at the
+required tier is required. Manual review requests (`@foodsavr-agent review`,
+dispatch) run regardless of ``AGENT_REVIEW``.
 
 A PR matching an owner-merge rule (``.agents/reviews/owner-merge.json``, read through
 ``pr_review.classify_pr``) is reported as ``owner merge`` and never merged by the gate.
@@ -99,7 +104,12 @@ REBASE_WAIT = timedelta(minutes=30)
 # Written by agent-ops.yml when an implement run did not succeed, such as a run paused
 # on a provider usage limit: its patch may be half-finished (#516).
 INCOMPLETE_RUN = re.compile(r"<!--\s*agent-run:\s*incomplete\s*-->", re.IGNORECASE)
-AUTO_REVIEW_VAR = "AUTO_REVIEW"
+AUTO_MERGE_VAR = "AUTO_MERGE"
+AGENT_REVIEW_VAR = "AGENT_REVIEW"
+# Shown when the ADR 0012 bypass holds while AUTO_MERGE is explicitly false (#921).
+RISK_BYPASS_UNTIL_WARNING = (
+    f"{RISK_BYPASS_VAR} is active but {AUTO_MERGE_VAR}=false: the gate merges nothing while the bypass holds."
+)
 BUMP = re.compile(r"\bfrom v?(\d+)\.(\d+)(?:\.(\d+))?\S* to v?(\d+)\.(\d+)(?:\.(\d+))?", re.IGNORECASE)
 
 TRAIN_REFS_QUERY = """
@@ -595,19 +605,32 @@ def quota_review_retry(
     return "request"
 
 
-def review_mode(value: str | None) -> str:
-    """Resolve ``AUTO_REVIEW`` to ``auto`` or ``manual`` (#594).
+def auto_merge_state(value: str | None, bypass_active: bool = False) -> str:
+    """Resolve ``AUTO_MERGE`` to ``on``, ``off`` or ``defaulted-on`` (#921).
 
-    Unset, empty or ``false`` (any case) is manual; every other value is auto. It
-    mirrors the workflow expression ``vars.AUTO_REVIEW != '' && vars.AUTO_REVIEW != 'false'``,
-    whose string comparison ignores case, so values are not trimmed.
+    Unset or empty reads as unset (the workflow passes an unset repository
+    variable as an empty environment value) and defaults on while ``RISK_BYPASS_UNTIL``
+    is active; ``false`` (any case) is the explicit emergency pause and always off.
+    Every other value is on. It mirrors the workflow expression
+    ``vars.AUTO_MERGE != '' && vars.AUTO_MERGE != 'false'``, whose string comparison
+    ignores case, so values are not trimmed.
     """
-    return "manual" if (value or "").lower() in {"", "false"} else "auto"
+    text = (value or "").lower()
+    if text == "false":
+        return "off"
+    if not text:
+        return "defaulted-on" if bypass_active else "off"
+    return "on"
 
 
-def is_self_managed(value: str | None) -> bool:
-    """Manual review mode: a missing attestation does not block."""
-    return review_mode(value) == "manual"
+def agent_review_state(value: str | None) -> str:
+    """Resolve ``AGENT_REVIEW`` to ``on`` or ``off`` (#921).
+
+    Unset, empty or ``false`` (any case) is off: no automatic reviews and no
+    merge-gate attestation requirement. Every other value is on. It mirrors
+    ``vars.AGENT_REVIEW != '' && vars.AGENT_REVIEW != 'false'``.
+    """
+    return "off" if (value or "").lower() in {"", "false"} else "on"
 
 
 def plan(
@@ -616,10 +639,15 @@ def plan(
     owner: str = "",
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
-    self_managed: bool = False,
+    auto_merge: bool = True,
+    require_attestation: bool = True,
     risk_bypass: bool = False,
 ) -> Plan:
-    """Choose the next safe step for the queue. Pure; see ADR 0006."""
+    """Choose the next safe step for the queue. Pure; see ADR 0006.
+
+    The defaults keep the pre-#921 behavior (the gate integrates and requires an
+    attestation); ``main`` passes the env-resolved switches instead.
+    """
     actions: list[tuple[str, PR]] = []
     report: list[tuple[int, str, str]] = []
     queue: list[PR] = []
@@ -630,8 +658,8 @@ def plan(
     for pr in sorted(prs, key=lambda p: p.number):
         if pr.draft:
             continue
-        if self_managed:
-            report.append((pr.number, "manual mode", f"{AUTO_REVIEW_VAR} is off; the owner merges directly"))
+        if not auto_merge:
+            report.append((pr.number, "paused", f"{AUTO_MERGE_VAR} is off; the owner merges directly"))
             continue
         trust = trust_blocker(pr, owner=owner, trusted_bots=trusted_bots)
         if trust:
@@ -650,7 +678,7 @@ def plan(
                 if pr.open_threads and "unresolved review thread" not in hard:
                     reasons.append(f"{pr.open_threads} unresolved review thread(s)")
                 report.append((pr.number, "owner merge", f"{rules}; remaining: {'; '.join(reasons)}"))
-            elif pr.review_running and now - (pr.review_started_at or pr.activity_at) < STALL_AFTER:
+            elif require_attestation and pr.review_running and now - (pr.review_started_at or pr.activity_at) < STALL_AFTER:
                 review_in_flight.append(pr)
                 report.append((pr.number, "owner merge", f"{rules}; remaining: Agent review running"))
             else:
@@ -665,21 +693,23 @@ def plan(
                 reasons.append(f"{pr.open_threads} unresolved review thread(s)")
             if pr.threads_truncated and "review threads truncated" not in hard:
                 reasons.append("review threads truncated (>100); resolve or inspect manually")
-            rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history)
-            if rev:
-                reasons.append(rev)
+            if require_attestation:
+                rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history)
+                if rev:
+                    reasons.append(rev)
             report.append((pr.number, "blocked", "; ".join(reasons)))
             continue
-        rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history)
-        review_activity_at = pr.review_started_at if pr.review_started_at is not None else pr.activity_at
-        # A requested review is waited for, so a rebase or merge never cancels it.
-        if pr.review_running and now - review_activity_at < STALL_AFTER:
-            review_in_flight.append(pr)
-            report.append((pr.number, "in flight", f"Agent review running ({rev})" if rev else "Agent review running"))
-            continue
-        if rev:
-            report.append((pr.number, "blocked", rev))
-            continue
+        if require_attestation:
+            rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history)
+            review_activity_at = pr.review_started_at if pr.review_started_at is not None else pr.activity_at
+            # A requested review is waited for, so a rebase or merge never cancels it.
+            if pr.review_running and now - review_activity_at < STALL_AFTER:
+                review_in_flight.append(pr)
+                report.append((pr.number, "in flight", f"Agent review running ({rev})" if rev else "Agent review running"))
+                continue
+            if rev:
+                report.append((pr.number, "blocked", rev))
+                continue
         queue.append(pr)
 
     # UNSTABLE only reflects non-required checks; the gate's own rollup and queue Validation must be green.
@@ -822,7 +852,7 @@ def plan_train(
     owner: str = "",
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
-    self_managed: bool = False,
+    auto_merge: bool = True,
     risk_bypass: bool = False,
 ) -> TrainPlan:
     """Plan speculative merge-train refs for queued PRs and stale refs to delete.
@@ -831,11 +861,11 @@ def plan_train(
     ``push=False``, though an existing train ref for slot 0 is retained while
     the PR stays open so its rebased PR run can reuse that tree). Slots
     ``1..depth`` are replayed linearly on top of ``develop`` and pushed when
-    their combined tree changes. Manual review mode merges nothing, so it keeps no train.
+    their combined tree changes. ``AUTO_MERGE`` off merges nothing, so it keeps no train.
     """
     managed_refs = sorted({ref for ref in existing_train_refs if ref.startswith(TRAIN_PREFIX)})
     effective_depth = resolve_train_depth(depth)
-    if effective_depth <= 0 or self_managed:
+    if effective_depth <= 0 or not auto_merge:
         return TrainPlan(slots=[], delete_refs=managed_refs)
 
     effective_history = history if history is not None else pr_review.load_history()
@@ -1261,12 +1291,15 @@ def summarize(
     rows: list[tuple[int, str, str]],
     done: list[str],
     train_notes: list[str] | None = None,
-    mode: str = "",
+    auto_merge: str = "",
+    agent_review: str = "",
     bypass_until: date | None = None,
 ) -> str:
     lines = ["## Merge gate", ""]
-    if mode:
-        lines += [f"**Review mode:** `{mode}` (`{AUTO_REVIEW_VAR}`)", ""]
+    if auto_merge:
+        lines += [f"**Auto-merge:** `{auto_merge}` (`{AUTO_MERGE_VAR}`)", ""]
+    if agent_review:
+        lines += [f"**Agent review:** `{agent_review}` (`{AGENT_REVIEW_VAR}`)", ""]
     if bypass_until:
         lines += [f"**Risk bypass active** until {bypass_until.isoformat()} (`{RISK_BYPASS_VAR}`, ADR 0012)", ""]
     lines += ["| PR | State | Detail |", "|---|---|---|"]
@@ -1293,16 +1326,31 @@ def main(argv: list[str] | None = None) -> int:
     if args.apply and not serialize(args.repo):
         print("Superseded by a newer merge-gate run.")
         return 0
-    mode = review_mode(os.environ.get(AUTO_REVIEW_VAR))
-    self_managed = mode == "manual"
-    if self_managed:
-        print(f"review-mode=manual ({AUTO_REVIEW_VAR} unset or false): the gate merges nothing; the owner merges directly.")
-    else:
-        print(f"review-mode=auto ({AUTO_REVIEW_VAR} set): a head-bound review attestation is required.")
     gh = GitHub(args.repo, args.apply)
     trusted_bots = trusted_bot_set(args.trusted_bot)
+    merge_state = auto_merge_state(os.environ.get(AUTO_MERGE_VAR))
     bypass_value, bypass_error = gh.risk_bypass_value()
     bypass_until = risk_bypass_until(bypass_value)
+    # An unset AUTO_MERGE defaults on while the ADR 0012 bypass holds (#921).
+    if merge_state == "off":
+        merge_state = auto_merge_state(os.environ.get(AUTO_MERGE_VAR), bypass_until is not None)
+    review_state = agent_review_state(os.environ.get(AGENT_REVIEW_VAR))
+    auto_merge = merge_state != "off"
+    require_attestation = review_state == "on"
+    if merge_state == "defaulted-on":
+        print(f"auto-merge=defaulted-on ({AUTO_MERGE_VAR} unset while {RISK_BYPASS_VAR} is active, ADR 0012): "
+              f"the gate integrates eligible PRs without an {AUTO_MERGE_VAR} variable.")
+    elif auto_merge:
+        print(f"auto-merge=on ({AUTO_MERGE_VAR} set): the gate integrates eligible PRs.")
+    else:
+        print(f"auto-merge=off ({AUTO_MERGE_VAR} unset or false): the gate merges nothing; the owner merges directly.")
+    if require_attestation:
+        print(f"agent-review=on ({AGENT_REVIEW_VAR} set): a head-bound review attestation is required.")
+    else:
+        print(f"agent-review=off ({AGENT_REVIEW_VAR} unset or false): merges need no agent-review attestation; "
+              f"request one with @foodsavr-agent review or make agent-review.")
+    if bypass_until and not auto_merge:
+        print(f"warning: {RISK_BYPASS_UNTIL_WARNING}")
     if bypass_until:
         print(f"risk-bypass=active ({RISK_BYPASS_VAR}={bypass_until.isoformat()}): ADR 0012 lifts the owner-merge rules marked lift.")
     elif bypass_error:
@@ -1327,7 +1375,7 @@ def main(argv: list[str] | None = None) -> int:
             prs = gh.prs()
         seen.update((p.number, p) for p in prs)
         gh.populate_patch_ids(prs)
-        if args.apply and not self_managed:
+        if args.apply and require_attestation:
             for pr in prs:
                 if pr.number in retried:
                     continue
@@ -1358,7 +1406,8 @@ def main(argv: list[str] | None = None) -> int:
             datetime.now(timezone.utc),
             owner=gh.owner,
             trusted_bots=trusted_bots,
-            self_managed=self_managed,
+            auto_merge=auto_merge,
+            require_attestation=require_attestation,
             risk_bypass=bypass_until is not None,
         )
         rows = result.report
@@ -1408,7 +1457,7 @@ def main(argv: list[str] | None = None) -> int:
             depth=train_depth,
             owner=gh.owner,
             trusted_bots=trusted_bots,
-            self_managed=self_managed,
+            auto_merge=auto_merge,
             risk_bypass=bypass_until is not None,
         )
         try:
@@ -1437,7 +1486,8 @@ def main(argv: list[str] | None = None) -> int:
         rows,
         done,
         train_notes=train_notes,
-        mode=mode,
+        auto_merge=merge_state,
+        agent_review=review_state,
         bypass_until=bypass_until,
     )
     print(text)

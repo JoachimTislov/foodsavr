@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cancel and drain active merge-gate runs after AUTO_REVIEW is switched off."""
+"""Cancel and drain active merge-gate runs after AUTO_MERGE is switched off."""
 from __future__ import annotations
 
 import argparse

@@ -131,13 +131,13 @@ workflows.
 
 `integrate-pr.json` is a read-only triage and verification workflow for
 assessing whether a readied PR meets ADR 0006 criteria (non-draft, non-fork,
-trusted author, declared door, required adaptive review tier when automatic
-review mode requires it, green check rollup, and no unresolved review threads)
+trusted author, declared door, required adaptive review tier when
+`AGENT_REVIEW` requires it, green check rollup, and no unresolved review threads)
 and identifies any owner-merge rule and remaining owner action before the merge
 gate assesses it. An owner-merge classification means the gate will not merge
 that PR, even when CI and review pass; the owner performs that merge directly.
-The gate integrates eligible PRs only when `AUTO_REVIEW` is on. In manual review
-mode it merges nothing, and the owner merges directly after checks pass. Because
+The gate integrates eligible PRs only when `AUTO_MERGE` is on. With it off it
+merges nothing, and the owner merges directly after checks pass. Because
 the workflow runs with `"network": "none"` and `"github": "none"`, callers pre-stage the
 target PR snapshot into `.agents/state/pr-<N>.json` and `.agents/state/pr-<N>.md`
 and bind `references.prs` and the adaptive review tier before invoking

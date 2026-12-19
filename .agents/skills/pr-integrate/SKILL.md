@@ -18,8 +18,10 @@ Paginate every list:
 ```sh
 gh pr list --state open --limit 1000 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeStateStatus,reviewDecision,labels,author,isCrossRepository,body,updatedAt
 GITHUB_REPOSITORY=$(gh repo view --json nameWithOwner -q .nameWithOwner) \
-  AUTO_REVIEW=$(gh variable get AUTO_REVIEW 2>/dev/null) \
-  python3 scripts/github/merge_gate.py   # dry run with CI's mode and ADR 0012 switch: the gate's verdict per PR
+  AUTO_MERGE=$(gh variable get AUTO_MERGE 2>/dev/null) \
+  AGENT_REVIEW=$(gh variable get AGENT_REVIEW 2>/dev/null) \
+  RISK_BYPASS_UNTIL=$(gh variable get RISK_BYPASS_UNTIL 2>/dev/null) \
+  python3 scripts/github/merge_gate.py   # dry run with CI's switches and ADR 0012 bypass: the gate's verdict per PR
 ```
 
 With a scope label, keep only PRs that carry it or whose `Closes #N` issue carries it. Done when every PR in scope has its head SHA, base, labels, and the gate's verdict; the gate skips PRs not based on `develop`, so a stacked PR records `stacked on #<parent>` instead.
