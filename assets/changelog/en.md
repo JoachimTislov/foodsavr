@@ -1,3 +1,7 @@
+## 2026-12-20
+
+- The multi-scan list now keeps the newest scan visible at the bottom instead of adding it below the fold, and a hard barcode read now suggests the torch, then focus, then manual entry after a few silent seconds.
+
 ## 2026-12-19
 
 - Bakery and pantry items bought from a shopping list now get an estimated expiry date, same as other categories.
