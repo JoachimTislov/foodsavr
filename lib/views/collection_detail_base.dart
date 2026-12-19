@@ -23,6 +23,8 @@ import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
+import '../services/feature_module_registry.dart';
 import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../utils/collection_types.dart';
@@ -627,7 +629,9 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     selection: selection,
     items: shown,
     expiringSoonDays: collectionPreferences.expiringSoonDays,
-    byStatus: currentCollection.type != CollectionType.shoppingList,
+    byStatus:
+        currentCollection.type != CollectionType.shoppingList &&
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.expiryTracking),
     // Free-text items exist only on their shopping list.
     onMove: !selection.among(shown.map((p) => p.id)).any(isTextItem)
         ? () => changeSelected(shown, move: true)

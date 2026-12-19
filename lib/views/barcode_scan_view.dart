@@ -29,6 +29,8 @@ import '../widgets/product/product_lookup_panel.dart';
 import '../widgets/product/web_barcode_scanner.dart';
 import '../controllers/pwa_install_controller.dart';
 import '../interfaces/i_auth_service.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
+import '../services/feature_module_registry.dart';
 
 class BarcodeScanView extends StatefulWidget {
   const BarcodeScanView({
@@ -377,6 +379,10 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                       getIt<InventoryApi>(),
                       getIt<ScanStockService>(),
                       userId,
+                      expiryTracking: FeatureModuleScope.isEnabled(
+                        context,
+                        FeatureModuleIds.expiryTracking,
+                      ),
                     ),
                   );
                 }
@@ -516,13 +522,18 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                                   ),
                             child: Text('product.addWithoutBarcode'.tr()),
                           ),
-                          TextButton.icon(
-                            onPressed: _submitted
-                                ? null
-                                : () => _submit(BarcodeScanAction.expiryFirst),
-                            icon: const Icon(Icons.event_outlined),
-                            label: Text('product.expiryFirst'.tr()),
-                          ),
+                          if (FeatureModuleScope.isEnabled(
+                            context,
+                            FeatureModuleIds.expiryTracking,
+                          ))
+                            TextButton.icon(
+                              onPressed: _submitted
+                                  ? null
+                                  : () =>
+                                        _submit(BarcodeScanAction.expiryFirst),
+                              icon: const Icon(Icons.event_outlined),
+                              label: Text('product.expiryFirst'.tr()),
+                            ),
                         ],
                       ),
                     ),
