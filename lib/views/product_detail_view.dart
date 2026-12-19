@@ -155,18 +155,17 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     return () => onChanged?.call();
   }
 
+  bool get _canAddExpiry =>
+      FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory) &&
+      FeatureModuleScope.isEnabled(context, FeatureModuleIds.expiryTracking);
+
   Future<void> _addExpiry() async {
-    if (!FeatureModuleScope.isEnabled(
-      context,
-      FeatureModuleIds.expiryTracking,
-    )) {
-      return;
-    }
+    if (!_canAddExpiry) return;
     final input = await AddExpirySheet.show(
       context,
       expiryCapture: getIt<ExpiryCapture>(),
     );
-    if (input == null || !mounted) return;
+    if (input == null || !mounted || !_canAddExpiry) return;
     try {
       if (getIt.isRegistered<InventoryEntryApi>()) {
         final ownerId = _authService.getUserId() ?? _currentProduct.userId;
@@ -368,10 +367,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                       ),
                       const SizedBox(height: 8),
                     ],
-                    if (FeatureModuleScope.isEnabled(
-                      context,
-                      FeatureModuleIds.expiryTracking,
-                    )) ...[
+                    if (writesOn && expiryOn) ...[
                       FilledButton.tonalIcon(
                         onPressed: _addExpiry,
                         icon: const Icon(Icons.event_available),
