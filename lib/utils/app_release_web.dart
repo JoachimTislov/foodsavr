@@ -5,17 +5,27 @@ import 'package:web/web.dart' as web;
 
 /// Returns the currently deployed web release revision, bypassing caches.
 Future<String?> fetchServedReleaseRevision() async {
-  final uri = Uri.base.resolve(
-    '/release.json?check=${DateTime.now().millisecondsSinceEpoch}',
+  // The document base honors <base href>, so a build served from a sub-path
+  // (BASE_HREF=/app/) finds its own release.json. Uri.base is location.href,
+  // which a path-strategy deep link would resolve against the wrong directory.
+  final base = Uri.parse(web.document.baseURI);
+  final uri = base.resolve(
+    'release.json?check=${DateTime.now().millisecondsSinceEpoch}',
   );
   final response = await http
       .get(uri, headers: const {'Cache-Control': 'no-cache'})
       .timeout(const Duration(seconds: 5));
   if (response.statusCode != 200) return null;
-  final data = jsonDecode(response.body);
-  if (data is! Map<String, dynamic>) return null;
-  final revision = data['revision'];
-  return revision is String && revision.isNotEmpty ? revision : null;
+  try {
+    final data = jsonDecode(response.body);
+    if (data is! Map<String, dynamic>) return null;
+    final revision = data['revision'];
+    return revision is String && revision.isNotEmpty ? revision : null;
+  } on FormatException {
+    // Hosting rewrites a missing release.json to index.html with HTTP 200, so
+    // the status guard never fires; a non-JSON body means no release metadata.
+    return null;
+  }
 }
 
 /// Reloads the current web page to pick up a newly deployed build.
