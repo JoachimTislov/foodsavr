@@ -19,8 +19,18 @@ Future<String?> fetchServedReleaseRevision() async {
 }
 
 /// Reloads the current web page to pick up a newly deployed build.
+///
+/// A Flutter release bundle is one compiled module and cannot be swapped in
+/// place, so new code only runs after a full page load. The page decides how:
+/// it asks the waiting service worker to take over and reloads once it does,
+/// which keeps the running bundle and the cached assets on the same version.
+/// Without a waiting worker it reloads immediately.
 void reloadPage() {
   try {
-    web.window.location.reload();
-  } catch (_) {}
+    web.window.dispatchEvent(web.Event('foodsavr-apply-update'));
+  } catch (_) {
+    try {
+      web.window.location.reload();
+    } catch (_) {}
+  }
 }

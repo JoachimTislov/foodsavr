@@ -24,9 +24,18 @@ self.addEventListener('install', (event) => {
             }),
           ),
         ),
-      )
-      .then(() => self.skipWaiting()),
+      ),
   );
+});
+
+// A new worker waits until the page asks it to take over, so the update lands
+// when the user accepts the in-app Refresh banner. A Flutter release bundle
+// cannot swap itself in place, so activating early would leave the open tab
+// running the previous bundle against the new assets.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
