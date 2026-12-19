@@ -148,6 +148,20 @@ void main() {
     expect(find.byType(ReceiptScanView), findsNothing);
     expect(find.text('Scan Barcode'), findsOneWidget);
   }, variant: android);
+
+  testWidgets('expiry tracking off hides expiry sort and filters', (
+    tester,
+  ) async {
+    await pump(tester, without('module_expiry_tracking'));
+
+    expect(find.text('Expires Soon'), findsNothing);
+    expect(find.text('Expired'), findsNothing);
+    expect(find.text('Fresh'), findsNothing);
+    await tester.tap(find.byTooltip('Sort products'));
+    await tester.pumpAndSettle();
+    expect(find.text('Soonest expiry'), findsNothing);
+    expect(find.text('Name'), findsOneWidget);
+  });
 }
 
 /// Full-width rounded banner behind [title].

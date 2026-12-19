@@ -13,7 +13,9 @@ import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../services/collection_service.dart';
+import '../services/feature_module_registry.dart';
 import '../utils/collection_types.dart';
 import '../utils/expiry_capture.dart';
 import '../utils/stock_status.dart';
@@ -181,6 +183,12 @@ class _EntryDetailViewState extends State<EntryDetailView> {
   );
 
   Future<void> _editDate() async {
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    )) {
+      return;
+    }
     final entry = _entry;
     if (entry == null) return;
     final date = await AdaptiveSheet.show<DateTime>(
@@ -206,6 +214,12 @@ class _EntryDetailViewState extends State<EntryDetailView> {
   }
 
   Future<void> _clearDate() async {
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    )) {
+      return;
+    }
     final entry = _entry;
     if (entry == null || entry.expiryDate == null) return;
     await _run(
@@ -361,6 +375,10 @@ class _EntryDetailViewState extends State<EntryDetailView> {
     final expiringSoonDays = watchPropertyValue(
       (CollectionPreferencesController c) => c.expiringSoonDays,
     );
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -380,8 +398,10 @@ class _EntryDetailViewState extends State<EntryDetailView> {
                     expiringSoonDays: expiringSoonDays,
                     onUse: _use,
                     onDiscard: _discard,
-                    onEditDate: _editDate,
-                    onClearDate: entry.expiryDate == null ? null : _clearDate,
+                    onEditDate: expiryOn ? _editDate : null,
+                    onClearDate: !expiryOn || entry.expiryDate == null
+                        ? null
+                        : _clearDate,
                     onMove: _move,
                     onEditRegistration: _editRegistration,
                     onDelete: _delete,
@@ -435,7 +455,7 @@ class _EntryContent extends StatelessWidget {
   final int expiringSoonDays;
   final VoidCallback onUse;
   final VoidCallback onDiscard;
-  final VoidCallback onEditDate;
+  final VoidCallback? onEditDate;
   final VoidCallback? onClearDate;
   final VoidCallback onMove;
   final VoidCallback onEditRegistration;
@@ -633,7 +653,7 @@ class _ExpiryRow extends StatelessWidget {
 
   final InventoryEntry entry;
   final bool busy;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
   final VoidCallback? onClear;
 
   @override
@@ -665,11 +685,12 @@ class _ExpiryRow extends StatelessWidget {
                   style: theme.textTheme.bodyLarge,
                 ),
         ),
-        IconButton(
-          icon: const Icon(Icons.event_available),
-          tooltip: 'product.addExpiry'.tr(),
-          onPressed: busy ? null : onEdit,
-        ),
+        if (onEdit != null)
+          IconButton(
+            icon: const Icon(Icons.event_available),
+            tooltip: 'product.addExpiry'.tr(),
+            onPressed: busy ? null : onEdit,
+          ),
         if (onClear != null)
           IconButton(
             icon: const Icon(Icons.event_busy),

@@ -7,7 +7,14 @@ import '../../constants/material3_config.dart';
 class AccountKickstartCard extends StatelessWidget {
   final VoidCallback onRegisterOwned;
 
-  const AccountKickstartCard({super.key, required this.onRegisterOwned});
+  /// When false, the register-owned action is omitted.
+  final bool offerRegistration;
+
+  const AccountKickstartCard({
+    super.key,
+    required this.onRegisterOwned,
+    this.offerRegistration = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -50,10 +57,11 @@ class AccountKickstartCard extends StatelessWidget {
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  TextButton(
-                    onPressed: onRegisterOwned,
-                    child: Text('batchExpiry.registerOwned'.tr()),
-                  ),
+                  if (offerRegistration)
+                    TextButton(
+                      onPressed: onRegisterOwned,
+                      child: Text('batchExpiry.registerOwned'.tr()),
+                    ),
                 ],
               ),
             ),

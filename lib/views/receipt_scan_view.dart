@@ -135,19 +135,7 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
         !FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan)) {
       _closingForModule = true;
       _revision++;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _tearDownCamera();
-        final route = ModalRoute.of(context);
-        final navigator = Navigator.of(context);
-        if (route == null) {
-          navigator.pop(false);
-          return;
-        }
-        if (!route.isActive) return;
-        navigator.popUntil((candidate) => candidate == route);
-        if (route.isCurrent) navigator.pop(false);
-      });
+      scheduleModuleOffPop(context, result: false, beforePop: _tearDownCamera);
     }
   }
 
@@ -367,8 +355,6 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
     final modules = context
         .getInheritedWidgetOfExactType<FeatureModuleScope>()
         ?.modules;
-    final canTrackExpiry =
-        modules?.isEnabled(FeatureModuleIds.expiryTracking) ?? true;
     final onIngested = widget.onIngested;
     try {
       final (:result, :review) = await pending.ingestReceipt(
@@ -393,6 +379,10 @@ class _ReceiptScanViewState extends State<ReceiptScanView>
       if (added) onIngested?.call(result.savedProducts);
       if (!mounted) return;
       HapticFeedback.vibrate();
+      final canTrackExpiry = FeatureModuleScope.isEnabled(
+        context,
+        FeatureModuleIds.expiryTracking,
+      );
       messenger.showSnackBar(
         SnackBar(
           content: Text(switch ((result.alreadyAdded, toReview)) {

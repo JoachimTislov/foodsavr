@@ -852,7 +852,10 @@
       "inventory": "Beholdning",
       "barcodeScan": "Strekkodeskanning",
       "sharedCatalog": "Delt produktkatalog",
-      "receiptScan": "Kvitteringsskanning"
+      "receiptScan": "Kvitteringsskanning",
+      "shoppingLists": "Handlelister",
+      "activity": "Aktivitet",
+      "basicInsights": "Innsikt"
     },
     "domains": {
       "title": "Domeneaktivitet",

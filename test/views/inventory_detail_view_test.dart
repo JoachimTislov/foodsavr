@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +12,9 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
@@ -105,10 +109,14 @@ void main() {
 
   tearDown(() => getIt.reset());
 
-  Future<void> pumpInventory(WidgetTester tester) async {
+  Future<void> pumpInventory(
+    WidgetTester tester, {
+    FeatureModuleRegistry? modules,
+  }) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    const home = CollectionDetailView(collection: inventory);
     await tester.pumpWidget(
       EasyLocalization(
         supportedLocales: const [Locale('en')],
@@ -121,7 +129,9 @@ void main() {
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
             locale: context.locale,
-            home: const CollectionDetailView(collection: inventory),
+            home: modules == null
+                ? home
+                : FeatureModuleScope(modules: modules, child: home),
           ),
         ),
       ),
@@ -364,4 +374,25 @@ void main() {
       expect(find.text('Register what you already have'), findsNothing);
     },
   );
+
+  testWidgets('expiry tracking off hides expiry sort and filters', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pumpInventory(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_expiry_tracking',
+      ),
+    );
+
+    expect(find.text('Expires Soon'), findsNothing);
+    expect(find.text('Expired'), findsNothing);
+    expect(find.text('Fresh'), findsNothing);
+    await tester.tap(find.byTooltip('Sort products'));
+    await tester.pumpAndSettle();
+    expect(find.text('Soonest expiry'), findsNothing);
+    expect(find.text('Name'), findsOneWidget);
+  });
 }

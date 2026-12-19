@@ -695,7 +695,13 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                   const SizedBox(height: 24),
                   ExpiriesSection(
                     batches: _batches,
-                    onAdd: _addExpiry,
+                    onAdd:
+                        FeatureModuleScope.isEnabled(
+                          context,
+                          FeatureModuleIds.expiryTracking,
+                        )
+                        ? _addExpiry
+                        : null,
                     onScan:
                         FeatureModuleScope.isEnabled(
                           context,

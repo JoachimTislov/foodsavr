@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,8 @@ import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/domains/suggestions/api.dart';
 import 'package:foodsavr/domains/suggestions/testing.dart';
 import 'package:foodsavr/models/stocked_product.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
@@ -203,6 +206,7 @@ void main() {
     Locale locale = const Locale('en'),
     double width = 400,
     double textScale = 0.3,
+    FeatureModuleRegistry? modules,
   }) async {
     tester.view.physicalSize = Size(width, 1600);
     tester.view.devicePixelRatio = 1;
@@ -227,7 +231,12 @@ void main() {
               colorSchemeSeed: const Color(0xFF13C8EC),
               brightness: Brightness.dark,
             ),
-            home: const Scaffold(body: DashboardView()),
+            home: modules == null
+                ? const Scaffold(body: DashboardView())
+                : FeatureModuleScope(
+                    modules: modules,
+                    child: const Scaffold(body: DashboardView()),
+                  ),
           ),
         ),
       ),
@@ -609,6 +618,42 @@ void main() {
     // A started account is not welcomed again.
     expect(find.byType(AccountKickstartCard), findsNothing);
   });
+
+  testWidgets('expiry tracking off hides expiry lists and registration', (
+    tester,
+  ) async {
+    showStock([_expiringIn('old', -3), _expiringIn('soon', 2)]);
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pump(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_expiry_tracking',
+      ),
+    );
+
+    expect(find.byType(ExpiredItemsSection), findsNothing);
+    expect(find.byType(ExpiringSoonSection), findsNothing);
+    expect(find.text('Date stock'), findsNothing);
+  });
+
+  testWidgets(
+    'empty dashboard hides registration while expiry tracking is off',
+    (tester) async {
+      showStock(const []);
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      await pump(
+        tester,
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_expiry_tracking',
+        ),
+      );
+
+      expect(find.byType(AccountKickstartCard), findsOneWidget);
+      expect(find.text('Register what you already have'), findsNothing);
+    },
+  );
 
   testWidgets('Date stock opens the batch expiry session', (tester) async {
     await pump(tester, textScale: 0.5);

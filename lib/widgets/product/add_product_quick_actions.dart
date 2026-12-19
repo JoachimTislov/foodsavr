@@ -128,11 +128,12 @@ class _AddProductQuickActionsState extends State<AddProductQuickActions> {
                   // The replacement reloads on its own.
                   : () => scanReceipt().then((_) => false),
             ),
-          _action(
-            'quickActions.import'.tr(),
-            Icons.playlist_add,
-            () => widget.quickImport.show(context, collectionId: listId),
-          ),
+          if (enabled(FeatureModuleIds.shoppingLists))
+            _action(
+              'quickActions.import'.tr(),
+              Icons.playlist_add,
+              () => widget.quickImport.show(context, collectionId: listId),
+            ),
         ],
         child: widget.child,
       ),

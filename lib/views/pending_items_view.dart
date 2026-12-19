@@ -8,10 +8,13 @@ import '../constants/material3_config.dart';
 import '../controllers/pending_items_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../models/product_model.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
+import '../services/feature_module_registry.dart';
 import '../services/product_service.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/empty_state_widget.dart';
+import '../widgets/common/feature_module_resolver_scope.dart';
 import '../widgets/pending/pending_review_card.dart';
 
 /// Lets the user add or discard the scanned receipt lines that were not
@@ -22,14 +25,35 @@ class PendingItemsView extends WatchingStatefulWidget {
 
   static const path = '/pending-items';
 
-  /// Opens the review above the whole app.
+  /// Opens the review above the whole app, keeping the caller's feature
+  /// modules.
   static Future<void> open(BuildContext context) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan)) {
+      return Future<void>.value();
+    }
     final router = GoRouter.maybeOf(context);
     if (router != null) return router.push<void>(path);
-    return Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push<void>(MaterialPageRoute(builder: (_) => const PendingItemsView()));
+    final resolverScope = context
+        .findAncestorWidgetOfExactType<FeatureModuleResolverScope>();
+    final resolved = context
+        .getInheritedWidgetOfExactType<FeatureModuleScope>()
+        ?.modules;
+    return Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) {
+          const view = PendingItemsView();
+          if (resolverScope != null) {
+            return FeatureModuleResolverScope(
+              resolver: resolverScope.resolver,
+              child: view,
+            );
+          }
+          return resolved == null
+              ? view
+              : FeatureModuleScope(modules: resolved, child: view);
+        },
+      ),
+    );
   }
 
   @override
@@ -41,11 +65,22 @@ class _PendingItemsViewState extends State<PendingItemsView> {
 
   /// The user's products, offered as targets for each kept line (#739).
   List<Product> _products = const [];
+  bool _closingForModule = false;
 
   @override
   void initState() {
     super.initState();
     _loadProducts();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan)) {
+      _closingForModule = true;
+      scheduleModuleOffPop(context);
+    }
   }
 
   /// Loads the catalog to pick a target product from. When it is unreadable

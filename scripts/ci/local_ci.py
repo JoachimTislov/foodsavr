@@ -121,7 +121,8 @@ GROUPS: dict[str, Group] = {
     "dart": Group(
         paths=["**.dart", "lib/**", "packages/**", "test/**", "assets/**",
                "specs/registries/feature-modules.yaml",
-               "scripts/ci/*.dart", "scripts/ci/di_roots_baseline.txt",
+               "deploy/remote-config/**",
+               "scripts/ci/*.dart", "scripts/infra/*.dart", "scripts/ci/di_roots_baseline.txt",
                "scripts/ci/domain_imports_baseline.txt", "pubspec.yaml", "pubspec.lock",
                "analysis_options.yaml", "integration_test/**", "test_driver/**", DART_WORKFLOW],
         commands=[
@@ -457,7 +458,8 @@ def cache_key(name: str) -> Path | None:
 
 # Changes that can break the shaped artifacts or the registry anchors (ADR 0004).
 SHAPE_PATHS = ["lib/models/**", "packages/core/lib/**", "packages/foodsavr_deploy/lib/src/model/**",
-               "specs/schemas/**", "specs/registries/**", "scripts/ci/check_shape_sync.dart"]
+               "specs/schemas/**", "specs/registries/**", "scripts/ci/check_shape_sync.dart",
+               "deploy/remote-config/**"]
 
 
 # Changes that can add a service-locator lookup outside the composition roots (#593).

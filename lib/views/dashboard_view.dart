@@ -18,6 +18,7 @@ import '../widgets/collection/quick_import_shopping_dialog.dart';
 import '../utils/collection_types.dart';
 import '../widgets/collection/account_kickstart_card.dart';
 import '../widgets/common/content_constraint.dart';
+import '../widgets/common/feature_module_resolver_scope.dart';
 import '../widgets/common/pwa_install_banner.dart';
 import '../widgets/common/refresh_on_return.dart';
 import '../widgets/common/retry_scaffold.dart';
@@ -38,7 +39,9 @@ import '../services/product_service.dart';
 import '../widgets/product/stock_actions.dart';
 import '../controllers/pwa_install_controller.dart';
 import '../interfaces/i_auth_service.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../services/data_export_service.dart';
+import '../services/feature_module_registry.dart';
 
 /// The dashboard. Compact windows keep one column. From the medium window
 /// size up, expiry and collection sections share rows.
@@ -86,6 +89,12 @@ class DashboardView extends WatchingWidget {
     }
 
     Future<void> registerOwned() async {
+      if (!FeatureModuleScope.isEnabled(
+        context,
+        FeatureModuleIds.expiryTracking,
+      )) {
+        return;
+      }
       if (await getIt<ProductAddHelper>().startExpiryFirstFlow(context) ==
           true) {
         await reload();
@@ -98,6 +107,10 @@ class DashboardView extends WatchingWidget {
         : Material3Config.spacing24;
     const gap = SizedBox(height: Material3Config.spacing24);
     final estimated = controller.estimatedProducts;
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
     // A registered expiry is the use-first behavior trigger: the use-soon
     // list leads, and the shopping-suggestion strip is not the default.
     final useFirst = insights.hasExpiries;
@@ -112,18 +125,42 @@ class DashboardView extends WatchingWidget {
       userId: getIt<IAuthService>().getUserId(),
       onChanged: reload,
       useFirst: useFirst,
-      banner: estimated.isEmpty
+      banner: estimated.isEmpty || !expiryOn
           ? null
           : EstimatedCountBanner(
               count: estimated.length,
               onReview: () async {
+                if (!FeatureModuleScope.isEnabled(
+                  context,
+                  FeatureModuleIds.expiryTracking,
+                )) {
+                  return;
+                }
+                final resolverScope = context
+                    .findAncestorWidgetOfExactType<
+                      FeatureModuleResolverScope
+                    >();
+                final resolved = context
+                    .getInheritedWidgetOfExactType<FeatureModuleScope>()
+                    ?.modules;
                 await Navigator.of(context).push<void>(
                   MaterialPageRoute(
-                    builder: (_) => ExpiryReviewView(
-                      products: controller.estimatedProducts,
-                      service: getIt<ProductService>(),
-                      capture: getIt<ExpiryCapture>(),
-                    ),
+                    builder: (_) {
+                      final view = ExpiryReviewView(
+                        products: controller.estimatedProducts,
+                        service: getIt<ProductService>(),
+                        capture: getIt<ExpiryCapture>(),
+                      );
+                      if (resolverScope != null) {
+                        return FeatureModuleResolverScope(
+                          resolver: resolverScope.resolver,
+                          child: view,
+                        );
+                      }
+                      return resolved == null
+                          ? view
+                          : FeatureModuleScope(modules: resolved, child: view);
+                    },
                   ),
                 );
                 await reload();
@@ -131,7 +168,8 @@ class DashboardView extends WatchingWidget {
             ),
     );
     final registerOwnedCard =
-        !controller.isEmptyAccount &&
+        expiryOn &&
+            !controller.isEmptyAccount &&
             insights.recentReceiptItemCount > 0 &&
             insights.productCount <= 20
         ? Card(
@@ -154,7 +192,7 @@ class DashboardView extends WatchingWidget {
                 : null,
           )
         : StockActions(getIt<ProductService>(), getIt<UserErrors>());
-    final expiredSection = controller.expired.isEmpty
+    final expiredSection = !expiryOn || controller.expired.isEmpty
         ? null
         : ExpiredItemsSection(
             stockActions: stockActions,
@@ -162,7 +200,7 @@ class DashboardView extends WatchingWidget {
             onChanged: reload,
             routes: getIt<IntentRoutes>(),
           );
-    final expiringSection = controller.expiringSoon.isEmpty
+    final expiringSection = !expiryOn || controller.expiringSoon.isEmpty
         ? null
         : ExpiringSoonSection(
             stockActions: stockActions,
@@ -180,6 +218,10 @@ class DashboardView extends WatchingWidget {
       collections: controller.inventories,
       productCounts: controller.productCounts,
       onChanged: reload,
+    );
+    final shoppingListsOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.shoppingLists,
     );
     final shoppingLists = DashboardCollectionsSection(
       createFlow: getIt<CollectionCreateFlow>(),
@@ -250,7 +292,10 @@ class DashboardView extends WatchingWidget {
               ),
               gap,
               if (controller.isEmptyAccount) ...[
-                AccountKickstartCard(onRegisterOwned: registerOwned),
+                AccountKickstartCard(
+                  onRegisterOwned: registerOwned,
+                  offerRegistration: expiryOn,
+                ),
                 gap,
               ],
               if (useFirst) ...[
@@ -276,15 +321,14 @@ class DashboardView extends WatchingWidget {
                   if (expiringSection != null) ...[expiringSection, gap],
                 ],
                 inventorySection,
-                gap,
-                shoppingLists,
+                if (shoppingListsOn) ...[gap, shoppingLists],
               ] else
                 DashboardSectionGrid(
                   rows: [
                     if (!useFirst &&
                         (expiredSection != null || expiringSection != null))
                       [?expiredSection, ?expiringSection],
-                    [inventorySection, shoppingLists],
+                    [inventorySection, if (shoppingListsOn) shoppingLists],
                   ],
                 ),
               PwaInstallBanner(

@@ -29,6 +29,8 @@ import '../interfaces/i_auth_service.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../utils/expiry_capture.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
+import '../services/feature_module_registry.dart';
 
 class ProductDetailView extends WatchingStatefulWidget {
   final StockedProduct product;
@@ -154,6 +156,12 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   }
 
   Future<void> _addExpiry() async {
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    )) {
+      return;
+    }
     final input = await AddExpirySheet.show(
       context,
       expiryCapture: getIt<ExpiryCapture>(),
@@ -350,12 +358,17 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                       ),
                       const SizedBox(height: 8),
                     ],
-                    FilledButton.tonalIcon(
-                      onPressed: _addExpiry,
-                      icon: const Icon(Icons.event_available),
-                      label: Text('product.addExpiry'.tr()),
-                    ),
-                    const SizedBox(height: 24),
+                    if (FeatureModuleScope.isEnabled(
+                      context,
+                      FeatureModuleIds.expiryTracking,
+                    )) ...[
+                      FilledButton.tonalIcon(
+                        onPressed: _addExpiry,
+                        icon: const Icon(Icons.event_available),
+                        label: Text('product.addExpiry'.tr()),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                     // Description section
                     if (product.description.isNotEmpty) ...[
                       Text(

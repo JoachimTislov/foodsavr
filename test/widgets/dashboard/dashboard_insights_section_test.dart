@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/dashboard_insights.dart';
+import 'package:foodsavr/models/waste_insight.dart';
+import 'package:foodsavr/widgets/insights/waste_insight_card.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/services/camera_permission_service.dart';
@@ -53,6 +55,7 @@ void main() {
     double width = 400,
     String language = 'en',
     FeatureModuleRegistry? modules,
+    WasteInsight? waste,
   }) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
@@ -73,6 +76,7 @@ void main() {
                     CameraPermissionService(CameraPreferenceService()),
                   ),
                   insights: insights,
+                  waste: waste,
                   onChanged: () async {},
                 ),
               ),
@@ -182,6 +186,7 @@ void main() {
   for (final (key, hidden) in [
     ('module_expiry_tracking', 'Date stock'),
     ('module_receipt_scan', 'Scan Receipt'),
+    ('module_shopping_lists', 'New Shopping List'),
   ]) {
     testWidgets('switching off $key hides only $hidden', (tester) async {
       mockCameras(tester, const [
@@ -208,6 +213,43 @@ void main() {
       }
     });
   }
+
+  testWidgets('switching off basic insights hides expiry figures and waste', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pump(
+      tester,
+      filled,
+      waste: const WasteInsight(current: UsageTotals(used: 6, discarded: 2)),
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (candidate) => candidate != 'module_basic_insights',
+      ),
+    );
+
+    expect(find.text('Expiring Soon'), findsNothing);
+    expect(find.text('Expired'), findsNothing);
+    expect(find.byType(WasteInsightCard), findsNothing);
+    expect(find.text('12'), findsOneWidget);
+  });
+
+  testWidgets('switching off shopping lists hides the shopping figure', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pump(
+      tester,
+      filled,
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (candidate) => candidate != 'module_shopping_lists',
+      ),
+    );
+
+    expect(find.text('7'), findsNothing);
+    expect(find.text('12'), findsOneWidget);
+  });
 
   testWidgets('the empty receipt tile explains a missing camera', (
     tester,

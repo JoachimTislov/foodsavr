@@ -25,6 +25,16 @@ modules:
     killSwitchable: false
     status: built
     anchor: lib/domains/inventory/api.dart
+  - id: shoppingLists
+    description: Shopping lists and checking items off into inventory
+    dependencies: [inventory]
+    costClass: onDevice
+    entitlement: standard
+    userHideable: true
+    trialable: false
+    remoteConfigKey: module_shopping_lists
+    status: built
+    anchor: lib/views/shopping_list_detail_view.dart
   - id: inventory
     description: Inventories, products, expiry dates, transfers
     dependencies: [inventoryData]
@@ -113,6 +123,17 @@ modules:
     status: built
     anchor: lib/widgets/auth/social_auth_section.dart
     issues: ["#880", "#601"]
+  - id: activity
+    description: Activity feed of inventory stock changes, with revert
+    dependencies: [inventory]
+    costClass: onDevice
+    entitlement: standard
+    userHideable: true
+    trialable: false
+    remoteConfigKey: module_activity
+    status: built
+    anchor: lib/views/activity_view.dart
+    issues: ["#337"]
   - id: reminders
     description: Default and custom expiry reminders as local notifications
     dependencies: [expiryTracking]
@@ -131,7 +152,8 @@ modules:
     userHideable: true
     trialable: false
     remoteConfigKey: module_basic_insights
-    status: spec-ahead
+    status: built
+    anchor: lib/views/waste_insight_view.dart
     issues: ["#343"]
   - id: mealSuggestions
     description: Meal suggestions from inventory

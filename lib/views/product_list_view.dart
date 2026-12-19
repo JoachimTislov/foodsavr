@@ -271,6 +271,10 @@ class _ProductListViewState extends State<ProductListView> {
       _preferences.expiringSoonDays,
     );
     final viewMode = _controller.viewMode;
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
@@ -319,7 +323,7 @@ class _ProductListViewState extends State<ProductListView> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     actions: [
-                      ListSortMenu(state: _query),
+                      ListSortMenu(state: _query, showExpiry: expiryOn),
                       ViewModeToggle(
                         viewMode: viewMode,
                         onModeChanged: (mode) {
@@ -339,6 +343,7 @@ class _ProductListViewState extends State<ProductListView> {
             state: _query,
             products: _controller.products,
             collections: _controller.collections,
+            showExpiryFilters: expiryOn,
           ),
         ),
         if (products.isEmpty)

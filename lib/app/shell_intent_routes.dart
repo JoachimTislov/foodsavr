@@ -11,7 +11,10 @@ import '../interfaces/i_auth_service.dart';
 import '../routes/collection_navigation.dart';
 import '../routes/page_trail.dart';
 import '../services/collection_service.dart';
+import '../services/feature_module_registry.dart';
+import '../services/feature_module_resolver.dart';
 import '../services/product_service.dart';
+import '../utils/collection_types.dart';
 import '../views/collection_detail_view.dart';
 import '../views/entry_detail_view.dart';
 import '../views/product_detail_view.dart';
@@ -90,6 +93,13 @@ class ShellIntentRoutes implements IntentRoutes {
       intent.collectionId,
     );
     if (collection == null || !context.mounted) return null;
+    if (collection.type == CollectionType.shoppingList &&
+        getIt.isRegistered<FeatureModuleResolver>() &&
+        !getIt<FeatureModuleResolver>().isEnabled(
+          FeatureModuleIds.shoppingLists,
+        )) {
+      return null;
+    }
     final shell = StatefulNavigationShell.maybeOf(context);
     final branch = CollectionNavigation.branchOf(collection.type);
     if (shell == null || shell.widget.currentIndex == branch) {

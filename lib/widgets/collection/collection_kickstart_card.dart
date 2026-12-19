@@ -57,7 +57,11 @@ class CollectionKickstartCard extends StatelessWidget {
       ],
       secondaryActions: [
         if (!isShoppingList) ...[
-          if (offerRegistration)
+          if (offerRegistration &&
+              FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.expiryTracking,
+              ))
             TextButton(
               onPressed: () async {
                 if (await productAdd.startExpiryFirstFlow(context) == true) {
