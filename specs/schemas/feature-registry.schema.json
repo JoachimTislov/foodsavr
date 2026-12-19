@@ -57,6 +57,11 @@
           "type": "boolean",
           "description": "Optional bundled Remote Config default in production. Overrides the entitlement-based default (true for standard, false for automation/cloud) so unfinished standard modules stay off in production while staying on in development/test"
         },
+        "betaGroup": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*[a-z0-9]$",
+          "description": "Server-side early-access group (<feature>_<stage>, e.g. catalog_beta) whose members get the module without the Remote Config step; admins always have access. Enforced in Firestore rules, never by Remote Config"
+        },
         "status": { "type": "string", "enum": ["built", "spec-ahead"] },
         "anchor": { "type": "string", "description": "Repository path of the code that implements a built module" },
         "issues": { "type": "array", "items": { "type": "string", "pattern": "^#[0-9]+$" } }

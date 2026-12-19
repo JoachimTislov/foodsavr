@@ -476,6 +476,53 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // ---- beta groups + single-use invites (#863 follow-up) ------------
+    // Early access to a feature group <feature>_<stage> (e.g. catalog_beta):
+    // members of beta/{group}/members/{uid} (or admins, via isAdmin) get the
+    // module without the Remote Config step. Admins are granted by isAdmin
+    // at resolution time, so no admin member row exists here. Membership is
+    // granted only by consuming a single-use invite: one invite, one user,
+    // exactly once. Revocation is an Admin SDK / console operation (claims
+    // or member row removal), never a client write.
+
+    function validInvite(data) {
+      return data.keys().hasAll(['feature', 'usedBy', 'createdAt']) &&
+        data.keys().hasOnly(['feature', 'usedBy', 'createdAt']) &&
+        data.feature is string && data.feature.size() > 0 &&
+        data.usedBy == null;
+    }
+
+    match /betaInvites/{inviteId} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin() && validInvite(request.resource.data);
+      // Consume: usedBy moves from null to exactly the caller's uid, and
+      // nothing else on the invite changes. Rules check current data per
+      // operation, so two concurrent consumers race and one is rejected by
+      // the server-side transaction the client runs.
+      allow update: if signedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['usedBy']) &&
+        resource.data.usedBy == null &&
+        request.resource.data.usedBy == request.auth.uid;
+    }
+
+    function inviteConsumedByCaller(inviteId, groupId) {
+      return exists(/databases/$(database)/documents/betaInvites/$(inviteId)) &&
+        get(/databases/$(database)/documents/betaInvites/$(inviteId)).data
+          .usedBy == request.auth.uid &&
+        get(/databases/$(database)/documents/betaInvites/$(inviteId)).data
+          .feature == groupId;
+    }
+
+    match /beta/{groupId}/members/{uid} {
+      allow get, list: if isOwner(uid);
+      allow create: if signedIn() && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['inviteId']) &&
+        request.resource.data.inviteId is string &&
+        inviteConsumedByCaller(request.resource.data.inviteId, groupId);
+      allow update, delete: if false;
+    }
+
     // ---- admin registry ----------------------------------------------
     // Admins can read it; nobody can write it from a client. Manage it with
     // the console or Admin SDK / REST with service credentials.
