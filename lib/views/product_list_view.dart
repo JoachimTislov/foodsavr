@@ -338,7 +338,7 @@ class _ProductListViewState extends State<ProductListView> {
                     actions: [
                       if (widget.showGlobalProducts)
                         IconButton(
-                          tooltip: 'Catalog enrichment jobs',
+                          tooltip: 'catalog.jobs.tooltip'.tr(),
                           icon: const Icon(Icons.sync),
                           onPressed: () =>
                               context.push('/dashboard/catalog-jobs'),

@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -45,7 +46,7 @@ class _BetaRedeemViewState extends State<BetaRedeemView> {
     final theme = Theme.of(context);
     final inviteId = widget.inviteId;
     return Scaffold(
-      appBar: AppBar(title: const Text('Beta access')),
+      appBar: AppBar(title: Text('catalog.beta.title'.tr())),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -55,12 +56,17 @@ class _BetaRedeemViewState extends State<BetaRedeemView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Redeem beta invite', style: theme.textTheme.titleMedium),
+                Text(
+                  'catalog.beta.redeemTitle'.tr(),
+                  style: theme.textTheme.titleMedium,
+                ),
                 const SizedBox(height: 8),
                 Text(
                   inviteId == null || inviteId.isEmpty
-                      ? 'This link is missing its invite id.'
-                      : 'Invite: $inviteId',
+                      ? 'catalog.beta.missingInvite'.tr()
+                      : 'catalog.beta.inviteLabel'.tr(
+                          namedArgs: {'invite': inviteId},
+                        ),
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 24),
@@ -69,22 +75,26 @@ class _BetaRedeemViewState extends State<BetaRedeemView> {
                     onPressed: _running || inviteId == null || inviteId.isEmpty
                         ? null
                         : _redeem,
-                    child: Text(_running ? 'Redeeming…' : 'Redeem invite'),
+                    child: Text(
+                      _running
+                          ? 'catalog.beta.redeeming'.tr()
+                          : 'catalog.beta.redeem'.tr(),
+                    ),
                   )
                 else ...[
                   const Icon(Icons.check_circle_outline, size: 32),
                   const SizedBox(height: 8),
-                  const Text('Access granted.'),
+                  Text('catalog.beta.granted'.tr()),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => context.go('/dashboard/catalog-jobs'),
-                    child: const Text('Open catalog jobs'),
+                    child: Text('catalog.beta.openCatalogJobs'.tr()),
                   ),
                 ],
                 if (_error != null) ...[
                   const SizedBox(height: 16),
                   Text(
-                    'Redeem failed: $_error',
+                    'catalog.beta.failed'.tr(namedArgs: {'error': '$_error'}),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.error,
                     ),

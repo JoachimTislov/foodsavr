@@ -219,6 +219,32 @@
       "duplicate": "Et produkt med denne strekkoden finnes allerede i {provider}. Det forblir upublisert.",
       "verificationUnavailable": "Duplikatkontrollen er fortsatt utilgjengelig. Kandidaten forblir upublisert.",
       "pendingKept": "Kandidaten blir i gjennomgangskøen."
+    },
+    "jobs": {
+      "title": "Katalogberikingsjobber",
+      "tooltip": "Katalogberikingsjobber",
+      "run": "Kjør produktjobb",
+      "runLive": "Kjør med sanntids OFF",
+      "runFailed": "Jobbkjøring feilet: {error}",
+      "result": "job={job} status={status} written={written} rejected={rejected}",
+      "factsTitle": "Lagrede fakta (kilde + konfidens)",
+      "factLine": "GTIN {gtin} · {source} · konfidens {confidence}{license}",
+      "moreFacts": {
+        "zero": "",
+        "one": "+ {count} faktum til i lageret",
+        "other": "+ {count} fakta til i lageret"
+      }
+    },
+    "beta": {
+      "title": "Beta-tilgang",
+      "redeemTitle": "Bruk beta-invitasjon",
+      "missingInvite": "Denne lenken mangler invitasjons-id.",
+      "inviteLabel": "Invitasjon: {invite}",
+      "redeem": "Bruk invitasjon",
+      "redeeming": "Bruker…",
+      "granted": "Tilgang gitt.",
+      "openCatalogJobs": "Åpne katalogjobber",
+      "failed": "Bruk feilet: {error}"
     }
   },
   "changelog": {
