@@ -1,2 +1,9 @@
 # getIt calls outside the composition roots (#593); only shrinks.
 # Regenerate with: dart run scripts/ci/check_di_roots.dart --update
+
+# DI registrations with no caller reachable from a composition root (#962).
+# Format: `unwired <Type> <reason>`; the reason is required. Only shrinks.
+unwired ExternalIntakeSync no caller in lib outside its own src file; only test/domains/intake/external_intake_sync_test.dart constructs the impl
+unwired IImportService resolved only from test/features/third_party_integration/source_adapter_di_test.dart; no app caller
+unwired IntakeDuplicateDetector only consumer is SessionDuplicateGuard in the same file; no caller elsewhere in lib
+unwired OpenFoodFactsClient only tests construct it; no caller in lib outside the DI wiring
