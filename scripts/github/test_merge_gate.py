@@ -1962,6 +1962,42 @@ class RefusalRebaseTest(unittest.TestCase):
         parsed = gate.from_node(node)
         self.assertTrue(parsed.rebase_refused)
 
+    def test_any_dependabot_refusal_counts_even_when_a_request_follows_it(self):
+        # #947: the gate posts one rebase request per run, so a newer request
+        # always trails an older refusal; the refusal must still count.
+        node = {
+            "id": "N10",
+            "number": 10,
+            "title": "t",
+            "body": None,
+            "isDraft": False,
+            "isCrossRepository": False,
+            "mergeStateStatus": "BEHIND",
+            "authorAssociation": "NONE",
+            "reviewDecision": None,
+            "headRefOid": "abc",
+            "additions": 1,
+            "deletions": 1,
+            "changedFiles": 1,
+            "author": {"__typename": "Bot", "login": "dependabot[bot]"},
+            "labels": {"nodes": []},
+            "files": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+            "reviewThreads": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+            "reviews": {"nodes": []},
+            "commits": {"nodes": []},
+            "timelineItems": {"nodes": []},
+            "comments": {
+                "nodes": [
+                    {"body": "Sorry, only users with push access can use that command.",
+                     "createdAt": "2026-12-19T22:41:19Z", "author": {"login": "dependabot[bot]"}},
+                    {"body": "@dependabot rebase", "createdAt": "2026-12-19T22:41:46Z",
+                     "author": {"login": "github-actions[bot]"}},
+                ]
+            },
+        }
+        parsed = gate.from_node(node)
+        self.assertTrue(parsed.rebase_refused)
+
     def test_dependabot_merge_requests_the_native_rebase(self):
         candidate = pr(10, files=["docs/a.md"], author="dependabot[bot]", bot=True, author_association="NONE")
         rc, executed, commands, rebased_branches, out = self.run_main(candidate)
