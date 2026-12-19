@@ -151,7 +151,10 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                   value: '${insights.productCount}',
                   onTap: () => context.go('/dashboard/my-products'),
                 )
-              else
+              else if (FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.inventory,
+              ))
                 InsightTile(
                   icon: Icons.inventory_2_outlined,
                   label: 'dashboard.insightProducts'.tr(),
@@ -335,11 +338,14 @@ class _TileGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const gap = Material3Config.spacing8;
+    if (children.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns =
-            ((constraints.maxWidth + gap) ~/ (InsightTile.minWidth + gap))
-                .clamp(2, children.length);
+        final fitted =
+            (constraints.maxWidth + gap) ~/ (InsightTile.minWidth + gap);
+        final columns = children.length < 2
+            ? children.length
+            : fitted.clamp(2, children.length);
         final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,

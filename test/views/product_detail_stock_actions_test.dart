@@ -301,7 +301,7 @@ void main() {
     expect(find.text('Add a stock date'), findsNothing);
   });
 
-  testWidgets('hides expiring-soon status while expiry tracking is off', (
+  testWidgets('hides expired status while expiry tracking is off', (
     tester,
   ) async {
     harness.useTallWindow(tester);
