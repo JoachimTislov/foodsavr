@@ -80,7 +80,11 @@ TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 DEFAULT_TRUSTED_BOTS = frozenset({DEPENDABOT, "github-actions"})
 ACTIVE = {"queued", "in_progress", "waiting", "requested", "pending"}
 REBASE_COMMAND = "@dependabot rebase"
-REFUSAL = re.compile(r"can't rebase|cannot rebase|edited by someone other than Dependabot", re.IGNORECASE)
+REFUSAL = re.compile(
+    r"can't rebase|cannot rebase|edited by someone other than Dependabot"
+    r"|only users with push access",
+    re.IGNORECASE,
+)
 # Paths whose change invalidates running PR checks (mirrors the workflow scopes).
 SCOPE = ("lib/", "packages/", "web/", "assets/", "android/", "test/", "integration_test/", "test_driver/",
          "pubspec.", "analysis_options.yaml", ".github/")
