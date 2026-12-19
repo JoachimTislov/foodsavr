@@ -188,9 +188,13 @@ start-firebase-emulators: ## Start Firebase emulators
 	@printenv START_EMULATORS | sh
 
 kill-firebase-emulators: ## Stop Firebase emulators
-	@if lsof -t -i:8737 -i:9177 -i:4337 -i:4077 -sTCP:LISTEN > /dev/null; then \
+	@# lsof exits 1 when any one -i selector matches nothing, so its exit status
+	@# says "something is not listening", not "nothing is listening". Test the
+	@# output instead, or a single leftover listener reads as no emulator at all.
+	@pids=$$(lsof -nP -t -i:8737 -i:9177 -i:4337 -i:4077 -sTCP:LISTEN 2>/dev/null || true); \
+	if [ -n "$$pids" ]; then \
 		echo "Killing Firebase Emulators..."; \
-		lsof -t -i:8737 -i:9177 -i:4337 -i:4077 -sTCP:LISTEN | xargs kill -9; \
+		echo "$$pids" | xargs kill -9; \
 	else \
 		echo "No Firebase Emulators running"; \
 	fi
