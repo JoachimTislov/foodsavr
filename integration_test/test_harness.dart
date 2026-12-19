@@ -17,11 +17,11 @@ const emulatorHost = String.fromEnvironment(
   defaultValue: 'localhost',
 );
 
-const authEmulatorPort = 9099;
+const authEmulatorPort = 4337;
 
 const firestoreEmulatorPort = int.fromEnvironment(
   'FIRESTORE_EMULATOR_PORT',
-  defaultValue: 8080,
+  defaultValue: 8737,
 );
 
 bool _emulatorsConfigured = false;

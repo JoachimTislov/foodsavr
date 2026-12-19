@@ -119,14 +119,14 @@ jobs:
               "rules": "firestore.rules"
             },
             "emulators": {
-              "firestore": { "port": 8080 }
+              "firestore": { "port": 8737 }
             }
           }
           EOT
           npx -y firebase-tools@15 emulators:start --project demo-project &
           emulator_up=false
           for _ in $(seq 1 60); do
-            if curl -s http://localhost:8080 > /dev/null; then emulator_up=true; break; fi
+            if curl -s http://localhost:8737 > /dev/null; then emulator_up=true; break; fi
             sleep 2
           done
           if [ "$emulator_up" != true ]; then

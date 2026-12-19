@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 
 void main() async {
   final url = Uri.parse(
-    'http://localhost:8080/v1/projects/demo-project/databases/(default)/documents/products',
+    'http://localhost:8737/v1/projects/demo-project/databases/(default)/documents/products',
   );
 
   for (final token in ['owner', 'admin', 'ya29.c.mock', 'Bearer owner']) {

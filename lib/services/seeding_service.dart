@@ -33,8 +33,8 @@ class SeedingService {
     return SeedingService(
       projectId: 'demo-project',
       host: Config.emulatorHost,
-      authPort: '9099',
-      firestorePort: '8080',
+      authPort: '${Config.emulatorAuthPort}',
+      firestorePort: '${Config.emulatorFirestorePort}',
     );
   }
 

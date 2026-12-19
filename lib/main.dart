@@ -237,7 +237,7 @@ Future<void> _startApp() async {
 
   if (Config.useEmulators) {
     await ensureEmulatorReachable(
-      Uri.parse('http://${Config.emulatorHost}:9099/'),
+      Uri.parse('http://${Config.emulatorHost}:${Config.emulatorAuthPort}/'),
     );
   }
 

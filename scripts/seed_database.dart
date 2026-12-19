@@ -13,8 +13,8 @@ import 'package:foodsavr/utils/collection_types.dart';
 
 const String defaultProjectId = 'demo-project';
 const String defaultHost = 'localhost';
-const String defaultAuthPort = '9099';
-const String defaultFirestorePort = '8080';
+const String defaultAuthPort = '4337';
+const String defaultFirestorePort = '8737';
 
 const String testUserEmail = 'bob@example.com';
 const String testUserPassword = 'password123';

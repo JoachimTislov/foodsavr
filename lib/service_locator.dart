@@ -16,8 +16,14 @@ class ServiceLocator {
     const host = Config.emulatorHost;
 
     try {
-      await getIt<FirebaseAuth>().useAuthEmulator(host, 9099);
-      getIt<FirebaseFirestore>().useFirestoreEmulator(host, 8080);
+      await getIt<FirebaseAuth>().useAuthEmulator(
+        host,
+        Config.emulatorAuthPort,
+      );
+      getIt<FirebaseFirestore>().useFirestoreEmulator(
+        host,
+        Config.emulatorFirestorePort,
+      );
     } catch (e) {
       getIt<Logger>().e('Error connecting to Firebase emulators: $e');
     }

@@ -5,7 +5,7 @@ import 'package:foodsavr/main.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
-  final uri = Uri.parse('http://10.0.2.2:9099/');
+  final uri = Uri.parse('http://10.0.2.2:4337/');
 
   group('ensureEmulatorReachable', () {
     test('returns once a later attempt answers within the window', () async {

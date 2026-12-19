@@ -3,7 +3,7 @@ import { fetchEmulator, getDevUserUid, openApp, waitForDashboard } from './helpe
 
 const FIRESTORE_HOST = (() => {
   const value = process.env.FIRESTORE_EMULATOR_HOST;
-  if (!value) return 'http://localhost:8080';
+  if (!value) return 'http://localhost:8737';
   return value.startsWith('http') ? value : `http://${value}`;
 })();
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? 'demo-project';

@@ -40,8 +40,8 @@ build-web: deps ## Build the web app
 	@if [ -d build/web/about ]; then python3 scripts/web/write_landing_config.py build/web/about/config.js; fi
 
 serve-web: build-web ## Serve the web app
-	@echo "Serving build/web at http://localhost:8080 ..."
-	@cd build/web && python3 -m http.server 8080
+	@echo "Serving build/web at http://localhost:8738 ..."
+	@cd build/web && python3 -m http.server 8738
 
 # CI pin is the first flutter-version in _reusable-dart-checks.yml (same source as local-ci).
 define DEPS_FLUTTER_CHECK

@@ -4,7 +4,7 @@ import { getDevUserUid } from './tests/helpers';
 // Browser contexts are isolated; the shared Auth emulator is not. Provision
 // before any page starts so development auto-login never probes a missing user.
 export default async function globalSetup() {
-  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? 'localhost:9099';
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? 'localhost:4337';
   const origin = /^https?:\/\//.test(host) ? host : `http://${host}`;
   const response = await fetch(
     `${origin}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`,

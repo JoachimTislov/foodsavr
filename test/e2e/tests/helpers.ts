@@ -2,11 +2,11 @@ import { expect, type Page } from '@playwright/test';
 
 const FIRESTORE_HOST = normalizeHost(
   process.env.FIRESTORE_EMULATOR_HOST,
-  'http://localhost:8080',
+  'http://localhost:8737',
 );
 const AUTH_HOST = normalizeHost(
   process.env.FIREBASE_AUTH_EMULATOR_HOST,
-  'http://localhost:9099',
+  'http://localhost:4337',
 );
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? 'demo-project';
 

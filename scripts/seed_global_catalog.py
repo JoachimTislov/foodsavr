@@ -6,7 +6,7 @@ Every entry, category and EAN-13 check digit is validated before anything is
 written. Documents are replaced by id with PATCH, so re-running is safe.
 
   seed_global_catalog.py                                     # validate and list (dry run)
-  seed_global_catalog.py --emulator localhost:8080 --apply   # local emulator
+  seed_global_catalog.py --emulator localhost:8737 --apply   # local emulator
   seed_global_catalog.py --project <project-id> --apply      # cloud project
 
 A cloud project needs ACCESS_TOKEN or a `gcloud auth login`.
