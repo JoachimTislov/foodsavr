@@ -39,6 +39,11 @@ SESSION_ENV: list[tuple[str, str, str]] = [
     ("CODEX_THREAD_ID", "codex", "openai"),
     # T3 Code's Grok runner sets this and not T3CODE_THREAD_ID. A real T3 thread id still wins.
     ("GROK_SESSION_ID", "grok", "grok"),
+    # Standalone harnesses with a session id in the environment (verified against the installed CLIs).
+    # Vibe exports no session id: run it inside T3 Code (wrapper thread) or set AGENT_SESSION_ID.
+    ("OPENCODE_SESSION_ID", "opencode", "opencode"),
+    ("COPILOT_AGENT_SESSION_ID", "copilot", "github"),
+    ("ANTIGRAVITY_CONVERSATION_ID", "antigravity", "antigravity"),
 ]
 OVERRIDE_ENV = "AGENT_SESSION_ID"
 MODEL_ENV = (
@@ -220,6 +225,103 @@ def declared_harness(body: str) -> str | None:
     if not value or HARNESS_PLACEHOLDER_RE.match(value) or not HARNESS_VALUE_RE.match(value):
         return ""
     return value
+
+
+# ----------------------------------------------------------------- template
+
+# Sections every agent PR body must carry, per .github/PULL_REQUEST_TEMPLATE.md (#938).
+TEMPLATE_SECTIONS = ("Summary", "Evidence", "Merge danger", "AI disclosure")
+# Labels the template dropped; an agent body carrying them predates the template (#938).
+LEGACY_TEMPLATE_LABELS = (
+    "what does this pr do",
+    "contribution checklist",
+    "proof of experience",
+    "summary of ai-generated content",
+    "ai contribution",
+    "author-by",
+)
+HEADING_RE = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", re.M)
+FENCE_RE = re.compile(r"```.*?(?:```|\Z)", re.S)
+COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+DOOR_VALUE_RE = re.compile(r"^(?:two-way|one-way)\b", re.I)
+BLAST_VALUE_RE = re.compile(r"^(?:low|medium|high)\b", re.I)
+
+
+def normalize_heading(title: str) -> str:
+    return re.sub(r"\s+", " ", title.strip().rstrip(":").lower())
+
+
+def pr_sections(body: str) -> dict[str, str]:
+    """First occurrence of each Markdown heading, outside fenced code, with its content."""
+    visible, last = [], 0
+    for fence in FENCE_RE.finditer(body or ""):
+        visible.append(body[last:fence.start()])
+        visible.append(" " * (fence.end() - fence.start()))
+        last = fence.end()
+    visible.append(body[last:])
+    marks = [(m.start(), normalize_heading(m.group(1))) for m in HEADING_RE.finditer("".join(visible))]
+    sections: dict[str, str] = {}
+    for index, (start, title) in enumerate(marks):
+        if title in sections:
+            continue
+        end = marks[index + 1][0] if index + 1 < len(marks) else len(body)
+        line_end = body.find("\n", start)
+        sections[title] = body[(line_end + 1) if line_end != -1 else start:end]
+    return sections
+
+
+def section_text(body: str, title: str) -> str:
+    """A section's content with template comments removed. Empty when the section is absent."""
+    return COMMENT_RE.sub(" ", pr_sections(body).get(normalize_heading(title), "")).strip()
+
+
+def declared_field(body: str, label: str) -> str | None:
+    """Last `**Label:** value` line. None when absent; '' when empty or a placeholder."""
+    matches = re.findall(
+        rf"^[ \t]*(?:[-*>][ \t]+)?\**{re.escape(label)}\**[ \t]*:[ \t]*(.*?)[ \t]*$",
+        body or "",
+        re.I | re.M,
+    )
+    if not matches:
+        return None
+    value = matches[-1].strip().strip("*").strip("`").strip()
+    if not value or value.startswith("<!--") or MODEL_PLACEHOLDER_RE.match(value):
+        return ""
+    return value
+
+
+def template_errors(body: str) -> list[str]:
+    """Fail an agent PR body that does not follow .github/PULL_REQUEST_TEMPLATE.md, whatever the harness."""
+    errors: list[str] = []
+    for name in TEMPLATE_SECTIONS:
+        text = section_text(body, name)
+        if not text:
+            errors.append(
+                f"agent PR body is missing a filled `### {name}` section from .github/PULL_REQUEST_TEMPLATE.md")
+    if pr_sections(body).get("summary") and not re.sub(r"(?im)^.*closes\s*:?\s*#\d+.*$", "", section_text(body, "Summary")):
+        errors.append("agent PR body `### Summary` carries only the issue link; describe the change")
+    for label in LEGACY_TEMPLATE_LABELS:
+        if re.search(rf"(?i)(?<![a-z0-9]){re.escape(label)}(?![a-z0-9])", body or ""):
+            errors.append(
+                f"agent PR body still uses the removed `{label}` section or field; follow .github/PULL_REQUEST_TEMPLATE.md")
+    if not CLOSES_RE.search(body or ""):
+        errors.append("agent PR body is missing an issue link such as `Closes: #12`")
+    for label, valid, note in (
+        ("Door", DOOR_VALUE_RE, "two-way or one-way"),
+        ("Blast Radius", BLAST_VALUE_RE, "low, medium or high"),
+    ):
+        value = declared_field(body, label)
+        if value is None:
+            errors.append(f"agent PR body is missing `**{label}:**` ({note})")
+        elif not value or not valid.match(value):
+            errors.append(f"agent PR body `**{label}:**` must start with {note}, got {value or '<empty>'!r}")
+    for label in ("Authored-By", "Harness", "Model-Used"):
+        value = declared_field(body, label)
+        if value is None:
+            errors.append(f"agent PR body is missing a non-empty `**{label}:**`")
+        elif not value:
+            errors.append(f"agent PR body `**{label}:**` is empty or a placeholder")
+    return errors
 
 
 # -------------------------------------------------------------------- refs
@@ -1162,6 +1264,8 @@ def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "")
     value must be `<harness>:<id>` or the legacy indented block the hook used
     to write. The PR body may only declare `none (human)`, which exempts
     trailer-less human commits. Session IDs in the body are informational.
+    An agent PR body must also follow `.github/PULL_REQUEST_TEMPLATE.md`
+    (`template_errors`), whatever harness produced the commits (#938).
     """
     body_values = declared_sessions(body)
     human_body = HUMAN in body_values
@@ -1213,16 +1317,18 @@ def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "")
     model = declared_model(body)
     harness = declared_harness(body)
     agent_pr = any(c["status"] == "session" for c in commits)
-    if agent_pr and not harness:
-        errors.append(
-            "agent PR body is missing a non-empty Harness naming the agent harness "
-            "(for example opencode, claude-code or t3-code); the pr skill fills it from "
-            "`agentctl sessions current` / the Agent-Session prefix")
-    if agent_pr and not model:
-        errors.append(
-            "agent PR body is missing a non-empty Model-Used with the exact model ID "
-            "(for example claude-opus-5-5 or grok-4.6); the pr skill fills it from "
-            "`agentctl sessions current` / AGENT_MODEL")
+    if agent_pr:
+        errors.extend(template_errors(body))
+        if not harness:
+            errors.append(
+                "agent PR body is missing a non-empty Harness naming the agent harness "
+                "(for example opencode, claude-code or t3-code); the pr skill fills it from "
+                "`agentctl sessions current` / the Agent-Session prefix")
+        if not model:
+            errors.append(
+                "agent PR body is missing a non-empty Model-Used with the exact model ID "
+                "(for example claude-opus-5-5 or grok-4.6); the pr skill fills it from "
+                "`agentctl sessions current` / AGENT_MODEL")
     return {"ok": not errors, "commits": commits, "declared_in_body": body_values,
             "harness": harness, "model_used": model,
             "errors": errors, "missing": [c["sha"] for c in missing], "warnings": warnings}

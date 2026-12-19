@@ -5242,7 +5242,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="reject an agent-session push whose commits lack Agent-Session trailers (humans and bots pass)",
     )
     check_push.add_argument("--root", default=".")
-    check_pr = commands.add_parser("check-pr", help="enforce Agent-Session trailers on PR commits with human and bot exemptions")
+    check_pr = commands.add_parser(
+        "check-pr",
+        help="enforce Agent-Session trailers and the PR template on agent PRs, with human and bot exemptions")
     check_pr.add_argument("--base", required=True)
     check_pr.add_argument("--head", required=True)
     check_pr.add_argument("--body-file", help="PR description file (default: $PR_BODY)")
