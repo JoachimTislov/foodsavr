@@ -93,6 +93,9 @@ class _EntryDetailViewState extends State<EntryDetailView> {
   }
 
   Future<void> _change({required bool discard, required int quantity}) async {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return;
+    }
     final entry = _entry;
     if (entry == null) return;
     final operationId = _operationId(discard ? 'discard' : 'consume');

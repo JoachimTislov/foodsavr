@@ -153,6 +153,9 @@ class _PendingItemsViewState extends State<PendingItemsView> {
     PendingItemsController controller,
     PendingReview review,
   ) async {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan)) {
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final result = await controller.save(review);

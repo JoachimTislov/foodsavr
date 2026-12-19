@@ -170,19 +170,33 @@ final List<RouteBase> captureRoutes = [
   GoRoute(
     path: PendingItemsView.path,
     redirect: featureModuleRedirect(FeatureModuleIds.receiptScan),
-    builder: (context, state) => const PendingItemsView(),
+    builder: (context, state) {
+      const view = PendingItemsView();
+      return getIt.isRegistered<FeatureModuleResolver>()
+          ? FeatureModuleResolverScope(
+              resolver: getIt<FeatureModuleResolver>(),
+              child: view,
+            )
+          : view;
+    },
   ),
   GoRoute(
     path: '/select-products',
     redirect: featureModuleRedirect(FeatureModuleIds.transfers),
     builder: (context, state) {
       final extra = state.extra as Map<String, String>? ?? {};
-      return SelectProductsView(
+      final view = SelectProductsView(
         fromLocationId: extra['fromLocationId'] ?? '',
         toLocationId: extra['toLocationId'] ?? '',
         fromLocationName: extra['fromLocationName'] ?? '',
         toLocationName: extra['toLocationName'] ?? '',
       );
+      return getIt.isRegistered<FeatureModuleResolver>()
+          ? FeatureModuleResolverScope(
+              resolver: getIt<FeatureModuleResolver>(),
+              child: view,
+            )
+          : view;
     },
   ),
 ];

@@ -152,6 +152,45 @@ void main() {
     expect(dated.estimated, isFalse);
   });
 
+  test(
+    'move to inventory writes nothing while shopping lists are off',
+    () async {
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final modules = bundledResolver(
+        preferences,
+        off: {'module_shopping_lists'},
+      );
+      addTearDown(modules.dispose);
+      service = BoughtItemsService(
+        collections,
+        ProductService(
+          repository,
+          ProductModelValidator(),
+          Logger(level: Level.off),
+        ),
+        ShelfLifeService(),
+        entries: inventory,
+        modules: modules,
+      );
+
+      await move(milk);
+
+      verifyNever(
+        () => collections.moveProduct(
+          any(),
+          any(),
+          any(),
+          onRejected: any(named: 'onRejected'),
+        ),
+      );
+      expect(
+        (await inventory.listEntries(const OwnerId('user'))).single.quantity,
+        3,
+      );
+    },
+  );
+
   test('a free-text item stays undated while expiry tracking is off', () async {
     final preferences = signedInPreferences(InMemoryPreferencesRepository());
     addTearDown(preferences.dispose);

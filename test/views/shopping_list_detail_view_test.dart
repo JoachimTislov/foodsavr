@@ -16,6 +16,7 @@ import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -24,6 +25,7 @@ import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
+import 'package:foodsavr/views/shopping_list_detail_view.dart';
 import 'package:foodsavr/widgets/collection/add_text_item_field.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -384,6 +386,95 @@ void main() {
       expect(find.byType(CollectionDetailView), findsNothing);
       expect(find.text('sheet'), findsNothing);
       expect(find.text('open list'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'check-off writes nothing when shopping lists turn off while the list is open',
+    (tester) async {
+      final resolver = liveResolver();
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: translations,
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: FeatureModuleResolverScope(
+                resolver: resolver,
+                child: const ShoppingListDetailView(collection: shoppingList),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Milk'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.shoppingLists, true);
+      await tester.pump();
+
+      expect(find.byType(Checkbox), findsOneWidget);
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    },
+  );
+
+  testWidgets(
+    'adding a free-text item writes nothing when shopping lists turn off',
+    (tester) async {
+      when(
+        () => collections.addTextItems('shop-1', any()),
+      ).thenAnswer((_) async {});
+      final resolver = liveResolver();
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: translations,
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: FeatureModuleResolverScope(
+                resolver: resolver,
+                child: const ShoppingListDetailView(collection: shoppingList),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await resolver.setHidden(FeatureModuleIds.shoppingLists, true);
+      await tester.pump();
+
+      final field = find.descendant(
+        of: find.byType(AddTextItemField),
+        matching: find.byType(TextField),
+      );
+      expect(field, findsOneWidget);
+      await tester.enterText(field, 'Bread');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      verifyNever(() => collections.addTextItems('shop-1', any()));
     },
   );
 }

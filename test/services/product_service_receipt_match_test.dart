@@ -8,6 +8,8 @@ import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/fake_product_repository.dart';
 
 void main() {
@@ -109,6 +111,58 @@ void main() {
       );
     },
   );
+
+  test('matching stays undated while expiry tracking is off', () async {
+    final repository = FakeProductRepository([product]);
+    final tracker = SessionReceiptLineTracker()
+      ..track(
+        productId: product.id,
+        lineName: 'MELK',
+        units: 3,
+        chain: 'Rema 1000',
+      );
+    final inventory = FakeInventoryApi();
+    await inventory.addEntry(
+      owner,
+      product: product.snapshot,
+      quantity: 3,
+      operationId: const OperationId('seed'),
+      expiryDate: date,
+      estimated: true,
+      registeredAt: registered,
+    );
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final modules = bundledResolver(
+      preferences,
+      off: {'module_expiry_tracking'},
+    );
+    addTearDown(modules.dispose);
+    final service = ProductService(
+      repository,
+      ProductModelValidator(),
+      Logger(level: Level.off),
+      receiptLines: tracker,
+      inventory: inventory,
+      entries: inventory,
+      modules: modules,
+    );
+
+    await service.matchReceiptLine(
+      product,
+      '7038010000065',
+      date,
+      estimated: false,
+      quantity: 1,
+      registeredAt: DateTime(2026, 12, 11),
+    );
+
+    final matched = (await inventory.listEntries(
+      owner,
+    )).where((entry) => entry.product.barcode == '7038010000065');
+    expect(matched.single.quantity, 1);
+    expect(matched.single.expiryDate, isNull);
+  });
 
   test('confirming an estimated batch leaves the receipt line open', () async {
     final (service, _, tracker, inventory) = await serviceFor(units: 1);
