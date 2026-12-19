@@ -4,7 +4,10 @@ FLUTTER_INSTALL := flutter install
 FLUTTER_RUN_CMD := flutter run --no-pub $(DOTENV_FLAGS)
 # dev:integration_test is ignored when doing a release build - https://github.com/flutter/flutter/issues/169336
 FLUTTER_BUILD_APK_CMD := flutter build apk $(DOTENV_FLAGS)
-CHECK_HASH_CMD := find lib test packages pubspec.yaml analysis_options.yaml -type f -not -path "*/.dart_tool/*" -not -name pubspec.lock 2>/dev/null | sort | xargs sha256sum | sha256sum | awk '{print $$1}'
+# Hashes every input the CI dart group selects on (GROUPS["dart"].paths in scripts/ci/local_ci.py):
+# all Dart files plus assets, manifests, locks and the gate workflows, so a
+# lock-only or asset-only change cannot stay cached green.
+CHECK_HASH_CMD := { find lib test packages assets integration_test test_driver deploy/remote-config specs/registries scripts/ci pubspec.yaml pubspec.lock analysis_options.yaml .github/workflows/pull-request.yml .github/workflows/_reusable-dart-checks.yml -type f -not -path "*/.dart_tool/*" -not -path "*/node_modules/*" -not -path "*/build/*" 2>/dev/null; find . -name "*.dart" -not -path "./.git/*" -not -path "*/.dart_tool/*" -not -path "*/node_modules/*" -not -path "*/build/*" 2>/dev/null; } | sort -u | xargs sha256sum | sha256sum | awk '{print $$1}'
 
 
 run-dev: deps start-firebase-emulators ## Run the app with emulators
