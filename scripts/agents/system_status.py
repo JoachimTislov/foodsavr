@@ -25,7 +25,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "github"))
 from branch_governance import default_branch_required_checks  # noqa: E402
 from daily_ci_alert import _pr_matches_repair, is_alert_issue  # noqa: E402
 from healing_dispatch import extract_fingerprint  # noqa: E402
-from merge_gate import AUTO_REVIEW_VAR, review_mode  # noqa: E402
+from merge_gate import (  # noqa: E402
+    AGENT_REVIEW_VAR,
+    AUTO_MERGE_VAR,
+    RISK_BYPASS_VAR,
+    agent_review_state,
+    auto_merge_state,
+    risk_bypass_until,
+)
 from release_topology import TOPOLOGY_CHANNELS, UPSTREAM_REPO  # noqa: E402
 from workflow_inventory import (  # noqa: E402
     DEFAULT_BRANCH_TREE_ENDPOINT,
@@ -127,8 +134,10 @@ def validate_system_manifest(manifest: Any, source: Path | str) -> list[str]:
                 errors.append(f"{source}: spec.ciRunners.{field} must be a non-empty array of strings")
         if "mergeGateWorkflow" in ci and not _non_empty_str(ci.get("mergeGateWorkflow")):
             errors.append(f"{source}: spec.ciRunners.mergeGateWorkflow must be a non-empty string")
-        if "autoReviewVar" in ci and not _non_empty_str(ci.get("autoReviewVar")):
-            errors.append(f"{source}: spec.ciRunners.autoReviewVar must be a non-empty string")
+        if "autoMergeVar" in ci and not _non_empty_str(ci.get("autoMergeVar")):
+            errors.append(f"{source}: spec.ciRunners.autoMergeVar must be a non-empty string")
+        if "agentReviewVar" in ci and not _non_empty_str(ci.get("agentReviewVar")):
+            errors.append(f"{source}: spec.ciRunners.agentReviewVar must be a non-empty string")
 
     router = spec.get("router")
     if isinstance(router, dict):
@@ -878,9 +887,18 @@ def observe_agent_system(
             ]
             ok_mg, mg_runs, _ = raw["merge_runs"]
             conclusion, run_id = _latest_run_conclusion(mg_runs) if ok_mg else (None, None)
-            # The same resolver the merge gate uses (#594); unknown when variables are unreadable.
-            review_var = ci.get("autoReviewVar", AUTO_REVIEW_VAR)
-            mode_note = f"review-mode={review_mode(variables.get(review_var)) if variables is not None else 'unknown'}"
+            # The same resolvers the merge gate uses (#921); unknown when variables are unreadable.
+            if variables is not None:
+                # RISK_BYPASS_UNTIL defaults an unset AUTO_MERGE on, so read it first.
+                bypass_until = risk_bypass_until(variables.get(RISK_BYPASS_VAR))
+                merge_state = auto_merge_state(variables.get(ci.get("autoMergeVar", AUTO_MERGE_VAR)),
+                                               bypass_until is not None)
+                mode_note = (f"auto-merge={merge_state}; "
+                             f"agent-review={agent_review_state(variables.get(ci.get('agentReviewVar', AGENT_REVIEW_VAR)))}")
+                if bypass_until is not None and merge_state == "off":
+                    mode_note += f"; {RISK_BYPASS_VAR} active while {AUTO_MERGE_VAR} is off"
+            else:
+                mode_note = "auto-merge=unknown; agent-review=unknown"
             if release_app_missing:
                 components.append(_component(
                     "ci-runners", "merge-gate", "0/1", "NotReady", "MissingReleaseGateApp",

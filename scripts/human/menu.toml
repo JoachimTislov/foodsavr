@@ -215,13 +215,22 @@ needs = "gh login"
 vars = [{ name = "PR", prompt = "PR number", required = true }]
 
 [[entry]]
-id = "review-mode"
+id = "auto-merge"
 group = "merge"
-title = "Choose automatic or manual agent reviews (AUTO_REVIEW)"
-target = "review-mode"
-step = "agent-ops.yml / review, merge-gate.yml"
+title = "Choose merge-gate integration (AUTO_MERGE)"
+target = "auto-merge"
+step = "merge-gate.yml"
 needs = "gh login with repository admin"
-vars = [{ name = "MODE", prompt = "Review mode", required = true, choices = ["auto", "manual"], default = "manual" }]
+vars = [{ name = "MODE", prompt = "Auto-merge", required = true, choices = ["on", "off"], default = "off" }]
+
+[[entry]]
+id = "agent-review-switch"
+group = "merge"
+title = "Choose automatic agent reviews (AGENT_REVIEW)"
+target = "agent-review-switch"
+step = "agent-ops.yml / review"
+needs = "gh login with repository admin"
+vars = [{ name = "MODE", prompt = "Agent review", required = true, choices = ["on", "off"], default = "off" }]
 
 [[entry]]
 id = "dispatch"

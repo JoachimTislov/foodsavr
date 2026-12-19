@@ -402,14 +402,24 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertIn("[owner] observability/web-monitor:", table)
         self.assertIn("[agent] observability/web-monitor:", table)
 
-    def test_merge_gate_row_reports_the_review_mode(self) -> None:
-        # #594: one AUTO_REVIEW switch; unset, empty or `false` is manual, anything else auto.
-        for value, mode in ((None, "manual"), ("", "manual"), ("FALSE", "manual"), ("true", "auto"), ("1", "auto")):
-            with self.subTest(value=value):
+    def test_merge_gate_row_reports_the_switches(self) -> None:
+        # #921: AUTO_MERGE and AGENT_REVIEW are reported; RISK_BYPASS_UNTIL defaults unset AUTO_MERGE on.
+        cases = [
+            ("unset-both", {}, "auto-merge=off; agent-review=off"),
+            ("explicit", {"AUTO_MERGE": "true", "AGENT_REVIEW": "false"}, "auto-merge=on; agent-review=off"),
+            ("bypass-default", {"RISK_BYPASS_UNTIL": "2999-12-31"}, "auto-merge=defaulted-on; agent-review=off"),
+            ("bypass-paused", {"RISK_BYPASS_UNTIL": "2999-12-31", "AUTO_MERGE": "false"},
+             "auto-merge=off; agent-review=off; RISK_BYPASS_UNTIL active while AUTO_MERGE is off"),
+        ]
+        for name, variables_added, note in cases:
+            with self.subTest(case=name):
                 def gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
                     ok, payload, error = _healthy_gh_api(root, endpoint)
-                    if "/actions/variables?" in endpoint and value is not None:
-                        payload = {"variables": [*payload["variables"], {"name": "AUTO_REVIEW", "value": value}]}
+                    if "/actions/variables?" in endpoint:
+                        payload = {"variables": [
+                            *payload["variables"],
+                            *( {"name": key, "value": value} for key, value in variables_added.items() ),
+                        ]}
                     return ok, payload, error
 
                 report = ss.observe_agent_system(
@@ -417,9 +427,9 @@ class TestObserveAgentSystem(unittest.TestCase):
                 )
                 component = next(c for c in report["status"]["components"] if c["name"] == "merge-gate")
                 self.assertEqual(component["status"], "Ready")
-                self.assertIn(f"review-mode={mode}", component["message"])
+                self.assertIn(note, component["message"])
 
-    def test_merge_gate_row_review_mode_is_unknown_without_variables(self) -> None:
+    def test_merge_gate_row_switches_are_unknown_without_variables(self) -> None:
         def gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
             if "/actions/variables?" in endpoint:
                 return False, None, "forbidden"
@@ -429,13 +439,15 @@ class TestObserveAgentSystem(unittest.TestCase):
             ROOT, _load_repo_manifest(), _healthy_local(), gh_api=gh,
         )
         component = next(c for c in report["status"]["components"] if c["name"] == "merge-gate")
-        self.assertIn("review-mode=unknown", component["message"])
+        self.assertIn("auto-merge=unknown", component["message"])
+        self.assertIn("agent-review=unknown", component["message"])
 
-    def test_manifest_names_the_review_switch(self) -> None:
+    def test_manifest_names_the_switches(self) -> None:
         manifest = _load_repo_manifest()
-        self.assertEqual(manifest["spec"]["ciRunners"]["autoReviewVar"], "AUTO_REVIEW")
-        manifest["spec"]["ciRunners"]["autoReviewVar"] = ""
-        self.assertIn("spec.ciRunners.autoReviewVar must be a non-empty string",
+        self.assertEqual(manifest["spec"]["ciRunners"]["autoMergeVar"], "AUTO_MERGE")
+        self.assertEqual(manifest["spec"]["ciRunners"]["agentReviewVar"], "AGENT_REVIEW")
+        manifest["spec"]["ciRunners"]["autoMergeVar"] = ""
+        self.assertIn("spec.ciRunners.autoMergeVar must be a non-empty string",
                       " ".join(ss.validate_system_manifest(manifest, "system.json")))
 
     def test_release_status_uses_the_active_topology(self) -> None:

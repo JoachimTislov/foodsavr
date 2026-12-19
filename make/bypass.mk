@@ -1,4 +1,4 @@
-.PHONY: pr-merge merge-gate validate dispatch build-remote promote deploy-web release-candidate android-apk docs-build docs-publish deployment-poll monitor-web agent-review agent-audit review-mode
+.PHONY: pr-merge merge-gate validate dispatch build-remote promote deploy-web release-candidate android-apk docs-build docs-publish deployment-poll monitor-web agent-review agent-audit auto-merge agent-review-switch
 
 # Manual bypass for every automated pipeline step: each target runs the script the
 # workflow runs (or dispatches the workflow) with your own gh / firebase / gcloud
@@ -122,21 +122,35 @@ agent-review:
 agent-audit:
 	@python3 scripts/github/dispatch_workflow.py agent-ops --ref "$(or $(REF),develop)" --input operation=audit
 
-# Choose automatic or manual reviews (#594): auto sets repository variable AUTO_REVIEW=true,
-# manual deletes it, cancels and drains active merge-gate runs, then confirms the pause.
-# A missing variable is HTTP 404 (this gh says that, not "not found"). Only that
-# response counts as already unset. Auth, permission and drain errors stay visible.
-# Usage: make review-mode MODE=auto|manual
-review-mode:
+# Choose merge-gate integration (#921): on sets repository variable AUTO_MERGE=true; off
+# sets AUTO_MERGE=false — the explicit emergency pause, which also wins over an active
+# RISK_BYPASS_UNTIL (an unset AUTO_MERGE defaults on while that bypass holds) — cancels
+# and drains active merge-gate runs, then confirms the pause. Auth, permission and drain
+# errors stay visible. Usage: make auto-merge MODE=on|off
+auto-merge:
 	@case "$(MODE)" in \
-		auto) gh variable set AUTO_REVIEW --body true ;; \
-		manual) \
-			err=$$(gh variable delete AUTO_REVIEW 2>&1) || { \
+		on) gh variable set AUTO_MERGE --body true ;; \
+		off) gh variable set AUTO_MERGE --body false && \
+			python3 scripts/github/drain_merge_gate.py --repo "$(REPO)" ;; \
+		*) echo "Usage: make auto-merge MODE=on|off" >&2; exit 1 ;; \
+	esac
+	@echo "auto-merge=$(MODE)"
+
+# Choose automatic agent reviews (#921): on sets repository variable AGENT_REVIEW=true;
+# off deletes it, so no pull_request_target review runs. Manual requests (a trusted
+# @foodsavr-agent review comment, make agent-review) still run. A missing variable is
+# HTTP 404 (this gh says that, not "not found"); only that response counts as already
+# unset. Usage: make agent-review-switch MODE=on|off
+agent-review-switch:
+	@case "$(MODE)" in \
+		on) gh variable set AGENT_REVIEW --body true ;; \
+		off) \
+			err=$$(gh variable delete AGENT_REVIEW 2>&1) || { \
 				case "$$err" in \
-					*HTTP\ 404*|*[Nn]ot\ [Ff]ound*) echo "AUTO_REVIEW is already unset." ;; \
+					*HTTP\ 404*|*[Nn]ot\ [Ff]ound*) echo "AGENT_REVIEW is already unset." ;; \
 					*) printf '%s\n' "$$err" >&2; exit 1 ;; \
 				esac; \
-			} && python3 scripts/github/drain_merge_gate.py --repo "$(REPO)" ;; \
-		*) echo "Usage: make review-mode MODE=auto|manual" >&2; exit 1 ;; \
+			} ;; \
+		*) echo "Usage: make agent-review-switch MODE=on|off" >&2; exit 1 ;; \
 	esac
-	@echo "review-mode=$(MODE)"
+	@echo "agent-review=$(MODE)"
