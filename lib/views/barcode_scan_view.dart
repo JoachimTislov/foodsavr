@@ -56,6 +56,9 @@ class BarcodeScanView extends StatefulWidget {
 class _BarcodeScanViewState extends State<BarcodeScanView>
     with WidgetsBindingObserver {
   static const _manualFormWidth = 560.0;
+  static const _torchHintAfter = Duration(seconds: 4);
+  static const _focusHintAfter = Duration(seconds: 8);
+  static const _manualHintAfter = Duration(seconds: 12);
 
   late final CameraPermissionService _access = getIt<CameraPermissionService>();
   final _lookupFocus = FocusNode();
@@ -80,6 +83,12 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
   bool _webScanning = false;
   bool _submitted = false;
   MultiScanController? _multi;
+
+  /// Decode-gap guidance: 0 = none, 1 = torch, 2 = focus, 3 = manual entry.
+  /// The stage advances with each silent second the periodic timer observes.
+  Timer? _decodeGapTimer;
+  int _decodeGapTicks = 0;
+  int _decodeGapStage = 0;
 
   Future<void> _finishSeveral() async {
     if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory) ||
@@ -130,6 +139,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _stopDecodeGapTimer();
     _updateCamera(start: false);
     _multi?.dispose();
     _lookupFocus.dispose();
@@ -172,6 +182,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     _cameraLoading = start && BarcodeScannerService.supportsLiveScanning;
     _isFlashOn = false;
     _multipleBarcodesDetected = false;
+    _stopDecodeGapTimer();
 
     // Finish disposing the previous camera before starting another session.
     _cameraTask = _cameraTask.then((_) async {
@@ -239,6 +250,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
         _cameraController = pending;
         _cameraLoading = false;
       });
+      _startDecodeGapTimer();
       pending = null;
       await _access.record(CameraAccessStatus.granted);
     } catch (error) {
@@ -263,6 +275,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
       _webScanning = true;
       _cameraLoading = false;
     });
+    _startDecodeGapTimer();
   }
 
   void _onWebError(CameraAccessStatus status) {
@@ -313,9 +326,48 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
       await camera.setFlashMode(enableFlash ? FlashMode.torch : FlashMode.off);
       if (mounted && identical(camera, _cameraController)) {
         setState(() => _isFlashOn = enableFlash);
+        _checkDecodeGap();
       }
     } catch (error) {
       debugPrint('Could not toggle barcode camera flash: $error');
+    }
+  }
+
+  void _startDecodeGapTimer() {
+    _decodeGapTimer?.cancel();
+    _decodeGapTicks = 0;
+    _decodeGapStage = 0;
+    _decodeGapTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _onDecodeGapTick(),
+    );
+  }
+
+  void _stopDecodeGapTimer() {
+    _decodeGapTimer?.cancel();
+    _decodeGapTimer = null;
+    _decodeGapTicks = 0;
+    _decodeGapStage = 0;
+  }
+
+  void _onDecodeGapTick() {
+    if (!mounted || _submitted) return;
+    _decodeGapTicks++;
+    _checkDecodeGap();
+  }
+
+  void _checkDecodeGap() {
+    if (!mounted || _submitted) return;
+    var stage = 0;
+    if (_decodeGapTicks >= _manualHintAfter.inSeconds) {
+      stage = 3;
+    } else if (_decodeGapTicks >= _focusHintAfter.inSeconds) {
+      stage = 2;
+    } else if (_decodeGapTicks >= _torchHintAfter.inSeconds && !_isFlashOn) {
+      stage = 1;
+    }
+    if (stage != _decodeGapStage) {
+      setState(() => _decodeGapStage = stage);
     }
   }
 
@@ -349,6 +401,33 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     }
   }
 
+  /// Guidance shown over the preview when the decoder has been silent for a
+  /// while: torch first (unless it is already on), then focus, then manual.
+  Widget? _decodeGapHint() {
+    if (_decodeGapStage == 0) return null;
+    final label = switch (_decodeGapStage) {
+      1 => 'batchExpiry.scanTorchHint'.tr(),
+      2 => 'batchExpiry.scanFocusHint'.tr(),
+      _ => 'batchExpiry.scanManualHint'.tr(),
+    };
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: Material3Config.spacing16,
+      child: Center(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Material3Config.spacing16,
+              vertical: Material3Config.spacing8,
+            ),
+            child: Text(label, textAlign: TextAlign.center),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// The lookup for typed input, or for the [scanned] barcode. A barcode that
   /// nobody knows keeps the user here to try again.
   ProductLookupPanel _lookupPanel(String? scanned) => ProductLookupPanel(
@@ -369,6 +448,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
     final camera = _cameraController;
     final scanning = camera != null || _webScanning;
     final scanned = _scannedBarcode;
+    final decodeGapHint = _decodeGapHint();
     return Scaffold(
       appBar: AppBar(
         title: Text(scanning ? 'product.scanBarcode'.tr() : 'product.add'.tr()),
@@ -418,18 +498,24 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                   children: [
                     Center(child: CameraPreview(camera)),
                     const BarcodeScannerOverlay(),
+                    ?decodeGapHint,
                   ],
                 ),
               )
             else if (_webScanning)
               Expanded(
                 flex: 3,
-                child:
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
                     widget.webScannerBuilder?.call(_onBarcodes, _onWebError) ??
-                    WebBarcodeScanner(
-                      onBarcodes: _onBarcodes,
-                      onError: _onWebError,
-                    ),
+                        WebBarcodeScanner(
+                          onBarcodes: _onBarcodes,
+                          onError: _onWebError,
+                        ),
+                    ?decodeGapHint,
+                  ],
+                ),
               ),
             if (_multi case final multi?)
               Expanded(
@@ -597,6 +683,10 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
 
     final raw = values.singleOrNull;
     if (raw == null || raw.isEmpty) return;
+    _decodeGapTicks = 0;
+    if (_decodeGapStage != 0) {
+      setState(() => _decodeGapStage = 0);
+    }
     // A GS1 code names the product and, when printed, its expiry. Plain
     // EAN/UPC still goes through the lookup below as a barcode string.
     final gs1 = Gs1Code.parse(raw);

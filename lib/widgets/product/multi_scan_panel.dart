@@ -20,8 +20,9 @@ class MultiScanPanel extends StatelessWidget {
       children: [
         Expanded(
           child: ListView(
+            reverse: true,
             children: [
-              for (final b in controller.batches)
+              for (final b in controller.batches.reversed)
                 ListTile(
                   title: Text(b.name ?? b.barcode),
                   subtitle: b.date == null
