@@ -240,10 +240,12 @@
             return true;
           }
           if (window.matchMedia) {
+            // The manifest requests "standalone", so an installed app never
+            // reports "fullscreen"; that display-mode only means the browser
+            // window itself is fullscreen.
             if (
               window.matchMedia('(display-mode: standalone)').matches ||
-              window.matchMedia('(display-mode: window-controls-overlay)').matches ||
-              window.matchMedia('(display-mode: fullscreen)').matches
+              window.matchMedia('(display-mode: window-controls-overlay)').matches
             ) {
               return true;
             }

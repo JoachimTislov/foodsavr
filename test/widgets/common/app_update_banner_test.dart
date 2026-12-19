@@ -60,4 +60,43 @@ void main() {
     expect(find.text('login screen content'), findsOneWidget);
     expect(find.text('Refresh'), findsNothing);
   });
+
+  testWidgets('applies the top inset once when the banner is shown', (
+    tester,
+  ) async {
+    final update = monitor(() async => 'new-revision', () {});
+    addTearDown(update.dispose);
+    await update.check();
+
+    var childTopPadding = -1.0;
+    await pumpLocalized(
+      tester,
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(800, 600),
+          padding: EdgeInsets.only(top: 24),
+        ),
+        child: AppUpdateBanner(
+          monitor: update,
+          child: Builder(
+            builder: (context) {
+              childTopPadding = MediaQuery.paddingOf(context).top;
+              return const Text('login screen content');
+            },
+          ),
+        ),
+      ),
+    );
+
+    final bannerRow = find.ancestor(
+      of: find.text('A new version is available. Refresh to load it.'),
+      matching: find.byType(Row),
+    );
+    // The banner's SafeArea accounts for the status-bar inset (24) plus its
+    // own 6px vertical padding...
+    expect(tester.getTopLeft(bannerRow).dy, 30);
+    // ...and the content below it must not apply the same inset again.
+    expect(childTopPadding, 0);
+    expect(find.text('login screen content'), findsOneWidget);
+  });
 }
