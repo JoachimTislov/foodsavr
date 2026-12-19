@@ -22,4 +22,6 @@ Agent-Session: <!-- only `none (human)` for human-written commits; agent commits
 
 **Authored-By:**
 
+**Harness:** <!-- harness from Agent-Session, e.g. opencode, claude-code or t3-code; agentctl sessions current -->
+
 **Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6; agentctl sessions current / AGENT_MODEL -->
