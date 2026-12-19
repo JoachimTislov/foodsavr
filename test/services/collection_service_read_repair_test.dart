@@ -39,7 +39,7 @@ void main() {
       ),
     );
     when(
-      () => repository.isProductMissingOrUnreadable(any()),
+      () => repository.isProductMissingOrUnreadable(any(), ownerId: 'u1'),
     ).thenAnswer((_) async => true);
     when(
       () => repository.pruneMissingProducts(any(), any()),
@@ -83,7 +83,12 @@ void main() {
       expect(loaded.productIds, ['a']);
       expect(visible.map((product) => product.id), ['a']);
       expect(await service.resolveCounts('u1', [collection]), {'c1': 1});
-      verifyNever(() => repository.isProductMissingOrUnreadable(any()));
+      verifyNever(
+        () => repository.isProductMissingOrUnreadable(
+          any(),
+          ownerId: any(named: 'ownerId'),
+        ),
+      );
       verifyNever(() => repository.pruneMissingProducts(any(), any()));
     },
   );
@@ -92,12 +97,15 @@ void main() {
     'repair skips an ID that a direct server read can still resolve',
     () async {
       when(
-        () => repository.isProductMissingOrUnreadable('ghost'),
+        () => repository.isProductMissingOrUnreadable('ghost', ownerId: 'u1'),
       ).thenAnswer((_) async => false);
 
       final (loaded, _) = await service.loadContents(collection);
 
       expect(loaded.productIds, ['a', 'b']);
+      verify(
+        () => repository.isProductMissingOrUnreadable('ghost-2', ownerId: 'u1'),
+      ).called(1);
       final removed =
           verify(
                 () => repository.pruneMissingProducts('c1', captureAny()),
@@ -109,7 +117,7 @@ void main() {
 
   test('a failed server confirmation never prunes or fails the read', () async {
     when(
-      () => repository.isProductMissingOrUnreadable(any()),
+      () => repository.isProductMissingOrUnreadable(any(), ownerId: 'u1'),
     ).thenThrow(Exception('unavailable'));
 
     final (loaded, visible) = await service.loadContents(collection);

@@ -163,16 +163,21 @@ class FirestoreCatalogApi implements CatalogApi {
   }
 
   @override
-  Future<CatalogEntry?> getPersonal(OwnerId ownerId, String entryId) async {
+  Future<CatalogEntry?> getPersonal(
+    OwnerId ownerId,
+    String entryId, {
+    bool serverOnly = false,
+  }) async {
+    final options = serverOnly ? const GetOptions(source: Source.server) : null;
     final primary = await _withLegacyPersonalFallback(
       ownerId,
-      (col) => col.doc(entryId).get(),
+      (col) => col.doc(entryId).get(options),
     );
     final entry = _entryOf(primary.value);
     if (entry != null || primary.usedLegacy) return entry;
     return _readLegacyIfPermitted(
       ownerId,
-      (col) async => _entryOf(await col.doc(entryId).get()),
+      (col) async => _entryOf(await col.doc(entryId).get(options)),
     );
   }
 
