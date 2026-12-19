@@ -19,6 +19,14 @@ class ListQuery {
   final String? collectionId;
   final ListSort sort;
 
+  /// Drops expiry status and expiry sort while expiry tracking is off.
+  ListQuery withoutExpiryFilters() => ListQuery(
+    search: search,
+    category: category,
+    collectionId: collectionId,
+    sort: sort == ListSort.expiry ? ListSort.original : sort,
+  );
+
   List<StockedProduct> apply(
     List<StockedProduct> products, {
     required DateTime now,

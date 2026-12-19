@@ -234,6 +234,24 @@ void main() {
     expect(find.text('12'), findsOneWidget);
   });
 
+  testWidgets('switching off expiry tracking hides expiry figures', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pump(
+      tester,
+      filled,
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (candidate) => candidate != 'module_expiry_tracking',
+      ),
+    );
+
+    expect(find.text('Expiring Soon'), findsNothing);
+    expect(find.text('Expired'), findsNothing);
+    expect(find.text('12'), findsOneWidget);
+  });
+
   testWidgets('switching off shopping lists hides the shopping figure', (
     tester,
   ) async {

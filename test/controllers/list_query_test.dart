@@ -64,4 +64,18 @@ void main() {
         );
     expect(result.map((product) => product.id), ['soonest', 'later']);
   });
+
+  test('without expiry filters drops status and expiry sort', () {
+    const query = ListQuery(
+      search: 'milk',
+      status: ProductStatus.expiringSoon,
+      sort: ListSort.expiry,
+    );
+
+    final visible = query.withoutExpiryFilters();
+
+    expect(visible.search, 'milk');
+    expect(visible.status, isNull);
+    expect(visible.sort, ListSort.original);
+  });
 }
