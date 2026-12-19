@@ -33,7 +33,7 @@ A module is enabled for a user when all of these hold, checked in this order:
 3. the user's plan includes it, or the user has an active trial of it (a Plus user may trial a module they have not picked), or it is one of the user's Plus picks;
 4. the user has not hidden it.
 
-A module whose dependency resolves to disabled is disabled. Viewing your own data (`inventory`) and export and delete (`dataPortability`) are never kill-switchable and never plan-gated. In production, the bundled Remote Config default for paid (automation and cloud) modules is off until the pre-paid-launch sign-off is recorded ([ADR 0009](0009-legal-documents-per-environment.md)), so an unreachable Remote Config never enables them early; standard modules default on. Remote Config is only for kill switches and rollouts, never for plan gating, because its targeting is client-asserted.
+A module whose dependency resolves to disabled is disabled. Viewing your own data (`inventoryData`) and export and delete (`dataPortability`) are never kill-switchable and never plan-gated. In production, the bundled Remote Config default for paid (automation and cloud) modules is off until the pre-paid-launch sign-off is recorded ([ADR 0009](0009-legal-documents-per-environment.md)), so an unreachable Remote Config never enables them early; standard modules default on. Remote Config is only for kill switches and rollouts, never for plan gating, because its targeting is client-asserted.
 
 ### Plans and limits
 

@@ -199,6 +199,13 @@ class _EntryDetailViewState extends State<EntryDetailView> {
       ),
     );
     if (date == null || !mounted) return;
+    if (!FeatureModuleScope.isEnabled(
+          context,
+          FeatureModuleIds.expiryTracking,
+        ) ||
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return;
+    }
     await _run(
       () => _entries.setEntryExpiry(
         widget.ownerId,

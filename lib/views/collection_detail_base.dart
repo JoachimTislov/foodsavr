@@ -592,6 +592,13 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
 
     final bool done;
     if (move) {
+      final writesOn = FeatureModuleScope.isEnabled(
+        context,
+        currentCollection.type == CollectionType.shoppingList
+            ? FeatureModuleIds.shoppingLists
+            : FeatureModuleIds.inventory,
+      );
+      if (!writesOn) return;
       // A second tap must not open another destination dialog.
       if (moving) return;
       moving = true;
@@ -625,19 +632,31 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   }
 
   /// The selection bar, shared by both collection types.
-  Widget buildSelectionBar(List<StockedProduct> shown) => SelectionBar(
-    selection: selection,
-    items: shown,
-    expiringSoonDays: collectionPreferences.expiringSoonDays,
-    byStatus:
-        currentCollection.type != CollectionType.shoppingList &&
-        FeatureModuleScope.isEnabled(context, FeatureModuleIds.expiryTracking),
-    // Free-text items exist only on their shopping list.
-    onMove: !selection.among(shown.map((p) => p.id)).any(isTextItem)
-        ? () => changeSelected(shown, move: true)
-        : null,
-    onDelete: () => changeSelected(shown, move: false),
-  );
+  Widget buildSelectionBar(List<StockedProduct> shown) {
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      currentCollection.type == CollectionType.shoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
+    return SelectionBar(
+      selection: selection,
+      items: shown,
+      expiringSoonDays: collectionPreferences.expiringSoonDays,
+      byStatus:
+          currentCollection.type != CollectionType.shoppingList &&
+          FeatureModuleScope.isEnabled(
+            context,
+            FeatureModuleIds.expiryTracking,
+          ),
+      // Free-text items exist only on their shopping list.
+      onMove:
+          writesOn && !selection.among(shown.map((p) => p.id)).any(isTextItem)
+          ? () => changeSelected(shown, move: true)
+          : null,
+      onDelete: () => changeSelected(shown, move: false),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => RetryScaffold(
