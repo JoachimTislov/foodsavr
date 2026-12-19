@@ -266,15 +266,15 @@ class _ProductListViewState extends State<ProductListView> {
     ColorScheme colorScheme,
     String title,
   ) {
-    final products = _controller.queryProducts(
-      _query.query,
-      _preferences.expiringSoonDays,
-    );
-    final viewMode = _controller.viewMode;
     final expiryOn = FeatureModuleScope.isEnabled(
       context,
       FeatureModuleIds.expiryTracking,
     );
+    final products = _controller.queryProducts(
+      expiryOn ? _query.query : _query.query.withoutExpiryFilters(),
+      _preferences.expiringSoonDays,
+    );
+    final viewMode = _controller.viewMode;
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
