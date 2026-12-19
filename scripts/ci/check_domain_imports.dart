@@ -29,6 +29,11 @@ const allowedCycles = <Set<String>>[
     'lib/services/receipt_ocr/receipt_photo_reader_stub.dart',
     'lib/services/receipt_ocr/receipt_photo_reader_web.dart',
   },
+  {
+    'lib/services/catalog_jobs_service.dart',
+    'lib/services/catalog_jobs_service_io.dart',
+    'lib/services/catalog_jobs_service_web.dart',
+  },
 ];
 
 /// Build outputs are excluded: their imports mirror the source files they
