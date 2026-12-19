@@ -65,6 +65,7 @@ GoRouter createAppRouter(
       ...documentRoutes,
       ...startupRoutes,
       ...captureRoutes,
+      ...betaRoutes,
       shellRoute,
       GoRoute(
         path: PublicRoutes.deleteAccount,

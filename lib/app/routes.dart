@@ -19,7 +19,9 @@ import 'package:foodsavr/utils/sign_out_flow.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:foodsavr/views/activity_view.dart';
 import 'package:foodsavr/views/auth_view.dart';
+import 'package:foodsavr/views/beta_redeem_view.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
+import 'package:foodsavr/views/catalog_jobs_view.dart';
 import 'package:foodsavr/views/catalog_review_queue_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
@@ -156,6 +158,18 @@ final List<RouteBase> startupRoutes = [
   GoRoute(path: '/splash', builder: (context, state) => const SplashView()),
 ];
 
+/// The beta invite redemption screen (#863 follow-up): `/beta/redeem` with
+/// an `invite` query parameter consumes a single-use invite for a feature
+/// group. Signing in first is handled by the router's auth redirect, and
+/// the invite id survives the returnTo round-trip.
+final List<RouteBase> betaRoutes = [
+  GoRoute(
+    path: '/beta/redeem',
+    builder: (context, state) =>
+        BetaRedeemView(inviteId: state.uri.queryParameters['invite']),
+  ),
+];
+
 /// The capture flows outside the shell: barcode scanning, the receipt lines
 /// awaiting a decision, and the product picker of a transfer.
 final List<RouteBase> captureRoutes = [
@@ -266,6 +280,11 @@ final List<StatefulShellBranch> shellBranches = [
             redirect: sharedCatalogRegistryRedirect,
             builder: (context, state) =>
                 const ProductListView(showGlobalProducts: true),
+          ),
+          GoRoute(
+            path: 'catalog-jobs',
+            redirect: sharedCatalogRegistryRedirect,
+            builder: (context, state) => const CatalogJobsView(),
           ),
           GoRoute(
             path: 'receipts',

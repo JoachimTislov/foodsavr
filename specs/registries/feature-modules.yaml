@@ -64,6 +64,7 @@ modules:
     userHideable: true
     trialable: false
     productionDefault: false
+    betaGroup: catalog_beta
     remoteConfigKey: module_shared_catalog
     status: built
     anchor: lib/app/routes.dart
