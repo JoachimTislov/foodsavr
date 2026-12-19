@@ -105,6 +105,7 @@ abstract class RegisterModule {
           production: deployEnvironment == 'production',
         ),
         getIt<Logger>(),
+        production: deployEnvironment == 'production',
       );
 
   @Named('supportsPersistence')

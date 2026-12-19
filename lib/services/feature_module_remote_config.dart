@@ -17,6 +17,10 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
   final FirebaseRemoteConfig? _remoteConfig;
   final Map<String, bool> _defaults;
   final Logger _logger;
+
+  /// Whether the bundled defaults encode the production catalog
+  /// (deployEnvironment == 'production'): an unregistered key fails closed.
+  final bool production;
   final List<Duration> _retryDelays;
   late Map<String, bool> _values = Map.of(_defaults);
   StreamSubscription<RemoteConfigUpdate>? _updates;
@@ -46,11 +50,19 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
     this._remoteConfig,
     this._defaults,
     this._logger, {
+    this.production = false,
     List<Duration> retryDelays = defaultRetryDelays,
   }) : _retryDelays = retryDelays;
 
-  /// Whether the parameter [key] leaves its module on. Unknown keys stay on.
-  bool isOn(String key) => _values[key] ?? true;
+  /// Whether the parameter [key] leaves its module on. A key without a
+  /// registered bundled default reads as off in production and on elsewhere
+  /// (#942): a kill-switchable module that is off in production must not
+  /// light up when its default registration or Remote Config is missing.
+  bool isOn(String key) {
+    final value = _values[key];
+    if (value != null) return value;
+    return !production;
+  }
 
   /// Registers bundled defaults and applies any values activated on an earlier
   /// launch without waiting on the network.
