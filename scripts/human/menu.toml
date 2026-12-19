@@ -233,6 +233,19 @@ needs = "gh login with repository admin"
 vars = [{ name = "MODE", prompt = "Agent review", required = true, choices = ["on", "off"], default = "off" }]
 
 [[entry]]
+id = "risk-bypass"
+group = "merge"
+title = "Choose the ADR 0012 pre-production risk bypass (RISK_BYPASS=<severity>;<until-date>)"
+target = "risk-bypass"
+step = "merge-gate.yml"
+needs = "gh login with repository admin"
+vars = [
+  { name = "MODE", prompt = "Bypass", required = true, choices = ["on", "off"], default = "off" },
+  { name = "SEVERITY", prompt = "Severity ceiling (on: low, medium, high or all)" },
+  { name = "UNTIL", prompt = "Until date, YYYY-MM-DD (on)" },
+]
+
+[[entry]]
 id = "dispatch"
 group = "merge"
 title = "Dispatch any workflow that has workflow_dispatch"
