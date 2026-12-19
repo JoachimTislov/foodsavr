@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/collection_model.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
+import '../services/feature_module_registry.dart';
 import '../utils/collection_types.dart';
 import 'inventory_detail_view.dart';
 import 'shopping_list_detail_view.dart';
@@ -11,7 +13,7 @@ import 'shopping_list_detail_view.dart';
 /// The two screens share their loading and selection state in
 /// [CollectionDetailScaffold] but keep their own UI and actions, so neither
 /// domain's flow grows inside the other.
-class CollectionDetailView extends StatelessWidget {
+class CollectionDetailView extends StatefulWidget {
   final Collection collection;
 
   /// When set, the view is embedded beside a list: it has no back button and
@@ -29,16 +31,39 @@ class CollectionDetailView extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) =>
-      collection.type == CollectionType.shoppingList
-      ? ShoppingListDetailView(
-          collection: collection,
-          onChanged: onChanged,
-          startEditingTitle: startEditingTitle,
-        )
-      : InventoryDetailView(
-          collection: collection,
-          onChanged: onChanged,
-          startEditingTitle: startEditingTitle,
-        );
+  State<CollectionDetailView> createState() => _CollectionDetailViewState();
+}
+
+class _CollectionDetailViewState extends State<CollectionDetailView> {
+  bool _closingForModule = false;
+
+  bool get _shoppingListOff =>
+      widget.collection.type == CollectionType.shoppingList &&
+      !FeatureModuleScope.isEnabled(context, FeatureModuleIds.shoppingLists);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_closingForModule || !_shoppingListOff || widget.onChanged != null) {
+      return;
+    }
+    _closingForModule = true;
+    scheduleModuleOffPop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_shoppingListOff) return const SizedBox.shrink();
+    return widget.collection.type == CollectionType.shoppingList
+        ? ShoppingListDetailView(
+            collection: widget.collection,
+            onChanged: widget.onChanged,
+            startEditingTitle: widget.startEditingTitle,
+          )
+        : InventoryDetailView(
+            collection: widget.collection,
+            onChanged: widget.onChanged,
+            startEditingTitle: widget.startEditingTitle,
+          );
+  }
 }

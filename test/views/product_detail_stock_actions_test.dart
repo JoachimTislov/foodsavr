@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/stocked_product.dart';
@@ -278,4 +282,22 @@ void main() {
       expect(changedCalls, 3);
     },
   );
+
+  testWidgets('hides add expiry while expiry tracking is off', (tester) async {
+    harness.useTallWindow(tester);
+    final product = await seed(undated: 1);
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_expiry_tracking',
+        ),
+        child: ProductDetailView(product: product),
+      ),
+    );
+
+    expect(find.text('Add a stock date'), findsNothing);
+  });
 }

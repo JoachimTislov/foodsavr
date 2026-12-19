@@ -1,4 +1,4 @@
-.PHONY: deploy-firestore-rules start-firebase-emulators kill-firebase-emulators view-emulator locale-seed rules-test remote-seed
+.PHONY: deploy-firestore-rules publish-remote-config generate-remote-config start-firebase-emulators kill-firebase-emulators view-emulator locale-seed rules-test remote-seed
 
 # Manual bypass: deploy the tracked firestore.rules (ADR 0010) to the Firebase
 # project of one environment in deploy/instance.yaml. `make infra-gcp-apply`
@@ -23,6 +23,21 @@ deploy-firestore-rules:
 	printf '{"firestore":{"rules":"firestore.rules"}}\n' > "$$dir/firebase.json"; \
 	echo "Deploying firestore.rules to $$project ($(ENV))..."; \
 	(cd "$$dir" && npx -y $(FIREBASE_TOOLS) deploy --only firestore:rules --project "$$project")
+
+# Rewrite deploy/remote-config/{test,production}.json from the feature-module
+# catalog. CI fails when those files drift.
+generate-remote-config:
+	@dart run scripts/infra/generate_remote_config.dart
+
+# Owner-run: add missing module_* Remote Config keys to one environment.
+# Dry-run unless APPLY=1. Existing live values stay (ADR 0003).
+# Usage: make publish-remote-config ENV=test [APPLY=1]
+publish-remote-config:
+	@if [ -z "$(ENV)" ]; then \
+		echo "Usage: make publish-remote-config ENV=<test|production> [APPLY=1]" >&2; \
+		exit 1; \
+	fi
+	@python3 scripts/infra/publish_remote_config.py $(if $(filter 1 true yes,$(APPLY)),apply,plan) --env "$(ENV)"
 
 # Same emulator ports as .github/actions/start-firebase-emulators/action.yml.
 # The app hardcodes Auth 9099 and Firestore 8080, so a taken port is reported

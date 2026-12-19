@@ -52,7 +52,10 @@ void main() {
     expect(find.text('Barcode scanning'), findsOneWidget);
     expect(find.text('Shared product catalog'), findsOneWidget);
     expect(find.text('Receipt scanning'), findsOneWidget);
-    expect(find.byType(SwitchListTile), findsNWidgets(4));
+    expect(find.text('Shopping lists'), findsOneWidget);
+    expect(find.text('Activity'), findsOneWidget);
+    expect(find.text('Insights'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNWidgets(7));
     expect(shown(tester, FeatureModuleIds.barcodeScan), isTrue);
     expect(shown(tester, FeatureModuleIds.inventory), isTrue);
     expect(shown(tester, FeatureModuleIds.sharedCatalog), isTrue);
@@ -161,6 +164,9 @@ void main() {
         'module_barcode_scan',
         'module_shared_catalog',
         'module_receipt_scan',
+        'module_shopping_lists',
+        'module_activity',
+        'module_basic_insights',
       },
     );
     addTearDown(resolver.dispose);

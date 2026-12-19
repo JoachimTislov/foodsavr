@@ -301,6 +301,7 @@ void main() {
         find.text('Scan Expiry'),
         tracking ? findsOneWidget : findsNothing,
       );
+      expect(find.text('Date stock'), tracking ? findsOneWidget : findsNothing);
     });
   }
 

@@ -12,9 +12,11 @@ import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
 import '../services/camera_capability.dart';
 import '../services/feature_module_registry.dart';
+import '../services/feature_module_resolver.dart';
 import '../utils/expiry_capture.dart';
 import '../utils/user_error.dart';
 import '../widgets/common/content_constraint.dart';
+import '../widgets/common/feature_module_resolver_scope.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../widgets/expiry/batch_expiry_step.dart';
 import '../widgets/expiry/batch_product_step.dart';
@@ -34,14 +36,29 @@ class BatchExpiryView extends StatefulWidget {
     String? collectionId,
     FeatureModuleRegistry? modules,
   }) {
+    final resolver =
+        context
+            .findAncestorWidgetOfExactType<FeatureModuleResolverScope>()
+            ?.resolver ??
+        (getIt.isRegistered<FeatureModuleResolver>()
+            ? getIt<FeatureModuleResolver>()
+            : null);
     final resolved =
+        resolver?.modules ??
         modules ??
         context.getInheritedWidgetOfExactType<FeatureModuleScope>()?.modules;
+    if (resolved != null &&
+        !resolved.isEnabled(FeatureModuleIds.expiryTracking)) {
+      return Future<bool?>.value();
+    }
     return Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) {
           final view = BatchExpiryView(collectionId: collectionId);
+          if (resolver != null) {
+            return FeatureModuleResolverScope(resolver: resolver, child: view);
+          }
           return resolved == null
               ? view
               : FeatureModuleScope(modules: resolved, child: view);
@@ -58,6 +75,7 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
   late final BatchExpiryController _controller;
   bool _canScan = false;
   bool _completing = false;
+  bool _closingForModule = false;
 
   @override
   void initState() {
@@ -74,6 +92,19 @@ class _BatchExpiryViewState extends State<BatchExpiryView> {
     getIt<CameraCapability>().hasCamera().then((value) {
       if (mounted) setState(() => _canScan = value);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(
+          context,
+          FeatureModuleIds.expiryTracking,
+        )) {
+      _closingForModule = true;
+      scheduleModuleOffPop(context, result: _controller.registered.isNotEmpty);
+    }
   }
 
   @override

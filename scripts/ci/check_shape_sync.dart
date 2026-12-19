@@ -13,6 +13,8 @@
 // 4. The domain registry validates against its schema, its dependency graph
 //    names only declared domains and is acyclic, and its labels are the
 //    domain/* labels of .agents/github/labels.json (ADR 0013).
+// 5. The checked-in Remote Config templates match the feature-module catalog
+//    defaults for test and production.
 // Exits non-zero on any mismatch, so CI fails loudly on spec/code drift.
 import 'dart:convert';
 import 'dart:io';
@@ -251,6 +253,33 @@ void checkFeatureCatalog() {
   );
 }
 
+const remoteConfigTemplates = {
+  false: 'deploy/remote-config/test.json',
+  true: 'deploy/remote-config/production.json',
+};
+
+void checkRemoteConfigTemplates() {
+  final catalog = File('$repo/$featureModuleCatalogAsset').readAsStringSync();
+  final registry = FeatureModuleRegistry.parse(catalog);
+  for (final MapEntry(key: production, value: path)
+      in remoteConfigTemplates.entries) {
+    final file = File('$repo/$path');
+    if (!file.existsSync()) {
+      fail('Remote Config template missing: $path');
+      continue;
+    }
+    final expected = registry.remoteConfigTemplate(production: production);
+    final actual = jsonDecode(file.readAsStringSync());
+    if (jsonEncode(actual) != jsonEncode(expected)) {
+      fail('$path drifted from $featureModuleCatalogAsset');
+    }
+  }
+  stdout.writeln(
+    'remote config: ${remoteConfigTemplates.length} templates checked against '
+    '$featureModuleCatalogAsset',
+  );
+}
+
 /// Problems of the legal document [manifest] at [path] against [schema]: the
 /// schema, the environment named by the file, and the referenced texts.
 List<String> legalManifestErrors(String path, String manifest, String schema) {
@@ -407,6 +436,7 @@ void main() {
   checkAnchors();
   checkSchemas();
   checkFeatureCatalog();
+  checkRemoteConfigTemplates();
   checkLegalManifests();
   checkDomainsRegistry();
   if (failures > 0) {

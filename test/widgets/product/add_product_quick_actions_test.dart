@@ -98,6 +98,7 @@ void main() {
     ('module_barcode_scan', 'Scan barcode'),
     ('module_expiry_tracking', 'Register expiry dates'),
     ('module_receipt_scan', 'Scan receipt'),
+    ('module_shopping_lists', 'Import shopping list'),
   ]) {
     testWidgets('switching off $key hides only $hidden', (tester) async {
       await open(tester, canScan: true, modules: without(key));

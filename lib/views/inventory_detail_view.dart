@@ -165,6 +165,10 @@ class _InventoryDetailViewState
               if (!domainProductIds.contains(product.id)) product,
           ];
     final hasAnyRows = shownLegacy.isNotEmpty || domainEntries.isNotEmpty;
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
@@ -184,7 +188,7 @@ class _InventoryDetailViewState
                     Flexible(
                       child: ListSortMenu(
                         state: query,
-                        showExpiry: true,
+                        showExpiry: expiryOn,
                         color: Theme.of(context).colorScheme.onPrimaryContainer,
                       ),
                     ),
@@ -202,7 +206,7 @@ class _InventoryDetailViewState
               child: ListQueryControls(
                 state: query,
                 products: items,
-                showExpiryFilters: true,
+                showExpiryFilters: expiryOn,
               ),
             ),
             if (domainEntries.isNotEmpty)

@@ -7,14 +7,14 @@ import 'estimated_expiry_indicator.dart';
 /// The dated stock batches of a registration draft, each removable.
 class ExpiriesSection extends StatelessWidget {
   final List<DraftBatch> batches;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
   final VoidCallback? onScan;
   final ValueChanged<int> onRemove;
 
   const ExpiriesSection({
     super.key,
     required this.batches,
-    required this.onAdd,
+    this.onAdd,
     this.onScan,
     required this.onRemove,
   });
@@ -40,11 +40,12 @@ class ExpiriesSection extends StatelessWidget {
                     label: Text('product.scan_expiry'.tr()),
                     onPressed: onScan,
                   ),
-                TextButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: Text('product.add_expiry'.tr()),
-                  onPressed: onAdd,
-                ),
+                if (onAdd != null)
+                  TextButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: Text('product.add_expiry'.tr()),
+                    onPressed: onAdd,
+                  ),
               ],
             ),
           ],

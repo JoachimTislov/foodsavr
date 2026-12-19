@@ -49,9 +49,12 @@ void main() {
     addTearDown(resolver.dispose);
 
     expect(resolver.isEnabled(FeatureModuleIds.inventory), isFalse);
+    expect(resolver.isEnabled(FeatureModuleIds.shoppingLists), isFalse);
     expect(resolver.isEnabled(FeatureModuleIds.barcodeScan), isFalse);
     expect(resolver.isEnabled(FeatureModuleIds.receiptScan), isFalse);
     expect(resolver.isEnabled(FeatureModuleIds.expiryTracking), isFalse);
+    expect(resolver.isEnabled(FeatureModuleIds.activity), isFalse);
+    expect(resolver.isEnabled(FeatureModuleIds.basicInsights), isFalse);
     // Access to one's own data is never switched off (ADR 0008).
     expect(resolver.isEnabled(FeatureModuleIds.inventoryData), isTrue);
   });

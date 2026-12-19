@@ -27,6 +27,10 @@ CI runners skip Repowise installation and indexing. Existing CI checks and unatt
 
 GitHub blocks `pull_request_target` in public repositories from 2026-12-02 unless the repository has an Actions event policy. Owner action: run `make setup-event-policy` (or Settings -> Actions -> Policies). It allows `pull_request_target` for exactly `agent-ops.yml`, `merge-gate.yml` and `ops-maintenance.yml`; `make setup-verify PROFILE=fork-agents` checks it.
 
+## Remote Config kill switches
+
+Interactive modules are Firebase Remote Config booleans named `module_<id>`. Flip a key in the Firebase Console to hide that surface without a release. After a catalog change, run `make generate-remote-config`, then `make publish-remote-config ENV=test` (dry run) and `APPLY=1` to add missing keys. Existing live values stay, so a console kill switch is not reset.
+
 ## Live state
 
 Docs drift; look at the system instead.
