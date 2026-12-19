@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- Bakervarer og tørrvarer som kjøpes fra en handleliste får nå en estimert utløpsdato, som andre kategorier.
 - Produkter du har opprettet selv kan nå legges til i handlelister og lagre, justeres i antall og legges til på nytt fra kjøpshistorikken uten feil.
 - Åpne nettfaner laster ikke lenger seg selv på nytt når en ny versjon publiseres. En nyere versjon venter nå til du godtar oppdateringsbanneret, så en publisering kaster ikke bort det du skriver.
 - Nettoppdateringer ugyldiggjør nå hurtigbufrede filer og service workeren, så Firefox og andre nettlesere laster den nye versjonen ved neste besøk.

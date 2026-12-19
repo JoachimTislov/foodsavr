@@ -91,6 +91,8 @@ class ShelfLifeInferer {
     'en:fresh-vegetables': ['vegetable'],
     'en:frozen-foods': ['frozen'],
     'en:canned-foods': ['canned'],
+    'en:breads': ['bakery', 'bread'],
+    'en:condiments': ['pantry'],
   };
 
   static const Map<String, FoodCategory> _keywordCategories = {

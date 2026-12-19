@@ -30,6 +30,29 @@ void main() {
       );
     });
 
+    test('every app category key resolves from a category-only input', () {
+      const appCategoryKeys = [
+        'fruits',
+        'vegetables',
+        'dairy',
+        'bakery',
+        'pantry',
+      ];
+      for (final key in appCategoryKeys) {
+        final result = s.estimate(category: key);
+        expect(
+          result,
+          isNotNull,
+          reason: 'category "$key" should produce an estimate',
+        );
+        expect(
+          result!.source,
+          ShelfLifeSource.category,
+          reason: 'category "$key" should match via category alias',
+        );
+      }
+    });
+
     test('unknown tags and category fall back to normalized name', () {
       expect(
         s.estimate(
