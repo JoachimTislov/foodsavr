@@ -38,4 +38,25 @@ void main() {
   test('no recognized tags or category yields no date', () {
     expect(service.estimateExpiration(product, addedDate: addedDate), isNull);
   });
+
+  test('every app category key yields an expiry from category alone', () {
+    const appCategoryKeys = [
+      'fruits',
+      'vegetables',
+      'dairy',
+      'bakery',
+      'pantry',
+    ];
+    for (final key in appCategoryKeys) {
+      final expiry = service.estimateExpiration(
+        product.copyWith(category: key, tags: []),
+        addedDate: addedDate,
+      );
+      expect(
+        expiry,
+        isNotNull,
+        reason: 'category "$key" should produce an expiry date',
+      );
+    }
+  });
 }
