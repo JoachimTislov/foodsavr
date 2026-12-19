@@ -1,7 +1,7 @@
 ## 2026-12-19
 
 - Web updates now invalidate cached files and the service worker, so Firefox and other browsers load the new version on the next visit.
-- Shopping lists, activity, insights, receipt review, and batch expiry can now be switched off from Remote Config, and Settings lets you hide shopping lists, activity, and insights. Turning expiry tracking off also hides expiry dates, OCR, expiring-soon figures, and expiry sort and filters.
+- Shopping lists, activity, insights, receipt review, and batch expiry can now be switched off from Remote Config, and Settings lets you hide shopping lists, activity, and insights. Turning expiry tracking off also hides expiry dating, OCR, expiring-soon state, and expiry sort and filters. Stored dates stay visible on inventory.
 
 ## 2026-12-18
 

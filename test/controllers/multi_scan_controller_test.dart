@@ -89,4 +89,30 @@ void main() {
     expect(dated.estimated, isTrue);
     expect(dated.product.name, 'Tine Helmelk');
   });
+
+  test('a resolved scan stays undated while expiry tracking is off', () async {
+    final harness = AddProductHarness();
+    await harness.register();
+    harness.openFoodFacts.known['7038010000737'] = 'Tine Helmelk';
+    final controller = MultiScanController(
+      getIt<CatalogApi>(),
+      getIt<InventoryApi>(),
+      getIt<ScanStockService>(),
+      'user',
+      expiryTracking: false,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.accept('7038010000737', 'en', at: DateTime(2027));
+
+    final known = controller.batches.single;
+    expect(known.name, 'Tine Helmelk');
+    expect(known.estimated, isFalse);
+    expect(known.date, isNull);
+
+    expect(await controller.finish(null, (_) async => true), isTrue);
+    final entries = await harness.inventory.listEntries(const OwnerId('user'));
+    expect(entries, hasLength(1));
+    expect(entries.single.expiryDate, isNull);
+  });
 }

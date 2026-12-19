@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/widgets/inventory/list_sort_menu.dart';
@@ -162,6 +164,52 @@ void main() {
     expect(find.text('Soonest expiry'), findsNothing);
     expect(find.text('Name'), findsOneWidget);
   });
+
+  testWidgets('expiry tracking off hides select by status', (tester) async {
+    const owner = OwnerId('user');
+    harness.catalog.personal['user'] = {
+      'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+    };
+    await harness.inventory.addEntry(
+      owner,
+      product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+      quantity: 1,
+      operationId: const OperationId('seed-milk'),
+      expiryDate: DateTime.utc(2026, 12, 20),
+    );
+    await pump(tester, without('module_expiry_tracking'));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Milk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Select all'), findsOneWidget);
+    expect(find.byTooltip('Select by status'), findsNothing);
+  });
+
+  testWidgets(
+    'expiry tracking off hides expiring-soon status on product cards',
+    (tester) async {
+      const owner = OwnerId('user');
+      harness.catalog.personal['user'] = {
+        'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+      };
+      await harness.inventory.addEntry(
+        owner,
+        product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+        quantity: 1,
+        operationId: const OperationId('seed-expired'),
+        expiryDate: DateTime.utc(2026, 12, 1),
+      );
+      await pump(tester, without('module_expiry_tracking'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Milk'), findsOneWidget);
+      expect(find.text('Expired'), findsNothing);
+    },
+  );
 }
 
 /// Full-width rounded banner behind [title].

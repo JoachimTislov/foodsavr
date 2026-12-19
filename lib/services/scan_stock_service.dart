@@ -12,6 +12,8 @@ import '../contracts/stock_line.dart';
 import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import 'barcode_lookup_queue.dart';
+import 'feature_module_registry.dart';
+import 'feature_module_resolver.dart';
 
 /// What one scanned barcode resolved to and where its stock went.
 sealed class ScanAddOutcome {
@@ -82,8 +84,10 @@ class ScanStockService {
     this._queue, {
     Clock? clock,
     Logger? logger,
+    FeatureModuleResolver? modules,
   }) : _clock = clock ?? const Clock(),
-       _logger = logger;
+       _logger = logger,
+       _modules = modules;
 
   final CatalogApi _catalog;
   final InventoryApi _inventory;
@@ -94,6 +98,12 @@ class ScanStockService {
   final BarcodeLookupQueue _queue;
   final Clock _clock;
   final Logger? _logger;
+  final FeatureModuleResolver? _modules;
+
+  /// Dating writes follow the expiry-tracking kill switch. Tests that omit
+  /// the resolver keep the previous fail-open dating.
+  bool get _expiryOn =>
+      _modules?.isEnabled(FeatureModuleIds.expiryTracking) ?? true;
 
   static final _random = Random.secure();
 
@@ -102,7 +112,8 @@ class ScanStockService {
   /// [confirmedExpiry] — a date read from the code itself — is stored as a
   /// confirmed batch date. Without it the expiry is estimated, and when no
   /// estimate exists the units land in the product's undated pool.
-  /// [locationId] places a new dated batch in a storage location.
+  /// While expiry tracking is off, both dates are dropped and the units
+  /// land undated. [locationId] places a new dated batch in a storage location.
   Future<ScanAddOutcome> addByBarcode({
     required OwnerId ownerId,
     required String barcode,
@@ -118,16 +129,17 @@ class ScanStockService {
       throw ArgumentError.value(quantity, 'quantity', 'must be positive');
     }
     final now = _clock.now();
+    final datedExpiry = _expiryOn ? confirmedExpiry : null;
 
     switch (await _catalog.lookupBarcode(normalized, ownerId: ownerId)) {
       case final CatalogLookupFound found:
         final entry = found.entry;
-        if (confirmedExpiry != null) {
+        if (datedExpiry != null) {
           final written = await _addDated(
             ownerId,
             entry: entry,
             quantity: quantity,
-            expiryDate: confirmedExpiry,
+            expiryDate: datedExpiry,
             estimated: false,
             registeredAt: now,
             locationId: locationId,
@@ -138,11 +150,9 @@ class ScanStockService {
             matchedExisting: entry.ownerId == ownerId,
           );
         }
-        final estimate = await estimatedExpiryDays(
-          ownerId: ownerId,
-          entry: entry,
-          at: now,
-        );
+        final estimate = _expiryOn
+            ? await estimatedExpiryDays(ownerId: ownerId, entry: entry, at: now)
+            : null;
         if (estimate == null) {
           await _addUndated(ownerId, entry, quantity, now);
           return ScanStockAdded(
@@ -170,7 +180,7 @@ class ScanStockService {
       case CatalogLookupNotFound():
         return ScanStockUnknown(
           barcode: normalized,
-          confirmedExpiry: confirmedExpiry,
+          confirmedExpiry: datedExpiry,
         );
       case CatalogLookupUnavailable():
         // Save the barcode now and resolve its facts once a provider is
@@ -184,12 +194,12 @@ class ScanStockService {
             source: 'barcode',
           ),
         );
-        if (confirmedExpiry != null) {
+        if (datedExpiry != null) {
           await _addDated(
             ownerId,
             entry: placeholder,
             quantity: quantity,
-            expiryDate: confirmedExpiry,
+            expiryDate: datedExpiry,
             estimated: false,
             registeredAt: now,
             locationId: locationId,

@@ -395,4 +395,22 @@ void main() {
     expect(find.text('Soonest expiry'), findsNothing);
     expect(find.text('Name'), findsOneWidget);
   });
+
+  testWidgets('expiry tracking off hides select by status', (tester) async {
+    await pumpInventory(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        File(featureModuleCatalogAsset).readAsStringSync(),
+        remoteEnabled: (key) => key != 'module_expiry_tracking',
+      ),
+    );
+
+    await tester.longPress(find.text('Milk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Select all'), findsOneWidget);
+    expect(find.byTooltip('Select by status'), findsNothing);
+  });
 }

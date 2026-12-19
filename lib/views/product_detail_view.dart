@@ -214,6 +214,10 @@ class _ProductDetailViewState extends State<ProductDetailView> {
 
     final stockChanged = _stockChanged;
     final outOfStock = product.quantity == 0;
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
     // Get status from product model
     final status = product.statusWithin(
       watchPropertyValue(
@@ -225,6 +229,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
         ? 'consumption.outOfStock'.tr()
         : status.getMessage();
     final statusIcon = status.getIcon();
+    final showStatusBanner = outOfStock || expiryOn;
 
     return Scaffold(
       appBar: AppBar(
@@ -276,58 +281,59 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                       ),
                     const SizedBox(height: 24),
                     // Status banner
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      margin: const EdgeInsets.only(bottom: 24),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: statusColor.withValues(alpha: 0.5),
-                          width: 2,
+                    if (showStatusBanner)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        margin: const EdgeInsets.only(bottom: 24),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: statusColor.withValues(alpha: 0.5),
+                            width: 2,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(statusIcon, color: statusColor, size: 32),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    statusMessage,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          color: statusColor,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                  if (product.daysUntilExpiration != null)
+                                    Text(
+                                      product.daysUntilExpiration! < 0
+                                          ? 'product.expiredDaysAgo'.tr(
+                                              namedArgs: {
+                                                'days':
+                                                    '${product.daysUntilExpiration!.abs()}',
+                                              },
+                                            )
+                                          : 'product.daysRemaining'.tr(
+                                              namedArgs: {
+                                                'days':
+                                                    '${product.daysUntilExpiration}',
+                                              },
+                                            ),
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(color: statusColor),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(statusIcon, color: statusColor, size: 32),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  statusMessage,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: statusColor,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                if (product.daysUntilExpiration != null)
-                                  Text(
-                                    product.daysUntilExpiration! < 0
-                                        ? 'product.expiredDaysAgo'.tr(
-                                            namedArgs: {
-                                              'days':
-                                                  '${product.daysUntilExpiration!.abs()}',
-                                            },
-                                          )
-                                        : 'product.daysRemaining'.tr(
-                                            namedArgs: {
-                                              'days':
-                                                  '${product.daysUntilExpiration}',
-                                            },
-                                          ),
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: statusColor,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                     // Catalog products hold no stock of the user's.
                     if (!product.isGlobal) ...[
                       StockActionButtons(

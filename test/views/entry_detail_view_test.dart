@@ -171,6 +171,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Dec 20, 2026'), findsOneWidget);
+    expect(find.textContaining('remaining'), findsNothing);
+    expect(find.textContaining('Expired'), findsNothing);
     expect(find.byIcon(Icons.event_available), findsNothing);
     expect(find.byIcon(Icons.event_busy), findsNothing);
   });

@@ -36,12 +36,21 @@ class ScannedBatch {
 /// the owner's confirmed shelf life, and saved at Done without the form; an
 /// unresolved one is registered manually through the product form (#797).
 class MultiScanController extends ChangeNotifier {
-  MultiScanController(this._catalog, this._inventory, this._scans, this.userId);
+  MultiScanController(
+    this._catalog,
+    this._inventory,
+    this._scans,
+    this.userId, {
+    this.expiryTracking = true,
+  });
 
   final CatalogApi _catalog;
   final InventoryApi _inventory;
   final ScanStockService _scans;
   final String userId;
+
+  /// When false, resolved scans stay undated and printed dates are dropped.
+  final bool expiryTracking;
   final batches = <ScannedBatch>[];
   (String barcode, DateTime? printed)? _visibleCode;
   final _pending = <Future<void>>{};
@@ -77,7 +86,11 @@ class MultiScanController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final batch = ScannedBatch(barcode, at ?? DateTime.now(), printed);
+    final batch = ScannedBatch(
+      barcode,
+      at ?? DateTime.now(),
+      expiryTracking ? printed : null,
+    );
     batches.add(batch);
     notifyListeners();
     final task = _resolve(batch);
@@ -103,7 +116,7 @@ class MultiScanController extends ChangeNotifier {
           ..name = entry.name
           ..imageUrl = entry.imageUrl
           ..tags = entry.tags;
-        if (batch.date == null) {
+        if (expiryTracking && batch.date == null) {
           // A resolved scan always carries an estimated date: the owner's
           // confirmed samples, then the registration's shelf life, then the
           // tag, category, and name rules, then the typical default.

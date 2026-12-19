@@ -1,22 +1,41 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/views/expiry_scan_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/add_product_harness.dart';
 import '../support/localized_app.dart';
+
+class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
 
 void main() {
   late AddProductHarness harness;
   Object? result;
 
-  setUpAll(setUpLocalizedApp);
+  setUpAll(() async {
+    await setUpLocalizedApp();
+    registerFallbackValue(
+      RemoteConfigSettings(
+        fetchTimeout: Duration.zero,
+        minimumFetchInterval: Duration.zero,
+      ),
+    );
+  });
   setUp(() async {
     harness = AddProductHarness();
     await harness.register();
@@ -137,7 +156,6 @@ void main() {
     tester,
   ) async {
     final catalog = File(featureModuleCatalogAsset).readAsStringSync();
-    late Future<DateTime?> opened;
     await pumpLocalized(
       tester,
       FeatureModuleScope(
@@ -147,8 +165,57 @@ void main() {
         ),
         child: Scaffold(
           body: Builder(
+            builder: (context) =>
+                TextButton(onPressed: () {}, child: const Text('start')),
+          ),
+        ),
+      ),
+    );
+
+    final opened = ExpiryScanView.show(tester.element(find.text('start')));
+    expect(await opened, isNull);
+    expect(find.byType(ExpiryScanView), findsNothing);
+  });
+
+  testWidgets('an open expiry scan closes when expiry tracking turns off', (
+    tester,
+  ) async {
+    final catalog = bundledCatalog();
+    final defaults = catalog.remoteConfigDefaults(production: false);
+    final server = {...defaults};
+    final updates = StreamController<RemoteConfigUpdate>.broadcast();
+    addTearDown(updates.close);
+    final remoteConfig = _RemoteConfig();
+    when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+    when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.getBool(any())).thenAnswer(
+      (invocation) => server[invocation.positionalArguments.single as String]!,
+    );
+    when(() => remoteConfig.onConfigUpdated).thenAnswer((_) => updates.stream);
+    final remote = FeatureModuleRemoteConfig(
+      remoteConfig,
+      defaults,
+      Logger(level: Level.off),
+    );
+    addTearDown(remote.dispose);
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final resolver = FeatureModuleResolver(catalog, remote, preferences);
+    addTearDown(resolver.dispose);
+    await remote.start();
+
+    harness.useTallWindow(tester);
+    await pumpLocalized(
+      tester,
+      FeatureModuleResolverScope(
+        resolver: resolver,
+        child: Scaffold(
+          body: Builder(
             builder: (context) => TextButton(
-              onPressed: () => opened = ExpiryScanView.show(context),
+              onPressed: () => ExpiryScanView.show(context),
               child: const Text('start'),
             ),
           ),
@@ -156,11 +223,15 @@ void main() {
       ),
     );
     await tester.tap(find.text('start'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byType(ExpiryScanView), findsOneWidget);
 
-    expect(await opened, isNull);
+    server['module_expiry_tracking'] = false;
+    updates.add(RemoteConfigUpdate({'module_expiry_tracking'}));
+    await tester.pumpAndSettle();
+
     expect(find.byType(ExpiryScanView), findsNothing);
-  });
+  }, variant: unsupported);
 
   testWidgets('receipt: falls back to adding a product by hand', (
     tester,

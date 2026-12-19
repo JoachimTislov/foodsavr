@@ -4,6 +4,8 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../controllers/collection_preferences_controller.dart';
 import '../../models/stocked_product.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/feature_module_registry.dart';
 import 'estimated_expiry_indicator.dart';
 import 'product_icon.dart';
 import 'product_status_style.dart';
@@ -32,6 +34,10 @@ class ProductCardDetails extends WatchingWidget {
 
     final expiringSoonDays = watchPropertyValue(
       (CollectionPreferencesController c) => c.expiringSoonDays,
+    );
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
     );
     final status = product.statusWithin(expiringSoonDays);
     final statusColor = status.getColor(colorScheme);
@@ -109,7 +115,7 @@ class ProductCardDetails extends WatchingWidget {
               ),
               const SizedBox(height: 20),
               // Status highlight
-              if (daysLeft != null || product.isExpired)
+              if (expiryOn && (daysLeft != null || product.isExpired))
                 Container(
                   padding: const EdgeInsets.all(16),
                   margin: const EdgeInsets.only(bottom: 20),
@@ -161,7 +167,7 @@ class ProductCardDetails extends WatchingWidget {
                   ),
                 ),
               // Details grid
-              _buildDetailsGrid(context, expiringSoonDays),
+              _buildDetailsGrid(context, expiringSoonDays, expiryOn),
             ],
           ),
         ),
@@ -169,7 +175,11 @@ class ProductCardDetails extends WatchingWidget {
     );
   }
 
-  Widget _buildDetailsGrid(BuildContext context, int expiringSoonDays) {
+  Widget _buildDetailsGrid(
+    BuildContext context,
+    int expiringSoonDays,
+    bool expiryOn,
+  ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -214,7 +224,9 @@ class ProductCardDetails extends WatchingWidget {
 
               String expiryText;
               Color textColor = colorScheme.onSurface;
-              if (isEntryExpired) {
+              if (!expiryOn) {
+                expiryText = DateFormat.yMMMd().format(entry.expirationDate);
+              } else if (isEntryExpired) {
                 expiryText = 'product.status_expired'.tr();
                 textColor = colorScheme.error;
               } else if (isEntryToday) {

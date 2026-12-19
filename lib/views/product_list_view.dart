@@ -284,6 +284,7 @@ class _ProductListViewState extends State<ProductListView> {
               selection: _selection,
               items: products,
               expiringSoonDays: _preferences.expiringSoonDays,
+              byStatus: expiryOn,
               onMove: () => _changeSelected(products, move: true),
               onDelete: () => _changeSelected(products, move: false),
             ),

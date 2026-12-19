@@ -5,6 +5,8 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../constants/product_categories.dart';
 import '../../controllers/collection_preferences_controller.dart';
 import '../../models/stocked_product.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/feature_module_registry.dart';
 import 'estimated_expiry_indicator.dart';
 import 'product_icon.dart';
 import '../../utils/app_theme.dart';
@@ -22,14 +24,20 @@ class ProductCardNormal extends WatchingWidget {
     final expiringSoonDays = watchPropertyValue(
       (CollectionPreferencesController c) => c.expiringSoonDays,
     );
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
 
     // Determine status color and message
     Color? statusColor;
     String? statusMessage;
     IconData? statusIcon;
 
-    final daysLeft = product.daysUntilExpiration;
-    if (product.isExpired) {
+    final daysLeft = expiryOn ? product.daysUntilExpiration : null;
+    if (!expiryOn) {
+      statusColor = null;
+    } else if (product.isExpired) {
       statusColor = colorScheme.error;
       statusMessage = 'product.status_expired'.tr();
       statusIcon = Icons.error_outline;
