@@ -85,6 +85,34 @@ class CollectionRepository implements ICollectionRepository {
     }
   }
 
+  Future<bool> _ownsLegacyProduct(
+    Transaction transaction,
+    String userId,
+    String id,
+  ) async {
+    Map<String, dynamic>? data;
+    try {
+      data = (await transaction.get(
+        _firestore.collection('products').doc(id),
+      )).data();
+    } on FirebaseException catch (e) {
+      // Owner rules deny reading a missing product.
+      if (e.code != 'permission-denied') rethrow;
+    }
+    return data != null && data['userId'] == userId && data['isGlobal'] != true;
+  }
+
+  Future<bool> _legacyProductExists(Transaction transaction, String id) async {
+    try {
+      return (await transaction.get(
+        _firestore.collection('products').doc(id),
+      )).exists;
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+      return false;
+    }
+  }
+
   /// Returns a validation error before any membership write is staged.
   Future<StateError?> _validateOwnedProducts(
     Transaction transaction,
@@ -93,18 +121,8 @@ class CollectionRepository implements ICollectionRepository {
     Map<String, String> verifiedOwners,
   ) async {
     for (final id in productIds.toSet()) {
-      Map<String, dynamic>? data;
-      try {
-        data = (await transaction.get(
-          _firestore.collection('products').doc(id),
-        )).data();
-      } on FirebaseException catch (e) {
-        // Owner rules deny reading a missing product.
-        if (e.code != 'permission-denied') rethrow;
-      }
-      final legacyOwned =
-          data != null && data['userId'] == userId && data['isGlobal'] != true;
-      if (legacyOwned || await _hasPersonalCatalogEntry(userId, id)) {
+      if (await _ownsLegacyProduct(transaction, userId, id) ||
+          await _hasPersonalCatalogEntry(userId, id)) {
         verifiedOwners[id] = userId;
         continue;
       }
@@ -216,23 +234,27 @@ class CollectionRepository implements ICollectionRepository {
     void Function()? onRejected,
   }) => _syncStatus.queue(write, onRejected: onRejected);
 
-  @override
-  Future<bool> isProductMissingOrUnreadable(
-    String id, {
-    String? ownerId,
-  }) async {
+  Future<bool> _legacyProductMissingOnServer(String id) async {
     try {
       final snapshot = await _firestore
           .collection('products')
           .doc(id)
           .get(const GetOptions(source: Source.server));
       if (snapshot.exists) return false;
-      if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites) {
-        return false;
-      }
+      return !snapshot.metadata.isFromCache &&
+          !snapshot.metadata.hasPendingWrites;
     } on FirebaseException catch (e) {
       if (e.code != 'permission-denied') rethrow;
+      return true;
     }
+  }
+
+  @override
+  Future<bool> isProductMissingOrUnreadable(
+    String id, {
+    String? ownerId,
+  }) async {
+    if (!await _legacyProductMissingOnServer(id)) return false;
     if (_catalog == null) return true;
     if (ownerId == null || ownerId.isEmpty) return false;
     return !await _hasPersonalCatalogEntry(ownerId, id, serverOnly: true);
@@ -546,23 +568,15 @@ class CollectionRepository implements ICollectionRepository {
           final revision = _revisionOf(collection);
           final missing = <String>[];
           for (final id in productIds.toSet().where(members.contains)) {
-            var found = false;
-            try {
-              final product = await transaction.get(
-                _firestore.collection('products').doc(id),
-              );
-              found = product.exists;
-            } on FirebaseException catch (e) {
-              if (e.code != 'permission-denied') rethrow;
-            }
-            if (!found && userId is String) {
-              found = await _hasPersonalCatalogEntry(
-                userId,
-                id,
-                serverOnly: true,
-              );
-            }
-            if (!found) missing.add(id);
+            final present =
+                await _legacyProductExists(transaction, id) ||
+                (userId is String &&
+                    await _hasPersonalCatalogEntry(
+                      userId,
+                      id,
+                      serverOnly: true,
+                    ));
+            if (!present) missing.add(id);
           }
           await beforePruneCommit?.call();
           if (missing.isEmpty) return;
