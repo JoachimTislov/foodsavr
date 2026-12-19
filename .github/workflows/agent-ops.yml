@@ -409,7 +409,7 @@ jobs:
             door_note="Verified two-way-door healing fix, opened ready for the merge gate."
           fi
           {
-            echo "### What does this PR do?"
+            echo "### Summary"
             echo
             echo "Implements #${ISSUE} (${title}) through the \`implement-issue\` agent workflow."
             echo
@@ -421,20 +421,20 @@ jobs:
               echo "> Incomplete: the agent run ended with status \`${STATUS:-unknown}\`. Finish or replace the patch, then delete the \`agent-run: incomplete\` marker above."
               echo
             fi
-            echo "## Evidence"
+            echo "### Evidence"
             echo
             echo "Runner verification (${VERIFY:-not run}):"
             cat "$ARTIFACTS/verify.md" 2>/dev/null || true
             echo
-            echo "## Merge Danger"
+            echo "### Merge danger"
             echo
             echo "**Door:** two-way. ${door_note} ${ci_note}"
             echo
-            echo "### AI Contribution & Experience Disclosure"
+            echo "### AI disclosure"
             echo
-            echo "*   **Author-By:** agent-implement workflow, run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            echo "*   **Model-Used:** ${model}"
-            echo "*   **Summary of AI-generated content:** the full diff"
+            echo "**Author-By:** agent-implement workflow, run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo "**Model-Used:** ${model}"
           } > "$RUNNER_TEMP/pr-body.md"
           if [ "$ready_auto_heal" = "true" ]; then
             gh pr create --base "${GITHUB_REF_NAME}" --head "$BRANCH" \
