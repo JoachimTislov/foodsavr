@@ -1,15 +1,12 @@
-<!--
-Thanks for sending a pull request! Here's a quick checklist to make sure it gets reviewed smoothly.
--->
+### Summary
 
-### What does this PR do?
-<!--
-Please include a summary of the change and which issue is fixed.
-Please also include relevant motivation and context.
-List any dependencies that are required for this change.
--->
+Closes: #
 
-Closes: # <!-- Issue number here -->
+<!-- What changed and why, in the smallest view that makes it clear. -->
+
+### Evidence
+
+<!-- Before and after: a screenshot when the change is visual, otherwise the command or test output that failed and now passes. -->
 
 ### Merge danger
 
@@ -19,24 +16,10 @@ Closes: # <!-- Issue number here -->
 
 **Blast Radius:** <!-- low, medium or high, then what the change could break -->
 
----
-
-### Contribution Checklist
-
-- [ ] I have read the [**CONTRIBUTING.md**](../CONTRIBUTING.md) guide.
-- [ ] My change is small, focused, and linked to a single issue.
-- [ ] I have performed a self-review of my own code.
-- [ ] My code follows the project's style guidelines and structure.
-
----
-
-### AI Contribution & Experience Disclosure
+### AI disclosure
 
 Agent-Session: <!-- only `none (human)` for human-written commits; agent commits carry the trailer themselves (`make hooks`) -->
 
-*   **Author-By:**
-*   **Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6; agentctl sessions current / AGENT_MODEL -->
-*   **Summary of AI-generated content:**
+**Author-By:**
 
-*   **Proof of Experience / Knowledge:**
-    *(A sentence or two explaining your familiarity with the code you've changed.)*
+**Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6; agentctl sessions current / AGENT_MODEL -->

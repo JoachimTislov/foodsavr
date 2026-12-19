@@ -24,18 +24,12 @@ Run the app in Chrome against the emulators with `make dev-chrome`. You need the
 
 ## A Note on AI-Assisted Contributions
 
-It's 2026, we know a lot of code is written with help from AI. That's awesome! We just ask that you stay in the driver's seat. To help us understand the context of your changes, please include the following in your Pull Request description:
+It's 2026, we know a lot of code is written with help from AI. That's awesome! We just ask that you stay in the driver's seat. To help us understand the context of your changes, the pull request template asks for:
 
 *   **Author-By:** Your Name/Handle
 *   **Model-Used:** exact model ID (e.g. `claude-opus-5-5`, `grok-4.6`)
-*   **Summary:** A quick, concise summary of what you did.
 
-We also love to see a brief **"Proof of Experience"**. This isn't about having a Ph.D. in computer science. It's just a sentence or two explaining why you're familiar with the area you're changing. For example:
-> "I've worked with Flutter's `go_router` in a few other projects, so I have a good handle on the routing logic here."
-or
-> "I noticed this UI bug on my own device and have experience with responsive layouts in Flutter."
-
-This helps us trust that the change is well-informed.
+The Summary and Evidence sections then say what changed and why it works.
 
 ## Style & Structure
 
