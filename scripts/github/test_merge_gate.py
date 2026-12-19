@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -395,7 +395,7 @@ class ReviewModeTest(unittest.TestCase):
                 self.assertEqual(gate.agent_review_state(value), "on")
 
     def test_active_risk_bypass_defaults_an_unset_auto_merge_on(self):
-        # #921: RISK_BYPASS_UNTIL active defaults unset AUTO_MERGE on; only an explicit false pauses.
+        # #921: an active RISK_BYPASS defaults unset AUTO_MERGE on; only an explicit false pauses.
         for value in (None, ""):
             with self.subTest(value=value):
                 self.assertEqual(gate.auto_merge_state(value, bypass_active=True), "defaulted-on")
@@ -415,7 +415,7 @@ class ReviewModeTest(unittest.TestCase):
 
     def test_auto_merge_off_merges_nothing_and_reports_each_ready_pr(self):
         ready = [pr(1), pr(2, reviews=[]), pr(3, state="BEHIND"), pr(4, body="**Door:** one-way")]
-        result = gate.plan([*ready, pr(5, draft=True)], NOW, history=[], auto_merge=False, risk_bypass=True)
+        result = gate.plan([*ready, pr(5, draft=True)], NOW, history=[], auto_merge=False, bypass_ceiling="medium")
         self.assertEqual(result.actions, [])
         self.assertEqual([(n, state) for n, state, _ in result.report],
                          [(1, "paused"), (2, "paused"), (3, "paused"), (4, "paused")])
@@ -481,9 +481,9 @@ class ReviewModeTest(unittest.TestCase):
 class LabelFreeGateTest(unittest.TestCase):
     """#625: the gate decides from AUTO_MERGE, AGENT_REVIEW, green CI, resolved threads and the owner-merge rules."""
 
-    def plan(self, *prs, auto_merge=True, require_attestation=True, risk_bypass=False):
+    def plan(self, *prs, auto_merge=True, require_attestation=True, bypass_ceiling=None):
         return gate.plan(list(prs), NOW, history=[], auto_merge=auto_merge,
-                         require_attestation=require_attestation, risk_bypass=risk_bypass)
+                         require_attestation=require_attestation, bypass_ceiling=bypass_ceiling)
 
     def test_green_ready_pr_with_a_passing_attestation_merges_with_no_label(self):
         candidate = pr(1)
@@ -613,7 +613,7 @@ class LabelFreeGateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "owner-merge.json"
             path.write_text(json.dumps({"rules": [
-                {"id": "docs", "reason": "docs are owner merge here", "paths": ["docs/"], "risk_bypass": "keep"},
+                {"id": "docs", "reason": "docs are owner merge here", "paths": ["docs/"], "severity": "high"},
             ]}), encoding="utf-8")
             rules = gate.pr_review.load_owner_merge_rules(path)
             with mock.patch.object(gate.pr_review, "OWNER_MERGE_RULES", rules):
@@ -1243,7 +1243,7 @@ class MainReviewModeTest(unittest.TestCase):
             with self.subTest(value=value):
                 executed = []
                 stdout = io.StringIO()
-                env = {gate.RISK_BYPASS_VAR: "2999-12-31", "AGENT_REVIEW": ""}
+                env = {gate.RISK_BYPASS_VAR: "medium;2999-12-31", "AGENT_REVIEW": ""}
                 if value is not None:
                     env["AUTO_MERGE"] = value
                 with mock.patch.object(gate, "GitHub", self._fake(executed)), \
@@ -1258,7 +1258,7 @@ class MainReviewModeTest(unittest.TestCase):
         # #921: the emergency pause wins over the bypass default and prints a warning.
         executed = []
         stdout = io.StringIO()
-        env = {gate.RISK_BYPASS_VAR: "2999-12-31", "AUTO_MERGE": "false"}
+        env = {gate.RISK_BYPASS_VAR: "medium;2999-12-31", "AUTO_MERGE": "false"}
         with mock.patch.object(gate, "GitHub", self._fake(executed)), \
                 mock.patch.object(gate, "serialize", return_value=True), \
                 mock.patch.dict("os.environ", env, clear=True), \
@@ -1266,7 +1266,7 @@ class MainReviewModeTest(unittest.TestCase):
             rc = gate.main(["--repo", "owner/repo", "--apply"])
         self.assertEqual((rc, executed), (0, []))
         self.assertIn("| #10 | paused |", stdout.getvalue())
-        self.assertIn("warning: RISK_BYPASS_UNTIL is active but AUTO_MERGE=false", stdout.getvalue())
+        self.assertIn("warning: RISK_BYPASS is active but AUTO_MERGE=false", stdout.getvalue())
 
     def _fake(self, executed):
         class FakeGitHub(OfflineGitHub):
@@ -1392,19 +1392,23 @@ def bypass_pr(number=1, labels=(), **kw):
 
 
 class RiskBypassTest(unittest.TestCase):
-    """ADR 0012 pre-production risk bypass in the gate (#645)."""
+    """ADR 0012 pre-production risk bypass in the gate (#645, #949)."""
 
     TODAY = NOW.date()
     VALUES = {
-        "active": NOW.date().isoformat(),
-        "active-future": "2027-03-02",
-        "past": (NOW.date() - timedelta(days=1)).isoformat(),
+        "active-today": f"medium;{TODAY.isoformat()}",
+        "active-future": "medium;2027-03-02",
+        "active-case": "MEDIUM;2027-03-02",
+        "past": f"medium;{(TODAY - timedelta(days=1)).isoformat()}",
         "unset": None,
         "empty": "",
-        "malformed-date": "2027-13-01",
-        "malformed-text": "tomorrow",
-        "malformed-short": "2027-3-2",
-        "malformed-time": "2027-03-02T00:00",
+        "no-severity": ";2027-03-02",
+        "no-date": "medium;",
+        "malformed-severity": "bogus;2027-03-02",
+        "malformed-date": "medium;2027-13-01",
+        "malformed-text": "medium;tomorrow",
+        "malformed-short": "medium;2027-3-2",
+        "malformed-time": "medium;2027-03-02T00:00",
     }
     LIFTED = {
         "risk/security": {"labels": ("risk/security",)},
@@ -1424,71 +1428,93 @@ class RiskBypassTest(unittest.TestCase):
     }
 
     def active(self, value):
-        return gate.risk_bypass_until(value, today=self.TODAY) is not None
+        parsed = gate.parse_risk_bypass(value, today=self.TODAY)
+        return parsed[0] if parsed else None
 
-    def merges(self, candidate, value):
+    def merges(self, candidate, ceiling):
         result = gate.plan([candidate], NOW, history=[], auto_merge=True, require_attestation=False,
-                           risk_bypass=self.active(value))
+                           bypass_ceiling=ceiling)
         return [(a, p.number) for a, p in result.actions] == [("merge", candidate.number)]
 
     def test_switch_values(self):
         for name, value in self.VALUES.items():
             with self.subTest(name):
-                until = gate.risk_bypass_until(value, today=self.TODAY)
+                parsed = gate.parse_risk_bypass(value, today=self.TODAY)
                 if name.startswith("active"):
-                    self.assertEqual(until.isoformat(), value)
+                    severity, _, until_text = value.partition(";")
+                    self.assertEqual(parsed, (severity.lower(), date.fromisoformat(until_text)))
                 else:
-                    self.assertIsNone(until)
+                    self.assertIsNone(parsed)
+
+    def test_the_ceiling_is_a_ladder(self):
+        # #949: each rule lifts at its own severity, so a higher ceiling lifts more.
+        medium = bypass_pr(labels=("risk/security",))
+        high = bypass_pr(body="**Blast Radius:** high")
+        self.assertFalse(self.merges(medium, "low"))
+        self.assertTrue(self.merges(medium, "medium"))
+        self.assertFalse(self.merges(high, "medium"))
+        self.assertTrue(self.merges(high, "high"))
+        self.assertTrue(self.merges(high, "all"))
 
     def test_each_lifted_hold_merges_only_while_active(self):
         for hold, kwargs in self.LIFTED.items():
             for name, value in self.VALUES.items():
                 with self.subTest(hold=hold, value=name):
                     candidate = bypass_pr(**kwargs)
-                    self.assertEqual(self.merges(candidate, value), name.startswith("active"))
+                    self.assertEqual(self.merges(candidate, self.active(value)), name.startswith("active"))
                     if name.startswith("active"):
-                        report = gate.plan([candidate], NOW, history=[], risk_bypass=True).report[0][2]
+                        report = gate.plan([candidate], NOW, history=[], bypass_ceiling="medium").report[0][2]
                         self.assertIn(gate.RISK_BYPASS_VAR, report)
-                        self.assertEqual(gate.bypassed_holds(candidate, True, history=[]), [hold])
+                        self.assertEqual(gate.bypassed_holds(candidate, "medium", history=[]), [hold])
 
-    def test_each_kept_hold_stays_with_any_switch_value(self):
+    def test_kept_holds_stay_until_the_all_ceiling(self):
         for hold, kwargs in self.KEPT.items():
+            candidate = bypass_pr(labels=("risk/security",), **kwargs)
             for name, value in self.VALUES.items():
                 with self.subTest(hold=hold, value=name):
-                    candidate = bypass_pr(labels=("risk/security",), **kwargs)
-                    self.assertFalse(self.merges(candidate, value))
-                    self.assertEqual(gate.bypassed_holds(candidate, self.active(value), history=[]), [])
+                    self.assertFalse(self.merges(candidate, self.active(value)))
                     report = gate.plan([candidate], NOW, history=[],
-                                       risk_bypass=self.active(value)).report[0][2]
-                    self.assertIn("risk/security", report)
-                    if self.active(value):
+                                       bypass_ceiling=self.active(value)).report[0][2]
+                    if self.active(value) is None:
+                        self.assertIn("risk/security", report)
+                    else:
                         self.assertIn("does not lift kept hold", report)
                         self.assertIn(hold.split("-")[0] if hold.startswith(("secrets", "production")) else
                                       hold.removesuffix("-ruleset"), report)
+            # `all` accepts everything: the kept hold lifts too (#949).
+            self.assertTrue(self.merges(candidate, "all"))
 
     def test_kept_holds_also_block_a_bypassed_one_way_door(self):
         candidate = bypass_pr(body="**Door:** one-way", files=["scripts/secrets/rotate.py"])
-        self.assertFalse(self.merges(candidate, "2027-03-02"))
+        self.assertFalse(self.merges(candidate, "medium"))
         label_only = bypass_pr(labels=("door/one-way",), files=["scripts/secrets/rotate.py"])
-        self.assertFalse(self.merges(label_only, "2027-03-02"))
+        self.assertFalse(self.merges(label_only, "medium"))
 
     def test_bypass_adds_no_hold_to_a_pr_without_a_lifted_hold(self):
         for kwargs in ({"files": ["assets/.env"]},
                        {"files": ["specs/new.md"], "added_files": ["specs/new.md"]}):
             for name, value in self.VALUES.items():
                 with self.subTest(files=kwargs["files"], value=name):
-                    self.assertTrue(self.merges(bypass_pr(**kwargs), value))
+                    self.assertTrue(self.merges(bypass_pr(**kwargs), self.active(value)))
+                    self.assertTrue(self.merges(bypass_pr(**kwargs), "all"))
 
-    def test_keep_rules_hold_with_any_switch_value(self):
-        # #625 rules that ADR 0012 does not lift stay owner merge while the switch is active.
-        for kwargs in ({"body": "**Blast Radius:** high"}, {"files": ["lib/services/firebase_auth_service.dart"]},
-                       {"files": ["specs/data-model.md"]}, {"files": ["scripts/secrets/rotate.py"]}):
+    def test_rules_above_the_ceiling_hold_with_any_switch_value(self):
+        # #625 rules above the ceiling stay owner merge while the switch is active (#949).
+        above = {
+            "blast-radius-high": {"body": "**Blast Radius:** high"},
+            "security-secrets": {"files": ["lib/services/firebase_auth_service.dart"]},
+            "schema-data-model": {"files": ["specs/data-model.md"]},
+            "human-tier": {"labels": ("risk/security", "review/human")},
+        }
+        for rule, kwargs in above.items():
+            candidate = bypass_pr(**kwargs)
             for name, value in self.VALUES.items():
-                with self.subTest(kwargs=str(kwargs), value=name):
-                    candidate = bypass_pr(labels=("risk/security",), **kwargs)
-                    self.assertFalse(self.merges(candidate, value))
-                    self.assertEqual(gate.plan([candidate], NOW, history=[], risk_bypass=self.active(value))
+                with self.subTest(rule=rule, value=name):
+                    self.assertFalse(self.merges(candidate, self.active(value)))
+                    self.assertEqual(gate.plan([candidate], NOW, history=[], bypass_ceiling=self.active(value))
                                      .report[0][1], "owner merge")
+            self.assertIn(rule, gate.plan([candidate], NOW, history=[], bypass_ceiling="medium").report[0][2])
+            self.assertTrue(self.merges(candidate, "high"))
 
     def test_other_requirements_still_hold_under_the_bypass(self):
         for kwargs in (
@@ -1500,21 +1526,21 @@ class RiskBypassTest(unittest.TestCase):
         ):
             with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
                 kwargs.setdefault("labels", ("risk/security",))
-                self.assertFalse(self.merges(bypass_pr(**kwargs), "2027-03-02"))
+                self.assertFalse(self.merges(bypass_pr(**kwargs), "medium"))
 
     def test_one_way_door_keeps_the_human_tier_in_auto_mode(self):
         # ADR 0012 Gate: in auto review mode the required review tier still applies, and
         # the human tier is owner merge (#625).
         for candidate in (bypass_pr(body="**Door:** one-way"), bypass_pr(labels=("door/one-way",))):
-            self.assertFalse(self.merges(candidate, "2027-03-02"))
-            report = gate.plan([candidate], NOW, history=[], risk_bypass=True).report[0]
+            self.assertFalse(self.merges(candidate, "medium"))
+            report = gate.plan([candidate], NOW, history=[], bypass_ceiling="medium").report[0]
             self.assertEqual(report[1], "owner merge")
             self.assertIn("human-tier", report[2])
-        self.assertTrue(self.merges(bypass_pr(labels=("risk/security",)), "2027-03-02"))
+        self.assertTrue(self.merges(bypass_pr(labels=("risk/security",)), "medium"))
 
     def test_train_includes_bypassed_prs_only_while_active(self):
         candidate = bypass_pr(labels=("risk/security",))
-        active = gate.plan_train([candidate], [], history=[], risk_bypass=True)
+        active = gate.plan_train([candidate], [], history=[], bypass_ceiling="medium")
         self.assertEqual([slot.pr.number for slot in active.slots], [1])
         self.assertEqual(gate.plan_train([candidate], [], history=[]).slots, [])
 
@@ -1537,8 +1563,8 @@ class RiskBypassTest(unittest.TestCase):
 
     def test_summary_names_an_active_bypass(self):
         from datetime import date
-        text = gate.summarize([], [], bypass_until=date(2027, 3, 2))
-        self.assertIn("**Risk bypass active** until 2027-03-02", text)
+        text = gate.summarize([], [], bypass=("medium", date(2027, 3, 2)))
+        self.assertIn("**Risk bypass active** at or below `medium` until 2027-03-02", text)
         self.assertNotIn("Risk bypass", gate.summarize([], []))
 
 
@@ -1766,17 +1792,17 @@ class RiskBypassAuditTest(unittest.TestCase):
         candidate = bypass_pr(7, labels=("risk/security",))
         stdout = io.StringIO()
         with redirect_stdout(stdout):
-            outcome = gh.execute("merge", candidate, bypass=(["risk/security"], self.UNTIL))
+            outcome = gh.execute("merge", candidate, bypass=(["risk/security"], "medium", self.UNTIL))
         self.assertIn("lifted risk/security", outcome)
         comments = [c for c in gh.calls if c[:2] == ("pr", "comment")]
         self.assertEqual(len(comments), 1)
         body = comments[0][-1]
         self.assertIn("`risk/security`", body)
-        self.assertIn("RISK_BYPASS_UNTIL=2027-03-02", body)
+        self.assertIn("RISK_BYPASS=medium;2027-03-02", body)
         event_line = next(l for l in stdout.getvalue().splitlines() if l.startswith(gate.BYPASS_MARKER))
         event = json.loads(event_line.split(": ", 1)[1])
-        self.assertEqual((event["event"], event["pr"], event["holds"], event["until"]),
-                         ("risk-bypass", 7, ["risk/security"], "2027-03-02"))
+        self.assertEqual((event["event"], event["pr"], event["holds"], event["severity"], event["until"]),
+                         ("risk-bypass", 7, ["risk/security"], "medium", "2027-03-02"))
         self.assertIn(f"<!-- {gate.BYPASS_MARKER}: ", body)
 
     def test_unbypassed_merge_writes_no_audit(self):
@@ -1788,7 +1814,7 @@ class RiskBypassAuditTest(unittest.TestCase):
         gh = RecordingGitHub(fail_comment=True)
         with redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(RuntimeError, "audit comment failed"):
-                gh.execute("merge", bypass_pr(7), bypass=(["risk/security"], self.UNTIL))
+                gh.execute("merge", bypass_pr(7), bypass=(["risk/security"], "medium", self.UNTIL))
 
     def test_failed_variable_lookup_is_inactive(self):
         with mock.patch.dict("os.environ", {}, clear=False):
@@ -1796,7 +1822,7 @@ class RiskBypassAuditTest(unittest.TestCase):
             value, error = RecordingGitHub().risk_bypass_value()
         self.assertIsNone(value)
         self.assertIn("403", error)
-        self.assertIsNone(gate.risk_bypass_until(value))
+        self.assertIsNone(gate.parse_risk_bypass(value))
 
     def run_main(self, value):
         security_pr = bypass_pr(10, labels=("risk/security",), files=["docs/a.md"])
@@ -1829,14 +1855,14 @@ class RiskBypassAuditTest(unittest.TestCase):
         return rc, executed, stdout.getvalue()
 
     def test_security_pr_merges_through_the_gate_while_active(self):
-        rc, executed, out = self.run_main("2999-12-31")
+        rc, executed, out = self.run_main("medium;2999-12-31")
         self.assertEqual(rc, 0)
-        self.assertEqual(executed, [("merge", 10, (["risk/security"], datetime(2999, 12, 31).date()))])
+        self.assertEqual(executed, [("merge", 10, (["risk/security"], "medium", datetime(2999, 12, 31).date()))])
         self.assertIn("risk-bypass=active", out)
-        self.assertIn("**Risk bypass active** until 2999-12-31", out)
+        self.assertIn("**Risk bypass active** at or below `medium` until 2999-12-31", out)
 
     def test_security_pr_is_held_once_the_switch_expires(self):
-        for value in ("2000-01-01", "", "not-a-date"):
+        for value in ("medium;2000-01-01", "", "not-a-date"):
             with self.subTest(value=value):
                 rc, executed, out = self.run_main(value)
                 self.assertEqual(rc, 0)

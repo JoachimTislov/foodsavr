@@ -224,7 +224,9 @@ class OwnerMergeRulesTest(unittest.TestCase):
         rules = pr_review.load_owner_merge_rules(path)
         self.assertEqual([rule.id for rule in rules], [raw["id"] for raw in data["rules"]])
         self.assertEqual([rule.id for rule in pr_review.OWNER_MERGE_RULES], [rule.id for rule in rules])
-        self.assertEqual({rule.id for rule in rules if rule.lift}, {"one-way-door", "risk/security", "security-paths"})
+        self.assertEqual({rule.id for rule in rules if pr_review.SEVERITY_RANK[rule.severity]
+                          <= pr_review.SEVERITY_RANK["medium"]},
+                         {"one-way-door", "risk/security", "security-paths"})
 
     def test_each_rule_reports_owner_merge(self):
         cases = {
@@ -254,9 +256,9 @@ class OwnerMergeRulesTest(unittest.TestCase):
         self.assertEqual(self.matches(labels=["risk/security"]), ["risk/security"])
         self.assertEqual(self.matches(files=["firestore.rules"]), ["security-paths"])
 
-    def test_overlapping_rules_keep_declaration_order_and_bypass_flags(self):
-        # A lifted path hold and a kept signature hold can match together. Order stays
-        # the file order, and risk_bypass lift/keep is unchanged.
+    def test_overlapping_rules_keep_declaration_order_and_severities(self):
+        # A ceiling-liftable path hold and a higher-signature hold can match together.
+        # Order stays the file order, and each rule keeps its declared severity.
         res = pr_review.classify_pr(
             number=1,
             head_sha="abc1234",
@@ -281,22 +283,22 @@ class OwnerMergeRulesTest(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            [rule.id for rule in matched if rule.lift],
+            [rule.id for rule in matched if pr_review.SEVERITY_RANK[rule.severity] <= pr_review.SEVERITY_RANK["medium"]],
             ["one-way-door", "risk/security", "security-paths"],
         )
         self.assertEqual(
-            [rule.id for rule in matched if not rule.lift],
+            [rule.id for rule in matched if pr_review.SEVERITY_RANK[rule.severity] > pr_review.SEVERITY_RANK["medium"]],
             ["blast-radius-high", "schema-data-model", "human-tier"],
         )
         self.assertNotIn("security-secrets", [rule.id for rule in matched])
 
     def test_rules_are_validated(self):
         bad = (
-            [{"id": "x", "reason": "r", "risk_bypass": "keep"}],
-            [{"id": "x", "reason": "r", "labels": ["a"], "risk_bypass": "maybe"}],
-            [{"id": "x", "reason": "r", "tier": "owner", "risk_bypass": "keep"}],
-            [{"id": "x", "reason": "r", "labels": ["a"], "risk_bypass": "keep"},
-             {"id": "x", "reason": "r", "labels": ["b"], "risk_bypass": "keep"}],
+            [{"id": "x", "reason": "r", "severity": "high"}],
+            [{"id": "x", "reason": "r", "labels": ["a"], "severity": "critical"}],
+            [{"id": "x", "reason": "r", "tier": "owner", "severity": "low"}],
+            [{"id": "x", "reason": "r", "labels": ["a"], "severity": "low"},
+             {"id": "x", "reason": "r", "labels": ["b"], "severity": "low"}],
         )
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "owner-merge.json"
