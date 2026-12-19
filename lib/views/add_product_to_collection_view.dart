@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:logger/logger.dart';
 
 import '../constants/product_categories.dart';
 import '../contracts/ids.dart';
@@ -10,8 +11,10 @@ import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
+import '../utils/user_error.dart';
 import '../widgets/common/adaptive_sheet.dart';
 import '../widgets/product/product_icon.dart';
+import '../widgets/product/product_save_error_banner.dart';
 
 enum _ProductSourceFilter { all, personal, essentials }
 
@@ -61,9 +64,12 @@ class _AddProductSheet extends StatefulWidget {
 
 class _AddProductSheetState extends State<_AddProductSheet> {
   late final CatalogApi _catalog;
+  late final InventoryApi? _inventory;
   late final InventoryEntryApi? _entries;
   late final CollectionService _collectionService;
   late final IAuthService _authService;
+  late final UserErrors? _errors;
+  late final Logger? _logger;
   late Future<_LoadedRegistry> _registryFuture;
 
   final TextEditingController _searchController = TextEditingController();
@@ -72,6 +78,7 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   String? _selectedCategory;
   _ProductSourceFilter _sourceFilter = _ProductSourceFilter.all;
   bool _isSaving = false;
+  String? _saveError;
   bool _startedLoad = false;
   bool _sharedPresent = false;
 
@@ -79,11 +86,16 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   void initState() {
     super.initState();
     _catalog = getIt<CatalogApi>();
+    _inventory = getIt.isRegistered<InventoryApi>()
+        ? getIt<InventoryApi>()
+        : null;
     _entries = getIt.isRegistered<InventoryEntryApi>()
         ? getIt<InventoryEntryApi>()
         : null;
     _collectionService = getIt<CollectionService>();
     _authService = getIt<IAuthService>();
+    _errors = getIt.isRegistered<UserErrors>() ? getIt<UserErrors>() : null;
+    _logger = getIt.isRegistered<Logger>() ? getIt<Logger>() : null;
   }
 
   @override
@@ -148,6 +160,7 @@ class _AddProductSheetState extends State<_AddProductSheet> {
 
   void _toggleSelection(String productId) {
     setState(() {
+      _saveError = null;
       if (_selectedIds.contains(productId)) {
         _selectedIds.remove(productId);
       } else {
@@ -160,17 +173,23 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     if (_selectedIds.isEmpty) return;
     final userId = _authService.getUserId();
     if (userId == null) return;
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
+    final owner = OwnerId(userId);
+    final createdPersonalIds = <String>[];
+    final createdEntries =
+        <({InventoryEntryId entryId, OperationId operationId})>[];
+    var addedToCollection = false;
+    final addedProductIds = <String>[];
     try {
-      final owner = OwnerId(userId);
       final registry = await _registryFuture;
       final selectedEntries = registry.all
           .where((entry) => _selectedIds.contains(entry.id))
           .toList();
-      final addedProductIds = <String>[];
-      final stamp = DateTime.now().microsecondsSinceEpoch;
-      for (var i = 0; i < selectedEntries.length; i++) {
-        final source = selectedEntries[i];
+      final registrations = <CatalogEntry>[];
+      for (final source in selectedEntries) {
         final CatalogEntry registration;
         if (source.ownerId == owner) {
           registration = source;
@@ -192,34 +211,98 @@ class _AddProductSheetState extends State<_AddProductSheet> {
               globalProductId: source.id,
             ),
           );
+          createdPersonalIds.add(registration.id);
         }
-        final entries = _entries;
-        if (entries != null) {
-          await entries.addEntry(
-            owner,
-            product: registration.toSnapshot(),
-            quantity: 1,
-            operationId: OperationId(
-              'add-col-${widget.collectionId}-${registration.id}-$stamp-$i',
-            ),
-            locationId: widget.collectionId,
-          );
-        }
+        registrations.add(registration);
         addedProductIds.add(registration.id);
       }
+      // Verify and attach collection membership before writing inventory or
+      // firing StockAdded domain events, so a failed collection write leaves
+      // zero orphaned stock or history events.
       await _collectionService.addProductsToCollection(
         widget.collectionId,
         addedProductIds,
       );
+      addedToCollection = true;
+      final entries = _entries;
+      if (entries != null) {
+        final stamp = DateTime.now().microsecondsSinceEpoch;
+        for (var i = 0; i < registrations.length; i++) {
+          final registration = registrations[i];
+          final operationId = OperationId(
+            'add-col-${widget.collectionId}-${registration.id}-$stamp-$i',
+          );
+          final created = await entries.addEntry(
+            owner,
+            product: registration.toSnapshot(),
+            quantity: 1,
+            operationId: operationId,
+            locationId: widget.collectionId,
+          );
+          createdEntries.add((entryId: created.id, operationId: operationId));
+        }
+      }
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('common.error_loading_data'.tr())),
+    } catch (error, stack) {
+      await _rollbackAdd(
+        owner,
+        createdEntries: createdEntries,
+        createdPersonalIds: createdPersonalIds,
+        addedProductIds: addedToCollection ? addedProductIds : const [],
+      );
+      final fallback = 'collection.saveError'.tr();
+      final message = _errors != null
+          ? _errors.message(error, fallback, stack)
+          : fallback;
+      if (_errors == null) {
+        _logger?.e(
+          'Failed to add products to collection ${widget.collectionId}',
+          error: error,
+          stackTrace: stack,
         );
       }
+      if (mounted) setState(() => _saveError = message);
     } finally {
       if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _rollbackAdd(
+    OwnerId owner, {
+    required List<({InventoryEntryId entryId, OperationId operationId})>
+    createdEntries,
+    required List<String> createdPersonalIds,
+    required List<String> addedProductIds,
+  }) async {
+    final inventory = _inventory;
+    final entries = _entries;
+    for (final entry in createdEntries) {
+      try {
+        if (inventory != null) {
+          await inventory.revertEffect(owner, entry.operationId);
+        } else if (entries != null) {
+          await entries.deleteEntry(owner, entry.entryId);
+        }
+      } on Object {
+        // Best-effort cleanup.
+      }
+    }
+    for (final productId in addedProductIds) {
+      try {
+        await _collectionService.removeProductFromCollection(
+          widget.collectionId,
+          productId,
+        );
+      } on Object {
+        // Best-effort cleanup.
+      }
+    }
+    for (final productId in createdPersonalIds) {
+      try {
+        await _catalog.deletePersonal(owner, productId);
+      } on Object {
+        // Best-effort cleanup.
+      }
     }
   }
 
@@ -417,6 +500,8 @@ class _AddProductSheetState extends State<_AddProductSheet> {
           ),
         ),
         const Divider(height: 1),
+        if (_saveError case final message?)
+          ProductSaveErrorBanner(message: message),
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: FilledButton(

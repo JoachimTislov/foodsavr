@@ -387,7 +387,14 @@ abstract interface class CatalogApi {
   Future<List<CatalogEntry>> listGlobal();
 
   /// The personal entry [entryId] of [ownerId], or null when missing.
-  Future<CatalogEntry?> getPersonal(OwnerId ownerId, String entryId);
+  ///
+  /// When [serverOnly] is true, reads bypass local cache so server-authoritative
+  /// existence checks cannot mistake cached offline data for server state.
+  Future<CatalogEntry?> getPersonal(
+    OwnerId ownerId,
+    String entryId, {
+    bool serverOnly = false,
+  });
 
   /// Creates or updates [entry] in its owner's personal registry.
   ///

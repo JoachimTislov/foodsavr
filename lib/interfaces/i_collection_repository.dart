@@ -31,7 +31,7 @@ abstract class ICollectionRepository extends IRepository<Collection, String> {
   );
 
   /// Confirms missing or inaccessible products directly on the server.
-  Future<bool> isProductMissingOrUnreadable(String id);
+  Future<bool> isProductMissingOrUnreadable(String id, {String? ownerId});
 
   /// Removals return while still queued offline. [onRejected] is called if the
   /// server rejects one after that.
