@@ -31,9 +31,9 @@ runs:
             "rules": "firestore.rules"
           },
           "emulators": {
-            "auth": { "port": 9099 },
-            "firestore": { "port": 8080 },
-            "ui": { "enabled": true, "port": 4000 }
+            "auth": { "port": 4337 },
+            "firestore": { "port": 8737 },
+            "ui": { "enabled": true, "port": 4077 }
           }
         }
         EOT
@@ -45,7 +45,7 @@ runs:
       run: |
         emulator_up=false
         for i in $(seq 1 90); do
-          if curl -s http://localhost:4000 > /dev/null && curl -s http://localhost:8080 > /dev/null && curl -s http://localhost:9099 > /dev/null; then
+          if curl -s http://localhost:4077 > /dev/null && curl -s http://localhost:8737 > /dev/null && curl -s http://localhost:4337 > /dev/null; then
             emulator_up=true
             break
           fi

@@ -16,8 +16,8 @@ void main() {
 
   const projectId = 'demo-project';
   const host = 'localhost';
-  const firestorePort = '8080';
-  const authPort = '9099';
+  const firestorePort = '8737';
+  const authPort = '4337';
 
   setUpAll(() {
     registerFallbackValue(Uri.parse('http://example.com'));

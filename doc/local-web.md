@@ -22,16 +22,16 @@ make dev-chrome
 What it does:
 
 1. `make deps` checks the Flutter pin, runs `flutter pub get`, and runs `dart run build_runner build` when a `part` file (`*.g.dart` or `*.freezed.dart`) is missing.
-2. `make start-firebase-emulators` links `firebase.json` from the main worktree when that file exists. Otherwise it writes the same emulator config CI uses: Auth **9099**, Firestore **8080**, UI **4000**, rules from `firestore.rules`.
+2. `make start-firebase-emulators` links `firebase.json` from the main worktree when that file exists. Otherwise it writes the same emulator config CI uses: Auth **4337**, Firestore **8737**, UI **4077**, rules from `firestore.rules`.
 3. Starts the emulators when those ports are free, then runs `flutter run -d chrome`.
 
-The app always uses Auth on 9099 and Firestore on 8080 (`lib/service_locator.dart`, `lib/main.dart`). `make dev-chrome` does not move the emulators to another port. Only the host is overridable (`--dart-define=EMULATOR_HOST=...`). Web defaults to `localhost`.
+The app uses Auth on 4337 and Firestore on 8737 (`lib/utils/config.dart`). The ports sit off the Firebase defaults on purpose, so a server already on 8080 cannot block the emulators. Both the host and the ports are overridable (`--dart-define=EMULATOR_HOST=...`, `EMULATOR_AUTH_PORT`, `EMULATOR_FIRESTORE_PORT`). Web defaults to `localhost`.
 
 ## Occupied ports
 
-If 8080, 9099, or the emulator UI port 4000 is already taken, startup names the port and stops. When this user can see the listener, it also names the process and pid. A listener in another network namespace (for example `docker-proxy` on 8080 while 9099 is free) is still reported, without a process name. Free the port, or stop a previous suite with `make kill-firebase-emulators`, and run `make dev-chrome` again.
+If 8737, 4337, or the emulator UI port 4077 is already taken, startup names the port and stops. When this user can see the listener, it also names the process and pid. A listener in another network namespace (for example `docker-proxy` on 8737 while 4337 is free) is still reported, without a process name. Free the port, or stop a previous suite with `make kill-firebase-emulators`, and run `make dev-chrome` again.
 
-When both 8080 and 9099 are already the Firebase emulators (Java or Node), startup leaves them running.
+When both 8737 and 4337 are already the Firebase emulators (Java or Node), startup leaves them running.
 
 ## Harness library path
 

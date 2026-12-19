@@ -14,7 +14,7 @@ This document defines the evaluation and validation strategy for foodsavr, track
 | Integration (Android) | `flutter test integration_test` on emulator + Firebase emulators | Full app flows on device | Android/integration paths affected |
 | Integration (web) | Playwright (`test/e2e/tests/*.spec.ts`) | Tab navigation, inventory/shopping-list creation dialogs, transfer view (Firestore-emulator-seeded inventories) | Web paths affected |
 | Firebase emulator tests | Firestore emulator + Auth emulator | CRUD against emulators (permissive rules override in CI app suites) | `lib/`, `integration_test/**` affected |
-| Firestore security rules | `@firebase/rules-unit-testing` (`firestore-rules/`) | Owner-based access on `products` (personal and admin-managed global), `collections`, `users/{uid}/**`, `owners/{uid}/rawEvents` (create-only), `runtime_errors` (create-only), `roles`, and default deny; app query shapes | `firestore-rules/**` or `firestore.rules` affected; the suite tests the tracked `firestore.rules` (ADR 0010); set `FIRESTORE_RULES_PATH` or `FIRESTORE_EMULATOR_HOST` (default `localhost:8080`) to override |
+| Firestore security rules | `@firebase/rules-unit-testing` (`firestore-rules/`) | Owner-based access on `products` (personal and admin-managed global), `collections`, `users/{uid}/**`, `owners/{uid}/rawEvents` (create-only), `runtime_errors` (create-only), `roles`, and default deny; app query shapes | `firestore-rules/**` or `firestore.rules` affected; the suite tests the tracked `firestore.rules` (ADR 0010); set `FIRESTORE_RULES_PATH` or `FIRESTORE_EMULATOR_HOST` (default `localhost:8737`) to override |
 
 ## Unit vs integration decision rule
 
@@ -42,7 +42,7 @@ If an existing unit test mocks more than one repository/service boundary, it sho
 ## Known flakiness
 
 - GoRouter sequential test isolation (`backlog/gorouter-test-isolation.md`): router widget tests fail when run sequentially due to restoration state. Affected specs must be isolated or the restoration issue fixed; do not add retries as a workaround for this known cause.
-- Emulator startup races: CI jobs wait for the emulator UI port (4000) before proceeding.
+- Emulator startup races: CI jobs wait for the emulator UI port (4077) before proceeding.
 
 ## Release gating
 

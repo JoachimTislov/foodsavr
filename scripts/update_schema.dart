@@ -15,7 +15,7 @@ Future<void> main(List<String> args) async {
       Platform.environment['FIRESTORE_HOST'] ??
       (isRemote ? 'firestore.googleapis.com' : 'localhost');
   final port =
-      Platform.environment['FIRESTORE_PORT'] ?? (isRemote ? '443' : '8080');
+      Platform.environment['FIRESTORE_PORT'] ?? (isRemote ? '443' : '8737');
   final token = Platform.environment['FIREBASE_TOKEN'] ?? '';
   final isDryRunEnv = Platform.environment['DRY_RUN'] == 'true';
   bool isDryRun = isDryRunEnv;
