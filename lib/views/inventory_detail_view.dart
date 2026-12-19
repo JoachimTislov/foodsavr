@@ -150,11 +150,16 @@ class _InventoryDetailViewState
 
   @override
   Widget buildDetail(BuildContext context) {
-    final shown = query.query.apply(
-      items,
-      now: DateTime.now(),
-      expiringSoonDays: collectionPreferences.expiringSoonDays,
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
     );
+    final shown = (expiryOn ? query.query : query.query.withoutExpiryFilters())
+        .apply(
+          items,
+          now: DateTime.now(),
+          expiringSoonDays: collectionPreferences.expiringSoonDays,
+        );
     final domainProductIds = {
       for (final entry in domainEntries) entry.product.productId.value,
     };
@@ -165,10 +170,6 @@ class _InventoryDetailViewState
               if (!domainProductIds.contains(product.id)) product,
           ];
     final hasAnyRows = shownLegacy.isNotEmpty || domainEntries.isNotEmpty;
-    final expiryOn = FeatureModuleScope.isEnabled(
-      context,
-      FeatureModuleIds.expiryTracking,
-    );
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [

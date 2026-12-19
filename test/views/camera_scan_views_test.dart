@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/camera_permission_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/views/expiry_scan_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
 
@@ -128,6 +132,35 @@ void main() {
     expect(find.byType(ExpiryScanView), findsNothing);
     expect(result, isA<DateTime>());
   }, variant: unsupported);
+
+  testWidgets('expiry scan does not open while expiry tracking is off', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    late Future<DateTime?> opened;
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_expiry_tracking',
+        ),
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => opened = ExpiryScanView.show(context),
+              child: const Text('start'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pump();
+
+    expect(await opened, isNull);
+    expect(find.byType(ExpiryScanView), findsNothing);
+  });
 
   testWidgets('receipt: falls back to adding a product by hand', (
     tester,

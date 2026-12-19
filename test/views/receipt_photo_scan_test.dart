@@ -371,7 +371,10 @@ void main() {
         await tester.tap(find.text('Add product manually'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(ExpiriesSection), findsOneWidget);
+        expect(
+          find.byType(ExpiriesSection),
+          tracking ? findsOneWidget : findsNothing,
+        );
         expect(
           find.text('Scan Expiry'),
           tracking ? findsOneWidget : findsNothing,

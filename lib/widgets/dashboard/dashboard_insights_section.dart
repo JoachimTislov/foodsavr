@@ -162,6 +162,10 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                   FeatureModuleScope.isEnabled(
                     context,
                     FeatureModuleIds.basicInsights,
+                  ) &&
+                  FeatureModuleScope.isEnabled(
+                    context,
+                    FeatureModuleIds.expiryTracking,
                   )) ...[
                 if (insights.expiringSoonCount > 0)
                   InsightTile(

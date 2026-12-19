@@ -305,6 +305,34 @@ void main() {
     });
   }
 
+  testWidgets('expiry tracking off saves new stock without a date', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await openForm(
+      tester,
+      prefill: scanned,
+      collectionId: 'inv',
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_expiry_tracking',
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField).first, 'Oat drink');
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await settle(tester);
+    await tester.tap(find.text('Dairy').last);
+    await settle(tester);
+    expect(find.byType(ExpiriesSection), findsNothing);
+    await tester.tap(addButton);
+    await settle(tester);
+
+    final entries = await entriesOfOwner();
+    expect(entries, isNotEmpty);
+    expect(entries.every((e) => e.expiryDate == null), isTrue);
+  });
+
   testWidgets('failed validation performs no write', (tester) async {
     await openForm(tester, prefill: scanned, collectionId: 'inv');
 

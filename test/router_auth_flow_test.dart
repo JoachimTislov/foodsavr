@@ -573,19 +573,15 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets(
-      'shopping lists, activity, insights, and receipt review redirect while off',
-      (tester) async {
+    for (final (key, path) in [
+      ('module_shopping_lists', '/shopping-lists'),
+      ('module_activity', '/dashboard/activity'),
+      ('module_basic_insights', '/dashboard/waste'),
+      ('module_receipt_scan', '/pending-items'),
+    ]) {
+      testWidgets('$path redirects while $key is off', (tester) async {
         final preferences = getIt<PreferencesController>();
-        final resolver = bundledResolver(
-          preferences,
-          off: {
-            'module_shopping_lists',
-            'module_activity',
-            'module_basic_insights',
-            'module_receipt_scan',
-          },
-        );
+        final resolver = bundledResolver(preferences, off: {key});
         getIt.registerSingleton<FeatureModuleResolver>(
           resolver,
           dispose: (resolver) => resolver.dispose(),
@@ -599,19 +595,12 @@ void main() {
         authService.signInForTest('uid-123');
         await pumpRouterApp(tester);
 
-        for (final path in [
-          '/shopping-lists',
-          '/dashboard/activity',
-          '/dashboard/waste',
-          '/pending-items',
-        ]) {
-          router.go(path);
-          await tester.pumpAndSettle();
-          expect(location(), '/dashboard', reason: path);
-        }
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(location(), '/dashboard', reason: path);
         await tester.pumpWidget(const SizedBox.shrink());
-      },
-    );
+      });
+    }
 
     testWidgets('signing out of a protected page shows the landing page', (
       tester,
