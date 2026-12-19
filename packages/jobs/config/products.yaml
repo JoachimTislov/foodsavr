@@ -1,0 +1,88 @@
+# Job owned by packages/jobs. Domains reference JobIds.products.
+# Goal: virtually every grocery product available in Norway (extensible categories).
+id: products
+domain: catalog
+kind: products
+enabled: true
+description: >
+  Fetch GTIN-keyed shared-catalog facts for the Norway market. Scoped to
+  groceries first; add categories under scope.categories to extend
+  (e.g. household, pharmacy). Prefer free/open sources: Open Food Facts and
+  Open Prices (ODbL). SerpAPI is optional paid and off by default.
+  Fixture covers offline checks. Never invent barcodes or prices.
+
+scope:
+  market: no
+  categories:
+    - grocery
+
+schedule:
+  runAs: system
+  period: weekly
+
+filters:
+  countries:
+    - norway
+  languages:
+    - nb
+    - no
+    - en
+
+legal:
+  - Open Food Facts and Open Prices under ODbL; prefer dumps for bulk coverage.
+  - Only legal free/open data by default. Paid aggregators stay optional/off.
+  - Honor robots.txt and machine-readable TDM reservations on any crawl path.
+  - No private loyalty API reverse-engineering.
+  - Matvaretabellen has no EAN — do not invent GTINs or prices.
+  - Do not auto-publish into the personal catalog or user-facing global registry.
+
+sources:
+  - id: fixture
+    kind: fixture
+    license: internal-fixture
+    path: fixtures/products_seed.json
+    enabledByDefault: true
+    notes: CI/local synthetic rows only; sourceId=fixture.
+
+  - id: openfoodfacts
+    kind: http_api
+    license: ODbL
+    rateLimitPerMinute: 10
+    honorRobotsTxt: true
+    honorTdmReservation: true
+    enabledByDefault: true
+    notes: >
+      Primary bulk GTIN seed for Norway. Pass --live to fetch. Paginate /
+      raise --limit for near-complete coverage. Prefer offline dumps for bulk.
+
+  - id: openprices_dump
+    kind: dump
+    license: ODbL
+    path: .data/openprices_no_products.json
+    enabledByDefault: true
+    notes: >
+      Free Open Prices parquet dump extract (NOK + Norway). Preferred when
+      the live API is unreachable. No API key.
+
+  - id: openprices
+    kind: http_api
+    license: ODbL
+    rateLimitPerMinute: 30
+    honorRobotsTxt: true
+    honorTdmReservation: true
+    enabledByDefault: true
+    notes: >
+      Free Open Prices live API (NOK + Norway). No API key. May 5xx/timeout;
+      fall back to openprices_dump.
+
+  - id: serpapi
+    kind: http_api
+    license: serpapi-tos
+    requiresApiKey: SERPAPI_API_KEY
+    rateLimitPerMinute: 30
+    honorRobotsTxt: true
+    honorTdmReservation: true
+    enabledByDefault: false
+    notes: >
+      OPTIONAL paid. Google Shopping (gl=no). Only upserts rows that already
+      carry a GTIN/EAN — never invent barcodes.

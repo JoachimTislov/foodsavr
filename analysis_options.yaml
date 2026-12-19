@@ -11,9 +11,11 @@ analyzer:
   exclude:
     - build/**
     - android/**
-    # Standalone pure Dart package (not an app dependency); analyzed by
-    # .github/actions/deploy-levels-check after its own `dart pub get`.
+    # Standalone pure Dart packages (not app dependencies); analyze after
+    # their own `dart pub get` (foodsavr_deploy via deploy-levels-check;
+    # jobs via `cd packages/jobs && dart analyze` / dart test).
     - packages/foodsavr_deploy/**
+    - packages/jobs/**
     # Benchmark fixtures are analyzed after the runner copies them into test/.
     - reports/model-routing-study/hidden_eval/**
     - reports/routing-study-v2/hidden_eval/**
