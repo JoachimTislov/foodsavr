@@ -13,6 +13,7 @@ updates:
       day: saturday
       time: "12:00"
       timezone: Europe/Oslo
+    auto-merge: true
   - package-ecosystem: "pub"
     directory: "/packages/core"
     target-branch: "develop"
@@ -21,3 +22,4 @@ updates:
       day: saturday
       time: "12:00"
       timezone: Europe/Oslo
+    auto-merge: true
