@@ -20,7 +20,7 @@ CI runners skip Repowise installation and indexing. Existing CI checks and unatt
 
 - Open an issue with the goal. The `triage/ready-for-agent` label hands it to an agent.
 - State intent and constraints in the issue or PR; agents do not infer new scope.
-- Mark a finished PR ready for review to let the merge gate integrate it; convert it to draft before you resume work on the branch, then fetch. The gate reports PRs matching an owner-merge rule as `owner merge`: merge those yourself (`make pr-merge PR=<n> OVERRIDE_REVIEW=1 REASON="..."`, dry run unless `APPLY=1`). To pause all gate merges, unset `AUTO_REVIEW` or set it to `false`.
+- Mark a finished PR ready for review to let the merge gate integrate it; convert it to draft before you resume work on the branch, then fetch. The gate reports PRs matching an owner-merge rule as `owner merge`: merge those yourself (`make pr-merge PR=<n> OVERRIDE_REVIEW=1 REASON="..."`, dry run unless `APPLY=1`). To pause all gate merges, set `AUTO_MERGE` to `false` (`make auto-merge MODE=off`).
 - Contributors outside the repository: see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Actions event policy

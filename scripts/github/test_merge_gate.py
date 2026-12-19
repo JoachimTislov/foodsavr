@@ -377,46 +377,61 @@ class PlanTest(unittest.TestCase):
 
 
 class ReviewModeTest(unittest.TestCase):
-    """One AUTO_REVIEW switch picks automatic or manual reviews (#594); manual merges nothing (#625)."""
+    """AUTO_MERGE and AGENT_REVIEW pick integration and reviews (#921); AUTO_MERGE off merges nothing."""
 
-    def merges(self, candidate, self_managed=False):
-        result = gate.plan([candidate], NOW, history=[], self_managed=self_managed)
+    def merges(self, candidate, auto_merge=True, require_attestation=True):
+        result = gate.plan([candidate], NOW, history=[], auto_merge=auto_merge,
+                           require_attestation=require_attestation)
         return [(a, p.number) for a, p in result.actions] == [("merge", candidate.number)]
 
-    def test_auto_review_values_resolve_to_one_mode(self):
+    def test_switch_values_resolve_to_one_state(self):
         for value in (None, "", "false", "FALSE", "False"):
             with self.subTest(value=value):
-                self.assertEqual(gate.review_mode(value), "manual")
-                self.assertTrue(gate.is_self_managed(value))
+                self.assertEqual(gate.auto_merge_state(value), "off")
+                self.assertEqual(gate.agent_review_state(value), "off")
         for value in ("true", "TRUE", "1", "yes", "on"):
             with self.subTest(value=value):
-                self.assertEqual(gate.review_mode(value), "auto")
-                self.assertFalse(gate.is_self_managed(value))
+                self.assertEqual(gate.auto_merge_state(value), "on")
+                self.assertEqual(gate.agent_review_state(value), "on")
 
-    def test_auto_mode_blocks_a_missing_attestation(self):
+    def test_active_risk_bypass_defaults_an_unset_auto_merge_on(self):
+        # #921: RISK_BYPASS_UNTIL active defaults unset AUTO_MERGE on; only an explicit false pauses.
+        for value in (None, ""):
+            with self.subTest(value=value):
+                self.assertEqual(gate.auto_merge_state(value, bypass_active=True), "defaulted-on")
+        self.assertEqual(gate.auto_merge_state("false", bypass_active=True), "off")
+        self.assertEqual(gate.auto_merge_state("true", bypass_active=True), "on")
+
+    def test_attestation_required_mode_blocks_a_missing_attestation(self):
         for value in ("true", "1", "yes"):
             with self.subTest(value=value):
-                self.assertFalse(self.merges(pr(1, reviews=[]), self_managed=gate.is_self_managed(value)))
+                self.assertFalse(self.merges(pr(1, reviews=[]), require_attestation=gate.agent_review_state(value) == "on"))
 
-    def test_manual_mode_merges_nothing_and_reports_each_ready_pr(self):
+    def test_auto_merge_without_agent_review_merges_green_without_an_attestation(self):
+        candidate = pr(1, reviews=[])
+        self.assertTrue(self.merges(candidate, require_attestation=False))
+        result = gate.plan([candidate], NOW, history=[], auto_merge=True, require_attestation=False)
+        self.assertEqual(result.report[0][1], "merge")
+
+    def test_auto_merge_off_merges_nothing_and_reports_each_ready_pr(self):
         ready = [pr(1), pr(2, reviews=[]), pr(3, state="BEHIND"), pr(4, body="**Door:** one-way")]
-        for value in (None, "", "false", "FALSE"):
-            with self.subTest(value=value):
-                result = gate.plan([*ready, pr(5, draft=True)], NOW, history=[],
-                                   self_managed=gate.is_self_managed(value), risk_bypass=True)
-                self.assertEqual(result.actions, [])
-                self.assertEqual([(n, state) for n, state, _ in result.report],
-                                 [(1, "manual mode"), (2, "manual mode"), (3, "manual mode"), (4, "manual mode")])
-                train = gate.plan_train(ready, ["merge-train/pr-1"], history=[], self_managed=True)
-                self.assertEqual((train.slots, train.delete_refs), ([], ["merge-train/pr-1"]))
+        result = gate.plan([*ready, pr(5, draft=True)], NOW, history=[], auto_merge=False, risk_bypass=True)
+        self.assertEqual(result.actions, [])
+        self.assertEqual([(n, state) for n, state, _ in result.report],
+                         [(1, "paused"), (2, "paused"), (3, "paused"), (4, "paused")])
+        train = gate.plan_train(ready, ["merge-train/pr-1"], history=[], auto_merge=False)
+        self.assertEqual((train.slots, train.delete_refs), ([], ["merge-train/pr-1"]))
 
-    def test_summary_names_the_review_mode(self):
-        self.assertIn("**Review mode:** `manual` (`AUTO_REVIEW`)", gate.summarize([], [], mode="manual"))
-        self.assertNotIn("Review mode", gate.summarize([], []))
+    def test_summary_names_the_switches(self):
+        text = gate.summarize([], [], auto_merge="on", agent_review="off")
+        self.assertIn("**Auto-merge:** `on` (`AUTO_MERGE`)", text)
+        self.assertIn("**Agent review:** `off` (`AGENT_REVIEW`)", text)
+        self.assertNotIn("Auto-merge", gate.summarize([], []))
+        self.assertNotIn("Agent review", gate.summarize([], []))
 
     def test_old_review_variables_are_ignored(self):
         source = Path(gate.__file__).read_text()
-        for name in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED"):
+        for name in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED", "AUTO" + "_REVIEW"):
             self.assertNotIn(name, source)
 
     def test_structural_blockers_stay(self):
@@ -432,8 +447,8 @@ class ReviewModeTest(unittest.TestCase):
         for reason, kwargs in cases.items():
             with self.subTest(reason):
                 candidate = pr(1, **kwargs)
-                self.assertFalse(self.merges(candidate))
-                report = gate.plan([candidate], NOW, history=[]).report[0][2]
+                self.assertFalse(self.merges(candidate, require_attestation=False))
+                report = gate.plan([candidate], NOW, history=[], auto_merge=True, require_attestation=False).report[0][2]
                 self.assertIn(reason, report)
 
     def test_human_tier_holds_are_owner_merge(self):
@@ -445,23 +460,30 @@ class ReviewModeTest(unittest.TestCase):
         ):
             with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
                 candidate = pr(1, **kwargs)
-                self.assertFalse(self.merges(candidate))
-                self.assertEqual(gate.plan([candidate], NOW, history=[]).report[0][1], "owner merge")
-                self.assertEqual(gate.plan_train([candidate], [], history=[]).slots, [])
+                self.assertFalse(self.merges(candidate, require_attestation=False))
+                result = gate.plan([candidate], NOW, history=[], auto_merge=True, require_attestation=False)
+                self.assertEqual(result.report[0][1], "owner merge")
+                self.assertEqual(gate.plan_train([candidate], [], history=[], auto_merge=True).slots, [])
 
     def test_running_review_is_waited_for(self):
         candidate = pr(1, reviews=[], state="BEHIND", review_running=True, review_started_at=NOW)
-        result = gate.plan([candidate], NOW, history=[])
+        result = gate.plan([candidate], NOW, history=[], auto_merge=True, require_attestation=True)
         self.assertEqual(result.actions, [])
         self.assertEqual(result.report[0][1], "in flight")
         self.assertTrue(result.report[0][2].startswith("Agent review running"))
 
+    def test_running_review_does_not_hold_a_merge_without_the_attestation(self):
+        candidate = pr(1, reviews=[], review_running=True, review_started_at=NOW)
+        result = gate.plan([candidate], NOW, history=[], auto_merge=True, require_attestation=False)
+        self.assertEqual([(a, p.number) for a, p in result.actions], [("merge", 1)])
+
 
 class LabelFreeGateTest(unittest.TestCase):
-    """#625: the gate decides from AUTO_REVIEW, green CI, resolved threads and the owner-merge rules."""
+    """#625: the gate decides from AUTO_MERGE, AGENT_REVIEW, green CI, resolved threads and the owner-merge rules."""
 
-    def plan(self, *prs, self_managed=False, risk_bypass=False):
-        return gate.plan(list(prs), NOW, history=[], self_managed=self_managed, risk_bypass=risk_bypass)
+    def plan(self, *prs, auto_merge=True, require_attestation=True, risk_bypass=False):
+        return gate.plan(list(prs), NOW, history=[], auto_merge=auto_merge,
+                         require_attestation=require_attestation, risk_bypass=risk_bypass)
 
     def test_green_ready_pr_with_a_passing_attestation_merges_with_no_label(self):
         candidate = pr(1)
@@ -582,10 +604,10 @@ class LabelFreeGateTest(unittest.TestCase):
         self.assertEqual(self.plan(owner_pr, other_owner).actions, [])
         self.assertEqual(self.plan(owner_pr).actions, [])
 
-    def test_manual_mode_updates_nothing(self):
-        result = self.plan(behind_stale(1, labels=("risk/security",)), self_managed=True)
+    def test_auto_merge_off_updates_nothing(self):
+        result = self.plan(behind_stale(1, labels=("risk/security",)), auto_merge=False)
         self.assertEqual(result.actions, [])
-        self.assertEqual(result.report[0][1], "manual mode")
+        self.assertEqual(result.report[0][1], "paused")
 
     def test_gate_and_pr_review_read_one_rules_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1163,7 +1185,7 @@ class SpeculativeMergeTrainTest(unittest.TestCase):
 
 
 class MainReviewModeTest(unittest.TestCase):
-    def run_main(self, auto_review):
+    def run_main(self, auto_merge="true", agent_review="true", extra_env=None):
         executed = []
 
         class FakeGitHub(OfflineGitHub):
@@ -1187,22 +1209,87 @@ class MainReviewModeTest(unittest.TestCase):
                 return []
 
         stdout = io.StringIO()
+        env = {"AUTO_MERGE": auto_merge, "AGENT_REVIEW": agent_review}
+        if extra_env:
+            env.update(extra_env)
         with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
-                mock.patch.dict("os.environ", {"AUTO_REVIEW": auto_review}):
+                mock.patch.dict("os.environ", env):
             with redirect_stdout(stdout):
                 rc = gate.main(["--repo", "owner/repo", "--apply"])
         return rc, executed, stdout.getvalue()
 
-    def test_manual_mode_merges_nothing(self):
+    def test_auto_merge_off_merges_nothing(self):
         for value in ("", "false"):
             with self.subTest(value=value):
-                rc, executed, out = self.run_main(value)
+                rc, executed, out = self.run_main(auto_merge=value)
                 self.assertEqual((rc, executed), (0, []))
-                self.assertIn("| #10 | manual mode |", out)
+                self.assertIn("| #10 | paused |", out)
+                self.assertIn("auto-merge=off", out)
 
-    def test_auto_mode_merges(self):
-        rc, executed, _ = self.run_main("true")
+    def test_auto_merge_on_merges(self):
+        rc, executed, out = self.run_main()
         self.assertEqual((rc, executed), (0, [("merge", 10)]))
+        self.assertIn("auto-merge=on", out)
+        self.assertIn("agent-review=on", out)
+
+    def test_agent_review_off_merges_without_an_attestation(self):
+        rc, executed, out = self.run_main(agent_review="")
+        self.assertEqual((rc, executed), (0, [("merge", 10)]))
+        self.assertIn("agent-review=off", out)
+
+    def test_active_risk_bypass_defaults_unset_auto_merge_on(self):
+        # #921: with AUTO_MERGE unset and the ADR 0012 switch active, the gate integrates.
+        for value in (None, ""):
+            with self.subTest(value=value):
+                executed = []
+                stdout = io.StringIO()
+                env = {gate.RISK_BYPASS_VAR: "2999-12-31", "AGENT_REVIEW": ""}
+                if value is not None:
+                    env["AUTO_MERGE"] = value
+                with mock.patch.object(gate, "GitHub", self._fake(executed)), \
+                        mock.patch.object(gate, "serialize", return_value=True), \
+                        mock.patch.dict("os.environ", env, clear=True), \
+                        redirect_stdout(stdout):
+                    rc = gate.main(["--repo", "owner/repo", "--apply"])
+                self.assertEqual((rc, executed), (0, [("merge", 10)]))
+                self.assertIn("auto-merge=defaulted-on", stdout.getvalue())
+
+    def test_explicit_auto_merge_false_pauses_while_the_bypass_is_active(self):
+        # #921: the emergency pause wins over the bypass default and prints a warning.
+        executed = []
+        stdout = io.StringIO()
+        env = {gate.RISK_BYPASS_VAR: "2999-12-31", "AUTO_MERGE": "false"}
+        with mock.patch.object(gate, "GitHub", self._fake(executed)), \
+                mock.patch.object(gate, "serialize", return_value=True), \
+                mock.patch.dict("os.environ", env, clear=True), \
+                redirect_stdout(stdout):
+            rc = gate.main(["--repo", "owner/repo", "--apply"])
+        self.assertEqual((rc, executed), (0, []))
+        self.assertIn("| #10 | paused |", stdout.getvalue())
+        self.assertIn("warning: RISK_BYPASS_UNTIL is active but AUTO_MERGE=false", stdout.getvalue())
+
+    def _fake(self, executed):
+        class FakeGitHub(OfflineGitHub):
+            def prs(self):
+                return [pr(10, files=["docs/a.md"])] if not executed else []
+
+            def populate_patch_ids(self, prs):
+                pass
+
+            def risk_bypass_value(self):
+                return os.environ.get(gate.RISK_BYPASS_VAR), None
+
+            def execute(self, action, p, bypass=None):
+                executed.append((action, p.number))
+                return "merged as abc1234"
+
+            def train_ref_states(self):
+                return {}
+
+            def sync_train(self, train_plan, **kwargs):
+                return []
+
+        return FakeGitHub
 
     def _quota_skipped(self, number=10, **kw):
         head = kw.pop("head", f"{number:07d}")
@@ -1252,7 +1339,7 @@ class MainReviewModeTest(unittest.TestCase):
         with (mock.patch.object(gate, "GitHub", FakeGitHub),
               mock.patch.object(gate, "serialize", return_value=True),
               mock.patch.object(gate.pr_review, "review_route_has_capacity", return_value=capacity),
-              mock.patch.dict("os.environ", {"AUTO_REVIEW": "true"})):
+              mock.patch.dict("os.environ", {"AUTO_MERGE": "true", "AGENT_REVIEW": "true"})):
             with redirect_stdout(stdout):
                 rc = gate.main(["--repo", "owner/repo", "--apply"])
         return rc, requested, stdout.getvalue()
@@ -1339,8 +1426,9 @@ class RiskBypassTest(unittest.TestCase):
     def active(self, value):
         return gate.risk_bypass_until(value, today=self.TODAY) is not None
 
-    def merges(self, candidate, value, self_managed=False):
-        result = gate.plan([candidate], NOW, history=[], self_managed=self_managed, risk_bypass=self.active(value))
+    def merges(self, candidate, value):
+        result = gate.plan([candidate], NOW, history=[], auto_merge=True, require_attestation=False,
+                           risk_bypass=self.active(value))
         return [(a, p.number) for a, p in result.actions] == [("merge", candidate.number)]
 
     def test_switch_values(self):
@@ -1598,7 +1686,7 @@ class ReadinessBeforeMergeTest(unittest.TestCase):
                 return []
 
         with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
-                mock.patch.dict("os.environ", {"AUTO_REVIEW": "true"}):
+                mock.patch.dict("os.environ", {"AUTO_MERGE": "true", "AGENT_REVIEW": "true"}):
             with redirect_stdout(io.StringIO()):
                 rc = gate.main(["--repo", "owner/repo", "--apply"])
         self.assertEqual(rc, 0)
@@ -1642,7 +1730,7 @@ class GitGuardianGateTest(unittest.TestCase):
         stdout = io.StringIO()
         with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
                 mock.patch.object(gate.gitguardian_followup, "follow_up", side_effect=follow_up), \
-                mock.patch.dict("os.environ", {"AUTO_REVIEW": "true"}):
+                mock.patch.dict("os.environ", {"AUTO_MERGE": "true", "AGENT_REVIEW": "true"}):
             with redirect_stdout(stdout):
                 rc = gate.main(["--repo", "owner/repo", "--apply"])
         return rc, executed, stdout.getvalue()
@@ -1733,7 +1821,7 @@ class RiskBypassAuditTest(unittest.TestCase):
                 return []
 
         stdout = io.StringIO()
-        env = {gate.RISK_BYPASS_VAR: value, "AUTO_REVIEW": "true"}
+        env = {gate.RISK_BYPASS_VAR: value, "AUTO_MERGE": "true", "AGENT_REVIEW": "true"}
         with mock.patch.object(gate, "GitHub", FakeGitHub), mock.patch.object(gate, "serialize", return_value=True), \
                 mock.patch.dict("os.environ", env):
             with redirect_stdout(stdout):

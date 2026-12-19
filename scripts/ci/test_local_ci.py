@@ -97,8 +97,9 @@ class LocalCiTest(unittest.TestCase):
                       "          !github.event.pull_request.draft)", text)
         self.assertNotIn("labels.*.name", text)
         self.assertNotIn("github.event.label", text)
-        # Validation is not a review setting (#594).
-        self.assertNotIn("AUTO_REVIEW", text)
+        # Validation is not an integration or review setting (#594, #921).
+        self.assertNotIn("AUTO_MERGE", text)
+        self.assertNotIn("AGENT_REVIEW", text)
         self.assertIn("env.CONTENT_EVENT == 'true' && env.AUTO_VALIDATE != 'true'", text)
         self.assertIn('validate="$AUTO_VALIDATE"', text)
         self.assertNotIn("HAS_AUTO", text)
@@ -106,18 +107,20 @@ class LocalCiTest(unittest.TestCase):
         self.assertIn("types: [opened, synchronize, reopened, ready_for_review, edited]", text)
         self.assertIn("github.event.action != 'ready_for_review'", text)
 
-    def test_one_auto_review_switch_gates_automatic_reviews(self):
-        # #594: unset, empty or `false` (case-insensitive) is manual; anything else auto.
-        condition = "vars.AUTO_REVIEW != '' && vars.AUTO_REVIEW != 'false'"
+    def test_agent_review_switch_gates_automatic_reviews(self):
+        # #921: unset, empty or `false` (case-insensitive) is off; anything else on.
+        condition = "vars.AGENT_REVIEW != '' && vars.AGENT_REVIEW != 'false'"
         ops = workflow_text("agent-ops.yml")
         # The concurrency group, cancel-in-progress, and the `review` job condition.
         self.assertEqual(ops.count(condition), 3)
         review = ops.split("\n  review:\n", 1)[1].split("\n    runs-on:", 1)[0]
         self.assertIn(f"       {condition} &&\n       !github.event.pull_request.draft", review)
-        self.assertIn("AUTO_REVIEW: ${{ vars.AUTO_REVIEW }}", workflow_text("merge-gate.yml"))
+        gate_env = workflow_text("merge-gate.yml")
+        self.assertIn("AUTO_MERGE: ${{ vars.AUTO_MERGE }}", gate_env)
+        self.assertIn("AGENT_REVIEW: ${{ vars.AGENT_REVIEW }}", gate_env)
         for workflow in ("agent-ops.yml", "merge-gate.yml", "pull-request.yml"):
             text = workflow_text(workflow)
-            for old in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED"):
+            for old in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED", "AUTO" + "_REVIEW"):
                 self.assertNotIn(old, text, workflow)
 
     def test_merge_gate_has_no_label_trigger(self):
