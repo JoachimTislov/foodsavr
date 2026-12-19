@@ -135,7 +135,10 @@
     "registered": "Registered this session",
     "registeredItem": "{quantity} × until {date}",
     "saveError": "Could not save the expiry date.",
-    "lookupError": "Could not look up the product."
+    "lookupError": "Could not look up the product.",
+    "scanTorchHint": "Try turning on the torch",
+    "scanFocusHint": "Hold the package steady, not too close",
+    "scanManualHint": "You can enter the barcode manually"
   },
   "brand": {
     "name": "LettMat",

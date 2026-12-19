@@ -135,7 +135,10 @@
     "registered": "Registrert i denne økten",
     "registeredItem": "{quantity} × til {date}",
     "saveError": "Kunne ikke lagre utløpsdatoen.",
-    "lookupError": "Kunne ikke slå opp produktet."
+    "lookupError": "Kunne ikke slå opp produktet.",
+    "scanTorchHint": "Prøv å slå på lommelykten",
+    "scanFocusHint": "Hold pakken stødig, ikke for nært",
+    "scanManualHint": "Du kan skrive inn strekkoden manuelt"
   },
   "brand": {
     "name": "LettMat",
