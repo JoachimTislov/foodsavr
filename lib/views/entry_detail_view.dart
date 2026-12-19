@@ -520,7 +520,12 @@ class _EntryContent extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 24),
-        _StatusBanner(entry: entry, status: status, statusColor: statusColor),
+        if (entry.quantity == 0 ||
+            FeatureModuleScope.isEnabled(
+              context,
+              FeatureModuleIds.expiryTracking,
+            ))
+          _StatusBanner(entry: entry, status: status, statusColor: statusColor),
         Wrap(
           spacing: 12,
           runSpacing: 8,

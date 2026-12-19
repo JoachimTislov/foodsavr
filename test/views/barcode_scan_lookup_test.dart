@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/barcode_scan_action.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:go_router/go_router.dart';
@@ -138,6 +142,29 @@ void main() {
 
     expect(result, BarcodeScanAction.expiryFirst);
   }, variant: desktop);
+
+  testWidgets(
+    'hides starting with the expiry date while expiry tracking is off',
+    (tester) async {
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      harness.useTallWindow(tester);
+      await pumpLocalized(
+        tester,
+        FeatureModuleScope(
+          modules: FeatureModuleRegistry.parse(
+            catalog,
+            remoteEnabled: (key) => key != 'module_expiry_tracking',
+          ),
+          child: const BarcodeScanView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Start with the expiry date'), findsNothing);
+      expect(find.text('Add without barcode'), findsOneWidget);
+    },
+    variant: desktop,
+  );
 
   testWidgets('a camera turned off in settings can be enabled in place', (
     tester,

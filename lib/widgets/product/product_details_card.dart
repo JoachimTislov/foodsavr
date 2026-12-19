@@ -3,6 +3,8 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../constants/product_categories.dart';
 import '../../models/stocked_product.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/feature_module_registry.dart';
 import 'estimated_expiry_indicator.dart';
 import 'product_detail_item.dart';
 import 'product_icon.dart';
@@ -18,6 +20,10 @@ class ProductDetailsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
 
     return Container(
       width: double.infinity,
@@ -77,28 +83,30 @@ class ProductDetailsCard extends StatelessWidget {
                   ? const EstimatedExpiryIndicator(size: 16)
                   : null,
             ),
-            const SizedBox(height: 20),
-            ProductDetailItem(
-              icon: Icons.timelapse,
-              label: 'product.days_until_soonest_expiry'.tr(),
-              value: product.daysUntilExpiration != null
-                  ? product.daysUntilExpiration! < 0
-                        ? 'product.status_expired_days_ago'.tr(
-                            namedArgs: {
-                              'days': product.daysUntilExpiration!
-                                  .abs()
-                                  .toString(),
-                            },
-                          )
-                        : product.daysUntilExpiration! == 0
-                        ? 'product.status_today'.tr()
-                        : 'product.status_days'.tr(
-                            namedArgs: {
-                              'days': product.daysUntilExpiration.toString(),
-                            },
-                          )
-                  : 'product.na'.tr(),
-            ),
+            if (expiryOn) ...[
+              const SizedBox(height: 20),
+              ProductDetailItem(
+                icon: Icons.timelapse,
+                label: 'product.days_until_soonest_expiry'.tr(),
+                value: product.daysUntilExpiration != null
+                    ? product.daysUntilExpiration! < 0
+                          ? 'product.status_expired_days_ago'.tr(
+                              namedArgs: {
+                                'days': product.daysUntilExpiration!
+                                    .abs()
+                                    .toString(),
+                              },
+                            )
+                          : product.daysUntilExpiration! == 0
+                          ? 'product.status_today'.tr()
+                          : 'product.status_days'.tr(
+                              namedArgs: {
+                                'days': product.daysUntilExpiration.toString(),
+                              },
+                            )
+                    : 'product.na'.tr(),
+              ),
+            ],
             const SizedBox(height: 20),
           ],
           if (product.expiries.isNotEmpty) ...[
@@ -114,12 +122,16 @@ class ProductDetailsCard extends StatelessWidget {
             ...product.expiries.map((entry) {
               final isExpired = entry.isExpired;
               final isWarning = !isExpired && entry.daysUntilExpiration <= 6;
-              final statusColor = isExpired
+              final statusColor = !expiryOn
+                  ? colorScheme.onSurfaceVariant
+                  : isExpired
                   ? colorScheme.error
                   : isWarning
                   ? colorScheme.tertiary
                   : colorScheme.primary;
-              final statusIcon = isExpired
+              final statusIcon = !expiryOn
+                  ? Icons.calendar_today
+                  : isExpired
                   ? Icons.error_outline
                   : isWarning
                   ? Icons.warning_amber_rounded

@@ -300,4 +300,29 @@ void main() {
 
     expect(find.text('Add a stock date'), findsNothing);
   });
+
+  testWidgets('hides expiring-soon status while expiry tracking is off', (
+    tester,
+  ) async {
+    harness.useTallWindow(tester);
+    final product = await seed(
+      expiries: [
+        ExpiryEntry(expirationDate: DateTime.utc(2026, 12, 1), quantity: 1),
+      ],
+    );
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_expiry_tracking',
+        ),
+        child: ProductDetailView(product: product),
+      ),
+    );
+
+    expect(find.text('Milk'), findsWidgets);
+    expect(find.text('Expired'), findsNothing);
+  });
 }
