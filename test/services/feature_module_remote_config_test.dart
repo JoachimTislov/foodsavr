@@ -43,13 +43,16 @@ void main() {
 
   tearDown(() => updates.close());
 
-  FeatureModuleRemoteConfig create([FirebaseRemoteConfig? config]) =>
-      FeatureModuleRemoteConfig(
-        config,
-        defaults,
-        Logger(level: Level.off),
-        retryDelays: const [Duration.zero, Duration.zero],
-      );
+  FeatureModuleRemoteConfig create([
+    FirebaseRemoteConfig? config,
+    bool production = false,
+  ]) => FeatureModuleRemoteConfig(
+    config,
+    defaults,
+    Logger(level: Level.off),
+    production: production,
+    retryDelays: const [Duration.zero, Duration.zero],
+  );
 
   test('starts from the bundled defaults; unknown keys stay on', () {
     final config = create(remoteConfig);
@@ -58,6 +61,56 @@ void main() {
     expect(config.isOn('module_b'), isFalse);
     expect(config.isOn('module_unknown'), isTrue);
   });
+
+  test('an unknown key fails closed in production', () async {
+    final config = create(remoteConfig, true);
+    addTearDown(config.dispose);
+
+    await config.start();
+
+    expect(config.isOn('module_a'), isTrue);
+    expect(config.isOn('module_b'), isFalse);
+    expect(config.isOn('module_unknown'), isFalse);
+  });
+
+  test('an unknown key stays on outside production', () {
+    final config = create(remoteConfig);
+
+    expect(config.isOn('module_unknown'), isTrue);
+  });
+
+  test(
+    'a defaults registration failure keeps prod-off modules off in production',
+    () async {
+      when(
+        () => remoteConfig.setDefaults(any()),
+      ).thenThrow(Exception('no app'));
+      final config = create(remoteConfig, true);
+      addTearDown(config.dispose);
+
+      await config.start();
+
+      expect(config.isOn('module_b'), isFalse);
+      expect(config.isOn('module_unknown'), isFalse);
+      verifyNever(() => remoteConfig.getBool(any()));
+    },
+  );
+
+  test(
+    'a real-time update applies in production and unknown keys stay off',
+    () async {
+      final config = create(remoteConfig, true);
+      addTearDown(config.dispose);
+      await config.start();
+
+      server['module_b'] = true;
+      updates.add(RemoteConfigUpdate({'module_b'}));
+      await pumpEventQueue();
+
+      expect(config.isOn('module_b'), isTrue);
+      expect(config.isOn('module_unknown'), isFalse);
+    },
+  );
 
   test('without Remote Config the bundled defaults stay', () async {
     final config = create();
