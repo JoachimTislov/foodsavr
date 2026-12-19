@@ -78,6 +78,9 @@ class _ShoppingListDetailViewState
   bool get _inventoryActive =>
       domainLifecycle == null || domainLifecycle!.isActive('inventory');
 
+  bool get _shoppingOn =>
+      FeatureModuleScope.isEnabled(context, FeatureModuleIds.shoppingLists);
+
   /// Items ticked off and waiting for "Done shopping".
   Set<String> _checkedIds = {};
 
@@ -172,11 +175,12 @@ class _ShoppingListDetailViewState
   }
 
   Future<void> _openQuickImport() async {
+    if (!_shoppingOn) return;
     final result = await getIt<QuickImportShopping>().show(
       context,
       collectionId: currentCollection.id,
     );
-    if (!mounted) return;
+    if (!mounted || !_shoppingOn) return;
     if (result == true) {
       await refreshCollectionAndProducts();
       if (mounted) widget.onChanged?.call(currentCollection);
@@ -239,6 +243,7 @@ class _ShoppingListDetailViewState
   }
 
   Future<void> _setChecked(String id, bool checked) async {
+    if (!_shoppingOn) return;
     final next = {..._checkedIds};
     checked ? next.add(id) : next.remove(id);
     _checkedIds = next;
@@ -270,6 +275,7 @@ class _ShoppingListDetailViewState
   }
 
   Future<void> _onBoughtChanged(StockedProduct product, bool bought) async {
+    if (!_shoppingOn) return;
     // Unticking never moves, also an item ticked before the preference changed.
     if (!bought || !collectionPreferences.moveBoughtImmediately) {
       return _setChecked(product.id, bought);
@@ -281,6 +287,7 @@ class _ShoppingListDetailViewState
   }
 
   Future<void> _finishShopping() async {
+    if (!_shoppingOn) return;
     setState(() => _finishing = true);
     try {
       final inventoryId = await _targetInventory();
@@ -297,50 +304,52 @@ class _ShoppingListDetailViewState
     }
   }
 
-  Future<void> _markBought(StockedProduct product, String inventoryId) =>
-      changeItem(product.id, () async {
-        final purchase = Completer<Map<String, dynamic>?>();
-        try {
-          await _boughtItems.moveToInventory(
-            list: currentCollection,
-            inventoryId: inventoryId,
-            item: product.product,
-            onRejected: () => unawaited(_withdrawPurchase(purchase.future)),
-          );
-        } catch (e, stack) {
-          showMessage(
-            getIt<UserErrors>().message(e, 'shopping.moveError'.tr(), stack),
-          );
-          return;
-        }
-        // The row goes at once, so a failed refresh cannot offer it again.
-        _dropRow(product.id);
-        await clearTick(product.id);
-        final entry = await _recordPurchases(
-          [product.product],
-          PurchaseSource.manual,
-          quantities: {product.id: product.quantity},
+  Future<void> _markBought(StockedProduct product, String inventoryId) {
+    if (!_shoppingOn) return Future<void>.value();
+    return changeItem(product.id, () async {
+      final purchase = Completer<Map<String, dynamic>?>();
+      try {
+        await _boughtItems.moveToInventory(
+          list: currentCollection,
+          inventoryId: inventoryId,
+          item: product.product,
+          onRejected: () => unawaited(_withdrawPurchase(purchase.future)),
         );
-        // Persist before completing [purchase], so a waiting onRejected
-        // withdraws an entry that is already on disk if it races us.
-        if (entry != null) {
-          await _history.trackPendingRemoval(
-            PendingPurchaseRemoval(
-              userId: currentCollection.userId,
-              collectionId: currentCollection.id,
-              productId: product.id,
-              entry: entry,
-            ),
-          );
-        }
-        purchase.complete(entry);
-        // A failed reload must not stop the remaining moves.
-        try {
-          if (mounted) await refreshCollectionAndProducts();
-        } catch (_) {
-          showMessage('collection.errorLoadingProducts'.tr());
-        }
-      });
+      } catch (e, stack) {
+        showMessage(
+          getIt<UserErrors>().message(e, 'shopping.moveError'.tr(), stack),
+        );
+        return;
+      }
+      // The row goes at once, so a failed refresh cannot offer it again.
+      _dropRow(product.id);
+      await clearTick(product.id);
+      final entry = await _recordPurchases(
+        [product.product],
+        PurchaseSource.manual,
+        quantities: {product.id: product.quantity},
+      );
+      // Persist before completing [purchase], so a waiting onRejected
+      // withdraws an entry that is already on disk if it races us.
+      if (entry != null) {
+        await _history.trackPendingRemoval(
+          PendingPurchaseRemoval(
+            userId: currentCollection.userId,
+            collectionId: currentCollection.id,
+            productId: product.id,
+            entry: entry,
+          ),
+        );
+      }
+      purchase.complete(entry);
+      // A failed reload must not stop the remaining moves.
+      try {
+        if (mounted) await refreshCollectionAndProducts();
+      } catch (_) {
+        showMessage('collection.errorLoadingProducts'.tr());
+      }
+    });
+  }
 
   void _dropRow(String id) {
     if (!mounted) return;
@@ -358,67 +367,68 @@ class _ShoppingListDetailViewState
   /// Takes an item, swiped away or counted down to zero, off the list without
   /// recording a purchase. A product itself is kept, and Undo puts the item
   /// back. [swiped] drops the row before the removal is saved.
-  Future<void> _removeFromList(StockedProduct item, {bool swiped = false}) =>
-      changeItem(item.id, () async {
-        final listId = currentCollection.id;
-        final textItem = currentCollection.textItems[item.id];
-        // A dismissed row must leave the tree at once.
-        if (swiped) _dropRow(item.id);
-        try {
-          if (textItem != null) {
-            await collectionService.removeTextItem(listId, item.id);
-          } else {
-            await collectionService.removeProductFromCollection(
-              listId,
-              item.id,
-            );
-          }
-          if (mounted) await refreshCollectionAndProducts();
-        } catch (_) {
-          showMessage('product.saveError'.tr());
-          if (swiped && mounted) await refreshCollectionAndProducts();
-          return;
+  Future<void> _removeFromList(StockedProduct item, {bool swiped = false}) {
+    if (!_shoppingOn) return Future<void>.value();
+    return changeItem(item.id, () async {
+      final listId = currentCollection.id;
+      final textItem = currentCollection.textItems[item.id];
+      // A dismissed row must leave the tree at once.
+      if (swiped) _dropRow(item.id);
+      try {
+        if (textItem != null) {
+          await collectionService.removeTextItem(listId, item.id);
+        } else {
+          await collectionService.removeProductFromCollection(listId, item.id);
         }
-        await clearTick(item.id);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'collection.itemRemoved'.tr(namedArgs: {'name': item.name}),
-            ),
-            persist: false,
-            action: SnackBarAction(
-              label: 'common.undo'.tr(),
-              onPressed: () => _restoreItem(item.id, textItem),
-            ),
+        if (mounted) await refreshCollectionAndProducts();
+      } catch (_) {
+        showMessage('product.saveError'.tr());
+        if (swiped && mounted) await refreshCollectionAndProducts();
+        return;
+      }
+      await clearTick(item.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'collection.itemRemoved'.tr(namedArgs: {'name': item.name}),
           ),
-        );
-      });
+          persist: false,
+          action: SnackBarAction(
+            label: 'common.undo'.tr(),
+            onPressed: () => _restoreItem(item.id, textItem),
+          ),
+        ),
+      );
+    });
+  }
 
-  Future<void> _restoreItem(String id, ShoppingTextItem? textItem) =>
-      changeItem(id, () async {
-        try {
-          if (textItem != null) {
-            await collectionService.updateTextItem(
-              currentCollection.id,
-              id,
-              textItem,
-            );
-          } else {
-            await collectionService.addProductToCollection(
-              currentCollection.id,
-              id,
-            );
-          }
-          if (mounted) await refreshCollectionAndProducts();
-        } catch (_) {
-          showMessage('product.saveError'.tr());
+  Future<void> _restoreItem(String id, ShoppingTextItem? textItem) {
+    if (!_shoppingOn) return Future<void>.value();
+    return changeItem(id, () async {
+      try {
+        if (textItem != null) {
+          await collectionService.updateTextItem(
+            currentCollection.id,
+            id,
+            textItem,
+          );
+        } else {
+          await collectionService.addProductToCollection(
+            currentCollection.id,
+            id,
+          );
         }
-      });
+        if (mounted) await refreshCollectionAndProducts();
+      } catch (_) {
+        showMessage('product.saveError'.tr());
+      }
+    });
+  }
 
-  Future<void> _adjustQuantity(StockedProduct product, int delta) => changeItem(
-    product.id,
-    () async {
+  Future<void> _adjustQuantity(StockedProduct product, int delta) {
+    if (!_shoppingOn) return Future<void>.value();
+    return changeItem(product.id, () async {
       try {
         final textItem = currentCollection.textItems[product.id];
         if (textItem != null) {
@@ -475,10 +485,11 @@ class _ShoppingListDetailViewState
       } catch (_) {
         showMessage('product.saveError'.tr());
       }
-    },
-  );
+    });
+  }
 
   Future<bool> _addTextItems(List<ParsedShoppingItem> parsed) async {
+    if (!_shoppingOn) return false;
     try {
       await collectionService.addTextItems(currentCollection.id, [
         for (final item in parsed) (name: item.name, quantity: item.quantity),
@@ -503,7 +514,7 @@ class _ShoppingListDetailViewState
     final item = currentCollection.textItems[id];
     if (item == null) return;
     final name = await RenameTextItemDialog.show(context, item.name);
-    if (name == null || !mounted) return;
+    if (name == null || !mounted || !_shoppingOn) return;
     await changeItem(id, () async {
       try {
         await collectionService.updateTextItem(
@@ -518,13 +529,17 @@ class _ShoppingListDetailViewState
     });
   }
 
-  Future<void> _deleteTextItem(String id) => changeItem(id, () async {
-    await collectionService.removeTextItem(currentCollection.id, id);
-    await clearTick(id);
-    if (mounted) await refreshCollectionAndProducts();
-  });
+  Future<void> _deleteTextItem(String id) {
+    if (!_shoppingOn) return Future<void>.value();
+    return changeItem(id, () async {
+      await collectionService.removeTextItem(currentCollection.id, id);
+      await clearTick(id);
+      if (mounted) await refreshCollectionAndProducts();
+    });
+  }
 
   Future<void> _reAddPurchase(Map<String, dynamic> entry) async {
+    if (!_shoppingOn) return;
     final productId = entry['productId'] as String?;
     if (productId == null || productId.isEmpty) return;
     if (productId.startsWith(ShoppingTextItem.idPrefix)) {

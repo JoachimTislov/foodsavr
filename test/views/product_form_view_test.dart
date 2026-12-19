@@ -24,11 +24,13 @@ import 'package:foodsavr/services/scan_stock_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/product_form_view.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/feature_modules.dart';
 import '../support/fake_product_repository.dart';
 import '../support/recording_error_reporter.dart';
 import '../support/app_flows.dart';
@@ -301,8 +303,131 @@ void main() {
         find.text('Scan Expiry'),
         tracking ? findsOneWidget : findsNothing,
       );
+      expect(find.text('Date stock'), tracking ? findsOneWidget : findsNothing);
     });
   }
+
+  testWidgets('inventory off does not open the add form', (tester) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          path: 'assets/translations',
+          fallbackLocale: const Locale('en'),
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              home: FeatureModuleScope(
+                modules: FeatureModuleRegistry.parse(
+                  catalog,
+                  remoteEnabled: (key) => key != 'module_inventory',
+                ),
+                child: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () =>
+                          ProductFormView.show(context, collectionId: 'inv'),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+    var completed = false;
+    final opened = ProductFormView.show(
+      tester.element(find.text('open')),
+      collectionId: 'inv',
+    )..whenComplete(() => completed = true);
+    await tester.pump();
+    expect(completed, isTrue);
+    expect(await opened, isNull);
+    expect(addButton, findsNothing);
+    expect(find.text('Add Product'), findsNothing);
+  });
+
+  testWidgets('an open add form closes when inventory turns off', (
+    tester,
+  ) async {
+    final resolver = liveResolver();
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          path: 'assets/translations',
+          fallbackLocale: const Locale('en'),
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              home: FeatureModuleResolverScope(
+                resolver: resolver,
+                child: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () =>
+                          ProductFormView.show(context, collectionId: 'inv'),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    expect(addButton, findsOneWidget);
+
+    await resolver.setHidden(FeatureModuleIds.inventory, true);
+    await settle(tester);
+
+    expect(addButton, findsNothing);
+    expect(find.text('Add Product'), findsNothing);
+  });
+
+  testWidgets('expiry tracking off saves new stock without a date', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await openForm(
+      tester,
+      prefill: scanned,
+      collectionId: 'inv',
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_expiry_tracking',
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField).first, 'Oat drink');
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await settle(tester);
+    await tester.tap(find.text('Dairy').last);
+    await settle(tester);
+    expect(find.byType(ExpiriesSection), findsNothing);
+    await tester.tap(addButton);
+    await settle(tester);
+
+    final entries = await entriesOfOwner();
+    expect(entries, isNotEmpty);
+    expect(entries.every((e) => e.expiryDate == null), isTrue);
+  });
 
   testWidgets('failed validation performs no write', (tester) async {
     await openForm(tester, prefill: scanned, collectionId: 'inv');

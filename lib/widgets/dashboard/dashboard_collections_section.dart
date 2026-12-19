@@ -65,10 +65,14 @@ class DashboardCollectionsSection extends StatelessWidget {
     final isShoppingList = type == CollectionType.shoppingList;
     // Large screens keep Add Product with the inventory. Compact keeps the
     // quick-action placement and this header's icon-only create.
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      isShoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
     final contentAdd =
-        !isShoppingList &&
-        WindowSize.of(context).isExpanded &&
-        FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory);
+        !isShoppingList && WindowSize.of(context).isExpanded && writesOn;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,7 +108,7 @@ class DashboardCollectionsSection extends StatelessWidget {
               ),
             const SizedBox(width: Material3Config.spacing4),
             // The kickstart offers the first one.
-            if (collections.isNotEmpty)
+            if (collections.isNotEmpty && writesOn)
               ValueListenableBuilder<bool>(
                 valueListenable: createFlow.guard.busy,
                 builder: (context, busy, _) => IconButton(

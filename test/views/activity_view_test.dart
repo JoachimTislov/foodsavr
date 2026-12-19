@@ -6,14 +6,17 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/inbox_event.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/activity_view.dart';
 import 'package:foodsavr/widgets/activity/activity_tile.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/feature_modules.dart';
 import '../support/fake_product_repository.dart';
 import '../support/localized_app.dart';
 
@@ -168,6 +171,35 @@ void main() {
     expect(products.commands.single.dismissesEventId, 'userCommand:app:a');
     expect(find.text('Reverted'), findsOneWidget);
   });
+
+  testWidgets(
+    'revert writes nothing when activity turns off while the feed is open',
+    (tester) async {
+      getIt.registerSingleton<IActivityRepository>(
+        _Activity([
+          [_command('a', 'consumed', quantity: 2)],
+        ]),
+      );
+      final resolver = liveResolver();
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: const ActivityView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await resolver.setHidden(FeatureModuleIds.activity, true);
+      await tester.pump();
+
+      expect(find.text('Revert'), findsOneWidget);
+      await tester.tap(find.text('Revert'));
+      await tester.pump();
+
+      expect(products.commands, isEmpty);
+    },
+  );
 
   testWidgets('offers no revert for actions on a reverted import', (
     tester,

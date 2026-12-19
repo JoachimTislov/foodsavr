@@ -5,11 +5,14 @@ import 'package:injectable/injectable.dart';
 import '../../constants/product_categories.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../models/collection_model.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
 import '../../services/collection_service.dart';
+import '../../services/feature_module_registry.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/shopping_list_parser.dart';
 import '../../utils/user_error.dart';
 import '../common/adaptive_sheet.dart';
+import '../common/feature_module_resolver_scope.dart';
 import '../product/product_icon.dart';
 import '../../utils/app_theme.dart';
 
@@ -32,15 +35,34 @@ class QuickImportShopping {
   /// When [collectionId] is omitted, the modal loads the user's shopping lists
   /// so they can choose a target list. Returns `true` when items were imported.
   Future<bool?> show(BuildContext context, {String? collectionId}) {
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.shoppingLists,
+    )) {
+      return Future<bool?>.value();
+    }
+    // The sheet can open above the shell, so it keeps the caller's modules.
+    final resolver = context
+        .findAncestorWidgetOfExactType<FeatureModuleResolverScope>()
+        ?.resolver;
+    final scope = context.getInheritedWidgetOfExactType<FeatureModuleScope>();
     return AdaptiveSheet.show<bool>(
       context,
-      builder: (_) => ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppSizes.dialogWidth,
-          maxHeight: AppSizes.dialogMaxHeight,
-        ),
-        child: _QuickImportContent(flow: this, collectionId: collectionId),
-      ),
+      builder: (_) {
+        final content = ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSizes.dialogWidth,
+            maxHeight: AppSizes.dialogMaxHeight,
+          ),
+          child: _QuickImportContent(flow: this, collectionId: collectionId),
+        );
+        if (resolver != null) {
+          return FeatureModuleResolverScope(resolver: resolver, child: content);
+        }
+        return scope == null
+            ? content
+            : FeatureModuleScope(modules: scope.modules, child: content);
+      },
     );
   }
 }
@@ -131,6 +153,12 @@ class _QuickImportContentState extends State<_QuickImportContent> {
   }
 
   Future<void> _importItems() async {
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.shoppingLists,
+    )) {
+      return;
+    }
     final targetId = _effectiveCollectionId;
     final items = _visibleItems;
     if (_userId == null || targetId == null || items.isEmpty || _isSaving) {

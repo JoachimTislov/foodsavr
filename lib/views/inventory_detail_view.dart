@@ -133,28 +133,38 @@ class _InventoryDetailViewState
   }
 
   @override
-  Widget buildFab(BuildContext context) => AddProductQuickActions(
-    productAdd: getIt<ProductAddHelper>(),
-    quickImport: getIt<QuickImportShopping>(),
-    camera: getIt<CameraCapability>(),
-    collectionId: currentCollection.id,
-    isShoppingList: false,
-    onChanged: reloadAndNotify,
-    child: FloatingActionButton(
-      heroTag: 'collection_detail_fab_${currentCollection.id}',
-      tooltip: 'product.add'.tr(),
-      onPressed: openAddProducts,
-      child: const Icon(Icons.add),
-    ),
-  );
+  Widget buildFab(BuildContext context) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return const SizedBox.shrink();
+    }
+    return AddProductQuickActions(
+      productAdd: getIt<ProductAddHelper>(),
+      quickImport: getIt<QuickImportShopping>(),
+      camera: getIt<CameraCapability>(),
+      collectionId: currentCollection.id,
+      isShoppingList: false,
+      onChanged: reloadAndNotify,
+      child: FloatingActionButton(
+        heroTag: 'collection_detail_fab_${currentCollection.id}',
+        tooltip: 'product.add'.tr(),
+        onPressed: openAddProducts,
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
 
   @override
   Widget buildDetail(BuildContext context) {
-    final shown = query.query.apply(
-      items,
-      now: DateTime.now(),
-      expiringSoonDays: collectionPreferences.expiringSoonDays,
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
     );
+    final shown = (expiryOn ? query.query : query.query.withoutExpiryFilters())
+        .apply(
+          items,
+          now: DateTime.now(),
+          expiringSoonDays: collectionPreferences.expiringSoonDays,
+        );
     final domainProductIds = {
       for (final entry in domainEntries) entry.product.productId.value,
     };
@@ -184,7 +194,7 @@ class _InventoryDetailViewState
                     Flexible(
                       child: ListSortMenu(
                         state: query,
-                        showExpiry: true,
+                        showExpiry: expiryOn,
                         color: Theme.of(context).colorScheme.onPrimaryContainer,
                       ),
                     ),
@@ -202,7 +212,7 @@ class _InventoryDetailViewState
               child: ListQueryControls(
                 state: query,
                 products: items,
-                showExpiryFilters: true,
+                showExpiryFilters: expiryOn,
               ),
             ),
             if (domainEntries.isNotEmpty)
@@ -229,32 +239,46 @@ class _InventoryDetailViewState
                           contentPadding: EdgeInsets.zero,
                           title: Text(entry.product.name),
                           subtitle: Text(_entrySubtitle(entry)),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'inventory.entries.consumeTooltip'
-                                    .tr(),
-                                icon: const Icon(Icons.remove_circle_outline),
-                                onPressed:
-                                    busyProductIds.contains(entry.id.value)
-                                    ? null
-                                    : () => changeInventoryEntry(
-                                        entry,
-                                        discard: false,
+                          trailing:
+                              FeatureModuleScope.isEnabled(
+                                context,
+                                FeatureModuleIds.inventory,
+                              )
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip:
+                                          'inventory.entries.consumeTooltip'
+                                              .tr(),
+                                      icon: const Icon(
+                                        Icons.remove_circle_outline,
                                       ),
-                              ),
-                              IconButton(
-                                tooltip: 'inventory.entries.discardTooltip'
-                                    .tr(),
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed:
-                                    busyProductIds.contains(entry.id.value)
-                                    ? null
-                                    : () => _confirmDiscard(entry),
-                              ),
-                            ],
-                          ),
+                                      onPressed:
+                                          busyProductIds.contains(
+                                            entry.id.value,
+                                          )
+                                          ? null
+                                          : () => changeInventoryEntry(
+                                              entry,
+                                              discard: false,
+                                            ),
+                                    ),
+                                    IconButton(
+                                      tooltip:
+                                          'inventory.entries.discardTooltip'
+                                              .tr(),
+                                      icon: const Icon(Icons.delete_outline),
+                                      onPressed:
+                                          busyProductIds.contains(
+                                            entry.id.value,
+                                          )
+                                          ? null
+                                          : () => _confirmDiscard(entry),
+                                    ),
+                                  ],
+                                )
+                              : null,
                         ),
                     ],
                   ),
@@ -296,6 +320,10 @@ class _InventoryDetailViewState
                 ),
               ),
             if (items.length <= 3 &&
+                FeatureModuleScope.isEnabled(
+                  context,
+                  FeatureModuleIds.inventory,
+                ) &&
                 FeatureModuleScope.isEnabled(
                   context,
                   FeatureModuleIds.expiryTracking,

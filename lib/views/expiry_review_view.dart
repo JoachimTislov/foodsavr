@@ -5,7 +5,9 @@ import '../contracts/ids.dart';
 import '../controllers/expiry_review_queue.dart';
 import '../domains/inventory/api.dart';
 import '../models/stocked_product.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
+import '../services/feature_module_registry.dart';
 import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../utils/expiry_capture.dart';
@@ -29,9 +31,29 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
   late final _products = {for (final p in widget.products) p.id: p};
   bool _all = false;
   bool _saving = false;
+  bool _closingForModule = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(
+          context,
+          FeatureModuleIds.expiryTracking,
+        )) {
+      _closingForModule = true;
+      scheduleModuleOffPop(context);
+    }
+  }
 
   Future<void> _confirm(EstimatedBatch batch, DateTime date) async {
     if (_saving) return;
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    )) {
+      return;
+    }
     setState(() => _saving = true);
     try {
       final entryId = batch.entry.inventoryEntryId;

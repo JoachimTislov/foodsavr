@@ -1,6 +1,15 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
@@ -19,7 +28,11 @@ import 'package:foodsavr/views/entry_detail_view.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/localized_app.dart';
+
+class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -41,6 +54,13 @@ class _BuildContextFake extends Fake implements BuildContext {}
 void main() {
   setUpAll(() async {
     registerFallbackValue(_BuildContextFake());
+    registerFallbackValue(DateTime.utc(2026));
+    registerFallbackValue(
+      RemoteConfigSettings(
+        fetchTimeout: Duration.zero,
+        minimumFetchInterval: Duration.zero,
+      ),
+    );
     await setUpLocalizedApp();
   });
 
@@ -137,6 +157,281 @@ void main() {
     final updated = await inventory.getEntry(owner, added.id);
     expect(updated?.expiryDate, isNull);
   });
+
+  testWidgets('hides expiry editing while expiry tracking is off', (
+    tester,
+  ) async {
+    const owner = OwnerId('user');
+    final added = await inventory.addEntry(
+      owner,
+      product: const ProductSnapshot(
+        productId: ProductId('milk'),
+        name: 'Milk',
+      ),
+      quantity: 1,
+      operationId: const OperationId('seed-gated'),
+      expiryDate: DateTime.utc(2026, 12, 20),
+    );
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_expiry_tracking',
+        ),
+        child: EntryDetailView(ownerId: owner, entryId: added.id),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Dec 20, 2026'), findsOneWidget);
+    expect(find.textContaining('remaining'), findsNothing);
+    expect(find.textContaining('Expired'), findsNothing);
+    expect(find.text('Today'), findsNothing);
+    expect(find.textContaining('days ago'), findsNothing);
+    expect(find.byIcon(Icons.event_available), findsNothing);
+    expect(find.byIcon(Icons.event_busy), findsNothing);
+  });
+
+  testWidgets('inventory off keeps the entry and hides writes', (tester) async {
+    const owner = OwnerId('user');
+    final added = await inventory.addEntry(
+      owner,
+      product: const ProductSnapshot(
+        productId: ProductId('milk'),
+        name: 'Milk',
+      ),
+      quantity: 1,
+      operationId: const OperationId('seed-inventory-off'),
+      expiryDate: DateTime.utc(2026, 12, 20),
+    );
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_inventory',
+        ),
+        child: EntryDetailView(ownerId: owner, entryId: added.id),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Dec 20, 2026'), findsOneWidget);
+    expect(find.text('Used'), findsNothing);
+    expect(find.text('Thrown away'), findsNothing);
+    expect(find.byTooltip('Move to another location'), findsNothing);
+    expect(find.byTooltip('Edit product'), findsNothing);
+    expect(find.byTooltip('Delete this entry'), findsOneWidget);
+  });
+
+  testWidgets(
+    'edit expiry writes nothing when tracking turns off while the sheet is open',
+    (tester) async {
+      const owner = OwnerId('user');
+      final original = DateTime.utc(2026, 12, 20);
+      final added = await inventory.addEntry(
+        owner,
+        product: const ProductSnapshot(
+          productId: ProductId('milk'),
+          name: 'Milk',
+        ),
+        quantity: 1,
+        operationId: const OperationId('seed-edit-live'),
+        expiryDate: original,
+      );
+      final changed = DateTime.utc(2026, 12, 28);
+      when(() => capture.canScanExpiry()).thenAnswer((_) async => false);
+      when(
+        () => capture.pickExpiry(any(), any()),
+      ).thenAnswer((_) async => changed);
+
+      final catalog = bundledCatalog();
+      final defaults = catalog.remoteConfigDefaults(production: false);
+      final server = {...defaults};
+      final updates = StreamController<RemoteConfigUpdate>.broadcast();
+      addTearDown(updates.close);
+      final remoteConfig = _RemoteConfig();
+      when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+      when(
+        () => remoteConfig.setConfigSettings(any()),
+      ).thenAnswer((_) async {});
+      when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.getBool(any())).thenAnswer(
+        (invocation) =>
+            server[invocation.positionalArguments.single as String]!,
+      );
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenAnswer((_) => updates.stream);
+      final remote = FeatureModuleRemoteConfig(
+        remoteConfig,
+        defaults,
+        Logger(level: Level.off),
+      );
+      addTearDown(remote.dispose);
+      final modulePreferences = signedInPreferences(
+        InMemoryPreferencesRepository(),
+      );
+      addTearDown(modulePreferences.dispose);
+      final resolver = FeatureModuleResolver(
+        catalog,
+        remote,
+        modulePreferences,
+      );
+      addTearDown(resolver.dispose);
+      await remote.start();
+
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: EntryDetailView(ownerId: owner, entryId: added.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.event_available));
+      await tester.pumpAndSettle();
+
+      server['module_expiry_tracking'] = false;
+      updates.add(RemoteConfigUpdate({'module_expiry_tracking'}));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.event), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.event));
+      await tester.pumpAndSettle();
+
+      final updated = await inventory.getEntry(owner, added.id);
+      expect(updated?.expiryDate, original);
+    },
+  );
+
+  testWidgets(
+    'move writes nothing when inventory turns off while the dialog is open',
+    (tester) async {
+      const owner = OwnerId('user');
+      final added = await inventory.addEntry(
+        owner,
+        product: const ProductSnapshot(
+          productId: ProductId('milk'),
+          name: 'Milk',
+        ),
+        quantity: 1,
+        operationId: const OperationId('seed-move-live'),
+        locationId: 'inv-1',
+      );
+      final collections = getIt<CollectionService>() as _Collections;
+      when(() => collections.getCollection('inv-1')).thenAnswer(
+        (_) async => const Collection(
+          id: 'inv-1',
+          name: 'Fridge',
+          productIds: [],
+          userId: 'user',
+        ),
+      );
+      when(() => collections.getCollection('inv-2')).thenAnswer(
+        (_) async => const Collection(
+          id: 'inv-2',
+          name: 'Pantry',
+          productIds: [],
+          userId: 'user',
+        ),
+      );
+      when(
+        () => collections.getCollectionsForUser(
+          'user',
+          type: CollectionType.inventory,
+        ),
+      ).thenAnswer(
+        (_) async => const [
+          Collection(
+            id: 'inv-1',
+            name: 'Fridge',
+            productIds: [],
+            userId: 'user',
+          ),
+          Collection(
+            id: 'inv-2',
+            name: 'Pantry',
+            productIds: [],
+            userId: 'user',
+          ),
+        ],
+      );
+
+      final resolver = liveResolver();
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: EntryDetailView(ownerId: owner, entryId: added.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.drive_file_move_outline));
+      await tester.pumpAndSettle();
+      expect(find.text('Pantry'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+
+      expect(find.text('Pantry'), findsOneWidget);
+      await tester.tap(find.text('Pantry'));
+      await tester.pump();
+
+      final updated = await inventory.getEntry(owner, added.id);
+      expect(updated?.locationId, 'inv-1');
+    },
+  );
+
+  testWidgets(
+    'use writes nothing when inventory turns off while the quantity sheet is open',
+    (tester) async {
+      const owner = OwnerId('user');
+      final added = await inventory.addEntry(
+        owner,
+        product: const ProductSnapshot(
+          productId: ProductId('milk'),
+          name: 'Milk',
+        ),
+        quantity: 2,
+        operationId: const OperationId('seed-use-live'),
+      );
+      final resolver = liveResolver();
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: EntryDetailView(ownerId: owner, entryId: added.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Used'));
+      await tester.pumpAndSettle();
+      expect(find.text('How many?'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+
+      expect(find.text('How many?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Used'));
+      await tester.pump();
+
+      final updated = await inventory.getEntry(owner, added.id);
+      expect(updated?.quantity, 2);
+    },
+  );
 
   testWidgets('move location button is enabled when idle and moves entry', (
     tester,

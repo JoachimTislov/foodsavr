@@ -34,6 +34,18 @@ class FeatureModulesSection extends StatelessWidget {
       'settings.modules.receiptScan'.tr(),
       Icons.receipt_long_outlined,
     ),
+    FeatureModuleIds.shoppingLists => (
+      'settings.modules.shoppingLists'.tr(),
+      Icons.shopping_cart_outlined,
+    ),
+    FeatureModuleIds.activity => (
+      'settings.modules.activity'.tr(),
+      Icons.history,
+    ),
+    FeatureModuleIds.basicInsights => (
+      'settings.modules.basicInsights'.tr(),
+      Icons.insights_outlined,
+    ),
     _ => null,
   };
 

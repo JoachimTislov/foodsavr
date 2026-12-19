@@ -46,6 +46,9 @@ class ProductAddHelper {
     BuildContext context, {
     String? collectionId,
   }) async {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return null;
+    }
     final scanning = FeatureModuleScope.isEnabled(
       context,
       FeatureModuleIds.barcodeScan,
@@ -69,8 +72,12 @@ class ProductAddHelper {
   }
 
   /// Opens the Add Product modal without scanning.
-  Future<bool?> addManually(BuildContext context, {String? collectionId}) =>
-      ProductFormView.show(context, collectionId: collectionId);
+  Future<bool?> addManually(BuildContext context, {String? collectionId}) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return Future<bool?>.value();
+    }
+    return ProductFormView.show(context, collectionId: collectionId);
+  }
 
   /// Scans a receipt into [collectionId], or the default inventory; true when
   /// it added products. Does nothing while receipt scanning is off.
@@ -93,7 +100,12 @@ class ProductAddHelper {
   Future<bool?> startExpiryFirstFlow(
     BuildContext context, {
     String? collectionId,
-  }) => BatchExpiryView.show(context, collectionId: collectionId);
+  }) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return Future<bool?>.value();
+    }
+    return BatchExpiryView.show(context, collectionId: collectionId);
+  }
 
   /// Completes the flow with what the scanner returned: a barcode, a [Gs1Code],
   /// a chosen [CatalogEntry] candidate, a [RegistrationDraft], or a
@@ -147,6 +159,10 @@ class ProductAddHelper {
       }
     }
     if (result is! String || result.isEmpty) return false;
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory) ||
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.barcodeScan)) {
+      return false;
+    }
 
     collectionId ??= await _preferences.resolveDefaultInventoryId();
     if (!context.mounted) return false;

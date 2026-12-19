@@ -1,21 +1,34 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/pending_items_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/receipt_record.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:foodsavr/views/pending_items_view.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:receipt_recognition/receipt_recognition.dart';
 import 'package:receipt_recognition/src/services/ocr/receipt_text_line.dart';
 
 import '../helpers/fake_receipt_repository.dart';
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/localized_app.dart';
+
+class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
 
 class _Auth extends Mock implements IAuthService {}
 
@@ -40,6 +53,12 @@ void main() {
   setUpAll(() async {
     await setUpLocalizedApp();
     registerFallbackValue(_FakeReceipt());
+    registerFallbackValue(
+      RemoteConfigSettings(
+        fetchTimeout: Duration.zero,
+        minimumFetchInterval: Duration.zero,
+      ),
+    );
   });
 
   setUp(() async {
@@ -353,5 +372,133 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.countFor('user'), 0);
+  });
+
+  testWidgets('open does nothing while receipt scanning is off', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    final modules = FeatureModuleRegistry.parse(
+      catalog,
+      remoteEnabled: (key) => key != 'module_receipt_scan',
+    );
+    late Future<void> opened;
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: modules,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => opened = PendingItemsView.open(context),
+              child: const Text('review'),
+            ),
+          ),
+        ),
+      ),
+    );
+    var completed = false;
+    await tester.tap(find.text('review'));
+    opened.whenComplete(() => completed = true);
+    await tester.idle();
+
+    expect(completed, isTrue);
+    expect(find.byType(PendingItemsView), findsNothing);
+    await tester.pump();
+    expect(find.byType(PendingItemsView), findsNothing);
+  });
+
+  testWidgets(
+    'save writes nothing when receipt scanning turns off while the review is open',
+    (tester) async {
+      answerSave(
+        () => const ReceiptIngestionResult(savedProducts: [], failedItems: 0),
+      );
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final resolver = liveResolver();
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: const PendingItemsView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await resolver.setHidden(FeatureModuleIds.receiptScan, true);
+      await tester.pump();
+
+      expect(find.text('Add 2 items'), findsOneWidget);
+      await tester.ensureVisible(find.text('Add 2 items'));
+      await tester.tap(find.text('Add 2 items'));
+      await tester.pump();
+
+      verifyNever(
+        () => ingestion.ingestReceiptDetailed(
+          any(),
+          'user',
+          collectionId: any(named: 'collectionId'),
+          excluded: any(named: 'excluded'),
+          lineOverrides: any(named: 'lineOverrides'),
+        ),
+      );
+    },
+  );
+
+  testWidgets('an open review closes when receipt scanning turns off', (
+    tester,
+  ) async {
+    final catalog = bundledCatalog();
+    final defaults = catalog.remoteConfigDefaults(production: false);
+    final server = {...defaults};
+    final updates = StreamController<RemoteConfigUpdate>.broadcast();
+    addTearDown(updates.close);
+    final remoteConfig = _RemoteConfig();
+    when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+    when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.getBool(any())).thenAnswer(
+      (invocation) => server[invocation.positionalArguments.single as String]!,
+    );
+    when(() => remoteConfig.onConfigUpdated).thenAnswer((_) => updates.stream);
+    final remote = FeatureModuleRemoteConfig(
+      remoteConfig,
+      defaults,
+      Logger(level: Level.off),
+    );
+    addTearDown(remote.dispose);
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final resolver = FeatureModuleResolver(catalog, remote, preferences);
+    addTearDown(resolver.dispose);
+    await remote.start();
+
+    await pumpLocalized(
+      tester,
+      FeatureModuleResolverScope(
+        resolver: resolver,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => PendingItemsView.open(context),
+              child: const Text('review'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('review'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PendingItemsView), findsOneWidget);
+
+    server['module_receipt_scan'] = false;
+    updates.add(RemoteConfigUpdate({'module_receipt_scan'}));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PendingItemsView), findsNothing);
   });
 }

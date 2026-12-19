@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,8 +13,12 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/owned_stock.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
@@ -19,6 +26,7 @@ import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/feature_modules.dart';
 import '../helpers/test_translation_loader.dart';
 import '../support/app_flows.dart';
 import '../support/fake_product_repository.dart';
@@ -105,10 +113,15 @@ void main() {
 
   tearDown(() => getIt.reset());
 
-  Future<void> pumpInventory(WidgetTester tester) async {
+  Future<void> pumpInventory(
+    WidgetTester tester, {
+    FeatureModuleRegistry? modules,
+    FeatureModuleResolver? resolver,
+  }) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    const home = CollectionDetailView(collection: inventory);
     await tester.pumpWidget(
       EasyLocalization(
         supportedLocales: const [Locale('en')],
@@ -121,7 +134,11 @@ void main() {
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
             locale: context.locale,
-            home: const CollectionDetailView(collection: inventory),
+            home: resolver != null
+                ? FeatureModuleResolverScope(resolver: resolver, child: home)
+                : modules == null
+                ? home
+                : FeatureModuleScope(modules: modules, child: home),
           ),
         ),
       ),
@@ -362,6 +379,160 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Register what you already have'), findsNothing);
+    },
+  );
+
+  testWidgets('expiry tracking off hides expiry sort and filters', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pumpInventory(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_expiry_tracking',
+      ),
+    );
+
+    expect(find.text('Expires Soon'), findsNothing);
+    expect(find.text('Expired'), findsNothing);
+    expect(find.text('Fresh'), findsNothing);
+    await tester.tap(find.byTooltip('Sort products'));
+    await tester.pumpAndSettle();
+    expect(find.text('Soonest expiry'), findsNothing);
+    expect(find.text('Name'), findsOneWidget);
+  });
+
+  testWidgets(
+    'expiry tracking off keeps stock visible under a leftover expired filter',
+    (tester) async {
+      const owner = OwnerId(userId);
+      await domainInventory.addEntry(
+        owner,
+        product: const ProductSnapshot(
+          productId: ProductId('milk'),
+          name: 'Milk',
+        ),
+        quantity: 1,
+        operationId: const OperationId('seed-fresh'),
+        expiryDate: DateTime.utc(2027, 1, 15),
+        locationId: 'inv-1',
+      );
+      getIt
+        ..registerSingleton<InventoryApi>(domainInventory)
+        ..registerSingleton<OwnedStock>(OwnedStock(domainInventory));
+      SharedPreferences.setMockInitialValues({
+        'listQuery.collection.$userId.inv-1': jsonEncode({
+          'status': 'expired',
+          'sort': 'original',
+        }),
+      });
+      await pumpInventory(
+        tester,
+        modules: FeatureModuleRegistry.parse(
+          File(featureModuleCatalogAsset).readAsStringSync(),
+          remoteEnabled: (key) => key != 'module_expiry_tracking',
+        ),
+      );
+
+      expect(find.text('Milk'), findsOneWidget);
+    },
+  );
+
+  testWidgets('expiry tracking off hides select by status', (tester) async {
+    await pumpInventory(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        File(featureModuleCatalogAsset).readAsStringSync(),
+        remoteEnabled: (key) => key != 'module_expiry_tracking',
+      ),
+    );
+
+    await tester.longPress(find.text('Milk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Select all'), findsOneWidget);
+    expect(find.byTooltip('Select by status'), findsNothing);
+  });
+
+  testWidgets('inventory off keeps stored stock and hides writes', (
+    tester,
+  ) async {
+    await seedEntries();
+    getIt.registerSingleton<InventoryApi>(domainInventory);
+    await pumpInventory(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        File(featureModuleCatalogAsset).readAsStringSync(),
+        remoteEnabled: (key) => key != 'module_inventory',
+      ),
+    );
+
+    expect(find.text('Fridge'), findsOneWidget);
+    expect(find.text('Milk'), findsWidgets);
+    expect(find.text('Register what you already have'), findsNothing);
+    expect(find.byTooltip('Add Product'), findsNothing);
+    expect(find.byTooltip('Consume one unit of this entry only'), findsNothing);
+    expect(
+      find.byTooltip(
+        'Discard this entry only — the product registration stays',
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+    'inventory off hides Move on an open selection and keeps Delete',
+    (tester) async {
+      final resolver = liveResolver();
+      await pumpInventory(tester, resolver: resolver);
+
+      await tester.longPress(find.text('Milk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Move to…'), findsOneWidget);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Fridge'), findsOneWidget);
+      expect(find.text('Milk'), findsWidgets);
+      expect(find.byTooltip('Move to…'), findsNothing);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'discard writes nothing when inventory turns off while the dialog is open',
+    (tester) async {
+      await seedEntries();
+      getIt.registerSingleton<InventoryApi>(domainInventory);
+      final resolver = liveResolver();
+      await pumpInventory(tester, resolver: resolver);
+
+      await tester.tap(
+        find
+            .byTooltip(
+              'Discard this entry only — the product registration stays',
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this entry?'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+      expect(find.text('Discard this entry?'), findsOneWidget);
+      await tester.tap(find.text('Discard entry'));
+      await tester.pump();
+
+      final entries = await domainInventory.listEntries(const OwnerId(userId));
+      expect(entries.fold<int>(0, (sum, entry) => sum + entry.quantity), 3);
     },
   );
 }

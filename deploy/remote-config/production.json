@@ -1,0 +1,158 @@
+{
+  "parameters": {
+    "module_shopping_lists": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Shopping lists and checking items off into inventory"
+    },
+    "module_inventory": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Inventories, products, expiry dates, transfers"
+    },
+    "module_barcode_scan": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Barcode scanning with Open Food Facts enrichment"
+    },
+    "module_shared_catalog": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Shared GTIN catalog and transitional global-registry browse/present (not personal catalog; not admin review; not enrichment CLI)"
+    },
+    "module_receipt_scan": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "On-device receipt scanning with per-item confirmation; photos deleted after a successful scan"
+    },
+    "module_expiry_tracking": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Expiry dates, expiry OCR, expiring-soon state"
+    },
+    "module_transfers": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Transfer stock between inventories (mocked stub; disabled in production until backed by real inventory writes)"
+    },
+    "module_purchase_history": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Purchase history view backed by local and recorded purchases (disabled in production while store sync is gated)"
+    },
+    "module_facebook_auth": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Facebook sign-in and account linking (off in production until the Meta app and Firebase facebook.com provider are verified)"
+    },
+    "module_activity": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Activity feed of inventory stock changes, with revert"
+    },
+    "module_reminders": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Default and custom expiry reminders as local notifications"
+    },
+    "module_basic_insights": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Expiring soon, monthly used vs thrown away"
+    },
+    "module_meal_suggestions": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Meal suggestions from inventory"
+    },
+    "module_bulk_actions": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Multi-select bulk actions with undo"
+    },
+    "module_sharing": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Share inventories; plan household limits set how many and with whom"
+    },
+    "module_rules": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "User rules \"when X, if Y, do Z\" from a fixed vocabulary"
+    },
+    "module_auto_shopping_list": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Shopping list kept up to date from inventory and consumption"
+    },
+    "module_smart_expiry": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Learned shelf life and auto-filled expiry dates"
+    },
+    "module_advanced_insights": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Waste and spend trends, per-store spend, forecasts"
+    },
+    "module_auto_accept_ingestion": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "High-confidence ingested items added without per-item confirmation"
+    },
+    "module_store_purchase_sync": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Sync connected store purchases into inventory"
+    },
+    "module_cloud_receipt_reading": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Server-side receipt reading"
+    }
+  }
+}

@@ -1,15 +1,26 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/widgets/inventory/list_sort_menu.dart';
 import 'package:foodsavr/widgets/product/view_mode_toggle.dart';
+import 'package:foodsavr/interfaces/i_bulk_items_repository.dart';
+import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/services/bulk_items_service.dart';
+import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/views/product_list_view.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
@@ -148,6 +159,232 @@ void main() {
     expect(find.byType(ReceiptScanView), findsNothing);
     expect(find.text('Scan Barcode'), findsOneWidget);
   }, variant: android);
+
+  testWidgets('expiry tracking off hides expiry sort and filters', (
+    tester,
+  ) async {
+    await pump(tester, without('module_expiry_tracking'));
+
+    expect(find.text('Expires Soon'), findsNothing);
+    expect(find.text('Expired'), findsNothing);
+    expect(find.text('Fresh'), findsNothing);
+    await tester.tap(find.byTooltip('Sort products'));
+    await tester.pumpAndSettle();
+    expect(find.text('Soonest expiry'), findsNothing);
+    expect(find.text('Name'), findsOneWidget);
+  });
+
+  testWidgets(
+    'expiry tracking off keeps stock visible under a leftover expired filter',
+    (tester) async {
+      const owner = OwnerId('user');
+      harness.catalog.personal['user'] = {
+        'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+      };
+      await harness.inventory.addEntry(
+        owner,
+        product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+        quantity: 1,
+        operationId: const OperationId('seed-fresh'),
+        expiryDate: DateTime.utc(2027, 1, 15),
+      );
+      SharedPreferences.setMockInitialValues({
+        'listQuery.products.user': jsonEncode({
+          'status': 'expired',
+          'sort': 'original',
+        }),
+      });
+      await pump(tester, without('module_expiry_tracking'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Milk'), findsOneWidget);
+    },
+  );
+
+  testWidgets('expiry tracking off hides select by status', (tester) async {
+    const owner = OwnerId('user');
+    harness.catalog.personal['user'] = {
+      'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+    };
+    await harness.inventory.addEntry(
+      owner,
+      product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+      quantity: 1,
+      operationId: const OperationId('seed-milk'),
+      expiryDate: DateTime.utc(2026, 12, 20),
+    );
+    await pump(tester, without('module_expiry_tracking'));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Milk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Select all'), findsOneWidget);
+    expect(find.byTooltip('Select by status'), findsNothing);
+  });
+
+  testWidgets('expiry tracking off hides expired status on product cards', (
+    tester,
+  ) async {
+    const owner = OwnerId('user');
+    harness.catalog.personal['user'] = {
+      'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+    };
+    await harness.inventory.addEntry(
+      owner,
+      product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+      quantity: 1,
+      operationId: const OperationId('seed-expired'),
+      expiryDate: DateTime.utc(2026, 12, 1),
+    );
+    await pump(tester, without('module_expiry_tracking'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Expired'), findsNothing);
+  });
+
+  testWidgets('inventory off keeps products and hides adding', (tester) async {
+    const owner = OwnerId('user');
+    harness.catalog.personal['user'] = {
+      'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+    };
+    await harness.inventory.addEntry(
+      owner,
+      product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+      quantity: 1,
+      operationId: const OperationId('seed-inventory-off'),
+    );
+    await pump(tester, without('module_inventory'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Add Product'), findsNothing);
+    expect(find.text('Scan Barcode'), findsNothing);
+  });
+
+  testWidgets(
+    'inventory off hides Move on an open selection and keeps Delete',
+    (tester) async {
+      const owner = OwnerId('user');
+      harness.catalog.personal['user'] = {
+        'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+      };
+      await harness.inventory.addEntry(
+        owner,
+        product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+        quantity: 1,
+        operationId: const OperationId('seed-selection-move'),
+      );
+      final resolver = liveResolver();
+      await pumpLive(tester, resolver);
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Milk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Move to…'), findsOneWidget);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Milk'), findsOneWidget);
+      expect(find.byTooltip('Move to…'), findsNothing);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'selection move writes nothing when inventory turns off while the dialog is open',
+    (tester) async {
+      const owner = OwnerId('user');
+      harness.catalog.personal['user'] = {
+        'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+      };
+      await harness.inventory.addEntry(
+        owner,
+        product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+        quantity: 1,
+        operationId: const OperationId('seed-late-move'),
+      );
+      final collections = getIt<CollectionService>();
+      when(
+        () => collections.getCollectionsForUser(
+          'user',
+          type: CollectionType.inventory,
+        ),
+      ).thenAnswer(
+        (_) async => const [
+          Collection(id: 'inv', name: 'Fridge', productIds: [], userId: 'user'),
+          Collection(
+            id: 'pantry',
+            name: 'Pantry',
+            productIds: [],
+            userId: 'user',
+          ),
+        ],
+      );
+      final moves = <String>[];
+      getIt.registerSingleton<BulkItemsService>(
+        BulkItemsService(
+          _RecordingBulkRepository(moves),
+          getIt<ProductService>(),
+          Logger(level: Level.off),
+        ),
+      );
+      final resolver = liveResolver();
+      await pumpLive(tester, resolver);
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Milk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Move to…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pantry'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+      expect(find.text('Pantry'), findsOneWidget);
+      await tester.tap(find.text('Pantry'));
+      await tester.pump();
+
+      expect(moves, isEmpty);
+    },
+  );
+}
+
+class _RecordingBulkRepository implements IBulkItemsRepository {
+  _RecordingBulkRepository(this.moves);
+
+  final List<String> moves;
+
+  @override
+  Future<BulkUndo> move(
+    String userId,
+    Set<String> productIds, {
+    required String toId,
+    String? fromId,
+    void Function()? onRejected,
+  }) async {
+    moves.add(toId);
+    return () async {};
+  }
+
+  @override
+  Future<BulkDeletion> delete(
+    String userId,
+    Set<String> productIds, {
+    String? listId,
+    Set<String> textItemIds = const {},
+    void Function()? onRejected,
+  }) => throw UnimplementedError();
 }
 
 /// Full-width rounded banner behind [title].

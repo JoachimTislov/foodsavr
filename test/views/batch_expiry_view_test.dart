@@ -1,19 +1,29 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/service_locator.dart';
-import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/utils/expiry_capture.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
+import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/add_product_harness.dart';
 import '../support/localized_app.dart';
+
+class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
 
 class _ExpiryCapture extends Mock implements ExpiryCapture {
   _ExpiryCapture({required this.available});
@@ -32,7 +42,15 @@ void main() {
   late AddProductHarness harness;
   final desktop = TargetPlatformVariant.only(TargetPlatform.linux);
 
-  setUpAll(setUpLocalizedApp);
+  setUpAll(() async {
+    await setUpLocalizedApp();
+    registerFallbackValue(
+      RemoteConfigSettings(
+        fetchTimeout: Duration.zero,
+        minimumFetchInterval: Duration.zero,
+      ),
+    );
+  });
 
   setUp(() async {
     harness = AddProductHarness();
@@ -191,4 +209,239 @@ void main() {
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
+
+  testWidgets('does not open while expiry tracking is off', (tester) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    final modules = FeatureModuleRegistry.parse(
+      catalog,
+      remoteEnabled: (key) => key != 'module_expiry_tracking',
+    );
+    late Future<bool?> opened;
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: modules,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => opened = BatchExpiryView.show(context),
+              child: const Text('start'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pump();
+
+    expect(await opened, isNull);
+    expect(find.byType(BatchExpiryView), findsNothing);
+  });
+
+  testWidgets('an open session closes when expiry tracking turns off', (
+    tester,
+  ) async {
+    final catalog = bundledCatalog();
+    final defaults = catalog.remoteConfigDefaults(production: false);
+    final server = {...defaults};
+    final updates = StreamController<RemoteConfigUpdate>.broadcast();
+    addTearDown(updates.close);
+    final remoteConfig = _RemoteConfig();
+    when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+    when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+    when(() => remoteConfig.getBool(any())).thenAnswer(
+      (invocation) => server[invocation.positionalArguments.single as String]!,
+    );
+    when(() => remoteConfig.onConfigUpdated).thenAnswer((_) => updates.stream);
+    final remote = FeatureModuleRemoteConfig(
+      remoteConfig,
+      defaults,
+      Logger(level: Level.off),
+    );
+    addTearDown(remote.dispose);
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final resolver = FeatureModuleResolver(catalog, remote, preferences);
+    addTearDown(resolver.dispose);
+    await remote.start();
+
+    harness.useTallWindow(tester);
+    await pumpLocalized(
+      tester,
+      FeatureModuleResolverScope(
+        resolver: resolver,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => BatchExpiryView.show(context),
+              child: const Text('start'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BatchExpiryView), findsOneWidget);
+
+    server['module_expiry_tracking'] = false;
+    updates.add(RemoteConfigUpdate({'module_expiry_tracking'}));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BatchExpiryView), findsNothing);
+  });
+
+  testWidgets('saving writes nothing when tracking turns off before Save', (
+    tester,
+  ) async {
+    final catalog = bundledCatalog();
+    final defaults = catalog.remoteConfigDefaults(production: false);
+    final server = {...defaults};
+    final updates = StreamController<RemoteConfigUpdate>.broadcast();
+    addTearDown(updates.close);
+    final remoteConfig = _RemoteConfig();
+    when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+    when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+    when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
+    when(remoteConfig.fetchAndActivate).thenAnswer((_) async => true);
+    when(remoteConfig.activate).thenAnswer((_) async => true);
+    when(() => remoteConfig.getBool(any())).thenAnswer(
+      (invocation) => server[invocation.positionalArguments.single as String]!,
+    );
+    when(() => remoteConfig.onConfigUpdated).thenAnswer((_) => updates.stream);
+    final remote = FeatureModuleRemoteConfig(
+      remoteConfig,
+      defaults,
+      Logger(level: Level.off),
+    );
+    addTearDown(remote.dispose);
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final resolver = FeatureModuleResolver(catalog, remote, preferences);
+    addTearDown(resolver.dispose);
+    await remote.start();
+
+    harness.useTallWindow(tester);
+    await pumpLocalized(
+      tester,
+      FeatureModuleResolverScope(
+        resolver: resolver,
+        child: const BatchExpiryView(),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'mil');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Milk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set expiry date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    server['module_expiry_tracking'] = false;
+    updates.add(RemoteConfigUpdate({'module_expiry_tracking'}));
+    await tester.pump();
+
+    expect(find.text('Save and add next'), findsOneWidget);
+    await tester.tap(find.text('Save and add next'));
+    await tester.pump();
+
+    final stored = await harness.inventory.listEntries(const OwnerId('user'));
+    expect(stored.where((entry) => entry.expiryDate != null), isEmpty);
+  }, variant: desktop);
+
+  testWidgets(
+    'show uses the registered resolver when the caller has no module scope',
+    (tester) async {
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = bundledResolver(
+        preferences,
+        off: {'module_expiry_tracking'},
+      );
+      addTearDown(resolver.dispose);
+      getIt.registerSingleton<FeatureModuleResolver>(resolver);
+
+      harness.useTallWindow(tester);
+      await pumpLocalized(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => BatchExpiryView.show(context),
+              child: const Text('start'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('start'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BatchExpiryView), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a session opened from the root navigator closes when expiry tracking turns off',
+    (tester) async {
+      final catalog = bundledCatalog();
+      final defaults = catalog.remoteConfigDefaults(production: false);
+      final server = {...defaults};
+      final updates = StreamController<RemoteConfigUpdate>.broadcast();
+      addTearDown(updates.close);
+      final remoteConfig = _RemoteConfig();
+      when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+      when(
+        () => remoteConfig.setConfigSettings(any()),
+      ).thenAnswer((_) async {});
+      when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.getBool(any())).thenAnswer(
+        (invocation) =>
+            server[invocation.positionalArguments.single as String]!,
+      );
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenAnswer((_) => updates.stream);
+      final remote = FeatureModuleRemoteConfig(
+        remoteConfig,
+        defaults,
+        Logger(level: Level.off),
+      );
+      addTearDown(remote.dispose);
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = FeatureModuleResolver(catalog, remote, preferences);
+      addTearDown(resolver.dispose);
+      getIt.registerSingleton<FeatureModuleResolver>(resolver);
+      await remote.start();
+
+      harness.useTallWindow(tester);
+      await pumpLocalized(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  BatchExpiryView.show(context, modules: resolver.modules),
+              child: const Text('start'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('start'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BatchExpiryView), findsOneWidget);
+
+      server['module_expiry_tracking'] = false;
+      updates.add(RemoteConfigUpdate({'module_expiry_tracking'}));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BatchExpiryView), findsNothing);
+    },
+  );
 }

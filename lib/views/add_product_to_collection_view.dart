@@ -10,7 +10,9 @@ import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
+import '../services/feature_module_resolver.dart';
 import '../widgets/common/adaptive_sheet.dart';
+import '../widgets/common/feature_module_resolver_scope.dart';
 import '../widgets/product/product_icon.dart';
 
 enum _ProductSourceFilter { all, personal, essentials }
@@ -25,12 +27,35 @@ class AddProductToCollectionView extends StatelessWidget {
   /// Shows the product picker as an adaptive sheet/dialog.
   /// Returns `true` if products were added.
   static Future<bool?> show(BuildContext context, String collectionId) {
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.shoppingLists,
+    )) {
+      return Future<bool?>.value();
+    }
+    // The sheet can open above the shell, so it keeps the caller's modules.
+    final resolver =
+        context
+            .findAncestorWidgetOfExactType<FeatureModuleResolverScope>()
+            ?.resolver ??
+        (getIt.isRegistered<FeatureModuleResolver>()
+            ? getIt<FeatureModuleResolver>()
+            : null);
+    final scope = context.getInheritedWidgetOfExactType<FeatureModuleScope>();
     return AdaptiveSheet.show<bool>(
       context,
-      builder: (_) => ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 560),
-        child: _AddProductSheet(collectionId: collectionId),
-      ),
+      builder: (_) {
+        final content = ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 560),
+          child: _AddProductSheet(collectionId: collectionId),
+        );
+        if (resolver != null) {
+          return FeatureModuleResolverScope(resolver: resolver, child: content);
+        }
+        return scope == null
+            ? content
+            : FeatureModuleScope(modules: scope.modules, child: content);
+      },
     );
   }
 
@@ -74,6 +99,7 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   bool _isSaving = false;
   bool _startedLoad = false;
   bool _sharedPresent = false;
+  bool _closingForModule = false;
 
   @override
   void initState() {
@@ -89,6 +115,14 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(
+          context,
+          FeatureModuleIds.shoppingLists,
+        )) {
+      _closingForModule = true;
+      scheduleModuleOffPop(context);
+    }
     if (_startedLoad) return;
     _startedLoad = true;
     _sharedPresent = FeatureModuleScope.isEnabled(
@@ -157,6 +191,12 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   }
 
   Future<void> _addSelected() async {
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.shoppingLists,
+    )) {
+      return;
+    }
     if (_selectedIds.isEmpty) return;
     final userId = _authService.getUserId();
     if (userId == null) return;

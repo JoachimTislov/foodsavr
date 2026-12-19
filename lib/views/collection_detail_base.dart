@@ -23,6 +23,8 @@ import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
+import '../services/feature_module_registry.dart';
 import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../utils/collection_types.dart';
@@ -367,6 +369,13 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   }
 
   Future<void> moveProduct(StockedProduct product) async {
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      currentCollection.type == CollectionType.shoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
+    if (!writesOn) return;
     final userId = currentCollection.userId;
     final inventories = await collectionService.getCollectionsForUser(
       userId,
@@ -388,6 +397,13 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
       ),
     );
     if (destination == null || !mounted) return;
+    final stillWrites = FeatureModuleScope.isEnabled(
+      context,
+      currentCollection.type == CollectionType.shoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
+    if (!stillWrites) return;
     await changeItem(product.id, () async {
       try {
         await collectionService.moveProduct(
@@ -532,6 +548,9 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     InventoryEntry entry, {
     required bool discard,
   }) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return Future<void>.value();
+    }
     final api = inventoryEntries;
     if (api == null) return Future<void>.value();
     return changeItem(entry.id.value, () async {
@@ -590,6 +609,13 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
 
     final bool done;
     if (move) {
+      final writesOn = FeatureModuleScope.isEnabled(
+        context,
+        currentCollection.type == CollectionType.shoppingList
+            ? FeatureModuleIds.shoppingLists
+            : FeatureModuleIds.inventory,
+      );
+      if (!writesOn) return;
       // A second tap must not open another destination dialog.
       if (moving) return;
       moving = true;
@@ -599,6 +625,9 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
           userId: currentCollection.userId,
           productIds: ids,
           fromId: currentCollection.id,
+          moduleId: currentCollection.type == CollectionType.shoppingList
+              ? FeatureModuleIds.shoppingLists
+              : FeatureModuleIds.inventory,
           onStart: selection.clear,
           onChanged: () => unawaited(reload()),
         );
@@ -623,17 +652,31 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   }
 
   /// The selection bar, shared by both collection types.
-  Widget buildSelectionBar(List<StockedProduct> shown) => SelectionBar(
-    selection: selection,
-    items: shown,
-    expiringSoonDays: collectionPreferences.expiringSoonDays,
-    byStatus: currentCollection.type != CollectionType.shoppingList,
-    // Free-text items exist only on their shopping list.
-    onMove: !selection.among(shown.map((p) => p.id)).any(isTextItem)
-        ? () => changeSelected(shown, move: true)
-        : null,
-    onDelete: () => changeSelected(shown, move: false),
-  );
+  Widget buildSelectionBar(List<StockedProduct> shown) {
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      currentCollection.type == CollectionType.shoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
+    return SelectionBar(
+      selection: selection,
+      items: shown,
+      expiringSoonDays: collectionPreferences.expiringSoonDays,
+      byStatus:
+          currentCollection.type != CollectionType.shoppingList &&
+          FeatureModuleScope.isEnabled(
+            context,
+            FeatureModuleIds.expiryTracking,
+          ),
+      // Free-text items exist only on their shopping list.
+      onMove:
+          writesOn && !selection.among(shown.map((p) => p.id)).any(isTextItem)
+          ? () => changeSelected(shown, move: true)
+          : null,
+      onDelete: () => changeSelected(shown, move: false),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => RetryScaffold(
@@ -663,19 +706,26 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     child: SizedBox(height: Material3Config.fabClearance),
   );
 
-  Widget buildHeader(List<StockedProduct> shown, {Widget? trailing}) =>
-      CollectionHeader(
-        collection: currentCollection,
-        productCount: shown.length,
-        startEditing: widget.startEditingTitle,
-        trailing: trailing,
-        actionEdge: actionEdge,
-        onRename: renameCollection,
-        onDelete: deleting ? null : deleteCollection,
-        onBack: hasBackButton(context)
-            ? () => Navigator.of(context).maybePop()
-            : null,
-      );
+  Widget buildHeader(List<StockedProduct> shown, {Widget? trailing}) {
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      currentCollection.type == CollectionType.shoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
+    return CollectionHeader(
+      collection: currentCollection,
+      productCount: shown.length,
+      startEditing: widget.startEditingTitle && writesOn,
+      trailing: trailing,
+      actionEdge: actionEdge,
+      onRename: writesOn ? renameCollection : null,
+      onDelete: deleting ? null : deleteCollection,
+      onBack: hasBackButton(context)
+          ? () => Navigator.of(context).maybePop()
+          : null,
+    );
+  }
 
   /// Stock gestures for one inventory product row.
   Widget buildStockRow(
@@ -683,6 +733,9 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     StockedProduct product,
     Widget card,
   ) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return card;
+    }
     void select() => selection.select([product.id]);
     final stockActions = getIt.isRegistered<InventoryApi>()
         ? StockActions.inventory(

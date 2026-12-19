@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -448,8 +449,137 @@ void main() {
         expect(prodDefaults['module_inventory'], isTrue);
         expect(prodDefaults['module_barcode_scan'], isTrue);
         expect(prodDefaults['module_receipt_scan'], isTrue);
+        expect(prodDefaults['module_shopping_lists'], isTrue);
+        expect(prodDefaults['module_activity'], isTrue);
+        expect(prodDefaults['module_basic_insights'], isTrue);
       },
     );
+
+    test('the Remote Config template matches the catalog literals', () {
+      const alwaysOn = {
+        'module_shopping_lists',
+        'module_inventory',
+        'module_barcode_scan',
+        'module_receipt_scan',
+        'module_expiry_tracking',
+        'module_activity',
+        'module_reminders',
+        'module_basic_insights',
+        'module_meal_suggestions',
+        'module_bulk_actions',
+        'module_sharing',
+      };
+      const productionOff = {
+        'module_shared_catalog',
+        'module_transfers',
+        'module_purchase_history',
+        'module_facebook_auth',
+        'module_rules',
+        'module_auto_shopping_list',
+        'module_smart_expiry',
+        'module_advanced_insights',
+        'module_auto_accept_ingestion',
+        'module_store_purchase_sync',
+        'module_cloud_receipt_reading',
+      };
+      for (final production in [true, false]) {
+        final parameters =
+            registry.remoteConfigTemplate(production: production)['parameters']!
+                as Map<String, Object?>;
+        expect(parameters.keys.toSet(), {...alwaysOn, ...productionOff});
+        for (final key in alwaysOn) {
+          final parameter = parameters[key]! as Map<String, Object?>;
+          expect(parameter['valueType'], 'BOOLEAN');
+          expect(
+            (parameter['defaultValue']! as Map)['value'],
+            'true',
+            reason: key,
+          );
+        }
+        for (final key in productionOff) {
+          final parameter = parameters[key]! as Map<String, Object?>;
+          expect(parameter['valueType'], 'BOOLEAN');
+          expect(
+            (parameter['defaultValue']! as Map)['value'],
+            production ? 'false' : 'true',
+            reason: key,
+          );
+        }
+      }
+    });
+
+    test('the checked-in Remote Config templates match the catalog', () {
+      const files = {
+        false: 'deploy/remote-config/test.json',
+        true: 'deploy/remote-config/production.json',
+      };
+      for (final MapEntry(key: production, value: path) in files.entries) {
+        expect(
+          jsonDecode(File(path).readAsStringSync()),
+          registry.remoteConfigTemplate(production: production),
+        );
+        final checkedIn =
+            jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
+        final parameters = checkedIn['parameters'] as Map<String, dynamic>;
+        for (final entry in parameters.entries) {
+          expect(
+            (entry.value as Map)['valueType'],
+            'BOOLEAN',
+            reason: entry.key,
+          );
+        }
+        expect((parameters['module_inventory'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_expiry_tracking'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_shopping_lists'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_activity'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_basic_insights'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_barcode_scan'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_receipt_scan'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_reminders'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_meal_suggestions'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_bulk_actions'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_sharing'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        for (final key in [
+          'module_shared_catalog',
+          'module_transfers',
+          'module_purchase_history',
+          'module_facebook_auth',
+          'module_rules',
+          'module_auto_shopping_list',
+          'module_smart_expiry',
+          'module_advanced_insights',
+          'module_auto_accept_ingestion',
+          'module_store_purchase_sync',
+          'module_cloud_receipt_reading',
+        ]) {
+          expect((parameters[key] as Map)['defaultValue'], {
+            'value': production ? 'false' : 'true',
+          }, reason: key);
+        }
+      }
+    });
   });
 
   test('featureModuleRedirect redirects gated modules when disabled', () async {
@@ -486,6 +616,52 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'shopping lists, activity, insights, and receipt review redirect while off',
+    () async {
+      addTearDown(getIt.reset);
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = bundledResolver(
+        preferences,
+        off: {
+          'module_shopping_lists',
+          'module_activity',
+          'module_basic_insights',
+          'module_receipt_scan',
+        },
+      );
+      addTearDown(resolver.dispose);
+      getIt.registerSingleton(resolver);
+
+      expect(
+        featureModuleRedirect(FeatureModuleIds.shoppingLists)(
+          _Context(),
+          _State(),
+        ),
+        '/dashboard',
+      );
+      expect(
+        featureModuleRedirect(FeatureModuleIds.activity)(_Context(), _State()),
+        '/dashboard',
+      );
+      expect(
+        featureModuleRedirect(FeatureModuleIds.basicInsights)(
+          _Context(),
+          _State(),
+        ),
+        '/dashboard',
+      );
+      expect(
+        featureModuleRedirect(FeatureModuleIds.receiptScan)(
+          _Context(),
+          _State(),
+        ),
+        '/dashboard',
+      );
+    },
+  );
 
   test('catalogReviewRedirect blocks non-admins and permits admins', () async {
     addTearDown(getIt.reset);

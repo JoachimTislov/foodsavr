@@ -33,11 +33,11 @@ A module is enabled for a user when all of these hold, checked in this order:
 3. the user's plan includes it, or the user has an active trial of it (a Plus user may trial a module they have not picked), or it is one of the user's Plus picks;
 4. the user has not hidden it.
 
-A module whose dependency resolves to disabled is disabled. Viewing your own data (`inventory`) and export and delete (`dataPortability`) are never kill-switchable and never plan-gated. In production, the bundled Remote Config default for paid (automation and cloud) modules is off until the pre-paid-launch sign-off is recorded ([ADR 0009](0009-legal-documents-per-environment.md)), so an unreachable Remote Config never enables them early; standard modules default on. Remote Config is only for kill switches and rollouts, never for plan gating, because its targeting is client-asserted.
+A module whose dependency resolves to disabled is disabled. Viewing your own data (`inventoryData`) and export and delete (`dataPortability`) are never kill-switchable and never plan-gated. In production, the bundled Remote Config default for paid (automation and cloud) modules is off until the pre-paid-launch sign-off is recorded ([ADR 0009](0009-legal-documents-per-environment.md)), so an unreachable Remote Config never enables them early; standard modules default on. Remote Config is only for kill switches and rollouts, never for plan gating, because its targeting is client-asserted.
 
 ### Plans and limits
 
-- **Free** is the standard app and the growth plan: inventory, barcode and on-device receipt scanning with per-item confirmation, expiry tracking, default and custom reminders, basic insights (expiring soon, monthly used vs thrown away), meal suggestions, bulk actions with undo, export and delete, and sharing one inventory with one other person. Limits: 3 inventories, 200 items per inventory.
+- **Free** is the standard app and the growth plan: inventory, shopping lists, barcode and on-device receipt scanning with per-item confirmation, expiry tracking, the activity feed, default and custom reminders, basic insights (expiring soon, monthly used vs thrown away), meal suggestions, bulk actions with undo, export and delete, and sharing one inventory with one other person. Limits: 3 inventories, 200 items per inventory.
 - **Plus** adds 2 paid on-device modules of the user's choice. Sharing stays at one inventory with one person.
 - **Paid plans (Plus, Pro, Family)** have unlimited inventories and items. A fair-use limit exists against abuse only; it is not advertised and not part of the catalog.
 - **Pro** (1 or 2 members) and **Family** (up to 6 members) include every module, full household features, and the cloud modules.
@@ -119,6 +119,7 @@ The owner answered the questions raised after the interview (November 22, 2026);
 ## Consequences
 
 - Every feature call site goes through the resolver; adding a module means a registry entry, a Remote Config default, and no change to other modules.
+- Instant revert of an interactive breaking feature is a module kill switch: flip the published `module_*` key in the Firebase Console. The checked-in templates in `deploy/remote-config/` match the catalog; `make publish-remote-config` adds missing keys and leaves live values alone. Clients keep a real-time listener, refetch on resume without waiting for the 5-minute fetch interval, and use that interval otherwise so a toggle reaches a running app without a release.
 - The free plan costs the owner about nothing; paid revenue does not depend on Blaze until cloud modules launch.
 - Plan, trial and pick state for on-device modules is client-enforced; only cloud modules get a trusted server-side check.
 - Downgrades need read-only modes in inventories and rules, and a "pick 3 active inventories" flow; a swapped-out pick and an ended household plan follow the same rules.
@@ -130,8 +131,8 @@ The owner answered the questions raised after the interview (November 22, 2026);
 
 [ADR 0013](0013-bounded-domains-and-contract-isolation.md) introduces seven business domains under `lib/domains/`. A feature module and a domain relate many-to-many (`M:N`): one module may span several domains, and one domain may serve several modules. A module is a product capability that the resolver switches on or off; a domain is a code and data boundary. Call sites still ask the resolver, never a plan or a flag.
 
-- Modules of one domain: `barcodeScan`, `receiptScan`, `autoAcceptIngestion`, `storePurchaseSync`, and `cloudReceiptReading` run in `intake`; `expiryTracking` and `reminders` run in `inventory`; `basicInsights` and `advancedInsights` run in `insights`; `mealSuggestions`, `autoShoppingList`, `smartExpiry`, and `rules` run in `suggestions`.
-- Modules of several domains: `inventory` and `bulkActions` span `inventory` and `shopping_lists`.
+- Modules of one domain: `barcodeScan`, `receiptScan`, `autoAcceptIngestion`, `storePurchaseSync`, and `cloudReceiptReading` run in `intake`; `expiryTracking` and `reminders` run in `inventory`; `shoppingLists` runs in `shopping_lists`; `activity`, `basicInsights` and `advancedInsights` run in `insights`; `mealSuggestions`, `autoShoppingList`, `smartExpiry`, and `rules` run in `suggestions`.
+- Modules of several domains: `inventory` and `bulkActions` span `inventory` and `shopping_lists`. `shoppingLists` depends on `inventory` because check-off writes stock.
 - `dataPortability` (`killSwitchable: false`) belongs to no domain. It is hosted in `lib/platform/`, whose runner calls each domain's `ExportContributor` and `ErasureHandler` (defined in `lib/contracts/`).
 - `sharing` is platform code in `lib/platform/`, with the screens that gate it in `inventory` and `shopping_lists`.
 - Planned split (Phase 2, S7): the `inventory` module splits into `inventoryData`, which stays not kill-switchable because it gives access to your own data, and `inventory`, which may be switched off. The resolver's rule that a module which is not kill-switchable never depends on a kill-switchable module (`FeatureModuleRegistry._checkDependencies()`) must hold after the split.

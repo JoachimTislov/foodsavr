@@ -279,8 +279,18 @@ void main() {
   /// A catalog whose inventory module is switched off remotely.
   final withoutInventory = FeatureModuleRegistry(const [
     FeatureModule(
-      id: FeatureModuleIds.inventory,
+      id: FeatureModuleIds.inventoryData,
       dependencies: [],
+      costClass: 'onDevice',
+      entitlement: 'standard',
+      userHideable: false,
+      trialable: false,
+      killSwitchable: false,
+      status: 'built',
+    ),
+    FeatureModule(
+      id: FeatureModuleIds.inventory,
+      dependencies: [FeatureModuleIds.inventoryData],
       costClass: 'onDevice',
       entitlement: 'standard',
       userHideable: false,
@@ -289,49 +299,127 @@ void main() {
       remoteConfigKey: 'module_inventory',
       status: 'built',
     ),
+    FeatureModule(
+      id: FeatureModuleIds.shoppingLists,
+      dependencies: [FeatureModuleIds.inventory],
+      costClass: 'onDevice',
+      entitlement: 'standard',
+      userHideable: true,
+      trialable: false,
+      killSwitchable: true,
+      remoteConfigKey: 'module_shopping_lists',
+      status: 'built',
+    ),
   ], remoteEnabled: (key) => key != 'module_inventory');
 
+  /// A catalog whose shopping-lists module is switched off remotely.
+  final withoutShoppingLists = FeatureModuleRegistry(const [
+    FeatureModule(
+      id: FeatureModuleIds.inventoryData,
+      dependencies: [],
+      costClass: 'onDevice',
+      entitlement: 'standard',
+      userHideable: false,
+      trialable: false,
+      killSwitchable: false,
+      status: 'built',
+    ),
+    FeatureModule(
+      id: FeatureModuleIds.inventory,
+      dependencies: [FeatureModuleIds.inventoryData],
+      costClass: 'onDevice',
+      entitlement: 'standard',
+      userHideable: false,
+      trialable: false,
+      killSwitchable: true,
+      remoteConfigKey: 'module_inventory',
+      status: 'built',
+    ),
+    FeatureModule(
+      id: FeatureModuleIds.shoppingLists,
+      dependencies: [FeatureModuleIds.inventory],
+      costClass: 'onDevice',
+      entitlement: 'standard',
+      userHideable: true,
+      trialable: false,
+      killSwitchable: true,
+      remoteConfigKey: 'module_shopping_lists',
+      status: 'built',
+    ),
+  ], remoteEnabled: (key) => key != 'module_shopping_lists');
+
   for (final width in [400.0, 1400.0]) {
-    testWidgets('a disabled module hides only its destination at $width px', (
-      tester,
-    ) async {
-      final router = buildRouter(modules: withoutInventory);
-      await pump(tester, width, router);
+    testWidgets(
+      'a disabled inventory keeps its destination and hides shopping lists at $width px',
+      (tester) async {
+        final router = buildRouter(modules: withoutInventory);
+        await pump(tester, width, router);
 
-      expect(find.byIcon(Icons.inventory_2_outlined), findsNothing);
-      expect(find.byIcon(Icons.home), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.shopping_cart_outlined));
-      await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/c');
-      expect(find.byIcon(Icons.shopping_cart), findsOneWidget);
+        expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+        expect(find.byIcon(Icons.home), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.inventory_2_outlined).hitTestable());
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/b');
+        await tester.tap(find.byIcon(Icons.settings_outlined).hitTestable());
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/e');
+      },
+    );
 
-      await tester.tap(find.byIcon(Icons.settings_outlined).hitTestable());
-      await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/e');
-    });
+    testWidgets(
+      'a disabled shopping list hides only its destination at $width px',
+      (tester) async {
+        final router = buildRouter(modules: withoutShoppingLists);
+        await pump(tester, width, router);
+
+        expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+        expect(find.byIcon(Icons.home), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.inventory_2_outlined));
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/b');
+        expect(find.byIcon(Icons.inventory_2), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.settings_outlined).hitTestable());
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/e');
+      },
+    );
   }
 
-  testWidgets('the compact bar drops a disabled destination', (tester) async {
-    await pump(tester, 400, buildRouter(modules: withoutInventory));
+  testWidgets(
+    'the compact bar keeps inventory viewing and drops its dependent shopping list',
+    (tester) async {
+      await pump(tester, 400, buildRouter(modules: withoutInventory));
+
+      expect(find.byType(NavigationDestination), findsNWidgets(3));
+      expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+    },
+  );
+
+  testWidgets('the compact bar drops a disabled shopping list', (tester) async {
+    await pump(tester, 400, buildRouter(modules: withoutShoppingLists));
 
     expect(find.byType(NavigationDestination), findsNWidgets(3));
   });
 
-  testWidgets('a hidden branch that is open marks no rail destination', (
-    tester,
-  ) async {
-    await pump(
-      tester,
-      1400,
-      buildRouter(modules: withoutInventory, initialLocation: '/b'),
-    );
+  testWidgets(
+    'a hidden shopping-list branch that is open marks no rail destination',
+    (tester) async {
+      await pump(
+        tester,
+        1400,
+        buildRouter(modules: withoutShoppingLists, initialLocation: '/c'),
+      );
 
-    expect(find.text('page b'), findsOneWidget);
-    expect(
-      tester
-          .widget<AppNavigationRail>(find.byType(AppNavigationRail))
-          .selectedIndex,
-      -1,
-    );
-  });
+      expect(find.text('page c'), findsOneWidget);
+      expect(
+        tester
+            .widget<AppNavigationRail>(find.byType(AppNavigationRail))
+            .selectedIndex,
+        -1,
+      );
+    },
+  );
 }

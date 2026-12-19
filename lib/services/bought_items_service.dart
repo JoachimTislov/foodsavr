@@ -10,6 +10,8 @@ import '../models/collection_model.dart';
 import '../models/product_model.dart';
 import '../utils/shelf_life.dart';
 import 'collection_service.dart';
+import 'feature_module_registry.dart';
+import 'feature_module_resolver.dart';
 import 'product_service.dart';
 
 /// Moves bought shopping-list items into an inventory with an estimated expiry.
@@ -20,6 +22,7 @@ class BoughtItemsService {
   final ShelfLifeService _shelfLife;
   final InventoryEntryApi? _entries;
   final CatalogApi? _catalog;
+  final FeatureModuleResolver? _modules;
 
   BoughtItemsService(
     this._collections,
@@ -27,14 +30,26 @@ class BoughtItemsService {
     this._shelfLife, {
     InventoryEntryApi? entries,
     CatalogApi? catalog,
+    FeatureModuleResolver? modules,
   }) : _entries = entries,
-       _catalog = catalog;
+       _catalog = catalog,
+       _modules = modules;
+
+  /// Dating writes follow the expiry-tracking kill switch. Tests that omit
+  /// the resolver keep the previous fail-open dating.
+  bool get _expiryOn =>
+      _modules?.isEnabled(FeatureModuleIds.expiryTracking) ?? true;
+
+  /// Shopping-list writes follow the shopping-lists kill switch. Tests that
+  /// omit the resolver keep the previous fail-open move.
+  bool get _shoppingOn =>
+      _modules?.isEnabled(FeatureModuleIds.shoppingLists) ?? true;
 
   /// Moves [item] of the shopping [list] into the inventory [inventoryId].
   /// A free-text item becomes a personal catalog entry with a dated inventory
   /// batch. Undated quantity gets the estimated expiry date, if there is one;
-  /// existing dates are kept. A failed or rejected move leaves the item as it
-  /// was.
+  /// existing dates are kept. While expiry tracking is off, new stock stays
+  /// undated. A failed or rejected move leaves the item as it was.
   /// [onRejected] reports a queued move the server rejects later.
   Future<void> moveToInventory({
     required Collection list,
@@ -42,6 +57,7 @@ class BoughtItemsService {
     required Product item,
     void Function()? onRejected,
   }) async {
+    if (!_shoppingOn) return;
     final textItem = list.textItems[item.id];
     if (textItem == null) {
       final stored = await _lookupProduct(list.userId, item);
@@ -208,6 +224,7 @@ class BoughtItemsService {
   /// document is not changed.
   Future<void> _dateUndated(Product product) async {
     final entries = _entries;
+    if (!_expiryOn) return;
     final expiry = _shelfLife.estimateExpiration(product);
     if (entries == null || expiry == null) return;
     final owner = OwnerId(product.userId);
@@ -235,7 +252,7 @@ class BoughtItemsService {
   }) async {
     final entries = _entries;
     if (entries == null || quantity < 1) return null;
-    final expiry = _shelfLife.estimateExpiration(product);
+    final expiry = _expiryOn ? _shelfLife.estimateExpiration(product) : null;
     return entries.addEntry(
       OwnerId(product.userId),
       product: product.snapshot,

@@ -852,7 +852,10 @@
       "inventory": "Inventory",
       "barcodeScan": "Barcode scanning",
       "sharedCatalog": "Shared product catalog",
-      "receiptScan": "Receipt scanning"
+      "receiptScan": "Receipt scanning",
+      "shoppingLists": "Shopping lists",
+      "activity": "Activity",
+      "basicInsights": "Insights"
     },
     "domains": {
       "title": "Domain activity",

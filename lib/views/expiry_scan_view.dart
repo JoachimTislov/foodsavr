@@ -15,6 +15,10 @@ import '../widgets/product/camera_blocked_view.dart';
 import '../widgets/product/ocr_scanner_overlay.dart';
 import '../controllers/collection_preferences_controller.dart';
 import '../controllers/pwa_install_controller.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
+import '../services/feature_module_registry.dart';
+import '../services/feature_module_resolver.dart';
+import '../widgets/common/feature_module_resolver_scope.dart';
 
 /// Camera view that OCR-scans a printed expiry date and pops with the
 /// recognized or manually picked [DateTime], or null if the user backs out.
@@ -22,13 +26,36 @@ class ExpiryScanView extends StatefulWidget {
   const ExpiryScanView({super.key});
 
   /// Pushes the scanner above the whole app and returns the captured date.
-  static Future<DateTime?> show(BuildContext context) =>
-      Navigator.of(context, rootNavigator: true).push<DateTime>(
-        MaterialPageRoute(
-          fullscreenDialog: true,
-          builder: (context) => const ExpiryScanView(),
-        ),
-      );
+  static Future<DateTime?> show(BuildContext context) {
+    final resolver =
+        context
+            .findAncestorWidgetOfExactType<FeatureModuleResolverScope>()
+            ?.resolver ??
+        (getIt.isRegistered<FeatureModuleResolver>()
+            ? getIt<FeatureModuleResolver>()
+            : null);
+    final resolved =
+        resolver?.modules ??
+        context.getInheritedWidgetOfExactType<FeatureModuleScope>()?.modules;
+    if (resolved != null &&
+        !resolved.isEnabled(FeatureModuleIds.expiryTracking)) {
+      return Future<DateTime?>.value();
+    }
+    return Navigator.of(context, rootNavigator: true).push<DateTime>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) {
+          const view = ExpiryScanView();
+          if (resolver != null) {
+            return FeatureModuleResolverScope(resolver: resolver, child: view);
+          }
+          return resolved == null
+              ? view
+              : FeatureModuleScope(modules: resolved, child: view);
+        },
+      ),
+    );
+  }
 
   @override
   State<ExpiryScanView> createState() => _ExpiryScanViewState();
@@ -50,6 +77,7 @@ class _ExpiryScanViewState extends State<ExpiryScanView>
   bool _finished = false;
   CameraAccessStatus? _failure;
   bool _readingFailed = false;
+  bool _closingForModule = false;
 
   @override
   void initState() {
@@ -65,6 +93,19 @@ class _ExpiryScanViewState extends State<ExpiryScanView>
     _cameraController?.dispose();
     _expiryScannerService?.close();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(
+          context,
+          FeatureModuleIds.expiryTracking,
+        )) {
+      _closingForModule = true;
+      scheduleModuleOffPop(context);
+    }
   }
 
   @override

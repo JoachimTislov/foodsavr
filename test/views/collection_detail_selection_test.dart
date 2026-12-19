@@ -8,7 +8,9 @@ import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/bulk_items_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
@@ -16,6 +18,7 @@ import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/feature_modules.dart';
 import '../support/app_flows.dart';
 import '../support/fake_product_repository.dart';
 import '../support/localized_app.dart';
@@ -170,4 +173,35 @@ void main() {
     expect(members['fridge'], hasLength(4));
     expect(find.text('Milk'), findsOneWidget);
   });
+
+  testWidgets(
+    'selection move writes nothing when inventory turns off while the dialog is open',
+    (tester) async {
+      final resolver = liveResolver();
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: const CollectionDetailView(collection: fridge),
+        ),
+      );
+
+      await tester.longPress(find.text('Milk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Move to…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pantry'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+      expect(find.text('Pantry'), findsOneWidget);
+      await tester.tap(find.text('Pantry'));
+      await tester.pump();
+
+      expect(members['fridge'], contains('Milk'));
+      expect(members['pantry'], isEmpty);
+    },
+  );
 }

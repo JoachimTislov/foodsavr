@@ -153,26 +153,50 @@ final List<RouteBase> captureRoutes = [
   GoRoute(
     path: '/barcode-scan',
     redirect: barcodeScanRedirect,
-    builder: (context, state) => BarcodeScanView(
-      collectionId: state.uri.queryParameters['collection'],
-      allowSeveral: state.uri.queryParameters['single'] != '1',
-    ),
+    builder: (context, state) {
+      final view = BarcodeScanView(
+        collectionId: state.uri.queryParameters['collection'],
+        allowSeveral: state.uri.queryParameters['single'] != '1',
+      );
+      // Capture routes sit outside the shell, so they keep the live resolver.
+      return getIt.isRegistered<FeatureModuleResolver>()
+          ? FeatureModuleResolverScope(
+              resolver: getIt<FeatureModuleResolver>(),
+              child: view,
+            )
+          : view;
+    },
   ),
   GoRoute(
     path: PendingItemsView.path,
-    builder: (context, state) => const PendingItemsView(),
+    redirect: featureModuleRedirect(FeatureModuleIds.receiptScan),
+    builder: (context, state) {
+      const view = PendingItemsView();
+      return getIt.isRegistered<FeatureModuleResolver>()
+          ? FeatureModuleResolverScope(
+              resolver: getIt<FeatureModuleResolver>(),
+              child: view,
+            )
+          : view;
+    },
   ),
   GoRoute(
     path: '/select-products',
     redirect: featureModuleRedirect(FeatureModuleIds.transfers),
     builder: (context, state) {
       final extra = state.extra as Map<String, String>? ?? {};
-      return SelectProductsView(
+      final view = SelectProductsView(
         fromLocationId: extra['fromLocationId'] ?? '',
         toLocationId: extra['toLocationId'] ?? '',
         fromLocationName: extra['fromLocationName'] ?? '',
         toLocationName: extra['toLocationName'] ?? '',
       );
+      return getIt.isRegistered<FeatureModuleResolver>()
+          ? FeatureModuleResolverScope(
+              resolver: getIt<FeatureModuleResolver>(),
+              child: view,
+            )
+          : view;
     },
   ),
 ];
@@ -215,7 +239,6 @@ final List<StatefulShellBranch> shellBranches = [
         routes: [
           GoRoute(
             path: 'my-products',
-            redirect: featureModuleRedirect(FeatureModuleIds.inventory),
             builder: (context, state) => ProductListView(
               key: ValueKey(state.uri.query),
               initialSort: ListSort.values
@@ -251,10 +274,12 @@ final List<StatefulShellBranch> shellBranches = [
           ),
           GoRoute(
             path: 'waste',
+            redirect: featureModuleRedirect(FeatureModuleIds.basicInsights),
             builder: (context, state) => const WasteInsightView(),
           ),
           GoRoute(
             path: 'activity',
+            redirect: featureModuleRedirect(FeatureModuleIds.activity),
             builder: (context, state) => const ActivityView(),
           ),
         ],
@@ -266,7 +291,6 @@ final List<StatefulShellBranch> shellBranches = [
     routes: [
       GoRoute(
         path: '/my-inventory',
-        redirect: featureModuleRedirect(FeatureModuleIds.inventory),
         builder: (context, state) =>
             const DynamicCollectionView(type: CollectionType.inventory),
       ),
@@ -277,6 +301,7 @@ final List<StatefulShellBranch> shellBranches = [
     routes: [
       GoRoute(
         path: '/shopping-lists',
+        redirect: featureModuleRedirect(FeatureModuleIds.shoppingLists),
         builder: (context, state) =>
             const DynamicCollectionView(type: CollectionType.shoppingList),
       ),

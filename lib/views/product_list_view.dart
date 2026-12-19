@@ -169,6 +169,9 @@ class _ProductListViewState extends State<ProductListView> {
     final scansBarcodes =
         _canScan &&
         FeatureModuleScope.isEnabled(context, FeatureModuleIds.barcodeScan);
+    final writesOn =
+        !widget.showGlobalProducts &&
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory);
 
     final master = RetryScaffold(
       errorMessage: 'product.errorLoading'.tr(),
@@ -206,28 +209,31 @@ class _ProductListViewState extends State<ProductListView> {
               label: Text('receipt.scanShort'.tr()),
             ),
           if (scansReceipts) const SizedBox(height: 12),
-          AddProductQuickActions(
-            productAdd: getIt<ProductAddHelper>(),
-            quickImport: getIt<QuickImportShopping>(),
-            camera: getIt<CameraCapability>(),
-            onChanged: () async {
-              if (mounted) await _reloadProductsAfterMutation();
-            },
-            child: FloatingActionButton.extended(
-              heroTag: 'product_list_fab',
-              onPressed: () async {
-                final result = await getIt<ProductAddHelper>()
-                    .startAddProductFlow(context);
-                if (result == true && mounted) {
-                  await _reloadProductsAfterMutation();
-                }
+          if (writesOn)
+            AddProductQuickActions(
+              productAdd: getIt<ProductAddHelper>(),
+              quickImport: getIt<QuickImportShopping>(),
+              camera: getIt<CameraCapability>(),
+              onChanged: () async {
+                if (mounted) await _reloadProductsAfterMutation();
               },
-              icon: Icon(scansBarcodes ? Icons.qr_code_scanner : Icons.add),
-              label: Text(
-                scansBarcodes ? 'product.scanBarcode'.tr() : 'product.add'.tr(),
+              child: FloatingActionButton.extended(
+                heroTag: 'product_list_fab',
+                onPressed: () async {
+                  final result = await getIt<ProductAddHelper>()
+                      .startAddProductFlow(context);
+                  if (result == true && mounted) {
+                    await _reloadProductsAfterMutation();
+                  }
+                },
+                icon: Icon(scansBarcodes ? Icons.qr_code_scanner : Icons.add),
+                label: Text(
+                  scansBarcodes
+                      ? 'product.scanBarcode'.tr()
+                      : 'product.add'.tr(),
+                ),
               ),
             ),
-          ),
         ],
       ),
       body: ListenableBuilder(
@@ -266,8 +272,15 @@ class _ProductListViewState extends State<ProductListView> {
     ColorScheme colorScheme,
     String title,
   ) {
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
+    final writesOn =
+        !widget.showGlobalProducts &&
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory);
     final products = _controller.queryProducts(
-      _query.query,
+      expiryOn ? _query.query : _query.query.withoutExpiryFilters(),
       _preferences.expiringSoonDays,
     );
     final viewMode = _controller.viewMode;
@@ -280,7 +293,10 @@ class _ProductListViewState extends State<ProductListView> {
               selection: _selection,
               items: products,
               expiringSoonDays: _preferences.expiringSoonDays,
-              onMove: () => _changeSelected(products, move: true),
+              byStatus: expiryOn,
+              onMove: writesOn
+                  ? () => _changeSelected(products, move: true)
+                  : null,
               onDelete: () => _changeSelected(products, move: false),
             ),
           ),
@@ -319,7 +335,7 @@ class _ProductListViewState extends State<ProductListView> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     actions: [
-                      ListSortMenu(state: _query),
+                      ListSortMenu(state: _query, showExpiry: expiryOn),
                       ViewModeToggle(
                         viewMode: viewMode,
                         onModeChanged: (mode) {
@@ -339,6 +355,7 @@ class _ProductListViewState extends State<ProductListView> {
             state: _query,
             products: _controller.products,
             collections: _controller.collections,
+            showExpiryFilters: expiryOn,
           ),
         ),
         if (products.isEmpty)
@@ -375,6 +392,7 @@ class _ProductListViewState extends State<ProductListView> {
                     child: card,
                   );
                 }
+                if (!writesOn) return card;
                 final stockActions = getIt.isRegistered<InventoryApi>()
                     ? StockActions.inventory(
                         getIt<InventoryApi>(),
@@ -433,6 +451,9 @@ class _ProductListViewState extends State<ProductListView> {
       );
       return;
     }
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return;
+    }
     // A second tap must not open another destination dialog.
     if (_moving) return;
     _moving = true;
@@ -441,6 +462,7 @@ class _ProductListViewState extends State<ProductListView> {
         context,
         userId: userId,
         productIds: ids,
+        moduleId: FeatureModuleIds.inventory,
         onStart: _selection.clear,
         onChanged: reload,
       );

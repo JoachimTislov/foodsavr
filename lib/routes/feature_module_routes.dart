@@ -8,13 +8,17 @@ import '../services/feature_module_resolver.dart';
 /// The feature module each module-gated route belongs to.
 const featureModuleRoutes = {
   '/barcode-scan': FeatureModuleIds.barcodeScan,
-  '/dashboard/my-products': FeatureModuleIds.inventory,
+  '/pending-items': FeatureModuleIds.receiptScan,
+  '/dashboard/my-products': FeatureModuleIds.inventoryData,
   '/dashboard/registry': FeatureModuleIds.sharedCatalog,
   '/dashboard/receipts': FeatureModuleIds.receiptScan,
   '/dashboard/purchases': FeatureModuleIds.purchaseHistory,
   '/dashboard/transfer': FeatureModuleIds.transfers,
+  '/dashboard/waste': FeatureModuleIds.basicInsights,
+  '/dashboard/activity': FeatureModuleIds.activity,
   '/select-products': FeatureModuleIds.transfers,
-  '/my-inventory': FeatureModuleIds.inventory,
+  '/my-inventory': FeatureModuleIds.inventoryData,
+  '/shopping-lists': FeatureModuleIds.shoppingLists,
   '/settings/integrations': FeatureModuleIds.storePurchaseSync,
   '/settings/web-view': FeatureModuleIds.storePurchaseSync,
 };

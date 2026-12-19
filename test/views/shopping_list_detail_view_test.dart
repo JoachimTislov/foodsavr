@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/domain_lifecycle.dart';
@@ -13,19 +16,28 @@ import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/purchase_history_service.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
+import 'package:foodsavr/views/shopping_list_detail_view.dart';
 import 'package:foodsavr/widgets/collection/add_text_item_field.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../helpers/test_translation_loader.dart';
 import '../support/app_flows.dart';
 import '../support/fake_product_repository.dart';
+
+class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
 
 class _MockCollectionService extends Mock implements CollectionService {}
 
@@ -101,11 +113,18 @@ void main() {
   late _MutableLifecycle lifecycle;
   late FakeInventoryApi domainInventory;
   late FakeShoppingListsApi domainShopping;
+  late _FakePreferences preferences;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     registerFallbackValue(
       const Collection(id: 'x', name: 'x', productIds: [], userId: 'u'),
+    );
+    registerFallbackValue(
+      RemoteConfigSettings(
+        fetchTimeout: Duration.zero,
+        minimumFetchInterval: Duration.zero,
+      ),
     );
     translations = TestTranslationLoader();
     SharedPreferences.setMockInitialValues({});
@@ -147,7 +166,9 @@ void main() {
       ..registerSingleton<PurchaseHistoryService>(
         PurchaseHistoryService(Logger(level: Level.off)),
       )
-      ..registerSingleton<CollectionPreferencesController>(_FakePreferences());
+      ..registerSingleton<CollectionPreferencesController>(
+        preferences = _FakePreferences(),
+      );
     registerAppFlows();
   });
 
@@ -271,4 +292,199 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'an open shopping list closes when shopping lists turn off, even under a sheet',
+    (tester) async {
+      final catalog = bundledCatalog();
+      final defaults = catalog.remoteConfigDefaults(production: false);
+      final server = {...defaults};
+      final updates = StreamController<RemoteConfigUpdate>.broadcast();
+      addTearDown(updates.close);
+      final remoteConfig = _RemoteConfig();
+      when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+      when(
+        () => remoteConfig.setConfigSettings(any()),
+      ).thenAnswer((_) async {});
+      when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.getBool(any())).thenAnswer(
+        (invocation) =>
+            server[invocation.positionalArguments.single as String]!,
+      );
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenAnswer((_) => updates.stream);
+      final remote = FeatureModuleRemoteConfig(
+        remoteConfig,
+        defaults,
+        Logger(level: Level.off),
+      );
+      addTearDown(remote.dispose);
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = FeatureModuleResolver(catalog, remote, preferences);
+      addTearDown(resolver.dispose);
+      await remote.start();
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: translations,
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: FeatureModuleResolverScope(
+                resolver: resolver,
+                child: Builder(
+                  builder: (context) => Scaffold(
+                    body: TextButton(
+                      onPressed: () {
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => FeatureModuleResolverScope(
+                              resolver: resolver,
+                              child: const CollectionDetailView(
+                                collection: shoppingList,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text('open list'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open list'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CollectionDetailView), findsOneWidget);
+
+      final listContext = tester.element(find.byType(CollectionDetailView));
+      showModalBottomSheet<void>(
+        context: listContext,
+        builder: (_) => const SizedBox(height: 80, child: Text('sheet')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('sheet'), findsOneWidget);
+
+      server['module_shopping_lists'] = false;
+      updates.add(RemoteConfigUpdate({'module_shopping_lists'}));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CollectionDetailView), findsNothing);
+      expect(find.text('sheet'), findsNothing);
+      expect(find.text('open list'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'check-off writes nothing when shopping lists turn off while the list is open',
+    (tester) async {
+      preferences.moveBoughtImmediately = false;
+      final resolver = liveResolver();
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: translations,
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: FeatureModuleResolverScope(
+                resolver: resolver,
+                child: const ShoppingListDetailView(collection: shoppingList),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Milk'), findsOneWidget);
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+
+      await resolver.setHidden(FeatureModuleIds.shoppingLists, true);
+      await tester.pump();
+
+      expect(find.byType(Checkbox), findsOneWidget);
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+
+      expect(find.text('Milk'), findsOneWidget);
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+      expect(
+        await getIt<PurchaseHistoryService>().loadChecked('shop-1'),
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets(
+    'adding a free-text item writes nothing when shopping lists turn off',
+    (tester) async {
+      when(
+        () => collections.addTextItems('shop-1', any()),
+      ).thenAnswer((_) async {});
+      final resolver = liveResolver();
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: translations,
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: FeatureModuleResolverScope(
+                resolver: resolver,
+                child: const ShoppingListDetailView(collection: shoppingList),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await resolver.setHidden(FeatureModuleIds.shoppingLists, true);
+      await tester.pump();
+
+      final field = find.descendant(
+        of: find.byType(AddTextItemField),
+        matching: find.byType(TextField),
+      );
+      expect(field, findsOneWidget);
+      await tester.enterText(field, 'Bread');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      verifyNever(() => collections.addTextItems('shop-1', any()));
+    },
+  );
 }

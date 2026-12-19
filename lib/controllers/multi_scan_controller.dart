@@ -9,6 +9,8 @@ import '../contracts/stock_line.dart';
 import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../models/registration_draft.dart';
+import '../services/feature_module_registry.dart';
+import '../services/feature_module_resolver.dart';
 import '../services/scan_stock_service.dart';
 
 class ScannedBatch {
@@ -36,12 +38,29 @@ class ScannedBatch {
 /// the owner's confirmed shelf life, and saved at Done without the form; an
 /// unresolved one is registered manually through the product form (#797).
 class MultiScanController extends ChangeNotifier {
-  MultiScanController(this._catalog, this._inventory, this._scans, this.userId);
+  MultiScanController(
+    this._catalog,
+    this._inventory,
+    this._scans,
+    this.userId, {
+    this.expiryTracking = true,
+    this.modules,
+  });
 
   final CatalogApi _catalog;
   final InventoryApi _inventory;
   final ScanStockService _scans;
   final String userId;
+
+  /// When false, resolved scans stay undated and printed dates are dropped.
+  final bool expiryTracking;
+
+  /// Live kill switch. When set, dating follows the resolver at accept and
+  /// finish, so a toggle mid-session still leaves new stock undated.
+  final FeatureModuleResolver? modules;
+
+  bool get _expiryOn =>
+      modules?.isEnabled(FeatureModuleIds.expiryTracking) ?? expiryTracking;
   final batches = <ScannedBatch>[];
   (String barcode, DateTime? printed)? _visibleCode;
   final _pending = <Future<void>>{};
@@ -77,7 +96,11 @@ class MultiScanController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final batch = ScannedBatch(barcode, at ?? DateTime.now(), printed);
+    final batch = ScannedBatch(
+      barcode,
+      at ?? DateTime.now(),
+      _expiryOn ? printed : null,
+    );
     batches.add(batch);
     notifyListeners();
     final task = _resolve(batch);
@@ -103,7 +126,7 @@ class MultiScanController extends ChangeNotifier {
           ..name = entry.name
           ..imageUrl = entry.imageUrl
           ..tags = entry.tags;
-        if (batch.date == null) {
+        if (_expiryOn && batch.date == null) {
           // A resolved scan always carries an estimated date: the owner's
           // confirmed samples, then the registration's shelf life, then the
           // tag, category, and name rules, then the typical default.
@@ -142,6 +165,12 @@ class MultiScanController extends ChangeNotifier {
     Future<bool> Function(RegistrationDraft draft) editUnknown,
   ) async {
     if (saving || batches.isEmpty) return false;
+    final live = modules;
+    if (live != null &&
+        (!live.isEnabled(FeatureModuleIds.inventory) ||
+            !live.isEnabled(FeatureModuleIds.barcodeScan))) {
+      return false;
+    }
     saving = true;
     notifyListeners();
     try {
@@ -179,7 +208,7 @@ class MultiScanController extends ChangeNotifier {
   ) async {
     final snapshot = entry.toSnapshot();
     final undated = rows
-        .where((b) => b.date == null)
+        .where((b) => !_expiryOn || b.date == null)
         .fold<int>(0, (sum, b) => sum + b.quantity);
     if (undated > 0) {
       await _inventory.applyStock(
@@ -198,7 +227,7 @@ class MultiScanController extends ChangeNotifier {
         );
       }
     }
-    for (final batch in rows.where((b) => b.date != null)) {
+    for (final batch in rows.where((b) => _expiryOn && b.date != null)) {
       await (_inventory as InventoryEntryApi).addEntry(
         _owner,
         product: snapshot,
@@ -228,10 +257,10 @@ class MultiScanController extends ChangeNotifier {
       tags: first.tags,
       source: IngestionSource.barcode,
       undatedQuantity: rows
-          .where((b) => b.date == null)
+          .where((b) => !_expiryOn || b.date == null)
           .fold<int>(0, (sum, b) => sum + b.quantity),
       batches: [
-        for (final b in rows.where((b) => b.date != null))
+        for (final b in rows.where((b) => _expiryOn && b.date != null))
           DraftBatch(
             quantity: b.quantity,
             expiryDate: b.date!,

@@ -29,6 +29,6 @@ Vision: FoodSavr is an adapter, not a duplicate architecture — normalize any f
 
 - `core` (`packages/core/`) is pure Dart, no Flutter or Firebase imports; both the app and MCP server depend on it, never the reverse.
 - A Firestore collection path is private to the `src/` adapter of the domain that owns it. `lib/contracts/` holds no database type and no collection path, so a backend change stays inside one domain (ADR 0013).
-- Firestore collections: `products`, `collections` today; users, shopping lists, recipes, meals, groups are spec'd but unbuilt (#195–#197).
+- Firestore collections: `products` and `collections` today, including shopping lists stored as collections; users, recipes, meals, and groups are spec'd but unbuilt (#195–#197).
 - Feature call sites ask the module resolver, never a plan, a flag or RevenueCat directly (ADR 0008).
 - Firestore rules are tracked in `firestore.rules`; CI tests that file in the Firestore emulator. Live web deploys release the tracked file too, warning with the manual remediation when the deploy identity lacks rules admin; `make infra-gcp-apply` through Terraform and the `make deploy-firestore-rules` bypass remain supported ([ADR 0010](decisions/0010-track-firestore-rules-during-test-phase.md), #897, superseding #165/#185).

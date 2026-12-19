@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:injectable/injectable.dart';
 
 import '../models/dashboard_insights.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
+import '../services/feature_module_registry.dart';
 import '../views/batch_expiry_view.dart';
 import 'collection_create_flow.dart';
 import 'collection_types.dart';
@@ -26,9 +28,11 @@ class DashboardActions {
       ).then((r) => r == true),
       DashboardAction.scanReceipt => _productAdd.scanReceipt(context),
       DashboardAction.createShoppingList =>
-        _collectionCreate
-            .run(context, CollectionType.shoppingList)
-            .then((collection) => collection != null),
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.shoppingLists)
+            ? _collectionCreate
+                  .run(context, CollectionType.shoppingList)
+                  .then((collection) => collection != null)
+            : Future.value(false),
     };
   }
 }

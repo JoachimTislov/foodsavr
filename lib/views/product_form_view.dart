@@ -23,7 +23,9 @@ import '../widgets/product/global_essentials_picker.dart';
 import '../widgets/product/product_lookup_panel.dart';
 import '../widgets/product/product_save_error_banner.dart';
 import '../widgets/common/adaptive_sheet.dart';
+import '../widgets/common/feature_module_resolver_scope.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
+import '../services/feature_module_resolver.dart';
 import '../utils/expiry_date_picker.dart';
 import '../utils/in_flight_guard.dart';
 import '../utils/open_external_url.dart';
@@ -69,6 +71,9 @@ class ProductFormView extends StatelessWidget {
     Future<bool> Function(Uri uri)? openUrl,
   }) async {
     assert(product == null || (prefill == null && candidate == null));
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return null;
+    }
     // New stock without a target goes to the default inventory.
     if (product == null && collectionId == null) {
       collectionId = await getIt<CollectionPreferencesController>()
@@ -76,6 +81,13 @@ class ProductFormView extends StatelessWidget {
       if (!context.mounted) return null;
     }
     // The sheet can open above the shell, so it keeps the caller's modules.
+    final resolver =
+        context
+            .findAncestorWidgetOfExactType<FeatureModuleResolverScope>()
+            ?.resolver ??
+        (getIt.isRegistered<FeatureModuleResolver>()
+            ? getIt<FeatureModuleResolver>()
+            : null);
     final scope = context.getInheritedWidgetOfExactType<FeatureModuleScope>();
     return AdaptiveSheet.show<bool>(
       context,
@@ -87,6 +99,9 @@ class ProductFormView extends StatelessWidget {
           initialCollectionId: collectionId,
           openUrl: openUrl,
         );
+        if (resolver != null) {
+          return FeatureModuleResolverScope(resolver: resolver, child: content);
+        }
         return scope == null
             ? content
             : FeatureModuleScope(modules: scope.modules, child: content);
@@ -168,6 +183,10 @@ class _ProductFormContentState extends State<_ProductFormContent> {
 
   bool get _isEditing => widget.product != null;
 
+  /// False while expiry tracking is off: the form keeps stock undated.
+  bool _expiryOn = true;
+  bool _closingForModule = false;
+
   /// The barcode a later scan looks up: padded to 13 digits, like a scan.
   String? _storedBarcode(String? barcode) =>
       barcode == null || barcode.isEmpty ? barcode : normalizeBarcode(barcode);
@@ -201,6 +220,34 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     _tags = source?.tags ?? prefill?.tags ?? const [];
     if (candidate case final match?) _fillFrom(match);
     if (!_isEditing) _ensureStock();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      _closingForModule = true;
+      scheduleModuleOffPop(context);
+    }
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
+    if (_expiryOn == expiryOn) return;
+    _expiryOn = expiryOn;
+    if (!expiryOn) _dropExpiryBatches();
+  }
+
+  /// Moves dated draft units onto the undated quantity.
+  void _dropExpiryBatches() {
+    var dated = 0;
+    for (final batch in _batches) {
+      dated += batch.quantity;
+    }
+    _batches = [];
+    _suggested = null;
+    if (dated > 0) _undatedQuantity += dated;
   }
 
   @override
@@ -274,7 +321,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         category: normalizedCategory,
         normalizedName: essential.name.trim().toLowerCase(),
       );
-      final suggestedDate = estimate == null
+      final suggestedDate = !_expiryOn || estimate == null
           ? null
           : DateUtils.dateOnly(clock.now().add(Duration(days: estimate.days)));
       // Dates the user already captured win over the category suggestion.
@@ -295,7 +342,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
         undatedQuantity: hasStock
             ? _undatedQuantity
             : (suggestedDate == null ? 1 : 0),
-        batches: hasStock
+        batches: !_expiryOn
+            ? const []
+            : hasStock
             ? captured
             : [
                 if (suggestedDate != null)
@@ -325,6 +374,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   }
 
   Future<void> _save() => _saveGuard.run(() async {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return;
+    }
     final userId = _userId;
     if (!_formKey.currentState!.validate() || userId == null) return;
 
@@ -364,8 +416,11 @@ class _ProductFormContentState extends State<_ProductFormContent> {
           tags: _tags,
           source: prefill?.source ?? IngestionSource.freeText,
           globalProductId: essential?.id ?? prefill?.globalProductId,
-          undatedQuantity: _undatedQuantity,
-          batches: _batches,
+          undatedQuantity: _expiryOn
+              ? _undatedQuantity
+              : _undatedQuantity +
+                    _batches.fold<int>(0, (sum, batch) => sum + batch.quantity),
+          batches: _expiryOn ? _batches : const [],
         );
       }
 
@@ -692,25 +747,21 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                     quantity: _undatedQuantity,
                     onChanged: (val) => setState(() => _undatedQuantity = val),
                   ),
-                  const SizedBox(height: 24),
-                  ExpiriesSection(
-                    batches: _batches,
-                    onAdd: _addExpiry,
-                    onScan:
-                        FeatureModuleScope.isEnabled(
-                          context,
-                          FeatureModuleIds.expiryTracking,
-                        )
-                        ? _scanExpiry
-                        : null,
-                    onRemove: (idx) => setState(() {
-                      _batchesEdited = true;
-                      if (identical(_batches[idx], _suggested)) {
-                        _suggested = null;
-                      }
-                      _batches.removeAt(idx);
-                    }),
-                  ),
+                  if (_expiryOn) ...[
+                    const SizedBox(height: 24),
+                    ExpiriesSection(
+                      batches: _batches,
+                      onAdd: _addExpiry,
+                      onScan: _scanExpiry,
+                      onRemove: (idx) => setState(() {
+                        _batchesEdited = true;
+                        if (identical(_batches[idx], _suggested)) {
+                          _suggested = null;
+                        }
+                        _batches.removeAt(idx);
+                      }),
+                    ),
+                  ],
                 ],
               ],
             ),
@@ -800,7 +851,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   }
 
   void _refreshSuggestedExpiry() {
-    if (_isEditing || _batchesEdited) return;
+    if (_isEditing || _batchesEdited || !_expiryOn) return;
     final untouched =
         _batches.isEmpty ||
         (_batches.length == 1 && identical(_batches.first, _suggested));
