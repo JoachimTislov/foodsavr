@@ -57,8 +57,14 @@ function shouldCache(request, response) {
   if (!response || response.status !== 200 || response.type !== 'basic') {
     return false;
   }
+  const url = new URL(request.url);
+  // A query string is a cache buster: the release poll adds ?check=<epoch>
+  // every 30 s, and caching each variant grows the cache without bound (#973).
+  if (url.search) {
+    return false;
+  }
   const contentType = (response.headers.get('content-type') || '').toLowerCase();
-  const path = new URL(request.url).pathname;
+  const path = url.pathname;
   const isScript =
     request.destination === 'script' ||
     request.destination === 'worker' ||
