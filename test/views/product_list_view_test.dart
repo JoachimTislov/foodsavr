@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -165,6 +166,33 @@ void main() {
     expect(find.text('Name'), findsOneWidget);
   });
 
+  testWidgets(
+    'expiry tracking off keeps stock visible under a leftover expired filter',
+    (tester) async {
+      const owner = OwnerId('user');
+      harness.catalog.personal['user'] = {
+        'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+      };
+      await harness.inventory.addEntry(
+        owner,
+        product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+        quantity: 1,
+        operationId: const OperationId('seed-fresh'),
+        expiryDate: DateTime.utc(2027, 1, 15),
+      );
+      SharedPreferences.setMockInitialValues({
+        'listQuery.products.user': jsonEncode({
+          'status': 'expired',
+          'sort': 'original',
+        }),
+      });
+      await pump(tester, without('module_expiry_tracking'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Milk'), findsOneWidget);
+    },
+  );
+
   testWidgets('expiry tracking off hides select by status', (tester) async {
     const owner = OwnerId('user');
     harness.catalog.personal['user'] = {
@@ -189,27 +217,26 @@ void main() {
     expect(find.byTooltip('Select by status'), findsNothing);
   });
 
-  testWidgets(
-    'expiry tracking off hides expiring-soon status on product cards',
-    (tester) async {
-      const owner = OwnerId('user');
-      harness.catalog.personal['user'] = {
-        'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
-      };
-      await harness.inventory.addEntry(
-        owner,
-        product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
-        quantity: 1,
-        operationId: const OperationId('seed-expired'),
-        expiryDate: DateTime.utc(2026, 12, 1),
-      );
-      await pump(tester, without('module_expiry_tracking'));
-      await tester.pumpAndSettle();
+  testWidgets('expiry tracking off hides expired status on product cards', (
+    tester,
+  ) async {
+    const owner = OwnerId('user');
+    harness.catalog.personal['user'] = {
+      'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+    };
+    await harness.inventory.addEntry(
+      owner,
+      product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+      quantity: 1,
+      operationId: const OperationId('seed-expired'),
+      expiryDate: DateTime.utc(2026, 12, 1),
+    );
+    await pump(tester, without('module_expiry_tracking'));
+    await tester.pumpAndSettle();
 
-      expect(find.text('Milk'), findsOneWidget);
-      expect(find.text('Expired'), findsNothing);
-    },
-  );
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Expired'), findsNothing);
+  });
 }
 
 /// Full-width rounded banner behind [title].

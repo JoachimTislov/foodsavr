@@ -174,6 +174,8 @@ void main() {
     expect(find.text('Dec 20, 2026'), findsOneWidget);
     expect(find.textContaining('remaining'), findsNothing);
     expect(find.textContaining('Expired'), findsNothing);
+    expect(find.text('Today'), findsNothing);
+    expect(find.textContaining('days ago'), findsNothing);
     expect(find.byIcon(Icons.event_available), findsNothing);
     expect(find.byIcon(Icons.event_busy), findsNothing);
   });
