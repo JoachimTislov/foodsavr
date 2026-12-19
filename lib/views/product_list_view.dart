@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../constants/material3_config.dart';
 import '../controllers/item_selection_controller.dart';
@@ -335,6 +336,13 @@ class _ProductListViewState extends State<ProductListView> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     actions: [
+                      if (widget.showGlobalProducts)
+                        IconButton(
+                          tooltip: 'Catalog enrichment jobs',
+                          icon: const Icon(Icons.sync),
+                          onPressed: () =>
+                              context.push('/dashboard/catalog-jobs'),
+                        ),
                       ListSortMenu(state: _query, showExpiry: expiryOn),
                       ViewModeToggle(
                         viewMode: viewMode,
