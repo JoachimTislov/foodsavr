@@ -130,13 +130,39 @@ void main() {
       tester,
     ) async {
       harness.mockDeviceCamera(tester);
-
-      await start(
-        tester,
-        (context) => helper.startAddProductFlow(context),
-        modules: without('module_inventory'),
+      harness.useTallWindow(tester);
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) {
+              final page = Scaffold(
+                body: Builder(
+                  builder: (context) =>
+                      TextButton(onPressed: () {}, child: const Text('start')),
+                ),
+              );
+              return FeatureModuleScope(
+                modules: without('module_inventory'),
+                child: page,
+              );
+            },
+          ),
+          GoRoute(
+            path: '/barcode-scan',
+            builder: (_, _) => const Scaffold(body: Text('scanner')),
+          ),
+        ],
       );
-
+      addTearDown(router.dispose);
+      await pumpLocalized(tester, null, routerConfig: router);
+      var completed = false;
+      final opened = helper.startAddProductFlow(
+        tester.element(find.text('start')),
+      )..whenComplete(() => completed = true);
+      await tester.pump();
+      expect(completed, isTrue);
+      expect(await opened, isNull);
       expect(find.text('scanner'), findsNothing);
       expect(lookupField, findsNothing);
       expect(addButton, findsNothing);
@@ -180,15 +206,27 @@ void main() {
 
   testWidgets('the receipt scanner refuses to open while receipt scanning is '
       'off', (tester) async {
-    bool? scanned;
-    await start(
+    harness.useTallWindow(tester);
+    await pumpLocalized(
       tester,
-      (context) async =>
-          scanned = await ReceiptScanView.show(context, userId: 'user'),
-      modules: without('module_receipt_scan'),
+      FeatureModuleScope(
+        modules: without('module_receipt_scan'),
+        child: Scaffold(
+          body: Builder(
+            builder: (context) =>
+                TextButton(onPressed: () {}, child: const Text('start')),
+          ),
+        ),
+      ),
     );
-
-    expect(scanned, isFalse);
+    var completed = false;
+    final scanned = ReceiptScanView.show(
+      tester.element(find.text('start')),
+      userId: 'user',
+    )..whenComplete(() => completed = true);
+    await tester.pump();
+    expect(completed, isTrue);
+    expect(await scanned, isFalse);
     expect(find.byType(ReceiptScanView), findsNothing);
   });
 

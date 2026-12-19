@@ -271,6 +271,9 @@ class _EntryDetailViewState extends State<EntryDetailView> {
       ),
     );
     if (destination == null || !mounted) return;
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return;
+    }
     await _run(
       () => _entries.moveEntry(
         widget.ownerId,

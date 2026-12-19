@@ -573,6 +573,37 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets(
+      'barcode scan hides expiry-first while expiry tracking is off',
+      (tester) async {
+        final preferences = getIt<PreferencesController>();
+        final resolver = bundledResolver(
+          preferences,
+          off: {'module_expiry_tracking'},
+        );
+        getIt.registerSingleton<FeatureModuleResolver>(
+          resolver,
+          dispose: (resolver) => resolver.dispose(),
+        );
+        router.dispose();
+        router = createAppRouter(
+          authService,
+          userController,
+          featureModules: resolver,
+        );
+        authService.signInForTest('uid-123');
+        await pumpRouterApp(tester);
+        unawaited(router.push<Object>('/barcode-scan'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.byType(BarcodeScanView), findsOneWidget);
+        expect(find.text('Add without barcode'), findsOneWidget);
+        expect(find.text('Start with the expiry date'), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
     for (final (key, path) in [
       ('module_shopping_lists', '/shopping-lists'),
       ('module_activity', '/dashboard/activity'),
