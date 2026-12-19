@@ -2522,7 +2522,8 @@ class AgentctlTest(unittest.TestCase):
                 self.assertEqual(module.parse_review_verdict(sample), expected)
 
 
-SESSION_ENV_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "T3CODE_THREAD_ID", "GROK_SESSION_ID", "AGENT_SESSION_ID", "AGENT_HARNESS",
+SESSION_ENV_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "T3CODE_THREAD_ID", "GROK_SESSION_ID", "OPENCODE_SESSION_ID",
+                    "COPILOT_AGENT_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID", "AGENT_SESSION_ID", "AGENT_HARNESS",
                     "AGENT_PROVIDER", "AGENT_MODEL", "T3CODE_MODEL", "GROK_MODEL", "ANTHROPIC_MODEL", "CLAUDE_MODEL",
                     "CODEX_MODEL", "OPENAI_MODEL", "AGENT_SESSION_REGISTRY",
                     "GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_REPOSITORY", "PR_BODY", "PR_AUTHOR")
@@ -2587,6 +2588,9 @@ class TraceabilityTest(unittest.TestCase):
         grok = tr.detect_session({"GROK_SESSION_ID": "5f6a487f-ebfa-4e0b-85a1-3bd7d6bc7de5"})
         self.assertEqual(grok.session_id, "grok:5f6a487f-ebfa-4e0b-85a1-3bd7d6bc7de5")
         self.assertEqual(grok.harness, "grok")
+        self.assertEqual(tr.detect_session({"OPENCODE_SESSION_ID": "ses_d707"}).session_id, "opencode:ses_d707")
+        self.assertEqual(tr.detect_session({"COPILOT_AGENT_SESSION_ID": "c1"}).session_id, "copilot:c1")
+        self.assertEqual(tr.detect_session({"ANTIGRAVITY_CONVERSATION_ID": "conv-9"}).session_id, "antigravity:conv-9")
         self.assertEqual(tr.detect_session({"T3CODE_THREAD_ID": "th-9", "GROK_SESSION_ID": "abc-1"}).session_id, "t3-code:th-9")
         override = tr.detect_session({"AGENT_SESSION_ID": "vibe:s1", "T3CODE_THREAD_ID": "th-9", "CLAUDE_CODE_SESSION_ID": "abc-1"})
         self.assertEqual((override.session_id, override.related), ("vibe:s1", ["t3-code:th-9", "claude-code:abc-1"]))
@@ -2808,6 +2812,20 @@ class TraceabilityTest(unittest.TestCase):
         env = {"PR_BODY": body, "PR_AUTHOR": author}
         return self.cli(*args, env=env, check=False)
 
+    def template_body(self, **parts: str) -> str:
+        """A body that follows .github/PULL_REQUEST_TEMPLATE.md; keyword parts override a section."""
+        sections = {
+            "summary": "### Summary\n\nDoes the thing.\n\nCloses: #12\n",
+            "evidence": "### Evidence\n\n`make check` passes.\n",
+            "danger": "### Merge danger\n\n**Door:** two-way\n\n**Blast Radius:** low - docs only\n",
+            "disclosure": (
+                "### AI disclosure\n\nAgent-Session: claude-code:abc\n\n"
+                "**Authored-By:** Agent\n\n**Harness:** claude-code\n\n**Model-Used:** grok-4.6\n"
+            ),
+        }
+        sections.update(parts)
+        return "".join(sections.values())
+
     def check_push(self, stdin: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         merged = clean_env(AGENT_SESSION_INDEX=str(self.index), AGENT_LEDGER_FILE=str(self.ledger),
                            AGENT_KNOWLEDGE_DB=str(self.dir / "k.sqlite3"))
@@ -2838,7 +2856,11 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(failed.returncode, 1)
         self.assertEqual(len(json.loads(failed.stdout)["missing"]), 1)
         self.assertIn("::error::", failed.stderr)
-        self.assertEqual(self.check_pr("Summary\nAgent-Session: none (human)\n**Harness:** claude-code\n**Model-Used:** grok-4.6\n").returncode, 0)
+        self.assertEqual(self.check_pr(
+            self.template_body(disclosure=(
+                "### AI disclosure\n\nAgent-Session: none (human)\n\n"
+                "**Authored-By:** human\n\n**Harness:** claude-code\n\n**Model-Used:** grok-4.6\n")
+            )).returncode, 0)
         informational = self.check_pr("Agent-Session: claude-code:abc\n")  # body session ids no longer exempt anything
         self.assertEqual(informational.returncode, 1)
         mixed = self.check_pr("Agent-Session: none (human)\n")
@@ -2849,7 +2871,7 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(self.check_pr("Agent-Session: garbage value\n").returncode, 1)
         self.assertEqual(self.check_pr(author="dependabot[bot]").returncode, 0)
         self.git("commit", "-q", "--amend", "--author", "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>", "--no-edit")
-        self.assertEqual(self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.6\n").returncode, 0)
+        self.assertEqual(self.check_pr(self.template_body()).returncode, 0)
 
     def test_check_pr_requires_harness_and_model_used_on_agent_prs(self) -> None:
         self.commit("chore: base")
@@ -2870,7 +2892,7 @@ class TraceabilityTest(unittest.TestCase):
         self.assertTrue(any("Model-Used" in error for error in json.loads(no_model.stdout)["errors"]))
         placeholder = self.check_pr("**Harness:** <!-- harness -->\n**Model-Used:** <!-- exact model ID -->\n")
         self.assertEqual(placeholder.returncode, 1)
-        filled = self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.6\n")
+        filled = self.check_pr(self.template_body())
         self.assertEqual(filled.returncode, 0)
         self.assertEqual(json.loads(filled.stdout)["model_used"], "grok-4.6")
         self.assertEqual(json.loads(filled.stdout)["harness"], "claude-code")
@@ -2902,6 +2924,50 @@ class TraceabilityTest(unittest.TestCase):
         self.assertNotIn("**Model-Used:** provider session", workflow)
         self.assertIn("**Harness:** ${harness}", workflow)
 
+    def test_check_pr_enforces_the_template_on_agent_prs_of_every_harness(self) -> None:
+        self.commit("chore: base")
+        self.git("checkout", "-q", "-b", "topic")
+        self.commit("feat: agent", name="a", env=clean_env(), content="1\n")
+        self.git("commit", "-q", "--amend", "-m", "feat: agent\n\nAgent-Session: vibe:s1")
+        self.assertEqual(self.check_pr(self.template_body()).returncode, 0)
+        missing = self.check_pr("**Harness:** vibe\n**Model-Used:** devstral-2\n")
+        self.assertEqual(missing.returncode, 1)
+        errors = json.loads(missing.stdout)["errors"]
+        for section in ("Summary", "Evidence", "Merge danger", "AI disclosure"):
+            self.assertTrue(any(section in error for error in errors), section)
+        # A Vibe-style body on the pre-#938 template fails on every dropped or renamed field.
+        legacy = (
+            "### What does this PR do?\n\nAdds `auto-merge: true`.\n\nCloses: #\n\n"
+            "### Merge danger\n\n**Door:** two-way\n\n**Blast Radius:** low - CI config only\n\n"
+            "---\n\n### Contribution Checklist\n\n- [x] I have read CONTRIBUTING.md.\n\n"
+            "---\n\n### AI Contribution & Experience Disclosure\n\nAgent-Session: t3-code (acpRegistry harness)\n\n"
+            "*   **Author-By:** Joachim Tisløv\n*   **Model-Used:** mistral-large-4-0\n"
+            "*   **Summary of AI-generated content:** PR body and commit message drafted by the agent.\n"
+            "*   **Proof of Experience / Knowledge:**\n    This session has been driving this workflow.\n"
+        )
+        stale = self.check_pr(legacy)
+        self.assertEqual(stale.returncode, 1)
+        stale_errors = json.loads(stale.stdout)["errors"]
+        for label in ("what does this pr do", "contribution checklist", "author-by",
+                      "proof of experience", "summary of ai-generated content"):
+            self.assertTrue(any(label in error for error in stale_errors), label)
+        self.assertTrue(any("Harness" in error for error in stale_errors))
+        self.assertTrue(any("issue link" in error for error in stale_errors))
+        empty_summary = self.check_pr(self.template_body(summary="### Summary\n\nCloses: #12\n"))
+        self.assertTrue(any("only the issue link" in error for error in json.loads(empty_summary.stdout)["errors"]))
+        for bad, marker in (
+            (self.template_body(danger="### Merge danger\n\n**Door:** sometimes\n\n**Blast Radius:** low - x\n"), "Door"),
+            (self.template_body(danger="### Merge danger\n\n**Door:** two-way\n\n**Blast Radius:** enormous\n"), "Blast Radius"),
+            (self.template_body(disclosure="### AI disclosure\n\n**Author-By:** typo\n"), "author-by"),
+        ):
+            failed = self.check_pr(bad)
+            self.assertEqual(failed.returncode, 1, bad)
+            self.assertTrue(any(marker in error for error in json.loads(failed.stdout)["errors"]), marker)
+        # Human-only PRs keep the lighter body rule: the template is not enforced on them.
+        self.git("commit", "-q", "--amend", "-m", "feat: human\n")
+        human = self.check_pr("Agent-Session: none (human)\n")
+        self.assertEqual(human.returncode, 0)
+
     def test_check_pr_parses_trailers_with_git_not_free_text(self) -> None:
         """Mid-body text is not a trailer; a broken trailer fails; duplicate trailers both count."""
         self.commit("chore: base")
@@ -2925,7 +2991,7 @@ class TraceabilityTest(unittest.TestCase):
             "commit", "-q", "--amend", "-m",
             "feat: duplicates\n\nAgent-Session: claude-code:one\nAgent-Session: codex:two\n",
         )
-        duplicated = self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.7\n")
+        duplicated = self.check_pr(self.template_body())
         self.assertEqual(duplicated.returncode, 0)
         sessions = json.loads(duplicated.stdout)["commits"][0]["sessions"]
         self.assertEqual(sessions, ["claude-code:one", "codex:two"])
@@ -2935,7 +3001,7 @@ class TraceabilityTest(unittest.TestCase):
             "  - t3-code: thread:delegated-task:command:mcp:13606030-3bab-41f7-8fd4-4a1f204f74bb:delegate-task:wave2, c41e1a26-3e70-4da0-b8cc-21e3e8f69531\n"
         )
         self.git("commit", "-q", "--amend", "-m", legacy)
-        folded = self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.7\n")
+        folded = self.check_pr(self.template_body())
         self.assertEqual(folded.returncode, 0, folded.stderr)
         self.assertEqual(
             json.loads(folded.stdout)["commits"][0]["sessions"],
