@@ -59,8 +59,12 @@ jobs:
         github.event.workflow_run.conclusion == 'success'))
     # No concurrency group: canceled queued runs would mark develop red. The
     # script serializes instead (older runs finish first, superseded ones exit).
+    # contents: write makes the workflow token (github-actions[bot]) a push-access
+    # actor, so Dependabot honors the rebase commands the gate posts for it (#947);
+    # the job runs only trusted default-branch code.
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
       actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -111,6 +115,8 @@ jobs:
           # Must not be GITHUB_TOKEN: its merges and pushes trigger no workflows.
           GH_TOKEN: ${{ steps.gate-app.outputs.token || secrets.MERGE_GATE_TOKEN }}
           RUNS_TOKEN: ${{ github.token }}
+          # Posts Dependabot rebase commands as github-actions[bot], a push-access actor (#947).
+          COMMANDS_TOKEN: ${{ github.token }}
           AGENT_APP_SLUG: ${{ vars.AGENT_APP_SLUG }}
           MERGE_TRAIN_DEPTH: ${{ vars.MERGE_TRAIN_DEPTH }}
           # Review mode (#594): unset, empty or `false` is manual, anything else auto.

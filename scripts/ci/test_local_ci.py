@@ -132,6 +132,16 @@ class LocalCiTest(unittest.TestCase):
         self.assertIn("--json isDraft --jq .isDraft", wake)
         self.assertNotIn("labels", wake)
 
+    def test_merge_gate_posts_dependabot_commands_as_a_push_access_actor(self):
+        # #947: Dependabot ignores rebase commands from actors without push access
+        # (the Release-Gate App), so the gate posts as github-actions[bot] with
+        # contents: write, via the COMMANDS_TOKEN env.
+        text = workflow_text("merge-gate.yml")
+        gate_job = text.split("\n  gate:\n", 1)[1].split("\n  # ---", 1)[0]
+        self.assertIn("COMMANDS_TOKEN: ${{ github.token }}", gate_job)
+        self.assertIn("      contents: write", gate_job)
+        self.assertIn("      pull-requests: write", gate_job)
+
     def test_incomplete_agent_runs_never_open_ready(self):
         # #516: a paused or failed implement run may leave a partial patch.
         ops = workflow_text("agent-ops.yml")
