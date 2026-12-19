@@ -172,6 +172,15 @@ class PureTest(unittest.TestCase):
                 "--dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY=key",
             ],
         )
+        self.assertEqual(
+            dw.build_defines("test", "key", release="a" * 40),
+            [
+                "--dart-define=FLAVOR=production",
+                "--dart-define=DEPLOY_ENVIRONMENT=test",
+                "--dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY=key",
+                f"--dart-define=APP_RELEASE={'a' * 40}",
+            ],
+        )
 
     def test_source_maps_only_for_live_blaze(self):
         self.assertEqual(dw.build_flags("blaze", "live"), ["--release", "--source-maps"])

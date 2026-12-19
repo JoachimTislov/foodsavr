@@ -29,6 +29,10 @@
     "loadMore": "Show more",
     "domainPaused": "The inventory is paused, so nothing was reverted. Resume it in Settings."
   },
+  "app_update": {
+    "available": "A new version is available. Refresh to load it.",
+    "refresh": "Refresh"
+  },
   "auth": {
     "error": {
       "facebook_unavailable": "Facebook sign-in is unavailable. You can sign in with email instead.",

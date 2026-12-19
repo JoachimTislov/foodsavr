@@ -29,6 +29,10 @@
     "loadMore": "Vis mer",
     "domainPaused": "Beholdningen er satt på pause, så ingenting ble angret. Slå den på igjen i innstillingene."
   },
+  "app_update": {
+    "available": "En ny versjon er tilgjengelig. Oppdater for å laste den.",
+    "refresh": "Oppdater"
+  },
   "auth": {
     "error": {
       "facebook_unavailable": "Innlogging med Facebook er utilgjengelig. Du kan logge inn med e-post i stedet.",
