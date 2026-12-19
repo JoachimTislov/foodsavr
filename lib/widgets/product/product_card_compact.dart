@@ -4,6 +4,8 @@ import 'package:watch_it/watch_it.dart';
 import '../../controllers/collection_preferences_controller.dart';
 import '../../models/stocked_product.dart';
 import '../../constants/product_categories.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/feature_module_registry.dart';
 import 'estimated_expiry_indicator.dart';
 import 'product_icon.dart';
 import 'product_status_style.dart';
@@ -24,8 +26,12 @@ class ProductCardCompact extends WatchingWidget {
     final expiringSoonDays = watchPropertyValue(
       (CollectionPreferencesController c) => c.expiringSoonDays,
     );
+    final expiryOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    );
     final status = product.statusWithin(expiringSoonDays);
-    final statusColor = status == ProductStatus.fresh
+    final statusColor = !expiryOn || status == ProductStatus.fresh
         ? null
         : status.getColor(colorScheme);
     final statusMessage = product.getFriendlyStatus(compact: true);
@@ -93,7 +99,7 @@ class ProductCardCompact extends WatchingWidget {
                 ),
               ),
               // Expiration info
-              if (product.daysUntilExpiration != null)
+              if (expiryOn && product.daysUntilExpiration != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 12),
                   child: Row(

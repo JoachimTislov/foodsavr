@@ -15,6 +15,8 @@ import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../support/fake_product_repository.dart';
 
 class _Collections extends Mock implements CollectionService {}
@@ -120,6 +122,64 @@ void main() {
       dated.expiryDate,
       utcCalendarDay(today.add(const Duration(days: 10))),
     );
+  });
+
+  test('undated quantity stays undated while expiry tracking is off', () async {
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final modules = bundledResolver(
+      preferences,
+      off: {'module_expiry_tracking'},
+    );
+    addTearDown(modules.dispose);
+    service = BoughtItemsService(
+      collections,
+      ProductService(
+        repository,
+        ProductModelValidator(),
+        Logger(level: Level.off),
+      ),
+      ShelfLifeService(),
+      entries: inventory,
+      modules: modules,
+    );
+
+    await move(milk);
+
+    final dated = (await inventory.listEntries(const OwnerId('user'))).single;
+    expect(dated.quantity, 3);
+    expect(dated.expiryDate, isNull);
+    expect(dated.estimated, isFalse);
+  });
+
+  test('a free-text item stays undated while expiry tracking is off', () async {
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final modules = bundledResolver(
+      preferences,
+      off: {'module_expiry_tracking'},
+    );
+    addTearDown(modules.dispose);
+    service = BoughtItemsService(
+      collections,
+      ProductService(
+        repository,
+        ProductModelValidator(),
+        Logger(level: Level.off),
+      ),
+      ShelfLifeService(),
+      entries: inventory,
+      modules: modules,
+    );
+
+    await move(textRow);
+
+    final created = repository.added.single;
+    final placed = (await inventory.listEntries(
+      const OwnerId('user'),
+    )).singleWhere((entry) => entry.product.productId.value == created.id);
+    expect(placed.quantity, 2);
+    expect(placed.expiryDate, isNull);
   });
 
   test('a free-text item becomes a dated product', () async {
