@@ -269,6 +269,24 @@ void main() {
     expect(find.text('12'), findsOneWidget);
   });
 
+  testWidgets('switching off receipt scanning hides the receipts figure', (
+    tester,
+  ) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pump(
+      tester,
+      filled,
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (candidate) => candidate != 'module_receipt_scan',
+      ),
+    );
+
+    expect(find.text('Receipts registered'), findsNothing);
+    expect(find.text('4'), findsNothing);
+    expect(find.text('12'), findsOneWidget);
+  });
+
   testWidgets('the empty receipt tile explains a missing camera', (
     tester,
   ) async {

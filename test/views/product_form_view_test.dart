@@ -309,15 +309,48 @@ void main() {
 
   testWidgets('inventory off does not open the add form', (tester) async {
     final catalog = File(featureModuleCatalogAsset).readAsStringSync();
-    await openForm(
-      tester,
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          path: 'assets/translations',
+          fallbackLocale: const Locale('en'),
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              home: FeatureModuleScope(
+                modules: FeatureModuleRegistry.parse(
+                  catalog,
+                  remoteEnabled: (key) => key != 'module_inventory',
+                ),
+                child: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () =>
+                          ProductFormView.show(context, collectionId: 'inv'),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+    var completed = false;
+    final opened = ProductFormView.show(
+      tester.element(find.text('open')),
       collectionId: 'inv',
-      modules: FeatureModuleRegistry.parse(
-        catalog,
-        remoteEnabled: (key) => key != 'module_inventory',
-      ),
-    );
-
+    )..whenComplete(() => completed = true);
+    await tester.pump();
+    expect(completed, isTrue);
+    expect(await opened, isNull);
     expect(addButton, findsNothing);
     expect(find.text('Add Product'), findsNothing);
   });

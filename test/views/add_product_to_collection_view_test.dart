@@ -197,9 +197,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-
+    var completed = false;
+    final opened = AddProductToCollectionView.show(
+      tester.element(find.text('open')),
+      'shop-1',
+    )..whenComplete(() => completed = true);
+    await tester.pump();
+    expect(completed, isTrue);
+    expect(await opened, isNull);
     expect(find.text('Your products'), findsNothing);
     expect(find.text('Oat Barista'), findsNothing);
   });
