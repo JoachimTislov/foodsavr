@@ -3,7 +3,7 @@
 - Products you created yourself can now be added to shopping lists and inventories, adjusted in quantity, and re-added from purchase history without errors.
 - Web updates now invalidate cached files and the service worker, so Firefox and other browsers load the new version on the next visit.
 - Open web tabs now detect a newer deployed version and offer a Refresh banner on every screen, including the landing and login pages.
-- Shopping lists, activity, insights, receipt review, and batch expiry can now be switched off from Remote Config, and Settings lets you hide shopping lists, activity, and insights. Turning expiry tracking off also hides expiry sort and filters on inventory lists.
+- Shopping lists, activity, insights, receipt review, and batch expiry can now be switched off from Remote Config, and Settings lets you hide shopping lists, activity, and insights. Turning expiry tracking off also hides expiry dates, OCR, expiring-soon figures, and expiry sort and filters.
 
 ## 2026-12-18
 
