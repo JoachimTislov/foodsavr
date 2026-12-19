@@ -219,6 +219,32 @@
       "duplicate": "A product with this barcode already exists in {provider}. It stays unpublished.",
       "verificationUnavailable": "The duplicate check is still unavailable. The candidate stays unpublished.",
       "pendingKept": "The candidate stays in the review queue."
+    },
+    "jobs": {
+      "title": "Catalog enrichment jobs",
+      "tooltip": "Catalog enrichment jobs",
+      "run": "Run products job",
+      "runLive": "Run with live OFF",
+      "runFailed": "Job run failed: {error}",
+      "result": "job={job} status={status} written={written} rejected={rejected}",
+      "factsTitle": "Stored facts (source + confidence)",
+      "factLine": "GTIN {gtin} · {source} · confidence {confidence}{license}",
+      "moreFacts": {
+        "zero": "",
+        "one": "+ {count} more fact in the store",
+        "other": "+ {count} more facts in the store"
+      }
+    },
+    "beta": {
+      "title": "Beta access",
+      "redeemTitle": "Redeem beta invite",
+      "missingInvite": "This link is missing its invite id.",
+      "inviteLabel": "Invite: {invite}",
+      "redeem": "Redeem invite",
+      "redeeming": "Redeeming…",
+      "granted": "Access granted.",
+      "openCatalogJobs": "Open catalog jobs",
+      "failed": "Redeem failed: {error}"
     }
   },
   "changelog": {
