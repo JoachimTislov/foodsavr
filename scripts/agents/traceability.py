@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 TRAILER = "Agent-Session"
 HUMAN = "human"
 MODEL_USED = "Model-Used"
+HARNESS = "Harness"
 # Records stamped before this instant predate traceability enforcement.
 CUTOFF = "2026-11-21T17:00:00+00:00"
 REGISTRY_REL = Path(".agents/state/sessions.jsonl")
@@ -62,6 +63,16 @@ MODEL_USED_RE = re.compile(
 )
 MODEL_PLACEHOLDER_RE = re.compile(
     r"^(?:<!--.*|<\.\.\.>|\(e\.g\.?.*|e\.g\.,?\s.*|your model.?|"
+    r"provider\s+session\b.*|unknown|n/?a|none|tbd|todo|unset|default|auto)$",
+    re.I,
+)
+HARNESS_RE = re.compile(
+    rf"^[ \t]*(?:[-*][ \t]+|>[ \t]*)?\**{HARNESS}\**[ \t]*:[ \t]*(.*?)\s*$",
+    re.I | re.M,
+)
+HARNESS_VALUE_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+HARNESS_PLACEHOLDER_RE = re.compile(
+    r"^(?:<!--.*|<\.\.\.>|\(e\.g\.?.*|e\.g\.,?\s.*|your harness.?|"
     r"provider\s+session\b.*|unknown|n/?a|none|tbd|todo|unset|default|auto)$",
     re.I,
 )
@@ -196,6 +207,17 @@ def declared_model(body: str) -> str | None:
         or MODEL_PLACEHOLDER_RE.match(value)
         or re.match(r"^(?:claude-code|codex|t3-code|antigravity|github-actions|agent):", value, re.I)
     ):
+        return ""
+    return value
+
+
+def declared_harness(body: str) -> str | None:
+    """Last Harness value in a PR body. None if the field is absent; '' if empty/placeholder/invalid."""
+    matches = HARNESS_RE.findall(body or "")
+    if not matches:
+        return None
+    value = matches[-1].strip().strip("*").strip("`").strip().lower()
+    if not value or HARNESS_PLACEHOLDER_RE.match(value) or not HARNESS_VALUE_RE.match(value):
         return ""
     return value
 
@@ -1189,13 +1211,20 @@ def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "")
     if re.search(rf"(?im)^[ \t]*{TRAILER}:\s*<", body or "") and not body_values:
         warnings.append("PR body still contains the template placeholder for Agent-Session")
     model = declared_model(body)
+    harness = declared_harness(body)
     agent_pr = any(c["status"] == "session" for c in commits)
+    if agent_pr and not harness:
+        errors.append(
+            "agent PR body is missing a non-empty Harness naming the agent harness "
+            "(for example opencode, claude-code or t3-code); the pr skill fills it from "
+            "`agentctl sessions current` / the Agent-Session prefix")
     if agent_pr and not model:
         errors.append(
             "agent PR body is missing a non-empty Model-Used with the exact model ID "
             "(for example claude-opus-5-5 or grok-4.6); the pr skill fills it from "
             "`agentctl sessions current` / AGENT_MODEL")
-    return {"ok": not errors, "commits": commits, "declared_in_body": body_values, "model_used": model,
+    return {"ok": not errors, "commits": commits, "declared_in_body": body_values,
+            "harness": harness, "model_used": model,
             "errors": errors, "missing": [c["sha"] for c in missing], "warnings": warnings}
 
 

@@ -2838,7 +2838,7 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(failed.returncode, 1)
         self.assertEqual(len(json.loads(failed.stdout)["missing"]), 1)
         self.assertIn("::error::", failed.stderr)
-        self.assertEqual(self.check_pr("Summary\nAgent-Session: none (human)\n**Model-Used:** grok-4.6\n").returncode, 0)
+        self.assertEqual(self.check_pr("Summary\nAgent-Session: none (human)\n**Harness:** claude-code\n**Model-Used:** grok-4.6\n").returncode, 0)
         informational = self.check_pr("Agent-Session: claude-code:abc\n")  # body session ids no longer exempt anything
         self.assertEqual(informational.returncode, 1)
         mixed = self.check_pr("Agent-Session: none (human)\n")
@@ -2849,9 +2849,9 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(self.check_pr("Agent-Session: garbage value\n").returncode, 1)
         self.assertEqual(self.check_pr(author="dependabot[bot]").returncode, 0)
         self.git("commit", "-q", "--amend", "--author", "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>", "--no-edit")
-        self.assertEqual(self.check_pr("**Model-Used:** grok-4.6\n").returncode, 0)
+        self.assertEqual(self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.6\n").returncode, 0)
 
-    def test_check_pr_requires_model_used_on_agent_prs(self) -> None:
+    def test_check_pr_requires_harness_and_model_used_on_agent_prs(self) -> None:
         self.commit("chore: base")
         self.git("checkout", "-q", "-b", "topic")
         self.commit("feat: agent", name="a", env=clean_env(), content="1\n")
@@ -2860,14 +2860,24 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(missing.returncode, 1)
         payload = json.loads(missing.stdout)
         self.assertFalse(payload["ok"])
+        self.assertTrue(any("Harness" in error for error in payload["errors"]))
         self.assertTrue(any("Model-Used" in error for error in payload["errors"]))
-        placeholder = self.check_pr("**Model-Used:** <!-- exact model ID -->\n")
+        no_harness = self.check_pr("**Model-Used:** grok-4.6\n")
+        self.assertEqual(no_harness.returncode, 1)
+        self.assertTrue(any("Harness" in error for error in json.loads(no_harness.stdout)["errors"]))
+        no_model = self.check_pr("**Harness:** claude-code\n")
+        self.assertEqual(no_model.returncode, 1)
+        self.assertTrue(any("Model-Used" in error for error in json.loads(no_model.stdout)["errors"]))
+        placeholder = self.check_pr("**Harness:** <!-- harness -->\n**Model-Used:** <!-- exact model ID -->\n")
         self.assertEqual(placeholder.returncode, 1)
-        filled = self.check_pr("**Model-Used:** grok-4.6\n")
+        filled = self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.6\n")
         self.assertEqual(filled.returncode, 0)
         self.assertEqual(json.loads(filled.stdout)["model_used"], "grok-4.6")
+        self.assertEqual(json.loads(filled.stdout)["harness"], "claude-code")
         template = "**Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6; agentctl sessions current / AGENT_MODEL -->"
         self.assertEqual(self.tr.declared_model(template), "")
+        harness_template = "**Harness:** <!-- harness from Agent-Session, e.g. opencode, claude-code or t3-code; agentctl sessions current -->"
+        self.assertEqual(self.tr.declared_harness(harness_template), "")
         for rejected in (
             "*   **Model-Used:** provider session `claude-code:abc`",
             "**Model-Used:** claude-code:abc",
@@ -2876,9 +2886,21 @@ class TraceabilityTest(unittest.TestCase):
             "**Model-Used:** none",
         ):
             self.assertEqual(self.tr.declared_model(rejected), "", rejected)
-            self.assertEqual(self.check_pr(f"{rejected}\n").returncode, 1, rejected)
+            self.assertEqual(self.check_pr(f"**Harness:** claude-code\n{rejected}\n").returncode, 1, rejected)
+        for rejected in (
+            "**Harness:** unknown",
+            "**Harness:** n/a",
+            "**Harness:** none",
+            "**Harness:** OpenCode UI",
+            "**Harness:** claude-code:abc",
+        ):
+            self.assertEqual(self.tr.declared_harness(rejected), "", rejected)
+            self.assertEqual(self.check_pr(f"{rejected}\n**Model-Used:** grok-4.6\n").returncode, 1, rejected)
+        for accepted in ("opencode", "claude-code", "t3-code"):
+            self.assertEqual(self.tr.declared_harness(f"**Harness:** {accepted}"), accepted)
         workflow = (ROOT / ".github/workflows/agent-ops.yml").read_text(encoding="utf-8")
         self.assertNotIn("**Model-Used:** provider session", workflow)
+        self.assertIn("**Harness:** ${harness}", workflow)
 
     def test_check_pr_parses_trailers_with_git_not_free_text(self) -> None:
         """Mid-body text is not a trailer; a broken trailer fails; duplicate trailers both count."""
@@ -2888,14 +2910,14 @@ class TraceabilityTest(unittest.TestCase):
             "feat: mid\n\nAgent-Session: claude-code:midbody\n\nThis line keeps the id out of the trailer block.\n",
             name="mid",
         )
-        mid = self.check_pr("**Model-Used:** grok-4.7\n")
+        mid = self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.7\n")
         self.assertEqual(mid.returncode, 1)
         mid_payload = json.loads(mid.stdout)
         self.assertEqual(mid_payload["commits"][0]["sessions"], [])
         self.assertNotIn("claude-code:midbody", json.dumps(mid_payload["commits"]))
 
         self.git("commit", "-q", "--amend", "-m", "feat: broken\n\nAgent-Session: not a valid session")
-        broken = self.check_pr("**Model-Used:** grok-4.7\n")
+        broken = self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.7\n")
         self.assertEqual(broken.returncode, 1)
         self.assertIn("not a valid session", broken.stderr)
 
@@ -2903,7 +2925,7 @@ class TraceabilityTest(unittest.TestCase):
             "commit", "-q", "--amend", "-m",
             "feat: duplicates\n\nAgent-Session: claude-code:one\nAgent-Session: codex:two\n",
         )
-        duplicated = self.check_pr("**Model-Used:** grok-4.7\n")
+        duplicated = self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.7\n")
         self.assertEqual(duplicated.returncode, 0)
         sessions = json.loads(duplicated.stdout)["commits"][0]["sessions"]
         self.assertEqual(sessions, ["claude-code:one", "codex:two"])
@@ -2913,7 +2935,7 @@ class TraceabilityTest(unittest.TestCase):
             "  - t3-code: thread:delegated-task:command:mcp:13606030-3bab-41f7-8fd4-4a1f204f74bb:delegate-task:wave2, c41e1a26-3e70-4da0-b8cc-21e3e8f69531\n"
         )
         self.git("commit", "-q", "--amend", "-m", legacy)
-        folded = self.check_pr("**Model-Used:** grok-4.7\n")
+        folded = self.check_pr("**Harness:** claude-code\n**Model-Used:** grok-4.7\n")
         self.assertEqual(folded.returncode, 0, folded.stderr)
         self.assertEqual(
             json.loads(folded.stdout)["commits"][0]["sessions"],
