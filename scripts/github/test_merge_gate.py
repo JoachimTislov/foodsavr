@@ -1922,6 +1922,46 @@ class RefusalRebaseTest(unittest.TestCase):
             rc = gate.main(["--repo", "owner/repo", "--apply"])
         return rc, executed, commands, rebased_branches, stdout.getvalue()
 
+    def test_dependabot_push_access_refusal_counts_as_refused(self):
+        # #947: Dependabot's "only users with push access" reply to a bot-posted
+        # rebase command is a refusal; the next attempt takes the branch update.
+        node = {
+            "id": "N10",
+            "number": 10,
+            "title": "t",
+            "body": None,
+            "isDraft": False,
+            "isCrossRepository": False,
+            "mergeStateStatus": "BEHIND",
+            "authorAssociation": "NONE",
+            "reviewDecision": None,
+            "headRefOid": "abc",
+            "additions": 1,
+            "deletions": 1,
+            "changedFiles": 1,
+            "author": {"__typename": "Bot", "login": "dependabot[bot]"},
+            "labels": {"nodes": []},
+            "files": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+            "reviewThreads": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+            "reviews": {"nodes": []},
+            "commits": {"nodes": []},
+            "timelineItems": {"nodes": []},
+            "comments": {
+                "nodes": [
+                    {"body": "@dependabot rebase", "createdAt": "2026-12-19T22:32:50Z",
+                     "author": {"login": "github-actions[bot]"}},
+                    {
+                        "body": "Sorry, only users with push access can use that command. "
+                                "Try again as a user with write access.",
+                        "createdAt": "2026-12-19T22:32:52Z",
+                        "author": {"login": "dependabot[bot]"},
+                    },
+                ]
+            },
+        }
+        parsed = gate.from_node(node)
+        self.assertTrue(parsed.rebase_refused)
+
     def test_dependabot_merge_requests_the_native_rebase(self):
         candidate = pr(10, files=["docs/a.md"], author="dependabot[bot]", bot=True, author_association="NONE")
         rc, executed, commands, rebased_branches, out = self.run_main(candidate)
