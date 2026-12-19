@@ -101,7 +101,8 @@ def check_expires(expires: str) -> str:
 
 
 def build_defines(environment: str, recaptcha: str = "", reporter: str = "", endpoint: str = "", *,
-                  access_code: str = "", legal_environment: str = "", env_b64: str = "") -> list[str]:
+                  access_code: str = "", legal_environment: str = "", env_b64: str = "",
+                  release: str = "") -> list[str]:
     defines = [f"--dart-define=FLAVOR={APP_FLAVOR}", f"--dart-define=DEPLOY_ENVIRONMENT={environment}"]
     if access_code:
         defines.append(f"--dart-define=WEB_ACCESS_CODE={access_code}")
@@ -117,6 +118,8 @@ def build_defines(environment: str, recaptcha: str = "", reporter: str = "", end
         defines.append(f"--dart-define=ERROR_COLLECTOR_ENDPOINT={endpoint}")
     if env_b64:
         defines.append(f"--dart-define=BUNDLED_ENV_B64={env_b64}")
+    if release:
+        defines.append(f"--dart-define=APP_RELEASE={release}")
     return defines
 
 
@@ -223,6 +226,7 @@ def cmd_build() -> None:
             # ADR 0009: each environment ships its own legal documents.
             legal_environment=environment,
             env_b64=env_b64,
+            release=revision,
         )
         run_redacted(["flutter", "build", "web", *build_flags(os.environ.get("FIREBASE_PLAN", ""), target), *defines],
                      env_b64)
