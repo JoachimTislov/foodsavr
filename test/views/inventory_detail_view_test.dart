@@ -16,7 +16,9 @@ import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/owned_stock.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
@@ -24,6 +26,7 @@ import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/feature_modules.dart';
 import '../helpers/test_translation_loader.dart';
 import '../support/app_flows.dart';
 import '../support/fake_product_repository.dart';
@@ -113,6 +116,7 @@ void main() {
   Future<void> pumpInventory(
     WidgetTester tester, {
     FeatureModuleRegistry? modules,
+    FeatureModuleResolver? resolver,
   }) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1;
@@ -130,7 +134,9 @@ void main() {
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
             locale: context.locale,
-            home: modules == null
+            home: resolver != null
+                ? FeatureModuleResolverScope(resolver: resolver, child: home)
+                : modules == null
                 ? home
                 : FeatureModuleScope(modules: modules, child: home),
           ),
@@ -476,4 +482,28 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+    'inventory off hides Move on an open selection and keeps Delete',
+    (tester) async {
+      final resolver = liveResolver();
+      await pumpInventory(tester, resolver: resolver);
+
+      await tester.longPress(find.text('Milk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Move to…'), findsOneWidget);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Fridge'), findsOneWidget);
+      expect(find.text('Milk'), findsWidgets);
+      expect(find.byTooltip('Move to…'), findsNothing);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+    },
+  );
 }

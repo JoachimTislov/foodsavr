@@ -256,6 +256,40 @@ void main() {
     expect(find.text('Add Product'), findsNothing);
     expect(find.text('Scan Barcode'), findsNothing);
   });
+
+  testWidgets(
+    'inventory off hides Move on an open selection and keeps Delete',
+    (tester) async {
+      const owner = OwnerId('user');
+      harness.catalog.personal['user'] = {
+        'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+      };
+      await harness.inventory.addEntry(
+        owner,
+        product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+        quantity: 1,
+        operationId: const OperationId('seed-selection-move'),
+      );
+      final resolver = liveResolver();
+      await pumpLive(tester, resolver);
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Milk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Move to…'), findsOneWidget);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Milk'), findsOneWidget);
+      expect(find.byTooltip('Move to…'), findsNothing);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+    },
+  );
 }
 
 /// Full-width rounded banner behind [title].

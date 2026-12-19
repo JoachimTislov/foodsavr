@@ -222,4 +222,107 @@ void main() {
 
     expect(find.byType(ExpiryReviewView), findsNothing);
   });
+
+  testWidgets(
+    'confirming an estimate writes nothing when tracking turns off while the picker is open',
+    (tester) async {
+      final harness = AddProductHarness();
+      await harness.register();
+      addTearDown(getIt.reset);
+      const catalogProduct = Product(
+        id: 'milk',
+        name: 'Milk',
+        description: '',
+        userId: 'user',
+      );
+      final registered = DateTime.now();
+      await harness.inventory.addEntry(
+        const OwnerId('user'),
+        product: catalogProduct.snapshot,
+        quantity: 2,
+        operationId: const OperationId('estimate-live'),
+        expiryDate: registered,
+        estimated: true,
+        registeredAt: registered,
+      );
+      final entry = (await harness.inventory.listEntries(
+        const OwnerId('user'),
+      )).single;
+      final product = StockedProduct(
+        product: catalogProduct,
+        expiries: [
+          ExpiryEntry(
+            quantity: 2,
+            estimated: true,
+            expirationDate: entry.expiryDate!,
+            registeredAt: registered,
+            inventoryEntryId: entry.id.value,
+          ),
+        ],
+      );
+      harness.repository.products.add(catalogProduct);
+
+      final catalog = bundledCatalog();
+      final defaults = catalog.remoteConfigDefaults(production: false);
+      final server = {...defaults};
+      final updates = StreamController<RemoteConfigUpdate>.broadcast();
+      addTearDown(updates.close);
+      final remoteConfig = _RemoteConfig();
+      when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(() => remoteConfig.ensureInitialized()).thenAnswer((_) async {});
+      when(
+        () => remoteConfig.setConfigSettings(any()),
+      ).thenAnswer((_) async {});
+      when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.activate()).thenAnswer((_) async => true);
+      when(() => remoteConfig.getBool(any())).thenAnswer(
+        (invocation) =>
+            server[invocation.positionalArguments.single as String]!,
+      );
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenAnswer((_) => updates.stream);
+      final remote = FeatureModuleRemoteConfig(
+        remoteConfig,
+        defaults,
+        Logger(level: Level.off),
+      );
+      addTearDown(remote.dispose);
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = FeatureModuleResolver(catalog, remote, preferences);
+      addTearDown(resolver.dispose);
+      await remote.start();
+
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: ExpiryReviewView(
+            products: [product],
+            service: getIt(),
+            capture: getIt(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.event));
+      await tester.pumpAndSettle();
+
+      server['module_expiry_tracking'] = false;
+      updates.add(RemoteConfigUpdate({'module_expiry_tracking'}));
+      await tester.pump();
+
+      expect(find.text('OK'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      final confirmed = (await harness.inventory.listEntries(
+        const OwnerId('user'),
+      )).single;
+      expect(confirmed.estimated, isTrue);
+      expect(confirmed.expiryDate, entry.expiryDate);
+    },
+  );
 }

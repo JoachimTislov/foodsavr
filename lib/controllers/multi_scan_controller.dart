@@ -251,10 +251,10 @@ class MultiScanController extends ChangeNotifier {
       tags: first.tags,
       source: IngestionSource.barcode,
       undatedQuantity: rows
-          .where((b) => b.date == null)
+          .where((b) => !_expiryOn || b.date == null)
           .fold<int>(0, (sum, b) => sum + b.quantity),
       batches: [
-        for (final b in rows.where((b) => b.date != null))
+        for (final b in rows.where((b) => _expiryOn && b.date != null))
           DraftBatch(
             quantity: b.quantity,
             expiryDate: b.date!,

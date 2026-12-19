@@ -294,7 +294,9 @@ class _ProductListViewState extends State<ProductListView> {
               items: products,
               expiringSoonDays: _preferences.expiringSoonDays,
               byStatus: expiryOn,
-              onMove: () => _changeSelected(products, move: true),
+              onMove: writesOn
+                  ? () => _changeSelected(products, move: true)
+                  : null,
               onDelete: () => _changeSelected(products, move: false),
             ),
           ),
@@ -447,6 +449,9 @@ class _ProductListViewState extends State<ProductListView> {
         onStart: _selection.clear,
         onChanged: reload,
       );
+      return;
+    }
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
       return;
     }
     // A second tap must not open another destination dialog.

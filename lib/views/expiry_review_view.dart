@@ -48,6 +48,12 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
 
   Future<void> _confirm(EstimatedBatch batch, DateTime date) async {
     if (_saving) return;
+    if (!FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.expiryTracking,
+    )) {
+      return;
+    }
     setState(() => _saving = true);
     try {
       final entryId = batch.entry.inventoryEntryId;

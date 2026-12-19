@@ -78,6 +78,61 @@ void main() {
     expect(entries.single.expiryDate, isNull);
   });
 
+  test(
+    'confirmExpiry leaves the estimate while expiry tracking is off',
+    () async {
+      final repository = FakeProductRepository([milk]);
+      final inventory = FakeInventoryApi();
+      final registered = DateTime(2026, 12, 10);
+      final estimateDate = DateTime(2027, 1, 15);
+      await inventory.addEntry(
+        const OwnerId('user-1'),
+        product: milk.snapshot,
+        quantity: 2,
+        operationId: const OperationId('estimate'),
+        expiryDate: estimateDate,
+        estimated: true,
+        registeredAt: registered,
+      );
+      final entry = (await inventory.listEntries(
+        const OwnerId('user-1'),
+      )).single;
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final modules = bundledResolver(
+        preferences,
+        off: {'module_expiry_tracking'},
+      );
+      addTearDown(modules.dispose);
+      final service = ProductService(
+        repository,
+        ProductModelValidator(),
+        Logger(level: Level.off),
+        inventory: inventory,
+        entries: inventory,
+        modules: modules,
+      );
+
+      await service.confirmExpiry(
+        'p1',
+        ExpiryEntry(
+          quantity: 2,
+          estimated: true,
+          expirationDate: entry.expiryDate!,
+          registeredAt: registered,
+          inventoryEntryId: entry.id.value,
+        ),
+        DateTime(2027, 1, 20),
+      );
+
+      final confirmed = (await inventory.listEntries(
+        const OwnerId('user-1'),
+      )).single;
+      expect(confirmed.estimated, isTrue);
+      expect(confirmed.expiryDate, entry.expiryDate);
+    },
+  );
+
   test('addExpiry rejects a quantity that is not positive', () async {
     final repository = FakeProductRepository([milk]);
     final inventory = FakeInventoryApi();

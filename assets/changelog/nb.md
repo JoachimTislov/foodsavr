@@ -1,7 +1,7 @@
 ## 2026-12-19
 
 - Nettoppdateringer ugyldiggjør nå hurtigbufrede filer og service workeren, så Firefox og andre nettlesere laster den nye versjonen ved neste besøk.
-- Handlelister, aktivitet, innsikt, kvitteringsgjennomgang og satsvis utløpsdato kan nå slås av fra Remote Config, og Innstillinger lar deg skjule handlelister, aktivitet og innsikt. Når sporing av utløpsdato er av, skjules også dating av utløp, OCR, tilstanden for varer som snart går ut, og sortering og filtre for utløpsdato. Lagrede datoer forblir synlige i beholdningen. Når beholdning er av, forblir lagrede beholdninger og produkter synlige, og det skjules å legge til, bruke, flytte og redigere dem. Et åpent tilleggsskjema eller en handlelistevelger lukkes også når den modulen slås av.
+- Handlelister, aktivitet, innsikt, kvitteringsgjennomgang og satsvis utløpsdato kan nå slås av fra Remote Config, og Innstillinger lar deg skjule handlelister, aktivitet og innsikt. Når sporing av utløpsdato er av, skjules også dating av utløp, OCR, tilstanden for varer som snart går ut, og sortering og filtre for utløpsdato. Lagrede datoer forblir synlige i beholdningen. Når beholdning er av, forblir lagrede beholdninger og produkter synlige, og det skjules å legge til, bruke, flytte og redigere dem. Et åpent tilleggsskjema eller en handlelistevelger lukkes også når den modulen slås av. Et åpent utvalg mister også Flytt når beholdning slås av, og å bekrefte eller redigere en dato skriver ingenting etter at sporing av utløpsdato er slått av.
 
 ## 2026-12-18
 
