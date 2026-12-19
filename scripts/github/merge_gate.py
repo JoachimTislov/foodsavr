@@ -405,7 +405,10 @@ def from_node(node: dict[str, Any]) -> PR:
         review_running=review_running,
         review_started_at=review_started_at,
         rebase_requested=max(requested) if requested else None,
-        rebase_refused=bool(refused and requested and max(refused) >= max(requested)),
+        # Any Dependabot refusal counts, not just one newer than the last request:
+        # the gate posts one rebase request per run, so a refusal that answered an
+        # earlier request is always older than the newest one (#947).
+        rebase_refused=bool(refused),
         additions=int(node.get("additions") or 0),
         deletions=int(node.get("deletions") or 0),
         changed_files=int(node.get("changedFiles") or len(files)),
