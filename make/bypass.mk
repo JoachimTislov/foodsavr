@@ -1,4 +1,4 @@
-.PHONY: pr-merge merge-gate validate dispatch build-remote promote deploy-web release-candidate android-apk docs-build docs-publish deployment-poll monitor-web agent-review agent-audit auto-merge agent-review-switch
+.PHONY: pr-merge merge-gate validate dispatch build-remote promote deploy-web release-candidate android-apk docs-build docs-publish deployment-poll monitor-web agent-review agent-audit auto-merge agent-review-switch risk-bypass
 
 # Manual bypass for every automated pipeline step: each target runs the script the
 # workflow runs (or dispatches the workflow) with your own gh / firebase / gcloud
@@ -124,7 +124,7 @@ agent-audit:
 
 # Choose merge-gate integration (#921): on sets repository variable AUTO_MERGE=true; off
 # sets AUTO_MERGE=false — the explicit emergency pause, which also wins over an active
-# RISK_BYPASS_UNTIL (an unset AUTO_MERGE defaults on while that bypass holds) — cancels
+# RISK_BYPASS (an unset AUTO_MERGE defaults on while that bypass holds) — cancels
 # and drains active merge-gate runs, then confirms the pause. Auth, permission and drain
 # errors stay visible. Usage: make auto-merge MODE=on|off
 auto-merge:
@@ -154,3 +154,32 @@ agent-review-switch:
 		*) echo "Usage: make agent-review-switch MODE=on|off" >&2; exit 1 ;; \
 	esac
 	@echo "agent-review=$(MODE)"
+
+# Choose the ADR 0012 pre-production risk bypass (#645, #949): on sets repository
+# variable RISK_BYPASS=<severity>;<until-date> — the gate lifts owner-merge holds at
+# or below SEVERITY (low|medium|high|all) until UNTIL (YYYY-MM-DD), and all accepts
+# everything including the kept holds; off deletes the variable. Like
+# agent-review-switch, a missing variable is HTTP 404 and only that counts as unset.
+# Usage: make risk-bypass MODE=on SEVERITY=<low|medium|high|all> UNTIL=<YYYY-MM-DD> | MODE=off
+risk-bypass:
+	@case "$(MODE)" in \
+		on) \
+			case "$(SEVERITY)" in \
+				low|medium|high|all) ;; \
+				*) echo "Usage: make risk-bypass MODE=on SEVERITY=<low|medium|high|all> UNTIL=<YYYY-MM-DD> | MODE=off" >&2; exit 1 ;; \
+			esac; \
+			case "$(UNTIL)" in \
+				[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; \
+				*) echo "Usage: make risk-bypass MODE=on SEVERITY=<low|medium|high|all> UNTIL=<YYYY-MM-DD> | MODE=off" >&2; exit 1 ;; \
+			esac; \
+			gh variable set RISK_BYPASS --body "$(SEVERITY);$(UNTIL)" ;; \
+		off) \
+			err=$$(gh variable delete RISK_BYPASS 2>&1) || { \
+				case "$$err" in \
+					*HTTP\ 404*|*[Nn]ot\ [Ff]ound*) echo "RISK_BYPASS is already unset." ;; \
+					*) printf '%s\n' "$$err" >&2; exit 1 ;; \
+				esac; \
+			} ;; \
+		*) echo "Usage: make risk-bypass MODE=on SEVERITY=<low|medium|high|all> UNTIL=<YYYY-MM-DD> | MODE=off" >&2; exit 1 ;; \
+	esac
+	@echo "risk-bypass=$(MODE)"

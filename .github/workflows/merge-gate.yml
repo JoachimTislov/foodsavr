@@ -116,7 +116,7 @@ jobs:
           # Review mode (#594): unset, empty or `false` is manual, anything else auto.
           AUTO_MERGE: ${{ vars.AUTO_MERGE }}
           AGENT_REVIEW: ${{ vars.AGENT_REVIEW }}
-          # ADR 0012 switch (#729): the gate App token cannot read repository
+          # ADR 0012 switch (#729, #949): the gate App token cannot read repository
           # variables, so pass it here instead of `gh variable get`.
-          RISK_BYPASS_UNTIL: ${{ vars.RISK_BYPASS_UNTIL }}
+          RISK_BYPASS: ${{ vars.RISK_BYPASS }}
         run: python3 scripts/github/merge_gate.py --repo "${{ github.repository }}" --apply

@@ -31,7 +31,7 @@ from merge_gate import (  # noqa: E402
     RISK_BYPASS_VAR,
     agent_review_state,
     auto_merge_state,
-    risk_bypass_until,
+    parse_risk_bypass,
 )
 from release_topology import TOPOLOGY_CHANNELS, UPSTREAM_REPO  # noqa: E402
 from workflow_inventory import (  # noqa: E402
@@ -889,14 +889,15 @@ def observe_agent_system(
             conclusion, run_id = _latest_run_conclusion(mg_runs) if ok_mg else (None, None)
             # The same resolvers the merge gate uses (#921); unknown when variables are unreadable.
             if variables is not None:
-                # RISK_BYPASS_UNTIL defaults an unset AUTO_MERGE on, so read it first.
-                bypass_until = risk_bypass_until(variables.get(RISK_BYPASS_VAR))
+                # RISK_BYPASS defaults an unset AUTO_MERGE on, so read it first.
+                bypass = parse_risk_bypass(variables.get(RISK_BYPASS_VAR))
                 merge_state = auto_merge_state(variables.get(ci.get("autoMergeVar", AUTO_MERGE_VAR)),
-                                               bypass_until is not None)
+                                               bypass is not None)
                 mode_note = (f"auto-merge={merge_state}; "
                              f"agent-review={agent_review_state(variables.get(ci.get('agentReviewVar', AGENT_REVIEW_VAR)))}")
-                if bypass_until is not None and merge_state == "off":
-                    mode_note += f"; {RISK_BYPASS_VAR} active while {AUTO_MERGE_VAR} is off"
+                if bypass is not None and merge_state == "off":
+                    mode_note += (f"; {RISK_BYPASS_VAR}={bypass[0]};{bypass[1].isoformat()} active "
+                                  f"while {AUTO_MERGE_VAR} is off")
             else:
                 mode_note = "auto-merge=unknown; agent-review=unknown"
             if release_app_missing:

@@ -42,6 +42,10 @@ DEFAULT_TRUSTED_BOTS = frozenset({DEPENDABOT, "github-actions"})
 
 TIER_ORDER: tuple[str, ...] = ("exempt", "fast", "balanced", "deep", "human")
 TIER_RANK: dict[str, int] = {tier: idx for idx, tier in enumerate(TIER_ORDER)}
+# Estimated blast radius of bypassing a hold (ADR 0012): the RISK_BYPASS ceiling
+# lifts every hold at or below its severity; `all` accepts everything.
+SEVERITY_ORDER: tuple[str, ...] = ("low", "medium", "high", "all")
+SEVERITY_RANK: dict[str, int] = {severity: idx for idx, severity in enumerate(SEVERITY_ORDER)}
 PROVIDER_CAP = "provider-capacity"
 QUOTA_REASON = "quota-exhausted"
 PATCH_EQUIVALENT_REASON = "patch-equivalent-rebase"
@@ -472,7 +476,7 @@ class OwnerMergeRule:
 
     id: str
     reason: str
-    lift: bool
+    severity: str
     body: re.Pattern[str] | None = None
     labels: frozenset[str] = frozenset()
     paths: tuple[str, ...] = ()
@@ -492,15 +496,15 @@ def _compile_owner_merge_rule(raw: dict[str, Any], path: Path, seen: set[str]) -
     rule_id = str(raw.get("id") or "")
     if not rule_id or rule_id in seen:
         raise ValueError(f"{path}: rule id {rule_id!r} is empty or repeated")
-    if raw.get("risk_bypass") not in {"lift", "keep"}:
-        raise ValueError(f"{path}: rule {rule_id}: risk_bypass must be lift or keep")
+    if raw.get("severity") not in SEVERITY_RANK:
+        raise ValueError(f"{path}: rule {rule_id}: severity must be one of {', '.join(SEVERITY_ORDER)}")
     tier = raw.get("tier")
     if tier is not None and tier not in TIER_RANK:
         raise ValueError(f"{path}: rule {rule_id}: unknown tier {tier!r}")
     rule = OwnerMergeRule(
         id=rule_id,
         reason=str(raw.get("reason") or rule_id),
-        lift=raw["risk_bypass"] == "lift",
+        severity=str(raw["severity"]),
         body=re.compile(raw["body"], re.IGNORECASE) if raw.get("body") else None,
         labels=frozenset(str(label).lower() for label in raw.get("labels", [])),
         paths=tuple(raw.get("paths", [])),

@@ -16,7 +16,7 @@ The optional **scope label** (for example `area/ui` or a theme label) narrows th
 
 ## 0. Join the fleet
 
-1. Read the switch: `gh variable get RISK_BYPASS_UNTIL`; active when it is today or later and no production release has shipped (ADR 0012 ends at the earlier of the two). Read the open flow tracker issue: the previous pass, its carry-over, and the session that ran it.
+1. Read the switch: `gh variable get RISK_BYPASS`; active while it parses as `<severity>;<YYYY-MM-DD>` with the date today or later and no production release has shipped (ADR 0012 ends at the earlier of the two; `all` accepts every hold). Read the open flow tracker issue: the previous pass, its carry-over, and the session that ran it.
 2. Find live sessions through the host and PR owners through `pr-integrate`. Use `align` to agree scope, coordinator and lane ownership with each session. Keep an active coordinator in the role. Mark unconfirmed owners and exclude their lanes from this pass.
 
 ## 1. Integrate in-flight work

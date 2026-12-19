@@ -20,7 +20,7 @@ gh pr list --state open --limit 1000 --json number,title,headRefName,headRefOid,
 GITHUB_REPOSITORY=$(gh repo view --json nameWithOwner -q .nameWithOwner) \
   AUTO_MERGE=$(gh variable get AUTO_MERGE 2>/dev/null) \
   AGENT_REVIEW=$(gh variable get AGENT_REVIEW 2>/dev/null) \
-  RISK_BYPASS_UNTIL=$(gh variable get RISK_BYPASS_UNTIL 2>/dev/null) \
+  RISK_BYPASS=$(gh variable get RISK_BYPASS 2>/dev/null) \
   python3 scripts/github/merge_gate.py   # dry run with CI's switches and ADR 0012 bypass: the gate's verdict per PR
 ```
 

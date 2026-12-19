@@ -19,12 +19,13 @@ dispatch) run regardless of ``AGENT_REVIEW``.
 A PR matching an owner-merge rule (``.agents/reviews/owner-merge.json``, read through
 ``pr_review.classify_pr``) is reported as ``owner merge`` and never merged by the gate.
 
-Repository variable ``RISK_BYPASS_UNTIL`` is the ADR 0012 pre-production risk bypass
-(#645): while it holds an ISO date of today or later, the owner-merge rules marked
-``lift`` (``risk/security``, security paths, one-way door) do not block, unless the PR
-also hits a hold the ADR keeps (``KEPT_HOLD_PATHS``, new spec concepts, a truncated
-file list) or a ``keep`` rule. Every bypassed merge prints a ``risk-bypass`` event and
-comments on the PR.
+Repository variable ``RISK_BYPASS`` is the ADR 0012 pre-production risk bypass
+(#645, #949): while it holds ``<severity>;<YYYY-MM-DD>`` with a date of today or
+later, the owner-merge rules whose severity is at or below the named blast-radius
+ceiling do not block (``all`` accepts everything), unless the PR also hits a kept
+hold the ADR keeps (``KEPT_HOLD_PATHS``, new spec concepts, a truncated file list),
+which lifts only at ``all``. Every bypassed merge prints a ``risk-bypass`` event
+and comments on the PR.
 """
 
 from __future__ import annotations
@@ -83,9 +84,10 @@ REFUSAL = re.compile(r"can't rebase|cannot rebase|edited by someone other than D
 # Paths whose change invalidates running PR checks (mirrors the workflow scopes).
 SCOPE = ("lib/", "packages/", "web/", "assets/", "android/", "test/", "integration_test/", "test_driver/",
          "pubspec.", "analysis_options.yaml", ".github/")
-# ADR 0012 pre-production risk bypass (#645). The switch lifts the owner-merge rules
-# marked `lift`; the kept holds below stay, so a PR that hits one keeps an owner merge.
-RISK_BYPASS_VAR = "RISK_BYPASS_UNTIL"
+# ADR 0012 pre-production risk bypass (#645, #949). The switch value is
+# ``<severity>;<until-date>``; a ceiling lifts the owner-merge rules at or below that
+# blast-radius severity, and the kept holds below stay until the ceiling is ``all``.
+RISK_BYPASS_VAR = "RISK_BYPASS"
 # Outcome prefix of a merge the readiness rule (#635) stopped on the live head.
 NOT_READY = "not ready"
 # Branch-ruleset refusal for a head behind the base (#947): the strict up-to-date
@@ -110,7 +112,7 @@ INCOMPLETE_RUN = re.compile(r"<!--\s*agent-run:\s*incomplete\s*-->", re.IGNORECA
 AUTO_MERGE_VAR = "AUTO_MERGE"
 AGENT_REVIEW_VAR = "AGENT_REVIEW"
 # Shown when the ADR 0012 bypass holds while AUTO_MERGE is explicitly false (#921).
-RISK_BYPASS_UNTIL_WARNING = (
+BYPASS_PAUSE_WARNING = (
     f"{RISK_BYPASS_VAR} is active but {AUTO_MERGE_VAR}=false: the gate merges nothing while the bypass holds."
 )
 BUMP = re.compile(r"\bfrom v?(\d+)\.(\d+)(?:\.(\d+))?\S* to v?(\d+)\.(\d+)(?:\.(\d+))?", re.IGNORECASE)
@@ -441,20 +443,26 @@ def classify_for_gate(
     )
 
 
-def risk_bypass_until(value: str | None, today: date | None = None) -> date | None:
-    """Return the ADR 0012 expiry while the switch is active, else None.
+def parse_risk_bypass(value: str | None, today: date | None = None) -> tuple[str, date] | None:
+    """Parse ``RISK_BYPASS`` as ``<severity>;<until-date>`` (ADR 0012, #949).
 
-    Active when ``value`` is an ISO date (``YYYY-MM-DD``) of today (UTC) or later;
-    unset, malformed, or past values are inactive.
+    Returns ``(severity, until)`` while active: severity is a blast-radius ceiling
+    from ``pr_review.SEVERITY_RANK`` and ``until`` an ISO date (``YYYY-MM-DD``) of
+    today (UTC) or later. Unset, malformed, or past values are inactive.
     """
     text = (value or "").strip()
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+    severity, sep, until_text = text.partition(";")
+    severity = severity.strip().lower()
+    until_text = until_text.strip()
+    if not sep or severity not in pr_review.SEVERITY_RANK or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", until_text):
         return None
     try:
-        until = date.fromisoformat(text)
+        until = date.fromisoformat(until_text)
     except ValueError:
         return None
-    return until if until >= (today or datetime.now(timezone.utc).date()) else None
+    if until < (today or datetime.now(timezone.utc).date()):
+        return None
+    return severity, until
 
 
 def kept_holds(pr: PR) -> list[str]:
@@ -478,37 +486,42 @@ def owner_merge(
     owner: str = "",
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
-    risk_bypass: bool = False,
+    bypass_ceiling: str | None = None,
 ) -> tuple[list[str], list[str]]:
     """(reasons, lifted) for the owner-merge rules the PR matches (#625).
 
     Non-empty ``reasons`` means ``owner merge``: the gate never merges the PR. While the
-    ADR 0012 switch is active and no kept hold applies, rules marked ``lift`` do not
-    block; ``lifted`` names them for the audit. Rules marked ``keep`` always block.
+    ADR 0012 switch is active with ceiling ``bypass_ceiling``, rules whose severity is
+    at or below it do not block; ``lifted`` names them for the audit. Kept holds block
+    every ceiling below ``all``, which accepts everything (#949).
     """
     rules = classify_for_gate(pr, owner=owner, trusted_bots=trusted_bots, history=history).owner_merge
     if not rules:
         return [], []
     kept = kept_holds(pr)
-    if risk_bypass and not kept and all(rule.lift for rule in rules):
+    ceiling = pr_review.SEVERITY_RANK.get(bypass_ceiling or "")
+    if ceiling is None:
+        return [f"{rule.id} ({rule.reason})" for rule in rules], []
+    holding = [rule for rule in rules if pr_review.SEVERITY_RANK[rule.severity] > ceiling]
+    if not holding and (ceiling == pr_review.SEVERITY_RANK["all"] or not kept):
         return [], [rule.id for rule in rules]
-    reasons = [f"{rule.id} ({rule.reason})" for rule in rules]
-    if risk_bypass and kept and any(rule.lift for rule in rules):
-        reasons.append(f"{RISK_BYPASS_VAR} does not lift kept hold(s): {', '.join(kept)}")
+    reasons = [f"{rule.id} ({rule.reason})" for rule in holding or rules]
+    if kept:
+        reasons.append(f"{RISK_BYPASS_VAR}={bypass_ceiling} does not lift kept hold(s): {', '.join(kept)}")
     return reasons, []
 
 
 def bypassed_holds(
     pr: PR,
-    risk_bypass: bool,
+    bypass_ceiling: str | None,
     owner: str = "",
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     """Names of the owner-merge rules the active switch lifts for this PR, else []."""
-    if not risk_bypass:
+    if not bypass_ceiling:
         return []
-    return owner_merge(pr, owner=owner, trusted_bots=trusted_bots, history=history, risk_bypass=True)[1]
+    return owner_merge(pr, owner=owner, trusted_bots=trusted_bots, history=history, bypass_ceiling=bypass_ceiling)[1]
 
 
 def trust_blocker(pr: PR, owner: str = "", trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS) -> str | None:
@@ -612,7 +625,7 @@ def auto_merge_state(value: str | None, bypass_active: bool = False) -> str:
     """Resolve ``AUTO_MERGE`` to ``on``, ``off`` or ``defaulted-on`` (#921).
 
     Unset or empty reads as unset (the workflow passes an unset repository
-    variable as an empty environment value) and defaults on while ``RISK_BYPASS_UNTIL``
+    variable as an empty environment value) and defaults on while ``RISK_BYPASS``
     is active; ``false`` (any case) is the explicit emergency pause and always off.
     Every other value is on. It mirrors the workflow expression
     ``vars.AUTO_MERGE != '' && vars.AUTO_MERGE != 'false'``, whose string comparison
@@ -644,7 +657,7 @@ def plan(
     history: list[dict[str, Any]] | None = None,
     auto_merge: bool = True,
     require_attestation: bool = True,
-    risk_bypass: bool = False,
+    bypass_ceiling: str | None = None,
 ) -> Plan:
     """Choose the next safe step for the queue. Pure; see ADR 0006.
 
@@ -669,7 +682,7 @@ def plan(
             report.append((pr.number, "untrusted", trust))
             continue
         owner_reasons, _ = owner_merge(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
-                                       risk_bypass=risk_bypass)
+                                       bypass_ceiling=bypass_ceiling)
         hard = structural_blocker(pr, owner=owner, trusted_bots=trusted_bots)
         if owner_reasons:
             # The gate never merges an owner-merge PR, but as the backup integrator it keeps
@@ -758,7 +771,7 @@ def plan(
         detail = f"all checks green at {pr.head[:7]}"
         if pr.merge_state == "BEHIND":
             detail = f"{detail} (behind {BASE}; rebase-merge)"
-        lifted = bypassed_holds(pr, risk_bypass, owner=owner, trusted_bots=trusted_bots, history=effective_history)
+        lifted = bypassed_holds(pr, bypass_ceiling, owner=owner, trusted_bots=trusted_bots, history=effective_history)
         if lifted:
             detail = f"{detail}; {RISK_BYPASS_VAR} lifts {', '.join(lifted)}"
         actions.append(("merge", pr))
@@ -856,7 +869,7 @@ def plan_train(
     trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
     history: list[dict[str, Any]] | None = None,
     auto_merge: bool = True,
-    risk_bypass: bool = False,
+    bypass_ceiling: str | None = None,
 ) -> TrainPlan:
     """Plan speculative merge-train refs for queued PRs and stale refs to delete.
 
@@ -879,7 +892,7 @@ def plan_train(
         if structural_blocker(pr, owner=owner, trusted_bots=trusted_bots):
             continue
         if owner_merge(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
-                       risk_bypass=risk_bypass)[0]:
+                       bypass_ceiling=bypass_ceiling)[0]:
             continue
         if review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history):
             continue
@@ -1151,7 +1164,7 @@ class GitHub:
             pr.patch_id = pr_review.compute_patch_id(diff_text)
 
     def risk_bypass_value(self) -> tuple[str | None, str | None]:
-        """Read ``RISK_BYPASS_UNTIL``: the environment wins, else the repository variable.
+        """Read ``RISK_BYPASS``: the environment wins, else the repository variable.
 
         Returns (value, error); a failed lookup reads as unset, so the switch fails closed.
         """
@@ -1162,7 +1175,7 @@ class GitHub:
         except RuntimeError as error:
             return None, str(error)
 
-    def audit_bypass(self, pr: PR, holds: list[str], until: date, merge_commit: str) -> None:
+    def audit_bypass(self, pr: PR, holds: list[str], severity: str, until: date, merge_commit: str) -> None:
         """Record a bypassed merge: one ``risk-bypass`` event line and a PR comment naming the holds."""
         event = {
             "event": "risk-bypass",
@@ -1170,6 +1183,7 @@ class GitHub:
             "head": pr.head,
             "merge_commit": merge_commit,
             "holds": holds,
+            "severity": severity,
             "until": until.isoformat(),
             "adr": "0012",
             "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -1178,7 +1192,7 @@ class GitHub:
         print(f"{BYPASS_MARKER}: {line}", flush=True)
         body = (
             f"Merged by the merge gate under the ADR 0012 pre-production risk bypass "
-            f"(`{RISK_BYPASS_VAR}={until.isoformat()}`). Skipped owner-merge hold(s): "
+            f"(`{RISK_BYPASS_VAR}={severity};{until.isoformat()}`). Skipped owner-merge hold(s): "
             f"{', '.join(f'`{h}`' for h in holds)}.\n\n<!-- {BYPASS_MARKER}: {line} -->\n"
         )
         self.run("pr", "comment", str(pr.number), "--repo", self.repo, "--body", body)
@@ -1224,8 +1238,8 @@ class GitHub:
         out = json.loads(self.run("api", "graphql", "-f", f"query={mutation}", "-F", f"id={pr.node_id}", "-F", f"head={pr.head}"))
         return f"rebased onto {BASE} as {out['data']['updatePullRequestBranch']['pullRequest']['headRefOid'][:7]}"
 
-    def execute(self, action: str, pr: PR, bypass: tuple[list[str], date] | None = None) -> str:
-        """Run one planned action; ``bypass`` carries the lifted holds and expiry of a bypassed merge."""
+    def execute(self, action: str, pr: PR, bypass: tuple[list[str], str, date] | None = None) -> str:
+        """Run one planned action; ``bypass`` carries the lifted holds, ceiling and expiry of a bypassed merge."""
         if not self.apply:
             return "dry run"
         if action == "merge":
@@ -1235,7 +1249,8 @@ class GitHub:
                 return f"{NOT_READY} at {pr.head[:7]}: {'; '.join(live.blocking)}"
             current = json.loads(self.run("pr", "view", str(pr.number), "--repo", self.repo, "--json", "body"))
             current_pr = replace(pr, body=str(current.get("body") or ""))
-            owner_reasons, _ = owner_merge(current_pr, owner=self.owner, risk_bypass=bool(bypass))
+            owner_reasons, _ = owner_merge(current_pr, owner=self.owner,
+                                           bypass_ceiling=bypass[1] if bypass else None)
             if owner_reasons:
                 return f"{NOT_READY} at {pr.head[:7]}: owner-merge rule now applies: {'; '.join(owner_reasons)}"
             self.run("pr", "merge", str(pr.number), "--repo", self.repo, "--rebase", "--match-head-commit", pr.head)
@@ -1245,10 +1260,10 @@ class GitHub:
             merge_commit = state["mergeCommit"]["oid"]
             if bypass:
                 try:
-                    self.audit_bypass(pr, bypass[0], bypass[1], merge_commit)
+                    self.audit_bypass(pr, bypass[0], bypass[1], bypass[2], merge_commit)
                 except RuntimeError as error:
                     raise RuntimeError(f"merged as {merge_commit[:7]}, but the risk-bypass audit comment failed: {error}")
-                return f"merged as {merge_commit[:7]} ({RISK_BYPASS_VAR} lifted {', '.join(bypass[0])})"
+                return f"merged as {merge_commit[:7]} ({RISK_BYPASS_VAR}={bypass[1]} lifted {', '.join(bypass[0])})"
             return f"merged as {merge_commit[:7]}"
         if action == "update" and pr.dependabot:
             self.run("pr", "comment", str(pr.number), "--repo", self.repo, "--body", REBASE_COMMAND)
@@ -1300,15 +1315,16 @@ def summarize(
     train_notes: list[str] | None = None,
     auto_merge: str = "",
     agent_review: str = "",
-    bypass_until: date | None = None,
+    bypass: tuple[str, date] | None = None,
 ) -> str:
     lines = ["## Merge gate", ""]
     if auto_merge:
         lines += [f"**Auto-merge:** `{auto_merge}` (`{AUTO_MERGE_VAR}`)", ""]
     if agent_review:
         lines += [f"**Agent review:** `{agent_review}` (`{AGENT_REVIEW_VAR}`)", ""]
-    if bypass_until:
-        lines += [f"**Risk bypass active** until {bypass_until.isoformat()} (`{RISK_BYPASS_VAR}`, ADR 0012)", ""]
+    if bypass:
+        lines += [f"**Risk bypass active** at or below `{bypass[0]}` until {bypass[1].isoformat()} "
+                  f"(`{RISK_BYPASS_VAR}`, ADR 0012)", ""]
     lines += ["| PR | State | Detail |", "|---|---|---|"]
     lines += [f"| #{n} | {state} | {detail} |" for n, state, detail in rows] or ["| — | idle | no ready PRs |"]
     if done:
@@ -1337,10 +1353,10 @@ def main(argv: list[str] | None = None) -> int:
     trusted_bots = trusted_bot_set(args.trusted_bot)
     merge_state = auto_merge_state(os.environ.get(AUTO_MERGE_VAR))
     bypass_value, bypass_error = gh.risk_bypass_value()
-    bypass_until = risk_bypass_until(bypass_value)
+    bypass = parse_risk_bypass(bypass_value)
     # An unset AUTO_MERGE defaults on while the ADR 0012 bypass holds (#921).
     if merge_state == "off":
-        merge_state = auto_merge_state(os.environ.get(AUTO_MERGE_VAR), bypass_until is not None)
+        merge_state = auto_merge_state(os.environ.get(AUTO_MERGE_VAR), bypass is not None)
     review_state = agent_review_state(os.environ.get(AGENT_REVIEW_VAR))
     auto_merge = merge_state != "off"
     require_attestation = review_state == "on"
@@ -1356,10 +1372,12 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"agent-review=off ({AGENT_REVIEW_VAR} unset or false): merges need no agent-review attestation; "
               f"request one with @foodsavr-agent review or make agent-review.")
-    if bypass_until and not auto_merge:
-        print(f"warning: {RISK_BYPASS_UNTIL_WARNING}")
-    if bypass_until:
-        print(f"risk-bypass=active ({RISK_BYPASS_VAR}={bypass_until.isoformat()}): ADR 0012 lifts the owner-merge rules marked lift.")
+    if bypass and not auto_merge:
+        print(f"warning: {BYPASS_PAUSE_WARNING}")
+    if bypass:
+        print(f"risk-bypass=active ({RISK_BYPASS_VAR}={bypass[0]};{bypass[1].isoformat()}): "
+              f"ADR 0012 lifts owner-merge holds at or below {bypass[0]}."
+              + (" Kept holds lift too." if bypass[0] == "all" else ""))
     elif bypass_error:
         print(f"risk-bypass=inactive ({RISK_BYPASS_VAR} lookup failed: {bypass_error}).")
     else:
@@ -1416,25 +1434,25 @@ def main(argv: list[str] | None = None) -> int:
             trusted_bots=trusted_bots,
             auto_merge=auto_merge,
             require_attestation=require_attestation,
-            risk_bypass=bypass_until is not None,
+            bypass_ceiling=bypass[0] if bypass else None,
         )
         rows = result.report
         merged = False
         mutated_last = False
         for action, pr in result.actions:
-            lifted = (bypassed_holds(pr, bypass_until is not None, owner=gh.owner, trusted_bots=trusted_bots)
+            lifted = (bypassed_holds(pr, bypass[0] if bypass else None, owner=gh.owner, trusted_bots=trusted_bots)
                       if action == "merge" else [])
             if lifted and args.apply:
                 # Re-read the switch so clearing it stops a bypassed merge in flight.
                 live_value, _ = gh.risk_bypass_value()
-                live_until = risk_bypass_until(live_value)
-                if not live_until:
+                live_bypass = parse_risk_bypass(live_value)
+                if not live_bypass:
                     done.append(f"#{pr.number}: merge skipped — {RISK_BYPASS_VAR} is no longer active")
                     print(done[-1], flush=True)
                     break
-                bypass_until = live_until
+                bypass = live_bypass
             try:
-                outcome = gh.execute(action, pr, bypass=(lifted, bypass_until) if lifted and bypass_until else None)
+                outcome = gh.execute(action, pr, bypass=(lifted, bypass[0], bypass[1]) if lifted and bypass else None)
             except RuntimeError as error:
                 if action == "merge" and args.apply and NOT_UP_TO_DATE.search(str(error)):
                     if pr.number in rebased:
@@ -1485,7 +1503,7 @@ def main(argv: list[str] | None = None) -> int:
             owner=gh.owner,
             trusted_bots=trusted_bots,
             auto_merge=auto_merge,
-            risk_bypass=bypass_until is not None,
+            bypass_ceiling=bypass[0] if bypass else None,
         )
         try:
             train_notes = gh.sync_train(train_plan, failed_train_trees=failed_train_trees)
@@ -1515,7 +1533,7 @@ def main(argv: list[str] | None = None) -> int:
         train_notes=train_notes,
         auto_merge=merge_state,
         agent_review=review_state,
-        bypass_until=bypass_until,
+        bypass=bypass,
     )
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
