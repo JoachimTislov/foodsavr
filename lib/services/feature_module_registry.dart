@@ -49,6 +49,11 @@ class FeatureModule {
   final bool killSwitchable;
   final String? remoteConfigKey;
   final bool? productionDefault;
+
+  /// Server-side early-access group (`<feature>_<stage>`, e.g.
+  /// `catalog_beta`), enforced in Firestore rules — never Remote Config. A
+  /// member (or an admin) gets the module without the remote step.
+  final String? betaGroup;
   final String status;
   final String? anchor;
   final List<String> issues;
@@ -65,6 +70,7 @@ class FeatureModule {
     required this.killSwitchable,
     this.remoteConfigKey,
     this.productionDefault,
+    this.betaGroup,
     this.anchor,
     this.issues = const [],
   });
@@ -80,6 +86,7 @@ class FeatureModule {
     killSwitchable: yaml['killSwitchable'] as bool? ?? true,
     remoteConfigKey: yaml['remoteConfigKey'] as String?,
     productionDefault: yaml['productionDefault'] as bool?,
+    betaGroup: yaml['betaGroup'] as String?,
     status: yaml['status'] as String,
     anchor: yaml['anchor'] as String?,
     issues: List<String>.from(yaml['issues'] as List? ?? const []),
@@ -98,6 +105,11 @@ class FeatureModuleRegistry {
   /// The plan step: whether the user's plan includes the module.
   final bool Function(FeatureModule module) _planIncludes;
 
+  /// The beta step: whether the user is in the module's server-side
+  /// early-access group (or an admin). Beta access skips only the remote
+  /// step below; the module still has to be built and in-plan.
+  final bool Function(FeatureModule module) _betaIncludes;
+
   /// The user step: ids of the modules the user hid.
   final Set<String> hidden;
 
@@ -107,10 +119,12 @@ class FeatureModuleRegistry {
     Iterable<FeatureModule> modules, {
     bool Function(String key) remoteEnabled = _allOn,
     bool Function(FeatureModule module) planIncludes = freePlanIncludes,
+    bool Function(FeatureModule module) betaIncludes = _noBeta,
     this.hidden = const {},
   }) : _modules = {},
        _remoteEnabled = remoteEnabled,
-       _planIncludes = planIncludes {
+       _planIncludes = planIncludes,
+       _betaIncludes = betaIncludes {
     final keys = <String>{};
     for (final module in modules) {
       if (_modules.containsKey(module.id)) {
@@ -135,6 +149,7 @@ class FeatureModuleRegistry {
     this._modules,
     this._remoteEnabled,
     this._planIncludes,
+    this._betaIncludes,
     this.hidden,
   );
 
@@ -155,6 +170,8 @@ class FeatureModuleRegistry {
 
   static bool _allOn(String key) => true;
 
+  static bool _noBeta(FeatureModule module) => false;
+
   /// Everyone is on the free plan until billing lands: only standard
   /// modules. Trials and Plus picks plug in here later.
   static bool freePlanIncludes(FeatureModule module) =>
@@ -164,11 +181,13 @@ class FeatureModuleRegistry {
   FeatureModuleRegistry resolve({
     bool Function(String key)? remoteEnabled,
     bool Function(FeatureModule module)? planIncludes,
+    bool Function(FeatureModule module)? betaIncludes,
     Set<String>? hidden,
   }) => FeatureModuleRegistry._resolved(
     _modules,
     remoteEnabled ?? _remoteEnabled,
     planIncludes ?? _planIncludes,
+    betaIncludes ?? _betaIncludes,
     hidden ?? this.hidden,
   );
 
@@ -220,7 +239,9 @@ class FeatureModuleRegistry {
     final entry = module(moduleId);
     final key = entry.remoteConfigKey;
     return entry.isBuilt &&
-        (!entry.killSwitchable || _remoteEnabled(key!)) &&
+        (!entry.killSwitchable ||
+            _remoteEnabled(key!) ||
+            (entry.betaGroup != null && _betaIncludes(entry))) &&
         _planIncludes(entry) &&
         !(honorHidden && entry.userHideable && hidden.contains(moduleId)) &&
         entry.dependencies.every(

@@ -96,13 +96,17 @@ abstract class RegisterModule {
       );
 
   /// The Remote Config kill switches of the catalog's modules; emulator runs
-  /// have no Remote Config and keep the bundled defaults.
+  /// have no Remote Config and keep the bundled defaults. Bundled defaults
+  /// follow the channel: a local dev run (emulators) treats every module as
+  /// non-production (so `productionDefault: false` modules like
+  /// `sharedCatalog` stay on for developers), while any deployed channel —
+  /// test or production — applies the production defaults (#863 follow-up).
   @lazySingleton
   FeatureModuleRemoteConfig get featureModuleRemoteConfig =>
       FeatureModuleRemoteConfig(
         Config.useEmulators ? null : FirebaseRemoteConfig.instance,
         getIt<FeatureModuleRegistry>().remoteConfigDefaults(
-          production: deployEnvironment == 'production',
+          production: !Config.useEmulators,
         ),
         getIt<Logger>(),
         production: deployEnvironment == 'production',
