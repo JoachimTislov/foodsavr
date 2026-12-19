@@ -253,6 +253,7 @@ class MultiScanController extends ChangeNotifier {
     final first = rows.first;
     final draft = RegistrationDraft(
       barcode: first.barcode,
+      name: first.name ?? '${first.barcode} (${_hhmm(first.scannedAt)})',
       imageUrl: first.imageUrl,
       tags: first.tags,
       source: IngestionSource.barcode,
@@ -291,6 +292,11 @@ class MultiScanController extends ChangeNotifier {
     }
     return true;
   }
+
+  /// Formats a scan time as HH:MM, language-neutral, for the draft's
+  /// placeholder name when no registry knew the barcode.
+  static String _hhmm(DateTime at) =>
+      '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
   static final _random = math.Random.secure();
 

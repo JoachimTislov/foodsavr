@@ -24,7 +24,15 @@ class MultiScanPanel extends StatelessWidget {
             children: [
               for (final b in controller.batches.reversed)
                 ListTile(
-                  title: Text(b.name ?? b.barcode),
+                  title: Text(
+                    b.name ??
+                        'batchExpiry.unknownScan'.tr(
+                          namedArgs: {
+                            'barcode': b.barcode,
+                            'time': DateFormat.Hm().format(b.scannedAt),
+                          },
+                        ),
+                  ),
                   subtitle: b.date == null
                       ? null
                       : b.estimated

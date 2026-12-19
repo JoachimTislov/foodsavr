@@ -743,11 +743,32 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  // When every unit is undated, the expiry field leads: an
+                  // unknown scan arrives without a date, and undated stock
+                  // never enters expiry review.
+                  if (_expiryOn &&
+                      _undatedQuantity > 0 &&
+                      _batches.isEmpty) ...[
+                    ExpiriesSection(
+                      batches: _batches,
+                      onAdd: _addExpiry,
+                      onScan: _scanExpiry,
+                      onRemove: (idx) => setState(() {
+                        _batchesEdited = true;
+                        if (identical(_batches[idx], _suggested)) {
+                          _suggested = null;
+                        }
+                        _batches.removeAt(idx);
+                      }),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
                   QuantitySection(
                     quantity: _undatedQuantity,
                     onChanged: (val) => setState(() => _undatedQuantity = val),
                   ),
-                  if (_expiryOn) ...[
+                  if (_expiryOn &&
+                      !(_undatedQuantity > 0 && _batches.isEmpty)) ...[
                     const SizedBox(height: 24),
                     ExpiriesSection(
                       batches: _batches,

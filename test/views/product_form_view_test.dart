@@ -26,6 +26,7 @@ import 'package:foodsavr/views/product_form_view.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
+import 'package:foodsavr/widgets/product/quantity_section.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -566,6 +567,24 @@ void main() {
       final stocked = await OwnedStock(inventory).list(userId);
       expect(stocked.single.quantity, greaterThan(0));
       expect(stocked.single.expiries.single.quantity, dated.quantity);
+    },
+  );
+
+  testWidgets(
+    'an undated draft leads with the expiry section before the quantity',
+    (tester) async {
+      await openForm(tester, prefill: scanned, collectionId: 'inv');
+
+      final expiries = find.byType(ExpiriesSection);
+      final quantity = find.byType(QuantitySection);
+      expect(expiries, findsOneWidget);
+      expect(quantity, findsOneWidget);
+
+      // The expiry section must sit above the quantity section so the date
+      // is the first stock field an undated scan offers.
+      final expiriesTop = tester.getTopLeft(expiries).dy;
+      final quantityTop = tester.getTopLeft(quantity).dy;
+      expect(expiriesTop, lessThan(quantityTop));
     },
   );
 }

@@ -78,4 +78,38 @@ void main() {
     unawaited(scanner.close());
     await tester.pump();
   });
+
+  testWidgets(
+    'an unresolved row shows the barcode and scan time, not bare digits',
+    (tester) async {
+      final harness = AddProductHarness();
+      await harness.register();
+      final controller = MultiScanController(
+        getIt<CatalogApi>(),
+        getIt<InventoryApi>(),
+        getIt<ScanStockService>(),
+        'user',
+      );
+      addTearDown(controller.dispose);
+
+      await controller.accept(
+        '2098765432101',
+        'en',
+        at: DateTime(2027, 1, 1, 19, 42),
+      );
+
+      await pumpLocalized(
+        tester,
+        Scaffold(
+          body: MultiScanPanel(controller: controller, onDone: () {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // The row must not be bare digits; it carries scan-time identity.
+      expect(find.text('2098765432101'), findsNothing);
+      expect(find.textContaining('2098765432101'), findsOneWidget);
+      expect(find.textContaining('19:42'), findsOneWidget);
+    },
+  );
 }
