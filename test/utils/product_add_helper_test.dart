@@ -126,6 +126,22 @@ void main() {
       expect(lookupField, findsOneWidget);
     }, variant: android);
 
+    testWidgets('does not open Add Product while inventory is off', (
+      tester,
+    ) async {
+      harness.mockDeviceCamera(tester);
+
+      await start(
+        tester,
+        (context) => helper.startAddProductFlow(context),
+        modules: without('module_inventory'),
+      );
+
+      expect(find.text('scanner'), findsNothing);
+      expect(lookupField, findsNothing);
+      expect(addButton, findsNothing);
+    }, variant: android);
+
     for (final reason in ['no camera', 'camera turned off', 'desktop']) {
       testWidgets(
         'opens the Add Product modal with a lookup: $reason',
