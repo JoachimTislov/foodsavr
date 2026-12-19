@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:logger/logger.dart';
 
 import '../models/product_model.dart';
 import '../models/stocked_product.dart';
 import '../models/shopping_text_item.dart';
 import '../contracts/contracts.dart';
+import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../domains/shopping_lists/api.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
@@ -18,6 +20,7 @@ import '../services/feature_module_registry.dart';
 import '../services/pending_purchase_removal_reconciler.dart';
 import '../services/purchase_history_service.dart';
 import '../utils/product_add_helper.dart';
+import '../utils/registration_mirror.dart';
 import '../utils/shopping_list_parser.dart';
 import '../utils/user_error.dart';
 import '../widgets/collection/add_text_item_field.dart';
@@ -54,6 +57,21 @@ class _ShoppingListDetailViewState
     extends CollectionDetailState<ShoppingListDetailView> {
   late final PurchaseHistoryService _history = getIt<PurchaseHistoryService>();
   late final BoughtItemsService _boughtItems = getIt<BoughtItemsService>();
+  late final CatalogApi? _catalog = getIt.isRegistered<CatalogApi>()
+      ? getIt<CatalogApi>()
+      : null;
+  late final InventoryApi? _inventory = getIt.isRegistered<InventoryApi>()
+      ? getIt<InventoryApi>()
+      : null;
+  late final OwnedStock? _ownedStock = getIt.isRegistered<OwnedStock>()
+      ? getIt<OwnedStock>()
+      : null;
+  late final UserErrors? _errors = getIt.isRegistered<UserErrors>()
+      ? getIt<UserErrors>()
+      : null;
+  late final Logger? _logger = getIt.isRegistered<Logger>()
+      ? getIt<Logger>()
+      : null;
   late final PendingPurchaseRemovalReconciler? _pendingRemovals =
       getIt.isRegistered<PendingPurchaseRemovalReconciler>()
       ? getIt<PendingPurchaseRemovalReconciler>()
@@ -416,6 +434,33 @@ class _ShoppingListDetailViewState
         }
       });
 
+  Future<CatalogEntry?> _findPersonalCatalogEntry(
+    String userId,
+    String productId,
+  ) => _catalog?.getPersonal(OwnerId(userId), productId) ?? Future.value(null);
+
+  Future<Product?> _lookupStoredProduct(String productId) async {
+    final catalogEntry = await _findPersonalCatalogEntry(
+      currentCollection.userId,
+      productId,
+    );
+    if (catalogEntry != null) {
+      return productFromCatalogEntry(catalogEntry, currentCollection.userId);
+    }
+    return productService.getProductById(productId);
+  }
+
+  String _reportError(Object error, StackTrace stack, String fallback) {
+    final errors = _errors;
+    if (errors != null) return errors.message(error, fallback, stack);
+    _logger?.e(
+      'Shopping list action failed in ${currentCollection.id}',
+      error: error,
+      stackTrace: stack,
+    );
+    return fallback;
+  }
+
   Future<void> _adjustQuantity(StockedProduct product, int delta) => changeItem(
     product.id,
     () async {
@@ -431,11 +476,9 @@ class _ShoppingListDetailViewState
           return;
         }
         // The row may be stale, so the change applies to the stored product.
-        final stored = await productService.getProductById(product.id);
+        final stored = await _lookupStoredProduct(product.id);
         if (stored == null) throw StateError('The product is unavailable.');
-        final inventory = getIt.isRegistered<InventoryApi>()
-            ? getIt<InventoryApi>()
-            : null;
+        final inventory = _inventory;
         if (inventory == null) {
           throw StateError('Inventory is unavailable.');
         }
@@ -472,8 +515,8 @@ class _ShoppingListDetailViewState
           );
         }
         if (mounted) await refreshCollectionAndProducts();
-      } catch (_) {
-        showMessage('product.saveError'.tr());
+      } catch (e, stack) {
+        showMessage(_reportError(e, stack, 'product.saveError'.tr()));
       }
     },
   );
@@ -484,9 +527,7 @@ class _ShoppingListDetailViewState
         for (final item in parsed) (name: item.name, quantity: item.quantity),
       ]);
     } catch (e, stack) {
-      showMessage(
-        getIt<UserErrors>().message(e, 'collection.saveError'.tr(), stack),
-      );
+      showMessage(_reportError(e, stack, 'collection.saveError'.tr()));
       return false;
     }
     // The items are saved, so a failed refresh must not offer them again.
@@ -540,15 +581,27 @@ class _ShoppingListDetailViewState
     }
     await changeItem(productId, () async {
       try {
-        // The rules deny a direct read of a deleted product, so it is looked
-        // up in the user's products.
-        final known = await productService.getProducts(
+        final catalogEntry = await _findPersonalCatalogEntry(
           currentCollection.userId,
-          forceRefresh: true,
+          productId,
         );
-        final existing = known
-            .where((product) => product.id == productId)
-            .firstOrNull;
+        final Product? existing;
+        if (catalogEntry != null) {
+          existing = productFromCatalogEntry(
+            catalogEntry,
+            currentCollection.userId,
+          );
+        } else {
+          // The rules deny a direct read of a deleted legacy product, so it
+          // is looked up in the user's legacy products.
+          final known = await productService.getProducts(
+            currentCollection.userId,
+            forceRefresh: true,
+          );
+          existing = known
+              .where((product) => product.id == productId)
+              .firstOrNull;
+        }
         final quantity = (entry['quantity'] as num?)?.toInt() ?? 1;
         if (existing != null) {
           final stocked = await collectionService.getInventoriesByProductId(
@@ -584,8 +637,8 @@ class _ShoppingListDetailViewState
           await _placeListUnits(saved, quantity);
         }
         if (mounted) await refreshCollectionAndProducts();
-      } catch (_) {
-        showMessage('common.somethingWentWrong'.tr());
+      } catch (e, stack) {
+        showMessage(_reportError(e, stack, 'common.somethingWentWrong'.tr()));
       }
     });
   }
@@ -594,14 +647,16 @@ class _ShoppingListDetailViewState
   /// purchase count. Quantity stays on an inventory entry. A product that
   /// already has units is left as it is.
   Future<void> _placeListUnits(Product product, int quantity) async {
-    if (quantity < 1 || !getIt.isRegistered<InventoryApi>()) return;
-    if (getIt.isRegistered<OwnedStock>()) {
-      final rows = await getIt<OwnedStock>().list(product.userId);
+    final inventory = _inventory;
+    if (quantity < 1 || inventory == null) return;
+    final ownedStock = _ownedStock;
+    if (ownedStock != null) {
+      final rows = await ownedStock.list(product.userId);
       final current = rows.where((row) => row.id == product.id).firstOrNull;
       if (current != null && current.quantity > 0) return;
     }
     final now = DateTime.now();
-    await getIt<InventoryApi>().applyStock(
+    await inventory.applyStock(
       AddStockCommand(
         operationId: OperationId(
           'readd-${product.id}-${now.microsecondsSinceEpoch}',

@@ -56,8 +56,11 @@ class FakeCatalogApi implements CatalogApi {
   }
 
   @override
-  Future<CatalogEntry?> getPersonal(OwnerId ownerId, String entryId) async =>
-      personal[ownerId.value]?[entryId];
+  Future<CatalogEntry?> getPersonal(
+    OwnerId ownerId,
+    String entryId, {
+    bool serverOnly = false,
+  }) async => personal[ownerId.value]?[entryId];
 
   @override
   Future<CatalogEntry> savePersonal(CatalogEntry entry) async {

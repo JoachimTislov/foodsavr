@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- Produkter du har opprettet selv kan nå legges til i handlelister og lagre, justeres i antall og legges til på nytt fra kjøpshistorikken uten feil.
 - Nettoppdateringer ugyldiggjør nå hurtigbufrede filer og service workeren, så Firefox og andre nettlesere laster den nye versjonen ved neste besøk.
 - Åpne nettfaner oppdager nå en nyere utrullet versjon og tilbyr et oppdateringsfelt på alle skjermer, også på landingssiden og innloggingssidene.
 

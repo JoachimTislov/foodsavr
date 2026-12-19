@@ -815,4 +815,111 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Back'), findsNothing);
   });
+
+  testWidgets('quantity changes apply to a personal catalog product', (
+    tester,
+  ) async {
+    final catalog = getIt<CatalogApi>() as FakeCatalogApi;
+    final honey = await catalog.savePersonal(
+      const CatalogEntry(
+        id: 'cat-honey',
+        ownerId: OwnerId(userId),
+        name: 'Wild Honey',
+        category: 'pantry',
+      ),
+    );
+    await inventoryApi.addEntry(
+      const OwnerId(userId),
+      product: honey.toSnapshot(),
+      quantity: 2,
+      operationId: const OperationId('seed-honey'),
+      locationId: 'shop-1',
+    );
+    members = [honey.id];
+    const honeyProduct = Product(
+      id: 'cat-honey',
+      name: 'Wild Honey',
+      description: '',
+      userId: userId,
+      category: 'pantry',
+    );
+    when(() => collections.loadContents(any())).thenAnswer(
+      (_) async => (
+        shoppingList.copyWith(productIds: members),
+        members.contains(honey.id) ? [honeyProduct] : <Product>[],
+      ),
+    );
+
+    await pumpList(tester);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ShoppingListItemCard),
+        matching: find.widgetWithIcon(IconButton, Icons.add),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not save the product. Try again.'), findsNothing);
+    final units = (await inventoryApi.listEntries(
+      const OwnerId(userId),
+    )).fold(0, (sum, entry) => sum + entry.quantity);
+    expect(units, 3);
+  });
+
+  testWidgets(
+    're-adding a personal catalog product reuses the catalog entry without recreate dialog',
+    (tester) async {
+      final catalog = getIt<CatalogApi>() as FakeCatalogApi;
+      final honey = await catalog.savePersonal(
+        const CatalogEntry(
+          id: 'cat-honey',
+          ownerId: OwnerId(userId),
+          name: 'Wild Honey',
+          category: 'pantry',
+        ),
+      );
+      const honeyProduct = Product(
+        id: 'cat-honey',
+        name: 'Wild Honey',
+        description: '',
+        userId: userId,
+        category: 'pantry',
+      );
+      members = [];
+      when(() => collections.loadContents(any())).thenAnswer(
+        (_) async => (
+          shoppingList.copyWith(productIds: members),
+          members.contains(honey.id) ? [honeyProduct] : <Product>[],
+        ),
+      );
+      when(
+        () => collections.addProductToCollection('shop-1', honey.id),
+      ).thenAnswer((_) async => members = [honey.id]);
+
+      await history.record(
+        userId,
+        [honeyProduct],
+        PurchaseSource.manual,
+        quantities: {honey.id: 3},
+      );
+
+      await pumpList(tester);
+
+      await tester.tap(find.text('Re-add'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Create Wild Honey again with quantity 3?'),
+        findsNothing,
+      );
+      verify(
+        () => collections.addProductToCollection('shop-1', honey.id),
+      ).called(1);
+      final units = (await inventoryApi.listEntries(
+        const OwnerId(userId),
+      )).fold(0, (sum, entry) => sum + entry.quantity);
+      expect(units, 3);
+    },
+  );
 }

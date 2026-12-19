@@ -4,11 +4,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 
+import '../contracts/ids.dart';
+import '../domains/catalog/api.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
 import '../models/shopping_text_item.dart';
 import '../interfaces/i_collection_repository.dart';
 import '../services/sync_status.dart';
+import '../utils/registration_mirror.dart';
 
 /// Firestore implementation of ICollectionRepository.
 /// Persists collection data in Firestore 'collections' collection.
@@ -41,8 +44,10 @@ class CollectionRepository implements ICollectionRepository {
 
   /// Counts membership writes queued offline.
   final SyncStatus _syncStatus;
+  final CatalogApi? _catalog;
 
-  CollectionRepository(this._firestore, this._syncStatus);
+  CollectionRepository(this._firestore, this._syncStatus, {CatalogApi? catalog})
+    : _catalog = catalog;
 
   /// Every membership write increments the revision (#511). A re-add of a
   /// listed ID leaves `productIds` unchanged; the increment still changes the
@@ -60,29 +65,68 @@ class CollectionRepository implements ICollectionRepository {
   static Map<String, dynamic> _membershipData(Collection collection) =>
       collection.toJson()..[_revisionField] = FieldValue.increment(1);
 
+  Future<bool> _hasPersonalCatalogEntry(
+    String userId,
+    String id, {
+    bool serverOnly = false,
+  }) async {
+    final catalog = _catalog;
+    if (catalog == null || userId.isEmpty) return false;
+    try {
+      return await catalog.getPersonal(
+            OwnerId(userId),
+            id,
+            serverOnly: serverOnly,
+          ) !=
+          null;
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+      return false;
+    }
+  }
+
+  Future<bool> _ownsLegacyProduct(
+    Transaction transaction,
+    String userId,
+    String id,
+  ) async {
+    Map<String, dynamic>? data;
+    try {
+      data = (await transaction.get(
+        _firestore.collection('products').doc(id),
+      )).data();
+    } on FirebaseException catch (e) {
+      // Owner rules deny reading a missing product.
+      if (e.code != 'permission-denied') rethrow;
+    }
+    return data != null && data['userId'] == userId && data['isGlobal'] != true;
+  }
+
+  Future<bool> _legacyProductExists(Transaction transaction, String id) async {
+    try {
+      return (await transaction.get(
+        _firestore.collection('products').doc(id),
+      )).exists;
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+      return false;
+    }
+  }
+
   /// Returns a validation error before any membership write is staged.
   Future<StateError?> _validateOwnedProducts(
     Transaction transaction,
     String userId,
     Iterable<String> productIds,
-    Set<String> verifiedProducts,
+    Map<String, String> verifiedOwners,
   ) async {
     for (final id in productIds.toSet()) {
-      Map<String, dynamic>? data;
-      try {
-        data = (await transaction.get(
-          _firestore.collection('products').doc(id),
-        )).data();
-      } on FirebaseException catch (e) {
-        // Owner rules deny reading a missing product.
-        if (e.code != 'permission-denied') rethrow;
+      if (await _ownsLegacyProduct(transaction, userId, id) ||
+          await _hasPersonalCatalogEntry(userId, id)) {
+        verifiedOwners[id] = userId;
+        continue;
       }
-      if (data == null ||
-          data['userId'] != userId ||
-          data['isGlobal'] == true) {
-        return _unavailableProduct(id);
-      }
-      verifiedProducts.add(id);
+      return _unavailableProduct(id);
     }
     return null;
   }
@@ -101,11 +145,11 @@ class CollectionRepository implements ICollectionRepository {
   /// reported success and overwrite a later edit. After a fallback, no attempt,
   /// retries included, can stage a write.
   Future<void> _writeMembership(
-    Future<StateError?> Function(Transaction, Set<String>, VoidCallback)
+    Future<StateError?> Function(Transaction, Map<String, String>, VoidCallback)
     write, {
     Future<void> Function()? queue,
   }) async {
-    final verifiedProducts = <String>{};
+    final verifiedOwners = <String, String>{};
     var readyToCommit = false;
     var staged = false;
     var expired = false;
@@ -120,11 +164,11 @@ class CollectionRepository implements ICollectionRepository {
     // type on FlutterFire Web.
     final transaction = _firestore.runTransaction((transaction) async {
       if (expired) throw TimeoutException('Membership transaction expired.');
-      verifiedProducts.clear();
+      verifiedOwners.clear();
       readyToCommit = false;
       final validationError = await write(
         transaction,
-        verifiedProducts,
+        verifiedOwners,
         checkDeadline,
       );
       if (validationError == null) await beforeMembershipCommit?.call();
@@ -163,9 +207,9 @@ class CollectionRepository implements ICollectionRepository {
       if (!readyToCommit || e.code != 'permission-denied') rethrow;
       // A product can disappear after its transaction read. A server get
       // distinguishes that race from a denied collection write.
-      for (final id in verifiedProducts) {
-        if (await isProductMissingOrUnreadable(id)) {
-          throw _unavailableProduct(id);
+      for (final MapEntry(:key, :value) in verifiedOwners.entries) {
+        if (await isProductMissingOrUnreadable(key, ownerId: value)) {
+          throw _unavailableProduct(key);
         }
       }
       rethrow;
@@ -190,19 +234,30 @@ class CollectionRepository implements ICollectionRepository {
     void Function()? onRejected,
   }) => _syncStatus.queue(write, onRejected: onRejected);
 
-  @override
-  Future<bool> isProductMissingOrUnreadable(String id) async {
+  Future<bool> _legacyProductMissingOnServer(String id) async {
     try {
       final snapshot = await _firestore
           .collection('products')
           .doc(id)
           .get(const GetOptions(source: Source.server));
-      return !snapshot.exists &&
-          !snapshot.metadata.isFromCache &&
+      if (snapshot.exists) return false;
+      return !snapshot.metadata.isFromCache &&
           !snapshot.metadata.hasPendingWrites;
     } on FirebaseException catch (e) {
-      return e.code == 'permission-denied';
+      if (e.code != 'permission-denied') rethrow;
+      return true;
     }
+  }
+
+  @override
+  Future<bool> isProductMissingOrUnreadable(
+    String id, {
+    String? ownerId,
+  }) async {
+    if (!await _legacyProductMissingOnServer(id)) return false;
+    if (_catalog == null) return true;
+    if (ownerId == null || ownerId.isEmpty) return false;
+    return !await _hasPersonalCatalogEntry(ownerId, id, serverOnly: true);
   }
 
   @override
@@ -368,11 +423,19 @@ class CollectionRepository implements ICollectionRepository {
         .collection('products')
         .where('userId', isEqualTo: userId)
         .get();
+    final byId = <String, Product>{
+      for (final doc in snapshot.docs)
+        for (final product in [Product.fromJson(doc.data())])
+          if (!product.isGlobal) product.id: product,
+    };
+    final catalog = _catalog;
+    if (catalog != null) {
+      for (final entry in await catalog.listPersonal(OwnerId(userId))) {
+        byId[entry.id] = productFromCatalogEntry(entry, userId);
+      }
+    }
     return (
-      products: snapshot.docs
-          .map((doc) => Product.fromJson(doc.data()))
-          .where((product) => !product.isGlobal)
-          .toList(),
+      products: byId.values.toList(),
       authoritative:
           !snapshot.metadata.isFromCache && !snapshot.metadata.hasPendingWrites,
     );
@@ -500,18 +563,20 @@ class CollectionRepository implements ICollectionRepository {
           // revision, so even a no-op re-add changes the document.
           final collection = await transaction.get(docRef);
           final members = _memberIds(collection);
+          final userId = collection.data()?['userId'];
+          if (_catalog != null && (userId is! String || userId.isEmpty)) return;
           final revision = _revisionOf(collection);
           final missing = <String>[];
           for (final id in productIds.toSet().where(members.contains)) {
-            try {
-              final product = await transaction.get(
-                _firestore.collection('products').doc(id),
-              );
-              if (!product.exists) missing.add(id);
-            } on FirebaseException catch (e) {
-              if (e.code != 'permission-denied') rethrow;
-              missing.add(id);
-            }
+            final present =
+                await _legacyProductExists(transaction, id) ||
+                (userId is String &&
+                    await _hasPersonalCatalogEntry(
+                      userId,
+                      id,
+                      serverOnly: true,
+                    ));
+            if (!present) missing.add(id);
           }
           await beforePruneCommit?.call();
           if (missing.isEmpty) return;
