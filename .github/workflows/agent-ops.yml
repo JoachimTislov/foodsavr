@@ -430,9 +430,11 @@ jobs:
             echo
             echo "**Door:** two-way. ${door_note} ${ci_note}"
             echo
+            echo "**Blast Radius:** medium - see the touched files"
+            echo
             echo "### AI disclosure"
             echo
-            echo "**Author-By:** agent-implement workflow, run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "**Authored-By:** agent-implement workflow, run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo
             echo "**Model-Used:** ${model}"
           } > "$RUNNER_TEMP/pr-body.md"

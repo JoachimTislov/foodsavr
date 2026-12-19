@@ -20,6 +20,6 @@ Closes: #
 
 Agent-Session: <!-- only `none (human)` for human-written commits; agent commits carry the trailer themselves (`make hooks`) -->
 
-**Author-By:**
+**Authored-By:**
 
 **Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6; agentctl sessions current / AGENT_MODEL -->
