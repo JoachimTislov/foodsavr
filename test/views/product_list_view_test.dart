@@ -237,6 +237,25 @@ void main() {
     expect(find.text('Milk'), findsOneWidget);
     expect(find.text('Expired'), findsNothing);
   });
+
+  testWidgets('inventory off keeps products and hides adding', (tester) async {
+    const owner = OwnerId('user');
+    harness.catalog.personal['user'] = {
+      'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+    };
+    await harness.inventory.addEntry(
+      owner,
+      product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+      quantity: 1,
+      operationId: const OperationId('seed-inventory-off'),
+    );
+    await pump(tester, without('module_inventory'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Add Product'), findsNothing);
+    expect(find.text('Scan Barcode'), findsNothing);
+  });
 }
 
 /// Full-width rounded banner behind [title].

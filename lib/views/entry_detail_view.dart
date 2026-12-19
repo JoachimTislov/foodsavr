@@ -379,6 +379,10 @@ class _EntryDetailViewState extends State<EntryDetailView> {
       context,
       FeatureModuleIds.expiryTracking,
     );
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.inventory,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -396,14 +400,15 @@ class _EntryDetailViewState extends State<EntryDetailView> {
                     entry: entry,
                     busy: _busy,
                     expiringSoonDays: expiringSoonDays,
-                    onUse: _use,
-                    onDiscard: _discard,
-                    onEditDate: expiryOn ? _editDate : null,
-                    onClearDate: !expiryOn || entry.expiryDate == null
+                    onUse: writesOn ? _use : null,
+                    onDiscard: writesOn ? _discard : null,
+                    onEditDate: expiryOn && writesOn ? _editDate : null,
+                    onClearDate:
+                        !writesOn || !expiryOn || entry.expiryDate == null
                         ? null
                         : _clearDate,
-                    onMove: _move,
-                    onEditRegistration: _editRegistration,
+                    onMove: writesOn ? _move : null,
+                    onEditRegistration: writesOn ? _editRegistration : null,
                     onDelete: _delete,
                   ),
           ),
@@ -453,12 +458,12 @@ class _EntryContent extends StatelessWidget {
   final InventoryEntry entry;
   final bool busy;
   final int expiringSoonDays;
-  final VoidCallback onUse;
-  final VoidCallback onDiscard;
+  final VoidCallback? onUse;
+  final VoidCallback? onDiscard;
   final VoidCallback? onEditDate;
   final VoidCallback? onClearDate;
-  final VoidCallback onMove;
-  final VoidCallback onEditRegistration;
+  final VoidCallback? onMove;
+  final VoidCallback? onEditRegistration;
   final VoidCallback onDelete;
 
   bool get _hasStock => entry.quantity > 0;
@@ -526,22 +531,23 @@ class _EntryContent extends StatelessWidget {
               FeatureModuleIds.expiryTracking,
             ))
           _StatusBanner(entry: entry, status: status, statusColor: statusColor),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            FilledButton.tonalIcon(
-              onPressed: busy || !_hasStock ? null : onUse,
-              icon: const Icon(Icons.restaurant),
-              label: Text('consumption.used'.tr()),
-            ),
-            FilledButton.tonalIcon(
-              onPressed: busy || !_hasStock ? null : onDiscard,
-              icon: const Icon(Icons.delete_sweep_outlined),
-              label: Text('consumption.thrownAway'.tr()),
-            ),
-          ],
-        ),
+        if (onUse != null && onDiscard != null)
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: busy || !_hasStock ? null : onUse,
+                icon: const Icon(Icons.restaurant),
+                label: Text('consumption.used'.tr()),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: busy || !_hasStock ? null : onDiscard,
+                icon: const Icon(Icons.delete_sweep_outlined),
+                label: Text('consumption.thrownAway'.tr()),
+              ),
+            ],
+          ),
         const SizedBox(height: 24),
         Text(
           'inventory.detail.expiry'.tr(),
@@ -576,11 +582,12 @@ class _EntryContent extends StatelessWidget {
                 ),
               ),
             ),
-            IconButton(
-              icon: const Icon(Icons.edit),
-              tooltip: 'a11y.editProduct'.tr(),
-              onPressed: onEditRegistration,
-            ),
+            if (onEditRegistration != null)
+              IconButton(
+                icon: const Icon(Icons.edit),
+                tooltip: 'a11y.editProduct'.tr(),
+                onPressed: onEditRegistration,
+              ),
             IconButton(
               icon: Icon(Icons.delete, color: colorScheme.error),
               tooltip: 'inventory.detail.deleteTooltip'.tr(),
@@ -716,7 +723,7 @@ class _LocationRow extends StatelessWidget {
 
   final InventoryEntry entry;
   final bool busy;
-  final VoidCallback onMove;
+  final VoidCallback? onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -741,11 +748,12 @@ class _LocationRow extends StatelessWidget {
                   },
                 ),
         ),
-        IconButton(
-          icon: const Icon(Icons.drive_file_move_outline),
-          tooltip: 'inventory.detail.moveTooltip'.tr(),
-          onPressed: busy ? null : onMove,
-        ),
+        if (onMove != null)
+          IconButton(
+            icon: const Icon(Icons.drive_file_move_outline),
+            tooltip: 'inventory.detail.moveTooltip'.tr(),
+            onPressed: busy ? null : onMove,
+          ),
       ],
     );
   }

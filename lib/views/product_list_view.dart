@@ -169,6 +169,9 @@ class _ProductListViewState extends State<ProductListView> {
     final scansBarcodes =
         _canScan &&
         FeatureModuleScope.isEnabled(context, FeatureModuleIds.barcodeScan);
+    final writesOn =
+        !widget.showGlobalProducts &&
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory);
 
     final master = RetryScaffold(
       errorMessage: 'product.errorLoading'.tr(),
@@ -206,28 +209,31 @@ class _ProductListViewState extends State<ProductListView> {
               label: Text('receipt.scanShort'.tr()),
             ),
           if (scansReceipts) const SizedBox(height: 12),
-          AddProductQuickActions(
-            productAdd: getIt<ProductAddHelper>(),
-            quickImport: getIt<QuickImportShopping>(),
-            camera: getIt<CameraCapability>(),
-            onChanged: () async {
-              if (mounted) await _reloadProductsAfterMutation();
-            },
-            child: FloatingActionButton.extended(
-              heroTag: 'product_list_fab',
-              onPressed: () async {
-                final result = await getIt<ProductAddHelper>()
-                    .startAddProductFlow(context);
-                if (result == true && mounted) {
-                  await _reloadProductsAfterMutation();
-                }
+          if (writesOn)
+            AddProductQuickActions(
+              productAdd: getIt<ProductAddHelper>(),
+              quickImport: getIt<QuickImportShopping>(),
+              camera: getIt<CameraCapability>(),
+              onChanged: () async {
+                if (mounted) await _reloadProductsAfterMutation();
               },
-              icon: Icon(scansBarcodes ? Icons.qr_code_scanner : Icons.add),
-              label: Text(
-                scansBarcodes ? 'product.scanBarcode'.tr() : 'product.add'.tr(),
+              child: FloatingActionButton.extended(
+                heroTag: 'product_list_fab',
+                onPressed: () async {
+                  final result = await getIt<ProductAddHelper>()
+                      .startAddProductFlow(context);
+                  if (result == true && mounted) {
+                    await _reloadProductsAfterMutation();
+                  }
+                },
+                icon: Icon(scansBarcodes ? Icons.qr_code_scanner : Icons.add),
+                label: Text(
+                  scansBarcodes
+                      ? 'product.scanBarcode'.tr()
+                      : 'product.add'.tr(),
+                ),
               ),
             ),
-          ),
         ],
       ),
       body: ListenableBuilder(
@@ -270,6 +276,9 @@ class _ProductListViewState extends State<ProductListView> {
       context,
       FeatureModuleIds.expiryTracking,
     );
+    final writesOn =
+        !widget.showGlobalProducts &&
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory);
     final products = _controller.queryProducts(
       expiryOn ? _query.query : _query.query.withoutExpiryFilters(),
       _preferences.expiringSoonDays,
@@ -381,6 +390,7 @@ class _ProductListViewState extends State<ProductListView> {
                     child: card,
                   );
                 }
+                if (!writesOn) return card;
                 final stockActions = getIt.isRegistered<InventoryApi>()
                     ? StockActions.inventory(
                         getIt<InventoryApi>(),

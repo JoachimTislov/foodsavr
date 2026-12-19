@@ -639,6 +639,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Open'), findsOneWidget);
     expect(find.text('Add Product'), findsNothing);
+    when(() => collections.resolveContents(any())).thenAnswer(
+      (call) async => (
+        call.positionalArguments.single as Collection,
+        <Product>[],
+        authoritative: true,
+      ),
+    );
+    when(() => collections.loadContents(any())).thenAnswer(
+      (call) async =>
+          (call.positionalArguments.single as Collection, <Product>[]),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CollectionDetailView), findsOneWidget);
+    expect(
+      tester
+          .widget<CollectionDetailView>(find.byType(CollectionDetailView))
+          .collection
+          .id,
+      'fridge',
+    );
   });
 
   testWidgets('expiry tracking off hides expiry lists and registration', (

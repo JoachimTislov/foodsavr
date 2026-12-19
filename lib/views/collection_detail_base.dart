@@ -667,19 +667,26 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     child: SizedBox(height: Material3Config.fabClearance),
   );
 
-  Widget buildHeader(List<StockedProduct> shown, {Widget? trailing}) =>
-      CollectionHeader(
-        collection: currentCollection,
-        productCount: shown.length,
-        startEditing: widget.startEditingTitle,
-        trailing: trailing,
-        actionEdge: actionEdge,
-        onRename: renameCollection,
-        onDelete: deleting ? null : deleteCollection,
-        onBack: hasBackButton(context)
-            ? () => Navigator.of(context).maybePop()
-            : null,
-      );
+  Widget buildHeader(List<StockedProduct> shown, {Widget? trailing}) {
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      currentCollection.type == CollectionType.shoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
+    return CollectionHeader(
+      collection: currentCollection,
+      productCount: shown.length,
+      startEditing: widget.startEditingTitle && writesOn,
+      trailing: trailing,
+      actionEdge: actionEdge,
+      onRename: writesOn ? renameCollection : null,
+      onDelete: deleting ? null : deleteCollection,
+      onBack: hasBackButton(context)
+          ? () => Navigator.of(context).maybePop()
+          : null,
+    );
+  }
 
   /// Stock gestures for one inventory product row.
   Widget buildStockRow(
@@ -687,6 +694,9 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     StockedProduct product,
     Widget card,
   ) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return card;
+    }
     void select() => selection.select([product.id]);
     final stockActions = getIt.isRegistered<InventoryApi>()
         ? StockActions.inventory(

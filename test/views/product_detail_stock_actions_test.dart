@@ -325,4 +325,28 @@ void main() {
     expect(find.text('Milk'), findsWidgets);
     expect(find.text('Expired'), findsNothing);
   });
+
+  testWidgets('inventory off keeps the product and hides writes', (
+    tester,
+  ) async {
+    harness.useTallWindow(tester);
+    final product = await seed(undated: 1);
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_inventory',
+        ),
+        child: ProductDetailView(product: product),
+      ),
+    );
+
+    expect(find.text('Milk'), findsWidgets);
+    expect(find.text('Used'), findsNothing);
+    expect(find.text('Thrown away'), findsNothing);
+    expect(find.byTooltip('Edit product'), findsNothing);
+    expect(find.byTooltip('Delete product'), findsOneWidget);
+  });
 }
