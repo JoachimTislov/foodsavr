@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../interfaces/i_bulk_items_repository.dart';
 import '../../models/collection_model.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
 import '../../services/bulk_items_service.dart';
 import '../../services/collection_service.dart';
 import '../../utils/collection_types.dart';
@@ -27,6 +28,7 @@ class BulkActions {
     required String userId,
     required Set<String> productIds,
     String? fromId,
+    required String moduleId,
     required VoidCallback onStart,
     required VoidCallback onChanged,
   }) async {
@@ -65,6 +67,8 @@ class BulkActions {
       ),
     );
     if (destination == null) return false;
+    if (!context.mounted) return false;
+    if (!FeatureModuleScope.isEnabled(context, moduleId)) return false;
     onStart();
     return _run(
       messenger,

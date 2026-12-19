@@ -159,6 +159,10 @@ class ProductAddHelper {
       }
     }
     if (result is! String || result.isEmpty) return false;
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory) ||
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.barcodeScan)) {
+      return false;
+    }
 
     collectionId ??= await _preferences.resolveDefaultInventoryId();
     if (!context.mounted) return false;

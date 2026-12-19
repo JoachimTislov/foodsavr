@@ -11,12 +11,15 @@ import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/product/product_icon.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/feature_modules.dart';
 import '../../helpers/test_translation_loader.dart';
 import '../../support/fake_product_repository.dart';
 
@@ -143,6 +146,60 @@ void main() {
           (name: 'Apples', quantity: 1),
         ]),
       ).called(1);
+    },
+  );
+
+  testWidgets(
+    'import writes nothing when shopping lists turn off while the dialog is open',
+    (tester) async {
+      final resolver = liveResolver();
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: translations,
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: FeatureModuleResolverScope(
+                resolver: resolver,
+                child: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => QuickImportShopping(
+                        getIt(),
+                        getIt(),
+                        UserErrors(
+                          Logger(level: Level.off),
+                          const NoopErrorReporter(),
+                        ),
+                      ).show(context, collectionId: 'list-1'),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Milk');
+      await tester.pumpAndSettle();
+
+      await resolver.setHidden(FeatureModuleIds.shoppingLists, true);
+      await tester.pump();
+      expect(find.text('Import 1 item'), findsOneWidget);
+      await tester.tap(find.text('Import 1 item'));
+      await tester.pump();
+
+      verifyNever(() => collectionService.addTextItems(any(), any()));
     },
   );
 
