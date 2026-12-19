@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/controllers/pending_items_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/controllers/user_controller.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
@@ -41,7 +42,10 @@ import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:foodsavr/services/sync_status.dart';
+import 'package:foodsavr/views/pending_items_view.dart';
+import 'package:foodsavr/views/select_products_view.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/views/landing_page_view.dart';
@@ -61,6 +65,8 @@ import 'support/app_flows.dart';
 class _MockSecureStorage extends Mock implements SecureStorage {}
 
 class _MockRemoteConfig extends Mock implements FirebaseRemoteConfig {}
+
+class _MockReceiptIngestion extends Mock implements ReceiptIngestionService {}
 
 class _MockIValidatorProduct extends Mock implements IValidator<Product> {}
 
@@ -655,11 +661,203 @@ void main() {
         await pumpRouterApp(tester);
 
         router.go(path);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
         expect(location(), path, reason: path);
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }
+
+    testWidgets(
+      'barcode scan redirects while module_barcode_scan is already off',
+      (tester) async {
+        final preferences = getIt<PreferencesController>();
+        final resolver = bundledResolver(
+          preferences,
+          off: {'module_barcode_scan'},
+        );
+        getIt.registerSingleton<FeatureModuleResolver>(
+          resolver,
+          dispose: (resolver) => resolver.dispose(),
+        );
+        router.dispose();
+        router = createAppRouter(
+          authService,
+          userController,
+          featureModules: resolver,
+        );
+        authService.signInForTest('uid-123');
+        await pumpRouterApp(tester);
+
+        router.go('/barcode-scan');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(location(), '/dashboard');
+        expect(find.byType(BarcodeScanView), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'an open pending review closes when receipt scanning turns off',
+      (tester) async {
+        registerFallbackValue(
+          RemoteConfigSettings(
+            fetchTimeout: Duration.zero,
+            minimumFetchInterval: Duration.zero,
+          ),
+        );
+        final catalog = bundledCatalog();
+        final defaults = catalog.remoteConfigDefaults(production: false);
+        final server = {...defaults};
+        final updates = StreamController<RemoteConfigUpdate>.broadcast();
+        addTearDown(updates.close);
+        final remoteConfig = _MockRemoteConfig();
+        when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+        when(remoteConfig.ensureInitialized).thenAnswer((_) async {});
+        when(
+          () => remoteConfig.setConfigSettings(any()),
+        ).thenAnswer((_) async {});
+        when(remoteConfig.fetchAndActivate).thenAnswer((_) async => true);
+        when(remoteConfig.activate).thenAnswer((_) async => true);
+        when(() => remoteConfig.getBool(any())).thenAnswer(
+          (invocation) =>
+              server[invocation.positionalArguments.single as String]!,
+        );
+        when(
+          () => remoteConfig.onConfigUpdated,
+        ).thenAnswer((_) => updates.stream);
+        final remote = FeatureModuleRemoteConfig(
+          remoteConfig,
+          defaults,
+          Logger(level: Level.off),
+        );
+        final resolver = FeatureModuleResolver(
+          catalog,
+          remote,
+          getIt<PreferencesController>(),
+        );
+        getIt.registerSingleton<FeatureModuleResolver>(
+          resolver,
+          dispose: (resolver) {
+            resolver.dispose();
+            remote.dispose();
+          },
+        );
+        await remote.start();
+        getIt.registerSingleton<PendingItemsController>(
+          PendingItemsController(
+            _MockReceiptIngestion(),
+            getIt<ProductService>(),
+            FakeReceiptRepository(),
+            Logger(level: Level.off),
+          ),
+        );
+        router.dispose();
+        router = createAppRouter(
+          authService,
+          userController,
+          featureModules: resolver,
+        );
+        authService.signInForTest('uid-123');
+        await pumpRouterApp(tester);
+        unawaited(router.push<Object>('/pending-items'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(PendingItemsView), findsOneWidget);
+
+        server['module_receipt_scan'] = false;
+        updates.add(RemoteConfigUpdate({'module_receipt_scan'}));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+
+        expect(resolver.isEnabled(FeatureModuleIds.receiptScan), isFalse);
+        expect(find.byType(PendingItemsView), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets('an open transfer picker closes when transfers turn off', (
+      tester,
+    ) async {
+      registerFallbackValue(
+        RemoteConfigSettings(
+          fetchTimeout: Duration.zero,
+          minimumFetchInterval: Duration.zero,
+        ),
+      );
+      final catalog = bundledCatalog();
+      final defaults = catalog.remoteConfigDefaults(production: false);
+      final server = {...defaults};
+      final updates = StreamController<RemoteConfigUpdate>.broadcast();
+      addTearDown(updates.close);
+      final remoteConfig = _MockRemoteConfig();
+      when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
+      when(remoteConfig.ensureInitialized).thenAnswer((_) async {});
+      when(
+        () => remoteConfig.setConfigSettings(any()),
+      ).thenAnswer((_) async {});
+      when(remoteConfig.fetchAndActivate).thenAnswer((_) async => true);
+      when(remoteConfig.activate).thenAnswer((_) async => true);
+      when(() => remoteConfig.getBool(any())).thenAnswer(
+        (invocation) =>
+            server[invocation.positionalArguments.single as String]!,
+      );
+      when(
+        () => remoteConfig.onConfigUpdated,
+      ).thenAnswer((_) => updates.stream);
+      final remote = FeatureModuleRemoteConfig(
+        remoteConfig,
+        defaults,
+        Logger(level: Level.off),
+      );
+      final resolver = FeatureModuleResolver(
+        catalog,
+        remote,
+        getIt<PreferencesController>(),
+      );
+      getIt.registerSingleton<FeatureModuleResolver>(
+        resolver,
+        dispose: (resolver) {
+          resolver.dispose();
+          remote.dispose();
+        },
+      );
+      await remote.start();
+      router.dispose();
+      router = createAppRouter(
+        authService,
+        userController,
+        featureModules: resolver,
+      );
+      authService.signInForTest('uid-123');
+      await pumpRouterApp(tester);
+      unawaited(
+        router.push<Object>(
+          '/select-products',
+          extra: const {
+            'fromLocationId': 'inv-1',
+            'toLocationId': 'inv-2',
+            'fromLocationName': 'Fridge',
+            'toLocationName': 'Pantry',
+          },
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SelectProductsView), findsOneWidget);
+
+      server['module_transfers'] = false;
+      updates.add(RemoteConfigUpdate({'module_transfers'}));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
+      expect(resolver.isEnabled(FeatureModuleIds.transfers), isFalse);
+      expect(find.byType(SelectProductsView), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     testWidgets('signing out of a protected page shows the landing page', (
       tester,

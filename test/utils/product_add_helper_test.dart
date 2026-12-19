@@ -224,9 +224,11 @@ void main() {
       tester.element(find.text('start')),
       userId: 'user',
     )..whenComplete(() => completed = true);
-    await tester.pump();
+    await tester.idle();
     expect(completed, isTrue);
     expect(await scanned, isFalse);
+    expect(find.byType(ReceiptScanView), findsNothing);
+    await tester.pump();
     expect(find.byType(ReceiptScanView), findsNothing);
   });
 
