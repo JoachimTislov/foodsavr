@@ -462,6 +462,7 @@ class _ProductListViewState extends State<ProductListView> {
         context,
         userId: userId,
         productIds: ids,
+        moduleId: FeatureModuleIds.inventory,
         onStart: _selection.clear,
         onChanged: reload,
       );

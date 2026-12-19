@@ -113,6 +113,7 @@ void main() {
   late _MutableLifecycle lifecycle;
   late FakeInventoryApi domainInventory;
   late FakeShoppingListsApi domainShopping;
+  late _FakePreferences preferences;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -165,7 +166,9 @@ void main() {
       ..registerSingleton<PurchaseHistoryService>(
         PurchaseHistoryService(Logger(level: Level.off)),
       )
-      ..registerSingleton<CollectionPreferencesController>(_FakePreferences());
+      ..registerSingleton<CollectionPreferencesController>(
+        preferences = _FakePreferences(),
+      );
     registerAppFlows();
   });
 
@@ -392,6 +395,7 @@ void main() {
   testWidgets(
     'check-off writes nothing when shopping lists turn off while the list is open',
     (tester) async {
+      preferences.moveBoughtImmediately = false;
       final resolver = liveResolver();
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1;
@@ -418,6 +422,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Milk'), findsOneWidget);
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
 
       await resolver.setHidden(FeatureModuleIds.shoppingLists, true);
       await tester.pump();
@@ -426,7 +431,12 @@ void main() {
       await tester.tap(find.byType(Checkbox));
       await tester.pump();
 
+      expect(find.text('Milk'), findsOneWidget);
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+      expect(
+        await getIt<PurchaseHistoryService>().loadChecked('shop-1'),
+        isEmpty,
+      );
     },
   );
 

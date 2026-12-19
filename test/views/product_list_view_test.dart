@@ -10,9 +10,17 @@ import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/widgets/inventory/list_sort_menu.dart';
 import 'package:foodsavr/widgets/product/view_mode_toggle.dart';
+import 'package:foodsavr/interfaces/i_bulk_items_repository.dart';
+import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/services/bulk_items_service.dart';
+import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/views/product_list_view.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
@@ -290,6 +298,93 @@ void main() {
       expect(find.byTooltip('Delete'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'selection move writes nothing when inventory turns off while the dialog is open',
+    (tester) async {
+      const owner = OwnerId('user');
+      harness.catalog.personal['user'] = {
+        'milk': const CatalogEntry(id: 'milk', ownerId: owner, name: 'Milk'),
+      };
+      await harness.inventory.addEntry(
+        owner,
+        product: harness.catalog.personal['user']!['milk']!.toSnapshot(),
+        quantity: 1,
+        operationId: const OperationId('seed-late-move'),
+      );
+      final collections = getIt<CollectionService>();
+      when(
+        () => collections.getCollectionsForUser(
+          'user',
+          type: CollectionType.inventory,
+        ),
+      ).thenAnswer(
+        (_) async => const [
+          Collection(id: 'inv', name: 'Fridge', productIds: [], userId: 'user'),
+          Collection(
+            id: 'pantry',
+            name: 'Pantry',
+            productIds: [],
+            userId: 'user',
+          ),
+        ],
+      );
+      final moves = <String>[];
+      getIt.registerSingleton<BulkItemsService>(
+        BulkItemsService(
+          _RecordingBulkRepository(moves),
+          getIt<ProductService>(),
+          Logger(level: Level.off),
+        ),
+      );
+      final resolver = liveResolver();
+      await pumpLive(tester, resolver);
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Milk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Move to…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pantry'), findsOneWidget);
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+      expect(find.text('Pantry'), findsOneWidget);
+      await tester.tap(find.text('Pantry'));
+      await tester.pump();
+
+      expect(moves, isEmpty);
+    },
+  );
+}
+
+class _RecordingBulkRepository implements IBulkItemsRepository {
+  _RecordingBulkRepository(this.moves);
+
+  final List<String> moves;
+
+  @override
+  Future<BulkUndo> move(
+    String userId,
+    Set<String> productIds, {
+    required String toId,
+    String? fromId,
+    void Function()? onRejected,
+  }) async {
+    moves.add(toId);
+    return () async {};
+  }
+
+  @override
+  Future<BulkDeletion> delete(
+    String userId,
+    Set<String> productIds, {
+    String? listId,
+    Set<String> textItemIds = const {},
+    void Function()? onRejected,
+  }) => throw UnimplementedError();
 }
 
 /// Full-width rounded banner behind [title].

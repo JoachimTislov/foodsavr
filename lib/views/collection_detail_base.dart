@@ -369,6 +369,13 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
   }
 
   Future<void> moveProduct(StockedProduct product) async {
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      currentCollection.type == CollectionType.shoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
+    if (!writesOn) return;
     final userId = currentCollection.userId;
     final inventories = await collectionService.getCollectionsForUser(
       userId,
@@ -390,6 +397,13 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
       ),
     );
     if (destination == null || !mounted) return;
+    final stillWrites = FeatureModuleScope.isEnabled(
+      context,
+      currentCollection.type == CollectionType.shoppingList
+          ? FeatureModuleIds.shoppingLists
+          : FeatureModuleIds.inventory,
+    );
+    if (!stillWrites) return;
     await changeItem(product.id, () async {
       try {
         await collectionService.moveProduct(
@@ -534,6 +548,9 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
     InventoryEntry entry, {
     required bool discard,
   }) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return Future<void>.value();
+    }
     final api = inventoryEntries;
     if (api == null) return Future<void>.value();
     return changeItem(entry.id.value, () async {
@@ -608,6 +625,9 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
           userId: currentCollection.userId,
           productIds: ids,
           fromId: currentCollection.id,
+          moduleId: currentCollection.type == CollectionType.shoppingList
+              ? FeatureModuleIds.shoppingLists
+              : FeatureModuleIds.inventory,
           onStart: selection.clear,
           onChanged: () => unawaited(reload()),
         );
