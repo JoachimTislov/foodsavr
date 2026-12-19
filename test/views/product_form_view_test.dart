@@ -305,6 +305,21 @@ void main() {
     });
   }
 
+  testWidgets('inventory off does not open the add form', (tester) async {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await openForm(
+      tester,
+      collectionId: 'inv',
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_inventory',
+      ),
+    );
+
+    expect(addButton, findsNothing);
+    expect(find.text('Add Product'), findsNothing);
+  });
+
   testWidgets('expiry tracking off saves new stock without a date', (
     tester,
   ) async {

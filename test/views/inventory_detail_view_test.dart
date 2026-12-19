@@ -450,4 +450,29 @@ void main() {
     expect(find.byTooltip('Select all'), findsOneWidget);
     expect(find.byTooltip('Select by status'), findsNothing);
   });
+
+  testWidgets('inventory off keeps stored stock and hides writes', (
+    tester,
+  ) async {
+    await seedEntries();
+    getIt.registerSingleton<InventoryApi>(domainInventory);
+    await pumpInventory(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        File(featureModuleCatalogAsset).readAsStringSync(),
+        remoteEnabled: (key) => key != 'module_inventory',
+      ),
+    );
+
+    expect(find.text('Fridge'), findsOneWidget);
+    expect(find.text('Milk'), findsWidgets);
+    expect(find.byTooltip('Add Product'), findsNothing);
+    expect(find.byTooltip('Consume one unit of this entry only'), findsNothing);
+    expect(
+      find.byTooltip(
+        'Discard this entry only — the product registration stays',
+      ),
+      findsNothing,
+    );
+  });
 }

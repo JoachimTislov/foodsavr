@@ -218,6 +218,10 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       context,
       FeatureModuleIds.expiryTracking,
     );
+    final writesOn = FeatureModuleScope.isEnabled(
+      context,
+      FeatureModuleIds.inventory,
+    );
     // Get status from product model
     final status = product.statusWithin(
       watchPropertyValue(
@@ -335,7 +339,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                         ),
                       ),
                     // Catalog products hold no stock of the user's.
-                    if (!product.isGlobal) ...[
+                    if (!product.isGlobal && writesOn) ...[
                       StockActionButtons(
                         actions: getIt.isRegistered<InventoryApi>()
                             ? StockActions.inventory(
@@ -436,11 +440,12 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                             ),
                           ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.edit),
-                          tooltip: 'a11y.editProduct'.tr(),
-                          onPressed: _edit,
-                        ),
+                        if (writesOn)
+                          IconButton(
+                            icon: const Icon(Icons.edit),
+                            tooltip: 'a11y.editProduct'.tr(),
+                            onPressed: _edit,
+                          ),
                         IconButton(
                           icon: Icon(Icons.delete, color: colorScheme.error),
                           tooltip: 'a11y.deleteProduct'.tr(),
@@ -451,7 +456,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                     const SizedBox(height: 16),
                     InkWell(
                       borderRadius: BorderRadius.circular(16),
-                      onTap: _edit,
+                      onTap: writesOn ? _edit : null,
                       child: ProductDetailsCard(product: product),
                     ),
                     const SizedBox(height: 32),

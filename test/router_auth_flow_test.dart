@@ -602,6 +602,33 @@ void main() {
       });
     }
 
+    for (final path in ['/my-inventory', '/dashboard/my-products']) {
+      testWidgets('$path stays while module_inventory is off', (tester) async {
+        final preferences = getIt<PreferencesController>();
+        final resolver = bundledResolver(
+          preferences,
+          off: {'module_inventory'},
+        );
+        getIt.registerSingleton<FeatureModuleResolver>(
+          resolver,
+          dispose: (resolver) => resolver.dispose(),
+        );
+        router.dispose();
+        router = createAppRouter(
+          authService,
+          userController,
+          featureModules: resolver,
+        );
+        authService.signInForTest('uid-123');
+        await pumpRouterApp(tester);
+
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(location(), path, reason: path);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
+
     testWidgets('signing out of a protected page shows the landing page', (
       tester,
     ) async {

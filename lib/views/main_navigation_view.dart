@@ -149,7 +149,7 @@ const _items = [
     Icons.inventory_2_outlined,
     Icons.inventory_2,
     'dashboard.myInventory',
-    module: FeatureModuleIds.inventory,
+    module: FeatureModuleIds.inventoryData,
   ),
   _NavItem(
     2,

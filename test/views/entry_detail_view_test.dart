@@ -180,6 +180,41 @@ void main() {
     expect(find.byIcon(Icons.event_busy), findsNothing);
   });
 
+  testWidgets('inventory off keeps the entry and hides writes', (tester) async {
+    const owner = OwnerId('user');
+    final added = await inventory.addEntry(
+      owner,
+      product: const ProductSnapshot(
+        productId: ProductId('milk'),
+        name: 'Milk',
+      ),
+      quantity: 1,
+      operationId: const OperationId('seed-inventory-off'),
+      expiryDate: DateTime.utc(2026, 12, 20),
+    );
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_inventory',
+        ),
+        child: EntryDetailView(ownerId: owner, entryId: added.id),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Dec 20, 2026'), findsOneWidget);
+    expect(find.text('Used'), findsNothing);
+    expect(find.text('Thrown away'), findsNothing);
+    expect(find.byTooltip('Move to another location'), findsNothing);
+    expect(find.byTooltip('Edit product'), findsNothing);
+    expect(find.byTooltip('Delete this entry'), findsOneWidget);
+  });
+
   testWidgets('move location button is enabled when idle and moves entry', (
     tester,
   ) async {

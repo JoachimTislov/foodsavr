@@ -279,8 +279,18 @@ void main() {
   /// A catalog whose inventory module is switched off remotely.
   final withoutInventory = FeatureModuleRegistry(const [
     FeatureModule(
-      id: FeatureModuleIds.inventory,
+      id: FeatureModuleIds.inventoryData,
       dependencies: [],
+      costClass: 'onDevice',
+      entitlement: 'standard',
+      userHideable: false,
+      trialable: false,
+      killSwitchable: false,
+      status: 'built',
+    ),
+    FeatureModule(
+      id: FeatureModuleIds.inventory,
+      dependencies: [FeatureModuleIds.inventoryData],
       costClass: 'onDevice',
       entitlement: 'standard',
       userHideable: false,
@@ -305,8 +315,18 @@ void main() {
   /// A catalog whose shopping-lists module is switched off remotely.
   final withoutShoppingLists = FeatureModuleRegistry(const [
     FeatureModule(
-      id: FeatureModuleIds.inventory,
+      id: FeatureModuleIds.inventoryData,
       dependencies: [],
+      costClass: 'onDevice',
+      entitlement: 'standard',
+      userHideable: false,
+      trialable: false,
+      killSwitchable: false,
+      status: 'built',
+    ),
+    FeatureModule(
+      id: FeatureModuleIds.inventory,
+      dependencies: [FeatureModuleIds.inventoryData],
       costClass: 'onDevice',
       entitlement: 'standard',
       userHideable: false,
@@ -329,19 +349,23 @@ void main() {
   ], remoteEnabled: (key) => key != 'module_shopping_lists');
 
   for (final width in [400.0, 1400.0]) {
-    testWidgets('a disabled inventory hides its destination at $width px', (
-      tester,
-    ) async {
-      final router = buildRouter(modules: withoutInventory);
-      await pump(tester, width, router);
+    testWidgets(
+      'a disabled inventory keeps its destination and hides shopping lists at $width px',
+      (tester) async {
+        final router = buildRouter(modules: withoutInventory);
+        await pump(tester, width, router);
 
-      expect(find.byIcon(Icons.inventory_2_outlined), findsNothing);
-      expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
-      expect(find.byIcon(Icons.home), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.settings_outlined).hitTestable());
-      await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/e');
-    });
+        expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+        expect(find.byIcon(Icons.home), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.inventory_2_outlined).hitTestable());
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/b');
+        await tester.tap(find.byIcon(Icons.settings_outlined).hitTestable());
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/e');
+      },
+    );
 
     testWidgets(
       'a disabled shopping list hides only its destination at $width px',
@@ -364,11 +388,13 @@ void main() {
   }
 
   testWidgets(
-    'the compact bar drops inventory and its dependent shopping list',
+    'the compact bar keeps inventory viewing and drops its dependent shopping list',
     (tester) async {
       await pump(tester, 400, buildRouter(modules: withoutInventory));
 
-      expect(find.byType(NavigationDestination), findsNWidgets(2));
+      expect(find.byType(NavigationDestination), findsNWidgets(3));
+      expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
     },
   );
 

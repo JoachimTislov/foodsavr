@@ -543,6 +543,12 @@ void main() {
         expect((parameters['module_basic_insights'] as Map)['defaultValue'], {
           'value': 'true',
         });
+        expect((parameters['module_barcode_scan'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_receipt_scan'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
         for (final key in [
           'module_shared_catalog',
           'module_transfers',

@@ -239,32 +239,46 @@ class _InventoryDetailViewState
                           contentPadding: EdgeInsets.zero,
                           title: Text(entry.product.name),
                           subtitle: Text(_entrySubtitle(entry)),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'inventory.entries.consumeTooltip'
-                                    .tr(),
-                                icon: const Icon(Icons.remove_circle_outline),
-                                onPressed:
-                                    busyProductIds.contains(entry.id.value)
-                                    ? null
-                                    : () => changeInventoryEntry(
-                                        entry,
-                                        discard: false,
+                          trailing:
+                              FeatureModuleScope.isEnabled(
+                                context,
+                                FeatureModuleIds.inventory,
+                              )
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip:
+                                          'inventory.entries.consumeTooltip'
+                                              .tr(),
+                                      icon: const Icon(
+                                        Icons.remove_circle_outline,
                                       ),
-                              ),
-                              IconButton(
-                                tooltip: 'inventory.entries.discardTooltip'
-                                    .tr(),
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed:
-                                    busyProductIds.contains(entry.id.value)
-                                    ? null
-                                    : () => _confirmDiscard(entry),
-                              ),
-                            ],
-                          ),
+                                      onPressed:
+                                          busyProductIds.contains(
+                                            entry.id.value,
+                                          )
+                                          ? null
+                                          : () => changeInventoryEntry(
+                                              entry,
+                                              discard: false,
+                                            ),
+                                    ),
+                                    IconButton(
+                                      tooltip:
+                                          'inventory.entries.discardTooltip'
+                                              .tr(),
+                                      icon: const Icon(Icons.delete_outline),
+                                      onPressed:
+                                          busyProductIds.contains(
+                                            entry.id.value,
+                                          )
+                                          ? null
+                                          : () => _confirmDiscard(entry),
+                                    ),
+                                  ],
+                                )
+                              : null,
                         ),
                     ],
                   ),
