@@ -1845,6 +1845,103 @@ class RiskBypassAuditTest(unittest.TestCase):
                 self.assertIn("| #10 | owner merge | risk/security (PR carries risk/security); ready at 0000010: the owner merges directly |", out)
 
 
+class RefusalRebaseTest(unittest.TestCase):
+    """#947: the strict ruleset refuses a green BEHIND merge; the gate rebases instead of failing."""
+
+    def run_main(self, candidate):
+        executed = []
+        comments = []
+
+        class FakeGitHub(OfflineGitHub):
+            def prs(self):
+                return [candidate]
+
+            def populate_patch_ids(self, prs):
+                pass
+
+            def risk_bypass_value(self):
+                return None, None
+
+            def execute(self, action, p, bypass=None):
+                executed.append((action, p.number))
+                if action == "merge":
+                    raise RuntimeError(
+                        "gh pr failed: X Pull request owner/repo#10 is not mergeable: "
+                        "the head branch is not up to date with the base branch."
+                    )
+                if p.dependabot:
+                    comments.append("@dependabot rebase")
+                    return "asked Dependabot to rebase"
+                return f"rebased onto develop as {p.head[:7]}"
+
+            def train_ref_states(self):
+                return {}
+
+            def sync_train(self, train_plan, **kwargs):
+                return []
+
+        stdout = io.StringIO()
+        env = {"AUTO_MERGE": "true", "AGENT_REVIEW": "true"}
+        with mock.patch.object(gate, "GitHub", FakeGitHub), \
+                mock.patch.object(gate, "serialize", return_value=True), \
+                mock.patch.object(gate.gitguardian_followup, "follow_up", return_value=([], [])), \
+                mock.patch.dict("os.environ", env, clear=True), \
+                redirect_stdout(stdout):
+            rc = gate.main(["--repo", "owner/repo", "--apply"])
+        return rc, executed, comments, stdout.getvalue()
+
+    def test_refused_dependabot_merge_requests_one_rebase(self):
+        candidate = pr(10, files=["docs/a.md"], author="dependabot[bot]", bot=True, author_association="NONE")
+        rc, executed, comments, out = self.run_main(candidate)
+        self.assertEqual(rc, 0)
+        self.assertIn("update", [a for a, _ in executed])
+        self.assertEqual(comments, ["@dependabot rebase"])
+        self.assertIn("asked Dependabot to rebase; merges on a later run once checks are green", out)
+        self.assertIn("rebase requested this run; waits for the new head's checks", out)
+        self.assertNotIn("failed: gh pr failed", out)
+
+    def test_refused_merge_rebases_via_the_branch_update(self):
+        candidate = pr(10, files=["docs/a.md"])
+        rc, executed, comments, out = self.run_main(candidate)
+        self.assertEqual(rc, 0)
+        self.assertEqual(comments, [])
+        self.assertIn("update", [a for a, _ in executed])
+        self.assertIn("rebased onto develop as 0000010; merges on a later run once checks are green", out)
+
+    def test_other_merge_failures_still_fail_the_run(self):
+        candidate = pr(10, files=["docs/a.md"])
+
+        class FakeGitHub(OfflineGitHub):
+            def prs(self):
+                return [candidate]
+
+            def populate_patch_ids(self, prs):
+                pass
+
+            def risk_bypass_value(self):
+                return None, None
+
+            def execute(self, action, p, bypass=None):
+                raise RuntimeError("gh pr failed: server error")
+
+            def train_ref_states(self):
+                return {}
+
+            def sync_train(self, train_plan, **kwargs):
+                return []
+
+        stdout = io.StringIO()
+        env = {"AUTO_MERGE": "true", "AGENT_REVIEW": "true"}
+        with mock.patch.object(gate, "GitHub", FakeGitHub), \
+                mock.patch.object(gate, "serialize", return_value=True), \
+                mock.patch.object(gate.gitguardian_followup, "follow_up", return_value=([], [])), \
+                mock.patch.dict("os.environ", env, clear=True), \
+                redirect_stdout(stdout):
+            rc = gate.main(["--repo", "owner/repo", "--apply"])
+        self.assertEqual(rc, 1)
+        self.assertIn("failed: gh pr failed: server error", stdout.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
 
