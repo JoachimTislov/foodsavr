@@ -22,8 +22,11 @@ function rulesPath() {
 }
 
 // FIRESTORE_EMULATOR_HOST is host:port, as set by the Firebase CLI.
+// The default matches the emulator port the app and the CI action use
+// (lib/utils/config.dart, .github/actions/start-firebase-emulators/action.yml);
+// test/constants/emulator_ports_test.dart fails when they drift apart.
 function emulatorAddress() {
-  const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || 'localhost:8080').split(':');
+  const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || 'localhost:8737').split(':');
   return { host, port: Number(port) };
 }
 
