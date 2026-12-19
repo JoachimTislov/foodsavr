@@ -100,7 +100,12 @@ class ProductAddHelper {
   Future<bool?> startExpiryFirstFlow(
     BuildContext context, {
     String? collectionId,
-  }) => BatchExpiryView.show(context, collectionId: collectionId);
+  }) {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return Future<bool?>.value();
+    }
+    return BatchExpiryView.show(context, collectionId: collectionId);
+  }
 
   /// Completes the flow with what the scanner returned: a barcode, a [Gs1Code],
   /// a chosen [CatalogEntry] candidate, a [RegistrationDraft], or a
