@@ -343,21 +343,43 @@
       function registerServiceWorker() {
         if (!('serviceWorker' in navigator) || registerServiceWorker.done) return;
         registerServiceWorker.done = true;
-        const hadController = Boolean(navigator.serviceWorker.controller);
-        navigator.serviceWorker.addEventListener('controllerchange', function () {
-          // A new deploy activated while this page was already controlled;
-          // reload once so the open tab uses the new bundle.
-          if (!hadController || registerServiceWorker.reloaded) return;
-          registerServiceWorker.reloaded = true;
-          window.location.reload();
-        });
         navigator.serviceWorker
           .register('sw.js', { updateViaCache: 'none' })
           .then(function (registration) {
+            registerServiceWorker.registration = registration;
             registration.update().catch(function () {});
           })
           .catch(function () {});
       }
+
+      // The app asks for this once the user accepts the Refresh banner. Nothing
+      // reloads on its own: a forced reload discards unsaved input, and a
+      // Flutter release bundle cannot be swapped in place, so the user chooses
+      // when to pay for the full reload.
+      function applyUpdate() {
+        var registration = registerServiceWorker.registration;
+        var waiting = registration && registration.waiting;
+        if (!waiting) {
+          window.location.reload();
+          return;
+        }
+        applyUpdate.pending = true;
+        waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+
+      window.addEventListener('foodsavr-apply-update', applyUpdate);
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          // The waiting worker took over because applyUpdate asked it to; the
+          // open tab still runs the old bundle, so reload it now.
+          if (applyUpdate.pending) {
+            applyUpdate.pending = false;
+            window.location.reload();
+          }
+        });
+      }
+
       // Claiming the page on `load` intercepts in-flight Flutter/CanvasKit
       // requests and can leave the engine with no root mount (#705).
       window.addEventListener('flutter-first-frame', registerServiceWorker, {
