@@ -274,4 +274,32 @@ void main() {
       expect(undated, 1);
     },
   );
+
+  test(
+    'finish writes nothing when inventory turns off after a scan is accepted',
+    () async {
+      final harness = AddProductHarness();
+      await harness.register();
+      harness.openFoodFacts.known['7038010000737'] = 'Tine Helmelk';
+      final modules = liveResolver();
+      final controller = MultiScanController(
+        getIt<CatalogApi>(),
+        getIt<InventoryApi>(),
+        getIt<ScanStockService>(),
+        'user',
+        modules: modules,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.accept('7038010000737', 'en', at: DateTime(2027));
+      expect(controller.batches, isNotEmpty);
+
+      await modules.setHidden('inventory', true);
+      expect(await controller.finish(null, (_) async => true), isFalse);
+      expect(
+        await harness.inventory.listEntries(const OwnerId('user')),
+        isEmpty,
+      );
+    },
+  );
 }

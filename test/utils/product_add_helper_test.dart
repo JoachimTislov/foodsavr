@@ -193,16 +193,74 @@ void main() {
   testWidgets('scanReceipt does nothing while receipt scanning is off', (
     tester,
   ) async {
-    bool? scanned;
-    await start(
-      tester,
-      (context) async => scanned = await helper.scanReceipt(context),
-      modules: without('module_receipt_scan'),
+    harness.useTallWindow(tester);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) {
+            final page = Scaffold(
+              body: Builder(
+                builder: (context) =>
+                    TextButton(onPressed: () {}, child: const Text('start')),
+              ),
+            );
+            return FeatureModuleScope(
+              modules: without('module_receipt_scan'),
+              child: page,
+            );
+          },
+        ),
+      ],
     );
-
-    expect(scanned, isFalse);
+    addTearDown(router.dispose);
+    await pumpLocalized(tester, null, routerConfig: router);
+    var completed = false;
+    final scanned = helper.scanReceipt(tester.element(find.text('start')))
+      ..whenComplete(() => completed = true);
+    await tester.idle();
+    expect(completed, isTrue);
+    expect(await scanned, isFalse);
+    expect(find.byType(ReceiptScanView), findsNothing);
+    await tester.pump();
     expect(find.byType(ReceiptScanView), findsNothing);
   });
+
+  testWidgets(
+    'finishAddProductFlow writes nothing when inventory turns off first',
+    (tester) async {
+      harness.openFoodFacts.known['7038010009457'] = 'Lettmelk';
+      final resolver = liveResolver();
+      harness.useTallWindow(tester);
+      await pumpLocalized(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: Scaffold(
+            body: Builder(
+              builder: (context) =>
+                  TextButton(onPressed: () {}, child: const Text('start')),
+            ),
+          ),
+        ),
+      );
+
+      await resolver.setHidden(FeatureModuleIds.inventory, true);
+      await tester.pump();
+      final finished = helper.finishAddProductFlow(
+        tester.element(find.text('start')),
+        '7038010009457',
+      );
+      await tester.pump();
+      await tester.idle();
+
+      expect(
+        await harness.inventory.listEntries(const OwnerId('user')),
+        isEmpty,
+      );
+      expect(finished, completes);
+    },
+  );
 
   testWidgets('the receipt scanner refuses to open while receipt scanning is '
       'off', (tester) async {

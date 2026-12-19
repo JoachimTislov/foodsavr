@@ -165,6 +165,12 @@ class MultiScanController extends ChangeNotifier {
     Future<bool> Function(RegistrationDraft draft) editUnknown,
   ) async {
     if (saving || batches.isEmpty) return false;
+    final live = modules;
+    if (live != null &&
+        (!live.isEnabled(FeatureModuleIds.inventory) ||
+            !live.isEnabled(FeatureModuleIds.barcodeScan))) {
+      return false;
+    }
     saving = true;
     notifyListeners();
     try {
