@@ -26,10 +26,9 @@ Run the app in Chrome against the emulators with `make dev-chrome`. You need the
 
 It's 2026, we know a lot of code is written with help from AI. That's awesome! We just ask that you stay in the driver's seat. To help us understand the context of your changes, the pull request template asks for:
 
-*   **Agent-Session:** `none (human)` for human-written commits; agent commits carry the trailer themselves (`make hooks`)
-*   **Authored-By:** Your Name/Handle
-*   **Harness:** the agent harness (e.g. `opencode`, `claude-code`, `t3-code`)
-*   **Model-Used:** exact model ID (e.g. `claude-opus-5-5`, `grok-4.6`)
+*   **Model-Used:** exact model ID (e.g. `claude-opus-5-5`, `grok-4.6`) on agent PRs
+
+Agent commits carry the `Agent-Session: <harness>:<id>` git trailer themselves (`make hooks`), which identifies the session and harness, so the PR body repeats none of it. Human-only PRs declare `Agent-Session: none (human)` in the body.
 
 The Summary and Evidence sections then say what changed and why it works.
 

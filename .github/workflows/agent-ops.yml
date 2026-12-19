@@ -373,7 +373,6 @@ jobs:
           ARTIFACTS: ${{ runner.temp }}/agent
         run: |
           title="$(gh issue view "$ISSUE" --json title --jq .title)"
-          harness="${SESSION%%:*}"
           model="$MODEL"
           if [ -z "$model" ] && [ -f "$ARTIFACTS/result.json" ]; then
             model="$(jq -r '[.steps[]?.selected_model // empty] | map(select(length > 0)) | unique | join(", ")' "$ARTIFACTS/result.json" 2>/dev/null || true)"
@@ -432,12 +431,6 @@ jobs:
             echo "**Door:** two-way. ${door_note} ${ci_note}"
             echo
             echo "**Blast Radius:** medium - see the touched files"
-            echo
-            echo "### AI disclosure"
-            echo
-            echo "**Authored-By:** agent-implement workflow, run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            echo
-            echo "**Harness:** ${harness}"
             echo
             echo "**Model-Used:** ${model}"
           } > "$RUNNER_TEMP/pr-body.md"
