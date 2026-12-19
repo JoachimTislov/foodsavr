@@ -88,6 +88,9 @@ SCOPE = ("lib/", "packages/", "web/", "assets/", "android/", "test/", "integrati
 RISK_BYPASS_VAR = "RISK_BYPASS_UNTIL"
 # Outcome prefix of a merge the readiness rule (#635) stopped on the live head.
 NOT_READY = "not ready"
+# Branch-ruleset refusal for a head behind the base (#947): the strict up-to-date
+# policy makes GitHub refuse even an API rebase-merge, so the gate rebases instead.
+NOT_UP_TO_DATE = re.compile(r"not up to date with the base branch", re.IGNORECASE)
 # Long-lived branches whose GitGuardian checks get a follow-up issue.
 FOLLOW_UP_BRANCHES = (BASE, *TOPOLOGY_CHANNELS["full-channels"])
 KEPT_HOLD_PATHS = {
@@ -1365,6 +1368,7 @@ def main(argv: list[str] | None = None) -> int:
     mutated_last = False
     seen: dict[int, PR] = {}  # every PR read this run, so a PR merged here still gets its follow-up
     retried: set[int] = set()
+    rebased: set[int] = set()  # PRs whose not-up-to-date merge was turned into a rebase this run (#947)
     capacity: tuple[bool, str] | None = None
     for _ in range(args.max_merges * 2 + 2):
         prs = gh.prs()
@@ -1428,7 +1432,21 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 outcome = gh.execute(action, pr, bypass=(lifted, bypass_until) if lifted and bypass_until else None)
             except RuntimeError as error:
-                outcome, status = f"failed: {error}", 1
+                if action == "merge" and args.apply and NOT_UP_TO_DATE.search(str(error)):
+                    if pr.number in rebased:
+                        # The rebase was already requested this run; the plan re-reads on the next run.
+                        outcome = f"{NOT_READY} at {pr.head[:7]}: rebase requested this run; waits for the new head's checks"
+                    else:
+                        # The branch ruleset requires an up-to-date head (#947): rebase the
+                        # candidate the sanctioned way and merge on a later run, instead of
+                        # failing the run and stalling the train behind an external rebase.
+                        rebased.add(pr.number)
+                        try:
+                            outcome = f"{gh.execute('update', pr)}; merges on a later run once checks are green"
+                        except RuntimeError as update_error:
+                            outcome, status = f"failed: {update_error}", 1
+                else:
+                    outcome, status = f"failed: {error}", 1
             done.append(f"#{pr.number}: {action} — {outcome}")
             print(done[-1], flush=True)
             skipped = outcome.startswith(("failed", NOT_READY))
