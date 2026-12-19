@@ -138,7 +138,8 @@
     "lookupError": "Could not look up the product.",
     "scanTorchHint": "Try turning on the torch",
     "scanFocusHint": "Hold the package steady, not too close",
-    "scanManualHint": "You can enter the barcode manually"
+    "scanManualHint": "You can enter the barcode manually",
+    "unknownScan": "Unknown {barcode}, scanned {time}"
   },
   "brand": {
     "name": "LettMat",

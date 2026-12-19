@@ -138,7 +138,8 @@
     "lookupError": "Kunne ikke slå opp produktet.",
     "scanTorchHint": "Prøv å slå på lommelykten",
     "scanFocusHint": "Hold pakken stødig, ikke for nært",
-    "scanManualHint": "Du kan skrive inn strekkoden manuelt"
+    "scanManualHint": "Du kan skrive inn strekkoden manuelt",
+    "unknownScan": "Ukjent {barcode}, skannet {time}"
   },
   "brand": {
     "name": "LettMat",
