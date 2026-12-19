@@ -26,7 +26,8 @@ Run the app in Chrome against the emulators with `make dev-chrome`. You need the
 
 It's 2026, we know a lot of code is written with help from AI. That's awesome! We just ask that you stay in the driver's seat. To help us understand the context of your changes, the pull request template asks for:
 
-*   **Author-By:** Your Name/Handle
+*   **Agent-Session:** `none (human)` for human-written commits; agent commits carry the trailer themselves (`make hooks`)
+*   **Authored-By:** Your Name/Handle
 *   **Model-Used:** exact model ID (e.g. `claude-opus-5-5`, `grok-4.6`)
 
 The Summary and Evidence sections then say what changed and why it works.

@@ -2866,7 +2866,7 @@ class TraceabilityTest(unittest.TestCase):
         filled = self.check_pr("**Model-Used:** grok-4.6\n")
         self.assertEqual(filled.returncode, 0)
         self.assertEqual(json.loads(filled.stdout)["model_used"], "grok-4.6")
-        template = "*   **Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6 -->"
+        template = "**Model-Used:** <!-- exact model ID, e.g. claude-opus-5-5 or grok-4.6; agentctl sessions current / AGENT_MODEL -->"
         self.assertEqual(self.tr.declared_model(template), "")
         for rejected in (
             "*   **Model-Used:** provider session `claude-code:abc`",
