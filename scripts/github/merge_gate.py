@@ -1238,6 +1238,29 @@ class GitHub:
         out = json.loads(self.run("api", "graphql", "-f", f"query={mutation}", "-F", f"id={pr.node_id}", "-F", f"head={pr.head}"))
         return f"rebased onto {BASE} as {out['data']['updatePullRequestBranch']['pullRequest']['headRefOid'][:7]}"
 
+    def request_dependabot_rebase(self, pr: PR) -> str:
+        """Post the rebase command as an actor Dependabot honors (#947).
+
+        Dependabot honors ``@dependabot rebase`` from an actor with push access:
+        the workflow's own token (``github-actions[bot]`` with ``contents: write``,
+        passed as ``COMMANDS_TOKEN``) qualifies, while the Release-Gate App's
+        comments are ignored ("only users with push access"). Local runs have no
+        ``COMMANDS_TOKEN`` and post as the caller (the owner), which Dependabot
+        also honors.
+        """
+        token = os.environ.get("COMMANDS_TOKEN")
+        if not token:
+            self.run("pr", "comment", str(pr.number), "--repo", self.repo, "--body", REBASE_COMMAND)
+            return "asked Dependabot to rebase"
+        result = subprocess.run(
+            ["gh", "pr", "comment", str(pr.number), "--repo", self.repo, "--body", REBASE_COMMAND],
+            capture_output=True, text=True,
+            env={**os.environ, "GH_TOKEN": token},
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"gh pr comment failed: {result.stderr.strip()}")
+        return "asked Dependabot to rebase"
+
     def execute(self, action: str, pr: PR, bypass: tuple[list[str], str, date] | None = None) -> str:
         """Run one planned action; ``bypass`` carries the lifted holds, ceiling and expiry of a bypassed merge."""
         if not self.apply:
@@ -1462,14 +1485,15 @@ def main(argv: list[str] | None = None) -> int:
                         # The branch ruleset requires an up-to-date head (#947): rebase the
                         # candidate the sanctioned way and merge on a later run, instead of
                         # failing the run and stalling the train behind an external rebase.
-                        # A Dependabot PR that already refused a rebase gets the branch
-                        # update directly; another comment would be refused again.
+                        # Dependabot PRs get the native rebase command, posted as an actor
+                        # Dependabot honors; the branch update is the fallback for a
+                        # Dependabot that refused the rebase and for every other PR.
                         rebased.add(pr.number)
                         try:
-                            if pr.dependabot and pr.rebase_refused:
-                                outcome = f"{gh.rebase_branch(pr)}; merges on a later run once checks are green"
+                            if pr.dependabot and not pr.rebase_refused:
+                                outcome = f"{gh.request_dependabot_rebase(pr)}; merges on a later run once checks are green"
                             else:
-                                outcome = f"{gh.execute('update', pr)}; merges on a later run once checks are green"
+                                outcome = f"{gh.rebase_branch(pr)}; merges on a later run once checks are green"
                         except RuntimeError as update_error:
                             outcome, status = f"failed: {update_error}", 1
                 else:
