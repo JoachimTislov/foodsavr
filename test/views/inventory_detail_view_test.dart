@@ -466,6 +466,7 @@ void main() {
 
     expect(find.text('Fridge'), findsOneWidget);
     expect(find.text('Milk'), findsWidgets);
+    expect(find.text('Register what you already have'), findsNothing);
     expect(find.byTooltip('Add Product'), findsNothing);
     expect(find.byTooltip('Consume one unit of this entry only'), findsNothing);
     expect(

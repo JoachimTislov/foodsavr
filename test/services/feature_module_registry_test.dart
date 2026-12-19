@@ -549,6 +549,18 @@ void main() {
         expect((parameters['module_receipt_scan'] as Map)['defaultValue'], {
           'value': 'true',
         });
+        expect((parameters['module_reminders'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_meal_suggestions'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_bulk_actions'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_sharing'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
         for (final key in [
           'module_shared_catalog',
           'module_transfers',

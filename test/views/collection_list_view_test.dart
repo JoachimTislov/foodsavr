@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/views/collection_list_view.dart';
@@ -173,4 +177,41 @@ void main() {
     expect(fab(tester).onPressed, isNotNull);
     expect(find.byIcon(Icons.add), findsOneWidget);
   });
+
+  testWidgets(
+    'inventory off keeps stored inventories and hides Add Inventory',
+    (tester) async {
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          startLocale: const Locale('en'),
+          saveLocale: false,
+          path: 'assets/translations',
+          assetLoader: TestTranslationLoader(),
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: FeatureModuleScope(
+                modules: FeatureModuleRegistry.parse(
+                  catalog,
+                  remoteEnabled: (key) => key != 'module_inventory',
+                ),
+                child: const CollectionListView(
+                  typeFilter: CollectionType.inventory,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pantry'), findsOneWidget);
+      expect(find.byTooltip('Add Inventory'), findsNothing);
+      expect(find.byType(FloatingActionButton), findsNothing);
+    },
+  );
 }

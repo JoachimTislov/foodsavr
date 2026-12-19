@@ -185,6 +185,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
 
   /// False while expiry tracking is off: the form keeps stock undated.
   bool _expiryOn = true;
+  bool _closingForModule = false;
 
   /// The barcode a later scan looks up: padded to 13 digits, like a scan.
   String? _storedBarcode(String? barcode) =>
@@ -224,6 +225,11 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_closingForModule &&
+        !FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      _closingForModule = true;
+      scheduleModuleOffPop(context);
+    }
     final expiryOn = FeatureModuleScope.isEnabled(
       context,
       FeatureModuleIds.expiryTracking,
@@ -368,6 +374,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   }
 
   Future<void> _save() => _saveGuard.run(() async {
+    if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
+      return;
+    }
     final userId = _userId;
     if (!_formKey.currentState!.validate() || userId == null) return;
 

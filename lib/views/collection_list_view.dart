@@ -22,6 +22,8 @@ import '../widgets/common/refresh_on_return.dart';
 import '../widgets/common/retry_scaffold.dart';
 import 'collection_detail_view.dart';
 import '../utils/product_add_helper.dart';
+import '../platform/feature_modules/feature_module_scope.dart';
+import '../services/feature_module_registry.dart';
 
 class CollectionListView extends StatefulWidget {
   final CollectionType? typeFilter;
@@ -113,10 +115,19 @@ class _CollectionListViewState extends State<CollectionListView> {
     }
   }
 
+  bool get _writesOn {
+    final shopping = widget.typeFilter == CollectionType.shoppingList;
+    return FeatureModuleScope.isEnabled(
+      context,
+      shopping ? FeatureModuleIds.shoppingLists : FeatureModuleIds.inventory,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final writesOn = _writesOn;
     final master = RetryScaffold(
       errorMessage: 'collection.loadError'.tr(),
       onRefresh: _fetchCollections,
@@ -127,29 +138,34 @@ class _CollectionListViewState extends State<CollectionListView> {
       },
       fetchOnInit: true,
       isBodyScrollable: true,
-      floatingActionButton: ListenableBuilder(
-        listenable: _controller,
-        // The kickstart offers the first one.
-        builder: (context, _) => _controller.collections.isEmpty
-            ? const SizedBox.shrink()
-            : ValueListenableBuilder<bool>(
-                valueListenable: getIt<CollectionCreateFlow>().guard.busy,
-                builder: (context, busy, _) => FloatingActionButton(
-                  heroTag:
-                      'collection_list_fab_${widget.typeFilter?.name ?? 'all'}',
-                  tooltip: widget.typeFilter == CollectionType.shoppingList
-                      ? 'collection.add_shopping_list'.tr()
-                      : 'collection.add_inventory'.tr(),
-                  onPressed: busy ? null : _createCollection,
-                  child: busy
-                      ? const SizedBox.square(
-                          dimension: 24, // Material icon size.
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.add),
-                ),
-              ),
-      ),
+      floatingActionButton: !writesOn
+          ? null
+          : ListenableBuilder(
+              listenable: _controller,
+              // The kickstart offers the first one.
+              builder: (context, _) => _controller.collections.isEmpty
+                  ? const SizedBox.shrink()
+                  : ValueListenableBuilder<bool>(
+                      valueListenable: getIt<CollectionCreateFlow>().guard.busy,
+                      builder: (context, busy, _) => FloatingActionButton(
+                        heroTag:
+                            'collection_list_fab_${widget.typeFilter?.name ?? 'all'}',
+                        tooltip:
+                            widget.typeFilter == CollectionType.shoppingList
+                            ? 'collection.add_shopping_list'.tr()
+                            : 'collection.add_inventory'.tr(),
+                        onPressed: busy ? null : _createCollection,
+                        child: busy
+                            ? const SizedBox.square(
+                                dimension: 24, // Material icon size.
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.add),
+                      ),
+                    ),
+            ),
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) => CustomScrollView(
@@ -252,6 +268,7 @@ class _CollectionListViewState extends State<CollectionListView> {
   }
 
   Future<void> _createCollection() async {
+    if (!_writesOn) return;
     final created = await getIt<CollectionCreateFlow>().run(
       context,
       widget.typeFilter ?? CollectionType.inventory,

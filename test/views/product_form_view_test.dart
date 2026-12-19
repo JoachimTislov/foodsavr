@@ -24,11 +24,13 @@ import 'package:foodsavr/services/scan_stock_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/product_form_view.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/feature_modules.dart';
 import '../support/fake_product_repository.dart';
 import '../support/recording_error_reporter.dart';
 import '../support/app_flows.dart';
@@ -315,6 +317,52 @@ void main() {
         remoteEnabled: (key) => key != 'module_inventory',
       ),
     );
+
+    expect(addButton, findsNothing);
+    expect(find.text('Add Product'), findsNothing);
+  });
+
+  testWidgets('an open add form closes when inventory turns off', (
+    tester,
+  ) async {
+    final resolver = liveResolver();
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          path: 'assets/translations',
+          fallbackLocale: const Locale('en'),
+          child: Builder(
+            builder: (context) => MaterialApp(
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              home: FeatureModuleResolverScope(
+                resolver: resolver,
+                child: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () =>
+                          ProductFormView.show(context, collectionId: 'inv'),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    expect(addButton, findsOneWidget);
+
+    await resolver.setHidden(FeatureModuleIds.inventory, true);
+    await settle(tester);
 
     expect(addButton, findsNothing);
     expect(find.text('Add Product'), findsNothing);

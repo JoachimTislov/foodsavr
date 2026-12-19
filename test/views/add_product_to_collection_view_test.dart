@@ -6,14 +6,20 @@ import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
+import 'dart:io';
+
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/views/add_product_to_collection_view.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/product/product_icon.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/feature_modules.dart';
 import '../helpers/test_translation_loader.dart';
 
 class _MockAuthService extends Mock implements IAuthService {}
@@ -149,5 +155,100 @@ void main() {
     verify(
       () => collectionService.addProductsToCollection('shop-1', [added.id]),
     ).called(1);
+  });
+
+  testWidgets('shopping lists off does not open the add picker', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final catalogYaml = File(featureModuleCatalogAsset).readAsStringSync();
+
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        startLocale: const Locale('en'),
+        saveLocale: false,
+        path: 'assets/translations',
+        assetLoader: translations,
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            home: FeatureModuleScope(
+              modules: FeatureModuleRegistry.parse(
+                catalogYaml,
+                remoteEnabled: (key) => key != 'module_shopping_lists',
+              ),
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () =>
+                        AddProductToCollectionView.show(context, 'shop-1'),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your products'), findsNothing);
+    expect(find.text('Oat Barista'), findsNothing);
+  });
+
+  testWidgets('an open add picker closes when shopping lists turn off', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final resolver = liveResolver();
+
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        startLocale: const Locale('en'),
+        saveLocale: false,
+        path: 'assets/translations',
+        assetLoader: translations,
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            home: FeatureModuleResolverScope(
+              resolver: resolver,
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () =>
+                        AddProductToCollectionView.show(context, 'shop-1'),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oat Barista'), findsOneWidget);
+
+    await resolver.setHidden(FeatureModuleIds.shoppingLists, true);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Oat Barista'), findsNothing);
+    expect(find.text('Your products'), findsNothing);
   });
 }

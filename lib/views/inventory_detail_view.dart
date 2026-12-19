@@ -322,6 +322,10 @@ class _InventoryDetailViewState
             if (items.length <= 3 &&
                 FeatureModuleScope.isEnabled(
                   context,
+                  FeatureModuleIds.inventory,
+                ) &&
+                FeatureModuleScope.isEnabled(
+                  context,
                   FeatureModuleIds.expiryTracking,
                 ))
               SliverToBoxAdapter(
