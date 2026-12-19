@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
@@ -136,6 +140,39 @@ void main() {
 
     final updated = await inventory.getEntry(owner, added.id);
     expect(updated?.expiryDate, isNull);
+  });
+
+  testWidgets('hides expiry editing while expiry tracking is off', (
+    tester,
+  ) async {
+    const owner = OwnerId('user');
+    final added = await inventory.addEntry(
+      owner,
+      product: const ProductSnapshot(
+        productId: ProductId('milk'),
+        name: 'Milk',
+      ),
+      quantity: 1,
+      operationId: const OperationId('seed-gated'),
+      expiryDate: DateTime.utc(2026, 12, 20),
+    );
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+
+    await pumpLocalized(
+      tester,
+      FeatureModuleScope(
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_expiry_tracking',
+        ),
+        child: EntryDetailView(ownerId: owner, entryId: added.id),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.byIcon(Icons.event_available), findsNothing);
+    expect(find.byIcon(Icons.event_busy), findsNothing);
   });
 
   testWidgets('move location button is enabled when idle and moves entry', (

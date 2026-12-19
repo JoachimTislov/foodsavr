@@ -117,7 +117,8 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
   );
 
   /// The user asked for [action], and an insight tile is not already offering
-  /// it. Import is not an entry in [DashboardEntryAction]; it always stays.
+  /// it. Import is not an entry in [DashboardEntryAction]; it stays while
+  /// shopping lists are on.
   bool _wants(PreferencesController preferences, DashboardEntryAction action) {
     final insight = switch (action) {
       DashboardEntryAction.scanReceipt => DashboardAction.scanReceipt,
@@ -192,11 +193,12 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   label: 'product.add_expiry'.tr(),
                   onTap: () => _run(DashboardAction.addExpiry),
                 ),
-              DashboardActionButton(
-                icon: Icons.playlist_add,
-                label: 'dashboard.import'.tr(),
-                onTap: _import,
-              ),
+              if (enabled(FeatureModuleIds.shoppingLists))
+                DashboardActionButton(
+                  icon: Icons.playlist_add,
+                  label: 'dashboard.import'.tr(),
+                  onTap: _import,
+                ),
               if (_wants(preferences, DashboardEntryAction.exportData))
                 DashboardActionButton(
                   icon: Icons.download,
@@ -208,7 +210,8 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                     logger: widget.logger,
                   ),
                 ),
-              if (_wants(preferences, DashboardEntryAction.createShoppingList))
+              if (enabled(FeatureModuleIds.shoppingLists) &&
+                  _wants(preferences, DashboardEntryAction.createShoppingList))
                 DashboardActionButton(
                   icon: Icons.add_shopping_cart,
                   label: 'dashboard.createShoppingList'.tr(),
@@ -231,7 +234,8 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   label: 'dashboard.globalProducts'.tr(),
                   onTap: () => context.go('/dashboard/registry'),
                 ),
-              if (_wants(preferences, DashboardEntryAction.activity))
+              if (enabled(FeatureModuleIds.activity) &&
+                  _wants(preferences, DashboardEntryAction.activity))
                 DashboardActionButton(
                   icon: Icons.history,
                   label: 'activity.title'.tr(),

@@ -156,6 +156,7 @@ const _items = [
     Icons.shopping_cart_outlined,
     Icons.shopping_cart,
     'dashboard.shoppingList',
+    module: FeatureModuleIds.shoppingLists,
   ),
 ];
 

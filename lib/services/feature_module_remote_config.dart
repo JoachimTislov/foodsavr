@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:logger/logger.dart';
 
 /// The remote step of module resolution (ADR 0008): one Remote Config boolean
@@ -9,9 +10,9 @@ import 'package:logger/logger.dart';
 /// percentage rollouts. Remote Config never gates plans.
 ///
 /// Starts from the bundled defaults, so resolution works offline and before
-/// the first fetch; [start] fetches once and then follows real-time updates
-/// where the platform supports them. Without a [FirebaseRemoteConfig]
-/// (emulator runs) the bundled defaults stay.
+/// the first fetch; [start] fetches once, follows real-time updates where the
+/// platform supports them, and [refresh] fetches again when the app resumes.
+/// Without a [FirebaseRemoteConfig] (emulator runs) the bundled defaults stay.
 class FeatureModuleRemoteConfig extends ChangeNotifier {
   final FirebaseRemoteConfig? _remoteConfig;
   final Map<String, bool> _defaults;
@@ -19,13 +20,17 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
   final List<Duration> _retryDelays;
   late Map<String, bool> _values = Map.of(_defaults);
   StreamSubscription<RemoteConfigUpdate>? _updates;
+  AppLifecycleListener? _lifecycle;
   Future<bool>? _cachedLoad;
   bool _defaultsLoaded = false;
   bool _started = false;
   bool _disposed = false;
 
   /// How often a launch may fetch again. Real-time updates do not wait for it.
-  static const minimumFetchInterval = Duration(hours: 1);
+  /// Five minutes is Firebase's documented development floor: a kill switch
+  /// still reaches a client whose real-time connection dropped, without
+  /// fetching on every resume.
+  static const minimumFetchInterval = Duration(minutes: 5);
   static const fetchTimeout = Duration(seconds: 10);
 
   /// Waits before each retry of a failed first fetch (#730). Bounded: after
@@ -80,19 +85,11 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
     if (remoteConfig == null || _started || _disposed) return;
     _started = true;
     if (!await _ensureDefaultsLoaded() || _disposed) return;
-    try {
-      await remoteConfig.setConfigSettings(
-        RemoteConfigSettings(
-          fetchTimeout: fetchTimeout,
-          minimumFetchInterval: minimumFetchInterval,
-        ),
-      );
-    } catch (e) {
-      _logger.w('Could not apply Remote Config settings: $e');
-    }
+    await _setFetchInterval(remoteConfig, minimumFetchInterval);
     await _fetchWithRetry(remoteConfig);
     if (_disposed) return;
     _refresh();
+    _lifecycle ??= AppLifecycleListener(onResume: () => unawaited(refresh()));
     try {
       _updates = remoteConfig.onConfigUpdated.listen(
         (update) async {
@@ -112,6 +109,37 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
     } catch (e) {
       // Platforms without real-time listeners pick up changes on the next fetch.
       _logger.w('Remote Config real-time updates unavailable: $e');
+    }
+  }
+
+  /// Fetches again after the app returns to the foreground, so a kill switch
+  /// published while the app was backgrounded applies without a restart.
+  /// Resume ignores [minimumFetchInterval]: a toggle in the last few minutes
+  /// still has to reach a client whose real-time connection dropped.
+  Future<void> refresh() async {
+    final remoteConfig = _remoteConfig;
+    if (remoteConfig == null || !_started || _disposed) return;
+    await _setFetchInterval(remoteConfig, Duration.zero);
+    await _fetchWithRetry(remoteConfig);
+    if (_disposed) return;
+    await _setFetchInterval(remoteConfig, minimumFetchInterval);
+    if (_disposed) return;
+    _refresh();
+  }
+
+  Future<void> _setFetchInterval(
+    FirebaseRemoteConfig remoteConfig,
+    Duration interval,
+  ) async {
+    try {
+      await remoteConfig.setConfigSettings(
+        RemoteConfigSettings(
+          fetchTimeout: fetchTimeout,
+          minimumFetchInterval: interval,
+        ),
+      );
+    } catch (e) {
+      _logger.w('Could not apply Remote Config settings: $e');
     }
   }
 
@@ -154,6 +182,7 @@ class FeatureModuleRemoteConfig extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _updates?.cancel();
+    _lifecycle?.dispose();
     super.dispose();
   }
 }

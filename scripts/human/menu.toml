@@ -299,6 +299,17 @@ needs = "firebase login with access to the project"
 vars = [{ name = "ENV", prompt = "Environment (deploy/instance.yaml)", default = "production", required = true }]
 
 [[entry]]
+id = "publish-remote-config"
+group = "release"
+title = "Publish missing feature-module Remote Config keys"
+target = "publish-remote-config"
+step = "Remote Config (ADR 0008)"
+needs = "gcloud login with access to the project"
+vars = [{ name = "ENV", prompt = "Environment (test or production)", default = "test", required = true }]
+dry_assign = ""
+apply_assign = "APPLY=1"
+
+[[entry]]
 id = "android-apk"
 group = "release"
 title = "Deliver the Android test APK to Google Drive"
