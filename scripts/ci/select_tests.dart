@@ -22,14 +22,28 @@ const coreWorkflows = <String>[
   'test/models/product_model_test.dart',
 ];
 
-/// Directories holding unit tests. `packages/core/test` runs with
-/// `dart test` inside the package (see run_tests.dart).
-const testRoots = <String>['test', 'packages/core/test'];
+/// Directories holding tests. `packages/core/test` and
+/// `packages/foodsavr_deploy/test` run with `dart test` inside their package,
+/// `integration_test/` on the Firebase emulators (see run_tests.dart).
+const testRoots = <String>[
+  'test',
+  'packages/core/test',
+  'integration_test',
+  'packages/foodsavr_deploy/test',
+];
 
 /// Package inputs that are not Dart sources but affect every package test.
 const corePackageInputs = <String>[
   'packages/core/pubspec.yaml',
   'packages/core/analysis_options.yaml',
+  'packages/core/pubspec.lock',
+];
+
+/// The same inputs of the deployment-levels CLI package.
+const deployPackageInputs = <String>[
+  'packages/foodsavr_deploy/pubspec.yaml',
+  'packages/foodsavr_deploy/analysis_options.yaml',
+  'packages/foodsavr_deploy/pubspec.lock',
 ];
 
 const selfScope = <String>[
@@ -206,6 +220,7 @@ void main(List<String> args) async {
 
   final changedDart = changed.where((c) => c.endsWith('.dart')).toSet();
   final corePackageChanged = changed.any(corePackageInputs.contains);
+  final deployPackageChanged = changed.any(deployPackageInputs.contains);
 
   // Relational selection: every test whose transitive import closure
   // intersects the changed files is affected.
@@ -222,7 +237,10 @@ void main(List<String> args) async {
   // Contract, schema and fixture edits are data: their tests are mapped
   // explicitly instead of by import closure.
   final fixtureAffected = fixtureTests(changed, testFiles);
-  if (changedDart.isEmpty && !corePackageChanged && fixtureAffected.isEmpty) {
+  if (changedDart.isEmpty &&
+      !corePackageChanged &&
+      !deployPackageChanged &&
+      fixtureAffected.isEmpty) {
     // Nothing code-related changed; still pin core workflows (cheap, vital).
     stdout.writeln('reason=no dart changes; core workflow pin only');
     stdout.writeln('files=${coreWorkflows.join(' ')}');
@@ -230,10 +248,21 @@ void main(List<String> args) async {
   }
 
   final affected = <String>{...coreWorkflows, ...fixtureAffected};
+  // Any change under integration_test/ selects its suites: the consolidated
+  // entrypoint (all_tests.dart) is not a _test.dart file, so the import
+  // closure alone would miss edits to it.
+  if (changed.any((c) => c.startsWith('integration_test/'))) {
+    for (final test in testFiles) {
+      if (test.startsWith('integration_test/')) affected.add(test);
+    }
+  }
   for (final test in testFiles) {
     final norm = test.startsWith('./') ? test.substring(2) : test;
     if (coreWorkflows.contains(norm)) continue;
     if (corePackageChanged && norm.startsWith('packages/core/')) {
+      affected.add(norm);
+    } else if (deployPackageChanged &&
+        norm.startsWith('packages/foodsavr_deploy/')) {
       affected.add(norm);
     } else if (transitiveDeps(
       norm,
