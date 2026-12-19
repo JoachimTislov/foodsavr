@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- Bakery and pantry items bought from a shopping list now get an estimated expiry date, same as other categories.
 - Products you created yourself can now be added to shopping lists and inventories, adjusted in quantity, and re-added from purchase history without errors.
 - Web updates now invalidate cached files and the service worker, so Firefox and other browsers load the new version on the next visit.
 - Open web tabs now detect a newer deployed version and offer a Refresh banner on every screen, including the landing and login pages.
