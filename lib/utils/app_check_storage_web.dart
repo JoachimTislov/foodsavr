@@ -1,4 +1,4 @@
-import 'package:foodsavr/main.dart' show prepareAppCheckStorages;
+import 'app_check_settings.dart' show prepareAppCheckStorages;
 import 'package:web/web.dart' as web;
 
 void prepareAppCheckStorage({required String? enterpriseSiteKey}) {
