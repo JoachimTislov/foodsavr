@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "FoodSavr Firebase",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

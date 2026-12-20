@@ -1,0 +1,51 @@
+meta {
+  name: Query global catalog
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{firestoreBase}}/v1/projects/{{projectId}}/databases/(default)/documents:runQuery
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{idToken}}
+}
+
+body:json {
+  {
+    "structuredQuery": {
+      "from": [
+        {
+          "collectionId": "products"
+        }
+      ],
+      "where": {
+        "fieldFilter": {
+          "field": {
+            "fieldPath": "isGlobal"
+          },
+          "op": "EQUAL",
+          "value": {
+            "booleanValue": true
+          }
+        }
+      },
+      "limit": 20
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Global products have `isGlobal == true` and `userId == 'global'`; readable by any signed-in user.
+}

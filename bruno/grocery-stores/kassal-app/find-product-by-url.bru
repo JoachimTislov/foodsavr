@@ -1,0 +1,27 @@
+meta {
+  name: Find product by URL
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{kassalBase}}/products/find-by-url/single?url=https://example.com/replace-with-a-store-product-url
+  body: none
+  auth: bearer
+}
+
+params:query {
+  url: https://example.com/replace-with-a-store-product-url
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{kassalToken}}
+}
+
+assert {
+  res.status: eq 200
+}

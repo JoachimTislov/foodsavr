@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "Grocery stores",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}
