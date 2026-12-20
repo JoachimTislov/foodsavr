@@ -21,7 +21,10 @@ class AppModeSection extends StatelessWidget {
   static (String, IconData) labelOf(AppMode mode) => switch (mode.id) {
     appModeAll => ('settings.appMode.all'.tr(), Icons.apps_outlined),
     'expiry' => ('settings.appMode.expiry'.tr(), Icons.event_busy_outlined),
-    'shopping' => ('settings.appMode.shopping'.tr(), Icons.shopping_cart_outlined),
+    'shopping' => (
+      'settings.appMode.shopping'.tr(),
+      Icons.shopping_cart_outlined,
+    ),
     'scanning' => ('settings.appMode.scanning'.tr(), Icons.qr_code_scanner),
     'insights' => ('settings.appMode.insights'.tr(), Icons.insights_outlined),
     _ => (mode.description, Icons.tune_outlined),
@@ -106,7 +109,9 @@ class AppModeSection extends StatelessWidget {
                           modes.applyMode(id).catchError((Object _) {
                             messenger.showSnackBar(
                               SnackBar(
-                                content: Text('settings.behavior.syncError'.tr()),
+                                content: Text(
+                                  'settings.behavior.syncError'.tr(),
+                                ),
                               ),
                             );
                           });

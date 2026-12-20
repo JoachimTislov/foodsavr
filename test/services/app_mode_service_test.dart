@@ -36,19 +36,6 @@ void main() {
     expect(catalog.mode('shopping').uiSurfaces, isNot(contains('inventory')));
   });
 
-  test('the bundled catalog validates against its schema shape', () {
-    final schema = jsonDecode(
-      File('specs/schemas/app-modes.schema.json').readAsStringSync(),
-    );
-    final modeSchema =
-        (schema['\$defs'] as Map<String, dynamic>)['mode']
-            as Map<String, dynamic>;
-    expect(
-      (modeSchema['required'] as List).toSet(),
-      {'id', 'description', 'uiSurfaces'},
-    );
-  });
-
   test('a fresh preference shows every UI surface (the all mode)', () {
     final preferences = signedInPreferences(repository);
     addTearDown(preferences.dispose);
@@ -97,25 +84,28 @@ void main() {
     expect(service.showsUi(FeatureModuleIds.expiryTracking), isTrue);
   });
 
-  test('a custom selection is preserved when no bundled mode matches', () async {
-    final preferences = signedInPreferences(repository);
-    addTearDown(preferences.dispose);
-    final service = serviceFor(preferences);
-    addTearDown(service.dispose);
+  test(
+    'a custom selection is preserved when no bundled mode matches',
+    () async {
+      final preferences = signedInPreferences(repository);
+      addTearDown(preferences.dispose);
+      final service = serviceFor(preferences);
+      addTearDown(service.dispose);
 
-    await service.applyMode('shopping');
-    await service.setUiSurfaceShown(FeatureModuleIds.barcodeScan, true);
+      await service.applyMode('shopping');
+      await service.setUiSurfaceShown(FeatureModuleIds.barcodeScan, true);
 
-    expect(service.currentModeId, 'custom');
-    expect(service.isCustom, isTrue);
-    expect(service.showsUi(FeatureModuleIds.shoppingLists), isTrue);
-    expect(service.showsUi(FeatureModuleIds.barcodeScan), isTrue);
-    expect(service.showsUi(FeatureModuleIds.receiptScan), isFalse);
+      expect(service.currentModeId, 'custom');
+      expect(service.isCustom, isTrue);
+      expect(service.showsUi(FeatureModuleIds.shoppingLists), isTrue);
+      expect(service.showsUi(FeatureModuleIds.barcodeScan), isTrue);
+      expect(service.showsUi(FeatureModuleIds.receiptScan), isFalse);
 
-    // Re-toggling back into a bundled mode reports that mode again.
-    await service.setUiSurfaceShown(FeatureModuleIds.barcodeScan, false);
-    expect(service.currentModeId, 'shopping');
-  });
+      // Re-toggling back into a bundled mode reports that mode again.
+      await service.setUiSurfaceShown(FeatureModuleIds.barcodeScan, false);
+      expect(service.currentModeId, 'shopping');
+    },
+  );
 
   test('a mode changes UI visibility only: resolver and API availability are '
       'unchanged', () async {

@@ -3,8 +3,8 @@
 # visible; it never enables or disables a module API (ADR 0008 keeps capability
 # gating in hiddenModules, entitlements and Remote Config, independent of this).
 # Dependencies of a visible module stay usable through their APIs, but their UI
-# is not shown unless the mode lists it. Shape: specs/schemas/app-modes.schema.json
-# The app bundles this file so the picker works offline.
+# is not shown unless the mode lists it. The app bundles this file so the
+# picker works offline.
 
 version: 1
 
