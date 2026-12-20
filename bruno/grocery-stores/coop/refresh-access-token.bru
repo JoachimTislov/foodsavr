@@ -1,0 +1,30 @@
+meta {
+  name: Refresh access token
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{coopTokenUrl}}
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  grant_type: refresh_token
+  client_id: {{coopClientId}}
+  refresh_token: {{coopRefreshToken}}
+}
+
+vars:post-response {
+  coopAccessToken: res.body.access_token
+  coopRefreshToken: res.body.refresh_token
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Public OAuth client (no secret). Unverified: run it with a refresh token from your own login. Stores the new tokens for the other requests in this folder.
+}
