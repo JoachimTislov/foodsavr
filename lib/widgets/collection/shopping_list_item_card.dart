@@ -12,6 +12,10 @@ class ShoppingListItemCard extends StatelessWidget {
 
   /// A change to this item is still being saved, so no other one can start.
   final bool busy;
+
+  /// Hides the bought toggle when a SelectableItem wrapper paints its own
+  /// checkbox, so select mode shows exactly one box per row.
+  final bool showBoughtToggle;
   final ValueChanged<bool?> onBoughtChanged;
   final VoidCallback onIncrease;
   final VoidCallback onDecrease;
@@ -31,6 +35,7 @@ class ShoppingListItemCard extends StatelessWidget {
     required this.product,
     required this.bought,
     this.busy = false,
+    this.showBoughtToggle = true,
     required this.onBoughtChanged,
     required this.onIncrease,
     required this.onDecrease,
@@ -88,7 +93,11 @@ class ShoppingListItemCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
-              Checkbox(value: bought, onChanged: busy ? null : onBoughtChanged),
+              if (showBoughtToggle)
+                Checkbox(
+                  value: bought,
+                  onChanged: busy ? null : onBoughtChanged,
+                ),
               Expanded(
                 child: InkWell(
                   onTap: onTap,
