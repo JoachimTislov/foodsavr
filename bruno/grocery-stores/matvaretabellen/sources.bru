@@ -1,0 +1,15 @@
+meta {
+  name: Sources
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{matvaretabellenBase}}/sources.json
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}

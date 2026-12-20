@@ -1,0 +1,59 @@
+meta {
+  name: Create shopping entry
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{firestoreBase}}/v1/projects/{{projectId}}/databases/(default)/documents/owners/{{uid}}/shopping?documentId=bruno-smoke-entry
+  body: json
+  auth: bearer
+}
+
+params:query {
+  documentId: bruno-smoke-entry
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{idToken}}
+}
+
+body:json {
+  {
+    "fields": {
+      "id": {
+        "stringValue": "bruno-smoke-entry"
+      },
+      "ownerId": {
+        "stringValue": "{{uid}}"
+      },
+      "listId": {
+        "stringValue": "default"
+      },
+      "name": {
+        "stringValue": "Bruno smoke test"
+      },
+      "checked": {
+        "booleanValue": false
+      },
+      "quantity": {
+        "integerValue": "1"
+      },
+      "schemaVersion": {
+        "integerValue": "1"
+      }
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Writes a document that matches `validShoppingEntry`. Remove it with `Delete shopping entry`.
+}

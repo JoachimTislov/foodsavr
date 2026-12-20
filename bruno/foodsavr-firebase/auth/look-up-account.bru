@@ -1,0 +1,29 @@
+meta {
+  name: Look up account
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{authBase}}/v1/accounts:lookup?key={{apiKey}}
+  body: json
+  auth: none
+}
+
+params:query {
+  key: {{apiKey}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "idToken": "{{idToken}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+}

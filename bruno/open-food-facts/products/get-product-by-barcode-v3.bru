@@ -1,0 +1,25 @@
+meta {
+  name: Get product by barcode (v3)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v3/product/{{barcode}}?fields=code,product_name,brands,image_front_url,labels_tags,categories_tags&lc={{language}}
+  body: none
+  auth: none
+}
+
+params:query {
+  fields: code,product_name,brands,image_front_url,labels_tags,categories_tags
+  lc: {{language}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq success
+}
+
+docs {
+  What `OpenFoodFactsClient.lookup` sends. An unknown barcode answers 404 with `status: failure`.
+}

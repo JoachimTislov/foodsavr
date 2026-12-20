@@ -1,0 +1,15 @@
+meta {
+  name: Food groups
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{matvaretabellenBase}}/food-groups.json
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}

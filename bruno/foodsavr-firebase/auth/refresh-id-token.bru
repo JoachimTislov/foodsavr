@@ -1,0 +1,29 @@
+meta {
+  name: Refresh ID token
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{secureTokenBase}}/v1/token?key={{apiKey}}
+  body: formUrlEncoded
+  auth: none
+}
+
+params:query {
+  key: {{apiKey}}
+}
+
+body:form-urlencoded {
+  grant_type: refresh_token
+  refresh_token: {{refreshToken}}
+}
+
+vars:post-response {
+  idToken: res.body.id_token
+  refreshToken: res.body.refresh_token
+}
+
+assert {
+  res.status: eq 200
+}

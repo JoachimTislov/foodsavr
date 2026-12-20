@@ -1,0 +1,39 @@
+meta {
+  name: Sign up anonymously
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{authBase}}/v1/accounts:signUp?key={{apiKey}}
+  body: json
+  auth: none
+}
+
+params:query {
+  key: {{apiKey}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "returnSecureToken": true
+  }
+}
+
+vars:post-response {
+  idToken: res.body.idToken
+  refreshToken: res.body.refreshToken
+  uid: res.body.localId
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Creates a throwaway anonymous user and signs in as it, replacing the current user. Run `Sign in with password` to switch back. Needs anonymous sign-in enabled on the project.
+}

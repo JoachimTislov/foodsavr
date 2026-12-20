@@ -1,0 +1,29 @@
+meta {
+  name: Search products
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{kassalBase}}/products?search={{query}}&size=10&sort=price_asc
+  body: none
+  auth: bearer
+}
+
+params:query {
+  search: {{query}}
+  size: 10
+  sort: price_asc
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{kassalToken}}
+}
+
+assert {
+  res.status: eq 200
+}

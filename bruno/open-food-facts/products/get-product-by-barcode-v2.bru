@@ -1,0 +1,19 @@
+meta {
+  name: Get product by barcode (v2)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v2/product/{{barcode}}?fields=code,product_name,brands,image_front_url,labels_tags,categories_tags
+  body: none
+  auth: none
+}
+
+params:query {
+  fields: code,product_name,brands,image_front_url,labels_tags,categories_tags
+}
+
+assert {
+  res.status: eq 200
+}

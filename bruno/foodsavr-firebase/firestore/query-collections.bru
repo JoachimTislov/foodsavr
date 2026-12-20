@@ -1,0 +1,51 @@
+meta {
+  name: Query collections
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{firestoreBase}}/v1/projects/{{projectId}}/databases/(default)/documents:runQuery
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{idToken}}
+}
+
+body:json {
+  {
+    "structuredQuery": {
+      "from": [
+        {
+          "collectionId": "collections"
+        }
+      ],
+      "where": {
+        "fieldFilter": {
+          "field": {
+            "fieldPath": "userId"
+          },
+          "op": "EQUAL",
+          "value": {
+            "stringValue": "{{uid}}"
+          }
+        }
+      },
+      "limit": 20
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Collections must be queried by `userId`; an unconstrained list is denied.
+}

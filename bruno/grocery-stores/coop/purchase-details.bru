@@ -1,0 +1,31 @@
+meta {
+  name: Purchase details
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{coopBase}}/user/pay/history/details?id={{coopPurchaseId}}
+  body: none
+  auth: bearer
+}
+
+params:query {
+  id: {{coopPurchaseId}}
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{coopAccessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  The query parameter name is unverified; take the id from the list response.
+}

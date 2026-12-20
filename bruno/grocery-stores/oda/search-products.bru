@@ -1,0 +1,23 @@
+meta {
+  name: Search products
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{odaBase}}/search/mixed/?q={{query}}
+  body: none
+  auth: none
+}
+
+params:query {
+  q: {{query}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}

@@ -1,0 +1,28 @@
+meta {
+  name: List transactions
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{remaBase}}/heads
+  body: none
+  auth: bearer
+}
+
+headers {
+  Ocp-Apim-Subscription-Key: {{remaSubscriptionKey}}
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{remaAccessToken}}
+}
+
+vars:post-response {
+  remaTransactionId: res.body[0].id
+}
+
+assert {
+  res.status: eq 200
+}

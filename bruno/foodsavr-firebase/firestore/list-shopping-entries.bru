@@ -1,0 +1,23 @@
+meta {
+  name: List shopping entries
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{firestoreBase}}/v1/projects/{{projectId}}/databases/(default)/documents/owners/{{uid}}/shopping?pageSize=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  pageSize: 20
+}
+
+auth:bearer {
+  token: {{idToken}}
+}
+
+assert {
+  res.status: eq 200
+}

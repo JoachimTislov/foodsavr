@@ -1,0 +1,23 @@
+meta {
+  name: Get preferences
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{firestoreBase}}/v1/projects/{{projectId}}/databases/(default)/documents/users/{{uid}}/settings/preferences
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{idToken}}
+}
+
+assert {
+  res.status: in 200,404
+}
+
+docs {
+  A user who never saved preferences has no document: 404 is expected.
+}
