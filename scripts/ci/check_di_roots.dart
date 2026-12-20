@@ -292,9 +292,20 @@ bool lookup(String code, String type) => RegExp(
   '\\bgetIt(?:\\.\\w+)?\\s*<\\s*${RegExp.escape(type)}\\b',
 ).hasMatch(code);
 
+/// Strips injectable annotations (`@lazySingleton`, `@LazySingleton(as: T)`,
+/// ...) so a registration's own file does not count its annotation as a
+/// caller. Constructor params and field declarations in the same file still
+/// count: a registered class that another registered class in the same file
+/// takes through its constructor is wired through that class.
+String stripAnnotations(String source) =>
+    source.replaceAll(RegExp(r'@\w+(?:\([^()]*\))?'), ' ');
+
 /// Registered types with no caller reachable from a composition root. The
 /// hand-written wiring files count as callers through `getIt<T>` lookups only;
 /// the generated config is excluded because it references every registration.
+/// A registration's own file is scanned with its annotations stripped, so
+/// constructor-injected fields and params of sibling classes in that file
+/// count as callers (#1006).
 Map<String, String> unwiredRegistrations(
   List<Registration> registrations,
   Set<String> reachable,
@@ -305,11 +316,13 @@ Map<String, String> unwiredRegistrations(
     var wired = false;
     for (final entry in sources.entries) {
       final path = entry.key;
-      if (path == r.file || isGenerated(path)) continue;
+      if (isGenerated(path)) continue;
       if (!reachable.contains(path)) continue;
+      if (isWiring(path) && path == r.file) continue;
+      final code = entry.value;
       final hit = isWiring(path)
-          ? lookup(entry.value, r.type)
-          : mentions(entry.value, r.type);
+          ? lookup(code, r.type)
+          : mentions(path == r.file ? stripAnnotations(code) : code, r.type);
       if (hit) {
         wired = true;
         break;
