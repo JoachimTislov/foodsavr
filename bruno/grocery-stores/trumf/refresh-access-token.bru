@@ -1,0 +1,30 @@
+meta {
+  name: Refresh access token
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{trumfTokenUrl}}
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  grant_type: refresh_token
+  client_id: {{trumfClientId}}
+  refresh_token: {{trumfRefreshToken}}
+}
+
+vars:post-response {
+  trumfAccessToken: res.body.access_token
+  trumfRefreshToken: res.body.refresh_token
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Public OAuth client (no secret). Unverified: run it with a refresh token from your own login. Stores the new tokens for the other requests in this folder.
+}
