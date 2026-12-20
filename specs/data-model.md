@@ -20,6 +20,10 @@ All fields are optional, so documents written before them still load; an unset f
 
 Part 1 sets the timestamps on every write and `source` on the form and barcode paths. Receipt and loyalty-import metadata (`source`, `purchasedAt`, `store`, `price`, `currency`) is part 2 of #325.
 
+## Expiry is storage-bound (#118)
+
+An expiry date is only valid in storage: it belongs to a stored inventory batch (a product instance in a storage location), never to the product itself. A product entry is informational only — a catalog record — and is not reflective of a real, physical product. Real, consumable instances can be consumed and do not inherently expire; expiry arises from storage conditions, not from the product. Product documents therefore carry no `expiryDate`; expiry is set per stored batch, and the UI never offers an expiry field on the product itself.
+
 ## Shapes (authoritative, per ADR 0004)
 
 Field-level truth lives in JSON Schemas validated against code by `scripts/ci/check_shape_sync.dart` in CI:
