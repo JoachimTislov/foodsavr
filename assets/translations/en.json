@@ -391,7 +391,8 @@
       "other": "{count} items in the last {days} days"
     },
     "suggestionsTitle": "Suggested for your shopping list",
-    "useSoonTitle": "Use these soon"
+    "useSoonTitle": "Use these soon",
+    "expiredBanner": "These products have expired. Review them below, or dismiss this note."
   },
   "inventory": {
     "entries": {

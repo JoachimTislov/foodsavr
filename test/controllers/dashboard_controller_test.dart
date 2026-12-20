@@ -218,6 +218,54 @@ void main() {
       expect(controller.inventories, isEmpty);
     });
 
+    test(
+      'the expired banner shows with expired products until dismissed',
+      () async {
+        when(() => mockAuthService.getUserId()).thenReturn('user_1');
+        when(
+          () => mockCollectionService.getCollectionsForUser('user_1'),
+        ).thenAnswer((_) async => []);
+        final inventory = FakeInventoryApi();
+        await inventory.addEntry(
+          const OwnerId('user_1'),
+          product: const ProductSnapshot(
+            productId: ProductId('ten'),
+            name: 'Product ten',
+          ),
+          quantity: 1,
+          operationId: const OperationId('seed-ten'),
+          expiryDate: DateTime.now().subtract(const Duration(days: 10)),
+        );
+        defaultStock = _SpyOwnedStock(inventory);
+        controller.dispose();
+        controller = DashboardController(
+          mockAuthService,
+          mockCollectionService,
+          preferences,
+          FakeReceiptRepository(),
+          FakeWasteInsightGenerator(),
+          Logger(level: Level.off),
+          defaultStock,
+        );
+
+        expect(controller.expiredBannerVisible, isFalse);
+
+        await controller.load();
+        expect(controller.expired, isNotEmpty);
+        expect(controller.expiredBannerVisible, isTrue);
+
+        var notified = 0;
+        controller.addListener(() => notified++);
+        controller.dismissExpiredBanner();
+        expect(controller.expiredBannerVisible, isFalse);
+        expect(notified, 1);
+
+        // Dismissing again is a no-op.
+        controller.dismissExpiredBanner();
+        expect(notified, 1);
+      },
+    );
+
     test('load clears state and notifies when user is null', () async {
       when(() => mockAuthService.getUserId()).thenReturn(null);
       var notified = false;

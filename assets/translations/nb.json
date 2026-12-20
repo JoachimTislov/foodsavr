@@ -391,7 +391,8 @@
       "other": "{count} varer siste {days} dager"
     },
     "suggestionsTitle": "Foreslått til handlelisten din",
-    "useSoonTitle": "Bruk disse snart"
+    "useSoonTitle": "Bruk disse snart",
+    "expiredBanner": "Disse produktene har gått ut på dato. Se gjennom dem nedenfor, eller lukk denne beskjeden."
   },
   "inventory": {
     "entries": {
