@@ -325,7 +325,8 @@ void main() {
         ..._expiringIn('tomorrow', 1).expiries,
       ],
     );
-    showStock([_expiringIn('ten', -10), mixed, _expiringIn('three', 3)]);
+    // -7 days is the oldest expiry still shown (the 7-day cutoff hides more).
+    showStock([_expiringIn('ten', -7), mixed, _expiringIn('three', 3)]);
 
     await pump(tester);
 
@@ -392,14 +393,22 @@ void main() {
     });
   }
 
-  testWidgets('long expiry labels wrap at narrow widths and 2x text', (
+  testWidgets('expiry labels wrap at narrow widths and 2x text', (
     tester,
   ) async {
-    showStock([_expiringIn('ancient', -1000)]);
+    showStock([_expiringIn('ancient', -7)]);
     await pump(tester, width: 320, textScale: 2);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Expired 1000 days ago'), findsOneWidget);
+    expect(find.text('Expired 7 days ago'), findsOneWidget);
+  });
+
+  testWidgets('hides products expired more than 7 days', (tester) async {
+    showStock([_expiringIn('old', -8), _expiringIn('recent', -1)]);
+    await pump(tester);
+
+    expect(find.text('Product old'), findsNothing);
+    expect(find.text('Product recent'), findsOneWidget);
   });
 
   testWidgets('hides the expired section when nothing has expired', (
