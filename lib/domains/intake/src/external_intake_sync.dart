@@ -1,5 +1,4 @@
 import 'package:core/core.dart';
-import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
 import '../../../contracts/domain_event.dart';
@@ -20,7 +19,6 @@ import '../api.dart';
 /// once whatever the session. What was observed is published to the
 /// [DomainEventBus] in the normalized [PurchaseObserved] shape; the raw
 /// external payload never leaves this process.
-@LazySingleton(as: ExternalIntakeSync)
 class SessionExternalIntakeSync implements ExternalIntakeSync {
   SessionExternalIntakeSync(
     this._sources,

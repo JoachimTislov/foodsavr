@@ -3,7 +3,6 @@ import 'dart:io' show IOException;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:openfoodfacts/openfoodfacts.dart' as off;
 
@@ -77,7 +76,6 @@ typedef OffSearchFetch =
 
 /// Barcode lookups and searches against Open Food Facts with a timeout and an
 /// honest offline result.
-@lazySingleton
 class OpenFoodFactsClient {
   static const defaultTimeout = Duration(seconds: 8);
 
