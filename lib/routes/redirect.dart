@@ -16,6 +16,7 @@ FutureOr<String?> redirect(
   IAuthService authService,
   WebAccess? webAccess, {
   bool justSignedOut = false,
+  void Function()? onSignedOutLandingShown,
 }) {
   final uri = state.uri;
   final hashTarget = PublicRoutes.resolveHashRoute(uri);
@@ -77,7 +78,10 @@ FutureOr<String?> redirect(
     if (isLandingRoute || isAuthRoute) return null;
     // Signing out leads to the landing page. Only a signed-out visit keeps the
     // path, so the next account does not land on the previous one's page.
-    if (justSignedOut) return '/';
+    if (justSignedOut) {
+      onSignedOutLandingShown?.call();
+      return '/';
+    }
     return Uri(
       path: '/auth',
       queryParameters: {PublicRoutes.returnToParameter: uri.toString()},
