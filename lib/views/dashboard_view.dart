@@ -18,6 +18,7 @@ import '../widgets/collection/quick_import_shopping_dialog.dart';
 import '../utils/collection_types.dart';
 import '../widgets/collection/account_kickstart_card.dart';
 import '../widgets/common/content_constraint.dart';
+import '../widgets/common/dismissible_banner.dart';
 import '../widgets/common/feature_module_resolver_scope.dart';
 import '../widgets/common/pwa_install_banner.dart';
 import '../widgets/common/refresh_on_return.dart';
@@ -194,11 +195,31 @@ class DashboardView extends WatchingWidget {
         : StockActions(getIt<ProductService>(), getIt<UserErrors>());
     final expiredSection = !expiryOn || controller.expired.isEmpty
         ? null
-        : ExpiredItemsSection(
-            stockActions: stockActions,
-            products: controller.expired,
-            onChanged: reload,
-            routes: getIt<IntentRoutes>(),
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (controller.expiredBannerVisible) ...[
+                DismissibleBanner(
+                  visible: true,
+                  onDismiss: controller.dismissExpiredBanner,
+                  leading: Icon(Icons.error_outline, color: colorScheme.error),
+                  content: Text(
+                    'dashboard.expiredBanner'.tr(),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onErrorContainer,
+                    ),
+                  ),
+                  backgroundColor: colorScheme.errorContainer,
+                ),
+                const SizedBox(height: 8),
+              ],
+              ExpiredItemsSection(
+                stockActions: stockActions,
+                products: controller.expired,
+                onChanged: reload,
+                routes: getIt<IntentRoutes>(),
+              ),
+            ],
           );
     final expiringSection = !expiryOn || controller.expiringSoon.isEmpty
         ? null
