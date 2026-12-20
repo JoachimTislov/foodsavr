@@ -375,7 +375,15 @@ class AuthService implements IAuthService {
 
   Future<void> _deleteUser(User user) async {
     _requireCurrentUser(user);
-    await _accountDataRepository.deleteForUser(user.uid);
+    try {
+      await _accountDataRepository.deleteForUser(user.uid);
+    } catch (error, stack) {
+      _logger.e(
+        'Account data erasure failed for ${user.uid}',
+        error: error,
+        stackTrace: stack,
+      );
+    }
     _requireCurrentUser(user);
     await user.delete();
     try {
