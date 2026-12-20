@@ -428,6 +428,36 @@ void main() {
       expect(result.item?.inferredShelfLifeDays, result.shelfLifeDays);
     });
 
+    test('toProduct writes the category field in the single FoodCategory '
+        'taxonomy', () {
+      final now = DateTime(2026, 12, 1);
+      String? categoryFor(String? metadataCategory) => pipeline
+          .toProduct(
+            pipeline.ingest(
+              IngestionInput(
+                id: 'c1',
+                rawName: 'Zzyzx',
+                source: IngestionSource.freeText,
+                metadata: IngestionMetadata(category: metadataCategory),
+              ),
+            ),
+            userId: 'u1',
+            now: now,
+          )
+          .product
+          .category;
+
+      expect(categoryFor('dairy'), FoodCategory.dairy.name);
+      expect(categoryFor('pantry'), FoodCategory.pantry.name);
+      // Alias keys resolve through the same taxonomy instead of being
+      // stored raw.
+      expect(categoryFor('bread'), FoodCategory.bakery.name);
+      // Unknown keys pass through unchanged, as ProductCategory.normalize
+      // preserves free-form categories for the UI.
+      expect(categoryFor('not-a-category'), 'not-a-category');
+      expect(categoryFor(null), isNull);
+    });
+
     test('toProduct tolerates a custom inferer without an other default', () {
       final custom = IngestionPipeline.withComponents(
         shelfLife: ShelfLifeInferer(defaults: {FoodCategory.dairy: 7}),
