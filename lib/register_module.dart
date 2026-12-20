@@ -101,9 +101,8 @@ abstract class RegisterModule {
   /// never gate module APIs (ADR 0008).
   @preResolve
   @singleton
-  Future<AppModeCatalog> get appModes async => AppModeCatalog.parse(
-    await rootBundle.loadString(appModeCatalogAsset),
-  );
+  Future<AppModeCatalog> get appModes async =>
+      AppModeCatalog.parse(await rootBundle.loadString(appModeCatalogAsset));
 
   /// The Remote Config kill switches of the catalog's modules; emulator runs
   /// have no Remote Config and keep the bundled defaults. Bundled defaults

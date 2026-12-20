@@ -34,8 +34,7 @@ class AppMode {
 class AppModeCatalog {
   final Map<String, AppMode> _modes;
 
-  AppModeCatalog(Iterable<AppMode> modes)
-    : _modes = _index(modes) {
+  AppModeCatalog(Iterable<AppMode> modes) : _modes = _index(modes) {
     if (!_modes.containsKey(appModeAll)) {
       throw const FormatException('the catalog must define the `all` mode');
     }
