@@ -30,6 +30,7 @@ import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
 import 'package:foodsavr/widgets/collection/shopping_list_item_card.dart';
+import 'package:foodsavr/widgets/inventory/selectable_item.dart';
 import 'package:foodsavr/widgets/common/quick_actions.dart';
 import 'package:foodsavr/widgets/common/empty_state_widget.dart';
 import 'package:foodsavr/widgets/product/view_mode_toggle.dart';
@@ -391,71 +392,69 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('checked items move to the inventory with expiry on Done', (
-    tester,
-  ) async {
-    preferences.moveBoughtImmediately = false;
-    repository.products[0] = milk.copyWith(category: 'dairy');
-    var textItems = {'text_1': const ShoppingTextItem(name: 'Cheese')};
-    final stocked = <String>[];
-    when(() => collections.loadContents(any())).thenAnswer(
-      (_) async => (
-        shoppingList.copyWith(productIds: members, textItems: textItems),
-        repository.products.where((p) => members.contains(p.id)).toList(),
-      ),
-    );
-    when(
-      () => collections.moveProduct(
-        'shop-1',
-        'inv-1',
-        'milk',
-        onRejected: any(named: 'onRejected'),
-      ),
-    ).thenAnswer((_) async {
-      members = [];
-      stocked.add('milk');
-    });
-    when(
-      () => collections.stockTextItem(
-        'shop-1',
-        'text_1',
-        'inv-1',
-        any(),
-        onRejected: any(named: 'onRejected'),
-      ),
-    ).thenAnswer((invocation) async {
-      textItems = {};
-      stocked.add(invocation.positionalArguments[3] as String);
-    });
-    await pumpList(tester);
-    expect(find.text('Done shopping'), findsNothing);
+  testWidgets(
+    'checked products move with expiry on Done; text entries stay ticked',
+    (tester) async {
+      preferences.moveBoughtImmediately = false;
+      repository.products[0] = milk.copyWith(category: 'dairy');
+      var textItems = {'text_1': const ShoppingTextItem(name: 'Cheese')};
+      final stocked = <String>[];
+      when(() => collections.loadContents(any())).thenAnswer(
+        (_) async => (
+          shoppingList.copyWith(productIds: members, textItems: textItems),
+          repository.products.where((p) => members.contains(p.id)).toList(),
+        ),
+      );
+      when(
+        () => collections.moveProduct(
+          'shop-1',
+          'inv-1',
+          'milk',
+          onRejected: any(named: 'onRejected'),
+        ),
+      ).thenAnswer((_) async {
+        members = [];
+        stocked.add('milk');
+      });
+      // The product path moves existing entries; seed one on the list.
+      await inventoryApi.addEntry(
+        const OwnerId(userId),
+        product: milk.snapshot,
+        quantity: 1,
+        operationId: const OperationId('seed-milk'),
+        locationId: 'shop-1',
+      );
+      await pumpList(tester);
+      expect(find.text('Done shopping'), findsNothing);
 
-    await tester.tap(find.byType(Checkbox).first);
-    await tester.tap(find.byType(Checkbox).last);
-    await tester.pumpAndSettle();
-    // Checked items stay until Done, also after leaving the list.
-    expect(find.byType(Checkbox), findsNWidgets(2));
-    expect(await history.loadChecked('shop-1'), {'milk', 'text_1'});
-    expect(stocked, isEmpty);
-    await tester.pumpWidget(const SizedBox());
-    await pumpList(tester);
-    expect(
-      tester.widgetList<Checkbox>(find.byType(Checkbox)).map((b) => b.value),
-      [true, true],
-    );
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.tap(find.byType(Checkbox).last);
+      await tester.pumpAndSettle();
+      // Checked items stay until Done, also after leaving the list.
+      expect(find.byType(Checkbox), findsNWidgets(2));
+      expect(await history.loadChecked('shop-1'), {'milk', 'text_1'});
+      expect(stocked, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await pumpList(tester);
+      expect(
+        tester.widgetList<Checkbox>(find.byType(Checkbox)).map((b) => b.value),
+        [true, true],
+      );
 
-    await tester.tap(find.text('Done shopping'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Done shopping'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(Checkbox), findsNothing);
-    expect(stocked, hasLength(2));
-    for (final product in repository.products) {
-      expect(product.toJson().containsKey('expiries'), isFalse);
-    }
-    final placed = await inventoryApi.listEntries(const OwnerId(userId));
-    expect(placed, isNotEmpty);
-    expect(await history.loadChecked('shop-1'), isEmpty);
-  });
+      // Only the product moved; the free-text entry stays, still ticked.
+      expect(find.byType(Checkbox), findsOneWidget);
+      expect(stocked, ['milk']);
+      for (final product in repository.products) {
+        expect(product.toJson().containsKey('expiries'), isFalse);
+      }
+      final placed = await inventoryApi.listEntries(const OwnerId(userId));
+      expect(placed, isNotEmpty);
+      expect(await history.loadChecked('shop-1'), {'text_1'});
+    },
+  );
 
   testWidgets('Done moves only checked items and keeps a failed one', (
     tester,
@@ -487,8 +486,97 @@ void main() {
     expect(members, ['milk', 'tea']);
     expect(await history.loadChecked('shop-1'), {'milk'});
     expect(await history.load(userId), hasLength(1));
-    expect(find.textContaining('Could not move the item'), findsOneWidget);
+    expect(find.textContaining('1 of 2 moved'), findsOneWidget);
+    expect(find.textContaining('Still on the list: Milk'), findsOneWidget);
   });
+
+  testWidgets('select mode paints one checkbox per row, not two', (
+    tester,
+  ) async {
+    repository.products.add(milk.copyWith(id: 'eggs', name: 'Eggs'));
+    members = ['milk', 'eggs'];
+    await pumpList(tester);
+
+    // Normal mode: one bought-toggle checkbox per row.
+    expect(find.byType(Checkbox), findsNWidgets(2));
+    expect(find.byType(SelectableItem), findsNothing);
+
+    await tester.longPress(find.text('Milk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+
+    // Select mode wraps each row in SelectableItem, which paints its own
+    // checkbox. The card's bought toggle is hidden, so still one per row.
+    expect(find.byType(SelectableItem), findsNWidgets(2));
+    expect(find.byType(Checkbox), findsNWidgets(2));
+  });
+
+  testWidgets(
+    'Done skips text entries and reports a per-item failure by name',
+    (tester) async {
+      preferences.moveBoughtImmediately = false;
+      repository.products.add(milk.copyWith(id: 'eggs', name: 'Eggs'));
+      members = ['milk', 'eggs'];
+      final textItems = {'text_1': const ShoppingTextItem(name: 'Cheese')};
+      when(() => collections.loadContents(any())).thenAnswer(
+        (_) async => (
+          shoppingList.copyWith(productIds: members, textItems: textItems),
+          repository.products.where((p) => members.contains(p.id)).toList(),
+        ),
+      );
+      when(
+        () => collections.moveProduct(
+          'shop-1',
+          'inv-1',
+          any(),
+          onRejected: any(named: 'onRejected'),
+        ),
+      ).thenAnswer((invocation) async {
+        final id = invocation.positionalArguments[2] as String;
+        if (id == 'milk') throw StateError('rejected');
+        members = [...members]..remove(id);
+      });
+      for (final product in repository.products) {
+        await inventoryApi.addEntry(
+          const OwnerId(userId),
+          product: product.snapshot,
+          quantity: 1,
+          operationId: OperationId('seed-${product.id}'),
+          locationId: 'shop-1',
+        );
+      }
+      await pumpList(tester);
+
+      // Tick all three rows: two products and the free-text entry.
+      await tester.tap(find.byType(Checkbox).at(0));
+      await tester.tap(find.byType(Checkbox).at(1));
+      await tester.tap(find.byType(Checkbox).at(2));
+      await tester.pumpAndSettle();
+      expect(await history.loadChecked('shop-1'), {'milk', 'eggs', 'text_1'});
+
+      await tester.tap(find.text('Done shopping'));
+      await tester.pumpAndSettle();
+
+      // The text entry was never sent to inventory.
+      verifyNever(
+        () => collections.stockTextItem(
+          any(),
+          any(),
+          any(),
+          any(),
+          onRejected: any(named: 'onRejected'),
+        ),
+      );
+      // Eggs moved; milk failed and stays ticked; Cheese stays ticked too.
+      expect(members, ['milk']);
+      expect(await history.loadChecked('shop-1'), {'milk', 'text_1'});
+      expect(await history.load(userId), hasLength(1));
+      // The failure is reported with the item's name, not swallowed.
+      expect(find.textContaining('1 of 2 moved'), findsOneWidget);
+      expect(find.textContaining('Still on the list: Milk'), findsOneWidget);
+    },
+  );
 
   testWidgets('unticking never moves an item', (tester) async {
     await history.saveChecked('shop-1', {'milk'});

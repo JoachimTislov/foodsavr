@@ -310,11 +310,23 @@ class _ShoppingListDetailViewState
     try {
       final inventoryId = await _targetInventory();
       if (inventoryId == null) return;
-      for (final item in items) {
+      // Free-text entries are reminders, not stock; only products move.
+      final checked = [
+        for (final item in items)
+          if (!isTextItem(item.id) && _checkedIds.contains(item.id)) item,
+      ];
+      final failures = <String>[];
+      for (final item in checked) {
         if (!mounted) return;
-        if (_checkedIds.contains(item.id)) {
-          await _markBought(item, inventoryId);
-        }
+        final moved = await _markBought(item, inventoryId, reportError: false);
+        if (!moved) failures.add(item.name);
+      }
+      if (mounted && failures.isNotEmpty) {
+        final moved = checked.length - failures.length;
+        showMessage(
+          '$moved of ${checked.length} moved. Still on the list: '
+          '${failures.join(', ')}.',
+        );
       }
       if (mounted) widget.onChanged?.call(currentCollection);
     } finally {
@@ -322,9 +334,17 @@ class _ShoppingListDetailViewState
     }
   }
 
-  Future<void> _markBought(StockedProduct product, String inventoryId) {
-    if (!_shoppingOn) return Future<void>.value();
-    return changeItem(product.id, () async {
+  /// Moves one checked product to the inventory. Returns whether the move
+  /// succeeded; [reportError] shows the per-item snackbar on failure, which
+  /// the bulk finish path suppresses in favour of its own summary.
+  Future<bool> _markBought(
+    StockedProduct product,
+    String inventoryId, {
+    bool reportError = true,
+  }) async {
+    if (!_shoppingOn) return false;
+    var succeeded = false;
+    await changeItem(product.id, () async {
       final purchase = Completer<Map<String, dynamic>?>();
       try {
         await _boughtItems.moveToInventory(
@@ -334,11 +354,14 @@ class _ShoppingListDetailViewState
           onRejected: () => unawaited(_withdrawPurchase(purchase.future)),
         );
       } catch (e, stack) {
-        showMessage(
-          getIt<UserErrors>().message(e, 'shopping.moveError'.tr(), stack),
-        );
+        if (reportError) {
+          showMessage(
+            getIt<UserErrors>().message(e, 'shopping.moveError'.tr(), stack),
+          );
+        }
         return;
       }
+      succeeded = true;
       // The row goes at once, so a failed refresh cannot offer it again.
       _dropRow(product.id);
       await clearTick(product.id);
@@ -367,6 +390,7 @@ class _ShoppingListDetailViewState
         showMessage('collection.errorLoadingProducts'.tr());
       }
     });
+    return succeeded;
   }
 
   void _dropRow(String id) {
@@ -854,6 +878,7 @@ class _ShoppingListDetailViewState
                       product: product,
                       bought: _checkedIds.contains(product.id),
                       busy: busy,
+                      showBoughtToggle: !selection.isActive,
                       onBoughtChanged: (value) =>
                           _onBoughtChanged(product, value ?? false),
                       onIncrease: () => _adjustQuantity(product, 1),

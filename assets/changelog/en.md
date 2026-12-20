@@ -1,6 +1,7 @@
 ## 2026-12-20
 
 - The multi-scan list now keeps the newest scan visible at the bottom instead of adding it below the fold, and a hard barcode read now suggests the torch, then focus, then manual entry after a few silent seconds.
+- Shopping-list select mode no longer paints two checkboxes on every row, and finishing a shopping trip no longer sends free-text entries to the inventory; items that fail to move are named in the result message and stay ticked for a retry.
 
 ## 2026-12-19
 

@@ -1,6 +1,7 @@
 ## 2026-12-20
 
 - Flerskanningslisten holder nå den nyeste skanningen synlig nederst i stedet for å legge den under folden, og en vanskelig strekkodelesing foreslår nå lommelykt, deretter fokus, deretter manuell inntasting etter noen sekunder uten resultat.
+- Valgmodus på handlelister viser ikke lenger to avkrysningsbokser på hver rad, og fullføring av en handletur sender ikke lenger fritekster til lageret; varer som ikke kunne flyttes navngis i resultatmeldingen og forblir avkrysset for et nytt forsøk.
 
 ## 2026-12-19
 
