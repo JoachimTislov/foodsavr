@@ -102,7 +102,7 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
           await getIt<CollectionPreferencesController>()
               .resolveDefaultInventoryId();
       if (!mounted) return;
-      final done = await multi.finish(
+      final result = await multi.finish(
         id,
         (draft) async =>
             mounted &&
@@ -113,12 +113,27 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
                 ) ==
                 true,
       );
-      if (mounted && done) {
+      if (!mounted) return;
+      if (result.isComplete) {
         if (context.canPop()) {
           context.pop(true);
         } else {
           context.go('/dashboard');
         }
+      } else if (result.failures.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'batchExpiry.partialSave'.tr(
+                namedArgs: {
+                  'saved': result.savedCount.toString(),
+                  'total': result.totalCount.toString(),
+                  'barcodes': result.failures.map((f) => f.barcode).join(', '),
+                },
+              ),
+            ),
+          ),
+        );
       }
     } catch (_) {
       if (mounted) {
