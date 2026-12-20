@@ -14,7 +14,7 @@ if [ "$event" = workflow_dispatch ] || [ "$files" = ALL ] || [ -z "$files" ]; th
   exit 0
 fi
 
-integration=$(echo "$files" | tr ' ' '\n' | grep '^integration_test/' | tr '\n' ' ')
+integration=$(echo "$files" | tr ' ' '\n' | { grep '^integration_test/' || true; } | tr '\n' ' ')
 if [ -n "$integration" ]; then
   echo "Running the selected integration tests: $integration"
   flutter test $integration --flavor development --no-pub
