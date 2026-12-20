@@ -64,6 +64,10 @@ class _DeleteAccountViewState extends State<DeleteAccountView> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(error)));
+    } else if (!controller.deletionRequiresReauthentication) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('profile.error_delete_account'.tr())),
+      );
     }
   }
 

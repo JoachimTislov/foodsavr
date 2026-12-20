@@ -847,21 +847,24 @@ void main() {
     );
 
     test(
-      'deletion keeps the Auth account and local tokens when cleanup fails',
+      'deletion removes the Auth account even when data cleanup fails',
       () async {
         final user = MockUser();
         when(() => mockFirebaseAuth.currentUser).thenReturn(user);
         when(() => user.isAnonymous).thenReturn(true);
         when(() => user.uid).thenReturn('some-uid');
+        when(() => user.delete()).thenAnswer((_) async {});
         final denied = FirebaseException(
           plugin: 'cloud_firestore',
           code: 'permission-denied',
         );
         when(() => dataRepository.deleteForUser('some-uid')).thenThrow(denied);
 
-        await expectLater(authService.deleteAccount(), throwsA(same(denied)));
-        verifyNever(() => user.delete());
-        verifyZeroInteractions(secureStorage);
+        await authService.deleteAccount();
+
+        verify(() => dataRepository.deleteForUser('some-uid')).called(1);
+        verify(() => user.delete()).called(1);
+        verify(() => secureStorage.clearStoreTokens()).called(1);
       },
     );
 
