@@ -1,5 +1,6 @@
 ## 2026-12-20
 
+- Detaljsiden for en lageroppføring tilbyr ikke lenger redigering av produktet; produkter redigeres kun fra produktmodulen.
 - Dashbordets Utgått-seksjon viser nå en beskjed som kan lukkes over de utgåtte produktene.
 - Sletting av en gjestekonto fjerner nå innloggingen selv når dataoppryddingen mislykkes, og en mislykket sletting viser alltid en melding i stedet for å ikke gjøre noe.
 - Flerskanningslisten holder nå den nyeste skanningen synlig nederst i stedet for å legge den under folden, og en vanskelig strekkodelesing foreslår nå lommelykt, deretter fokus, deretter manuell inntasting etter noen sekunder uten resultat.

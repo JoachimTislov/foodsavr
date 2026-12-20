@@ -421,7 +421,6 @@
       "noLocation": "No location",
       "quantity": "Quantity",
       "registeredAt": "Registered",
-      "registrationUnavailable": "This stock came from the shared registry. Only your own registrations can be edited.",
       "title": "Stock entry"
     }
   },
