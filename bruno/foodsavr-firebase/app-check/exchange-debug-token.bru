@@ -34,6 +34,9 @@ assert {
 }
 
 docs {
+  Mint the debug token with `firebase appcheck:debugtokens:create --app <appId>` and put the printed UUID in
+  FIREBASE_TEST_APP_CHECK_DEBUG_TOKEN; the command registers it on the project.
+
   Use the key and app id of the app the debug token is registered for. An Android API key restricted to a package
   and certificate answers 403 here; use an unrestricted key or the web app's key and id.
 }
