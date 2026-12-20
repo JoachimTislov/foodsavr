@@ -882,6 +882,17 @@
       "title": "Gjennomgå globale kandidater",
       "subtitle": "Publiser eller avvis produkter som er foreslått til det globale registeret."
     },
+    "appMode": {
+      "title": "Appmodus",
+      "picker": "Appmodus",
+      "pickerHelp": "Velg hvilke funksjonsoverflater som vises. Dette endrer bare grensesnittet, aldri hva appen kan gjøre.",
+      "all": "Alle",
+      "expiry": "Utløp",
+      "shopping": "Handling",
+      "scanning": "Skanning",
+      "insights": "Innsikt",
+      "custom": "Tilpasset"
+    },
     "modules": {
       "title": "Funksjoner",
       "inventory": "Beholdning",

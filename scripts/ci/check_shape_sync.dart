@@ -94,6 +94,9 @@ void checkSchemas() {
     if (entity.path.endsWith(legalDocumentsSchema.split('/').last)) continue;
     // No code anchor; see checkDomainsRegistry.
     if (entity.path.endsWith(domainsRegistrySchema.split('/').last)) continue;
+    // Anchored per mode in lib/services/app_mode_catalog.dart (AppMode), like
+    // the feature registry above.
+    if (entity.path.endsWith('app-modes.schema.json')) continue;
     final schema =
         jsonDecode(entity.readAsStringSync()) as Map<String, dynamic>;
     final desc = schema['description'] as String? ?? '';

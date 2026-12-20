@@ -14,6 +14,7 @@ import '../features/third_party_integration/widgets/connections_list.dart';
 import '../interfaces/i_auth_service.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
+import '../services/app_mode_service.dart';
 import '../services/camera_preference_service.dart';
 import '../services/collection_service.dart';
 import '../services/data_export_service.dart';
@@ -187,6 +188,9 @@ class _SettingsViewState extends State<SettingsView> {
         auth: _authService,
         modules: getIt.isRegistered<FeatureModuleResolver>()
             ? getIt<FeatureModuleResolver>()
+            : null,
+        appModes: getIt.isRegistered<AppModeService>()
+            ? getIt<AppModeService>()
             : null,
         lifecycle: getIt.isRegistered<DomainLifecycle>()
             ? getIt<DomainLifecycle>()

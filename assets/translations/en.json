@@ -882,6 +882,17 @@
       "title": "Review global candidates",
       "subtitle": "Publish or reject products suggested for the global registry."
     },
+    "appMode": {
+      "title": "App mode",
+      "picker": "App mode",
+      "pickerHelp": "Choose which feature surfaces are shown. This changes the interface only, never what the app can do.",
+      "all": "All",
+      "expiry": "Expiry",
+      "shopping": "Shopping",
+      "scanning": "Scanning",
+      "insights": "Insights",
+      "custom": "Custom"
+    },
     "modules": {
       "title": "Features",
       "inventory": "Inventory",
