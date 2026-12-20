@@ -10,7 +10,13 @@ Hand-run API requests for the services FoodSavr talks to. Open a collection fold
 
 ## Secrets
 
-Each collection reads its secrets from `process.env`. Copy the collection's `.env.example` to `.env` (gitignored) in the same folder and fill it in. Nothing secret is committed.
+Each collection reads its configuration from `process.env`. Copy the collection's `.env.example` to `.env` (gitignored) in the same folder and fill it in. Nothing secret is committed.
+
+`grocery-stores` takes the public client configuration (endpoints, OAuth client IDs, Rema subscription key) from the `APP_ENV` repository variable. Start from it, then add your per-user tokens:
+
+```sh
+gh variable get APP_ENV > bruno/grocery-stores/.env
+```
 
 ## foodsavr-firebase
 
@@ -22,7 +28,7 @@ Firestore requests run as the signed-in user, so `firestore.rules` applies. The 
 
 ## grocery-stores
 
-Kassal.app needs a token from your profile at kassal.app. Rema 1000, Coop and Trumf are reverse-engineered private APIs: use your own account and tokens only, and read [the legal and risk notes](../doc/research/private-api-legal-and-risk.md) first. Their endpoints and response shapes are documented in [doc/integrations/no/](../doc/integrations/no/README.md) and may change without notice.
+Kassal.app needs a token from your profile at kassal.app. Rema 1000, Coop and Trumf are reverse-engineered private APIs: use your own account and tokens only, and read [the legal and risk notes](../doc/research/private-api-legal-and-risk.md) first. Their endpoints and response shapes are documented in [doc/integrations/no/](../doc/integrations/no/README.md) and may change without notice. Each chain folder has `Refresh access token`, which exchanges your refresh token at the chain's token endpoint (from `APP_ENV`); the interactive login itself stays in the app.
 
 ## Command line
 

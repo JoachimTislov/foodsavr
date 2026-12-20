@@ -3,13 +3,24 @@ vars {
   kassalToken: {{process.env.KASSAL_API_TOKEN}}
   matvaretabellenBase: https://www.matvaretabellen.no/api/nb
   odaBase: https://oda.com/api/v1
-  remaBase: https://store-api.example/v1/bella/transaction/v2
-  remaAccessToken: {{process.env.REMA_ACCESS_TOKEN}}
+  remaBase: {{process.env.REMA_API_URL}}
+  remaReceipts: {{process.env.REMA_RECEIPTS}}
   remaSubscriptionKey: {{process.env.REMA_API_SUB_KEY}}
-  coopBase: https://store-api.example
-  coopAccessToken: {{process.env.COOP_ACCESS_TOKEN}}
+  remaTokenUrl: {{process.env.REMA_TOKEN_URL}}
+  remaClientId: {{process.env.REMA_CLIENT_ID}}
+  coopBase: {{process.env.COOP_API_URL}}
+  coopHistory: {{process.env.COOP_PURCHASE_HISTORY}}
+  coopTokenUrl: {{process.env.COOP_TOKEN_URL}}
+  coopClientId: {{process.env.COOP_CLIENT_ID}}
   trumfBase: https://store-api.example/trumf
+  trumfTokenUrl: {{process.env.TRUMF_TOKEN_URL}}
+  trumfClientId: {{process.env.TRUMF_CLIENT_ID}}
+  remaAccessToken: {{process.env.REMA_ACCESS_TOKEN}}
+  remaRefreshToken: {{process.env.REMA_REFRESH_TOKEN}}
+  coopAccessToken: {{process.env.COOP_ACCESS_TOKEN}}
+  coopRefreshToken: {{process.env.COOP_REFRESH_TOKEN}}
   trumfAccessToken: {{process.env.TRUMF_ACCESS_TOKEN}}
+  trumfRefreshToken: {{process.env.TRUMF_REFRESH_TOKEN}}
   ean: 5449000000996
   query: melk
 }
