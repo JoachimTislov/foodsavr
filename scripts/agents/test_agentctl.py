@@ -2655,13 +2655,13 @@ class TraceabilityTest(unittest.TestCase):
         with self.assertRaises(self.tr.SessionTrailerError):
             self.tr.prepare_commit_msg(self.repo, str(self.dir / "missing"), "", {"CLAUDE_CODE_SESSION_ID": "s1"})
 
-    def test_prepare_commit_msg_writes_one_git_trailer_per_session(self) -> None:
+    def test_prepare_commit_msg_merges_sessions_into_one_trailer_list(self) -> None:
         message = self.dir / "msg"
         message.write_text("feat: x\n\nbody\n\nAgent-Session: claude-code:a\n\n# Please enter\n")
         for env in ({"CLAUDE_CODE_SESSION_ID": "b"}, {"CODEX_THREAD_ID": "c"}):
             self.assertTrue(self.tr.prepare_commit_msg(self.repo, str(message), "", env))
         text = message.read_text()
-        self.assertEqual(text.count("Agent-Session"), 3)
+        self.assertEqual(text.count("Agent-Session"), 1)
         self.assertLess(text.index("Agent-Session:"), text.index("# Please enter"))
         parsed = self.tr.commit_session_trailers(text)
         self.assertEqual(parsed.sessions, ["claude-code:a", "claude-code:b", "codex:c"])
