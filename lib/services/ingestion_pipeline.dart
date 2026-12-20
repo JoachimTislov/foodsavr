@@ -253,6 +253,24 @@ class IngestionBatchResult {
   bool get hasPending => pending.isNotEmpty;
 }
 
+/// Resolves a stored or externally supplied category key to [FoodCategory],
+/// the one taxonomy behind the `category` field.
+///
+/// [IngestionPipeline] is the single writer of that field (see [toProduct]);
+/// every reader resolves keys through this function instead of keeping a
+/// second list of category strings. [FoodCategory] names match directly;
+/// anything else goes through the same keyword rules the writer applies to
+/// names, so alias keys (`bread`) and legacy keys (`fruits`) land on the
+/// category the product itself would infer.
+FoodCategory? foodCategoryFromKey(String? key) {
+  final normalized = key?.trim().toLowerCase();
+  if (normalized == null || normalized.isEmpty) return null;
+  for (final category in FoodCategory.values) {
+    if (category.name == normalized) return category;
+  }
+  return core.ShelfLifeInferer().categorize(normalized);
+}
+
 /// App-level unified ingestion pipeline backed by `core`.
 ///
 /// Gives receipt OCR, loyalty API imports (e.g. Rema), and barcode scans one
@@ -527,13 +545,19 @@ class IngestionPipeline {
         unmatched ??
         (evaluated.input.source == IngestionSource.receipt ||
             evaluated.input.source == IngestionSource.loyaltyApi);
+    // The writer owns the category field, so it stores the one taxonomy's
+    // key: an external metadata category is resolved through
+    // [foodCategoryFromKey] and only passed through raw when the taxonomy
+    // does not know it.
+    final storedCategory =
+        evaluated.inferredCategory ?? foodCategoryFromKey(metadata.category);
     return IngestedDraft(
       product: Product(
         id: id,
         name: productName,
         description: '',
         userId: userId,
-        category: evaluated.inferredCategory?.name ?? metadata.category,
+        category: storedCategory?.name ?? metadata.category,
         imageUrl: metadata.imageUrl,
         barcode: lineItem.barcode ?? matched?.barcode,
         mappedFromProductId: matched?.id,
