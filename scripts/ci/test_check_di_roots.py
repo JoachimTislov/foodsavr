@@ -194,6 +194,36 @@ class CheckDiRootsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("1 of 1 registrations wired", result.stdout)
 
+    def test_constructor_injection_in_same_file_counts_as_wired(self):
+        tree = {
+            "lib/main.dart": "import 'domains/intake/api.dart';\n\nvoid main() {}\n",
+            "lib/domains/intake/api.dart": "export 'src/session_intake_api.dart';\n",
+            "lib/domains/intake/src/session_intake_api.dart": (
+                "import 'duplicate_detector.dart';\n"
+                "class SessionIntakeApi {\n"
+                "  SessionIntakeApi({SessionDuplicateGuard? guard}) : _guard = guard;\n"
+                "  final SessionDuplicateGuard? _guard;\n"
+                "}\n"
+            ),
+            "lib/domains/intake/src/duplicate_detector.dart": (
+                "import 'package:injectable/injectable.dart';\n"
+                "abstract interface class IntakeDuplicateDetector {}\n"
+                "@LazySingleton(as: IntakeDuplicateDetector)\n"
+                "class CoreIntakeDuplicateDetector implements IntakeDuplicateDetector {}\n"
+                "@LazySingleton()\n"
+                "class SessionDuplicateGuard {\n"
+                "  SessionDuplicateGuard(this._detector);\n"
+                "  final IntakeDuplicateDetector _detector;\n"
+                "}\n"
+            ),
+            "lib/injection.dart": "final getIt = GetIt.instance;\n",
+            "scripts/ci/di_roots_baseline.txt": BASELINE_HEADER,
+        }
+        self.write(tree)
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("2 of 2 registrations wired", result.stdout)
+
     def test_getit_outside_roots_still_fails_the_original_guard(self):
         self.write(WIRED_TREE)
         self.write({"lib/utils/leaky.dart": "final x = getIt<MyService>();\n"})
