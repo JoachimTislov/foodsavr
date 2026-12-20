@@ -100,11 +100,16 @@ class _BrowserCameraAccess implements CameraAccessPlatform {
     }
   }
 
+  /// The cause name [error] carries, or '' when it carries none. A rejected
+  /// getUserMedia is not always a DOMException: any JS object has its own
+  /// `name`, and a primitive reason arrives as a Dart value. An empty code
+  /// falls through statusForCameraErrorCode to inUse, a cause never seen.
   String _errorName(Object error) {
-    try {
-      return (error as web.DOMException).name;
-    } catch (_) {
+    if (error.isA<JSObject>()) {
+      final name = (error as JSObject).getProperty('name'.toJS);
+      if (name.isA<JSString>()) return (name as JSString).toDart;
       return '';
     }
+    return error is String ? error : '';
   }
 }
