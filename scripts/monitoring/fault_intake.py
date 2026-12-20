@@ -21,6 +21,7 @@ from scripts.github.healing_dispatch import (  # noqa: E402
     ATTEMPT_MARKER_RE,
     FINGERPRINT_MARKER_RE,
     count_healing_attempts,
+    dispatch_env,
     dispatch_healing as _shared_dispatch_healing,
     extract_fingerprint,
 )
@@ -174,7 +175,21 @@ class SubprocessGhClient:
         return json.loads(res.stdout or "[]")
 
     def dispatch_healing(self, number: int, ref: str = "main") -> None:
-        _shared_dispatch_healing(number, ref=ref, repo=self.repo, cwd=self.cwd, runner=self._run)
+        # Workflow dispatch runs under GH_DISPATCH_TOKEN (github.token), not the
+        # Agent App token: the App has no Actions/Workflows permission (#1018).
+        env = dispatch_env()
+
+        def runner(args: list[str]) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                ["gh", *args],
+                cwd=self.cwd,
+                capture_output=True,
+                text=True,
+                check=True,
+                env=env,
+            )
+
+        _shared_dispatch_healing(number, ref=ref, repo=self.repo, cwd=self.cwd, runner=runner)
 
 
 def normalize_environment(value: str | None) -> str:

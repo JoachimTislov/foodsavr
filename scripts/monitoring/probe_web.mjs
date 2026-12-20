@@ -17,6 +17,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '../..');
 const RECAPTCHA_STORAGE_ACCESS_ERROR = 'requestStorageAccess: Permission denied.';
+const CSP_REPORT_ONLY_MARKER = 'report-only Content Security Policy directive';
+const CSP_REPORT_ONLY_TAIL = 'The violation has been logged, but no further action has been taken.';
+
+// A report-only CSP violation is not enforced by the browser, so it cannot be a
+// boot or code fault; treating it as one files healing issues for third-party
+// console noise such as embedded Google frames (#1017).
+function isReportOnlyCspNoise(message) {
+  return Boolean(
+    message?.includes(CSP_REPORT_ONLY_MARKER) && message.includes(CSP_REPORT_ONLY_TAIL)
+  );
+}
 
 function isRecaptchaStorageAccessNoise(message, sourceUrl) {
   if (message !== RECAPTCHA_STORAGE_ACCESS_ERROR && message?.trim() !== RECAPTCHA_STORAGE_ACCESS_ERROR) {
@@ -136,6 +147,7 @@ async function runProbe(opts) {
       if (msg.type() === 'error') {
         const loc = msg.location();
         if (isRecaptchaStorageAccessNoise(msg.text(), loc?.url || '')) return;
+        if (isReportOnlyCspNoise(msg.text())) return;
         consoleErrors.push({
           text: msg.text(),
           location: loc?.url ? `${loc.url}:${loc.lineNumber ?? 0}:${loc.columnNumber ?? 0}` : '',
