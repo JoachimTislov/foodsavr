@@ -1,8 +1,8 @@
 import 'package:web/web.dart' as web;
 
 /// Opens [uri] in a new browsing context so the user can submit there
-/// themselves.
+/// themselves. Returns false when the browser opens no context, for example
+/// under a popup blocker, so the caller's failure path runs.
 Future<bool> openExternalUrl(Uri uri) async {
-  web.window.open(uri.toString(), '_blank');
-  return true;
+  return web.window.open(uri.toString(), '_blank') != null;
 }
