@@ -1,5 +1,6 @@
 ## 2026-12-20
 
+- The storage entry detail no longer offers editing the product; products are only edited from the product module.
 - The dashboard's Expired section now shows a dismissible banner above the expired products.
 - Deleting a guest account now removes the sign-in even when the data cleanup fails, and a failed deletion always shows a message instead of doing nothing.
 - The multi-scan list now keeps the newest scan visible at the bottom instead of adding it below the fold, and a hard barcode read now suggests the torch, then focus, then manual entry after a few silent seconds.

@@ -421,7 +421,6 @@
       "noLocation": "Ingen plassering",
       "quantity": "Antall",
       "registeredAt": "Registrert",
-      "registrationUnavailable": "Dette lageret kom fra det delte registeret. Bare dine egne registreringer kan redigeres.",
       "title": "Lagerpost"
     }
   },

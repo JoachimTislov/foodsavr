@@ -196,6 +196,32 @@ void main() {
     expect(find.byIcon(Icons.event_busy), findsNothing);
   });
 
+  testWidgets('never offers product editing from the storage entry', (
+    tester,
+  ) async {
+    const owner = OwnerId('user');
+    final added = await inventory.addEntry(
+      owner,
+      product: const ProductSnapshot(
+        productId: ProductId('milk'),
+        name: 'Milk',
+      ),
+      quantity: 1,
+      operationId: const OperationId('seed-no-product-edit'),
+      expiryDate: DateTime.utc(2026, 12, 20),
+    );
+
+    await pumpLocalized(
+      tester,
+      EntryDetailView(ownerId: owner, entryId: added.id),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.byTooltip('Edit product'), findsNothing);
+    expect(find.byTooltip('Delete this entry'), findsOneWidget);
+  });
+
   testWidgets('inventory off keeps the entry and hides writes', (tester) async {
     const owner = OwnerId('user');
     final added = await inventory.addEntry(

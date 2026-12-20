@@ -9,7 +9,6 @@ import '../constants/product_categories.dart';
 import '../constants/stock_status.dart';
 import '../contracts/ids.dart';
 import '../controllers/collection_preferences_controller.dart';
-import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
@@ -27,7 +26,6 @@ import '../widgets/expiry/expiry_date_input.dart';
 import '../widgets/product/estimated_expiry_indicator.dart';
 import '../widgets/product/product_icon.dart';
 import '../widgets/product/product_status_style.dart';
-import 'product_form_view.dart';
 
 /// The stock detail of one inventory entry: its expiry state, the used and
 /// thrown-away actions with Undo, its date and location, and the
@@ -63,7 +61,6 @@ class _EntryDetailViewState extends State<EntryDetailView> {
 
   late final InventoryApi _inventory = getIt<InventoryApi>();
   InventoryEntryApi get _entries => _inventory as InventoryEntryApi;
-  late final CatalogApi _catalog = getIt<CatalogApi>();
   late final CollectionService _collections = getIt<CollectionService>();
   late final IAuthService _auth = getIt<IAuthService>();
   late final UserErrors _errors = getIt<UserErrors>();
@@ -286,28 +283,6 @@ class _EntryDetailViewState extends State<EntryDetailView> {
     );
   }
 
-  /// Opens the registration form on this stock's own registration, when the
-  /// owner has one; a shared registration is read-only.
-  Future<void> _editRegistration() async {
-    final entry = _entry;
-    if (entry == null) return;
-    final registration = await _catalog.getPersonal(
-      widget.ownerId,
-      entry.product.productId.value,
-    );
-    if (!mounted) return;
-    if (registration == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('inventory.detail.registrationUnavailable'.tr()),
-        ),
-      );
-      return;
-    }
-    final saved = await ProductFormView.show(context, product: registration);
-    if (saved == true && mounted) _reportChange();
-  }
-
   Future<void> _delete() async {
     final entry = _entry;
     if (entry == null) return;
@@ -421,7 +396,6 @@ class _EntryDetailViewState extends State<EntryDetailView> {
                         ? null
                         : _clearDate,
                     onMove: writesOn ? _move : null,
-                    onEditRegistration: writesOn ? _editRegistration : null,
                     onDelete: _delete,
                   ),
           ),
@@ -464,7 +438,6 @@ class _EntryContent extends StatelessWidget {
     required this.onEditDate,
     required this.onClearDate,
     required this.onMove,
-    required this.onEditRegistration,
     required this.onDelete,
   });
 
@@ -476,7 +449,6 @@ class _EntryContent extends StatelessWidget {
   final VoidCallback? onEditDate;
   final VoidCallback? onClearDate;
   final VoidCallback? onMove;
-  final VoidCallback? onEditRegistration;
   final VoidCallback onDelete;
 
   bool get _hasStock => entry.quantity > 0;
@@ -595,12 +567,6 @@ class _EntryContent extends StatelessWidget {
                 ),
               ),
             ),
-            if (onEditRegistration != null)
-              IconButton(
-                icon: const Icon(Icons.edit),
-                tooltip: 'a11y.editProduct'.tr(),
-                onPressed: onEditRegistration,
-              ),
             IconButton(
               icon: Icon(Icons.delete, color: colorScheme.error),
               tooltip: 'inventory.detail.deleteTooltip'.tr(),
