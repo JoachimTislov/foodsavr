@@ -3,18 +3,18 @@ vars {
   kassalToken: {{process.env.KASSAL_API_TOKEN}}
   matvaretabellenBase: https://www.matvaretabellen.no/api/nb
   odaBase: https://oda.com/api/v1
-  remaBase: {{process.env.REMA_API_URL}}
-  remaReceipts: {{process.env.REMA_RECEIPTS}}
-  remaSubscriptionKey: {{process.env.REMA_API_SUB_KEY}}
-  remaTokenUrl: {{process.env.REMA_TOKEN_URL}}
-  remaClientId: {{process.env.REMA_CLIENT_ID}}
-  coopBase: {{process.env.COOP_API_URL}}
-  coopHistory: {{process.env.COOP_PURCHASE_HISTORY}}
-  coopTokenUrl: {{process.env.COOP_TOKEN_URL}}
-  coopClientId: {{process.env.COOP_CLIENT_ID}}
+  remaBase: https://api.rema.no
+  remaReceipts: /v1/bella/transaction/v2/heads
+  remaSubscriptionKey: fb5e24884b504d0bad761098f77e6605
+  remaTokenUrl: https://id.rema.no/token
+  remaClientId: c886192e-2ac2-11e9-b210-d663bd873d93
+  coopBase: https://api.coop.no
+  coopHistory: /user/pay/history
+  coopTokenUrl: https://login.coop.no/oauth/token
+  coopClientId: 7WrQEdeXwUudArpQVjmZEvrTgVs1WkRr
   trumfBase: https://platform-rest-prod.ngdata.no/trumf
-  trumfTokenUrl: {{process.env.TRUMF_TOKEN_URL}}
-  trumfClientId: {{process.env.TRUMF_CLIENT_ID}}
+  trumfTokenUrl: https://id.trumf.no/connect/token
+  trumfClientId: trumf.app
   remaAccessToken: {{process.env.REMA_ACCESS_TOKEN}}
   remaRefreshToken: {{process.env.REMA_REFRESH_TOKEN}}
   coopAccessToken: {{process.env.COOP_ACCESS_TOKEN}}
