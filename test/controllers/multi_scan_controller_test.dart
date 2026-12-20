@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/controllers/multi_scan_controller.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/inventory/api.dart';
+import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/registration_draft.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
@@ -19,6 +21,48 @@ import '../helpers/in_memory_preferences_repository.dart';
 import '../support/add_product_harness.dart';
 
 class _RemoteConfig extends Mock implements FirebaseRemoteConfig {}
+
+/// A [FakeInventoryApi] whose [addEntry] throws for the given product ids,
+/// simulating a per-row write failure.
+class _ThrowingInventory extends FakeInventoryApi {
+  _ThrowingInventory(this.failFor);
+
+  final Set<String> failFor;
+
+  @override
+  Future<InventoryEntry> addEntry(
+    OwnerId ownerId, {
+    required ProductSnapshot product,
+    required int quantity,
+    required OperationId operationId,
+    DateTime? expiryDate,
+    bool estimated = false,
+    bool? estimatedFromHistory,
+    DateTime? registeredAt,
+    String? locationId,
+    String? notes,
+    List<String> tags = const [],
+  }) {
+    if (failFor.contains(product.productId.value)) {
+      throw StateError(
+        'Simulated write failure for ${product.productId.value}',
+      );
+    }
+    return super.addEntry(
+      ownerId,
+      product: product,
+      quantity: quantity,
+      operationId: operationId,
+      expiryDate: expiryDate,
+      estimated: estimated,
+      estimatedFromHistory: estimatedFromHistory,
+      registeredAt: registeredAt,
+      locationId: locationId,
+      notes: notes,
+      tags: tags,
+    );
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -50,7 +94,7 @@ void main() {
     addTearDown(controller.dispose);
     await controller.accept('2098765432101', 'en');
 
-    final done = await controller.finish(null, (draft) async {
+    final result = await controller.finish(null, (draft) async {
       // The form registered the barcode under the owner, then failed.
       harness.catalog.personal.putIfAbsent('user', () => {});
       harness.catalog.personal['user']![draft.barcode!] = CatalogEntry(
@@ -61,10 +105,13 @@ void main() {
       );
       return false;
     });
-    expect(done, isFalse);
+    expect(result.isComplete, isFalse);
     expect(controller.batches.single.saved, isTrue);
 
-    expect(await controller.finish(null, (_) async => false), isTrue);
+    expect(
+      (await controller.finish(null, (_) async => false)).isComplete,
+      isTrue,
+    );
     // No stock was ever written for the manual registration.
     expect(harness.inventory.entryById('p_02098765432101'), isNull);
   });
@@ -87,12 +134,12 @@ void main() {
     expect(controller.batches.last.name, isNull);
 
     final reviewed = <String?>[];
-    final done = await controller.finish(null, (draft) async {
+    final result = await controller.finish(null, (draft) async {
       reviewed.add(draft.barcode);
       return true;
     });
 
-    expect(done, isTrue);
+    expect(result.isComplete, isTrue);
     expect(reviewed, ['2098765432101']);
     // The resolved scan became a dated entry of its registration.
     expect(harness.inventory.stockOf(const ProductId('7038010000737')), 1);
@@ -118,10 +165,10 @@ void main() {
 
       RegistrationDraft? captured;
       expect(
-        await controller.finish(null, (draft) async {
+        (await controller.finish(null, (draft) async {
           captured = draft;
           return true;
-        }),
+        })).isComplete,
         isTrue,
       );
 
@@ -152,7 +199,10 @@ void main() {
     expect(known.estimated, isFalse);
     expect(known.date, isNull);
 
-    expect(await controller.finish(null, (_) async => true), isTrue);
+    expect(
+      (await controller.finish(null, (_) async => true)).isComplete,
+      isTrue,
+    );
     final entries = await harness.inventory.listEntries(const OwnerId('user'));
     expect(entries, hasLength(1));
     expect(entries.single.expiryDate, isNull);
@@ -218,7 +268,10 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(modules.isEnabled('expiryTracking'), isFalse);
 
-      expect(await controller.finish(null, (_) async => true), isTrue);
+      expect(
+        (await controller.finish(null, (_) async => true)).isComplete,
+        isTrue,
+      );
       final entries = await harness.inventory.listEntries(
         const OwnerId('user'),
       );
@@ -294,11 +347,11 @@ void main() {
       DateTime? drafted;
       var undated = 0;
       expect(
-        await controller.finish(null, (draft) async {
+        (await controller.finish(null, (draft) async {
           drafted = draft.batches.firstOrNull?.expiryDate;
           undated = draft.undatedQuantity;
           return true;
-        }),
+        })).isComplete,
         isTrue,
       );
       expect(drafted, isNull);
@@ -326,11 +379,60 @@ void main() {
       expect(controller.batches, isNotEmpty);
 
       await modules.setHidden('inventory', true);
-      expect(await controller.finish(null, (_) async => true), isFalse);
+      expect(
+        (await controller.finish(null, (_) async => true)).isComplete,
+        isFalse,
+      );
       expect(
         await harness.inventory.listEntries(const OwnerId('user')),
         isEmpty,
       );
+    },
+  );
+
+  test(
+    'one failing row does not abort the remaining rows and is reported',
+    () async {
+      final harness = AddProductHarness();
+      await harness.register();
+      harness.openFoodFacts.known['7038010000737'] = 'Tine Helmelk';
+      harness.openFoodFacts.known['7038010000744'] = 'Tine Cultura';
+      harness.openFoodFacts.known['7038010000751'] = 'Tine Yoghurt';
+      final inventory = _ThrowingInventory({'7038010000744'});
+      final controller = MultiScanController(
+        getIt<CatalogApi>(),
+        inventory,
+        getIt<ScanStockService>(),
+        'user',
+      );
+      addTearDown(controller.dispose);
+
+      await controller.accept('7038010000737', 'en', at: DateTime(2027));
+      await controller.accept('7038010000744', 'en', at: DateTime(2027));
+      await controller.accept('7038010000751', 'en', at: DateTime(2027));
+
+      final result = await controller.finish(null, (_) async => true);
+
+      // The failure is reported per row, not as one generic error.
+      expect(result.isComplete, isFalse);
+      expect(result.savedCount, 2);
+      expect(result.totalCount, 3);
+      expect(result.failures, hasLength(1));
+      expect(result.failures.single.barcode, '7038010000744');
+
+      // The other products were written despite the failure.
+      expect(inventory.stockOf(const ProductId('7038010000737')), 1);
+      expect(inventory.stockOf(const ProductId('7038010000751')), 1);
+      expect(inventory.stockOf(const ProductId('7038010000744')), 0);
+
+      // The saved rows keep their marker; the failed row stays retryable.
+      for (final b in controller.batches) {
+        if (b.barcode == '7038010000744') {
+          expect(b.saved, isFalse);
+        } else {
+          expect(b.saved, isTrue);
+        }
+      }
     },
   );
 }

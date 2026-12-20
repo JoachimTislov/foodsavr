@@ -3,6 +3,7 @@
 - Sletting av en gjestekonto fjerner nå innloggingen selv når dataoppryddingen mislykkes, og en mislykket sletting viser alltid en melding i stedet for å ikke gjøre noe.
 - Flerskanningslisten holder nå den nyeste skanningen synlig nederst i stedet for å legge den under folden, og en vanskelig strekkodelesing foreslår nå lommelykt, deretter fokus, deretter manuell inntasting etter noen sekunder uten resultat.
 - Valgmodus på handlelister viser ikke lenger to avkrysningsbokser på hver rad, og fullføring av en handletur sender ikke lenger fritekster til lageret; varer som ikke kunne flyttes navngis i resultatmeldingen og forblir avkrysset for et nytt forsøk.
+- En flerskanning avbryter ikke lenger alle gjenstående rader når én strekkode ikke kan lagres; resultatet navngir de mislykkede radene og de forblir trykkbare for et nytt forsøk.
 
 ## 2026-12-19
 
