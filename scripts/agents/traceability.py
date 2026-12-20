@@ -446,8 +446,9 @@ def declared_sessions(text: str) -> list[str]:
     return unique(result)
 
 
-# Legacy hook output is one trailer whose value git folds from the indented block
-# (`Agent-Session:` / `  - harness: id, id`). New commits use one canonical line each.
+# A commit carries one `Agent-Session` trailer: a single canonical line for one
+# session, or the folded block (`Agent-Session:` / `  - harness: id`) when several
+# harnesses touched the commit. Duplicate `Agent-Session:` lines are not used.
 _LEGACY_BLOCK_ITEM = re.compile(
     r"(?:^|\s)-\s+([a-z][a-z0-9-]*)\s*:\s*([A-Za-z0-9._/@+:=-]+(?:\s*,\s*[A-Za-z0-9._/@+:=-]+)*)"
 )
@@ -593,10 +594,34 @@ def commits_mentioning(root: Path, number: str) -> list[str]:
 
 # ------------------------------------------------------------------- hooks
 
+def _session_trailer_lines(sessions: list[str]) -> list[str]:
+    """One trailer's lines: a canonical line, or the folded block for several sessions."""
+    if len(sessions) == 1:
+        return [f"{TRAILER}: {sessions[0]}"]
+    return [f"{TRAILER}:"] + [f"  - {session}" for session in sessions]
+
+
+def _insert_trailer(text: str, trailer_lines: list[str]) -> str:
+    """Insert trailer lines at the end of the message body, before any comment lines."""
+    lines = text.split("\n")
+    cut = next((i for i, line in enumerate(lines) if line.startswith("#")), len(lines))
+    head, tail = lines[:cut], lines[cut:]
+    while head and not head[-1].strip():
+        head.pop()
+    head.append("")
+    head.extend(trailer_lines)
+    if tail:
+        head.append("")
+    head.extend(tail)
+    return "\n".join(head) + "\n"
+
+
 def prepare_commit_msg(root: Path, message_file: str, source: str = "", env: Mapping[str, str] | None = None) -> bool:
     """Append `Agent-Session: <harness>:<id>` when a session is detected.
 
-    Returns True when a trailer was added. Humans and merge/squash commits return
+    Returns True when a trailer was added. When the message already carries
+    `Agent-Session` entries, the session joins the existing trailer's folded list
+    instead of adding a duplicate line. Humans and merge/squash commits return
     False. An agent session whose trailer cannot be written raises
     SessionTrailerError, including `git commit --amend -m`.
     """
@@ -612,8 +637,21 @@ def prepare_commit_msg(root: Path, message_file: str, source: str = "", env: Map
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError as exc:
         raise SessionTrailerError(f"agent commit requires {TRAILER}: {identity.session_id} ({exc})") from exc
-    if identity.session_id in commit_session_trailers(text).sessions:
+    parsed = commit_session_trailers(text)
+    if identity.session_id in parsed.sessions:
         return False
+    existing = [session for session in parsed.sessions if session != HUMAN]
+    if existing:
+        merged = unique(existing + [identity.session_id])
+        try:
+            path.write_text(_insert_trailer(strip_trailers(text, keep_rest=True), _session_trailer_lines(merged)),
+                            encoding="utf-8")
+        except OSError as exc:
+            raise SessionTrailerError(f"agent commit requires {TRAILER}: {identity.session_id} ({exc})") from exc
+        stamped = commit_session_trailers(path.read_text(encoding="utf-8", errors="replace"))
+        if identity.session_id not in stamped.sessions:
+            raise SessionTrailerError(f"agent commit requires {TRAILER}: {identity.session_id}")
+        return True
     try:
         result = subprocess.run(
             ["git", "-C", str(root), "interpret-trailers", "--in-place", "--if-exists", "addIfDifferent",
