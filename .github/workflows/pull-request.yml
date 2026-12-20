@@ -571,6 +571,13 @@ jobs:
         uses: ./.github/actions/start-firebase-emulators
         with:
           mode: wait
+      - name: Select tests (same selection as the Dart job)
+        id: select
+        run: |
+          set -o pipefail
+          dart run scripts/ci/select_tests.dart | tee selection.txt
+          echo "files=$(grep '^files=' selection.txt | cut -d= -f2-)" >> "$GITHUB_OUTPUT"
+
       - name: Run Android smoke and integration tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -582,7 +589,7 @@ jobs:
             bash scripts/ci/android_smoke.sh
             adb reverse tcp:8737 tcp:8737
             adb reverse tcp:4337 tcp:4337
-            bash scripts/ci/run_integration_selection.sh "${{ github.event_name }}"
+            bash scripts/ci/run_integration_selection.sh "${{ github.event_name }}" "${{ steps.select.outputs.files }}"
       - name: Upload emulator screenshots and video
         if: always()
         uses: actions/upload-artifact@v4

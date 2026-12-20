@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
-# Runs the integration_test/ selection on the emulator, matching what the Dart
-# job selected for this head. The android-smoke job calls this as a single
-# line because the emulator runner executes each script line separately, so
-# any multi-line shell logic lives here, not in the workflow.
+# Runs the integration_test/ selection on the emulator. The android-smoke job
+# calls this as a single line (the emulator runner executes each script line as
+# a separate sh -c invocation) and passes the selection precomputed by the
+# "Select tests" step, because dart run select_tests.dart does not run reliably
+# inside that per-line shell.
 set -euo pipefail
 
 event="${1:-}"
+files="${2:-}"
 
-if [ "$event" = workflow_dispatch ]; then
+if [ "$event" = workflow_dispatch ] || [ "$files" = ALL ] || [ -z "$files" ]; then
   flutter test integration_test/all_tests.dart --flavor development --no-pub
   exit 0
 fi
 
-dart run scripts/ci/select_tests.dart > selection.txt
-files=$(grep '^files=' selection.txt | cut -d= -f2-)
 integration=$(echo "$files" | tr ' ' '\n' | grep '^integration_test/' | tr '\n' ' ')
-
-if [ "$files" = ALL ]; then
-  flutter test integration_test/all_tests.dart --flavor development --no-pub
-elif [ -n "$integration" ]; then
+if [ -n "$integration" ]; then
   echo "Running the selected integration tests: $integration"
   flutter test $integration --flavor development --no-pub
 else
