@@ -1,0 +1,23 @@
+meta {
+  name: List household transactions
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{trumfBase}}/husstand/transaksjoner
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{trumfAccessToken}}
+}
+
+assert {
+  res.status: eq 200
+}

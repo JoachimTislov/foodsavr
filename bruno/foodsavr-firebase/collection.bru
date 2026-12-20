@@ -1,0 +1,11 @@
+headers {
+  X-Firebase-AppCheck: {{appCheckToken}}
+}
+
+docs {
+  The Firebase backend the app talks to: Auth (Identity Toolkit), Firestore (REST) and App Check.
+
+  Pick an environment, run `App Check / Exchange debug token` (test only), then `Auth / Sign in with password`.
+  Every request sends the App Check token and the ID token set by those two requests.
+  See bruno/README.md for the `.env` values.
+}

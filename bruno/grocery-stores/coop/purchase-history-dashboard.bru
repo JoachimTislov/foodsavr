@@ -1,0 +1,23 @@
+meta {
+  name: Purchase history dashboard
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{coopBase}}/user/pay/history/dashboard
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{coopAccessToken}}
+}
+
+assert {
+  res.status: eq 200
+}

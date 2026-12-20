@@ -1,0 +1,29 @@
+meta {
+  name: Search products
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/cgi/search.pl?search_terms={{query}}&search_simple=1&action=process&json=1&page_size=8&lc={{language}}&fields=code,product_name,brands,image_front_url,labels_tags,categories_tags
+  body: none
+  auth: none
+}
+
+params:query {
+  search_terms: {{query}}
+  search_simple: 1
+  action: process
+  json: 1
+  page_size: 8
+  lc: {{language}}
+  fields: code,product_name,brands,image_front_url,labels_tags,categories_tags
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  What `OpenFoodFactsClient.searchProducts` sends. Search is the most rate limited call.
+}

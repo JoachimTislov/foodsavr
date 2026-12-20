@@ -1,0 +1,23 @@
+meta {
+  name: Get product by EAN
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{kassalBase}}/products/ean/{{ean}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{kassalToken}}
+}
+
+assert {
+  res.status: eq 200
+}

@@ -1,0 +1,23 @@
+meta {
+  name: List history
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{firestoreBase}}/v1/projects/{{projectId}}/databases/(default)/documents/owners/{{uid}}/history?pageSize=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  pageSize: 20
+}
+
+auth:bearer {
+  token: {{idToken}}
+}
+
+assert {
+  res.status: eq 200
+}

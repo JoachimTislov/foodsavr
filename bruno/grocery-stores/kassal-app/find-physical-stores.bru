@@ -1,0 +1,29 @@
+meta {
+  name: Find physical stores
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{kassalBase}}/physical-stores?search=Bergen&group=KIWI&size=10
+  body: none
+  auth: bearer
+}
+
+params:query {
+  search: Bergen
+  group: KIWI
+  size: 10
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{kassalToken}}
+}
+
+assert {
+  res.status: eq 200
+}

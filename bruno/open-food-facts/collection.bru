@@ -1,0 +1,9 @@
+headers {
+  User-Agent: {{userAgent}}
+}
+
+docs {
+  The product API behind barcode lookup and product search in the app (`OpenFoodFactsClient`).
+  No authentication. Open Food Facts asks for a descriptive `User-Agent`; set `userAgent` in the environment.
+  Reads of the production host are rate limited (about 100 requests per minute for product reads, 10 for search).
+}

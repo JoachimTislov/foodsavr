@@ -1,0 +1,35 @@
+meta {
+  name: Prices bulk
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{kassalBase}}/products/prices-bulk
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{kassalToken}}
+}
+
+body:json {
+  {
+    "eans": ["{{ean}}"],
+    "days": 30
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Up to 100 EANs per call, with price history.
+}

@@ -1,0 +1,39 @@
+meta {
+  name: Exchange debug token
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{appCheckBase}}/v1/projects/{{projectId}}/apps/{{appId}}:exchangeDebugToken?key={{apiKey}}
+  body: json
+  auth: none
+}
+
+params:query {
+  key: {{apiKey}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "debugToken": "{{appCheckDebugToken}}"
+  }
+}
+
+vars:post-response {
+  appCheckToken: res.body.token
+}
+
+assert {
+  res.status: eq 200
+  res.body.token: isString
+}
+
+docs {
+  Use the key and app id of the app the debug token is registered for. An Android API key restricted to a package
+  and certificate answers 403 here; use an unrestricted key or the web app's key and id.
+}
