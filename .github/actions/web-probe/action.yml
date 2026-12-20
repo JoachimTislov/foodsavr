@@ -118,6 +118,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ steps.app.outputs.token || inputs.github-token }}
+        GH_DISPATCH_TOKEN: ${{ inputs.github-token }}
         DRY_RUN: ${{ inputs.dry-run }}
         AUTO_HEAL_ENABLED: ${{ inputs.auto-heal-enabled }}
         TARGET_URL: ${{ steps.target.outputs.url }}

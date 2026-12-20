@@ -3,6 +3,8 @@
 
 import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -238,6 +240,31 @@ class FaultIntakeTest(unittest.TestCase):
         self.assertEqual(len(gh.created), 1)
         self.assertIn("<!-- healing-environment:test -->", gh.created[0]["body"])
         self.assertIn("| Environment | `test` |", gh.created[0]["body"])
+
+
+class SubprocessGhClientDispatchTest(unittest.TestCase):
+    def test_dispatch_runs_under_dispatch_token_not_gh_token(self) -> None:
+        from scripts.monitoring.fault_intake import SubprocessGhClient
+
+        calls: list[dict[str, Any]] = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append({"cmd": cmd, **kwargs})
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        env_vars = {
+            "GH_TOKEN": "app-token",
+            "GH_DISPATCH_TOKEN": "job-token",
+            "GITHUB_REPOSITORY": "o/r",
+        }
+        with patch.dict(os.environ, env_vars, clear=True), patch.object(
+            fault_intake.subprocess, "run", side_effect=fake_run
+        ):
+            SubprocessGhClient().dispatch_healing(1017, ref="develop")
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["env"]["GH_TOKEN"], "job-token")
+        self.assertIn("healing_mode=true", calls[0]["cmd"])
 
 
 if __name__ == "__main__":

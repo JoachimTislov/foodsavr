@@ -70,6 +70,22 @@ def build_dispatch_command(number: int, *, ref: str = "develop", repo: str | Non
     ]
 
 
+def dispatch_env() -> dict[str, str] | None:
+    """Return a gh environment that prefers GH_DISPATCH_TOKEN for workflow dispatch.
+
+    Issue mutations may run under the Agent App token, but that App deliberately
+    lacks the Actions/Workflows permission, so `gh workflow run` needs a separate
+    token with `actions: write` (the job's github.token). Returns None when no
+    dispatch token is configured so callers inherit the ambient environment.
+    """
+    token = os.environ.get("GH_DISPATCH_TOKEN")
+    if not token:
+        return None
+    env = dict(os.environ)
+    env["GH_TOKEN"] = token
+    return env
+
+
 def dispatch_healing(
     number: int,
     *,
@@ -88,4 +104,5 @@ def dispatch_healing(
         capture_output=True,
         text=True,
         check=True,
+        env=dispatch_env(),
     )
