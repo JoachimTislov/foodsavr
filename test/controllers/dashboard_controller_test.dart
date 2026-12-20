@@ -208,7 +208,8 @@ void main() {
 
         await controller.load();
 
-        expect(controller.expired.map((p) => p.id), ['ten', 'mixed']);
+        // 'ten' expired 10 days ago and is beyond the 7-day cutoff.
+        expect(controller.expired.map((p) => p.id), ['mixed']);
         expect(controller.expiringSoon.map((p) => p.id), ['mixed', 'three']);
       },
     );
@@ -234,7 +235,8 @@ void main() {
           ),
           quantity: 1,
           operationId: const OperationId('seed-ten'),
-          expiryDate: DateTime.now().subtract(const Duration(days: 10)),
+          // Within the 7-day cutoff, so the product stays in the expired list.
+          expiryDate: DateTime.now().subtract(const Duration(days: 1)),
         );
         defaultStock = _SpyOwnedStock(inventory);
         controller.dispose();
@@ -263,6 +265,46 @@ void main() {
         // Dismissing again is a no-op.
         controller.dismissExpiredBanner();
         expect(notified, 1);
+      },
+    );
+
+    test(
+      'hides products expired more than 7 days from the expired list',
+      () async {
+        final inventory = FakeInventoryApi();
+        const owner = OwnerId('user_1');
+        Future<void> seed(String id, int days) => inventory.addEntry(
+          owner,
+          product: ProductSnapshot(
+            productId: ProductId(id),
+            name: 'Product $id',
+          ),
+          quantity: 1,
+          operationId: OperationId('seed-$id'),
+          expiryDate: DateTime.now().add(Duration(days: days)),
+        );
+        await seed('seven', -7);
+        await seed('eight', -8);
+        await seed('one', -1);
+        controller.dispose();
+        controller = DashboardController(
+          mockAuthService,
+          mockCollectionService,
+          preferences,
+          FakeReceiptRepository(),
+          FakeWasteInsightGenerator(),
+          Logger(level: Level.off),
+          OwnedStock(inventory),
+        );
+        when(() => mockAuthService.getUserId()).thenReturn('user_1');
+        when(
+          () => mockCollectionService.getCollectionsForUser('user_1'),
+        ).thenAnswer((_) async => []);
+
+        await controller.load();
+
+        expect(controller.expired.map((p) => p.id), ['seven', 'one']);
+        expect(controller.insights.expiredCount, 2);
       },
     );
 

@@ -113,7 +113,7 @@ class DashboardController extends ChangeNotifier {
     }
 
     final products = await _stock.list(userId, forceRefresh: forceRefresh);
-    final expired = OwnedStock.expiredOf(products);
+    final expired = _visibleExpired(products);
     final expiringSoon = OwnedStock.soonOf(
       products,
       expiringSoonDays: expiringSoonDays,
@@ -191,6 +191,18 @@ class DashboardController extends ChangeNotifier {
           if (collection.type == type) collection,
       ];
 
+  /// The expired products the dashboard shows: products expired more than
+  /// [maxExpiredDaysShown] days are hidden from the "Expired" section and
+  /// the lists derived from it (#1020 item 3).
+  static const int maxExpiredDaysShown = 7;
+
+  List<StockedProduct> _visibleExpired(List<StockedProduct> products) => [
+    for (final product in OwnedStock.expiredOf(products))
+      if ((product.daysUntilFirstExpiry(expired: true) ?? 0) >=
+          -maxExpiredDaysShown)
+        product,
+  ];
+
   /// The counts only decorate the collection cards, so a failure never fails
   /// the dashboard.
   Future<Map<String, int>> _resolveCounts(
@@ -237,7 +249,7 @@ class DashboardController extends ChangeNotifier {
     estimatedProducts = products
         .where((p) => p.expiries.any((entry) => entry.estimated))
         .toList();
-    _expired = OwnedStock.expiredOf(products);
+    _expired = _visibleExpired(products);
     _expiringSoon = OwnedStock.soonOf(
       products,
       expiringSoonDays: _preferences.expiringSoonDays,
