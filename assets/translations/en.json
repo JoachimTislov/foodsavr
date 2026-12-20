@@ -135,6 +135,7 @@
     "registered": "Registered this session",
     "registeredItem": "{quantity} × until {date}",
     "saveError": "Could not save the expiry date.",
+    "partialSave": "{saved} of {total} saved. Failed: {barcodes}",
     "lookupError": "Could not look up the product.",
     "scanTorchHint": "Try turning on the torch",
     "scanFocusHint": "Hold the package steady, not too close",

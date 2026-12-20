@@ -30,6 +30,36 @@ class ScannedBatch {
   CatalogEntry? resolved;
 }
 
+/// A single barcode that failed to save during [MultiScanController.finish].
+class MultiScanFailure {
+  MultiScanFailure(this.barcode, this.error);
+
+  final String barcode;
+  final Object error;
+}
+
+/// The outcome of a [MultiScanController.finish] call: how many distinct
+/// barcodes were saved, how many were attempted, and which ones failed.
+class MultiScanFinishResult {
+  MultiScanFinishResult({
+    required this.savedCount,
+    required this.totalCount,
+    required this.failures,
+    this.ran = true,
+  });
+
+  final int savedCount;
+  final int totalCount;
+  final List<MultiScanFailure> failures;
+
+  /// Whether the commit loop ran at all; false when finish returned early
+  /// (already saving, no batches, or a module kill switch).
+  final bool ran;
+
+  /// True when every attempted barcode saved and none failed.
+  bool get isComplete => ran && failures.isEmpty && savedCount == totalCount;
+}
+
 /// Holds the camera session in memory until Done. Successful writes are kept
 /// on retry if a later batch or the form fails.
 ///
@@ -160,38 +190,85 @@ class MultiScanController extends ChangeNotifier {
 
   /// Saves the scanned batches as inventory entries and, for a barcode no
   /// registry knows, hands a [RegistrationDraft] to [editUnknown].
-  Future<bool> finish(
+  ///
+  /// Each barcode is attempted independently: a throw inside one barcode's
+  /// write is recorded in the result's [MultiScanFinishResult.failures] and
+  /// the loop continues with the next barcode. Rows written before a failure
+  /// keep `saved = true`, so a retry re-attempts only the failures.
+  Future<MultiScanFinishResult> finish(
     String? collectionId,
     Future<bool> Function(RegistrationDraft draft) editUnknown,
   ) async {
-    if (saving || batches.isEmpty) return false;
+    if (saving || batches.isEmpty) {
+      return MultiScanFinishResult(
+        savedCount: 0,
+        totalCount: 0,
+        failures: const [],
+        ran: false,
+      );
+    }
     final live = modules;
     if (live != null &&
         (!live.isEnabled(FeatureModuleIds.inventory) ||
             !live.isEnabled(FeatureModuleIds.barcodeScan))) {
-      return false;
+      return MultiScanFinishResult(
+        savedCount: 0,
+        totalCount: 0,
+        failures: const [],
+        ran: false,
+      );
     }
     saving = true;
     notifyListeners();
     try {
       await Future.wait(_pending.toList());
-      for (final barcode in batches.map((b) => b.barcode).toSet()) {
+      final targets = [
+        for (final barcode in batches.map((b) => b.barcode).toSet())
+          if (batches.any((b) => b.barcode == barcode && !b.saved)) barcode,
+      ];
+      final failures = <MultiScanFailure>[];
+      var savedCount = 0;
+      for (final barcode in targets) {
         final rows = batches
             .where((b) => b.barcode == barcode && !b.saved)
             .toList();
-        if (rows.isEmpty) continue;
         final resolved = rows.first.resolved;
         if (resolved == null || (rows.first.name ?? '').trim().isEmpty) {
-          final done = await _registerUnknown(rows, collectionId, editUnknown);
-          if (!done) return false;
+          try {
+            final done = await _registerUnknown(
+              rows,
+              collectionId,
+              editUnknown,
+            );
+            if (!done) {
+              // The user declined the form; stop here as before.
+              return MultiScanFinishResult(
+                savedCount: savedCount,
+                totalCount: targets.length,
+                failures: failures,
+              );
+            }
+            savedCount++;
+          } catch (error) {
+            failures.add(MultiScanFailure(barcode, error));
+          }
           continue;
         }
-        await _writeKnown(rows, resolved, collectionId);
-        for (final b in rows) {
-          b.saved = true;
+        try {
+          await _writeKnown(rows, resolved, collectionId);
+          for (final b in rows) {
+            b.saved = true;
+          }
+          savedCount++;
+        } catch (error) {
+          failures.add(MultiScanFailure(barcode, error));
         }
       }
-      return true;
+      return MultiScanFinishResult(
+        savedCount: savedCount,
+        totalCount: targets.length,
+        failures: failures,
+      );
     } finally {
       saving = false;
       if (!_closed) notifyListeners();
