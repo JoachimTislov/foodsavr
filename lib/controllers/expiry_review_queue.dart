@@ -2,8 +2,20 @@ import 'package:core/core.dart';
 
 import '../models/product_model.dart';
 import '../models/stocked_product.dart';
+import '../services/ingestion_pipeline.dart' show foodCategoryFromKey;
 
 typedef EstimatedBatch = ({StockedProduct product, ExpiryEntry entry});
+
+/// The category the expiry queue classifies a product under.
+///
+/// This queue does not write the category field, so it reads the single
+/// [FoodCategory] taxonomy the writer ([IngestionPipeline]) stores, through
+/// [foodCategoryFromKey] rather than a second list of category strings.
+/// Products without a resolvable stored category fall back to the same name
+/// keywords the writer uses.
+FoodCategory? reviewCategory(StockedProduct product) =>
+    foodCategoryFromKey(product.category) ??
+    ShelfLifeInferer().categorize(product.name.toLowerCase());
 
 List<EstimatedBatch> expiryReviewQueue(
   Iterable<StockedProduct> products, {
@@ -11,11 +23,12 @@ List<EstimatedBatch> expiryReviewQueue(
 }) {
   final result = <EstimatedBatch>[];
   for (final product in products) {
-    final category =
-        product.category ??
-        ShelfLifeInferer().categorize(product.name.toLowerCase())?.name;
     if (!includeLongLife &&
-        const {'pantry', 'frozen', 'beverages'}.contains(category)) {
+        const {
+          FoodCategory.pantry,
+          FoodCategory.frozen,
+          FoodCategory.beverages,
+        }.contains(reviewCategory(product))) {
       continue;
     }
     for (final entry in product.expiries.where((e) => e.estimated)) {
