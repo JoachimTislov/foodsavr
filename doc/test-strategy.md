@@ -41,7 +41,6 @@ If an existing unit test mocks more than one repository/service boundary, it sho
 
 ## Known flakiness
 
-- GoRouter sequential test isolation (`backlog/gorouter-test-isolation.md`): router widget tests fail when run sequentially due to restoration state. Affected specs must be isolated or the restoration issue fixed; do not add retries as a workaround for this known cause.
 - Emulator startup races: CI jobs wait for the emulator UI port (4077) before proceeding.
 
 ## Release gating
