@@ -9,10 +9,8 @@ import 'package:foodsavr/services/ingestion_pipeline.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:http/http.dart' as http;
-import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
-@LazySingleton(as: IImportService)
 class ImportService implements IImportService {
   final IAuthService _authService;
   final Logger _logger;

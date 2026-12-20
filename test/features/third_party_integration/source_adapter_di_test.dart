@@ -1,7 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/domains/intake/api.dart';
-import 'package:foodsavr/features/third_party_integration/interfaces/i_import_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
@@ -13,6 +12,8 @@ import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
+import 'package:http/http.dart' as http;
+import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -163,7 +164,13 @@ void main() {
   });
 
   test('the import reads it', () async {
-    final import = getIt<IImportService>() as ImportService;
+    final import = ImportService(
+      getIt<IAuthService>(),
+      Logger(),
+      getIt<SecureStorage>(),
+      http.Client(),
+      sources: getIt<SourceAdapterRegistry>(),
+    );
 
     final products = await import.getProducts();
 
