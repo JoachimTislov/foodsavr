@@ -79,9 +79,12 @@ class BetaAccessService extends ChangeNotifier {
   Future<void> _load() async {
     final uid = _auth.getUserId();
     if (uid == null || uid.isEmpty) {
+      // Signing out: clear silently. The resolver refreshes anyway through
+      // the auth controller's own notification, and an extra refresh here
+      // would re-evaluate a stale route mid-sign-out and override the
+      // signed-out landing redirect with /auth.
       _isAdmin = false;
       _groups.clear();
-      notifyListeners();
       return;
     }
     // A non-admin is rejected on the read itself, not by the document.

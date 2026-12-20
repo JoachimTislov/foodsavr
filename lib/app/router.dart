@@ -36,13 +36,6 @@ GoRouter createAppRouter(
   final initialHashRoute = PublicRoutes.resolveHashRoute(effectiveInitialUri);
   var wasSignedIn = false;
 
-  // Several listenables fan into the router refresh (auth controller, beta
-  // groups, feature modules), so a sign-out can trigger more than one
-  // redirect evaluation. The landing intent must survive all of them until
-  // it is used, or the first one consumes it and a later one sends the
-  // signed-out user to /auth instead of the landing page.
-  var signedOutLandingPending = false;
-
   final router = GoRouter(
     debugLogDiagnostics: Config.isDevelopment,
     navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'root'),
@@ -55,9 +48,8 @@ GoRouter createAppRouter(
     ]),
     redirect: (context, state) {
       final isSignedIn = authService.getUserId() != null;
-      if (isSignedIn) wasSignedIn = true;
-      if (wasSignedIn && !isSignedIn) signedOutLandingPending = true;
-      final justSignedOut = signedOutLandingPending && !isSignedIn;
+      final justSignedOut = wasSignedIn && !isSignedIn;
+      wasSignedIn = isSignedIn;
       return redirect(
         context,
         state,
@@ -65,7 +57,6 @@ GoRouter createAppRouter(
         authService,
         webAccess,
         justSignedOut: justSignedOut,
-        onSignedOutLandingShown: () => signedOutLandingPending = false,
       );
     },
     errorBuilder: (_, _) => const NotFoundView(),
@@ -74,7 +65,6 @@ GoRouter createAppRouter(
       ...documentRoutes,
       ...startupRoutes,
       ...captureRoutes,
-      ...betaRoutes,
       shellRoute,
       GoRoute(
         path: PublicRoutes.deleteAccount,
