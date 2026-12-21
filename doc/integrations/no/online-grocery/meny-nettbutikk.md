@@ -46,4 +46,3 @@ Orders -> purchases; map product names to `LineItem`. Prefer the chain's loyalty
 ## Sources
 
 - [Search: Meny/Kiwi/Coop unofficial API (GitHub, Apify)](https://github.com/hydra-engineers/grocery-stores) — no Norwegian online-shop client found.
-- [Helge Sverre gist: reverse-engineered Rema 1000/Coop/Trumf APIs](https://example.invalid/redacted) — covers Coop member app, not online shop ordering.

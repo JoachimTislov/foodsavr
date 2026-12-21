@@ -6,17 +6,12 @@ Hand-run API requests for the services FoodSavr talks to. Open a collection fold
 |---|---|---|
 | [foodsavr-firebase](foodsavr-firebase/) | Firebase Auth, Firestore (REST, rules enforced) and App Check | `emulator`, `test`, `production` |
 | [open-food-facts](open-food-facts/) | Barcode lookup and product search the app uses | `production`, `staging` |
-| [grocery-stores](grocery-stores/) | Kassal.app, Matvaretabellen, Oda search, and the private Rema 1000, Coop and Trumf APIs | `default` |
+| [grocery-stores](grocery-stores/) | Kassal.app, Matvaretabellen, and Oda search | `default` |
 
 ## Secrets
 
 Per-user values are read from `process.env`. Copy the collection's `.env.example` to `.env` (gitignored) in the same folder and fill it in. Nothing secret is committed.
 
-Public client configuration is different: `grocery-stores` commits its endpoints, OAuth client IDs and the Rema subscription key in `environments/default.bru`, copied from the `APP_ENV` repository variable. Those values ship inside the store apps and the secrets registry marks them `public = true`, so the collection runs without a `.env` for everything except your own tokens. To see the source of truth:
-
-```sh
-gh variable get APP_ENV
-```
 
 ## foodsavr-firebase
 
@@ -35,7 +30,7 @@ Firestore requests run as the signed-in user, so `firestore.rules` applies. The 
 
 ## grocery-stores
 
-Kassal.app needs a token from your profile at kassal.app. Rema 1000, Coop and Trumf are reverse-engineered private APIs: use your own account and tokens only, and read [the legal and risk notes](../doc/research/private-api-legal-and-risk.md) first. Their endpoints and response shapes are documented in [doc/integrations/no/](../doc/integrations/no/README.md) and may change without notice. Each chain folder has `Refresh access token`, which exchanges your refresh token at the chain's token endpoint; the interactive login itself stays in the app.
+Kassal.app needs a token from your profile at kassal.app (`KASSAL_API_TOKEN` in `.env`). Matvaretabellen and Oda search require no auth.
 
 ## Command line
 

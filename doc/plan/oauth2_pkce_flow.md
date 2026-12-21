@@ -2,7 +2,7 @@
 
 **Date:** 2026-05-03
 **Status:** Planned
-**Objective:** Securely authorize a public mobile client (FoodSavr) to access a third-party resource server (e.g., Storebox, Rema, Trumf, or Coop) on behalf of the user, using the OAuth 2.0 Authorization Code Flow with PKCE (Proof Key for Code Exchange).
+**Objective:** Securely authorize a public mobile client (FoodSavr) to access a third-party resource server (e.g., Storebox or another OAuth-enabled receipt provider) on behalf of the user, using the OAuth 2.0 Authorization Code Flow with PKCE (Proof Key for Code Exchange).
 
 ---
 

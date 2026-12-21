@@ -13,7 +13,7 @@ doc/integrations/
 
 - `<scope>`: ISO 3166-1 alpha-2 country code in lower case (`no`, `se`, `dk`, `fi`, `de`, `gb`, `us`, …), `nordic` for services spanning several Nordic countries, `eu` for EU-wide services, `global` for services not tied to a country.
 - `<category>`: one of the categories below. Add a new one only when no existing one fits.
-- `<service>`: kebab-case service name (`rema-1000.md`, `open-food-facts.md`).
+- `<service>`: kebab-case service name (`kassal-app.md`, `open-food-facts.md`).
 
 ## Categories
 
