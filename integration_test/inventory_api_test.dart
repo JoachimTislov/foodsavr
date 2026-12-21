@@ -31,13 +31,8 @@ Future<void> registerInventoryApiContractTests() async {
   final firestore = FirebaseFirestore.instanceFor(app: app);
   firestore.useFirestoreEmulator(emulatorHost, firestoreEmulatorPort);
 
-  tearDown(() async {
-    // The suite's product carries stock from test to test; the emulator's
-    // admin endpoint removes it, and each test starts from zero. Effect
-    // documents stay: their operation ids are unique per test.
-    await deleteEmulatorFixture('products/${milk.productId.value}');
-  });
-
+  // Each contract test uses its own product document (see freshProduct), so
+  // no cleanup between tests is needed and stock never leaks across tests.
   runInventoryApiContractTests(
     'Firestore emulator',
     () async => FirestoreInventoryApi(firestore),

@@ -9,6 +9,9 @@ import 'package:foodsavr/domains/inventory/testing.dart';
 
 import '../../../integration_test/inventory_api_contract.dart';
 
+/// This file's own product for the FakeInventoryApi group below.
+const milk = ProductSnapshot(productId: ProductId('milk'), name: 'Milk');
+
 void main() {
   runInventoryApiContractTests(
     'FakeInventoryApi',
