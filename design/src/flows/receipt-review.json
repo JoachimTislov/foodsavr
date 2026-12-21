@@ -1,0 +1,45 @@
+{
+  "id": "receipt-review",
+  "order": 6,
+  "title": "Scan & Review Receipt (A5)",
+  "description": "Receipt scan reading, offline/error resilience, uncertain-line fix sheet, and one-tap add to household inventory.",
+  "design": "A5",
+  "start": "reading",
+  "steps": [
+    {
+      "id": "reading",
+      "screen": "receipt/reading",
+      "state": "reading",
+      "note": "Reading scanned receipt lines with cancel or review-now actions.",
+      "on": { "review": "check", "cancel": "offline" }
+    },
+    {
+      "id": "offline",
+      "screen": "receipt/reading",
+      "state": "offline",
+      "note": "Offline resilience keeps photo on device until reconnected.",
+      "on": { "cancel": "check" }
+    },
+    {
+      "id": "check",
+      "screen": "receipt/review",
+      "state": "check",
+      "note": "Uncertain lines first; ready lines grouped; single Add 11 items CTA.",
+      "on": { "fix-veg": "fix", "add-all": "resolved" }
+    },
+    {
+      "id": "fix",
+      "screen": "receipt/review",
+      "state": "fix",
+      "note": "Adaptive search sheet matches receipt text against Global Catalog.",
+      "on": { "pick-candidate": "resolved", "close-sheet": "check" }
+    },
+    {
+      "id": "resolved",
+      "screen": "receipt/review",
+      "state": "resolved",
+      "note": "Fixed line promoted cleanly; ready to confirm into Inventory.",
+      "on": { "cancel": "check" }
+    }
+  ]
+}

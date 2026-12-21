@@ -229,8 +229,8 @@ class LocalCiTest(unittest.TestCase):
         self.assertTrue(ci.ci_filters(["specs/registries/feature-modules.yaml"])["dart"])
 
     def test_design_files_start_no_suites(self):
-        files = [".gitignore", "stitch/README.md", "stitch/1.2.0/mobile/landing/README.md",
-                 "stitch/1.2.0/desktop/login/code.html", "stitch/1.2.0/desktop/login/screen.png"]
+        files = [".gitignore", "design/README.md", "design/MAP.md", "design/map.json",
+                 "design/map.html", "design/renders/boards/adaptive-modes.png"]
         self.assertFalse(any(ci.ci_filters(files).values()))
         self.assertFalse(any(ci.release_filters(files).values()))
 

@@ -1,0 +1,68 @@
+{
+  "id": "settings-mode-switcher",
+  "title": "Settings: mode switcher configuration",
+  "description": "Configuring predefined and optional saved-view custom modes for the floating mode-fab (compact & medium) and left mode rail (expanded) inside compact single-page Settings.",
+  "order": 8,
+  "design": "F13",
+  "start": "settings",
+  "steps": [
+    {
+      "id": "settings",
+      "title": "Single-page Settings (Mode switcher card)",
+      "screen": "settings/settings",
+      "state": "default",
+      "note": "Compact single-page Settings embeds the Mode switcher card right after Appearance so toggling, reordering and FAB-side choice need zero extra hops.",
+      "on": {
+        "open-mode-switcher": "default",
+        "add-custom-mode": "add-custom"
+      }
+    },
+    {
+      "id": "default",
+      "title": "Default predefined modes",
+      "screen": "settings/mode-switcher",
+      "state": "default",
+      "note": "Dashboard is pinned as home root when 2+ modes are active. Shopping, Expiry, Inventory and secondary Activity are toggleable and orderable (drag grip on compact; up/down arrows on medium & expanded).",
+      "on": {
+        "open-add-custom": "add-custom",
+        "go-customized": "customized",
+        "go-single-mode": "single-mode",
+        "back-settings": "settings"
+      }
+    },
+    {
+      "id": "add-custom",
+      "title": "Add custom saved-view mode",
+      "screen": "settings/mode-switcher",
+      "state": "add-custom",
+      "note": "Optional v2 capability: create up to 3 custom modes as named datamodel filter presets (base view + location/store filter + icon) inside the adaptive sheet/dialog.",
+      "on": {
+        "save-custom": "customized",
+        "close-custom": "default"
+      }
+    },
+    {
+      "id": "customized",
+      "title": "Reordered + custom mode + module off",
+      "screen": "settings/mode-switcher",
+      "state": "customized",
+      "note": "Inventory moved first, Freezer stock added as a Custom saved-view mode, and Expiry shown muted with Module off when disabled via ADR 0008 Feature modules.",
+      "on": {
+        "open-add-custom": "add-custom",
+        "go-default": "default",
+        "back-settings": "settings"
+      }
+    },
+    {
+      "id": "single-mode",
+      "title": "Single-mode collapse invariant",
+      "screen": "settings/mode-switcher",
+      "state": "single-mode",
+      "note": "Disabling all optional modes leaves Inventory locked as Sole mode and explains that Dashboard and the floating switcher auto-hide until 2+ modes are active.",
+      "on": {
+        "go-default": "default",
+        "back-settings": "settings"
+      }
+    }
+  ]
+}
