@@ -388,21 +388,21 @@
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-dot"></span>FoodSavr Design Map</div>
-  <div class="seg" id="tab-seg">
-    <button class="on" data-tab="map">PNG Flow Map</button>
-    <button data-tab="layout">Declared Layout &amp; Spec</button>
-    <button data-tab="boards">Flow Boards</button>
+  <div class="seg" id="tab-seg" role="radiogroup" aria-label="View">
+    <button type="button" role="radio" aria-checked="true" class="on" data-tab="map">PNG Flow Map</button>
+    <button type="button" role="radio" aria-checked="false" data-tab="layout">Declared Layout &amp; Spec</button>
+    <button type="button" role="radio" aria-checked="false" data-tab="boards">Flow Boards</button>
   </div>
-  <div class="seg" id="size-seg">
-    <button class="on" data-size="compact">Compact 390</button>
-    <button data-size="medium">Medium 768</button>
-    <button data-size="expanded">Expanded 1280</button>
+  <div class="seg" id="size-seg" role="radiogroup" aria-label="Breakpoint">
+    <button type="button" role="radio" aria-checked="true" class="on" data-size="compact">Compact 390</button>
+    <button type="button" role="radio" aria-checked="false" data-size="medium">Medium 768</button>
+    <button type="button" role="radio" aria-checked="false" data-size="expanded">Expanded 1280</button>
   </div>
-  <div class="seg" id="theme-seg">
-    <button class="on" data-theme="light">Light</button>
-    <button data-theme="dark">Dark</button>
+  <div class="seg" id="theme-seg" role="radiogroup" aria-label="Theme">
+    <button type="button" role="radio" aria-checked="true" class="on" data-theme="light">Light</button>
+    <button type="button" role="radio" aria-checked="false" data-theme="dark">Dark</button>
   </div>
-  <div class="seg" id="group-seg"></div>
+  <div class="seg" id="group-seg" role="radiogroup" aria-label="Group"></div>
   <input class="search" id="search" type="search" placeholder="Filter screens or content…">
   <div class="spacer"></div>
   <button class="btn" id="zoom-out">−</button>
@@ -701,7 +701,7 @@ function renderStaticPanels() {
   document.getElementById('boards-grid').innerHTML = DATA.boards
     .map((b) => `
       <article class="board-card">
-        <a href="${b.png}" target="_blank"><img src="${b.png}" alt="${b.title}" loading="lazy"></a>
+        <a href="${b.png}" target="_blank"><img src="${b.png}" alt="${b.title}"></a>
         <div class="bc-body">
           <h4>${b.title} (${b.stepCount} steps)</h4>
           <p>${b.description}</p>
@@ -711,42 +711,81 @@ function renderStaticPanels() {
     .join('');
 }
 
+function setTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll('#tab-seg button').forEach((b) => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  });
+  document.getElementById('panel-layout').classList.toggle('on', tab === 'layout');
+  document.getElementById('panel-boards').classList.toggle('on', tab === 'boards');
+}
+
+function showMissingAssetHint() {
+  if (document.getElementById('asset-hint')) return;
+  const bar = document.createElement('div');
+  bar.id = 'asset-hint';
+  bar.style.cssText = 'background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;padding:8px 16px;font:600 12px/1.4 inherit;z-index:25';
+  bar.textContent = 'Relative PNG files (renders/…) could not load from this embedded viewer. Open design/map.html directly in a browser (file://) or serve design/ with: python3 -m http.server -d design';
+  document.body.insertBefore(bar, document.querySelector('.main'));
+}
+
 // Init group filter & legend
 const gSeg = document.getElementById('group-seg');
-gSeg.innerHTML = `<button class="on" data-group="all">All</button>` + DATA.groups.map((g) => `<button data-group="${g.id}">${g.label.split(' ')[0]}</button>`).join('');
+gSeg.innerHTML = `<button type="button" role="radio" aria-checked="true" class="on" data-group="all">All</button>` + DATA.groups.map((g) => `<button type="button" role="radio" aria-checked="false" data-group="${g.id}">${g.label.split(' ')[0]}</button>`).join('');
 document.getElementById('legend').innerHTML = DATA.groups.map((g) => `<span><i style="background:${g.color}"></i>${g.label}</span>`).join('');
+
+// Detect broken relative image loads (e.g. single-file sandboxed preview)
+document.addEventListener('error', (ev) => {
+  if (ev.target && ev.target.tagName === 'IMG') showMissingAssetHint();
+}, true);
 
 // Toolbar events
 document.getElementById('tab-seg').addEventListener('click', (ev) => {
   const btn = ev.target.closest('button'); if (!btn) return;
-  state.tab = btn.dataset.tab;
-  document.querySelectorAll('#tab-seg button').forEach((b) => b.classList.toggle('on', b === btn));
-  document.getElementById('panel-layout').classList.toggle('on', state.tab === 'layout');
-  document.getElementById('panel-boards').classList.toggle('on', state.tab === 'boards');
+  setTab(btn.dataset.tab);
 });
 document.getElementById('size-seg').addEventListener('click', (ev) => {
   const btn = ev.target.closest('button'); if (!btn) return;
   state.size = btn.dataset.size;
-  document.querySelectorAll('#size-seg button').forEach((b) => b.classList.toggle('on', b === btn));
+  document.querySelectorAll('#size-seg button').forEach((b) => {
+    const on = b === btn;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  });
+  if (state.tab !== 'map') setTab('map');
   renderNodes();
+  renderEdges();
   if (state.selected) openInspector(state.selected);
 });
 document.getElementById('theme-seg').addEventListener('click', (ev) => {
   const btn = ev.target.closest('button'); if (!btn) return;
   state.theme = btn.dataset.theme;
   document.documentElement.dataset.theme = state.theme;
-  document.querySelectorAll('#theme-seg button').forEach((b) => b.classList.toggle('on', b === btn));
+  document.querySelectorAll('#theme-seg button').forEach((b) => {
+    const on = b === btn;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  });
   renderNodes();
+  renderEdges();
   if (state.selected) openInspector(state.selected);
 });
 gSeg.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button'); if (!btn) return;
   state.group = btn.dataset.group;
-  gSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+  gSeg.querySelectorAll('button').forEach((b) => {
+    const on = b === btn;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  });
+  if (state.tab !== 'map') setTab('map');
   renderNodes(); renderEdges();
 });
 document.getElementById('search').addEventListener('input', (ev) => {
   state.query = ev.target.value.trim();
+  if (state.query && state.tab !== 'map') setTab('map');
   renderNodes(); renderEdges();
 });
 document.getElementById('insp-close').addEventListener('click', closeInspector);
