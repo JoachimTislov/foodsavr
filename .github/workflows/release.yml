@@ -368,7 +368,7 @@ jobs:
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: ./.github/actions/setup-gradle
 
       - name: Set up Flutter app
         uses: ./.github/actions/setup-flutter-app

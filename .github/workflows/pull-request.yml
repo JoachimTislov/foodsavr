@@ -546,7 +546,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: ./.github/actions/setup-gradle
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       - name: Set up Flutter app
         uses: ./.github/actions/setup-flutter-app
         with:
