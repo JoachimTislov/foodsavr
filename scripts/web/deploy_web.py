@@ -151,9 +151,9 @@ def credential_like(key: str) -> bool:
 def web_env_b64() -> str:
     """The web env as one Base64 line; empty when there is none.
 
-    Sources, first non-empty wins: APP_ENV (dotenv text from the public GitHub
-    variable; an environment-scoped value overrides the repository one),
-    WEB_ENV_B64 (legacy secret, removed once APP_ENV is set), WEB_ENV_FILE.
+    Sources, first non-empty wins: APP_ENV (optional plain dotenv when explicitly
+    supplied for public web-only config), WEB_ENV_B64 (optional base64 secret),
+    WEB_ENV_FILE.
     """
     raw = os.environ.get("APP_ENV", "")
     encoded, source = os.environ.get("WEB_ENV_B64", ""), os.environ.get("WEB_ENV_FILE", "")

@@ -83,14 +83,14 @@ is not provisioned (`provisioned: false`), when `GCP_WORKLOAD_IDENTITY_PROVIDER`
 `GCP_DEPLOY_SERVICE_ACCOUNT` (suffixed per non-production environment, e.g. `_TEST`) is missing, or
 when the service account belongs to another project than the environment's. Build and deploy logic
 lives in `scripts/web/deploy_web.py`, shared by the workflow and `make deploy-web`. On `daily`, `weekly`, and `stable` pushes, `hosting-deploy` waits for `Evaluate release gate`; `develop` pushes and manual dispatches skip the gate. After every hosting run that does not fail (and was not blocked by `release-gate`), `Probe live web app` probes the site a live deploy replaced (`https://<site>.web.app`) with its resolved environment (`test` or `production`), else (preview or skipped deploy) `MONITOR_TARGET_URL` as `production`, using the default branch's monitor scripts. `fault_intake.py` tags healing issues with `<!-- healing-environment:<env> -->` and deduplicates per `(fingerprint, environment)`, and `verify_and_close.py` matches the probed environment so a clean `test` probe never closes an open `production` healing issue.
-`scripts/web/write_web_config.py` includes the `firestore.rules` config in `firebase.json` when present and marks every Hosting file `Cache-Control: no-cache, max-age=0, must-revalidate` so browsers revalidate stable Flutter asset names after a deploy. The build stamps `build/web/sw.js` with the bundle digest (`__BUILD_ID__`) so each release installs a new service worker, removes old caches, and reloads controlled tabs once; the page registers it with `updateViaCache: 'none'`. Hosted builds embed the release revision (`APP_RELEASE`); open pages compare it with `/release.json` on startup, resume, and periodically and show a global Refresh banner on every screen when a newer build is deployed. A live deploy releases the tracked rules after Hosting; a rules failure prints the Firebase response and fails the deploy, naming `make infra-gcp-apply` and `make deploy-firestore-rules`. `ANDROID_APK_URL` (`/android` redirect) and the `APP_ENV` variable are optional.
+`scripts/web/write_web_config.py` includes the `firestore.rules` config in `firebase.json` when present and marks every Hosting file `Cache-Control: no-cache, max-age=0, must-revalidate` so browsers revalidate stable Flutter asset names after a deploy. The build stamps `build/web/sw.js` with the bundle digest (`__BUILD_ID__`) so each release installs a new service worker, removes old caches, and reloads controlled tabs once; the page registers it with `updateViaCache: 'none'`. Hosted builds embed the release revision (`APP_RELEASE`); open pages compare it with `/release.json` on startup, resume, and periodically and show a global Refresh banner on every screen when a newer build is deployed. A live deploy releases the tracked rules after Hosting; a rules failure prints the Firebase response and fails the deploy, naming `make infra-gcp-apply` and `make deploy-firestore-rules`. `ANDROID_APK_URL` (`/android` redirect) and optional web-only `WEB_ENV_B64` are optional.
 `RECAPTCHA_ENTERPRISE_SITE_KEY` is optional only while App Check enforcement for
 Firestore and Storage is `UNENFORCED`.
 Before each deploy `scripts/web/hosting_storage_guard.py` flags builds over 5 GB and keeps Hosting storage
 in budget: above 8 GB it deletes preview channels oldest-first and skips a
 preview that would not fit; a live deploy may also delete live versions older
 than the 3 latest to stay under 10 GB, and fails only if that is not enough.
-Hosted web builds pass public client configuration from GitHub variable `APP_ENV` (plain dotenv; repo-level and shared by test and production, overridden by an environment variable of the same name when values differ; credential-like keys are refused; legacy secret `WEB_ENV_B64` is read only as a fallback) via `--dart-define=BUNDLED_ENV_B64=...` and keep the served `assets/.env` empty, while local `flutter run` still reads local `assets/.env`. An absent or empty web env is valid: the app starts with an empty environment (`lib/utils/env_loader.dart`) and integrations that need keys fail at use time.
+Hosted web builds keep the served `assets/.env` empty and intentionally do not bundle the mobile-only `APP_ENV` secret because third-party store integrations are `mobile_only` on web. When optional public web-only config is supplied via `WEB_ENV_B64` (or local `WEB_ENV_FILE`), `scripts/web/deploy_web.py` refuses credential-like keys and passes it via `--dart-define=BUNDLED_ENV_B64=...`, while local `flutter run` still reads local `assets/.env`. An absent or empty web env is valid: the app starts with an empty environment (`lib/utils/env_loader.dart`) and integrations that need keys fail at use time.
 
 ## Cloud infrastructure
 
@@ -147,8 +147,8 @@ debug token registered for the test project's Android app). It reads the test
 project's Firebase defines from the `FIREBASE_DEFINES_TEST` variable and
 derives the matching native Android configuration from them
 (`scripts/ci/write_android_test_config.sh`).
-`APP_ENV` (the shared public variable, see the web build) or legacy `ANDROID_ENV_B64` may provide the bundled runtime configuration; when absent,
-the workflow uses non-secret API endpoint defaults. It uses the debug signing
+`APP_ENV` (a repository secret holding plain dotenv) or legacy `ANDROID_ENV_B64` may provide the bundled runtime configuration; when absent,
+the workflow writes a minimal `assets/.env` (`ENVIRONMENT=production`) without third-party store endpoints. It uses the debug signing
 key intended for direct test installation.
 
 For one-time interactive setup, run `bash scripts/release/setup_drive_deployment.sh`.
@@ -180,7 +180,8 @@ single-line encoded files, for example `base64 -w 0 <file>` on Linux.
 | `ANDROID_KEY_PASSWORD` | Upload key password. |
 | `ANDROID_FIREBASE_OPTIONS_B64` | Matching test project's generated `firebase_options.dart`, base64 encoded. |
 | `ANDROID_GOOGLE_SERVICES_B64` | Matching test project's `google-services.json` with `com.foodsavr.app`, base64 encoded. |
-| `ANDROID_ENV_B64` | Legacy fallback for variable `APP_ENV`: runtime `assets/.env` configuration, base64 encoded. Its contents are bundled into the app; don't include server credentials. |
+| `APP_ENV` | Optional mobile runtime `assets/.env` configuration (plain dotenv); never bundled into hosted web builds. |
+| `ANDROID_ENV_B64` | Legacy fallback for secret `APP_ENV`: runtime `assets/.env` configuration, base64 encoded. Its contents are bundled into the mobile app; don't include server credentials. |
 | `ANDROID_APP_CHECK_DEBUG_TOKEN` | UUID App Check debug token for Android app `com.foodsavr.app` in `foodsavr-test`; run `scripts/human/firebase/create-android-app-check-token.sh`. |
 | `GOOGLE_DRIVE_FOLDER_ID` | Destination folder ID, not its full URL. |
 | `GOOGLE_DRIVE_ACCOUNT` | The gcloud account authorized for Drive; used only during setup validation. |
