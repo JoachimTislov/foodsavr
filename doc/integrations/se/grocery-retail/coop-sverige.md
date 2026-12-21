@@ -24,7 +24,7 @@ Swedish consumer co-operative grocer (Coop, Stora Coop, Extra). This entry cover
 
 - **bot / public search API** — coop.se's search box calls a JSON API directly; an Apify actor says the subscription key is shipped in cleartext in the page HTML and that it returns products, prices, brands and EANs without login (not verified by me).
 - **export** — Coop announced digital receipts for members, first in Scan & Pay, later coop.se and the app (Eurocoop note, undated). Whether receipts go through Kivra is unconfirmed.
-- No reverse-engineered Swedish member API found. The Norwegian "Coop medlem" app has one (different company; see `no` scope).
+- No official or unofficial Swedish member API found.
 
 ## Data
 
@@ -49,4 +49,3 @@ Enrichment and price lookup (EAN) now; purchases only if digital receipts become
 
 - https://apify.com/studio-amba/coop-se-scraper.md — public search API, EANs, no login
 - https://eurocoop.coop/?p=1848 — Coop Sweden digital receipts
-- https://example.invalid/redacted — Norwegian Coop only (contrast)

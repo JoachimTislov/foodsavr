@@ -58,8 +58,6 @@ elif [ -n "${ANDROID_ENV_B64:-}" ]; then
 elif [ ! -s "$env_file" ]; then
   cat > "$env_file" <<'EOF'
 ENVIRONMENT=production
-REMA_API_URL=https://store-api.example
-COOP_API_URL=https://store-api.example
 EOF
-  echo '::warning::APP_ENV is missing; using non-secret API endpoint defaults.'
+  echo '::warning::APP_ENV is missing; writing minimal assets/.env without third-party store endpoints.'
 fi
