@@ -228,7 +228,7 @@ async function main() {
         write(rel, page({ rel, title: `${s.title}: ${state.label} (${size}, ${theme})`, body, size, theme, fit: state.fit }));
         const pngRel = `pages/${pageRenderDir(s.key, stateId)}/${renderName(size, theme)}`;
         const pngAbs = path.join(RENDERS, pngRel);
-        variants[v] = { rel, png: `../../renders/${pngRel}`, size, theme };
+        variants[v] = { rel, png: `../../../../renders/${pngRel}`, size, theme };
         if (v === 'compact-light' || !Object.keys(labels).length) labels = { ...actionLabels(body), ...labels };
         if (matches(s.key)) jobs.push({ html: rel, png: pngAbs, width: SIZES[size].width, height: SIZES[size].height, fit: !!state.fit });
       }
