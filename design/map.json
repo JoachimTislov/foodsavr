@@ -1,0 +1,466 @@
+{
+  "$schema_version": 1,
+  "title": "FoodSavr (LettMat) — Declared Layout, Pages & Content Map",
+  "spec": {
+    "mode": {
+      "globalState": "mode",
+      "definition": "A mode is a combination of state in a module/widgets; one mode represents a future view an agent would be able to generate.",
+      "evolution": [
+        { "phase": "v1", "scope": "Predefined modes over active ADR 0008 modules (Dashboard, Shopping, Expiry, Inventory, Activity, Catalog)." },
+        { "phase": "v2", "scope": "User-configured custom modes constrained strictly to state already present/available in the target module/view (filters, sort, grouping, active view flags)." },
+        { "phase": "v3", "scope": "User-composed & agent-generated multi-widget modes storing combined widgets; both depend on the shared Custom View / Screen feature." }
+      ]
+    },
+    "globalRegistry": {
+      "current": ["products"],
+      "future": ["products", "recipes", "meals", "meal_plans"],
+      "note": "Personal household items live in Inventory (private stock, batches, expiry); shared reference records live in Global Registry."
+    }
+  },
+  "layout": {
+    "breakpoints": [
+      {
+        "id": "compact",
+        "range": "< 600px",
+        "referenceWidth": 390,
+        "paddingX": 16,
+        "maxContentWidth": null,
+        "chrome": ["TopBar (brand + Settings icon)", "Inline AppBreadcrumbs (when nested > 1)", "Mode header", "Floating ModeFab (hidden when <= 1 mode or ActionBar present)"],
+        "forbidden": ["Bottom NavigationBar", "Left NavigationRail", "Segmented radio/tab bar"]
+      },
+      {
+        "id": "medium",
+        "range": "600–839px",
+        "referenceWidth": 768,
+        "paddingX": 24,
+        "maxContentWidth": 760,
+        "chrome": ["TopBar (brand + Settings icon)", "Full-width AppBreadcrumbs bar + 1px divider", "Centered 760px column", "Floating ModeFab (hidden when <= 1 mode or ActionBar present)"],
+        "forbidden": ["Bottom NavigationBar", "Left NavigationRail", "Segmented radio/tab bar"]
+      },
+      {
+        "id": "expanded",
+        "range": ">= 840px",
+        "referenceWidth": 1280,
+        "paddingX": 32,
+        "maxContentWidth": 960,
+        "chrome": ["Persistent 240px left rail (primary modes + More + Settings)", "Full-width AppBreadcrumbs bar + 1px divider", "Content column (960px / split panes where declared)"],
+        "forbidden": ["Floating ModeFab", "Bottom NavigationBar", "Segmented radio/tab bar"]
+      }
+    ],
+    "invariants": [
+      "48px minimum interactive touch/click target on every control",
+      "80px bottom content clearance whenever ModeFab or sticky ActionBar is visible",
+      "Filter chips and sort selector always sit above the search input",
+      "Never communicate urgency or state by color alone (pair icon + text + tone)",
+      "Concrete item/date/count copy everywhere; zero generic filler or internal module IDs"
+    ]
+  },
+  "groups": [
+    { "id": "core", "label": "Core Modes & Dashboard", "color": "#00687B" },
+    { "id": "products", "label": "Products & Global Registry", "color": "#2E7D32" },
+    { "id": "ingestion", "label": "Ingestion", "color": "#9A6700" },
+    { "id": "settings", "label": "Settings & Config", "color": "#5C4D7D" }
+  ],
+  "pages": [
+    {
+      "id": "dashboard",
+      "designId": "A12",
+      "title": "Dashboard (Root)",
+      "group": "core",
+      "status": "target",
+      "route": "/",
+      "globalMode": "dashboard",
+      "adr0008Gate": "Always root when >= 2 modes active; collapses to Inventory (1 mode) or My data (0 switchable modules)",
+      "layout": {
+        "column": "Single column (compact/medium 760px, expanded 960px)",
+        "regions": ["AppBreadcrumbs", "Mode header + Scan/Add CTAs", "Dynamic insights strip", "Module-gated preview sections", "ModeFab / Left Rail"]
+      },
+      "content": [
+        "Contextual header with live item/expiry/shopping counts",
+        "Dynamic StatTile insights strip (only when basicInsights ON & data exists)",
+        "Expiring soon preview rows (when expiryTracking ON)",
+        "To buy preview rows (when shoppingLists ON)",
+        "Recent activity summary (when activity ON)",
+        "Zero-data kickstarters or read-only My data + JSON export floor"
+      ],
+      "widgets": ["lib/views/dashboard_view.dart", "lib/widgets/dashboard/*.dart", "lib/widgets/collection/account_kickstart_card.dart"],
+      "screenKey": "dashboard/dashboard-variants",
+      "defaultState": "full",
+      "pos": { "x": 60, "y": 80 }
+    },
+    {
+      "id": "mode-inventory",
+      "designId": "A11",
+      "title": "Inventory Mode",
+      "group": "core",
+      "status": "target",
+      "route": "/inventory",
+      "globalMode": "inventory",
+      "adr0008Gate": "inventoryData (always on); write controls gated by inventory",
+      "layout": {
+        "column": "Single column (760px / 960px)",
+        "regions": ["AppBreadcrumbs (Dashboard › Inventory)", "Mode header + Add item CTA", "SearchFilter (chips above search)", "60px ProductRow list", "ModeFab / Left Rail"]
+      },
+      "content": [
+        "Location filter chips (All, Fridge, Pantry, Freezer) + sort above search",
+        "Household-private product rows with quantity, location, and nearest expiry badge",
+        "Tap any row to open Personal product (C7)"
+      ],
+      "widgets": ["lib/widgets/product/product_list_item.dart", "lib/widgets/inventory/list_query_controls.dart"],
+      "screenKey": "modes/mode-shell",
+      "onlyStates": ["inventory", "switcher-open"],
+      "defaultState": "inventory",
+      "pos": { "x": 450, "y": 60 }
+    },
+    {
+      "id": "mode-expiry",
+      "designId": "A11",
+      "title": "Expiry Mode",
+      "group": "core",
+      "status": "target",
+      "route": "/expiry",
+      "globalMode": "expiry",
+      "adr0008Gate": "expiryTracking (-> inventory)",
+      "layout": {
+        "column": "Single column (760px / 960px)",
+        "regions": ["AppBreadcrumbs (Dashboard › Expiry)", "Mode header + Register expiry CTA", "Urgency filter chips above search", "Grouped expiry rows / empty panel", "ModeFab / Left Rail"]
+      },
+      "content": [
+        "Urgency buckets (Expired, Today & tomorrow, Soon) with icon + label",
+        "Zero redundant prefixes on chips; concrete date hints",
+        "Empty state with Register expiry action"
+      ],
+      "widgets": ["lib/widgets/product/product_list_item.dart", "lib/widgets/expiry/*.dart"],
+      "screenKey": "modes/mode-shell",
+      "onlyStates": ["expiry", "expiry-empty"],
+      "defaultState": "expiry",
+      "pos": { "x": 450, "y": 420 }
+    },
+    {
+      "id": "mode-shopping",
+      "designId": "A11",
+      "title": "Shopping Mode",
+      "group": "core",
+      "status": "target",
+      "route": "/shopping",
+      "globalMode": "shopping",
+      "adr0008Gate": "shoppingLists (-> inventory)",
+      "layout": {
+        "column": "Single column (760px / 960px)",
+        "regions": ["AppBreadcrumbs (Dashboard › Shopping)", "Mode header + Paste/Add CTAs", "Active To buy rows", "ModeFab / Left Rail"]
+      },
+      "content": [
+        "Single active shopping list (To buy) with check-off -> bought to inventory",
+        "Inline link to autoShoppingList suggestions when enabled",
+        "Add item & Paste a list affordances"
+      ],
+      "widgets": ["lib/widgets/collection/shopping_list_item_card.dart"],
+      "screenKey": "modes/mode-shell",
+      "onlyStates": ["shopping"],
+      "defaultState": "shopping",
+      "pos": { "x": 60, "y": 540 }
+    },
+    {
+      "id": "shopping-suggestions",
+      "designId": "B1",
+      "title": "Suggested Shopping",
+      "group": "core",
+      "status": "target",
+      "route": "/shopping/suggestions",
+      "globalMode": "shopping",
+      "adr0008Gate": "autoShoppingList (-> shoppingLists)",
+      "layout": {
+        "column": "Single column (compact/medium); split To buy + Suggested (expanded)",
+        "regions": ["AppBreadcrumbs", "Suggested for you section", "To buy list", "Explainable Why sheet overlay", "Undo snackbar"]
+      },
+      "content": [
+        "Explainable suggestion rows (from receipts, depletion, or planned meals)",
+        "Why sheet fact list with Stop suggesting / Dismiss / Approve",
+        "One-tap Approve & Approve all with Undo"
+      ],
+      "widgets": ["lib/widgets/collection/shopping_list_item_card.dart"],
+      "screenKey": "shopping/suggestions",
+      "defaultState": "suggested",
+      "pos": { "x": 60, "y": 900 }
+    },
+    {
+      "id": "mode-activity",
+      "designId": "A11",
+      "title": "Activity Feed",
+      "group": "core",
+      "status": "target",
+      "route": "/activity",
+      "globalMode": "activity",
+      "adr0008Gate": "activity (-> inventory); reached via ModeFab More / Left Rail",
+      "layout": {
+        "column": "Single column (760px / 960px)",
+        "regions": ["AppBreadcrumbs (Dashboard › Activity)", "Mode header", "Chronological ActivityTile stream with Undo/Revert", "ModeFab / Left Rail"]
+      },
+      "content": [
+        "Audit trail of added, used, bought, moved, and receipt-imported items",
+        "Reversible actions with inline Undo"
+      ],
+      "widgets": ["lib/widgets/activity/activity_tile.dart"],
+      "screenKey": "modes/mode-shell",
+      "onlyStates": ["activity"],
+      "defaultState": "activity",
+      "pos": { "x": 450, "y": 860 }
+    },
+    {
+      "id": "personal-product",
+      "designId": "C7",
+      "title": "Personal Product (Inventory)",
+      "group": "products",
+      "status": "target",
+      "route": "/inventory/product/:id",
+      "globalMode": "inventory",
+      "adr0008Gate": "inventoryData (always on); write controls gated by inventory",
+      "layout": {
+        "column": "Single column (compact/medium); 320px split Batches + Actions/Facts (expanded)",
+        "regions": ["AppBreadcrumbs (Dashboard › Inventory › Product)", "Product header + Mark 1 used CTA", "Storage & expiry batches", "Personal facts + history", "Global Catalog link card"]
+      },
+      "content": [
+        "Household-private stock count, storage location, and batch expiry rows",
+        "Primary Mark 1 used CTA; Move location, Add to Shopping, Thrown away (Undo)",
+        "Read-only floor when module_inventory is off (view + delete preserved)",
+        "Bidirectional GTIN link to Global Catalog product (C9)"
+      ],
+      "widgets": ["lib/views/product_detail_view.dart", "lib/widgets/product/product_details_card.dart", "lib/widgets/product/expiries_section.dart"],
+      "screenKey": "products/personal-product",
+      "defaultState": "in-stock",
+      "pos": { "x": 860, "y": 60 }
+    },
+    {
+      "id": "catalog-product",
+      "designId": "C9",
+      "title": "Global Catalog Product",
+      "group": "products",
+      "status": "target",
+      "route": "/catalog/product/:gtin",
+      "globalMode": "catalog",
+      "adr0008Gate": "sharedCatalog (dependencies: [], betaGroup: catalog_beta)",
+      "layout": {
+        "column": "Single column (compact/medium); 320px split Facts + Household bridge (expanded)",
+        "regions": ["AppBreadcrumbs (Dashboard › Catalog › Product)", "Read-only catalog header", "Household stock bridge card", "Shared GTIN facts & observed shelf life", "Global Registry scope strip"]
+      },
+      "content": [
+        "Read-only shared GTIN facts (brand, package size, category, barcode)",
+        "Observed shelf-life guidance (opened/unopened)",
+        "Household stock bridge (Open personal inventory item OR + Add to inventory / + Shopping list)",
+        "Future Global Registry scope chips: Products (now), Recipes, Meals, Meal plans (planned)"
+      ],
+      "widgets": ["lib/views/catalog_product_detail_view.dart (new)", "lib/widgets/catalog/product_lookup_panel.dart"],
+      "screenKey": "products/catalog-product",
+      "defaultState": "linked",
+      "pos": { "x": 1250, "y": 60 }
+    },
+    {
+      "id": "meals-calendar",
+      "designId": "G1",
+      "title": "Meals Calendar (Future Registry)",
+      "group": "products",
+      "status": "future-registry",
+      "route": "/meals",
+      "globalMode": "meals",
+      "adr0008Gate": "mealSuggestions (spec-ahead · Future Global Registry)",
+      "layout": {
+        "column": "Single column (760px / 960px)",
+        "regions": ["AppBreadcrumbs (Dashboard › Meals)", "Week / Month segmented toggle", "Calendar grid with expiring hints", "Undo snackbar"]
+      },
+      "content": [
+        "Week & Month meal-plan slots linked to household expiring items",
+        "Empty slot CTAs opening Recipe picker",
+        "Part of future Global Registry (Products, Recipes, Meals, Meal plans)"
+      ],
+      "widgets": ["Spec-ahead (post-epic Global Registry)"],
+      "screenKey": "meals/calendar",
+      "defaultState": "week",
+      "pos": { "x": 860, "y": 470 }
+    },
+    {
+      "id": "meals-recipes",
+      "designId": "G3",
+      "title": "Recipes List (Future Registry)",
+      "group": "products",
+      "status": "future-registry",
+      "route": "/meals/recipes",
+      "globalMode": "meals",
+      "adr0008Gate": "mealSuggestions (spec-ahead · Future Global Registry)",
+      "layout": {
+        "column": "Single column (compact); 2-column recipe card grid (medium/expanded)",
+        "regions": ["AppBreadcrumbs (Dashboard › Meals › Recipes)", "SearchFilter (Uses expiring / Have everything)", "RecipeCard grid"]
+      },
+      "content": [
+        "Filterable recipe directory ranked by household expiring-ingredient coverage",
+        "Empty state with New recipe and Import from link"
+      ],
+      "widgets": ["Spec-ahead (post-epic Global Registry)"],
+      "screenKey": "meals/recipes",
+      "defaultState": "list",
+      "pos": { "x": 1250, "y": 470 }
+    },
+    {
+      "id": "meals-recipe",
+      "designId": "G4",
+      "title": "Recipe Detail & Plan (Future Registry)",
+      "group": "products",
+      "status": "future-registry",
+      "route": "/meals/recipes/:id",
+      "globalMode": "meals",
+      "adr0008Gate": "mealSuggestions (spec-ahead · Future Global Registry)",
+      "layout": {
+        "column": "Single column + sticky ActionBar (compact/medium); split Ingredients + Plan/Method (expanded)",
+        "regions": ["AppBreadcrumbs (Dashboard › Meals › Recipes › Recipe)", "Expiring match banner", "Ingredient availability list", "Method steps", "Plan meal sheet overlay"]
+      },
+      "content": [
+        "Ingredient rows checked live against household inventory (in stock / missing / listed)",
+        "Servings stepper & method steps",
+        "Plan sheet with optional Add missing ingredients -> Shopping list"
+      ],
+      "widgets": ["Spec-ahead (post-epic Global Registry)"],
+      "screenKey": "meals/recipe",
+      "defaultState": "detail",
+      "pos": { "x": 1250, "y": 820 }
+    },
+    {
+      "id": "receipt-reading",
+      "designId": "A5",
+      "title": "Scan Receipt",
+      "group": "ingestion",
+      "status": "target",
+      "route": "/receipt/scan",
+      "globalMode": "dashboard",
+      "adr0008Gate": "receiptScan (-> inventory)",
+      "layout": {
+        "column": "Single centered column (no FAB during modal task)",
+        "regions": ["AppBreadcrumbs (Dashboard › Scan receipt)", "StatePanel (loading / error / offline)"]
+      },
+      "content": [
+        "Live OCR progress with Cancel or Review now",
+        "Dark-photo retry / manual entry fallback",
+        "Offline resilience keeping receipt photo on device"
+      ],
+      "widgets": ["lib/views/receipt_scanner_view.dart"],
+      "screenKey": "receipt/reading",
+      "defaultState": "reading",
+      "pos": { "x": 60, "y": 1340 }
+    },
+    {
+      "id": "receipt-review",
+      "designId": "A5",
+      "title": "Review Receipt",
+      "group": "ingestion",
+      "status": "target",
+      "route": "/receipt/review/:id",
+      "globalMode": "dashboard",
+      "adr0008Gate": "receiptScan (-> inventory)",
+      "layout": {
+        "column": "Single column + sticky ActionBar (compact/medium); split Lines + 320px Receipt summary (expanded)",
+        "regions": ["AppBreadcrumbs (Dashboard › Review receipt)", "Info banner", "Check these / Ready / Not added sections", "Fix product search sheet", "Sticky ActionBar / Summary card"]
+      },
+      "content": [
+        "Uncertain lines surfaced first with Fix & Skip",
+        "Ready lines pre-placed by category (Fridge/Pantry/Freezer)",
+        "Fix sheet searches Global Catalog candidates or creates a product",
+        "One-tap Add N items into household inventory"
+      ],
+      "widgets": ["lib/views/receipt_review_view.dart"],
+      "screenKey": "receipt/review",
+      "defaultState": "check",
+      "pos": { "x": 450, "y": 1340 }
+    },
+    {
+      "id": "settings",
+      "designId": "F3",
+      "title": "Settings (Single Page)",
+      "group": "settings",
+      "status": "target",
+      "route": "/settings",
+      "globalMode": "settings",
+      "adr0008Gate": "Always accessible (top bar icon on compact/medium; rail footer on expanded)",
+      "layout": {
+        "column": "Fixed-width centered single column (680–760px across all wide sizes)",
+        "regions": ["AppBreadcrumbs (Dashboard › Settings)", "Account card", "Merged Appearance card", "Inline Mode switcher card", "Functionality card", "Data & connections card", "Merged About card"]
+      },
+      "content": [
+        "Account (profile, Sign out, Delete account)",
+        "Merged Appearance (Theme System/Light/Dark + Language English/Norsk)",
+        "Inline Mode switcher configuration card",
+        "Functionality (ADR 0008 module toggles) & Data/Connections",
+        "Merged About (What's new, Terms, Privacy, Open-source licenses, App version)"
+      ],
+      "widgets": ["lib/views/settings_view.dart", "lib/widgets/settings/appearance_section.dart", "lib/widgets/settings/about_section.dart"],
+      "screenKey": "settings/settings",
+      "defaultState": "default",
+      "pos": { "x": 860, "y": 1340 }
+    },
+    {
+      "id": "settings-mode-switcher",
+      "designId": "F13",
+      "title": "Mode Switcher Config",
+      "group": "settings",
+      "status": "target",
+      "route": "/settings#mode-switcher",
+      "globalMode": "settings",
+      "adr0008Gate": "Inline in Settings; reflects ADR 0008 Module off rows",
+      "layout": {
+        "column": "Fixed-width centered column + AdaptiveSheet/Dialog for v2 custom mode creation",
+        "regions": ["AppBreadcrumbs", "ModeConfigRow list (drag on compact; 48px arrows on medium/expanded)", "FAB side & Start mode controls", "+ Add custom mode sheet (v2)"]
+      },
+      "content": [
+        "Dashboard pinned Root (>= 2 modes); Sole mode lock (1 mode hides FAB)",
+        "ADR 0008 Module off row with inline Enable link",
+        "Floating button side (Left/Right) & Start mode (Dashboard/Last used)",
+        "v2 state-constrained custom modes (max 3; base view + filter + sort)"
+      ],
+      "widgets": ["lib/widgets/settings/mode_switcher_section.dart (new)", "lib/widgets/settings/mode_config_row.dart (new)"],
+      "screenKey": "settings/mode-switcher",
+      "defaultState": "default",
+      "pos": { "x": 1250, "y": 1340 }
+    },
+    {
+      "id": "settings-licenses",
+      "designId": "F12",
+      "title": "Open-Source Licenses",
+      "group": "settings",
+      "status": "target",
+      "route": "/settings/licenses",
+      "globalMode": "settings",
+      "adr0008Gate": "Always accessible via About row; lazy-loads LicenseRegistry.licenses",
+      "layout": {
+        "column": "Single searchable list -> drill-down (compact/medium); split Master-Detail 68ch notice (expanded)",
+        "regions": ["AppBreadcrumbs (Dashboard › Settings › Open-source licenses)", "SearchFilter + SPDX chips", "Package list", "Verbatim LicenseText reader + Copy"]
+      },
+      "content": [
+        "Searchable directory of bundled Dart/Flutter packages",
+        "SPDX license filter chips (BSD-3-Clause, MIT, Apache-2.0)",
+        "Verbatim legal notice reader with one-tap Copy text"
+      ],
+      "widgets": ["lib/views/open_source_licenses_view.dart (new)", "lib/widgets/settings/license_row.dart (new)"],
+      "screenKey": "settings/licenses",
+      "defaultState": "list",
+      "pos": { "x": 860, "y": 1700 }
+    }
+  ],
+  "edges": [
+    { "from": "dashboard", "to": "mode-inventory", "via": "mode-fab", "label": "Mode: Inventory" },
+    { "from": "dashboard", "to": "mode-expiry", "via": "mode-fab", "label": "Mode: Expiry" },
+    { "from": "dashboard", "to": "mode-shopping", "via": "mode-fab", "label": "Mode: Shopping" },
+    { "from": "dashboard", "to": "mode-activity", "via": "mode-fab", "label": "More: Activity" },
+    { "from": "dashboard", "to": "receipt-reading", "via": "cta", "label": "Scan receipt" },
+    { "from": "dashboard", "to": "settings", "via": "rail", "label": "Settings" },
+    { "from": "mode-shopping", "to": "shopping-suggestions", "via": "cta", "label": "Suggested (autoShoppingList)" },
+    { "from": "mode-inventory", "to": "personal-product", "via": "row", "label": "Tap item row" },
+    { "from": "mode-expiry", "to": "personal-product", "via": "row", "label": "Tap expiring item" },
+    { "from": "personal-product", "to": "catalog-product", "via": "cross-link", "label": "View in Global Catalog (GTIN)", "bidirectional": true },
+    { "from": "catalog-product", "to": "mode-shopping", "via": "cta", "label": "+ Shopping list" },
+    { "from": "dashboard", "to": "meals-calendar", "via": "mode-fab", "label": "Future: Meals" },
+    { "from": "meals-calendar", "to": "meals-recipes", "via": "cta", "label": "Recipes / Plan slot" },
+    { "from": "meals-recipes", "to": "meals-recipe", "via": "row", "label": "Open recipe" },
+    { "from": "meals-recipe", "to": "shopping-suggestions", "via": "cta", "label": "Add missing to Shopping" },
+    { "from": "receipt-reading", "to": "receipt-review", "via": "cta", "label": "Review lines" },
+    { "from": "receipt-review", "to": "mode-inventory", "via": "cta", "label": "Add 11 items (Undo)" },
+    { "from": "settings", "to": "settings-mode-switcher", "via": "row", "label": "Inline Mode switcher card" },
+    { "from": "settings", "to": "settings-licenses", "via": "row", "label": "About › Open-source licenses" }
+  ]
+}

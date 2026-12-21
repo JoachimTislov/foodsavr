@@ -1,0 +1,53 @@
+{
+  "id": "products",
+  "title": "Personal (inventory) & global (catalog) products",
+  "description": "Separating private household stock (personal inventory product with batches, expiry dates, location & actions) from shared canonical identity (global catalog product with GTIN facts, observed shelf life & add-to-inventory bridge).",
+  "order": 9,
+  "design": "C7",
+  "start": "personal-in-stock",
+  "steps": [
+    {
+      "id": "personal-in-stock",
+      "title": "Personal product (in stock)",
+      "screen": "products/personal-product",
+      "state": "in-stock",
+      "note": "Private household inventory item with dated expiry batches, storage location, Mark used / Move / Discard actions, personal purchase history and link to the global catalog entry.",
+      "on": {
+        "open-catalog-product": "catalog-linked",
+        "open-settings": "personal-readonly"
+      }
+    },
+    {
+      "id": "catalog-linked",
+      "title": "Global catalog product (owned)",
+      "screen": "products/catalog-product",
+      "state": "linked",
+      "note": "Shared read-only GTIN catalog entry showing brand, category, observed shelf life and a direct bridge back to the 2 pc currently in the user's Fridge.",
+      "on": {
+        "open-personal-product": "personal-in-stock",
+        "add-to-inventory": "catalog-not-owned"
+      }
+    },
+    {
+      "id": "catalog-not-owned",
+      "title": "Global catalog product (not owned)",
+      "screen": "products/catalog-product",
+      "state": "not-owned",
+      "note": "Global catalog entry before the household owns any stock: clear Add to my inventory and Add to Shopping CTAs plus future global registry scope (Products, Recipes, Meals, Meal plans).",
+      "on": {
+        "add-to-inventory": "personal-in-stock"
+      }
+    },
+    {
+      "id": "personal-readonly",
+      "title": "Personal product (read-only floor)",
+      "screen": "products/personal-product",
+      "state": "readonly",
+      "note": "ADR 0008 inventoryData floor when module_inventory is off: breadcrumb becomes My data > TINE Lettmelk 1 l, write actions drop out, delete & Settings remain available.",
+      "on": {
+        "open-catalog-product": "catalog-linked",
+        "open-settings": "personal-in-stock"
+      }
+    }
+  ]
+}

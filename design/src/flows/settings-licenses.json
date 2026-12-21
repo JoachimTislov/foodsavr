@@ -1,0 +1,55 @@
+{
+  "id": "settings-licenses",
+  "title": "Settings & open-source licenses",
+  "description": "Option A (recommended): compact single-page Settings with merged Appearance and About sections; tapping Open-source licenses inside About opens a dedicated, searchable /settings/licenses route that upgrades to split master-detail on expanded (840+).",
+  "order": 7,
+  "design": "F12",
+  "start": "settings",
+  "steps": [
+    {
+      "id": "settings",
+      "title": "Single-page Settings (About row)",
+      "screen": "settings/settings",
+      "state": "default",
+      "note": "Merged Appearance (Theme + Language) and merged About (What's new, Terms, Privacy, Open-source licenses, Version). Keeps Settings calm with one row linking to /settings/licenses.",
+      "on": {
+        "open-licenses": "licenses-list"
+      }
+    },
+    {
+      "id": "licenses-list",
+      "title": "Open-source licenses list",
+      "screen": "settings/licenses",
+      "state": "list",
+      "note": "Dedicated /settings/licenses page with AppBreadcrumbs, SPDX filter chips and lazy-loaded package list. On expanded (840+), switches to split master-detail with the selected notice on the right.",
+      "on": {
+        "filter-licenses": "licenses-filtered",
+        "open-go-router": "license-detail",
+        "back-settings": "settings"
+      }
+    },
+    {
+      "id": "licenses-filtered",
+      "title": "Filtered package search",
+      "screen": "settings/licenses",
+      "state": "filtered",
+      "note": "Live package search combined with SPDX filter chip (4 of 42 packages matching firebase). Scales cleanly past 100 transitive packages.",
+      "on": {
+        "clear-filter": "licenses-list",
+        "open-go-router": "license-detail",
+        "back-settings": "settings"
+      }
+    },
+    {
+      "id": "license-detail",
+      "title": "Package license notice",
+      "screen": "settings/licenses",
+      "state": "detail",
+      "note": "Compact and medium drill-down view with AppBreadcrumbs (Dashboard > Settings > Open-source licenses > go_router), readable 68ch notice block and Copy text.",
+      "on": {
+        "back-licenses": "licenses-list",
+        "back-settings": "settings"
+      }
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "id": "adaptive-modes",
+  "title": "Adaptive mode shell",
+  "description": "Single datamodel-driven UI switching Dashboard, Shopping, Expiry, Inventory and secondary Activity. No radio/tab bar: AppBreadcrumbs shows the current mode path, state shows the active list, the floating FAB switches modes on compact and medium (600-839), and a persistent left rail takes over on expanded (840+).",
+  "order": 5,
+  "design": "A11",
+  "start": "dashboard",
+  "steps": [
+    {
+      "id": "dashboard",
+      "screen": "dashboard/dashboard-variants",
+      "state": "full",
+      "title": "Dashboard (default)",
+      "note": "Root breadcrumb (Dashboard) + concrete data status and module-gated previews. Tap any section link or the floating FAB to enter a mode.",
+      "on": {
+        "toggle-modes": "switcher",
+        "mode-shopping": "shopping",
+        "mode-expiry": "expiry",
+        "mode-inventory": "inventory",
+        "mode-activity": "activity"
+      }
+    },
+    {
+      "id": "shopping",
+      "screen": "modes/mode-shell",
+      "state": "shopping",
+      "title": "Shopping mode",
+      "note": "Medium (600-839) drops the noisy radio bar and left rail. AppBreadcrumbs (Dashboard > Shopping) grounds location and jumps back to Dashboard; the floating FAB switches modes.",
+      "on": {
+        "toggle-modes": "switcher",
+        "mode-dashboard": "dashboard"
+      }
+    },
+    {
+      "id": "switcher",
+      "screen": "modes/mode-shell",
+      "state": "switcher-open",
+      "title": "Mode switcher open",
+      "note": "Tapping the floating FAB opens all enabled modes plus secondary Activity under More views. Disabled feature modules drop out automatically.",
+      "on": {
+        "toggle-modes": "shopping",
+        "mode-dashboard": "dashboard",
+        "mode-shopping": "shopping",
+        "mode-expiry": "expiry",
+        "mode-inventory": "inventory",
+        "mode-activity": "activity"
+      }
+    },
+    {
+      "id": "expiry",
+      "screen": "modes/mode-shell",
+      "state": "expiry",
+      "title": "Expiry mode",
+      "note": "Breadcrumb Dashboard > Expiry with expired and next-3-days items. Register expiry previews the empty Expiry state.",
+      "on": {
+        "toggle-modes": "switcher",
+        "mode-dashboard": "dashboard",
+        "register-expiry": "expiry-empty"
+      }
+    },
+    {
+      "id": "expiry-empty",
+      "screen": "modes/mode-shell",
+      "state": "expiry-empty",
+      "title": "Expiry mode (empty)",
+      "note": "Individual mode with zero matching items: keeps AppBreadcrumbs and the FAB intact with a single concrete empty prompt.",
+      "on": {
+        "toggle-modes": "switcher",
+        "mode-dashboard": "dashboard"
+      }
+    },
+    {
+      "id": "inventory",
+      "screen": "modes/mode-shell",
+      "state": "inventory",
+      "title": "Inventory mode",
+      "note": "Breadcrumb Dashboard > Inventory projecting all 24 tracked items with location chips and search. On expanded (840+) the left rail pairs with AppBreadcrumbs and drops the FAB.",
+      "on": {
+        "toggle-modes": "switcher",
+        "mode-dashboard": "dashboard"
+      }
+    },
+    {
+      "id": "activity",
+      "screen": "modes/mode-shell",
+      "state": "activity",
+      "title": "Activity mode (secondary)",
+      "note": "Breadcrumb Dashboard > Activity reachable from Dashboard, the FAB More views section, or the expanded rail.",
+      "on": {
+        "toggle-modes": "switcher",
+        "mode-dashboard": "dashboard"
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "id": "meals",
+  "order": 8,
+  "title": "Meals, Recipes & Meal Plans (G1–G8 · Future Global Registry)",
+  "description": "Future Global Registry expansion: week/month meal calendar, expiring-first recipes, and planning with missing ingredients sent to Shopping.",
+  "design": "G1",
+  "start": "week",
+  "steps": [
+    {
+      "id": "week",
+      "screen": "meals/calendar",
+      "state": "week",
+      "note": "Week view highlighting expiring ingredients to use up.",
+      "on": { "view-month": "month", "open-recipes": "recipes", "plan-fri": "recipes" }
+    },
+    {
+      "id": "month",
+      "screen": "meals/calendar",
+      "state": "month",
+      "note": "Month calendar overview.",
+      "on": { "view-week": "week", "open-recipes": "recipes" }
+    },
+    {
+      "id": "recipes",
+      "screen": "meals/recipes",
+      "state": "list",
+      "note": "Recipes filtered by Uses expiring ingredients.",
+      "on": { "open-taco": "recipe", "back": "week" }
+    },
+    {
+      "id": "recipe",
+      "screen": "meals/recipe",
+      "state": "detail",
+      "note": "Ingredients matched against household inventory (4 of 6 in stock).",
+      "on": { "plan": "plan", "back": "recipes" }
+    },
+    {
+      "id": "plan",
+      "screen": "meals/recipe",
+      "state": "plan",
+      "note": "Plan meal sheet with Add missing ingredients switch.",
+      "on": { "plan-confirm": "planned-added", "close-sheet": "recipe" }
+    },
+    {
+      "id": "planned-added",
+      "screen": "meals/recipe",
+      "state": "planned-added",
+      "note": "Planned for Fri 4 Dec with missing ingredients added to Shopping.",
+      "on": { "open-calendar": "planned", "view-list": "from-meal" }
+    },
+    {
+      "id": "planned",
+      "screen": "meals/calendar",
+      "state": "planned",
+      "note": "Calendar updated with newly planned Friday dinner + Undo.",
+      "on": { "undo-plan": "week" }
+    },
+    {
+      "id": "from-meal",
+      "screen": "shopping/suggestions",
+      "state": "from-meal",
+      "note": "Shopping list shows meal-sourced items with attribution.",
+      "on": { "mode-dashboard": "week" }
+    }
+  ]
+}

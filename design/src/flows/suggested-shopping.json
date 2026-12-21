@@ -1,0 +1,38 @@
+{
+  "id": "suggested-shopping",
+  "order": 7,
+  "title": "Suggested Shopping & Why Sheet (B1)",
+  "description": "Shopping mode with autoShoppingList suggestions, explainable Why sheet, and one-tap Undo approval.",
+  "design": "B1",
+  "start": "suggested",
+  "steps": [
+    {
+      "id": "suggested",
+      "screen": "shopping/suggestions",
+      "state": "suggested",
+      "note": "4 explainable suggestions above the active To buy list; nothing added without approval.",
+      "on": { "why-milk": "why", "approve-milk": "approved", "approve-all": "all" }
+    },
+    {
+      "id": "why",
+      "screen": "shopping/suggestions",
+      "state": "why",
+      "note": "Transparent fact list explaining purchase cadence and source.",
+      "on": { "approve-milk": "approved", "close-sheet": "suggested" }
+    },
+    {
+      "id": "approved",
+      "screen": "shopping/suggestions",
+      "state": "approved",
+      "note": "Single item promoted to To buy with Undo snackbar.",
+      "on": { "undo-approve": "suggested", "approve-all": "all" }
+    },
+    {
+      "id": "all",
+      "screen": "shopping/suggestions",
+      "state": "all",
+      "note": "All suggestions promoted; empty suggestions state with Undo.",
+      "on": { "undo-approve": "suggested" }
+    }
+  ]
+}
