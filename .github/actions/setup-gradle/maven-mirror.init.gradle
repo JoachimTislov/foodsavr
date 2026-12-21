@@ -1,0 +1,60 @@
+// Prepend Google's Maven Central mirror before Maven Central / Gradle Plugin Portal
+// across root settings, included builds (such as Flutter's packages/flutter_tools/gradle),
+// buildscript blocks, and project repositories (when project repos are allowed).
+// Protects CI runners from Maven Central HTTP 429 rate limits on cold Gradle caches.
+
+import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+import org.gradle.api.initialization.Settings
+import org.gradle.api.initialization.resolve.RepositoriesMode
+
+def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+def prependMirror = { RepositoryHandler repos ->
+    if (repos == null) return
+    boolean alreadyPresent = repos.any { repo ->
+        repo instanceof MavenArtifactRepository &&
+            repo.url != null &&
+            repo.url.toString().startsWith(mirrorUrl)
+    }
+    if (!alreadyPresent) {
+        def mirror = repos.maven {
+            name = "GoogleMavenCentralMirror"
+            url = mirrorUrl
+        }
+        repos.remove(mirror)
+        repos.addFirst(mirror)
+    }
+}
+
+gradle.beforeSettings { Settings settings ->
+    // Runs before settings.gradle(.kts) for both the root build and included builds
+    // (e.g. flutter_tools/gradle). Declaring pluginManagement repositories here disables
+    // Gradle's implicit gradlePluginPortal() default, so include google() and
+    // gradlePluginPortal() after our mirror.
+    settings.pluginManagement.repositories {
+        maven {
+            name = "GoogleMavenCentralMirror"
+            url = mirrorUrl
+        }
+        google()
+        gradlePluginPortal()
+    }
+}
+
+gradle.settingsEvaluated { Settings settings ->
+    def drmRepos = settings.dependencyResolutionManagement.repositories
+    if (!drmRepos.isEmpty()) {
+        prependMirror(drmRepos)
+    }
+
+    boolean allowProjectRepos =
+        settings.dependencyResolutionManagement.repositoriesMode.get() != RepositoriesMode.FAIL_ON_PROJECT_REPOS
+
+    settings.gradle.beforeProject { proj ->
+        prependMirror(proj.buildscript.repositories)
+        if (allowProjectRepos) {
+            prependMirror(proj.repositories)
+        }
+    }
+}

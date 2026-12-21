@@ -1,0 +1,23 @@
+name: Setup Gradle
+description: Set up Gradle with CI caching enabled on same-repo runs and a Google Maven Central mirror init script.
+
+inputs:
+  cache-read-only:
+    description: Whether to run Gradle caching in read-only mode (should stay true for untrusted fork PRs)
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        cache-read-only: ${{ inputs.cache-read-only }}
+
+    - name: Install Maven Central mirror init script
+      shell: bash
+      run: |
+        gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+        mkdir -p "$gradle_home/init.d"
+        cp "${{ github.action_path }}/maven-mirror.init.gradle" "$gradle_home/init.d/maven-mirror.init.gradle"
