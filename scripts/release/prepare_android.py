@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 def prepare():
-    # APP_ENV (public GitHub variable, plain dotenv) replaces the legacy ANDROID_ENV_B64 secret.
+    # APP_ENV (GitHub secret, plain dotenv) replaces the legacy ANDROID_ENV_B64 secret.
     if os.environ.get("APP_ENV", "").strip():
         os.environ["ANDROID_ENV_B64"] = base64.b64encode(os.environ["APP_ENV"].encode()).decode()
     required = (

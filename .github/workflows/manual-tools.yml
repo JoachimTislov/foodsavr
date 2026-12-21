@@ -37,7 +37,7 @@ jobs:
     env:
       GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
       GOOGLE_DRIVE_OAUTH_JSON: ${{ secrets.GOOGLE_DRIVE_OAUTH_JSON }}
-      APP_ENV: ${{ vars.APP_ENV }}
+      APP_ENV: ${{ secrets.APP_ENV }}
       ANDROID_ENV_B64: ${{ secrets.ANDROID_ENV_B64 }}
       ANDROID_APP_CHECK_DEBUG_TOKEN: ${{ secrets.ANDROID_APP_CHECK_DEBUG_TOKEN }}
       FIREBASE_DEFINES: ${{ vars.FIREBASE_DEFINES_TEST }}
