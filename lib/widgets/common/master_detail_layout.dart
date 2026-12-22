@@ -34,6 +34,10 @@ class MasterDetailLayout extends StatefulWidget {
 }
 
 class _MasterDetailLayoutState extends State<MasterDetailLayout> {
+  /// Minimum incoming width required to place a 400px master pane beside a
+  /// readable detail pane without squeezing list tiles in offstage routes.
+  static const double _minSplitWidth = AdaptiveLayout.masterPaneWidth + 1 + 320;
+
   // Keeps the master's state when the window crosses the breakpoint.
   final _masterKey = GlobalKey();
 
@@ -42,22 +46,27 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout> {
     final master = KeyedSubtree(key: _masterKey, child: widget.master);
     if (!widget.enabled || !MasterDetailLayout.isSplit(context)) return master;
 
-    return ContentConstraint(
-      maxWidth: AdaptiveLayout.masterDetailMaxWidth,
-      child: Row(
-        children: [
-          SizedBox(width: AdaptiveLayout.masterPaneWidth, child: master),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child:
-                widget.detail ??
-                EmptyStateWidget(
-                  icon: widget.placeholderIcon,
-                  title: 'common.selectItem'.tr(),
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < _minSplitWidth) return master;
+        return ContentConstraint(
+          maxWidth: AdaptiveLayout.masterDetailMaxWidth,
+          child: Row(
+            children: [
+              SizedBox(width: AdaptiveLayout.masterPaneWidth, child: master),
+              const VerticalDivider(width: 1),
+              Expanded(
+                child:
+                    widget.detail ??
+                    EmptyStateWidget(
+                      icon: widget.placeholderIcon,
+                      title: 'common.selectItem'.tr(),
+                    ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

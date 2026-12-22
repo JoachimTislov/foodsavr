@@ -34,6 +34,7 @@ import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/widgets/collection/account_kickstart_card.dart';
 import 'package:foodsavr/widgets/collection/collection_card.dart';
 import 'package:foodsavr/widgets/collection/collection_kickstart_card.dart';
+import 'package:foodsavr/widgets/common/dismissible_banner.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_collections_section.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 import 'package:foodsavr/widgets/dashboard/expired_items_section.dart';
@@ -321,6 +322,20 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final width in [400.0, 1280.0]) {
+    testWidgets(
+      'renders expired items without a banner above the Expired section at $width px',
+      (tester) async {
+        showStock([_expiringIn('stale', -1)]);
+
+        await pump(tester, width: width);
+
+        expect(find.byType(ExpiredItemsSection), findsOneWidget);
+        expect(find.byType(DismissibleBanner), findsNothing);
+      },
+    );
+  }
 
   testWidgets('shows expired items, oldest first, above expiring soon', (
     tester,

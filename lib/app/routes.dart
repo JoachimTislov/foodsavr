@@ -42,6 +42,7 @@ import 'package:foodsavr/views/splash_view.dart';
 import 'package:foodsavr/views/transfer_management_view.dart';
 import 'package:foodsavr/views/waste_insight_view.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
+import 'package:foodsavr/widgets/common/master_detail_layout.dart';
 import 'package:foodsavr/widgets/common/pending_sync_banner.dart';
 import 'package:foodsavr/widgets/common/url_modal_dialog.dart';
 import 'package:foodsavr/widgets/settings/settings_section_id.dart';
@@ -134,6 +135,13 @@ Future<String?> catalogReviewRedirect(
     return '/settings';
   }
 }
+
+/// Redirects `/settings` to its default sub-section on split windows, so the
+/// route path and breadcrumbs match the section open in the detail pane.
+String? settingsRootRedirect(BuildContext context, GoRouterState state) =>
+    state.uri.path == '/settings' && MasterDetailLayout.isSplit(context)
+    ? '/settings/${SettingsSectionId.functionality.path}'
+    : null;
 
 /// The public entry: the landing page and the sign-in it links to.
 final List<RouteBase> landingRoutes = [
@@ -380,6 +388,7 @@ final List<StatefulShellBranch> shellBranches = [
     routes: [
       GoRoute(
         path: '/settings',
+        redirect: settingsRootRedirect,
         builder: (context, state) => const SettingsView(),
         routes: [
           for (final section in SettingsSectionId.values)

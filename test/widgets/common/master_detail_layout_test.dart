@@ -84,4 +84,32 @@ void main() {
     expect(tester.state(find.byType(MasterDetailLayout)), same(before));
     expect(find.text('master'), findsOneWidget);
   });
+
+  testWidgets(
+    'expanded MediaQuery with narrow incoming constraints falls back to master',
+    (tester) async {
+      tester.view.physicalSize = const Size(1300, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 619,
+                child: MasterDetailLayout(
+                  master: Center(child: Text('master')),
+                  detail: Text('detail'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('master'), findsOneWidget);
+      expect(find.text('detail'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
