@@ -16,6 +16,7 @@ import 'interfaces/i_oauth_service.dart';
 import 'interfaces/source_adapter.dart';
 import 'oauth_util.dart';
 import 'services/integration_availability_evaluator.dart';
+import 'services/integration_capabilities_cache.dart';
 import 'services/source_adapter_registry.dart';
 
 /// The connection list's state. Sources are known by their adapter id.
@@ -27,6 +28,7 @@ class OAuthController extends ChangeNotifier {
     SourceAdapterRegistry? sources,
     IIntegrationBffClient? bffClient,
     IntegrationAvailabilityEvaluator? availabilityEvaluator,
+    IntegrationCapabilitiesCache? capabilitiesCache,
     CredentialStoragePreferences? storagePreferences,
     LoyaltyCardStore? loyaltyCardStore,
     HomeWidgetSyncService? homeWidgetSync,
@@ -36,6 +38,7 @@ class OAuthController extends ChangeNotifier {
        _bffClient = bffClient,
        _availabilityEvaluator =
            availabilityEvaluator ?? const IntegrationAvailabilityEvaluator(),
+       _capabilitiesCache = capabilitiesCache,
        _storagePreferences = storagePreferences,
        _loyaltyCardStore = loyaltyCardStore,
        _homeWidgetSync = homeWidgetSync,
@@ -46,6 +49,7 @@ class OAuthController extends ChangeNotifier {
   final Logger _logger;
   final IIntegrationBffClient? _bffClient;
   final IntegrationAvailabilityEvaluator _availabilityEvaluator;
+  final IntegrationCapabilitiesCache? _capabilitiesCache;
   final CredentialStoragePreferences? _storagePreferences;
   final LoyaltyCardStore? _loyaltyCardStore;
   final HomeWidgetSyncService? _homeWidgetSync;
@@ -100,7 +104,9 @@ class OAuthController extends ChangeNotifier {
     final client = _bffClient;
     if (client == null || !client.isConfigured) return;
     try {
-      capabilities = await client.fetchCapabilities();
+      final snapshot = await client.fetchCapabilities();
+      capabilities = snapshot;
+      _capabilitiesCache?.update(snapshot);
       notifyListeners();
     } catch (error, stack) {
       _logger.w(
@@ -190,7 +196,9 @@ class OAuthController extends ChangeNotifier {
           );
         }
         try {
-          loadedCapabilities = await _bffClient!.fetchCapabilities();
+          final snapshot = await _bffClient!.fetchCapabilities();
+          loadedCapabilities = snapshot;
+          _capabilitiesCache?.update(snapshot);
         } catch (error, stack) {
           _logger.w(
             'Failed to load integration capabilities',

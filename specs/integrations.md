@@ -54,6 +54,7 @@ When a capability is `quarantined` or `disabled` while the top-level Remote Conf
 
 - **Rema** — `RemaAdapter` over the implemented client `lib/features/third_party_integration/clients/rema_client.dart` and `base_client.dart`.
 - **Trumf** — `TrumfAdapter` over the chain-agnostic `IIntegrationBffClient` (`/v1/integrations/trumf/...`) with cursor pagination, idempotent deduplication across Trumf banner chains, capability gating, session-change guarding, and optional `ProductEnrichmentFallbackService` shelf-life/storage-temperature fallback queried strictly after open food databases and local hints.
+- **Import pipeline & enrichment** — `ImportService` (`lib/features/third_party_integration/services/import_service.dart`) pipeline and enrichment integration (`(sourceId, chain, externalId)` multi-banner deduplication and `ProductEnrichmentFallbackService` hints) is built and tested; DI wiring and background/scheduled automatic receipt sync orchestration are tracked separately from `#1045`.
 - **Receipts** — `receipt_recognition` ingestion service (#184). Native apps scan the live camera with ML Kit. Browsers read a photo on the device with a pinned tesseract.js loaded from jsDelivr (`web/receipt_ocr.js`), feed the same parser, and have the user check the items before adding them.
 - **Barcodes** — ML Kit scanning with Open Food Facts enrichment.
 - **Expiry** — OCR scanning service.
@@ -65,6 +66,7 @@ When a capability is `quarantined` or `disabled` while the top-level Remote Conf
 
 ## Spec-ahead
 
+- Background/scheduled automatic receipt sync orchestration wiring `ImportService` into DI and app lifecycle (tracked separately from `#1045`).
 - All clients normalized through `core` into LineItem (#192).
 - Order systems (e.g. Pizzabakeren) as an input class per the project vision.
 - Recipes and free text as input classes.

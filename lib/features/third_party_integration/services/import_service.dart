@@ -97,11 +97,12 @@ class ImportService implements IImportService {
   /// they can be reviewed by #193.
   ///
   /// Pass [seenTransactions] to guard against replaying writes across calls.
-  /// Each saved line records `"<sourceId>:<transactionExternalId>:<lineId>"`
-  /// (suffixed `#<n>` for a repeated line id), so a retry after a partial
-  /// failure writes only the unsaved lines; a transaction with no failed,
-  /// pending, or low-confidence lines also records `"<sourceId>:<transactionExternalId>"` and is
-  /// skipped whole. Lines are claimed while being written, so overlapping
+  /// Each saved line records `"<txKey>:<lineId>"` (suffixed `#<n>` for a
+  /// repeated line id), where `txKey` is `"<sourceId>:<normalizedChain>:<transactionExternalId>"`
+  /// (or `"<sourceId>:<transactionExternalId>"` when `chain` is empty), so a
+  /// retry after a partial failure writes only the unsaved lines; a transaction
+  /// with no failed, pending, or low-confidence lines also records `txKey` and
+  /// is skipped whole. Lines are claimed while being written, so overlapping
   /// imports sharing the set write each line once.
   /// Without [saveProduct] nothing is recorded. Written products get an empty
   /// id so the writer assigns a per-purchase document id.
@@ -175,7 +176,10 @@ class ImportService implements IImportService {
           );
         }
         for (final transaction in page.transactions) {
-          final txKey = '${source.id}:${transaction.externalId}';
+          final normalizedChain = transaction.chain.trim().toLowerCase();
+          final txKey = normalizedChain.isEmpty
+              ? '${source.id}:${transaction.externalId}'
+              : '${source.id}:$normalizedChain:${transaction.externalId}';
           if (!seenInRun.add(txKey) ||
               (seenTransactions?.contains(txKey) ?? false)) {
             skippedTransactions++;
@@ -219,7 +223,6 @@ class ImportService implements IImportService {
           }
 
           final batch = _pipeline.ingestBatch(inputs, catalog: catalogList);
-          evaluations.addAll(batch.items);
 
           var txFailed = 0;
           var txWithheld = 0;
@@ -229,6 +232,7 @@ class ImportService implements IImportService {
                 ? evaluated.isAccepted
                 : !evaluated.isInvalid;
             if (!shouldMaterialize) {
+              evaluations.add(evaluated);
               if (evaluated.isPending) pending.add(evaluated);
               if (evaluated.isRejected) rejected.add(evaluated);
               // A valid line held back (pending or low confidence) keeps the
@@ -238,6 +242,7 @@ class ImportService implements IImportService {
             }
 
             final enriched = await _enrichIfMissing(evaluated);
+            evaluations.add(enriched);
 
             if (saveProduct == null) {
               // Preview: keep the store product code as the id (the

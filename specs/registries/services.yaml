@@ -115,6 +115,11 @@ third_party_integrations:
       domain: integrations
       status: built
       description: Evaluates effective per-store/per-capability client UX decisions combining Remote Config, BFF manual overrides, and circuit-breaker state
+    - id: integration_capabilities_cache
+      anchor: lib/features/third_party_integration/services/integration_capabilities_cache.dart
+      domain: integrations
+      status: built
+      description: In-memory cache holding the latest CapabilitiesSnapshot fetched from the integration BFF for adapters and fallback services
     - id: rema_adapter
       anchor: lib/features/third_party_integration/adapters/rema_adapter.dart
       domain: integrations

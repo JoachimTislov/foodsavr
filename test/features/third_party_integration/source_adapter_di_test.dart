@@ -10,6 +10,7 @@ import 'package:foodsavr/features/third_party_integration/services/import_servic
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:http/http.dart' as http;
@@ -18,6 +19,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../../helpers/feature_modules.dart';
 import 'support/fake_accounts.dart';
 import 'support/rema_env.dart';
 
@@ -106,6 +108,7 @@ void main() {
       )
       ..registerLazySingleton<IAuthService>(() => auth)
       ..registerLazySingleton<IOAuthService>(() => oauth)
+      ..registerLazySingleton<FeatureModuleResolver>(liveResolver)
       // The new source's only change: its own registration.
       ..registerLazySingleton<SourceAdapter>(
         _FakeMarket.new,
