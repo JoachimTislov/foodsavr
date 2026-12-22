@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="loyalty_cards"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_loyalty_cards"
+        android:shortcutShortLabel="@string/shortcut_loyalty_cards_short"
+        android:shortcutLongLabel="@string/shortcut_loyalty_cards_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="foodsavr://cards"
+            android:targetPackage="com.foodsavr.app.development"
+            android:targetClass="com.foodsavr.app.MainActivity" />
+    </shortcut>
+</shortcuts>

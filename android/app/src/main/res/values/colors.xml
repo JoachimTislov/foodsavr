@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#4CAF50</color>
-    <color name="foodsavr_primary">#4CAF50</color>
-    <color name="foodsavr_secondary">#FF9800</color>
+    <color name="ic_launcher_background">#13C8EC</color>
+    <color name="lettmat_primary">#13C8EC</color>
+    <color name="lettmat_ink">#0F172A</color>
+    <color name="launch_background">#F6F8F8</color>
+    <color name="foodsavr_primary">#13C8EC</color>
+    <color name="foodsavr_secondary">#0F172A</color>
 </resources>
