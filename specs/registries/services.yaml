@@ -32,6 +32,11 @@ app:
       domain: data-model
       status: built
       description: Products with Open Food Facts enrichment and caching
+    - id: product_enrichment_fallback_service
+      anchor: lib/services/product_enrichment_fallback_service.dart
+      domain: ingestion-pipeline
+      status: built
+      description: Optional store-backed shelf-life and storage-temperature enrichment fallback via IIntegrationBffClient, queried only after open food databases and local hints yield no estimate
     - id: collection_service
       anchor: lib/services/collection_service.dart
       domain: data-model
@@ -79,7 +84,7 @@ third_party_integrations:
       anchor: null
       domain: integrations
       status: researched
-      description: Researched only, no client exists
+      description: No direct client in this public repo; TrumfAdapter is BFF-backed via integration_bff_client
     - id: storebox
       anchor: null
       domain: integrations
@@ -123,8 +128,8 @@ third_party_integrations:
     - id: trumf_adapter
       anchor: lib/features/third_party_integration/adapters/trumf_adapter.dart
       domain: integrations
-      status: stub
-      description: Connectable; listTransactions reports unavailable (no client)
+      status: built
+      description: Trumf purchase history and loyalty integration over integration_bff_client (cursor pagination, capability gating, session-change guard)
     - id: oauth_service
       anchor: lib/features/third_party_integration/services/oauth_service.dart
       domain: integrations

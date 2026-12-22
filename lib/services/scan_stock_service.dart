@@ -14,6 +14,7 @@ import '../domains/inventory/api.dart';
 import 'barcode_lookup_queue.dart';
 import 'feature_module_registry.dart';
 import 'feature_module_resolver.dart';
+import 'product_enrichment_fallback_service.dart';
 
 /// What one scanned barcode resolved to and where its stock went.
 sealed class ScanAddOutcome {
@@ -85,9 +86,11 @@ class ScanStockService {
     Clock? clock,
     Logger? logger,
     FeatureModuleResolver? modules,
+    ProductEnrichmentFallbackService? enrichmentFallback,
   }) : _clock = clock ?? const Clock(),
        _logger = logger,
-       _modules = modules;
+       _modules = modules,
+       _enrichmentFallback = enrichmentFallback;
 
   final CatalogApi _catalog;
   final InventoryApi _inventory;
@@ -99,6 +102,7 @@ class ScanStockService {
   final Clock _clock;
   final Logger? _logger;
   final FeatureModuleResolver? _modules;
+  final ProductEnrichmentFallbackService? _enrichmentFallback;
 
   /// Dating writes follow the expiry-tracking kill switch. Tests that omit
   /// the resolver keep the previous fail-open dating.
@@ -220,14 +224,15 @@ class ScanStockService {
   ///
   /// The owner's confirmed batches of the registration are sampled first,
   /// then the registration's own shelf life, then the tag, category, and
-  /// name rules. Null when none of them has a number of days.
+  /// name rules, and finally the optional BFF enrichment fallback when no
+  /// open/local hint exists. Null when none of them has a number of days.
   Future<({int days, bool fromHistory})?> estimatedExpiryDays({
     required OwnerId ownerId,
     required CatalogEntry entry,
     required DateTime at,
   }) async {
     final entries = await _entries.listEntries(ownerId);
-    return estimateFromSources(
+    final localEstimate = estimateFromSources(
       observedDays: [
         for (final e in entries)
           if (e.product.productId.value == entry.id &&
@@ -246,6 +251,21 @@ class ScanStockService {
       category: entry.category,
       name: entry.name,
     );
+    if (localEstimate != null) return localEstimate;
+
+    final fallback = _enrichmentFallback;
+    final barcode = entry.barcode;
+    if (fallback == null || barcode == null || barcode.trim().isEmpty) {
+      return null;
+    }
+    final hint = await fallback.lookupIfNeeded(
+      barcode: barcode,
+      hasOpenOrLocalHint: false,
+    );
+    if (hint == null) return null;
+    final days = ProductEnrichmentFallbackService.inferDaysFromHint(hint);
+    if (days == null) return null;
+    return (days: days, fromHistory: false);
   }
 
   /// The estimated shelf life from sources the caller already loaded: the
