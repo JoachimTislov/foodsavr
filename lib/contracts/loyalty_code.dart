@@ -15,15 +15,35 @@ enum LoyaltyCodeMode { staticOffline, bonusId, payment, membership }
 /// Mobile wallet platform for an optional pass link.
 enum WalletPassPlatform { googleWallet, appleWallet }
 
+/// Returns `true` when [uri] uses the `https` scheme and specifies a host.
+bool isSafeExternalHttpsUri(Uri uri) =>
+    uri.scheme.toLowerCase() == 'https' && uri.host.isNotEmpty;
+
 /// An optional deep link to add or open a loyalty pass in a mobile wallet.
 final class WalletPassLink {
   const WalletPassLink({required this.platform, required this.url, this.label});
 
   factory WalletPassLink.fromJson(Map<String, dynamic> json) {
     final platform = _parseWalletPlatform(json['platform']);
-    final url = _requireNonEmptyString(json['url'], 'url');
+    final url = _requireNonEmptyString(json['url'], 'url').trim();
+    final uri = Uri.tryParse(url);
+    if (uri == null || !isSafeExternalHttpsUri(uri)) {
+      throw const FormatException(
+        'LoyaltyCode field "url" must be a valid https:// URL',
+      );
+    }
     final label = _optionalString(json['label'], 'label');
     return WalletPassLink(platform: platform, url: url, label: label);
+  }
+
+  /// Parses [json] or returns `null` when the link's URL is not a valid
+  /// `https://` URI with a host.
+  static WalletPassLink? tryFromJson(Map<String, dynamic> json) {
+    try {
+      return WalletPassLink.fromJson(json);
+    } on FormatException {
+      return null;
+    }
   }
 
   final WalletPassPlatform platform;
@@ -268,15 +288,17 @@ List<WalletPassLink> _parseWalletPasses(Object? raw) {
       'LoyaltyCode field "walletPasses" must be a list',
     );
   }
-  return List.unmodifiable([
-    for (final entry in raw)
-      if (entry is Map<String, dynamic>)
-        WalletPassLink.fromJson(entry)
-      else
-        throw const FormatException(
-          'WalletPassLink entry must be a JSON object',
-        ),
-  ]);
+  final parsed = <WalletPassLink>[];
+  for (final entry in raw) {
+    if (entry is! Map<String, dynamic>) {
+      throw const FormatException('WalletPassLink entry must be a JSON object');
+    }
+    final link = WalletPassLink.tryFromJson(entry);
+    if (link != null) {
+      parsed.add(link);
+    }
+  }
+  return List.unmodifiable(parsed);
 }
 
 LoyaltyCodeFormat _parseFormat(Object? raw) {

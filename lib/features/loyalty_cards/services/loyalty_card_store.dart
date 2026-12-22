@@ -12,11 +12,11 @@ import 'package:injectable/injectable.dart';
 
 /// Persists per-owner local static loyalty cards and cached static BFF codes.
 ///
-/// Primary owner-scoped persistence uses [LocalKeyValueStore] so offline web/PWA
-/// and GDPR `AccountErasureRunner.clearOwner` both work without a static key
-/// allow-list. On mobile platforms (`!kIsWeb`), payloads are also mirrored to
-/// [FlutterSecureStorage] when available, silently falling back to
-/// [LocalKeyValueStore] if secure storage is unavailable (such as in tests).
+/// On mobile platforms (`!kIsWeb`), [FlutterSecureStorage] is authoritative when
+/// provided; on web (`kIsWeb`) or when secure storage is omitted (such as in
+/// unit/widget tests), [LocalKeyValueStore] is authoritative. Avoiding dual
+/// writes prevents stale-copy drift between stores, while [clearAllForOwner]
+/// clears both stores for GDPR account erasure.
 @LazySingleton()
 class LoyaltyCardStore {
   LoyaltyCardStore(
@@ -224,6 +224,8 @@ class LoyaltyCardStore {
     return trimmed;
   }
 
+  bool get _useSecureStorage => !kIsWeb && _secureStorage != null;
+
   String _secureKey(String ownerId) =>
       '$_securePrefix${Uri.encodeComponent(ownerId)}.$_cardsKey';
 
@@ -231,17 +233,11 @@ class LoyaltyCardStore {
     final trimmedOwner = ownerId.trim();
     if (trimmedOwner.isEmpty) return const [];
 
-    String? raw;
-    if (!kIsWeb && _secureStorage != null) {
-      try {
-        raw = await _secureStorage.read(key: _secureKey(trimmedOwner));
-      } catch (_) {
-        raw = null;
-      }
-    }
-    raw ??= await _localStore
-        .scopeForOwner(_domain, OwnerId(trimmedOwner))
-        .getString(_cardsKey);
+    final raw = _useSecureStorage
+        ? await _secureStorage!.read(key: _secureKey(trimmedOwner))
+        : await _localStore
+              .scopeForOwner(_domain, OwnerId(trimmedOwner))
+              .getString(_cardsKey);
 
     if (raw == null || raw.trim().isEmpty) return const [];
     try {
@@ -265,18 +261,13 @@ class LoyaltyCardStore {
 
   Future<void> _writeCards(String ownerId, List<LoyaltyCardEntry> cards) async {
     final encoded = jsonEncode([for (final card in cards) card.toJson()]);
+    if (_useSecureStorage) {
+      await _secureStorage!.write(key: _secureKey(ownerId), value: encoded);
+      return;
+    }
     await _localStore
         .scopeForOwner(_domain, OwnerId(ownerId))
         .setString(_cardsKey, encoded);
-
-    if (!kIsWeb && _secureStorage != null) {
-      try {
-        await _secureStorage.write(key: _secureKey(ownerId), value: encoded);
-      } catch (_) {
-        // Fallback to LocalKeyValueStore silently when secure storage is
-        // unavailable (e.g. unit/widget tests without platform channels).
-      }
-    }
   }
 
   Future<void> _deleteSecure(String ownerId) async {

@@ -485,6 +485,7 @@
     "dashboardSubtitle": "Show barcodes and rotating QR codes at checkout",
     "deleteCardConfirm": "Remove {chain} from your saved loyalty cards?",
     "deleteCardTitle": "Remove loyalty card",
+    "deleteError": "Could not delete the loyalty card. Try again.",
     "eanChecksumError": "Invalid EAN-13 check digit. Please double-check the 13 digits.",
     "eanFieldHint": "13 digits (e.g. 4006381333931)",
     "eanFieldLabel": "EAN-13 barcode number",
@@ -506,9 +507,11 @@
     "qrSemantics": "Loyalty QR code",
     "refresh": "Refresh",
     "retry": "Retry",
+    "saveError": "Could not save the loyalty card. Try again.",
     "temporarilyUnavailable": "Rotating loyalty codes are temporarily unavailable for this store.",
     "title": "Loyalty Cards",
-    "unavailableWithFallback": "Rotating QR code is temporarily unavailable. Showing your cached offline barcode instead."
+    "unavailableWithFallback": "Rotating QR code is temporarily unavailable. Showing your cached offline barcode instead.",
+    "walletPassCopied": "Wallet pass link copied: {url}"
   },
   "not_found": {
     "title": "Page not found",

@@ -12,14 +12,14 @@ class MainActivity : FlutterActivity() {
     super.configureFlutterEngine(flutterEngine)
     MethodChannel(
       flutterEngine.dartExecutor.binaryMessenger,
-      CHECKOUT_SCREEN_CHANNEL
+      SCREEN_WAKE_LOCK_CHANNEL
     ).setMethodCallHandler { call, result ->
       when (call.method) {
-        "acquireWakeLock" -> {
+        "acquire" -> {
           acquireCheckoutWakeLock()
           result.success(null)
         }
-        "releaseWakeLock" -> {
+        "release" -> {
           releaseCheckoutWakeLock()
           result.success(null)
         }
@@ -52,7 +52,7 @@ class MainActivity : FlutterActivity() {
   }
 
   companion object {
-    private const val CHECKOUT_SCREEN_CHANNEL = "com.foodsavr.app/checkout_screen"
+    private const val SCREEN_WAKE_LOCK_CHANNEL = "com.foodsavr.app/screen_wake_lock"
     private const val CHECKOUT_BRIGHTNESS = 0.85f
   }
 }

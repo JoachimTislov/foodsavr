@@ -14,16 +14,16 @@ class MethodChannelScreenWakeLock implements ScreenWakeLock {
   MethodChannelScreenWakeLock({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel(channelName);
 
-  static const channelName = 'com.foodsavr.app/checkout_screen';
+  static const channelName = 'com.foodsavr.app/screen_wake_lock';
 
   final MethodChannel _channel;
 
   @override
   Future<void> acquire() async {
     try {
-      await _channel.invokeMethod<void>('acquireWakeLock');
+      await _channel.invokeMethod<void>('acquire');
     } on MissingPluginException {
-      // Unsupported on platforms without a checkout_screen channel handler.
+      // Unsupported on platforms without a screen_wake_lock channel handler.
     } on PlatformException {
       // Non-fatal: barcode remains readable at system brightness.
     }
@@ -32,9 +32,9 @@ class MethodChannelScreenWakeLock implements ScreenWakeLock {
   @override
   Future<void> release() async {
     try {
-      await _channel.invokeMethod<void>('releaseWakeLock');
+      await _channel.invokeMethod<void>('release');
     } on MissingPluginException {
-      // Unsupported on platforms without a checkout_screen channel handler.
+      // Unsupported on platforms without a screen_wake_lock channel handler.
     } on PlatformException {
       // Non-fatal cleanup failure.
     }
