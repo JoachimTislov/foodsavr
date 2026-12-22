@@ -52,6 +52,41 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('rejects javascript:, data:, http:, and hostless URLs', () {
+      for (final unsafeUrl in const [
+        'javascript:alert(1)',
+        'JAVASCRIPT:alert(1)',
+        'data:text/html,<script>alert(1)</script>',
+        'http://wallet.example.com/pass/1',
+        'https:///missing-host',
+        'not a valid uri :::',
+      ]) {
+        expect(
+          () => WalletPassLink.fromJson({
+            'platform': 'googleWallet',
+            'url': unsafeUrl,
+          }),
+          throwsFormatException,
+          reason: 'Expected $unsafeUrl to be rejected',
+        );
+      }
+    });
+
+    test('accepts valid https:// URLs including uppercase scheme', () {
+      final link = WalletPassLink.fromJson({
+        'platform': 'googleWallet',
+        'url': 'HTTPS://wallet.example.com/pass/123',
+      });
+      expect(link.url, 'HTTPS://wallet.example.com/pass/123');
+      expect(isSafeExternalHttpsUri(Uri.parse(link.url)), isTrue);
+      expect(
+        isSafeExternalHttpsUri(Uri.parse('http://wallet.example.com/pass/123')),
+        isFalse,
+      );
+      expect(isSafeExternalHttpsUri(Uri.parse('javascript:alert(1)')), isFalse);
+      expect(isSafeExternalHttpsUri(Uri.parse('https:///no-host')), isFalse);
+    });
   });
 
   group('LoyaltyCodePayload', () {
@@ -235,5 +270,33 @@ void main() {
       expect(base, isNot(differentPass));
       expect(base.hashCode, isNot(differentPass.hashCode));
     });
+
+    test(
+      'skips unsafe wallet pass URLs while preserving valid https links',
+      () {
+        final payload = LoyaltyCodePayload.fromJson({
+          'sourceId': 'chain-alpha',
+          'chainName': 'Chain Alpha',
+          'format': 'ean13',
+          'value': '2901234567892',
+          'mode': 'staticOffline',
+          'walletPasses': [
+            {'platform': 'googleWallet', 'url': 'javascript:alert(1)'},
+            {
+              'platform': 'googleWallet',
+              'url': 'http://insecure.example.com/1',
+            },
+            {'platform': 'appleWallet', 'url': 'https://wallet.example.com/ok'},
+          ],
+        });
+
+        expect(payload.walletPasses, const [
+          WalletPassLink(
+            platform: WalletPassPlatform.appleWallet,
+            url: 'https://wallet.example.com/ok',
+          ),
+        ]);
+      },
+    );
   });
 }

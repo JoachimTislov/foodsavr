@@ -39,7 +39,8 @@ class LoyaltyCardsView extends StatefulWidget {
   State<LoyaltyCardsView> createState() => _LoyaltyCardsViewState();
 }
 
-class _LoyaltyCardsViewState extends State<LoyaltyCardsView> {
+class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
+    with WidgetsBindingObserver {
   late final LoyaltyCardsController _controller;
   late final bool _ownsController;
   late final ScreenWakeLock _wakeLock;
@@ -47,12 +48,20 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _wakeLock = widget.wakeLock ?? createScreenWakeLock();
     unawaited(_wakeLock.acquire());
 
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? getIt<LoyaltyCardsController>();
     unawaited(_controller.load(initialSourceId: widget.initialSourceId));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_wakeLock.acquire());
+    }
   }
 
   @override
@@ -66,6 +75,7 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_wakeLock.release());
     if (_ownsController) {
       _controller.dispose();
@@ -73,14 +83,25 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView> {
     super.dispose();
   }
 
+  void _showErrorSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _openAddSheet() async {
     final result = await ManualLoyaltyCardSheet.show(context);
     if (result == null || !mounted) return;
-    await _controller.addManualStaticCard(
-      chainName: result.chainName,
-      ean13: result.ean13,
-      sourceId: result.sourceId,
-    );
+    try {
+      await _controller.addManualStaticCard(
+        chainName: result.chainName,
+        ean13: result.ean13,
+        sourceId: result.sourceId,
+      );
+    } catch (_) {
+      _showErrorSnackBar('loyaltyCards.saveError'.tr());
+    }
   }
 
   Future<void> _openEditSheet(LoyaltyCardEntry card) async {
@@ -89,12 +110,16 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView> {
       initialCard: card,
     );
     if (result == null || !mounted) return;
-    await _controller.updateManualStaticCard(
-      id: card.id,
-      chainName: result.chainName,
-      ean13: result.ean13,
-      sourceId: result.sourceId,
-    );
+    try {
+      await _controller.updateManualStaticCard(
+        id: card.id,
+        chainName: result.chainName,
+        ean13: result.ean13,
+        sourceId: result.sourceId,
+      );
+    } catch (_) {
+      _showErrorSnackBar('loyaltyCards.saveError'.tr());
+    }
   }
 
   Future<void> _confirmDelete(LoyaltyCardEntry card) async {
@@ -120,14 +145,30 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await _controller.deleteCard(card.id);
+    try {
+      await _controller.deleteCard(card.id);
+    } catch (_) {
+      _showErrorSnackBar('loyaltyCards.deleteError'.tr());
+    }
   }
 
   Future<void> _openWalletPass(WalletPassLink pass) async {
     final uri = Uri.tryParse(pass.url);
-    if (uri == null) return;
+    if (uri == null || !isSafeExternalHttpsUri(uri)) {
+      return;
+    }
     final launcher = widget.openUrl ?? openExternalUrl;
-    await launcher(uri);
+    final opened = await launcher(uri);
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'loyaltyCards.walletPassCopied'.tr(
+            namedArgs: {'url': uri.toString()},
+          ),
+        ),
+      ),
+    );
   }
 
   void _navigateToConnectStore() {

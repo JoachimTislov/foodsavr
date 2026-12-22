@@ -289,37 +289,38 @@ Uint8List _buildDataCodewords(List<int> bytes, _VersionSpec spec) {
 }
 
 // GF(256) with primitive polynomial 0x11D (x^8 + x^4 + x^3 + x^2 + 1).
-final _gfExp = Uint8List(512);
-final _gfLog = Uint8List(256);
-final bool _gfInit = _initGfTables();
+final ({Uint8List exp, Uint8List log}) _gf = _buildGfTables();
 
-bool _initGfTables() {
+({Uint8List exp, Uint8List log}) _buildGfTables() {
+  final exp = Uint8List(512);
+  final log = Uint8List(256);
   var x = 1;
   for (var i = 0; i < 255; i++) {
-    _gfExp[i] = x;
-    _gfLog[x] = i;
+    exp[i] = x;
+    log[x] = i;
     x <<= 1;
     if (x >= 256) {
       x ^= 0x11D;
     }
   }
   for (var i = 255; i < 512; i++) {
-    _gfExp[i] = _gfExp[i - 255];
+    exp[i] = exp[i - 255];
   }
-  return true;
+  return (exp: exp, log: log);
 }
 
 int _gfMul(int a, int b) {
-  assert(_gfInit);
   if (a == 0 || b == 0) return 0;
-  return _gfExp[_gfLog[a] + _gfLog[b]];
+  final gf = _gf;
+  return gf.exp[gf.log[a] + gf.log[b]];
 }
 
 Uint8List _rsGeneratorPoly(int degree) {
+  final exp = _gf.exp;
   var poly = Uint8List.fromList([1]);
   for (var i = 0; i < degree; i++) {
     final next = Uint8List(poly.length + 1);
-    final root = _gfExp[i];
+    final root = exp[i];
     for (var j = 0; j < poly.length; j++) {
       next[j] ^= poly[j];
       next[j + 1] ^= _gfMul(poly[j], root);

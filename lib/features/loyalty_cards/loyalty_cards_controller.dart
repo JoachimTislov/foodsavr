@@ -60,10 +60,12 @@ class LoyaltyCardsController extends ChangeNotifier {
   bool _isCapabilityUnavailable = false;
   bool _isShowingCachedStaticFallback = false;
   EffectiveCapabilityDecision? _activeRotatingQrDecision;
+  EffectiveCapabilityDecision? _activeStaticDecision;
 
   Timer? _countdownTimer;
   bool _autoRefreshAttemptedForCurrentCode = false;
   int _fetchGeneration = 0;
+  int _loadGeneration = 0;
   bool _disposed = false;
 
   bool get isLoading => _isLoading;
@@ -89,7 +91,12 @@ class LoyaltyCardsController extends ChangeNotifier {
   CapabilitiesSnapshot? get capabilitiesSnapshot => _capabilities;
   EffectiveCapabilityDecision? get activeRotatingQrDecision =>
       _activeRotatingQrDecision;
+  EffectiveCapabilityDecision? get activeStaticDecision =>
+      _activeStaticDecision;
   bool get isDisposed => _disposed;
+
+  @visibleForTesting
+  bool get hasActiveCountdownTimer => _countdownTimer?.isActive ?? false;
 
   List<WalletPassLink> get activeWalletPasses =>
       _activeCode?.walletPasses ?? const [];
@@ -97,11 +104,20 @@ class LoyaltyCardsController extends ChangeNotifier {
   List<LoyaltyCodeMode> get availableModes {
     final card = activeCard;
     if (card == null) return const [];
-    if (card.supportedModes.isNotEmpty) return card.supportedModes;
-    if (card.supportsRotatingQr) {
-      return const [LoyaltyCodeMode.bonusId, LoyaltyCodeMode.payment];
+    if (!card.supportsRotatingQr) {
+      if (card.supportedModes.isNotEmpty) return card.supportedModes;
+      return [card.staticPayload?.mode ?? LoyaltyCodeMode.staticOffline];
     }
-    return const [LoyaltyCodeMode.staticOffline];
+    final code = _activeCode;
+    if (code != null &&
+        code.sourceId == card.sourceId &&
+        code.isStatic &&
+        code.mode != LoyaltyCodeMode.bonusId &&
+        code.mode != LoyaltyCodeMode.payment) {
+      return [code.mode];
+    }
+    if (card.supportedModes.isNotEmpty) return card.supportedModes;
+    return const [LoyaltyCodeMode.bonusId, LoyaltyCodeMode.payment];
   }
 
   /// Fractional remaining lifetime (`0.0..1.0`) for an expiring QR code.
@@ -130,13 +146,28 @@ class LoyaltyCardsController extends ChangeNotifier {
   /// chains, and capability quarantine state.
   Future<void> load({String? initialSourceId}) async {
     if (_disposed) return;
+    final generation = ++_loadGeneration;
+    final ownerId = _authService.getUserId();
     _isLoading = true;
     _notify();
 
-    final ownerId = _authService.getUserId();
-    final storedCards = (ownerId != null && ownerId.isNotEmpty)
-        ? await _store.loadCards(ownerId)
-        : const <LoyaltyCardEntry>[];
+    var storedCards = const <LoyaltyCardEntry>[];
+    if (ownerId != null && ownerId.isNotEmpty) {
+      try {
+        storedCards = await _store.loadCards(ownerId);
+      } catch (error, stack) {
+        _logger.w(
+          'LoyaltyCards: failed to load stored cards',
+          error: error,
+          stackTrace: stack,
+        );
+      }
+      if (_disposed ||
+          generation != _loadGeneration ||
+          _authService.getUserId() != ownerId) {
+        return;
+      }
+    }
 
     List<BffConnectionStatus> bffConnections = const [];
     CapabilitiesSnapshot? capabilities;
@@ -146,14 +177,17 @@ class LoyaltyCardsController extends ChangeNotifier {
         _safeListConnections(),
         _safeFetchCapabilities(),
       ]);
+      if (_disposed ||
+          generation != _loadGeneration ||
+          _authService.getUserId() != ownerId) {
+        return;
+      }
       bffConnections = results[0] as List<BffConnectionStatus>;
       capabilities = results[1] as CapabilitiesSnapshot?;
     }
 
-    if (_disposed) return;
-
     _capabilities = capabilities;
-    _cards = _mergeCards(storedCards, bffConnections);
+    _cards = _mergeCards(storedCards, bffConnections, capabilities);
 
     if (initialSourceId != null && initialSourceId.trim().isNotEmpty) {
       _selectSourceInternal(initialSourceId.trim());
@@ -163,9 +197,20 @@ class LoyaltyCardsController extends ChangeNotifier {
     } else if (_cards.isNotEmpty) {
       _setActiveCard(_cards.first);
     } else {
+      _stopCountdownTimer();
+      _fetchGeneration++;
       _activeCardId = null;
       _activeCode = null;
+      _activeCodeFetchedAt = null;
       _remaining = null;
+      _codeError = null;
+      _isOfflineError = false;
+      _isCapabilityUnavailable = false;
+      _isShowingCachedStaticFallback = false;
+      _loadingCode = false;
+      _autoRefreshAttemptedForCurrentCode = false;
+      _activeRotatingQrDecision = null;
+      _activeStaticDecision = null;
     }
 
     _isLoading = false;
@@ -203,6 +248,7 @@ class LoyaltyCardsController extends ChangeNotifier {
   List<LoyaltyCardEntry> _mergeCards(
     List<LoyaltyCardEntry> storedCards,
     List<BffConnectionStatus> connections,
+    CapabilitiesSnapshot? capabilities,
   ) {
     final manualCards = <LoyaltyCardEntry>[];
     final cachedStaticBySource = <String, LoyaltyCardEntry>{};
@@ -217,6 +263,7 @@ class LoyaltyCardsController extends ChangeNotifier {
 
     final merged = <LoyaltyCardEntry>[];
     final connectedSources = <String>{};
+    final isModuleEnabled = _isModuleEnabledOverride ?? true;
 
     for (final conn in connections) {
       final supportsLoyalty =
@@ -231,6 +278,21 @@ class LoyaltyCardsController extends ChangeNotifier {
       final chainName =
           adapterName ?? cached?.chainName ?? _fallbackChainName(conn.sourceId);
 
+      final rotatingDecision = _availabilityEvaluator.evaluate(
+        sourceId: conn.sourceId,
+        capability: IntegrationCapabilityKey.loyaltyRotatingQr,
+        snapshot: capabilities,
+        isRemoteConfigModuleEnabled: isModuleEnabled,
+        isAlreadyConnected: true,
+        hasCachedStaticBarcode: cached?.staticPayload != null,
+      );
+      final supportsRotatingQr = !rotatingDecision.showTemporarilyUnavailable;
+      final supportedModes = supportsRotatingQr
+          ? const [LoyaltyCodeMode.bonusId, LoyaltyCodeMode.payment]
+          : <LoyaltyCodeMode>[
+              cached?.staticPayload?.mode ?? LoyaltyCodeMode.staticOffline,
+            ];
+
       merged.add(
         LoyaltyCardEntry(
           id: 'bff:${conn.sourceId}',
@@ -238,11 +300,8 @@ class LoyaltyCardsController extends ChangeNotifier {
           chainName: chainName,
           origin: LoyaltyCardOrigin.bffConnected,
           staticPayload: cached?.staticPayload,
-          supportsRotatingQr: true,
-          supportedModes: const [
-            LoyaltyCodeMode.bonusId,
-            LoyaltyCodeMode.payment,
-          ],
+          supportsRotatingQr: supportsRotatingQr,
+          supportedModes: supportedModes,
           updatedAt: conn.updatedAt ?? _clock.now().toUtc(),
         ),
       );
@@ -320,6 +379,7 @@ class LoyaltyCardsController extends ChangeNotifier {
     _loadingCode = false;
     _autoRefreshAttemptedForCurrentCode = false;
     _activeRotatingQrDecision = null;
+    _activeStaticDecision = null;
 
     if (card.supportsRotatingQr) {
       if (_selectedMode == LoyaltyCodeMode.staticOffline ||
@@ -383,9 +443,18 @@ class LoyaltyCardsController extends ChangeNotifier {
       isAlreadyConnected: card.isBffBacked,
       hasCachedStaticBarcode: fallbackStatic != null,
     );
+    final staticDecision = _availabilityEvaluator.evaluate(
+      sourceId: card.sourceId,
+      capability: IntegrationCapabilityKey.loyaltyStatic,
+      snapshot: _capabilities,
+      isRemoteConfigModuleEnabled: isModuleEnabled,
+      isAlreadyConnected: card.isBffBacked,
+      hasCachedStaticBarcode: fallbackStatic != null,
+    );
     _activeRotatingQrDecision = rotatingDecision;
+    _activeStaticDecision = staticDecision;
 
-    if (!card.supportsRotatingQr) {
+    if (!card.isBffBacked) {
       _stopCountdownTimer();
       _loadingCode = false;
       _codeError = null;
@@ -403,8 +472,103 @@ class LoyaltyCardsController extends ChangeNotifier {
       return;
     }
 
+    if (card.origin == LoyaltyCardOrigin.bffCachedStatic) {
+      _stopCountdownTimer();
+      _loadingCode = false;
+      _codeError = null;
+      _isOfflineError = false;
+      if (!isModuleEnabled ||
+          (staticDecision.showTemporarilyUnavailable &&
+              !staticDecision.canUseCachedStaticBarcode)) {
+        _isCapabilityUnavailable = true;
+        _isShowingCachedStaticFallback = false;
+        _activeCode = null;
+      } else if (staticDecision.showTemporarilyUnavailable &&
+          fallbackStatic != null) {
+        _isCapabilityUnavailable = true;
+        _isShowingCachedStaticFallback = true;
+        _activeCode = fallbackStatic;
+      } else {
+        _isCapabilityUnavailable = false;
+        _isShowingCachedStaticFallback = false;
+        _activeCode = fallbackStatic;
+      }
+      _remaining = null;
+      _notify();
+      return;
+    }
+
+    if (!isModuleEnabled) {
+      _stopCountdownTimer();
+      _loadingCode = false;
+      _codeError = null;
+      _isOfflineError = false;
+      _isCapabilityUnavailable = true;
+      _isShowingCachedStaticFallback = false;
+      _activeCode = null;
+      _remaining = null;
+      _notify();
+      return;
+    }
+
+    if (!card.supportsRotatingQr ||
+        rotatingDecision.showTemporarilyUnavailable) {
+      if (fallbackStatic != null && !forceNetworkRefresh) {
+        _stopCountdownTimer();
+        _loadingCode = false;
+        _codeError = null;
+        _isOfflineError = false;
+        if (staticDecision.showTemporarilyUnavailable &&
+            !staticDecision.canUseCachedStaticBarcode) {
+          _isCapabilityUnavailable = true;
+          _isShowingCachedStaticFallback = false;
+          _activeCode = null;
+        } else if (rotatingDecision.availability ==
+                CapabilityAvailability.quarantined ||
+            staticDecision.showTemporarilyUnavailable) {
+          _isCapabilityUnavailable = true;
+          _isShowingCachedStaticFallback = true;
+          _activeCode = fallbackStatic;
+        } else {
+          _isCapabilityUnavailable = false;
+          _isShowingCachedStaticFallback = false;
+          _activeCode = fallbackStatic;
+        }
+        _remaining = null;
+        _notify();
+        return;
+      }
+
+      if (!staticDecision.showTemporarilyUnavailable) {
+        _isCapabilityUnavailable = false;
+        await _fetchLoyaltyCode(
+          card,
+          mode: LoyaltyCodeMode.staticOffline,
+          fallbackStatic: fallbackStatic,
+        );
+        return;
+      }
+
+      _stopCountdownTimer();
+      _loadingCode = false;
+      _codeError = null;
+      _isOfflineError = false;
+      _isCapabilityUnavailable = true;
+      if (staticDecision.canUseCachedStaticBarcode && fallbackStatic != null) {
+        _activeCode = fallbackStatic;
+        _isShowingCachedStaticFallback = true;
+      } else {
+        _activeCode = null;
+        _isShowingCachedStaticFallback = false;
+      }
+      _remaining = null;
+      _notify();
+      return;
+    }
+
     if (_selectedMode == LoyaltyCodeMode.staticOffline &&
-        fallbackStatic != null) {
+        fallbackStatic != null &&
+        !forceNetworkRefresh) {
       _stopCountdownTimer();
       _loadingCode = false;
       _codeError = null;
@@ -412,25 +576,6 @@ class LoyaltyCardsController extends ChangeNotifier {
       _isCapabilityUnavailable = false;
       _isShowingCachedStaticFallback = true;
       _activeCode = fallbackStatic;
-      _remaining = null;
-      _notify();
-      return;
-    }
-
-    if (rotatingDecision.showTemporarilyUnavailable) {
-      _stopCountdownTimer();
-      _loadingCode = false;
-      _codeError = null;
-      _isOfflineError = false;
-      _isCapabilityUnavailable = true;
-      if (rotatingDecision.canUseCachedStaticBarcode &&
-          fallbackStatic != null) {
-        _activeCode = fallbackStatic;
-        _isShowingCachedStaticFallback = true;
-      } else {
-        _activeCode = null;
-        _isShowingCachedStaticFallback = false;
-      }
       _remaining = null;
       _notify();
       return;
@@ -451,14 +596,21 @@ class LoyaltyCardsController extends ChangeNotifier {
       return;
     }
 
-    await _fetchRotatingCode(card, fallbackStatic: fallbackStatic);
+    await _fetchLoyaltyCode(
+      card,
+      mode: _selectedMode,
+      fallbackStatic: fallbackStatic,
+    );
   }
 
-  Future<void> _fetchRotatingCode(
+  Future<void> _fetchLoyaltyCode(
     LoyaltyCardEntry card, {
+    required LoyaltyCodeMode mode,
     LoyaltyCodePayload? fallbackStatic,
   }) async {
     final requestToken = ++_fetchGeneration;
+    final loadGeneration = _loadGeneration;
+    final ownerId = _authService.getUserId();
     _loadingCode = true;
     _codeError = null;
     _isOfflineError = false;
@@ -467,10 +619,12 @@ class LoyaltyCardsController extends ChangeNotifier {
     try {
       final payload = await _bffClient.fetchLoyaltyCode(
         card.sourceId,
-        mode: _selectedMode,
+        mode: mode,
       );
       if (_disposed ||
           requestToken != _fetchGeneration ||
+          loadGeneration != _loadGeneration ||
+          _authService.getUserId() != ownerId ||
           _activeCardId != card.id) {
         return;
       }
@@ -487,7 +641,12 @@ class LoyaltyCardsController extends ChangeNotifier {
       if (payload.isStatic) {
         _stopCountdownTimer();
         _remaining = null;
-        await _persistStaticPayload(card, payload);
+        await _persistStaticPayload(
+          card,
+          payload,
+          loadGeneration: loadGeneration,
+          ownerId: ownerId,
+        );
       } else {
         _remaining = payload.remainingAt(_clock.now().toUtc());
         _startCountdownTimer();
@@ -501,6 +660,8 @@ class LoyaltyCardsController extends ChangeNotifier {
       );
       if (_disposed ||
           requestToken != _fetchGeneration ||
+          loadGeneration != _loadGeneration ||
+          _authService.getUserId() != ownerId ||
           _activeCardId != card.id) {
         return;
       }
@@ -519,6 +680,8 @@ class LoyaltyCardsController extends ChangeNotifier {
       );
       if (_disposed ||
           requestToken != _fetchGeneration ||
+          loadGeneration != _loadGeneration ||
+          _authService.getUserId() != ownerId ||
           _activeCardId != card.id) {
         return;
       }
@@ -555,9 +718,10 @@ class LoyaltyCardsController extends ChangeNotifier {
 
   Future<void> _persistStaticPayload(
     LoyaltyCardEntry card,
-    LoyaltyCodePayload payload,
-  ) async {
-    final ownerId = _authService.getUserId();
+    LoyaltyCodePayload payload, {
+    required int loadGeneration,
+    required String? ownerId,
+  }) async {
     if (ownerId == null || ownerId.isEmpty) return;
     await _store.cacheStaticCode(
       ownerId,
@@ -565,11 +729,30 @@ class LoyaltyCardsController extends ChangeNotifier {
       card.chainName,
       payload,
     );
-    if (_disposed) return;
+    if (_disposed ||
+        loadGeneration != _loadGeneration ||
+        _authService.getUserId() != ownerId) {
+      return;
+    }
+    final isStaticOnlyPayload =
+        payload.mode != LoyaltyCodeMode.bonusId &&
+        payload.mode != LoyaltyCodeMode.payment;
+    if (isStaticOnlyPayload) {
+      _selectedMode = payload.mode;
+    }
     _cards = [
       for (final existing in _cards)
         if (existing.id == card.id)
-          existing.copyWith(staticPayload: payload, updatedAt: _clock.now())
+          existing.copyWith(
+            staticPayload: payload,
+            supportsRotatingQr: isStaticOnlyPayload
+                ? false
+                : existing.supportsRotatingQr,
+            supportedModes: isStaticOnlyPayload
+                ? [payload.mode]
+                : existing.supportedModes,
+            updatedAt: _clock.now(),
+          )
         else
           existing,
     ];
@@ -605,18 +788,25 @@ class LoyaltyCardsController extends ChangeNotifier {
     _remaining = rem;
     _notify();
 
-    if (code.refreshable &&
+    final canAutoRefresh =
+        code.refreshable &&
         rem <= _refreshLeadTime &&
         !_loadingCode &&
-        !_autoRefreshAttemptedForCurrentCode) {
-      final decision = _activeRotatingQrDecision;
-      if (decision != null && decision.pauseAutoRetries) {
-        return;
-      }
+        !_autoRefreshAttemptedForCurrentCode &&
+        !(_activeRotatingQrDecision?.pauseAutoRetries ?? false);
+    if (canAutoRefresh) {
       _autoRefreshAttemptedForCurrentCode = true;
       unawaited(
-        _fetchRotatingCode(card, fallbackStatic: _staticFallbackFor(card)),
+        _fetchLoyaltyCode(
+          card,
+          mode: _selectedMode,
+          fallbackStatic: _staticFallbackFor(card),
+        ),
       );
+      return;
+    }
+    if (rem == Duration.zero && !_loadingCode) {
+      _stopCountdownTimer();
     }
   }
 
@@ -627,12 +817,22 @@ class LoyaltyCardsController extends ChangeNotifier {
     String? sourceId,
   }) async {
     final ownerId = _requireOwnerId();
-    final saved = await _store.saveManualStaticCard(
-      ownerId,
-      chainName: chainName,
-      ean13: ean13,
-      sourceId: sourceId,
-    );
+    final LoyaltyCardEntry saved;
+    try {
+      saved = await _store.saveManualStaticCard(
+        ownerId,
+        chainName: chainName,
+        ean13: ean13,
+        sourceId: sourceId,
+      );
+    } catch (error, stack) {
+      _logger.e(
+        'LoyaltyCards: failed to add manual loyalty card',
+        error: error,
+        stackTrace: stack,
+      );
+      rethrow;
+    }
     if (_disposed) return saved;
     _cards = List.unmodifiable([..._cards, saved]);
     _setActiveCard(saved);
@@ -649,13 +849,23 @@ class LoyaltyCardsController extends ChangeNotifier {
     String? sourceId,
   }) async {
     final ownerId = _requireOwnerId();
-    final saved = await _store.saveManualStaticCard(
-      ownerId,
-      id: id,
-      chainName: chainName,
-      ean13: ean13,
-      sourceId: sourceId,
-    );
+    final LoyaltyCardEntry saved;
+    try {
+      saved = await _store.saveManualStaticCard(
+        ownerId,
+        id: id,
+        chainName: chainName,
+        ean13: ean13,
+        sourceId: sourceId,
+      );
+    } catch (error, stack) {
+      _logger.e(
+        'LoyaltyCards: failed to update manual loyalty card',
+        error: error,
+        stackTrace: stack,
+      );
+      rethrow;
+    }
     if (_disposed) return saved;
     _cards = List.unmodifiable([
       for (final card in _cards)
@@ -674,7 +884,16 @@ class LoyaltyCardsController extends ChangeNotifier {
   /// Deletes a saved loyalty card by [cardId].
   Future<void> deleteCard(String cardId) async {
     final ownerId = _requireOwnerId();
-    await _store.deleteCard(ownerId, cardId);
+    try {
+      await _store.deleteCard(ownerId, cardId);
+    } catch (error, stack) {
+      _logger.e(
+        'LoyaltyCards: failed to delete loyalty card',
+        error: error,
+        stackTrace: stack,
+      );
+      rethrow;
+    }
     if (_disposed) return;
 
     _cards = List.unmodifiable(

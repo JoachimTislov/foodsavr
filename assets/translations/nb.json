@@ -485,6 +485,7 @@
     "dashboardSubtitle": "Vis strekkoder og roterende QR-koder i kassen",
     "deleteCardConfirm": "Fjerne {chain} fra lagrede medlemskort?",
     "deleteCardTitle": "Fjern medlemskort",
+    "deleteError": "Kunne ikke slette medlemskortet. Prøv igjen.",
     "eanChecksumError": "Ugyldig kontrollsiffer for EAN-13. Kontroller de 13 sifrene.",
     "eanFieldHint": "13 sifre (f.eks. 4006381333931)",
     "eanFieldLabel": "EAN-13 strekkodenummer",
@@ -506,9 +507,11 @@
     "qrSemantics": "QR-kode for medlemskort",
     "refresh": "Oppdater",
     "retry": "Prøv igjen",
+    "saveError": "Kunne ikke lagre medlemskortet. Prøv igjen.",
     "temporarilyUnavailable": "Roterende medlemskoder er midlertidig utilgjengelige for denne butikken.",
     "title": "Medlemskort",
-    "unavailableWithFallback": "Roterende QR-kode er midlertidig utilgjengelig. Viser din mellomlagrede strekkode i stedet."
+    "unavailableWithFallback": "Roterende QR-kode er midlertidig utilgjengelig. Viser din mellomlagrede strekkode i stedet.",
+    "walletPassCopied": "Lenke til lommebokkort kopiert: {url}"
   },
   "not_found": {
     "title": "Fant ikke siden",

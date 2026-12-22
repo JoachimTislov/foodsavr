@@ -5,7 +5,9 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
 import 'package:foodsavr/features/loyalty_cards/loyalty_cards_controller.dart';
@@ -22,6 +24,8 @@ import 'package:mocktail/mocktail.dart';
 
 class _MockAuthService extends Mock implements IAuthService {}
 
+class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
+
 class _FakeBffClient implements IIntegrationBffClient {
   @override
   bool isConfigured = true;
@@ -34,6 +38,8 @@ class _FakeBffClient implements IIntegrationBffClient {
   CapabilitiesSnapshot? capabilities;
   Object? connectionsError;
   Object? capabilitiesError;
+  Future<List<BffConnectionStatus>> Function()? onListConnections;
+  Future<CapabilitiesSnapshot> Function()? onFetchCapabilities;
 
   final List<({String sourceId, LoyaltyCodeMode? mode})> fetchCalls = [];
   Future<LoyaltyCodePayload> Function(String sourceId, LoyaltyCodeMode? mode)?
@@ -41,12 +47,14 @@ class _FakeBffClient implements IIntegrationBffClient {
 
   @override
   Future<List<BffConnectionStatus>> listConnections() async {
+    if (onListConnections != null) return onListConnections!();
     if (connectionsError != null) throw connectionsError!;
     return connections;
   }
 
   @override
   Future<CapabilitiesSnapshot> fetchCapabilities() async {
+    if (onFetchCapabilities != null) return onFetchCapabilities!();
     if (capabilitiesError != null) throw capabilitiesError!;
     return capabilities ?? CapabilitiesSnapshot.empty(DateTime.utc(2026));
   }
@@ -193,6 +201,91 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test(
+      'uses secureStorage exclusively when provided, propagates write failures, and clears both stores',
+      () async {
+        final secureData = <String, String?>{};
+        final secureStorage = _MockSecureStorage();
+        when(() => secureStorage.read(key: any(named: 'key'))).thenAnswer(
+          (invocation) async =>
+              secureData[invocation.namedArguments[#key] as String],
+        );
+        when(
+          () => secureStorage.write(
+            key: any(named: 'key'),
+            value: any(named: 'value'),
+          ),
+        ).thenAnswer((invocation) async {
+          secureData[invocation.namedArguments[#key] as String] =
+              invocation.namedArguments[#value] as String?;
+        });
+        when(() => secureStorage.delete(key: any(named: 'key'))).thenAnswer((
+          invocation,
+        ) async {
+          secureData.remove(invocation.namedArguments[#key] as String);
+        });
+
+        final secureBackedStore = LoyaltyCardStore(
+          localStore,
+          secureStorage: secureStorage,
+        );
+
+        await secureBackedStore.saveManualStaticCard(
+          'owner-sec',
+          chainName: 'Rema 1000',
+          ean13: '4006381333931',
+          sourceId: 'rema',
+        );
+
+        // Authoritative secure storage holds the card; localStore was not written.
+        expect(secureData.values.single, contains('4006381333931'));
+        expect(
+          await localStore
+              .scopeForOwner('loyalty_cards', const OwnerId('owner-sec'))
+              .getString('cards'),
+          isNull,
+        );
+        expect(await secureBackedStore.loadCards('owner-sec'), hasLength(1));
+
+        // Simulate secure storage write failure -> propagates, no fallback write to localStore.
+        when(
+          () => secureStorage.write(
+            key: any(named: 'key'),
+            value: any(named: 'value'),
+          ),
+        ).thenThrow(Exception('keystore locked'));
+
+        await expectLater(
+          secureBackedStore.saveManualStaticCard(
+            'owner-sec',
+            chainName: 'Coop',
+            ean13: '7038010000010',
+            sourceId: 'coop',
+          ),
+          throwsException,
+        );
+        expect(
+          await localStore
+              .scopeForOwner('loyalty_cards', const OwnerId('owner-sec'))
+              .getString('cards'),
+          isNull,
+        );
+
+        // Seed a legacy localStore entry to verify clearAllForOwner clears both stores.
+        await localStore
+            .scopeForOwner('loyalty_cards', const OwnerId('owner-sec'))
+            .setString('cards', 'legacy');
+        await secureBackedStore.clearAllForOwner('owner-sec');
+        expect(secureData, isEmpty);
+        expect(
+          await localStore
+              .scopeForOwner('loyalty_cards', const OwnerId('owner-sec'))
+              .getString('cards'),
+          isNull,
+        );
+      },
+    );
   });
 
   group('LoyaltyCardsController', () {
@@ -446,5 +539,306 @@ void main() {
       expect(controller.codeError, isNull);
       expect(controller.activeCode?.value, 'RECOVERED-QR');
     });
+
+    test(
+      'aborts stale load() across account switch during store read or BFF fetch and across overlapping loads',
+      () async {
+        // 1. Account switches during store read.
+        final secureCompleter = Completer<String?>();
+        final delayedSecure = _MockSecureStorage();
+        when(
+          () => delayedSecure.read(key: any(named: 'key')),
+        ).thenAnswer((_) => secureCompleter.future);
+        final delayedStore = LoyaltyCardStore(
+          localStore,
+          secureStorage: delayedSecure,
+        );
+        final controllerWithDelayedStore = LoyaltyCardsController(
+          authService,
+          delayedStore,
+          bffClient,
+          evaluator,
+          registry,
+          logger,
+        );
+        addTearDown(controllerWithDelayedStore.dispose);
+
+        currentUid = 'owner-1';
+        final staleStoreLoad = controllerWithDelayedStore.load();
+        currentUid = 'owner-2';
+        secureCompleter.complete(
+          '[{"id":"manual_1","sourceId":"rema","chainName":"Rema 1000","origin":"manualStatic","supportsRotatingQr":false,"supportedModes":["staticOffline"],"updatedAt":"2026-12-22T10:00:00.000Z"}]',
+        );
+        await staleStoreLoad;
+        expect(controllerWithDelayedStore.cards, isEmpty);
+        expect(controllerWithDelayedStore.activeCard, isNull);
+
+        // 2. Account switches during BFF listConnections / fetchCapabilities.
+        currentUid = 'owner-1';
+        await cardStore.saveManualStaticCard(
+          'owner-1',
+          chainName: 'Rema 1000',
+          ean13: '4006381333931',
+          sourceId: 'rema',
+        );
+        final connCompleter = Completer<List<BffConnectionStatus>>();
+        bffClient.onListConnections = () => connCompleter.future;
+
+        final controller = buildController();
+        addTearDown(controller.dispose);
+
+        final switchLoad = controller.load();
+        currentUid = 'owner-2';
+        connCompleter.complete(const [
+          BffConnectionStatus(
+            sourceId: 'rema',
+            state: BffConnectionState.connected,
+            capabilities: {SourceCapability.loyaltyCode},
+          ),
+        ]);
+        await switchLoad;
+        expect(controller.cards, isEmpty);
+        expect(controller.activeCard, isNull);
+
+        // 3. Overlapping load(): first slow load must not overwrite newer load.
+        currentUid = 'owner-2';
+        final firstEnteredBff = Completer<void>();
+        final slowConnections = Completer<List<BffConnectionStatus>>();
+        var calls = 0;
+        bffClient.onListConnections = () {
+          calls++;
+          if (calls == 1) {
+            firstEnteredBff.complete();
+            return slowConnections.future;
+          }
+          return Future.value(const [
+            BffConnectionStatus(
+              sourceId: 'coop',
+              state: BffConnectionState.connected,
+              capabilities: {SourceCapability.loyaltyCode},
+            ),
+          ]);
+        };
+        bffClient.onFetchLoyaltyCode = (sourceId, mode) async =>
+            LoyaltyCodePayload(
+              sourceId: sourceId,
+              chainName: 'Coop',
+              format: LoyaltyCodeFormat.ean13,
+              value: '7038010000010',
+              mode: LoyaltyCodeMode.staticOffline,
+              refreshable: false,
+            );
+
+        final firstLoad = controller.load();
+        await firstEnteredBff.future;
+        final secondLoad = controller.load();
+        await secondLoad;
+        expect(controller.cards.single.sourceId, 'coop');
+
+        // Resolving first load later with old data must be ignored.
+        slowConnections.complete(const [
+          BffConnectionStatus(
+            sourceId: 'rema',
+            state: BffConnectionState.connected,
+            capabilities: {SourceCapability.loyaltyCode},
+          ),
+        ]);
+        await firstLoad;
+        expect(controller.cards, hasLength(1));
+        expect(controller.cards.single.sourceId, 'coop');
+      },
+    );
+
+    test(
+      'fetches uncached static barcode when loyaltyRotatingQr is quarantined/disabled and loyaltyStatic is enabled',
+      () async {
+        bffClient.connections = const [
+          BffConnectionStatus(
+            sourceId: 'rema',
+            state: BffConnectionState.connected,
+            capabilities: {SourceCapability.loyaltyCode},
+          ),
+        ];
+        bffClient.capabilities = CapabilitiesSnapshot(
+          fetchedAt: DateTime.utc(2026, 12, 22, 10),
+          stores: const {
+            'rema': StoreCapabilities(
+              sourceId: 'rema',
+              capabilities: {
+                IntegrationCapabilityKey.loyaltyRotatingQr: CapabilityState(
+                  availability: CapabilityAvailability.quarantined,
+                  reason: CapabilityReason.probeFailure,
+                ),
+                IntegrationCapabilityKey.loyaltyStatic: CapabilityState(
+                  availability: CapabilityAvailability.enabled,
+                ),
+              },
+            ),
+          },
+        );
+        bffClient.onFetchLoyaltyCode = (sourceId, mode) async =>
+            const LoyaltyCodePayload(
+              sourceId: 'rema',
+              chainName: 'Rema 1000',
+              format: LoyaltyCodeFormat.ean13,
+              value: '4006381333931',
+              mode: LoyaltyCodeMode.staticOffline,
+              refreshable: false,
+            );
+
+        final controller = buildController();
+        addTearDown(controller.dispose);
+
+        await controller.load(initialSourceId: 'rema');
+
+        expect(bffClient.fetchCalls, [
+          (sourceId: 'rema', mode: LoyaltyCodeMode.staticOffline),
+        ]);
+        expect(controller.isCapabilityUnavailable, isFalse);
+        expect(controller.activeCode?.value, '4006381333931');
+        expect(controller.activeCard?.supportsRotatingQr, isFalse);
+        expect(
+          controller.availableModes,
+          equals([LoyaltyCodeMode.staticOffline]),
+        );
+
+        // Cached in store for offline use.
+        final stored = await cardStore.loadCards('owner-1');
+        expect(
+          stored.any(
+            (c) =>
+                c.origin == LoyaltyCardOrigin.bffCachedStatic &&
+                c.staticPayload?.value == '4006381333931',
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'surfaces temporarilyUnavailable when both rotating QR and static capabilities are unavailable and nothing is cached',
+      () async {
+        bffClient.connections = const [
+          BffConnectionStatus(
+            sourceId: 'rema',
+            state: BffConnectionState.connected,
+            capabilities: {SourceCapability.loyaltyCode},
+          ),
+        ];
+        bffClient.capabilities = CapabilitiesSnapshot(
+          fetchedAt: DateTime.utc(2026, 12, 22, 10),
+          stores: const {
+            'rema': StoreCapabilities(
+              sourceId: 'rema',
+              capabilities: {
+                IntegrationCapabilityKey.loyaltyRotatingQr: CapabilityState(
+                  availability: CapabilityAvailability.disabled,
+                  reason: CapabilityReason.manualOverride,
+                ),
+                IntegrationCapabilityKey.loyaltyStatic: CapabilityState(
+                  availability: CapabilityAvailability.quarantined,
+                  reason: CapabilityReason.probeFailure,
+                ),
+              },
+            ),
+          },
+        );
+
+        final controller = buildController();
+        addTearDown(controller.dispose);
+
+        await controller.load(initialSourceId: 'rema');
+
+        expect(controller.isCapabilityUnavailable, isTrue);
+        expect(controller.activeCode, isNull);
+        expect(bffClient.fetchCalls, isEmpty);
+      },
+    );
+
+    test(
+      'hides rotating QR mode chips when BFF returns a static-only payload',
+      () async {
+        bffClient.connections = const [
+          BffConnectionStatus(
+            sourceId: 'coop',
+            state: BffConnectionState.connected,
+            capabilities: {SourceCapability.loyaltyCode},
+          ),
+        ];
+        bffClient.onFetchLoyaltyCode = (sourceId, mode) async =>
+            const LoyaltyCodePayload(
+              sourceId: 'coop',
+              chainName: 'Coop',
+              format: LoyaltyCodeFormat.ean13,
+              value: '7038010000010',
+              mode: LoyaltyCodeMode.staticOffline,
+              refreshable: false,
+            );
+
+        final controller = buildController();
+        addTearDown(controller.dispose);
+
+        await controller.load(initialSourceId: 'coop');
+
+        expect(controller.activeCode?.isStatic, isTrue);
+        expect(controller.activeCard?.supportsRotatingQr, isFalse);
+        expect(
+          controller.availableModes,
+          equals([LoyaltyCodeMode.staticOffline]),
+        );
+      },
+    );
+
+    test(
+      'stops 1 Hz countdown timer after expiry when no refresh is triggered',
+      () {
+        fakeAsync((async) {
+          final baseTime = DateTime.utc(2026, 12, 22, 10, 0, 0);
+          final fakeClock = Clock(() => baseTime.add(async.elapsed));
+
+          bffClient.connections = const [
+            BffConnectionStatus(
+              sourceId: 'rema',
+              state: BffConnectionState.connected,
+              capabilities: {SourceCapability.loyaltyCode},
+            ),
+          ];
+          bffClient.onFetchLoyaltyCode = (sourceId, mode) async =>
+              LoyaltyCodePayload(
+                sourceId: sourceId,
+                chainName: 'Rema 1000',
+                format: LoyaltyCodeFormat.qr,
+                value: 'ONE-SHOT-QR',
+                mode: LoyaltyCodeMode.bonusId,
+                expiresAt: baseTime.add(const Duration(seconds: 5)),
+                ttlSeconds: 5,
+                refreshable: false,
+                fetchedAt: baseTime,
+              );
+
+          final controller = buildController(clock: fakeClock);
+          var notifications = 0;
+          controller.addListener(() => notifications++);
+
+          unawaited(controller.load(initialSourceId: 'rema'));
+          async.flushMicrotasks();
+
+          expect(controller.hasActiveCountdownTimer, isTrue);
+          expect(controller.remaining?.inSeconds, 5);
+
+          // Advance past expiry -> timer reaches zero and cancels itself.
+          async.elapse(const Duration(seconds: 6));
+          expect(controller.remaining, Duration.zero);
+          expect(controller.hasActiveCountdownTimer, isFalse);
+
+          final notificationsAtExpiry = notifications;
+          async.elapse(const Duration(seconds: 30));
+          expect(notifications, notificationsAtExpiry);
+          expect(controller.hasActiveCountdownTimer, isFalse);
+
+          controller.dispose();
+        });
+      },
+    );
   });
 }
