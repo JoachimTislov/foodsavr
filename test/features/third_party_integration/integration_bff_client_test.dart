@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
 import 'package:foodsavr/contracts/product_enrichment.dart';
 import 'package:foodsavr/features/third_party_integration/clients/integration_bff_client.dart';
@@ -80,6 +81,7 @@ void main() {
       expect(client.baseUri, isNull);
       expect(await client.lookupProductEnrichment('7038010001234'), isNull);
       expect(await client.listConnections(), isEmpty);
+      expect((await client.fetchCapabilities()).stores, isEmpty);
 
       final status = await client.getConnectionStatus('chain-alpha');
       expect(status.sourceId, 'chain-alpha');
@@ -131,6 +133,10 @@ void main() {
       );
       await expectLater(
         client.listConnections(),
+        throwsSourceError(SourceErrorKind.notConnected),
+      );
+      await expectLater(
+        client.fetchCapabilities(),
         throwsSourceError(SourceErrorKind.notConnected),
       );
       await expectLater(
@@ -624,6 +630,134 @@ void main() {
       );
       await expectLater(
         wrongShape.fetchLoyaltyCode('chain-alpha'),
+        throwsSourceError(SourceErrorKind.schemaChanged),
+      );
+      await expectLater(
+        wrongShape.fetchCapabilities(),
+        throwsSourceError(SourceErrorKind.schemaChanged),
+      );
+    });
+  });
+
+  group('Capabilities', () {
+    test(
+      'fetches per-store and per-capability states with reasons and retryAfter',
+      () async {
+        late http.Request sent;
+        final client = createClient(
+          handler: (request) async {
+            sent = request;
+            return http.Response(
+              jsonEncode({
+                'fetchedAt': '2026-12-22T09:15:00Z',
+                'stores': {
+                  'chain-alpha': {
+                    'storeState': {'availability': 'enabled'},
+                    'capabilities': {
+                      'receipts': {'availability': 'enabled'},
+                      'loyaltyStatic': {'availability': 'enabled'},
+                      'loyaltyRotatingQr': {
+                        'availability': 'quarantined',
+                        'reason': 'transientOutage',
+                        'retryAfterSeconds': 300,
+                        'consecutiveFailures': 3,
+                      },
+                    },
+                  },
+                  'chain-beta': {
+                    'storeState': {
+                      'availability': 'degraded',
+                      'reason': 'probeFailure',
+                    },
+                    'capabilities': {
+                      'receipts': {
+                        'availability': 'disabled',
+                        'reason': 'manualOverride',
+                      },
+                    },
+                  },
+                },
+              }),
+              200,
+            );
+          },
+        );
+
+        final snapshot = await client.fetchCapabilities();
+
+        expect(sent.method, 'GET');
+        expect(
+          sent.url.toString(),
+          'https://bff.example.com/v1/integrations/capabilities',
+        );
+        expect(sent.headers['Authorization'], 'Bearer firebase-jwt-token');
+        expect(snapshot.fetchedAt, DateTime.utc(2026, 12, 22, 9, 15));
+
+        final alpha = snapshot.forStore('chain-alpha')!;
+        expect(
+          alpha.stateFor(IntegrationCapabilityKey.loyaltyRotatingQr),
+          const CapabilityState(
+            availability: CapabilityAvailability.quarantined,
+            reason: CapabilityReason.transientOutage,
+            retryAfter: Duration(seconds: 300),
+            consecutiveFailures: 3,
+          ),
+        );
+        expect(
+          alpha.stateFor(IntegrationCapabilityKey.loyaltyStatic).availability,
+          CapabilityAvailability.enabled,
+        );
+        expect(
+          alpha.stateFor(IntegrationCapabilityKey.receipts).availability,
+          CapabilityAvailability.enabled,
+        );
+
+        final beta = snapshot.forStore('chain-beta')!;
+        expect(
+          beta.stateFor(IntegrationCapabilityKey.receipts).availability,
+          CapabilityAvailability.disabled,
+        );
+        expect(
+          beta.stateFor(IntegrationCapabilityKey.receipts).reason,
+          CapabilityReason.manualOverride,
+        );
+        expect(
+          beta.stateFor(IntegrationCapabilityKey.loyaltyStatic).availability,
+          CapabilityAvailability.degraded,
+        );
+      },
+    );
+
+    test('maps 401, 429, 503, and malformed JSON to SourceException', () async {
+      final unauthorized = createClient(
+        handler: (_) async => http.Response('', 401),
+      );
+      await expectLater(
+        unauthorized.fetchCapabilities(),
+        throwsSourceError(SourceErrorKind.unauthorized),
+      );
+
+      final rateLimited = createClient(
+        handler: (_) async => http.Response('', 429),
+      );
+      await expectLater(
+        rateLimited.fetchCapabilities(),
+        throwsSourceError(SourceErrorKind.rateLimited),
+      );
+
+      final unavailable = createClient(
+        handler: (_) async => http.Response('', 503),
+      );
+      await expectLater(
+        unavailable.fetchCapabilities(),
+        throwsSourceError(SourceErrorKind.unavailable),
+      );
+
+      final malformed = createClient(
+        handler: (_) async => http.Response('not-json', 200),
+      );
+      await expectLater(
+        malformed.fetchCapabilities(),
         throwsSourceError(SourceErrorKind.schemaChanged),
       );
     });

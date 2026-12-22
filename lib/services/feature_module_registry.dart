@@ -21,6 +21,7 @@ abstract final class FeatureModuleIds {
   static const basicInsights = 'basicInsights';
   static const autoShoppingList = 'autoShoppingList';
   static const storePurchaseSync = 'storePurchaseSync';
+  static const loyaltyCards = 'loyaltyCards';
 
   static const wired = [
     inventory,

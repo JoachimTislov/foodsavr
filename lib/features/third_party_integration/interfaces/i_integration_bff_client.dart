@@ -1,3 +1,4 @@
+import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
 import 'package:foodsavr/contracts/product_enrichment.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
@@ -128,6 +129,8 @@ abstract interface class IIntegrationBffClient {
   Future<BffConnectionStatus> getConnectionStatus(String sourceId);
 
   Future<List<BffConnectionStatus>> listConnections();
+
+  Future<CapabilitiesSnapshot> fetchCapabilities();
 
   Future<void> handoffTokens({
     required String sourceId,

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
@@ -8,6 +9,7 @@ import 'interfaces/i_integration_bff_client.dart';
 import 'interfaces/i_oauth_service.dart';
 import 'interfaces/source_adapter.dart';
 import 'oauth_util.dart';
+import 'services/integration_availability_evaluator.dart';
 import 'services/source_adapter_registry.dart';
 
 /// The connection list's state. Sources are known by their adapter id.
@@ -18,17 +20,23 @@ class OAuthController extends ChangeNotifier {
     this._logger, {
     SourceAdapterRegistry? sources,
     IIntegrationBffClient? bffClient,
+    IntegrationAvailabilityEvaluator? availabilityEvaluator,
   }) : sources = sources ?? SourceAdapterRegistry.connectable(_oauthService),
-       _bffClient = bffClient;
+       _bffClient = bffClient,
+       _availabilityEvaluator =
+           availabilityEvaluator ?? const IntegrationAvailabilityEvaluator();
 
   final IOAuthService _oauthService;
   final Logger _logger;
   final IIntegrationBffClient? _bffClient;
+  final IntegrationAvailabilityEvaluator _availabilityEvaluator;
 
   /// The registered sources; the list shows the offered ones in this order.
   final SourceAdapterRegistry sources;
 
   bool get isBffConfigured => _bffClient?.isConfigured ?? false;
+
+  CapabilitiesSnapshot? capabilities;
 
   List<Connection> connections = [];
 
@@ -37,6 +45,38 @@ class OAuthController extends ChangeNotifier {
   bool connectionFailed = false;
 
   WebViewController get webview => _oauthService.webViewController;
+
+  /// Refreshes sanitized store/capability availability from the integration BFF.
+  Future<void> loadCapabilities() async {
+    final client = _bffClient;
+    if (client == null || !client.isConfigured) return;
+    try {
+      capabilities = await client.fetchCapabilities();
+      notifyListeners();
+    } catch (error, stack) {
+      _logger.w(
+        'Failed to load integration capabilities',
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  }
+
+  /// Evaluates the effective client UX decision for ([sourceId], [capability]).
+  EffectiveCapabilityDecision capabilityDecision(
+    String sourceId,
+    IntegrationCapabilityKey capability, {
+    bool isRemoteConfigModuleEnabled = true,
+    bool isAlreadyConnected = false,
+    bool hasCachedStaticBarcode = false,
+  }) => _availabilityEvaluator.evaluate(
+    sourceId: sourceId,
+    capability: capability,
+    snapshot: capabilities,
+    isRemoteConfigModuleEnabled: isRemoteConfigModuleEnabled,
+    isAlreadyConnected: isAlreadyConnected,
+    hasCachedStaticBarcode: hasCachedStaticBarcode,
+  );
 
   /// Reads every source's connection for one account session. Read again
   /// when the account or its session changes during the read, a switch

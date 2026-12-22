@@ -468,6 +468,7 @@ void main() {
         'module_meal_suggestions',
         'module_bulk_actions',
         'module_sharing',
+        'module_loyalty_cards',
       };
       const productionOff = {
         'module_shared_catalog',
@@ -559,6 +560,9 @@ void main() {
           'value': 'true',
         });
         expect((parameters['module_sharing'] as Map)['defaultValue'], {
+          'value': 'true',
+        });
+        expect((parameters['module_loyalty_cards'] as Map)['defaultValue'], {
           'value': 'true',
         });
         for (final key in [

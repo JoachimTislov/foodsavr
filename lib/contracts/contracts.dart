@@ -6,9 +6,11 @@
 /// can change its storage without changing a contract (ADR 0013).
 library;
 
+export 'capability_circuit_breaker.dart';
 export 'domain_event.dart';
 export 'domain_lifecycle.dart';
 export 'ids.dart';
+export 'integration_capabilities.dart';
 export 'loyalty_code.dart';
 export 'portability.dart';
 export 'product_enrichment.dart';
