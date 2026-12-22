@@ -11,16 +11,23 @@ import 'package:foodsavr/features/third_party_integration/interfaces/source_adap
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/product_enrichment_fallback_service.dart';
 import 'package:foodsavr/services/scan_stock_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 
 class _MockBffClient extends Mock implements IIntegrationBffClient {}
 
@@ -567,6 +574,141 @@ void main() {
           ),
           isNull,
         );
+      },
+    );
+
+    test(
+      'reads injected IntegrationCapabilitiesCache and FeatureModuleResolver when explicit args are omitted',
+      () async {
+        FeatureModuleResolver createStoreSyncResolver({
+          required bool remoteEnabled,
+        }) {
+          final preferences = signedInPreferences(
+            InMemoryPreferencesRepository(),
+          );
+          addTearDown(preferences.dispose);
+          final registry = FeatureModuleRegistry([
+            const FeatureModule(
+              id: FeatureModuleIds.inventory,
+              dependencies: [],
+              costClass: 'onDevice',
+              entitlement: 'standard',
+              userHideable: false,
+              trialable: false,
+              killSwitchable: false,
+              status: 'built',
+            ),
+            const FeatureModule(
+              id: FeatureModuleIds.storePurchaseSync,
+              dependencies: [FeatureModuleIds.inventory],
+              costClass: 'cloud',
+              entitlement: 'standard',
+              userHideable: true,
+              trialable: false,
+              killSwitchable: true,
+              remoteConfigKey: 'module_store_purchase_sync',
+              status: 'built',
+            ),
+          ]);
+          final remote = FeatureModuleRemoteConfig(null, {
+            'module_store_purchase_sync': remoteEnabled,
+          }, logger);
+          final resolver = FeatureModuleResolver(registry, remote, preferences);
+          addTearDown(resolver.dispose);
+          return resolver;
+        }
+
+        final provider = _FakeEnrichmentProvider(
+          (gtin) async => ProductEnrichmentHint(gtin: gtin, shelfLifeDays: 11),
+        );
+        final cache = IntegrationCapabilitiesCache();
+        final disabledResolver = createStoreSyncResolver(remoteEnabled: false);
+        final gatedFallback = ProductEnrichmentFallbackService(
+          bffClient,
+          const IntegrationAvailabilityEvaluator(),
+          logger,
+          capabilitiesCache: cache,
+          modules: disabledResolver,
+          providerOverride: provider,
+        );
+
+        // Disabled Remote Config module prevents BFF call even without explicit flag.
+        expect(
+          await gatedFallback.lookupIfNeeded(
+            barcode: '7035620099999',
+            hasOpenOrLocalHint: false,
+          ),
+          isNull,
+        );
+        expect(provider.queriedGtins, isEmpty);
+
+        // Explicit caller override wins over injected disabled module.
+        final overrideResult = await gatedFallback.lookupIfNeeded(
+          barcode: '7035620099999',
+          hasOpenOrLocalHint: false,
+          isRemoteConfigModuleEnabled: true,
+        );
+        expect(overrideResult?.shelfLifeDays, 11);
+        expect(provider.queriedGtins, ['7035620099999']);
+
+        // Quarantined snapshot in cache suppresses BFF call when capabilities arg is omitted.
+        final enabledResolver = createStoreSyncResolver(remoteEnabled: true);
+        final cachedFallback = ProductEnrichmentFallbackService(
+          bffClient,
+          const IntegrationAvailabilityEvaluator(),
+          logger,
+          capabilitiesCache: cache,
+          modules: enabledResolver,
+          providerOverride: provider,
+        );
+        cache.update(
+          CapabilitiesSnapshot(
+            fetchedAt: now,
+            stores: const {
+              'trumf': StoreCapabilities(
+                sourceId: 'trumf',
+                capabilities: {
+                  IntegrationCapabilityKey.productEnrichment: CapabilityState(
+                    availability: CapabilityAvailability.quarantined,
+                    reason: CapabilityReason.probeFailure,
+                  ),
+                },
+              ),
+            },
+          ),
+        );
+
+        expect(
+          await cachedFallback.lookupIfNeeded(
+            barcode: '7035620088888',
+            hasOpenOrLocalHint: false,
+          ),
+          isNull,
+        );
+        expect(provider.queriedGtins, ['7035620099999']);
+
+        // Clearing or updating the cache to enabled allows enrichment again.
+        cache.update(
+          CapabilitiesSnapshot(
+            fetchedAt: now,
+            stores: const {
+              'trumf': StoreCapabilities(
+                sourceId: 'trumf',
+                capabilities: {
+                  IntegrationCapabilityKey.productEnrichment: CapabilityState(
+                    availability: CapabilityAvailability.enabled,
+                  ),
+                },
+              ),
+            },
+          ),
+        );
+        final recovered = await cachedFallback.lookupIfNeeded(
+          barcode: '7035620088888',
+          hasOpenOrLocalHint: false,
+        );
+        expect(recovered?.shelfLifeDays, 11);
+        expect(provider.queriedGtins, ['7035620099999', '7035620088888']);
       },
     );
   });

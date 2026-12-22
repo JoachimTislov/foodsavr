@@ -16,6 +16,7 @@ import 'package:foodsavr/features/loyalty_cards/services/loyalty_card_store.dart
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
@@ -133,6 +134,7 @@ void main() {
     Clock? clock,
     Duration refreshLeadTime = const Duration(seconds: 15),
     bool? isModuleEnabledOverride,
+    IntegrationCapabilitiesCache? capabilitiesCache,
   }) => LoyaltyCardsController(
     authService,
     cardStore,
@@ -143,6 +145,7 @@ void main() {
     clock: clock,
     refreshLeadTime: refreshLeadTime,
     isModuleEnabledOverride: isModuleEnabledOverride,
+    capabilitiesCache: capabilitiesCache,
   );
 
   group('LoyaltyCardStore', () {
@@ -838,6 +841,34 @@ void main() {
 
           controller.dispose();
         });
+      },
+    );
+
+    test(
+      'populates shared IntegrationCapabilitiesCache when load fetches capabilities',
+      () async {
+        final cache = IntegrationCapabilitiesCache();
+        final snapshot = CapabilitiesSnapshot(
+          fetchedAt: DateTime.utc(2026, 12, 22, 10),
+          stores: const {
+            'trumf': StoreCapabilities(
+              sourceId: 'trumf',
+              capabilities: {
+                IntegrationCapabilityKey.productEnrichment: CapabilityState(
+                  availability: CapabilityAvailability.quarantined,
+                  reason: CapabilityReason.probeFailure,
+                ),
+              },
+            ),
+          },
+        );
+        bffClient.capabilities = snapshot;
+
+        final controller = buildController(capabilitiesCache: cache);
+        addTearDown(controller.dispose);
+
+        await controller.load();
+        expect(cache.current, same(snapshot));
       },
     );
   });

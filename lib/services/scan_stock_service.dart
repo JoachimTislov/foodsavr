@@ -254,8 +254,11 @@ class ScanStockService {
     if (localEstimate != null) return localEstimate;
 
     final fallback = _enrichmentFallback;
-    final barcode = entry.barcode;
-    if (fallback == null || barcode == null || barcode.trim().isEmpty) {
+    final barcode = entry.barcode?.trim();
+    if (fallback == null ||
+        barcode == null ||
+        barcode.isEmpty ||
+        isStoreBarcode(barcode)) {
       return null;
     }
     final hint = await fallback.lookupIfNeeded(

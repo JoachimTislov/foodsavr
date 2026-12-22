@@ -288,7 +288,7 @@ void main() {
 
       expect(failed.products.map((p) => p.name), ['Grovbrød']);
       expect(failed.failedItems, 1);
-      expect(seen, {'rema:tx-retry:p1'});
+      expect(seen, {'rema:rema 1000:tx-retry:p1'});
 
       // Replay once storage recovers: only p2 is written.
       final retried = await createService([page]).importTransactions(
@@ -306,7 +306,11 @@ void main() {
       expect(writes.where((name) => name == 'Grovbrød'), hasLength(1));
       expect(
         seen,
-        containsAll(['rema:tx-retry', 'rema:tx-retry:p1', 'rema:tx-retry:p2']),
+        containsAll([
+          'rema:rema 1000:tx-retry',
+          'rema:rema 1000:tx-retry:p1',
+          'rema:rema 1000:tx-retry:p2',
+        ]),
       );
     });
 
@@ -344,7 +348,7 @@ void main() {
         first.rejectedItems.single.rejectionReason,
         IngestionRejectionReason.lowConfidence,
       );
-      expect(seen, {'rema:tx-held:p1'});
+      expect(seen, {'rema:rema 1000:tx-held:p1'});
 
       // The catalog now knows the held line, so a retry accepts it.
       final retried = await createService([page]).importTransactions(
@@ -359,7 +363,11 @@ void main() {
       expect(retried.skippedTransactions, 0);
       expect(retried.products.map((p) => p.name), ['XXXX 9999']);
       expect(writes, ['Grovbrød', 'XXXX 9999']);
-      expect(seen, {'rema:tx-held', 'rema:tx-held:p1', 'rema:tx-held:p2'});
+      expect(seen, {
+        'rema:rema 1000:tx-held',
+        'rema:rema 1000:tx-held:p1',
+        'rema:rema 1000:tx-held:p2',
+      });
 
       final third = await createService([page]).importTransactions(
         catalog: catalog,
@@ -403,7 +411,11 @@ void main() {
       expect(written.map((p) => p.id), everyElement(isEmpty));
       expect(
         seen,
-        containsAll(['rema:tx-a:p1', 'rema:tx-a:p1#2', 'rema:tx-b:p1']),
+        containsAll([
+          'rema:rema 1000:tx-a:p1',
+          'rema:rema 1000:tx-a:p1#2',
+          'rema:rema 1000:tx-b:p1',
+        ]),
       );
     });
 
@@ -441,7 +453,10 @@ void main() {
 
       expect(writes, 1);
       expect(results.expand((r) => r.products), hasLength(1));
-      expect(seen, containsAll(['rema:tx-race:p1', 'rema:tx-race']));
+      expect(
+        seen,
+        containsAll(['rema:rema 1000:tx-race:p1', 'rema:rema 1000:tx-race']),
+      );
     });
 
     test(

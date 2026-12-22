@@ -10,6 +10,7 @@ import 'package:foodsavr/features/loyalty_cards/services/loyalty_card_store.dart
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:injectable/injectable.dart';
@@ -30,10 +31,12 @@ class LoyaltyCardsController extends ChangeNotifier {
     this._adapterRegistry,
     this._logger, {
     HomeWidgetSyncService? homeWidgetSync,
+    IntegrationCapabilitiesCache? capabilitiesCache,
     @ignoreParam Clock? clock,
     @ignoreParam Duration refreshLeadTime = const Duration(seconds: 15),
     @ignoreParam bool? isModuleEnabledOverride,
   }) : _homeWidgetSync = homeWidgetSync,
+       _capabilitiesCache = capabilitiesCache,
        _clock = clock ?? const Clock(),
        _refreshLeadTime = refreshLeadTime,
        _isModuleEnabledOverride = isModuleEnabledOverride;
@@ -45,6 +48,7 @@ class LoyaltyCardsController extends ChangeNotifier {
   final SourceAdapterRegistry _adapterRegistry;
   final Logger _logger;
   final HomeWidgetSyncService? _homeWidgetSync;
+  final IntegrationCapabilitiesCache? _capabilitiesCache;
   final Clock _clock;
   final Duration _refreshLeadTime;
   final bool? _isModuleEnabledOverride;
@@ -243,7 +247,9 @@ class LoyaltyCardsController extends ChangeNotifier {
 
   Future<CapabilitiesSnapshot?> _safeFetchCapabilities() async {
     try {
-      return await _bffClient.fetchCapabilities();
+      final snapshot = await _bffClient.fetchCapabilities();
+      _capabilitiesCache?.update(snapshot);
+      return snapshot;
     } catch (error, stack) {
       _logger.w(
         'LoyaltyCards: failed to fetch BFF capabilities',

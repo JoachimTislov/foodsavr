@@ -1,13 +1,34 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
+import 'package:foodsavr/contracts/product_enrichment.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
+import 'package:foodsavr/services/product_enrichment_fallback_service.dart';
 import 'package:foodsavr/services/scan_stock_service.dart';
+import 'package:logger/logger.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../helpers/feature_modules.dart';
 import '../helpers/in_memory_preferences_repository.dart';
+
+class _MockBffClient extends Mock implements IIntegrationBffClient {}
+
+class _RecordingEnrichmentProvider implements ProductEnrichmentProvider {
+  final List<String> queriedGtins = [];
+
+  @override
+  String get id => 'recording-bff';
+
+  @override
+  Future<ProductEnrichmentHint?> lookupGtin(String gtin) async {
+    queriedGtins.add(gtin);
+    return ProductEnrichmentHint(gtin: gtin, shelfLifeDays: 10);
+  }
+}
 
 class _UnavailableLookupCatalogApi extends FakeCatalogApi {
   @override
@@ -141,6 +162,57 @@ void main() {
       final entries = await inventory.listEntries(owner);
       expect(entries, hasLength(1));
       expect(entries.single.expiryDate, isNull);
+    },
+  );
+
+  test(
+    'estimatedExpiryDays skips BFF enrichment for store-local variable-weight barcodes',
+    () async {
+      final bffClient = _MockBffClient();
+      when(() => bffClient.isConfigured).thenReturn(true);
+      final provider = _RecordingEnrichmentProvider();
+      final fallback = ProductEnrichmentFallbackService(
+        bffClient,
+        const IntegrationAvailabilityEvaluator(),
+        Logger(level: Level.off),
+        providerOverride: provider,
+      );
+      final scan = ScanStockService(
+        catalog,
+        inventory,
+        inventory,
+        queue,
+        enrichmentFallback: fallback,
+      );
+      final now = DateTime.utc(2026, 12, 22, 10);
+
+      for (final storeBarcode in ['2012345678901', ' 2912345678901 ']) {
+        final days = await scan.estimatedExpiryDays(
+          ownerId: owner,
+          entry: CatalogEntry(
+            id: 'store-weighted-$storeBarcode',
+            ownerId: owner,
+            name: 'Mystisk Vektvare',
+            barcode: storeBarcode,
+          ),
+          at: now,
+        );
+        expect(days, isNull);
+      }
+      expect(provider.queriedGtins, isEmpty);
+
+      final normalDays = await scan.estimatedExpiryDays(
+        ownerId: owner,
+        entry: const CatalogEntry(
+          id: 'normal-gtin',
+          ownerId: owner,
+          name: 'Mystisk Vare',
+          barcode: '7035620099999',
+        ),
+        at: now,
+      );
+      expect(normalDays, (days: 10, fromHistory: false));
+      expect(provider.queriedGtins, ['7035620099999']);
     },
   );
 }

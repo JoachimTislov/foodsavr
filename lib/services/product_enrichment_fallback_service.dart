@@ -3,6 +3,9 @@ import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/contracts/product_enrichment.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
@@ -14,12 +17,18 @@ class ProductEnrichmentFallbackService {
     this._bffClient,
     this._availabilityEvaluator,
     this._logger, {
+    IntegrationCapabilitiesCache? capabilitiesCache,
+    FeatureModuleResolver? modules,
     @ignoreParam ProductEnrichmentProvider? providerOverride,
-  }) : _providerOverride = providerOverride;
+  }) : _capabilitiesCache = capabilitiesCache,
+       _modules = modules,
+       _providerOverride = providerOverride;
 
   final IIntegrationBffClient _bffClient;
   final IntegrationAvailabilityEvaluator _availabilityEvaluator;
   final Logger _logger;
+  final IntegrationCapabilitiesCache? _capabilitiesCache;
+  final FeatureModuleResolver? _modules;
   final ProductEnrichmentProvider? _providerOverride;
 
   /// Queries the optional store-backed BFF enrichment endpoint for [barcode]
@@ -35,19 +44,24 @@ class ProductEnrichmentFallbackService {
     required bool hasOpenOrLocalHint,
     CapabilitiesSnapshot? capabilities,
     String sourceId = 'trumf',
-    bool isRemoteConfigModuleEnabled = true,
+    bool? isRemoteConfigModuleEnabled,
   }) async {
     if (hasOpenOrLocalHint) return null;
 
     final trimmed = barcode?.trim();
     if (trimmed == null || trimmed.isEmpty) return null;
 
-    if (capabilities != null || !isRemoteConfigModuleEnabled) {
+    final effectiveCapabilities = capabilities ?? _capabilitiesCache?.current;
+    final remoteEnabled =
+        isRemoteConfigModuleEnabled ??
+        (_modules?.isEnabled(FeatureModuleIds.storePurchaseSync) ?? true);
+
+    if (effectiveCapabilities != null || !remoteEnabled) {
       final decision = _availabilityEvaluator.evaluate(
         sourceId: sourceId,
         capability: IntegrationCapabilityKey.productEnrichment,
-        snapshot: capabilities,
-        isRemoteConfigModuleEnabled: isRemoteConfigModuleEnabled,
+        snapshot: effectiveCapabilities,
+        isRemoteConfigModuleEnabled: remoteEnabled,
       );
       if (decision.pauseAutoRetries) {
         return null;

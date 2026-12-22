@@ -1,10 +1,15 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
+import 'package:foodsavr/features/third_party_integration/oauth_util.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:injectable/injectable.dart';
 
 import 'oauth_source_adapter.dart';
@@ -19,29 +24,44 @@ class TrumfAdapter extends OAuthSourceAdapter {
     this._bffClient, {
     StoreCredentials? credentials,
     IntegrationAvailabilityEvaluator? availabilityEvaluator,
-    @ignoreParam CapabilitiesSnapshot? Function()? capabilitiesSnapshot,
-    @ignoreParam CapabilitiesSnapshot? capabilities,
-    @ignoreParam bool Function()? isRemoteConfigModuleEnabled,
+    IntegrationCapabilitiesCache? capabilitiesCache,
+    FeatureModuleResolver? modules,
   }) : _credentials = credentials,
        _availabilityEvaluator =
            availabilityEvaluator ?? const IntegrationAvailabilityEvaluator(),
-       _capabilitiesSnapshot =
-           capabilitiesSnapshot ??
-           (capabilities == null ? null : () => capabilities),
-       _isRemoteConfigModuleEnabled = isRemoteConfigModuleEnabled,
+       _capabilitiesCache = capabilitiesCache,
+       _modules = modules,
        super(Provider.trumf, oauth);
 
   final IIntegrationBffClient _bffClient;
   final StoreCredentials? _credentials;
   final IntegrationAvailabilityEvaluator _availabilityEvaluator;
-  final CapabilitiesSnapshot? Function()? _capabilitiesSnapshot;
-  final bool Function()? _isRemoteConfigModuleEnabled;
+  final IntegrationCapabilitiesCache? _capabilitiesCache;
+  final FeatureModuleResolver? _modules;
 
   @override
   Set<SourceCapability> get capabilities => const {
     SourceCapability.purchaseHistory,
     SourceCapability.loyaltyCode,
   };
+
+  @override
+  Future<void> connect() async {
+    try {
+      OAuthUtil(Provider.trumf).authUri();
+      await super.connect();
+    } on AssertionError {
+      throw const SourceException(
+        SourceErrorKind.unavailable,
+        'Trumf OAuth configuration is not available in this build',
+      );
+    } on NotInitializedError {
+      throw const SourceException(
+        SourceErrorKind.unavailable,
+        'Trumf OAuth configuration is not available in this build',
+      );
+    }
+  }
 
   /// Lists Trumf receipts through the BFF, following incremental [since]
   /// cursors and guarding against unconfigured BFFs, quarantined capabilities,
@@ -55,8 +75,9 @@ class TrumfAdapter extends OAuthSourceAdapter {
       );
     }
 
-    final snapshot = _capabilitiesSnapshot?.call();
-    final remoteEnabled = _isRemoteConfigModuleEnabled?.call() ?? true;
+    final snapshot = _capabilitiesCache?.current;
+    final remoteEnabled =
+        _modules?.isEnabled(FeatureModuleIds.storePurchaseSync) ?? true;
     if (snapshot != null || !remoteEnabled) {
       final decision = _availabilityEvaluator.evaluate(
         sourceId: id,
