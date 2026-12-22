@@ -9,6 +9,7 @@ import 'package:foodsavr/features/third_party_integration/adapters/coop_adapter.
 import 'package:foodsavr/features/third_party_integration/adapters/oauth_source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/adapters/rema_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/adapters/trumf_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
@@ -37,6 +38,8 @@ import 'support/rema_env.dart';
 class _MockOAuthService extends Mock implements IOAuthService {}
 
 class _MockAuthService extends Mock implements IAuthService {}
+
+class _MockBffClient extends Mock implements IIntegrationBffClient {}
 
 /// A source no production file knows about, and no `Provider` value.
 class _FakeMarket implements SourceAdapter {
@@ -182,13 +185,16 @@ void main() {
   }
 
   /// The shipped adapters plus [fake], in registration order.
-  SourceAdapterRegistry withShipped(SourceAdapter fake) =>
-      SourceAdapterRegistry.alphabetical([
-        TrumfAdapter(oauth),
-        fake,
-        RemaAdapter(oauth, logger, credentials, _remaApi),
-        CoopAdapter(oauth),
-      ]);
+  SourceAdapterRegistry withShipped(SourceAdapter fake) {
+    final bffClient = _MockBffClient();
+    when(() => bffClient.isConfigured).thenReturn(false);
+    return SourceAdapterRegistry.alphabetical([
+      TrumfAdapter(oauth, bffClient),
+      fake,
+      RemaAdapter(oauth, logger, credentials, _remaApi),
+      CoopAdapter(oauth),
+    ]);
+  }
 
   group('a registered fake adapter', () {
     /// The list on `/settings`, with the real sign-in page on

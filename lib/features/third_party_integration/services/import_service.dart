@@ -6,6 +6,7 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
+import 'package:foodsavr/services/product_enrichment_fallback_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:http/http.dart' as http;
@@ -20,6 +21,7 @@ class ImportService implements IImportService {
   final IngestionPipeline _pipeline;
   final IntakeReceiptLineTracker? _receiptLines;
   final ProductService? _products;
+  final ProductEnrichmentFallbackService? _enrichmentFallback;
 
   /// Product id kept when the catalog write succeeded and the batch did not,
   /// so the next import of that line resumes the batch.
@@ -38,11 +40,13 @@ class ImportService implements IImportService {
     IngestionPipeline? pipeline,
     IntakeReceiptLineTracker? receiptLines,
     ProductService? products,
+    ProductEnrichmentFallbackService? enrichmentFallback,
   }) : _credentials = credentials,
        _sources = sources ?? SourceAdapterRegistry(const []),
        _pipeline = pipeline ?? IngestionPipeline(),
        _receiptLines = receiptLines,
-       _products = products;
+       _products = products,
+       _enrichmentFallback = enrichmentFallback;
 
   /// Lines being written, per shared `seenTransactions` set, so overlapping
   /// imports that share the set write each line once.
@@ -233,16 +237,18 @@ class ImportService implements IImportService {
               continue;
             }
 
+            final enriched = await _enrichIfMissing(evaluated);
+
             if (saveProduct == null) {
               // Preview: keep the store product code as the id (the
               // getProducts contract) and record no replay history.
               products.add(
                 _pipeline
                     .toProduct(
-                      evaluated,
+                      enriched,
                       userId: userId,
                       now: registeredAt,
-                      id: evaluated.input.metadata.externalLineId ?? '',
+                      id: enriched.input.metadata.externalLineId ?? '',
                     )
                     .product,
               );
@@ -258,7 +264,7 @@ class ImportService implements IImportService {
             // The writer assigns the document id: a product code is shared
             // by every purchase of that product, across users and receipts.
             final draft = _pipeline.toProduct(
-              evaluated,
+              enriched,
               userId: userId,
               now: registeredAt,
             );
@@ -359,6 +365,35 @@ class ImportService implements IImportService {
       rejectedItems: rejected,
       failedItems: failedItems,
       skippedTransactions: skippedTransactions,
+    );
+  }
+
+  Future<IngestedItem> _enrichIfMissing(IngestedItem evaluated) async {
+    final fallback = _enrichmentFallback;
+    if (fallback == null || evaluated.shelfLifeDays != null) {
+      return evaluated;
+    }
+    final barcode = evaluated.item?.barcode ?? evaluated.input.barcode;
+    if (barcode == null || barcode.trim().isEmpty) return evaluated;
+    final hint = await fallback.lookupIfNeeded(
+      barcode: barcode,
+      hasOpenOrLocalHint: false,
+      sourceId: evaluated.input.metadata.sourceId ?? 'trumf',
+    );
+    if (hint == null) return evaluated;
+    final days = ProductEnrichmentFallbackService.inferDaysFromHint(hint);
+    if (days == null) return evaluated;
+    final updatedItem = evaluated.item?.copyWith(inferredShelfLifeDays: days);
+    return IngestedItem(
+      input: evaluated.input,
+      item: updatedItem,
+      match: evaluated.match,
+      decision: evaluated.decision,
+      outcome: evaluated.outcome,
+      rejectionReason: evaluated.rejectionReason,
+      shelfLifeDays: days,
+      inferredCategory:
+          evaluated.inferredCategory ?? foodCategoryFromKey(hint.category),
     );
   }
 }

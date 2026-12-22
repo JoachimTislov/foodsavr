@@ -4,6 +4,7 @@
 
 ## 2026-12-22
 
+- Lagt til synkronisering av Trumf-kvitteringer på tvers av Trumf-kjedene når den valgfrie integrasjonsserveren er konfigurert, samt valgfrie holdbarhets- og oppbevaringstemperaturhint fra butikk når åpne produktdatabaser mangler utløpsestimat.
 - Lagt til støtte for Android-hjemmeskjermwidget for medlemskort (og delt mobilbro for widgeter), slik at du kan vise lagrede statiske EAN-13-strekkoder uten nett rett på hjemmeskjermen, bla mellom lagrede kort, åpne direktelenke til levende QR-koder med ett trykk, og få widgetdata automatisk slettet når du kobler fra en butikk eller logger ut.
 - Lagt til en samlet visning for medlemskort i kassen (`/cards`) med hurtigtilgang fra dashbordet og PWA-snarvei, der du kan lagre statiske EAN-13-strekkoder lokalt uten nett, vise høy-kontrast strekkoder og utløpende QR-koder mens skjermen holdes våken, og falle tilbake til mellomlagrede strekkoder når roterende QR-koder er midlertidig utilgjengelige.
 - Dagligvareintegrasjoner på mobil lar deg nå velge mellom å beholde butikktokener kun på telefonen (standard) eller slå på kryptert serversynkronisering etter å ha godkjent en tydelig informasjonsside, og nettappen/PWA viser nå direktetilkoblingsstatus fra serveren med frakobling og umiddelbar sletting av servertokener uten å lagre påloggingsdata i nettleseren.

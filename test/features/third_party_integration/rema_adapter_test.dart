@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/features/third_party_integration/adapters/coop_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/adapters/rema_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/adapters/trumf_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
@@ -24,6 +25,8 @@ import 'support/rema_env.dart';
 class _MockOAuthService extends Mock implements IOAuthService {}
 
 class _MockAuthService extends Mock implements IAuthService {}
+
+class _MockBffClient extends Mock implements IIntegrationBffClient {}
 
 /// Triggers [onAfterSend] strictly after a [StoreCredentials.send] call has
 /// succeeded, so tests can switch accounts between two successful requests.
@@ -315,8 +318,10 @@ void main() {
 
   test('the shipped registry lists Coop, Rema and Trumf', () {
     final oauth = _MockOAuthService();
+    final bffClient = _MockBffClient();
+    when(() => bffClient.isConfigured).thenReturn(false);
     final registry = SourceAdapterRegistry.alphabetical([
-      TrumfAdapter(oauth),
+      TrumfAdapter(oauth, bffClient),
       adapter(),
       CoopAdapter(oauth),
     ]);
@@ -332,7 +337,7 @@ void main() {
         ))
           a.id,
       ],
-      ['rema'],
+      ['rema', 'trumf'],
     );
   });
 }

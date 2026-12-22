@@ -53,6 +53,7 @@ When a capability is `quarantined` or `disabled` while the top-level Remote Conf
 ## Built (absorbed from code @ 103a70f)
 
 - **Rema** — `RemaAdapter` over the implemented client `lib/features/third_party_integration/clients/rema_client.dart` and `base_client.dart`.
+- **Trumf** — `TrumfAdapter` over the chain-agnostic `IIntegrationBffClient` (`/v1/integrations/trumf/...`) with cursor pagination, idempotent deduplication across Trumf banner chains, capability gating, session-change guarding, and optional `ProductEnrichmentFallbackService` shelf-life/storage-temperature fallback queried strictly after open food databases and local hints.
 - **Receipts** — `receipt_recognition` ingestion service (#184). Native apps scan the live camera with ML Kit. Browsers read a photo on the device with a pinned tesseract.js loaded from jsDelivr (`web/receipt_ocr.js`), feed the same parser, and have the user check the items before adding them.
 - **Barcodes** — ML Kit scanning with Open Food Facts enrichment.
 - **Expiry** — OCR scanning service.
@@ -60,7 +61,6 @@ When a capability is `quarantined` or `disabled` while the top-level Remote Conf
 ## Stubbed / researched (code status)
 
 - **Coop** — stub adapter: connectable, but listing purchases reports `unavailable`; the client (`coop_client.dart`) is tracked in #194.
-- **Trumf** — stub adapter like Coop; researched only, no client.
 - **Storebox** — researched only, no adapter.
 
 ## Spec-ahead

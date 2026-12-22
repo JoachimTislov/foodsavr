@@ -141,10 +141,12 @@ void main() {
       'trumf',
     ]);
     expect(sources.byId('rema')?.displayName, 'Rema');
-    // Coop and Trumf are registered sources without purchase history yet.
+    // Coop is a registered source without purchase history yet; Trumf
+    // advertises purchase history via the optional integration BFF.
     expect(sources.withPurchaseHistory.map((source) => source.id), [
       'fake-market',
       'rema',
+      'trumf',
     ]);
     // No Firebase app was initialized anywhere: the registry and its
     // adapters resolve from the real container alone.
