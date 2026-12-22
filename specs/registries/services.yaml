@@ -129,6 +129,11 @@ third_party_integrations:
       anchor: lib/features/third_party_integration/services/oauth_service.dart
       domain: integrations
       status: built
+    - id: credential_storage_preferences
+      anchor: lib/features/third_party_integration/services/credential_storage_preferences.dart
+      domain: integrations
+      status: built
+      description: Per-account credential storage mode and proxy consent persistence in LocalKeyValueStore
 
 core_package:
   id: core

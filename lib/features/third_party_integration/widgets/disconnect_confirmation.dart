@@ -11,23 +11,36 @@ class DisconnectConfirmation extends StatelessWidget {
     super.key,
     required this.source,
     required this.sheet,
+    this.serverStored = false,
   });
 
   final SourceAdapter source;
   final bool sheet;
+  final bool serverStored;
 
   /// Resolves to true when the user confirms.
-  static Future<bool> show(BuildContext context, SourceAdapter source) async {
+  static Future<bool> show(
+    BuildContext context,
+    SourceAdapter source, {
+    bool serverStored = false,
+  }) async {
     final confirmed = WindowSize.of(context).isCompact
         ? await showModalBottomSheet<bool>(
             context: context,
             showDragHandle: true,
-            builder: (_) => DisconnectConfirmation(source: source, sheet: true),
+            builder: (_) => DisconnectConfirmation(
+              source: source,
+              sheet: true,
+              serverStored: serverStored,
+            ),
           )
         : await showDialog<bool>(
             context: context,
-            builder: (_) =>
-                DisconnectConfirmation(source: source, sheet: false),
+            builder: (_) => DisconnectConfirmation(
+              source: source,
+              sheet: false,
+              serverStored: serverStored,
+            ),
           );
     return confirmed == true;
   }
@@ -39,7 +52,13 @@ class DisconnectConfirmation extends StatelessWidget {
       'settings.integrations.disconnectDialog.title'.tr(namedArgs: args),
     );
     final description = Text(
-      'settings.integrations.disconnectDialog.description'.tr(namedArgs: args),
+      serverStored
+          ? 'settings.integrations.disconnectDialog.serverDescription'.tr(
+              namedArgs: args,
+            )
+          : 'settings.integrations.disconnectDialog.description'.tr(
+              namedArgs: args,
+            ),
     );
     final colorScheme = Theme.of(context).colorScheme;
     final confirm = FilledButton(
@@ -48,7 +67,11 @@ class DisconnectConfirmation extends StatelessWidget {
         foregroundColor: colorScheme.onError,
       ),
       onPressed: () => Navigator.of(context).pop(true),
-      child: Text('settings.integrations.actions.disconnect'.tr()),
+      child: Text(
+        serverStored
+            ? 'settings.integrations.actions.disconnectDeleteTokens'.tr()
+            : 'settings.integrations.actions.disconnect'.tr(),
+      ),
     );
     final cancel = TextButton(
       onPressed: () => Navigator.of(context).pop(false),

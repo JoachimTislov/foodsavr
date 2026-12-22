@@ -823,21 +823,53 @@
         "connect": "Connect",
         "connecting": "Connecting to",
         "disconnect": "Disconnect",
-        "reconnect": "Reconnect"
+        "reconnect": "Reconnect",
+        "disconnectDeleteTokens": "Disconnect & delete tokens"
       },
       "title": "Grocery integrations",
       "status": {
         "connected": "Connected",
         "notConnected": "Not connected",
         "reconnectRequired": "Sign-in expired",
-        "unavailable": "Temporarily unavailable"
+        "unavailable": "Temporarily unavailable",
+        "connectedLocal": "Connected · On this phone",
+        "connectedServer": "Connected · Synced via server"
       },
       "reconnectHint": "Your {provider} sign-in has expired or was revoked. Reconnect to keep it working.",
       "unavailableHint": "{provider} could not be reached. Your connection is kept; try again later.",
+      "unavailableConnectHint": "{provider} is temporarily unavailable. New connections are paused right now; try again later.",
       "noConnections": "No grocery integrations are available on this device.",
       "disconnectDialog": {
         "title": "Disconnect {provider}?",
-        "description": "FoodSavr stops using your {provider} account. You can reconnect at any time. Your lists and products stay as they are."
+        "description": "FoodSavr stops using your {provider} account. You can reconnect at any time. Your lists and products stay as they are.",
+        "serverDescription": "FoodSavr will disconnect your {provider} account and permanently delete its stored tokens from the server. You can reconnect at any time. Your lists and products stay as they are."
+      },
+      "webConnectGuidance": "To sync {provider}, link it once in the FoodSavr mobile app with server sync enabled. You can also enter your loyalty barcode locally without linking an account.",
+      "webReconnectHint": "Your {provider} sign-in has expired or was revoked. Open the FoodSavr mobile app with server sync enabled to reconnect, or disconnect below.",
+      "webNotice": "Store sign-in runs in the mobile app so store credentials are never stored in browser storage. Server-synced connections appear here and can be disconnected at any time.",
+      "webViewUnsupported": "Store sign-in is only available in the FoodSavr mobile app. Open the mobile app with server sync enabled to link a store.",
+      "proxyConsent": {
+        "title": "Before enabling server sync",
+        "intro": "Server sync lets you view loyalty codes and receipts across the web/PWA and other devices. Here is what changes:",
+        "pointAccess": "The server proxy stores encrypted sign-in tokens for your FoodSavr account and fetches loyalty codes and receipts on your behalf.",
+        "pointHost": "FoodSavr is an open-source client connecting to the configured integration server: {host}.",
+        "pointControl": "You can switch back to device-only mode on this phone or disconnect any store at any time to permanently delete its server tokens.",
+        "pointOptional": "Linking a store account is optional. Local barcode entry and manual or camera receipt scanning work without sending store credentials to any server.",
+        "confirm": "I understand & enable server sync"
+      },
+      "storage": {
+        "title": "Credential storage",
+        "subtitle": "Choose where your store sign-in tokens are kept.",
+        "deviceOnlyTitle": "Keep on this phone (device-only)",
+        "deviceOnlyDescription": "Stored in your phone's secure Keychain/Keystore and never sent to any server. Only this phone can sync or refresh.",
+        "serverBffTitle": "Store on server (PWA & cross-device sync)",
+        "serverBffDescription": "Encrypted on {host} so web/PWA and your other devices can read loyalty codes and receipts.",
+        "switchToLocalTitle": "Switch to device-only?",
+        "switchToLocalDescription": "Switching to device-only immediately deletes your stored store tokens from {host}. Reconnect on this phone if you want local sync.",
+        "switchToLocalConfirm": "Switch & delete server tokens",
+        "switchedToServer": "Server sync enabled. Tokens are stored encrypted on {host}.",
+        "switchedToLocal": "Switched to device-only. Server tokens were deleted.",
+        "switchFailed": "Could not update credential storage mode. Please try again."
       }
     },
     "app_installed": "App Installed",

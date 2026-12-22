@@ -16,6 +16,18 @@ enum Status {
 /// Why a connection cannot be used right now.
 enum ConnectionIssue { reconnectRequired, temporarilyUnavailable }
 
+/// High-level lifecycle state of a store integration connection.
+enum ConnectionLifecycleState {
+  connectedLocal,
+  connectedServer,
+  needsReconnect,
+  disconnected,
+  unavailable,
+}
+
+/// Where a store connection's credentials are held.
+enum CredentialCustody { none, localDevice, serverBff }
+
 /// One source's state in the connection list.
 class Connection {
   /// The id of the source adapter it belongs to.
@@ -25,6 +37,11 @@ class Connection {
   final String? idToken;
   final DateTime? accessTokenExpiration;
   final ConnectionIssue? issue;
+  final CredentialCustody custody;
+  final bool? isWebOverride;
+  final DateTime? lastSyncedAt;
+  final String? bffStatusMessage;
+  final bool hasBffStatus;
   final bool? _connected;
 
   /// An OAuth source is connected when it holds both tokens; any other
@@ -36,20 +53,49 @@ class Connection {
     this.idToken,
     this.accessTokenExpiration,
     this.issue,
+    this.custody = CredentialCustody.none,
+    this.isWebOverride,
+    this.lastSyncedAt,
+    this.bffStatusMessage,
+    this.hasBffStatus = false,
     bool? connected,
   }) : _connected = connected;
 
-  bool get isAvailable => !kIsWeb;
+  bool get _isWeb => isWebOverride ?? kIsWeb;
+
+  bool get _hasServerStatus =>
+      hasBffStatus ||
+      custody == CredentialCustody.serverBff ||
+      lastSyncedAt != null ||
+      bffStatusMessage != null;
+
+  bool get isAvailable => !_isWeb || _hasServerStatus;
+
+  ConnectionLifecycleState get lifecycleState {
+    if (issue == ConnectionIssue.reconnectRequired) {
+      return ConnectionLifecycleState.needsReconnect;
+    }
+    if (issue == ConnectionIssue.temporarilyUnavailable) {
+      return ConnectionLifecycleState.unavailable;
+    }
+    if (isConnected) {
+      return custody == CredentialCustody.serverBff
+          ? ConnectionLifecycleState.connectedServer
+          : ConnectionLifecycleState.connectedLocal;
+    }
+    return ConnectionLifecycleState.disconnected;
+  }
 
   Status get status {
-    if (kIsWeb) return Status.mobile_only;
+    if (_isWeb && !_hasServerStatus) return Status.mobile_only;
     if (issue == ConnectionIssue.reconnectRequired) {
       return Status.reconnect_required;
     }
+    if (issue == ConnectionIssue.temporarilyUnavailable) {
+      return Status.unavailable;
+    }
     if (isConnected) {
-      return issue == ConnectionIssue.temporarilyUnavailable
-          ? Status.unavailable
-          : Status.connected;
+      return Status.connected;
     }
     return Status.not_configured;
   }

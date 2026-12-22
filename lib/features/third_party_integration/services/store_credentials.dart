@@ -466,6 +466,29 @@ class StoreCredentials {
     });
   }
 
+  /// Clears locally stored credentials for [provider] and [account] without
+  /// revoking the grant at the store's OAuth revocation endpoint.
+  ///
+  /// Used after handing tokens off to the BFF so the handed-off refresh token
+  /// stays valid on the server while no longer stored on this device.
+  Future<void> clearLocalGrant(Provider provider, {String? account}) {
+    final owner = account ?? _storage.accountId;
+    if (owner == null || _storage.accountId != owner) return Future.value();
+    _supersede(owner, provider);
+    final lock = (owner, provider);
+    _disconnecting[lock] = (_disconnecting[lock] ?? 0) + 1;
+    return _locked(owner, provider, () async {
+      await _storage.clear(provider, account: owner);
+    }).whenComplete(() {
+      final pending = (_disconnecting[lock] ?? 1) - 1;
+      if (pending > 0) {
+        _disconnecting[lock] = pending;
+      } else {
+        _disconnecting.remove(lock);
+      }
+    });
+  }
+
   int _generation(String owner, Provider provider) =>
       _generations[(owner, provider)] ?? 0;
 

@@ -1,3 +1,7 @@
+## 2026-12-22
+
+- Grocery integrations on mobile now let you choose between keeping store tokens strictly on your phone (the default) or opting into encrypted server sync after reviewing a plain-language proxy notice, and Web/PWA shows your live server-synced connection status with one-tap disconnect and server token deletion without storing store credentials in the browser.
+
 ## 2026-12-20
 
 - The storage entry detail no longer offers editing the product; products are only edited from the product module.
