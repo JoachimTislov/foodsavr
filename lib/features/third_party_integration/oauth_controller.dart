@@ -198,21 +198,24 @@ class OAuthController extends ChangeNotifier {
           if (!isBffConfigured) {
             final local = await adapter.connection();
             if (local != null) {
-              loaded.add(
-                Connection(
-                  sourceId: local.sourceId,
-                  accessToken: local.accessToken,
-                  refreshToken: local.refreshToken,
-                  idToken: local.idToken,
-                  accessTokenExpiration: local.accessTokenExpiration,
-                  issue: local.issue,
-                  custody: local.isConnected
-                      ? CredentialCustody.localDevice
-                      : CredentialCustody.none,
-                  isWebOverride: _isWebOverride,
-                  connected: local.isConnected,
-                ),
-              );
+              if (_isWebOverride == null ||
+                  local.isWebOverride == _isWebOverride) {
+                loaded.add(local);
+              } else {
+                loaded.add(
+                  Connection(
+                    sourceId: local.sourceId,
+                    accessToken: local.accessToken,
+                    refreshToken: local.refreshToken,
+                    idToken: local.idToken,
+                    accessTokenExpiration: local.accessTokenExpiration,
+                    issue: local.issue,
+                    custody: local.custody,
+                    isWebOverride: _isWebOverride,
+                    connected: local.isConnected,
+                  ),
+                );
+              }
             }
             continue;
           }
@@ -231,21 +234,24 @@ class OAuthController extends ChangeNotifier {
         final local = await adapter.connection();
         if (!isBffConfigured) {
           if (local != null) {
-            loaded.add(
-              Connection(
-                sourceId: local.sourceId,
-                accessToken: local.accessToken,
-                refreshToken: local.refreshToken,
-                idToken: local.idToken,
-                accessTokenExpiration: local.accessTokenExpiration,
-                issue: local.issue,
-                custody: local.isConnected
-                    ? CredentialCustody.localDevice
-                    : CredentialCustody.none,
-                isWebOverride: _isWebOverride,
-                connected: local.isConnected,
-              ),
-            );
+            if (_isWebOverride == null ||
+                local.isWebOverride == _isWebOverride) {
+              loaded.add(local);
+            } else {
+              loaded.add(
+                Connection(
+                  sourceId: local.sourceId,
+                  accessToken: local.accessToken,
+                  refreshToken: local.refreshToken,
+                  idToken: local.idToken,
+                  accessTokenExpiration: local.accessTokenExpiration,
+                  issue: local.issue,
+                  custody: local.custody,
+                  isWebOverride: _isWebOverride,
+                  connected: local.isConnected,
+                ),
+              );
+            }
           }
           continue;
         }
