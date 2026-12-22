@@ -4,6 +4,7 @@ import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import 'interfaces/i_integration_bff_client.dart';
 import 'interfaces/i_oauth_service.dart';
 import 'interfaces/source_adapter.dart';
 import 'oauth_util.dart';
@@ -16,13 +17,18 @@ class OAuthController extends ChangeNotifier {
     this._oauthService,
     this._logger, {
     SourceAdapterRegistry? sources,
-  }) : sources = sources ?? SourceAdapterRegistry.connectable(_oauthService);
+    IIntegrationBffClient? bffClient,
+  }) : sources = sources ?? SourceAdapterRegistry.connectable(_oauthService),
+       _bffClient = bffClient;
 
   final IOAuthService _oauthService;
   final Logger _logger;
+  final IIntegrationBffClient? _bffClient;
 
   /// The registered sources; the list shows the offered ones in this order.
   final SourceAdapterRegistry sources;
+
+  bool get isBffConfigured => _bffClient?.isConfigured ?? false;
 
   List<Connection> connections = [];
 

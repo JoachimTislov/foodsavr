@@ -61,4 +61,10 @@ class Config {
     'ERROR_COLLECTOR_ENDPOINT',
     defaultValue: '',
   );
+
+  /// Optional HTTPS base URL for the chain-agnostic store-integration BFF.
+  static const String integrationBffUrl = String.fromEnvironment(
+    'INTEGRATION_BFF_URL',
+    defaultValue: '',
+  );
 }
