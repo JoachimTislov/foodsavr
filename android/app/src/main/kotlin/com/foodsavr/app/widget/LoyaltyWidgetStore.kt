@@ -59,22 +59,45 @@ object LoyaltyWidgetStore {
   fun cycleNextCard(context: Context): WidgetCardSnapshot? {
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     val raw = prefs.getString(PAYLOAD_KEY, null)?.trim() ?: return null
-    val payload = parseJson(raw) ?: return null
-    if (payload.cards.isEmpty()) return null
-    if (payload.cards.size == 1) return payload.cards.first()
-
-    val currentIndex = payload.cards.indexOfFirst { it.cardId == payload.activeCardId }
-    val nextIndex = if (currentIndex >= 0) (currentIndex + 1) % payload.cards.size else 0
-    val nextCard = payload.cards[nextIndex]
-
-    try {
-      val root = JSONObject(raw)
-      root.put("activeCardId", nextCard.cardId)
-      prefs.edit().putString(PAYLOAD_KEY, root.toString()).apply()
-    } catch (_: Exception) {
-      // Ignore malformed JSON mutation failure.
+    val (nextCard, updatedJson) = cyclePayloadJson(raw) ?: return null
+    if (updatedJson != raw) {
+      prefs.edit().putString(PAYLOAD_KEY, updatedJson).apply()
     }
     return nextCard
+  }
+
+  internal fun nextCardIndex(payload: WidgetPayload): Int {
+    if (payload.cards.isEmpty()) return -1
+    if (payload.cards.size == 1) return 0
+    val currentIndex = payload.cards.indexOfFirst { it.cardId == payload.activeCardId }
+    return if (currentIndex >= 0) {
+      (currentIndex + 1) % payload.cards.size
+    } else {
+      if (payload.cards.size > 1) 1 else 0
+    }
+  }
+
+  internal fun nextCard(payload: WidgetPayload?): WidgetCardSnapshot? {
+    if (payload == null || payload.cards.isEmpty()) return null
+    val index = nextCardIndex(payload)
+    return if (index in payload.cards.indices) payload.cards[index] else null
+  }
+
+  internal fun cyclePayloadJson(raw: String): Pair<WidgetCardSnapshot, String>? {
+    val payload = parseJson(raw) ?: return null
+    if (payload.cards.isEmpty()) return null
+    if (payload.cards.size == 1) return payload.cards.first() to raw
+
+    val nextIndex = nextCardIndex(payload)
+    val nextCard = payload.cards[nextIndex]
+    val updatedJson = try {
+      val root = JSONObject(raw)
+      root.put("activeCardId", nextCard.cardId)
+      root.toString()
+    } catch (_: Exception) {
+      raw
+    }
+    return nextCard to updatedJson
   }
 
   fun clear(context: Context) {
@@ -82,7 +105,7 @@ object LoyaltyWidgetStore {
     prefs.edit().remove(PAYLOAD_KEY).apply()
   }
 
-  private fun sanitizeJson(raw: String): String? {
+  internal fun sanitizeJson(raw: String): String? {
     return try {
       val root = JSONObject(raw)
       val rawCards = root.optJSONArray("cards") ?: JSONArray()
@@ -132,7 +155,7 @@ object LoyaltyWidgetStore {
     }
   }
 
-  private fun parseJson(raw: String): WidgetPayload? {
+  internal fun parseJson(raw: String): WidgetPayload? {
     return try {
       val root = JSONObject(raw)
       val schemaVersion = root.optInt("schemaVersion", 1)

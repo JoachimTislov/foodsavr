@@ -942,7 +942,11 @@ class LoyaltyCardsController extends ChangeNotifier {
 
   Future<void> _syncHomeWidget() async {
     if (_disposed) return;
-    await _homeWidgetSync?.syncCards(_cards, activeCardId: _activeCardId);
+    await _homeWidgetSync?.syncCards(
+      _cards,
+      activeCardId: _activeCardId,
+      ownerId: _authService.getUserId(),
+    );
   }
 
   String _requireOwnerId() {

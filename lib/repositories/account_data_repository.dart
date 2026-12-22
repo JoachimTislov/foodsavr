@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:foodsavr/features/loyalty_cards/services/home_widget_sync_service.dart';
 import 'package:injectable/injectable.dart';
 
 import '../contracts/ids.dart';
@@ -14,14 +13,11 @@ class AccountDataRepository implements IAccountDataRepository {
     this._firestore,
     this._preferences, {
     AccountErasureRunner? erasureRunner,
-    HomeWidgetSyncService? homeWidgetSync,
-  }) : _erasureRunner = erasureRunner,
-       _homeWidgetSync = homeWidgetSync;
+  }) : _erasureRunner = erasureRunner;
 
   final FirebaseFirestore _firestore;
   final IPreferencesRepository _preferences;
   final AccountErasureRunner? _erasureRunner;
-  final HomeWidgetSyncService? _homeWidgetSync;
 
   @override
   Future<void> deleteForUser(String userId) => _preferences.deleteForUser(
@@ -48,12 +44,6 @@ class AccountDataRepository implements IAccountDataRepository {
           _firestore.doc('users/$userId/settings/preferences'),
           _firestore.doc('users/$userId'),
         ]);
-      }
-
-      try {
-        await _homeWidgetSync?.clear();
-      } catch (_) {
-        // Non-fatal: widget cleanup must never block account deletion.
       }
     },
   );
