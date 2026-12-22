@@ -60,6 +60,11 @@ app:
 
 third_party_integrations:
   clients:
+    - id: integration_bff_client
+      anchor: lib/features/third_party_integration/clients/integration_bff_client.dart
+      domain: integrations
+      status: built
+      description: Chain-agnostic REST client for the optional store-integration BFF (loyalty codes, transactions, product enrichment, connection lifecycle)
     - id: rema
       anchor: lib/features/third_party_integration/clients/rema_client.dart
       domain: integrations
@@ -95,6 +100,11 @@ third_party_integrations:
       domain: integrations
       status: built
       description: Purchase-source interface (capabilities, connect, disconnect, listTransactions) with typed SourceException kinds (#329)
+    - id: bff_loyalty_code_provider
+      anchor: lib/features/third_party_integration/services/bff_loyalty_code_provider.dart
+      domain: integrations
+      status: built
+      description: LoyaltyCodeProvider implementation delegating to IIntegrationBffClient per sourceId
     - id: rema_adapter
       anchor: lib/features/third_party_integration/adapters/rema_adapter.dart
       domain: integrations
