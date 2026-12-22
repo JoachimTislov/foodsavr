@@ -37,7 +37,7 @@ class Connection {
   final String? idToken;
   final DateTime? accessTokenExpiration;
   final ConnectionIssue? issue;
-  final CredentialCustody custody;
+  final CredentialCustody? _custody;
   final bool? isWebOverride;
   final DateTime? lastSyncedAt;
   final String? bffStatusMessage;
@@ -53,13 +53,18 @@ class Connection {
     this.idToken,
     this.accessTokenExpiration,
     this.issue,
-    this.custody = CredentialCustody.none,
+    CredentialCustody? custody,
     this.isWebOverride,
     this.lastSyncedAt,
     this.bffStatusMessage,
     this.hasBffStatus = false,
     bool? connected,
-  }) : _connected = connected;
+  }) : _custody = custody,
+       _connected = connected;
+
+  CredentialCustody get custody =>
+      _custody ??
+      (isConnected ? CredentialCustody.localDevice : CredentialCustody.none);
 
   bool get _isWeb => isWebOverride ?? kIsWeb;
 
