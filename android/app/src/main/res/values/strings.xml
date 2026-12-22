@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name" translatable="false">LettMat</string>
+    <string name="shortcut_loyalty_cards_short">Cards</string>
+    <string name="shortcut_loyalty_cards_long">Loyalty Cards</string>
     <string name="loyalty_widget_name">Loyalty Card</string>
     <string name="loyalty_widget_description">Quick access to your saved loyalty card barcode at checkout.</string>
     <string name="loyalty_widget_empty_title">LettMat Loyalty Cards</string>

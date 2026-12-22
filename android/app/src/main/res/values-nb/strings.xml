@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="shortcut_loyalty_cards_short">Kort</string>
+    <string name="shortcut_loyalty_cards_long">Medlemskort</string>
     <string name="loyalty_widget_name">Medlemskort</string>
     <string name="loyalty_widget_description">Rask tilgang til lagret medlemsstrekkode i kassen.</string>
     <string name="loyalty_widget_empty_title">LettMat Medlemskort</string>
