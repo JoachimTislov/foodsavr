@@ -64,7 +64,7 @@ third_party_integrations:
       anchor: lib/features/third_party_integration/clients/integration_bff_client.dart
       domain: integrations
       status: built
-      description: Chain-agnostic REST client for the optional store-integration BFF (loyalty codes, transactions, product enrichment, connection lifecycle)
+      description: Chain-agnostic REST client for the optional store-integration BFF (loyalty codes, transactions, product enrichment, capabilities, connection lifecycle)
     - id: rema
       anchor: lib/features/third_party_integration/clients/rema_client.dart
       domain: integrations
@@ -105,6 +105,11 @@ third_party_integrations:
       domain: integrations
       status: built
       description: LoyaltyCodeProvider implementation delegating to IIntegrationBffClient per sourceId
+    - id: integration_availability_evaluator
+      anchor: lib/features/third_party_integration/services/integration_availability_evaluator.dart
+      domain: integrations
+      status: built
+      description: Evaluates effective per-store/per-capability client UX decisions combining Remote Config, BFF manual overrides, and circuit-breaker state
     - id: rema_adapter
       anchor: lib/features/third_party_integration/adapters/rema_adapter.dart
       domain: integrations

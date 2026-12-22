@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show IOException;
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
 import 'package:foodsavr/contracts/product_enrichment.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
@@ -288,6 +289,29 @@ class IntegrationBffClient
               'Connection entry must be a JSON object',
             ),
       ];
+    } on FormatException catch (error) {
+      throw SourceException(SourceErrorKind.schemaChanged, error.message);
+    } on TypeError catch (error) {
+      throw SourceException(SourceErrorKind.schemaChanged, '$error');
+    }
+  }
+
+  @override
+  Future<CapabilitiesSnapshot> fetchCapabilities() async {
+    final base = baseUri;
+    if (base == null) {
+      return CapabilitiesSnapshot.empty(DateTime.now().toUtc());
+    }
+
+    final token = await _requireIdToken();
+    final uri = _buildUri(base, ['v1', 'integrations', 'capabilities']);
+    final response = await _send(
+      () => _httpClient.get(uri, headers: _headers(token)),
+    );
+    _throwIfError(response);
+    final json = _decodeJsonMap(response);
+    try {
+      return CapabilitiesSnapshot.fromJson(json);
     } on FormatException catch (error) {
       throw SourceException(SourceErrorKind.schemaChanged, error.message);
     } on TypeError catch (error) {

@@ -105,6 +105,13 @@
       "valueType": "BOOLEAN",
       "description": "Share inventories; plan household limits set how many and with whom"
     },
+    "module_loyalty_cards": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Unified loyalty cards checkout view and offline static barcodes"
+    },
     "module_rules": {
       "defaultValue": {
         "value": "true"

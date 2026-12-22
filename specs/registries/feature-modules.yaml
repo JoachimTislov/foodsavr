@@ -195,6 +195,16 @@ modules:
     remoteConfigKey: module_sharing
     status: spec-ahead
     issues: ["#197"]
+  - id: loyaltyCards
+    description: Unified loyalty cards checkout view and offline static barcodes
+    dependencies: []
+    costClass: onDevice
+    entitlement: standard
+    userHideable: true
+    trialable: false
+    remoteConfigKey: module_loyalty_cards
+    status: spec-ahead
+    issues: ["#1040", "#1041", "#1043"]
 
   # Paid on-device automation (Plus picks 2; Pro and Family get all; one 14-day trial each).
   - id: rules
