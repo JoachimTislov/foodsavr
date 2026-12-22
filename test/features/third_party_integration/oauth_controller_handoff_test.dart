@@ -781,6 +781,34 @@ REMA_REVOCATION_URL=https://store.example/revoke
       expect(connectCalls, 1);
     },
   );
+
+  test(
+    'switching serverBff -> deviceOnly purges both locally known and remote-only BFF grants',
+    () async {
+      await prefs.recordConsent('user-a', bffHost: bffClient.baseUri!.host);
+      await prefs.setStorageMode('user-a', CredentialStorageMode.serverBff);
+      bffClient.remote['rema'] = const BffConnectionStatus(
+        sourceId: 'rema',
+        state: BffConnectionState.connected,
+      );
+      bffClient.remote['trumf'] = const BffConnectionStatus(
+        sourceId: 'trumf',
+        state: BffConnectionState.connected,
+      );
+      final controller = makeController();
+      await controller.loadConnections();
+      // Controller's registry only lists `rema`, while BFF also holds `trumf`.
+      expect(controller.connections.map((c) => c.sourceId), ['rema']);
+
+      final switched = await controller.switchStorageMode(
+        CredentialStorageMode.deviceOnly,
+      );
+
+      expect(switched, isTrue);
+      expect(controller.storageMode, CredentialStorageMode.deviceOnly);
+      expect(bffClient.disconnects, containsAll(['rema', 'trumf']));
+    },
+  );
 }
 
 class _FakeConnectableAdapter implements SourceAdapter {

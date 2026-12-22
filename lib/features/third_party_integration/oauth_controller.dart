@@ -197,26 +197,7 @@ class OAuthController extends ChangeNotifier {
         if (isWebPlatform) {
           if (!isBffConfigured) {
             final local = await adapter.connection();
-            if (local != null) {
-              if (_isWebOverride == null ||
-                  local.isWebOverride == _isWebOverride) {
-                loaded.add(local);
-              } else {
-                loaded.add(
-                  Connection(
-                    sourceId: local.sourceId,
-                    accessToken: local.accessToken,
-                    refreshToken: local.refreshToken,
-                    idToken: local.idToken,
-                    accessTokenExpiration: local.accessTokenExpiration,
-                    issue: local.issue,
-                    custody: local.custody,
-                    isWebOverride: _isWebOverride,
-                    connected: local.isConnected,
-                  ),
-                );
-              }
-            }
+            if (local != null) loaded.add(_connectionWithoutBff(local));
             continue;
           }
           loaded.add(
@@ -233,26 +214,7 @@ class OAuthController extends ChangeNotifier {
 
         final local = await adapter.connection();
         if (!isBffConfigured) {
-          if (local != null) {
-            if (_isWebOverride == null ||
-                local.isWebOverride == _isWebOverride) {
-              loaded.add(local);
-            } else {
-              loaded.add(
-                Connection(
-                  sourceId: local.sourceId,
-                  accessToken: local.accessToken,
-                  refreshToken: local.refreshToken,
-                  idToken: local.idToken,
-                  accessTokenExpiration: local.accessTokenExpiration,
-                  issue: local.issue,
-                  custody: local.custody,
-                  isWebOverride: _isWebOverride,
-                  connected: local.isConnected,
-                ),
-              );
-            }
-          }
+          if (local != null) loaded.add(_connectionWithoutBff(local));
           continue;
         }
 
@@ -281,6 +243,23 @@ class OAuthController extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  Connection _connectionWithoutBff(Connection local) {
+    if (_isWebOverride == null || local.isWebOverride == _isWebOverride) {
+      return local;
+    }
+    return Connection(
+      sourceId: local.sourceId,
+      accessToken: local.accessToken,
+      refreshToken: local.refreshToken,
+      idToken: local.idToken,
+      accessTokenExpiration: local.accessTokenExpiration,
+      issue: local.issue,
+      custody: local.custody,
+      isWebOverride: _isWebOverride,
+      connected: local.isConnected,
+    );
   }
 
   Connection _mergeConnection({
@@ -573,12 +552,10 @@ class OAuthController extends ChangeNotifier {
         for (final c in connections)
           if (c.custody == CredentialCustody.serverBff) c.sourceId,
       };
-      if (targets.isEmpty) {
-        final remote = await _bffClient!.listConnections();
-        for (final status in remote) {
-          if (status.state != BffConnectionState.disconnected) {
-            targets.add(status.sourceId);
-          }
+      final remote = await _bffClient!.listConnections();
+      for (final status in remote) {
+        if (status.state != BffConnectionState.disconnected) {
+          targets.add(status.sourceId);
         }
       }
 
@@ -588,7 +565,7 @@ class OAuthController extends ChangeNotifier {
           return false;
         }
         try {
-          await _bffClient!.disconnect(sourceId);
+          await _bffClient.disconnect(sourceId);
         } on SourceException catch (error) {
           if (error.kind != SourceErrorKind.notConnected) rethrow;
         }
