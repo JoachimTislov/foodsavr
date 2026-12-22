@@ -102,7 +102,6 @@ class IntegrationAvailabilityEvaluator {
     final store = snapshot?.forStore(sourceId);
     final effective = store?.stateFor(capability) ?? CapabilityState.enabled;
     final unavailable = effective.isQuarantinedOrDisabled;
-    final offlineStaticUsable = isAlreadyConnected || hasCachedStaticBarcode;
 
     return EffectiveCapabilityDecision(
       availability: effective.availability,
@@ -112,7 +111,7 @@ class IntegrationAvailabilityEvaluator {
       showTemporarilyUnavailable: unavailable,
       pauseAutoRetries: unavailable,
       canDisconnect: isAlreadyConnected,
-      canUseCachedStaticBarcode: offlineStaticUsable,
+      canUseCachedStaticBarcode: hasCachedStaticBarcode,
       retryAfter: effective.retryAfter,
     );
   }
