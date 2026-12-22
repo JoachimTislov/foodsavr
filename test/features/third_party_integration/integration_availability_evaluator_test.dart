@@ -120,24 +120,43 @@ void main() {
         expect(unconnectedQr.canUseCachedStaticBarcode, isFalse);
         expect(unconnectedQr.retryAfter, const Duration(minutes: 5));
 
-        final connectedQr = evaluator.evaluate(
+        final connectedQrWithoutCache = evaluator.evaluate(
           sourceId: 'chain-alpha',
           capability: IntegrationCapabilityKey.loyaltyRotatingQr,
           snapshot: snapshot,
           isAlreadyConnected: true,
+          hasCachedStaticBarcode: false,
         );
-        expect(connectedQr.availability, CapabilityAvailability.quarantined);
-        expect(connectedQr.canStartNewConnection, isFalse);
-        expect(connectedQr.showTemporarilyUnavailable, isTrue);
-        expect(connectedQr.pauseAutoRetries, isTrue);
-        expect(connectedQr.canDisconnect, isTrue);
-        expect(connectedQr.canUseCachedStaticBarcode, isTrue);
+        expect(
+          connectedQrWithoutCache.availability,
+          CapabilityAvailability.quarantined,
+        );
+        expect(connectedQrWithoutCache.canStartNewConnection, isFalse);
+        expect(connectedQrWithoutCache.showTemporarilyUnavailable, isTrue);
+        expect(connectedQrWithoutCache.pauseAutoRetries, isTrue);
+        expect(connectedQrWithoutCache.canDisconnect, isTrue);
+        expect(connectedQrWithoutCache.canUseCachedStaticBarcode, isFalse);
+
+        final connectedQrWithCache = evaluator.evaluate(
+          sourceId: 'chain-alpha',
+          capability: IntegrationCapabilityKey.loyaltyRotatingQr,
+          snapshot: snapshot,
+          isAlreadyConnected: true,
+          hasCachedStaticBarcode: true,
+        );
+        expect(
+          connectedQrWithCache.availability,
+          CapabilityAvailability.quarantined,
+        );
+        expect(connectedQrWithCache.canDisconnect, isTrue);
+        expect(connectedQrWithCache.canUseCachedStaticBarcode, isTrue);
 
         final connectedStatic = evaluator.evaluate(
           sourceId: 'chain-alpha',
           capability: IntegrationCapabilityKey.loyaltyStatic,
           snapshot: snapshot,
           isAlreadyConnected: true,
+          hasCachedStaticBarcode: true,
         );
         expect(connectedStatic.availability, CapabilityAvailability.enabled);
         expect(connectedStatic.canStartNewConnection, isTrue);
