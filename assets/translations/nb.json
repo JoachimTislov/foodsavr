@@ -823,21 +823,53 @@
         "connect": "Koble til",
         "connecting": "Kobler til",
         "disconnect": "Koble fra",
-        "reconnect": "Koble til på nytt"
+        "reconnect": "Koble til på nytt",
+        "disconnectDeleteTokens": "Koble fra og slett tokener"
       },
       "title": "Dagligvareintegrasjoner",
       "status": {
         "connected": "Tilkoblet",
         "notConnected": "Ikke tilkoblet",
         "reconnectRequired": "Innloggingen er utløpt",
-        "unavailable": "Midlertidig utilgjengelig"
+        "unavailable": "Midlertidig utilgjengelig",
+        "connectedLocal": "Tilkoblet · På denne telefonen",
+        "connectedServer": "Tilkoblet · Synkronisert via server"
       },
       "reconnectHint": "Innloggingen hos {provider} er utløpt eller trukket tilbake. Koble til på nytt for at den skal fortsette å virke.",
       "unavailableHint": "Fikk ikke kontakt med {provider}. Tilkoblingen beholdes; prøv igjen senere.",
+      "unavailableConnectHint": "{provider} er midlertidig utilgjengelig. Nye tilkoblinger er satt på pause akkurat nå; prøv igjen senere.",
       "noConnections": "Ingen dagligvareintegrasjoner er tilgjengelige på denne enheten.",
       "disconnectDialog": {
         "title": "Koble fra {provider}?",
-        "description": "FoodSavr slutter å bruke {provider}-kontoen din. Du kan koble til igjen når som helst. Listene og produktene dine forblir som de er."
+        "description": "FoodSavr slutter å bruke {provider}-kontoen din. Du kan koble til igjen når som helst. Listene og produktene dine forblir som de er.",
+        "serverDescription": "FoodSavr kobler fra {provider}-kontoen din og sletter de lagrede tokenene permanent fra serveren. Du kan koble til igjen når som helst. Listene og produktene dine forblir som de er."
+      },
+      "webConnectGuidance": "For å synkronisere {provider} kobler du kontoen til én gang i FoodSavr-mobilappen med serversynkronisering slått på. Du kan også legge inn medlemsstrekkoden lokalt uten å koble til en konto.",
+      "webReconnectHint": "Innloggingen hos {provider} er utløpt eller trukket tilbake. Åpne FoodSavr-mobilappen med serversynkronisering slått på for å koble til på nytt, eller koble fra nedenfor.",
+      "webNotice": "Butikkinnlogging skjer i mobilappen slik at påloggingsinformasjon aldri lagres i nettleseren. Serversynkroniserte tilkoblinger vises her og kan kobles fra når som helst.",
+      "webViewUnsupported": "Butikkinnlogging er bare tilgjengelig i FoodSavr-mobilappen. Åpne mobilappen med serversynkronisering slått på for å koble til en butikk.",
+      "proxyConsent": {
+        "title": "Før du slår på serversynkronisering",
+        "intro": "Serversynkronisering lar deg se medlemskoder og kvitteringer i nettappen/PWA og på andre enheter. Dette innebærer:",
+        "pointAccess": "Servermellomleddet lagrer krypterte innloggingstokener for FoodSavr-kontoen din og henter medlemskoder og kvitteringer på dine vegne.",
+        "pointHost": "FoodSavr er en åpen kildekode-klient som kobler til den konfigurerte integrasjonsserveren: {host}.",
+        "pointControl": "Du kan når som helst bytte tilbake til kun på enheten på telefonen, eller koble fra en butikk for å slette server-tokenene permanent.",
+        "pointOptional": "Det er valgfritt å koble til en butikkonto. Lokal strekkoderegistrering og manuell eller kamerabasert kvitteringsskanning fungerer uten å sende butikkpålogging til noen server.",
+        "confirm": "Jeg forstår og slår på serversynkronisering"
+      },
+      "storage": {
+        "title": "Lagring av påloggingsdata",
+        "subtitle": "Velg hvor innloggingstokenene dine for butikker skal oppbevares.",
+        "deviceOnlyTitle": "Behold på denne telefonen (kun enhet)",
+        "deviceOnlyDescription": "Lagres i telefonens sikre nøkkelring og sendes aldri til noen server. Bare denne telefonen kan synkronisere eller fornye.",
+        "serverBffTitle": "Lagre på server (PWA og synkronisering på tvers av enheter)",
+        "serverBffDescription": "Kryptert på {host} slik at nettappen/PWA og andre enheter kan lese medlemskoder og kvitteringer.",
+        "switchToLocalTitle": "Bytte til kun på denne enheten?",
+        "switchToLocalDescription": "Hvis du bytter til kun på enheten, slettes lagrede butikktokener umiddelbart fra {host}. Koble til på nytt på denne telefonen hvis du vil ha lokal synkronisering.",
+        "switchToLocalConfirm": "Bytt og slett servertokener",
+        "switchedToServer": "Serversynkronisering er slått på. Tokener lagres kryptert på {host}.",
+        "switchedToLocal": "Byttet til kun på denne enheten. Servertokener ble slettet.",
+        "switchFailed": "Kunne ikke oppdatere lagringsmodus for påloggingsdata. Prøv igjen."
       }
     },
     "app_installed": "Appen er installert",

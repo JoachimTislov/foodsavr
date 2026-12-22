@@ -1,3 +1,7 @@
+## 2026-12-22
+
+- Dagligvareintegrasjoner på mobil lar deg nå velge mellom å beholde butikktokener kun på telefonen (standard) eller slå på kryptert serversynkronisering etter å ha godkjent en tydelig informasjonsside, og nettappen/PWA viser nå direktetilkoblingsstatus fra serveren med frakobling og umiddelbar sletting av servertokener uten å lagre påloggingsdata i nettleseren.
+
 ## 2026-12-20
 
 - Detaljsiden for en lageroppføring tilbyr ikke lenger redigering av produktet; produkter redigeres kun fra produktmodulen.

@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/material3_config.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
 import 'package:vector_graphics/vector_graphics.dart';
 
-/// One store connection: logo, name, status, an explanation when it needs
-/// attention, and its actions.
+/// One store connection: logo, name, lifecycle status, an explanation when it
+/// needs attention or mobile linking, and its actions.
 class ConnectionTile extends StatelessWidget {
   const ConnectionTile({
     super.key,
@@ -15,6 +16,8 @@ class ConnectionTile extends StatelessWidget {
     required this.busy,
     required this.onConnect,
     required this.onDisconnect,
+    this.isWeb = false,
+    this.capabilityDecision,
   });
 
   static const _logoSize = 40.0;
@@ -24,6 +27,8 @@ class ConnectionTile extends StatelessWidget {
   final bool busy;
   final VoidCallback onConnect;
   final VoidCallback onDisconnect;
+  final bool isWeb;
+  final EffectiveCapabilityDecision? capabilityDecision;
 
   @override
   Widget build(BuildContext context) {
@@ -31,66 +36,134 @@ class ConnectionTile extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
     final status = connection.status;
+    final lifecycle = connection.lifecycleState;
     final args = {'provider': source.displayName};
+    final isServerStored = connection.custody == CredentialCustody.serverBff;
+    final hasExistingConnection = connection.isConnected || isServerStored;
+    final capabilityUnavailable =
+        capabilityDecision?.showTemporarilyUnavailable ?? false;
+    final canConnect = capabilityDecision?.canStartNewConnection ?? true;
 
-    final (IconData icon, String label, Color color) = switch (status) {
-      Status.connected => (
-        Icons.check_circle,
-        'settings.integrations.status.connected'.tr(),
-        colorScheme.primary,
-      ),
-      Status.reconnect_required => (
-        Icons.warning_amber_rounded,
-        'settings.integrations.status.reconnectRequired'.tr(),
-        colorScheme.error,
-      ),
-      Status.unavailable => (
-        Icons.cloud_off_outlined,
-        'settings.integrations.status.unavailable'.tr(),
-        colorScheme.tertiary,
-      ),
-      _ => (
-        Icons.link_off,
-        'settings.integrations.status.notConnected'.tr(),
-        colorScheme.onSurfaceVariant,
-      ),
-    };
-    final hint = switch (status) {
-      Status.reconnect_required => 'settings.integrations.reconnectHint'.tr(
-        namedArgs: args,
-      ),
-      Status.unavailable => 'settings.integrations.unavailableHint'.tr(
-        namedArgs: args,
-      ),
-      _ => null,
+    final (
+      IconData icon,
+      String label,
+      Color color,
+    ) = status == Status.mobile_only
+        ? (
+            Icons.link_off,
+            'settings.integrations.status.notConnected'.tr(),
+            colorScheme.onSurfaceVariant,
+          )
+        : capabilityUnavailable
+        ? (
+            Icons.cloud_off_outlined,
+            'settings.integrations.status.unavailable'.tr(),
+            colorScheme.tertiary,
+          )
+        : switch (lifecycle) {
+            ConnectionLifecycleState.connectedLocal => (
+              Icons.check_circle,
+              connection.hasBffStatus
+                  ? 'settings.integrations.status.connectedLocal'.tr()
+                  : 'settings.integrations.status.connected'.tr(),
+              colorScheme.primary,
+            ),
+            ConnectionLifecycleState.connectedServer => (
+              Icons.cloud_done_outlined,
+              'settings.integrations.status.connectedServer'.tr(),
+              colorScheme.primary,
+            ),
+            ConnectionLifecycleState.needsReconnect => (
+              Icons.warning_amber_rounded,
+              'settings.integrations.status.reconnectRequired'.tr(),
+              colorScheme.error,
+            ),
+            ConnectionLifecycleState.unavailable => (
+              Icons.cloud_off_outlined,
+              'settings.integrations.status.unavailable'.tr(),
+              colorScheme.tertiary,
+            ),
+            ConnectionLifecycleState.disconnected => (
+              Icons.link_off,
+              'settings.integrations.status.notConnected'.tr(),
+              colorScheme.onSurfaceVariant,
+            ),
+          };
+
+    final hint = capabilityUnavailable && status != Status.mobile_only
+        ? (hasExistingConnection
+              ? 'settings.integrations.unavailableHint'.tr(namedArgs: args)
+              : 'settings.integrations.unavailableConnectHint'.tr(
+                  namedArgs: args,
+                ))
+        : switch (lifecycle) {
+            ConnectionLifecycleState.needsReconnect =>
+              isWeb
+                  ? 'settings.integrations.webReconnectHint'.tr(namedArgs: args)
+                  : 'settings.integrations.reconnectHint'.tr(namedArgs: args),
+            ConnectionLifecycleState.unavailable =>
+              hasExistingConnection
+                  ? 'settings.integrations.unavailableHint'.tr(namedArgs: args)
+                  : 'settings.integrations.unavailableConnectHint'.tr(
+                      namedArgs: args,
+                    ),
+            ConnectionLifecycleState.disconnected
+                when isWeb && connection.hasBffStatus =>
+              'settings.integrations.webConnectGuidance'.tr(namedArgs: args),
+            _ => null,
+          };
+
+    final hintIcon = switch ((capabilityUnavailable, lifecycle)) {
+      (true, _) => Icons.lock_clock_outlined,
+      (false, ConnectionLifecycleState.disconnected) =>
+        Icons.phone_android_outlined,
+      (false, _) => Icons.lock_clock_outlined,
     };
 
-    final disconnect = 'settings.integrations.actions.disconnect'.tr();
+    final disconnectLabel = isServerStored
+        ? 'settings.integrations.actions.disconnectDeleteTokens'.tr()
+        : 'settings.integrations.actions.disconnect'.tr();
+
     final actions = <Widget>[
-      if (status == Status.not_configured)
+      if (lifecycle == ConnectionLifecycleState.disconnected &&
+          !isWeb &&
+          canConnect)
         FilledButton(
           onPressed: busy ? null : onConnect,
           child: Text('settings.integrations.actions.connect'.tr()),
         ),
-      if (status == Status.reconnect_required) ...[
-        FilledButton.icon(
-          onPressed: busy ? null : onConnect,
-          icon: const Icon(Icons.refresh),
-          label: Text('settings.integrations.actions.reconnect'.tr()),
-        ),
+      if (lifecycle == ConnectionLifecycleState.needsReconnect && !isWeb) ...[
+        if (canConnect)
+          FilledButton.icon(
+            onPressed: busy ? null : onConnect,
+            icon: const Icon(Icons.refresh),
+            label: Text('settings.integrations.actions.reconnect'.tr()),
+          ),
         TextButton(
           onPressed: busy ? null : onDisconnect,
-          child: Text(disconnect),
+          child: Text(disconnectLabel),
         ),
       ],
-      if (status == Status.connected || status == Status.unavailable)
+      if (lifecycle == ConnectionLifecycleState.needsReconnect && isWeb)
         OutlinedButton(
           style: OutlinedButton.styleFrom(
             foregroundColor: colorScheme.error,
             side: BorderSide(color: colorScheme.error),
           ),
           onPressed: busy ? null : onDisconnect,
-          child: Text(disconnect),
+          child: Text(disconnectLabel),
+        ),
+      if (lifecycle == ConnectionLifecycleState.connectedLocal ||
+          lifecycle == ConnectionLifecycleState.connectedServer ||
+          (lifecycle == ConnectionLifecycleState.unavailable &&
+              hasExistingConnection))
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: colorScheme.error,
+            side: BorderSide(color: colorScheme.error),
+          ),
+          onPressed: busy ? null : onDisconnect,
+          child: Text(disconnectLabel),
         ),
     ];
 
@@ -144,6 +217,16 @@ class ConnectionTile extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (connection.bffStatusMessage case final message?
+                        when message.trim().isNotEmpty) ...[
+                      const SizedBox(height: Material3Config.spacing2),
+                      Text(
+                        message,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -163,7 +246,7 @@ class ConnectionTile extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.lock_clock_outlined, color: color),
+                    Icon(hintIcon, color: color),
                     const SizedBox(width: Material3Config.spacing12),
                     Expanded(
                       child: Text(

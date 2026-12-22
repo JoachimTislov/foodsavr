@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:foodsavr/constants/material3_config.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:go_router/go_router.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -9,11 +11,21 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// Runs the sign-in flow of the source adapter [sourceId]. An unknown id
 /// fails the connection and closes the page. A source that does not use the
 /// shared WebView connects without it, behind a progress indicator.
+///
+/// On Web/PWA (`kIsWeb` or [OAuthController.isWebPlatform]), refuses to
+/// instantiate the native WebView and displays an honest mobile-required
+/// notice instead (#249).
 class WebView extends StatefulWidget {
   final String sourceId;
   final OAuthController controller;
+  final bool? isWebOverride;
 
-  const WebView({super.key, required this.sourceId, required this.controller});
+  const WebView({
+    super.key,
+    required this.sourceId,
+    required this.controller,
+    this.isWebOverride,
+  });
 
   @override
   State<WebView> createState() => _WebViewState();
@@ -23,6 +35,9 @@ class _WebViewState extends State<WebView> {
   late final OAuthController _controller = widget.controller;
   late Future<void> _initializationFuture;
   var _generation = 0;
+
+  bool get _isWeb =>
+      widget.isWebOverride ?? (kIsWeb || _controller.isWebPlatform);
 
   @override
   void initState() {
@@ -46,6 +61,7 @@ class _WebViewState extends State<WebView> {
   /// previous provider's page, so a WebView source clears that session
   /// before [OAuthController.connect] and before the widget is shown.
   Future<void> _initializeConnection() async {
+    if (_isWeb) return;
     final generation = _generation;
     final frame = Completer<void>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -89,7 +105,9 @@ class _WebViewState extends State<WebView> {
 
   @override
   void dispose() {
-    _controller.cancelConnection();
+    if (!_isWeb) {
+      _controller.cancelConnection();
+    }
     super.dispose();
   }
 
@@ -97,6 +115,45 @@ class _WebViewState extends State<WebView> {
   Widget build(BuildContext context) {
     final source = _controller.sources.byId(widget.sourceId);
     final name = source?.displayName;
+
+    if (_isWeb) {
+      final theme = Theme.of(context);
+      return Scaffold(
+        appBar: AppBar(title: Text(name ?? 'settings.integrations.title'.tr())),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(Material3Config.spacing24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.phone_android_outlined,
+                    size: 48,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(height: Material3Config.spacing16),
+                  Text(
+                    'settings.integrations.webViewUnsupported'.tr(),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                  if (Navigator.of(context).canPop()) ...[
+                    const SizedBox(height: Material3Config.spacing16),
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      child: Text('common.close'.tr()),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final usesWebView = source?.usesWebView ?? false;
     return Scaffold(
       appBar: AppBar(

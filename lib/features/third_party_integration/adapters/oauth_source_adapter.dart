@@ -46,6 +46,9 @@ class OAuthSourceAdapter implements SourceAdapter {
   Future<void> disconnect({String? account}) =>
       oauth.disconnect(provider, account: account);
 
+  Future<void> clearLocalGrant({String? account}) =>
+      oauth.clearLocalGrant(provider, account: account);
+
   @override
   Future<TransactionPage> listTransactions({String? since}) async =>
       throw SourceException(

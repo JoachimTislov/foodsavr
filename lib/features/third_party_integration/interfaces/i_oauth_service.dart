@@ -23,6 +23,11 @@ abstract class IOAuthService {
   /// [account] is the one that opened the confirmation. When it is no longer
   /// signed in, the disconnect does nothing.
   Future<void> disconnect(Provider provider, {String? account});
+
+  /// Clears locally stored tokens for [provider] without revoking the grant
+  /// at the store's OAuth revocation endpoint.
+  Future<void> clearLocalGrant(Provider provider, {String? account});
+
   Future<Map<String, dynamic>?> fetchUserProfile(Provider provider);
   WebViewController get webViewController;
 }

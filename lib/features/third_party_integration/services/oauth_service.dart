@@ -252,6 +252,10 @@ class OAuthService implements IOAuthService {
   Future<void> disconnect(Provider provider, {String? account}) =>
       _credentials.revoke(provider, account: account);
 
+  @override
+  Future<void> clearLocalGrant(Provider provider, {String? account}) =>
+      _credentials.clearLocalGrant(provider, account: account);
+
   Future<DateTime?> expiresAt(Provider provider) async {
     final expiresAt = await _secureStorage.read(provider, Key.expires_at);
     return expiresAt == null ? null : DateTime.tryParse(expiresAt);

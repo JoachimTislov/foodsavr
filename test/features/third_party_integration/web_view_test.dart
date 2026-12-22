@@ -215,6 +215,38 @@ void main() {
     expect(webSource.connects, 1);
     expect(find.byType(WebViewWidget), findsOneWidget);
   });
+
+  testWidgets('refuses to run native WebView on Web/PWA (#249)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        path: 'assets/translations',
+        assetLoader: TestTranslationLoader(),
+        fallbackLocale: const Locale('en'),
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            home: WebView(
+              sourceId: webSource.id,
+              controller: controller,
+              isWebOverride: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WebViewWidget), findsNothing);
+    expect(webSource.connects, 0);
+    expect(platform.events, isEmpty);
+    verifyNever(() => oauth.webViewController);
+    expect(find.textContaining('FoodSavr mobile app'), findsOneWidget);
+  });
 }
 
 class _FakeSource implements SourceAdapter {

@@ -635,6 +635,35 @@ REMA_RECEIPTS=/receipts
 
     expect(await storage.read(provider, Key.access_token), isNull);
   });
+
+  test(
+    'clearLocalGrant clears local tokens without revoking at store',
+    () async {
+      await connect(expiresIn: const Duration(hours: 1));
+      final subject = credentials((_) => fail('unexpected HTTP call'));
+
+      await subject.clearLocalGrant(provider);
+
+      expect(requests, isEmpty);
+      for (final key in Key.values) {
+        expect(await storage.read(provider, key), isNull, reason: key.name);
+      }
+    },
+  );
+
+  test(
+    'clearLocalGrant for another account leaves signed-in tokens intact',
+    () async {
+      await connect(expiresIn: const Duration(hours: 1));
+      final subject = credentials((_) => fail('unexpected HTTP call'));
+
+      await subject.clearLocalGrant(provider, account: 'someone-else');
+
+      expect(requests, isEmpty);
+      expect(await storage.read(provider, Key.access_token), 'old-access');
+      expect(await storage.read(provider, Key.refresh_token), 'refresh');
+    },
+  );
 }
 
 /// Secure storage that lets a test act between individual writes.

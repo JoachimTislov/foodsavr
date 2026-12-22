@@ -39,6 +39,15 @@ When a capability is `quarantined` or `disabled` while the top-level Remote Conf
 
 **Public/private boundary:** Because this repository is public, client code, specs, config, and tests MUST remain strictly chain-agnostic. Reverse-engineered store endpoints, private store headers, and store OAuth client IDs are never committed here and stay behind private server-side BFF configuration or environment injection.
 
+## Credential storage modes, proxy consent, and mobile handoff
+
+`CredentialStoragePreferences` (`lib/features/third_party_integration/services/credential_storage_preferences.dart`) persists each signed-in account's `CredentialStorageMode` (`deviceOnly` by default, or `serverBff`) and `ProxyConsentRecord` (`version`, `acceptedAt`, `bffHost`) in `LocalKeyValueStore` under `owner:{uid}:integration_credentials` so preferences are isolated per account and erased by `AccountErasureRunner`.
+
+- **Device-only mode (default on mobile):** Store OAuth tokens stay strictly in the device's `SecureStorage` (Keychain/Keystore) and are never sent to the BFF.
+- **Server-synced mode (opt-in on mobile when BFF is configured):** Switching to `serverBff` or connecting in `serverBff` mode requires explicit acceptance of `ProxyConsentSheet` (`currentProxyConsentVersion` matching the configured `bffHost`). On connect or upgrade, `OAuthController` hands tokens off to `IIntegrationBffClient.handoffTokens` over TLS and clears the local device grant via `StoreCredentials.clearLocalGrant` without calling the store's revocation URL (so the handed-off refresh token remains valid).
+- **Switching back & disconnect:** Switching `serverBff` -> `deviceOnly` immediately purges server-side tokens via `IIntegrationBffClient.disconnect`. Disconnecting a server-backed connection from mobile or Web/PWA purges server tokens and notifies `onSourceDisconnected`.
+- **Web/PWA:** Never opens native WebViews (`/settings/web-view` refuses WebView creation on web) and never stores store refresh tokens in browser storage. When the BFF is configured, the connection list renders live BFF lifecycle states (`connectedServer`, `needsReconnect`, `disconnected`, `unavailable`), allows server disconnect, and guides users to link or reconnect in the mobile app.
+
 ## Built (absorbed from code @ 103a70f)
 
 - **Rema** — `RemaAdapter` over the implemented client `lib/features/third_party_integration/clients/rema_client.dart` and `base_client.dart`.
