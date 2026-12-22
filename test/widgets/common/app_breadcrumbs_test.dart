@@ -8,6 +8,7 @@ import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/utils/app_theme.dart';
 import 'package:foodsavr/utils/platform_capabilities.dart';
 import 'package:foodsavr/widgets/common/app_breadcrumbs.dart';
+import 'package:foodsavr/widgets/settings/settings_section_id.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -88,6 +89,19 @@ void main() {
       );
       expect(custom.last.translationKey, isNull);
       expect(custom.last.fallbackLabel, 'Custom View');
+
+      for (final section in SettingsSectionId.values) {
+        final crumbs = AppBreadcrumbs.resolveBreadcrumbs(
+          '/settings/${section.path}',
+        );
+        expect(crumbs.first.translationKey, 'settings.title');
+        expect(
+          crumbs.last.translationKey,
+          isNotNull,
+          reason: 'Missing breadcrumb translation key for ${section.path}',
+        );
+        expect(crumbs.last.resolveLabel(), section.label);
+      }
     },
   );
 

@@ -18,6 +18,7 @@ import '../services/collection_service.dart';
 import '../services/data_export_service.dart';
 import '../services/feature_module_resolver.dart';
 import '../utils/theme_notifier.dart';
+import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/master_detail_layout.dart';
 import '../widgets/settings/about_section.dart';
@@ -154,7 +155,9 @@ class _SettingsViewState extends State<SettingsView> {
           textAlign: TextAlign.center,
         ),
         centerTitle: true,
-        leading: drilledIn ? BackButton(onPressed: _closeSection) : null,
+        leading: drilledIn && !AppBreadcrumbs.handlesBack(context)
+            ? BackButton(onPressed: _closeSection)
+            : null,
         automaticallyImplyLeading: false,
       ),
       body: StreamBuilder<User?>(

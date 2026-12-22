@@ -55,23 +55,9 @@ class DashboardController extends ChangeNotifier {
   List<ReceiptRecord> _receiptRecords = const [];
   int _loadGeneration = 0;
   int? _loadedExpiringSoonDays;
-  bool _expiredBannerDismissed = false;
 
   /// Products with an expired quantity, oldest first.
   List<StockedProduct> get expired => _expired;
-
-  /// Whether the "Expired" section banner shows: it renders while there are
-  /// expired products and the user has not dismissed it this session.
-  bool get expiredBannerVisible =>
-      !_expiredBannerDismissed && _expired.isNotEmpty;
-
-  /// Hides the "Expired" section banner for this session.
-  void dismissExpiredBanner() {
-    if (_expiredBannerDismissed) return;
-    _expiredBannerDismissed = true;
-    notifyListeners();
-  }
-
   List<StockedProduct> get expiringSoon => _expiringSoon;
   List<Collection> get inventories => _inventories;
   List<Collection> get shoppingLists => _shoppingLists;
