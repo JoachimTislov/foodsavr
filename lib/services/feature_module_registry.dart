@@ -35,6 +35,7 @@ abstract final class FeatureModuleIds {
     facebookAuth,
     activity,
     basicInsights,
+    loyaltyCards,
   ];
 }
 

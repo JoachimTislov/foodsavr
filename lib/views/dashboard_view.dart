@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:watch_it/watch_it.dart';
 
@@ -311,6 +312,22 @@ class DashboardView extends WatchingWidget {
                 hidden: insights.emptyActions,
                 canTransfer: inventories.length > 1,
               ),
+              if (FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.loyaltyCards,
+              )) ...[
+                const SizedBox(height: Material3Config.spacing12),
+                Card(
+                  key: const Key('dashboard_loyalty_cards_tile'),
+                  child: ListTile(
+                    leading: const Icon(Icons.credit_card_outlined),
+                    title: Text('loyaltyCards.title'.tr()),
+                    subtitle: Text('loyaltyCards.dashboardSubtitle'.tr()),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => GoRouter.maybeOf(context)?.push('/cards'),
+                  ),
+                ),
+              ],
               gap,
               if (controller.isEmptyAccount) ...[
                 AccountKickstartCard(

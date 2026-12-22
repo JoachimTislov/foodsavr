@@ -46,6 +46,10 @@ class FeatureModulesSection extends StatelessWidget {
       'settings.modules.basicInsights'.tr(),
       Icons.insights_outlined,
     ),
+    FeatureModuleIds.loyaltyCards => (
+      'settings.modules.loyaltyCards'.tr(),
+      Icons.credit_card_outlined,
+    ),
     _ => null,
   };
 

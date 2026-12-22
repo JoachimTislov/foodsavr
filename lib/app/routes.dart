@@ -28,6 +28,7 @@ import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/views/dynamic_collection_view.dart';
 import 'package:foodsavr/views/landing_page_view.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
+import 'package:foodsavr/views/loyalty_cards_view.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/views/pending_items_view.dart';
 import 'package:foodsavr/views/product_list_view.dart';
@@ -213,6 +214,21 @@ final List<RouteBase> captureRoutes = [
         toLocationId: extra['toLocationId'] ?? '',
         fromLocationName: extra['fromLocationName'] ?? '',
         toLocationName: extra['toLocationName'] ?? '',
+      );
+      return getIt.isRegistered<FeatureModuleResolver>()
+          ? FeatureModuleResolverScope(
+              resolver: getIt<FeatureModuleResolver>(),
+              child: view,
+            )
+          : view;
+    },
+  ),
+  GoRoute(
+    path: '/cards',
+    redirect: mappedFeatureModuleRedirect,
+    builder: (context, state) {
+      final view = LoyaltyCardsView(
+        initialSourceId: state.uri.queryParameters['source'],
       );
       return getIt.isRegistered<FeatureModuleResolver>()
           ? FeatureModuleResolverScope(

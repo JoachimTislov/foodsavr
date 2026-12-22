@@ -55,10 +55,12 @@ void main() {
     expect(find.text('Shopping lists'), findsOneWidget);
     expect(find.text('Activity'), findsOneWidget);
     expect(find.text('Insights'), findsOneWidget);
-    expect(find.byType(SwitchListTile), findsNWidgets(7));
+    expect(find.text('Loyalty cards'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNWidgets(8));
     expect(shown(tester, FeatureModuleIds.barcodeScan), isTrue);
     expect(shown(tester, FeatureModuleIds.inventory), isTrue);
     expect(shown(tester, FeatureModuleIds.sharedCatalog), isTrue);
+    expect(shown(tester, FeatureModuleIds.loyaltyCards), isTrue);
   });
 
   testWidgets('turning a module off hides it and syncs the choice', (
@@ -167,6 +169,7 @@ void main() {
         'module_shopping_lists',
         'module_activity',
         'module_basic_insights',
+        'module_loyalty_cards',
       },
     );
     addTearDown(resolver.dispose);
