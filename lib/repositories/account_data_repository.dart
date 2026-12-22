@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:foodsavr/features/loyalty_cards/services/home_widget_sync_service.dart';
 import 'package:injectable/injectable.dart';
 
 import '../contracts/ids.dart';
@@ -13,23 +14,25 @@ class AccountDataRepository implements IAccountDataRepository {
     this._firestore,
     this._preferences, {
     AccountErasureRunner? erasureRunner,
-  }) : _erasureRunner = erasureRunner;
+    HomeWidgetSyncService? homeWidgetSync,
+  }) : _erasureRunner = erasureRunner,
+       _homeWidgetSync = homeWidgetSync;
 
   final FirebaseFirestore _firestore;
   final IPreferencesRepository _preferences;
   final AccountErasureRunner? _erasureRunner;
+  final HomeWidgetSyncService? _homeWidgetSync;
 
   @override
-  Future<void> deleteForUser(String userId) =>
-      _preferences.deleteForUser(userId, () async {
-        // The runner erases every domain's data, the legacy raw events, the
-        // legacy documents, and the local store (D7 / B1, ADR 0013).
-        final runner = _erasureRunner;
-        if (runner != null) {
-          await runner.erasePersonalAccount(OwnerId(userId));
-          return;
-        }
-
+  Future<void> deleteForUser(String userId) => _preferences.deleteForUser(
+    userId,
+    () async {
+      // The runner erases every domain's data, the legacy raw events, the
+      // legacy documents, and the local store (D7 / B1, ADR 0013).
+      final runner = _erasureRunner;
+      if (runner != null) {
+        await runner.erasePersonalAccount(OwnerId(userId));
+      } else {
         // Without a runner, erase at least what this repository always erased:
         // the legacy documents, in chunks so an account with more than 500 of
         // them no longer overflows a single batch.
@@ -45,7 +48,15 @@ class AccountDataRepository implements IAccountDataRepository {
           _firestore.doc('users/$userId/settings/preferences'),
           _firestore.doc('users/$userId'),
         ]);
-      });
+      }
+
+      try {
+        await _homeWidgetSync?.clear();
+      } catch (_) {
+        // Non-fatal: widget cleanup must never block account deletion.
+      }
+    },
+  );
 
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _ownedDocuments(
     String collection,

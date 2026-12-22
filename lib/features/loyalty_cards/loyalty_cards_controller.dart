@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
 import 'package:foodsavr/features/loyalty_cards/models/loyalty_card_entry.dart';
+import 'package:foodsavr/features/loyalty_cards/services/home_widget_sync_service.dart';
 import 'package:foodsavr/features/loyalty_cards/services/loyalty_card_store.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
@@ -28,10 +29,12 @@ class LoyaltyCardsController extends ChangeNotifier {
     this._availabilityEvaluator,
     this._adapterRegistry,
     this._logger, {
+    HomeWidgetSyncService? homeWidgetSync,
     @ignoreParam Clock? clock,
     @ignoreParam Duration refreshLeadTime = const Duration(seconds: 15),
     @ignoreParam bool? isModuleEnabledOverride,
-  }) : _clock = clock ?? const Clock(),
+  }) : _homeWidgetSync = homeWidgetSync,
+       _clock = clock ?? const Clock(),
        _refreshLeadTime = refreshLeadTime,
        _isModuleEnabledOverride = isModuleEnabledOverride;
 
@@ -41,6 +44,7 @@ class LoyaltyCardsController extends ChangeNotifier {
   final IntegrationAvailabilityEvaluator _availabilityEvaluator;
   final SourceAdapterRegistry _adapterRegistry;
   final Logger _logger;
+  final HomeWidgetSyncService? _homeWidgetSync;
   final Clock _clock;
   final Duration _refreshLeadTime;
   final bool? _isModuleEnabledOverride;
@@ -144,7 +148,7 @@ class LoyaltyCardsController extends ChangeNotifier {
 
   /// Loads saved local static cards, cached BFF static codes, connected BFF
   /// chains, and capability quarantine state.
-  Future<void> load({String? initialSourceId}) async {
+  Future<void> load({String? initialSourceId, String? initialCardId}) async {
     if (_disposed) return;
     final generation = ++_loadGeneration;
     final ownerId = _authService.getUserId();
@@ -189,7 +193,11 @@ class LoyaltyCardsController extends ChangeNotifier {
     _capabilities = capabilities;
     _cards = _mergeCards(storedCards, bffConnections, capabilities);
 
-    if (initialSourceId != null && initialSourceId.trim().isNotEmpty) {
+    if (initialCardId != null &&
+        initialCardId.trim().isNotEmpty &&
+        _selectCardInternal(initialCardId.trim())) {
+      // Selected exact card from deep link.
+    } else if (initialSourceId != null && initialSourceId.trim().isNotEmpty) {
       _selectSourceInternal(initialSourceId.trim());
     } else if (_activeCardId != null &&
         _cards.any((card) => card.id == _activeCardId)) {
@@ -215,6 +223,7 @@ class LoyaltyCardsController extends ChangeNotifier {
 
     _isLoading = false;
     _notify();
+    await _syncHomeWidget();
 
     await _activateSelectedCard();
   }
@@ -332,11 +341,10 @@ class LoyaltyCardsController extends ChangeNotifier {
   /// Selects a card by its [cardId].
   Future<void> selectCard(String cardId) async {
     if (_disposed || _activeCardId == cardId) return;
-    final target = _cards.where((c) => c.id == cardId).firstOrNull;
-    if (target == null) return;
+    if (!_selectCardInternal(cardId)) return;
 
-    _setActiveCard(target);
     _notify();
+    await _syncHomeWidget();
     await _activateSelectedCard();
   }
 
@@ -345,8 +353,16 @@ class LoyaltyCardsController extends ChangeNotifier {
     if (_disposed) return;
     if (_selectSourceInternal(sourceId)) {
       _notify();
+      await _syncHomeWidget();
       await _activateSelectedCard();
     }
+  }
+
+  bool _selectCardInternal(String cardId) {
+    final target = _cards.where((c) => c.id == cardId).firstOrNull;
+    if (target == null) return false;
+    _setActiveCard(target);
+    return true;
   }
 
   bool _selectSourceInternal(String sourceId) {
@@ -756,6 +772,7 @@ class LoyaltyCardsController extends ChangeNotifier {
         else
           existing,
     ];
+    await _syncHomeWidget();
   }
 
   void _startCountdownTimer() {
@@ -837,6 +854,7 @@ class LoyaltyCardsController extends ChangeNotifier {
     _cards = List.unmodifiable([..._cards, saved]);
     _setActiveCard(saved);
     _notify();
+    await _syncHomeWidget();
     await _activateSelectedCard();
     return saved;
   }
@@ -874,9 +892,11 @@ class LoyaltyCardsController extends ChangeNotifier {
     if (_activeCardId == id) {
       _setActiveCard(saved);
       _notify();
+      await _syncHomeWidget();
       await _activateSelectedCard();
     } else {
       _notify();
+      await _syncHomeWidget();
     }
     return saved;
   }
@@ -912,10 +932,17 @@ class LoyaltyCardsController extends ChangeNotifier {
         _isShowingCachedStaticFallback = false;
       }
       _notify();
+      await _syncHomeWidget();
       await _activateSelectedCard();
     } else {
       _notify();
+      await _syncHomeWidget();
     }
+  }
+
+  Future<void> _syncHomeWidget() async {
+    if (_disposed) return;
+    await _homeWidgetSync?.syncCards(_cards, activeCardId: _activeCardId);
   }
 
   String _requireOwnerId() {

@@ -229,6 +229,7 @@ final List<RouteBase> captureRoutes = [
     builder: (context, state) {
       final view = LoyaltyCardsView(
         initialSourceId: state.uri.queryParameters['source'],
+        initialCardId: state.uri.queryParameters['card'],
       );
       return getIt.isRegistered<FeatureModuleResolver>()
           ? FeatureModuleResolverScope(

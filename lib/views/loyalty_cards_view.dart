@@ -25,12 +25,14 @@ class LoyaltyCardsView extends StatefulWidget {
   const LoyaltyCardsView({
     super.key,
     this.initialSourceId,
+    this.initialCardId,
     this.controller,
     this.wakeLock,
     this.openUrl,
   });
 
   final String? initialSourceId;
+  final String? initialCardId;
   final LoyaltyCardsController? controller;
   final ScreenWakeLock? wakeLock;
   final Future<bool> Function(Uri)? openUrl;
@@ -54,7 +56,12 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
 
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? getIt<LoyaltyCardsController>();
-    unawaited(_controller.load(initialSourceId: widget.initialSourceId));
+    unawaited(
+      _controller.load(
+        initialSourceId: widget.initialSourceId,
+        initialCardId: widget.initialCardId,
+      ),
+    );
   }
 
   @override
@@ -67,7 +74,10 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
   @override
   void didUpdateWidget(covariant LoyaltyCardsView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialSourceId != null &&
+    if (widget.initialCardId != null &&
+        widget.initialCardId != oldWidget.initialCardId) {
+      unawaited(_controller.selectCard(widget.initialCardId!));
+    } else if (widget.initialSourceId != null &&
         widget.initialSourceId != oldWidget.initialSourceId) {
       unawaited(_controller.selectSource(widget.initialSourceId!));
     }
