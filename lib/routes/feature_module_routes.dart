@@ -21,6 +21,7 @@ const featureModuleRoutes = {
   '/shopping-lists': FeatureModuleIds.shoppingLists,
   '/settings/integrations': FeatureModuleIds.storePurchaseSync,
   '/settings/web-view': FeatureModuleIds.storePurchaseSync,
+  '/cards': FeatureModuleIds.loyaltyCards,
 };
 
 /// Closes an open page whose feature module went off, as by a Remote Config

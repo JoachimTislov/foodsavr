@@ -134,6 +134,16 @@ third_party_integrations:
       domain: integrations
       status: built
       description: Per-account credential storage mode and proxy consent persistence in LocalKeyValueStore
+    - id: loyalty_card_store
+      anchor: lib/features/loyalty_cards/services/loyalty_card_store.dart
+      domain: integrations
+      status: built
+      description: Per-owner offline storage for manual static EAN-13 cards and cached static BFF loyalty payloads
+    - id: screen_wake_lock
+      anchor: lib/services/screen_wake_lock.dart
+      domain: integrations
+      status: built
+      description: Platform-abstracted checkout screen wake lock (Android MethodChannel and PWA Screen Wake Lock API)
 
 core_package:
   id: core

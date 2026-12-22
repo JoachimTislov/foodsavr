@@ -203,7 +203,8 @@ modules:
     userHideable: true
     trialable: false
     remoteConfigKey: module_loyalty_cards
-    status: spec-ahead
+    status: built
+    anchor: lib/views/loyalty_cards_view.dart
     issues: ["#1040", "#1041", "#1043"]
 
   # Paid on-device automation (Plus picks 2; Pro and Family get all; one 14-day trial each).

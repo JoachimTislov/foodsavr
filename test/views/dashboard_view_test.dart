@@ -723,4 +723,24 @@ void main() {
     expect(find.text('Expired'), findsWidgets);
     expect(find.text('Expired 3 days ago'), findsOneWidget);
   });
+
+  testWidgets('shows Loyalty Cards tile unless module_loyalty_cards is off', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(
+      find.byKey(const Key('dashboard_loyalty_cards_tile')),
+      findsOneWidget,
+    );
+
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    await pump(
+      tester,
+      modules: FeatureModuleRegistry.parse(
+        catalog,
+        remoteEnabled: (key) => key != 'module_loyalty_cards',
+      ),
+    );
+    expect(find.byKey(const Key('dashboard_loyalty_cards_tile')), findsNothing);
+  });
 }
