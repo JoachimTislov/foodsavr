@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:foodsavr/contracts/integration_capabilities.dart';
+import 'package:foodsavr/features/loyalty_cards/services/home_widget_sync_service.dart';
+import 'package:foodsavr/features/loyalty_cards/services/loyalty_card_store.dart';
 import 'package:foodsavr/features/third_party_integration/adapters/oauth_source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:foodsavr/features/third_party_integration/models/credential_storage_mode.dart';
@@ -26,6 +28,8 @@ class OAuthController extends ChangeNotifier {
     IIntegrationBffClient? bffClient,
     IntegrationAvailabilityEvaluator? availabilityEvaluator,
     CredentialStoragePreferences? storagePreferences,
+    LoyaltyCardStore? loyaltyCardStore,
+    HomeWidgetSyncService? homeWidgetSync,
     @ignoreParam bool? isWebOverride,
     @ignoreParam Future<void> Function(String sourceId)? onSourceDisconnected,
   }) : sources = sources ?? SourceAdapterRegistry.connectable(_oauthService),
@@ -33,6 +37,8 @@ class OAuthController extends ChangeNotifier {
        _availabilityEvaluator =
            availabilityEvaluator ?? const IntegrationAvailabilityEvaluator(),
        _storagePreferences = storagePreferences,
+       _loyaltyCardStore = loyaltyCardStore,
+       _homeWidgetSync = homeWidgetSync,
        _isWebOverride = isWebOverride,
        _onSourceDisconnected = onSourceDisconnected;
 
@@ -41,6 +47,8 @@ class OAuthController extends ChangeNotifier {
   final IIntegrationBffClient? _bffClient;
   final IntegrationAvailabilityEvaluator _availabilityEvaluator;
   final CredentialStoragePreferences? _storagePreferences;
+  final LoyaltyCardStore? _loyaltyCardStore;
+  final HomeWidgetSyncService? _homeWidgetSync;
   final bool? _isWebOverride;
   final Future<void> Function(String sourceId)? _onSourceDisconnected;
 
@@ -570,6 +578,7 @@ class OAuthController extends ChangeNotifier {
           if (error.kind != SourceErrorKind.notConnected) rethrow;
         }
         await _onSourceDisconnected?.call(sourceId);
+        await _syncAfterSourceDisconnect(sourceId, account: account);
       }
 
       if (_oauthService.signedInAccount != account ||
@@ -636,6 +645,7 @@ class OAuthController extends ChangeNotifier {
         }
       }
       await _onSourceDisconnected?.call(id);
+      await _syncAfterSourceDisconnect(id, account: sessionAccount);
     } catch (error, stack) {
       _logger.e(
         'Failed to disconnect grocery provider',
@@ -646,6 +656,23 @@ class OAuthController extends ChangeNotifier {
       activeSource = null;
       await loadConnections();
     }
+  }
+
+  Future<void> _syncAfterSourceDisconnect(
+    String sourceId, {
+    String? account,
+  }) async {
+    if (account == null ||
+        account.trim().isEmpty ||
+        _loyaltyCardStore == null) {
+      return;
+    }
+    await _loyaltyCardStore.clearSourceCache(account, sourceId);
+    await _homeWidgetSync?.onSourceDisconnected(
+      account,
+      sourceId,
+      _loyaltyCardStore,
+    );
   }
 
   /// Connects the source [id]; an unknown id fails the connection.

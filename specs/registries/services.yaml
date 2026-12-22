@@ -139,6 +139,11 @@ third_party_integrations:
       domain: integrations
       status: built
       description: Per-owner offline storage for manual static EAN-13 cards and cached static BFF loyalty payloads
+    - id: home_widget_sync_service
+      anchor: lib/features/loyalty_cards/services/home_widget_sync_service.dart
+      domain: integrations
+      status: built
+      description: Syncs sanitized loyalty card metadata and offline static EAN-13 payloads to mobile OS home-screen widgets (Android AppWidget and iOS WidgetKit contract)
     - id: screen_wake_lock
       anchor: lib/services/screen_wake_lock.dart
       domain: integrations

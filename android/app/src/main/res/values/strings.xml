@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loyalty_widget_name">Loyalty Card</string>
+    <string name="loyalty_widget_description">Quick access to your saved loyalty card barcode at checkout.</string>
+    <string name="loyalty_widget_empty_title">LettMat Loyalty Cards</string>
+    <string name="loyalty_widget_empty_subtitle">Add or connect a loyalty card in LettMat</string>
+    <string name="loyalty_widget_tap_for_qr">Tap to open live QR code</string>
+    <string name="loyalty_widget_next_card">Next ›</string>
+    <string name="loyalty_widget_next_card_cd">Switch to next loyalty card</string>
+    <string name="loyalty_widget_barcode_cd">Loyalty card EAN-13 barcode</string>
+</resources>

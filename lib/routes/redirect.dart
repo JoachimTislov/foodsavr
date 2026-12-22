@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../constants/public_routes.dart';
 import '../interfaces/i_auth_service.dart';
 import '../services/web_access.dart';
+import 'loyalty_deep_link.dart';
 
 FutureOr<String?> redirect(
   BuildContext context,
@@ -23,6 +24,10 @@ FutureOr<String?> redirect(
   final canonicalPublic = PublicRoutes.canonicalize(uri.path);
   if (canonicalPublic != null) {
     return uri.path == canonicalPublic ? null : canonicalPublic;
+  }
+  final loyaltyDeepLink = resolveLoyaltyCardsDeepLink(uri);
+  if (loyaltyDeepLink != null && loyaltyDeepLink != uri.toString()) {
+    return loyaltyDeepLink;
   }
   final isDeletionSignIn = PublicRoutes.isDeletionSignIn(uri);
   if (uri.path == PublicRoutes.webAccess) {

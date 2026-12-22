@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:foodsavr/features/loyalty_cards/services/home_widget_sync_service.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
@@ -9,10 +10,15 @@ import '../interfaces/i_auth_service.dart';
 /// confirms first; a failure is shown in a snackbar.
 @lazySingleton
 class SignOutFlow {
-  const SignOutFlow(this._authService, this._logger);
+  const SignOutFlow(
+    this._authService,
+    this._logger, {
+    HomeWidgetSyncService? homeWidgetSync,
+  }) : _homeWidgetSync = homeWidgetSync;
 
   final IAuthService _authService;
   final Logger _logger;
+  final HomeWidgetSyncService? _homeWidgetSync;
 
   Future<void> run(BuildContext context) async {
     final authService = _authService;
@@ -23,6 +29,15 @@ class SignOutFlow {
     final failure = 'profile.error_sign_out'.tr();
     try {
       await authService.signOut();
+      try {
+        await _homeWidgetSync?.clear();
+      } catch (e, stack) {
+        _logger.w(
+          'Failed to clear home-screen widget on sign out',
+          error: e,
+          stackTrace: stack,
+        );
+      }
     } catch (e, stack) {
       _logger.e('Sign out failed', error: e, stackTrace: stack);
       messenger?.showSnackBar(SnackBar(content: Text(failure)));
