@@ -577,7 +577,9 @@ class OAuthController extends ChangeNotifier {
         } on SourceException catch (error) {
           if (error.kind != SourceErrorKind.notConnected) rethrow;
         }
-        await _onSourceDisconnected?.call(sourceId);
+        if (_oauthService.signedInAccount == account) {
+          await _onSourceDisconnected?.call(sourceId);
+        }
         await _syncAfterSourceDisconnect(sourceId, account: account);
       }
 
@@ -644,7 +646,9 @@ class OAuthController extends ChangeNotifier {
           if (error.kind != SourceErrorKind.notConnected) rethrow;
         }
       }
-      await _onSourceDisconnected?.call(id);
+      if (sessionAccount == _oauthService.signedInAccount) {
+        await _onSourceDisconnected?.call(id);
+      }
       await _syncAfterSourceDisconnect(id, account: sessionAccount);
     } catch (error, stack) {
       _logger.e(
@@ -668,6 +672,9 @@ class OAuthController extends ChangeNotifier {
       return;
     }
     await _loyaltyCardStore.clearSourceCache(account, sourceId);
+    if (account != _oauthService.signedInAccount) {
+      return;
+    }
     await _homeWidgetSync?.onSourceDisconnected(
       account,
       sourceId,

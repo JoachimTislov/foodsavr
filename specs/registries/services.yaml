@@ -144,6 +144,11 @@ third_party_integrations:
       domain: integrations
       status: built
       description: Syncs sanitized loyalty card metadata and offline static EAN-13 payloads to mobile OS home-screen widgets (Android AppWidget and iOS WidgetKit contract)
+    - id: loyalty_cards_erasure_handler
+      anchor: lib/features/loyalty_cards/services/loyalty_cards_erasure_handler.dart
+      domain: integrations
+      status: built
+      description: Erases owner loyalty cards (secure storage and local store) and clears home-screen widget payloads on GDPR account deletion
     - id: screen_wake_lock
       anchor: lib/services/screen_wake_lock.dart
       domain: integrations

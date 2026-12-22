@@ -4,7 +4,9 @@ import 'package:clock/clock.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
 import 'package:foodsavr/features/loyalty_cards/loyalty_cards_controller.dart';
@@ -13,6 +15,7 @@ import 'package:foodsavr/features/loyalty_cards/models/loyalty_card_entry.dart';
 import 'package:foodsavr/features/loyalty_cards/services/home_widget_bridge.dart';
 import 'package:foodsavr/features/loyalty_cards/services/home_widget_sync_service.dart';
 import 'package:foodsavr/features/loyalty_cards/services/loyalty_card_store.dart';
+import 'package:foodsavr/features/loyalty_cards/services/loyalty_cards_erasure_handler.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
@@ -48,6 +51,15 @@ class _RecordingBridge implements HomeWidgetPlatformBridge {
   Future<void> clearPayload() async {
     clearCount++;
     if (clearError != null) throw clearError!;
+  }
+}
+
+class _ThrowingClearHomeWidgetSyncService extends HomeWidgetSyncService {
+  _ThrowingClearHomeWidgetSyncService(super.logger, {super.bridge});
+
+  @override
+  Future<void> clear() async {
+    throw StateError('widget clear failed');
   }
 }
 
@@ -93,13 +105,15 @@ class _FakeBffClient implements IIntegrationBffClient {
 }
 
 class _FakeAdapter implements SourceAdapter {
-  _FakeAdapter(this.id, this.displayName);
+  _FakeAdapter(this.id, this.displayName, {this.onDisconnect});
 
   @override
   final String id;
 
   @override
   final String displayName;
+
+  final Future<void> Function({String? account})? onDisconnect;
 
   @override
   String get logoPath => 'assets/logos/$id.svg';
@@ -120,6 +134,7 @@ class _FakeAdapter implements SourceAdapter {
   @override
   Future<void> disconnect({String? account}) async {
     disconnectCalls++;
+    await onDisconnect?.call(account: account);
   }
 
   @override
@@ -564,6 +579,171 @@ void main() {
           find.text('Failed to sign out. Please try again.'),
           findsNothing,
         );
+      },
+    );
+
+    test(
+      'onSourceDisconnected removes store A while keeping store B rotating-QR entry',
+      () async {
+        final storeACard = LoyaltyCardEntry(
+          id: 'bff:storeA',
+          sourceId: 'storeA',
+          chainName: 'Store A',
+          origin: LoyaltyCardOrigin.bffConnected,
+          supportsRotatingQr: true,
+          supportedModes: const [LoyaltyCodeMode.bonusId],
+          updatedAt: DateTime.utc(2026, 12, 22, 10),
+        );
+        final storeBCard = LoyaltyCardEntry(
+          id: 'bff:storeB',
+          sourceId: 'storeB',
+          chainName: 'Store B',
+          origin: LoyaltyCardOrigin.bffConnected,
+          supportsRotatingQr: true,
+          supportedModes: const [LoyaltyCodeMode.bonusId],
+          updatedAt: DateTime.utc(2026, 12, 22, 10),
+        );
+
+        await syncService.syncCards(
+          [storeACard, storeBCard],
+          activeCardId: storeACard.id,
+          ownerId: 'owner-1',
+        );
+        expect(bridge.writes, hasLength(1));
+        expect(bridge.writes.last.cards, hasLength(2));
+
+        await syncService.onSourceDisconnected('owner-1', 'storeA', cardStore);
+
+        expect(bridge.clearCount, 0);
+        expect(bridge.writes, hasLength(2));
+        final updated = bridge.writes.last;
+        expect(updated.cards, hasLength(1));
+        expect(updated.cards.single.cardId, 'bff:storeB');
+        expect(updated.cards.single.sourceId, 'storeB');
+        expect(updated.cards.single.isRotatingQr, isTrue);
+        expect(updated.activeCardId, 'bff:storeB');
+
+        // Disconnecting the last remaining connected store clears the widget.
+        await syncService.onSourceDisconnected('owner-1', 'storeB', cardStore);
+        expect(bridge.clearCount, 1);
+      },
+    );
+
+    test(
+      'OAuthController.disconnect does not overwrite widget when another user signs in mid-disconnect',
+      () async {
+        await cardStore.cacheStaticCode(
+          'owner-1',
+          'rema',
+          'Rema 1000',
+          const LoyaltyCodePayload(
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            format: LoyaltyCodeFormat.ean13,
+            value: '4006381333931',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
+        );
+        await cardStore.saveManualStaticCard(
+          'owner-2',
+          chainName: 'Coop',
+          ean13: '7038010000010',
+        );
+
+        final oauthService = _FakeOAuthService()..signedInAccount = 'owner-1';
+        final invalidated = <String>[];
+        final remaAdapter = _FakeAdapter(
+          'rema',
+          'Rema 1000',
+          onDisconnect: ({account}) async {
+            // Simulate user switching to owner-2 while disconnect is in flight.
+            oauthService.signedInAccount = 'owner-2';
+          },
+        );
+        final oauthController = OAuthController(
+          oauthService,
+          logger,
+          sources: SourceAdapterRegistry([remaAdapter]),
+          bffClient: bffClient,
+          loyaltyCardStore: cardStore,
+          homeWidgetSync: syncService,
+          isWebOverride: false,
+          onSourceDisconnected: (id) async => invalidated.add(id),
+        );
+
+        await oauthController.disconnect('rema', account: 'owner-1');
+
+        expect(remaAdapter.disconnectCalls, 1);
+        expect(invalidated, isEmpty);
+        expect(await cardStore.loadCards('owner-1'), isEmpty);
+        expect(await cardStore.loadCards('owner-2'), hasLength(1));
+        expect(bridge.writes, isEmpty);
+        expect(bridge.clearCount, 0);
+      },
+    );
+  });
+
+  group('LoyaltyCardsErasureHandler', () {
+    test(
+      'erase clears LoyaltyCardStore (including FlutterSecureStorage) and HomeWidgetSyncService',
+      () async {
+        FlutterSecureStorage.setMockInitialValues({});
+        const secureStorage = FlutterSecureStorage();
+        final secureStore = LoyaltyCardStore(
+          localStore,
+          secureStorage: secureStorage,
+          clock: fixedClock,
+        );
+
+        await secureStore.saveManualStaticCard(
+          'uid-1',
+          chainName: 'Rema 1000',
+          ean13: '4006381333931',
+        );
+        await localStore
+            .scopeForOwner('loyalty_cards', const OwnerId('uid-1'))
+            .setString('cards', '[{"id":"legacy"}]');
+        await secureStore.saveManualStaticCard(
+          'uid-2',
+          chainName: 'Coop',
+          ean13: '7038010000010',
+        );
+
+        final handler = LoyaltyCardsErasureHandler(secureStore, syncService);
+        await handler.erase(const OwnerId('uid-1'));
+
+        expect(await secureStore.loadCards('uid-1'), isEmpty);
+        expect(
+          await secureStorage.readAll(),
+          isNot(contains('loyalty_cards.uid-1.cards')),
+        );
+        expect(
+          await localStore
+              .scopeForOwner('loyalty_cards', const OwnerId('uid-1'))
+              .getString('cards'),
+          isNull,
+        );
+        expect(await secureStore.loadCards('uid-2'), hasLength(1));
+        expect(bridge.clearCount, 1);
+      },
+    );
+
+    test(
+      'erase does not throw when HomeWidgetSyncService.clear fails',
+      () async {
+        await cardStore.saveManualStaticCard(
+          'uid-1',
+          chainName: 'Rema 1000',
+          ean13: '4006381333931',
+        );
+        final throwingSync = _ThrowingClearHomeWidgetSyncService(
+          logger,
+          bridge: bridge,
+        );
+        final handler = LoyaltyCardsErasureHandler(cardStore, throwingSync);
+
+        await expectLater(handler.erase(const OwnerId('uid-1')), completes);
+        expect(await cardStore.loadCards('uid-1'), isEmpty);
       },
     );
   });

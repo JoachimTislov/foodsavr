@@ -19,10 +19,6 @@ class MainActivity : FlutterActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    val route = resolveCardsRouteFromIntent(intent)
-    if (route != null) {
-      flutterEngine?.navigationChannel?.pushRouteInformation(route)
-    }
   }
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loyalty_widget_name">Medlemskort</string>
+    <string name="loyalty_widget_description">Rask tilgang til lagret medlemsstrekkode i kassen.</string>
+    <string name="loyalty_widget_empty_title">LettMat Medlemskort</string>
+    <string name="loyalty_widget_empty_subtitle">Legg til eller koble til et medlemskort i LettMat</string>
+    <string name="loyalty_widget_tap_for_qr">Trykk for å åpne live QR-kode</string>
+    <string name="loyalty_widget_next_card">Neste ›</string>
+    <string name="loyalty_widget_next_card_cd">Bytt til neste medlemskort</string>
+    <string name="loyalty_widget_barcode_cd">EAN-13-strekkode for medlemskort</string>
+</resources>
