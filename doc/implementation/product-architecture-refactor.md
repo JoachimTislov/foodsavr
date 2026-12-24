@@ -1,5 +1,7 @@
 # Product Registry & Collection Items Architecture - Implementation Plan
 
+> Historical and non-authoritative. [specs/INDEX.md](../../specs/INDEX.md) is canonical; where this file differs, the spec wins.
+
 ## Objective
 Split the overloaded `Product` model into a **Registry Product** (Metadata) and **Collection Items** (Inventory/Shopping instances) to ensure strict data separation and a single source of truth.
 

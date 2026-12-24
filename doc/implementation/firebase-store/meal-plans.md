@@ -1,5 +1,7 @@
 # Meal Plans Subcollection
 
+> Historical and non-authoritative. [specs/INDEX.md](../../../specs/INDEX.md) is canonical; where this file differs, the spec wins.
+
 The `mealPlans` subcollection is nested under each user's document and manages their meal plans.
 
 ## Collection Path

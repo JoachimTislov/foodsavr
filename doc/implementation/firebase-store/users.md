@@ -1,5 +1,7 @@
 # Users Collection
 
+> Historical and non-authoritative. [specs/INDEX.md](../../../specs/INDEX.md) is canonical; where this file differs, the spec wins.
+
 The `users` collection stores private information for each user. Each document is identified by the user's unique ID (`userId`).
 
 ## Collection Path

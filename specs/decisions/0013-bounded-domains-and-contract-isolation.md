@@ -74,7 +74,7 @@ All domains may import `lib/contracts/`, `lib/ui/`, and `lib/platform/`, and non
 ### Intake, duplicate prevention, and effects (`D5`, `D9`)
 
 - `intake` is stateless by default: review is session-only and no external data is persisted. A future opt-in external log stays inside `intake`.
-- Preventing duplicates across rescans (and the cleared-receipt persistence of #739) is deferred to a dedicated design sub-issue (#768).
+- Preventing duplicates across rescans is accepted in [ADR 0014](0014-duplicate-registration-prevention.md) (#768) and implemented by `intake` in `lib/domains/intake/src/duplicate_detector.dart`. Cleared-receipt persistence of #739 is recorded on that issue.
 - A stock effect keys its idempotency and its revert on an explicit `operationId`.
 - ADR 0005 is amended: external raw payloads are no longer written to `rawEvents`.
 
@@ -111,7 +111,7 @@ The domains are built in slices, and each slice merges before the next starts:
 2. **P0.5 (#769)**: break the circular import group.
 3. **S2 (#770)**: `check_domain_imports.dart`, the router rewrite, and CI fixes.
 4. **S3 (#771)**: the first vertical slice, `intake` to `inventory`, with `owners/{ownerId}/effects` behind `InventoryApi`.
-5. **#768**: the design for preventing duplicates across rescans.
+5. **#768**: the design for preventing duplicates across rescans, accepted as [ADR 0014](0014-duplicate-registration-prevention.md) and implemented in `intake`.
 6. **Phase 2**: the remaining plumbing and the other domains, until every domain lives under `lib/domains/`.
 
 ## Consequences
