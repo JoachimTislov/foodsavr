@@ -19,10 +19,8 @@ Other open epics/tracking issues:
 
 - [ ] url_launcher
 - [ ] lints
-- [ ] dart_code_metrics: Advanced linter
 - [ ] font_awesome
 - [ ] timezone
-- [ ] analyzer
 
 ## Firebase & Emulator
 
