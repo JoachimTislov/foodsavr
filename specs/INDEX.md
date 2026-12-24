@@ -10,12 +10,13 @@ This folder is the canonical spec of FoodSavr (#212). Code and existing docs are
 4. [data-model.md](data-model.md) — LineItem and persistence
 5. [ingestion-pipeline.md](ingestion-pipeline.md) — normalization to confidence gate
 6. [integrations.md](integrations.md) — per-source ingestion contracts
-7. [mcp-server.md](mcp-server.md) — remote MCP tools and shared package
-8. [qa-testing.md](qa-testing.md) and [ci-workflows.md](ci-workflows.md) — quality gates
-9. [deployment-levels.md](deployment-levels.md) — levels ladder, environments, triggers, bootstrap
-10. [agent-system.md](agent-system.md) — using and managing the agent system, workflows, and PR integration
-11. [status.md](status.md) — built vs spec'd vs unbuilt, and the spec sync ledger
-12. [decisions/](decisions/) — ADRs
+7. [ios-widgetkit-bridge.md](ios-widgetkit-bridge.md) — iOS WidgetKit loyalty-card bridge contract
+8. [mcp-server.md](mcp-server.md) — remote MCP tools and shared package
+9. [qa-testing.md](qa-testing.md) and [ci-workflows.md](ci-workflows.md) — quality gates
+10. [deployment-levels.md](deployment-levels.md) — levels ladder, environments, triggers, bootstrap
+11. [agent-system.md](agent-system.md) — using and managing the agent system, workflows, and PR integration
+12. [status.md](status.md) — built vs spec'd vs unbuilt, and the spec sync ledger
+13. [decisions/](decisions/) — ADRs
 
 Shaped artifacts (authoritative where they exist, per ADR 0004): [schemas/](schemas/) and [registries/](registries/services.yaml) — mechanically validated against code (registry anchors; schema properties vs anchored model fields, in both directions) by `scripts/ci/check_shape_sync.dart` in CI. That includes the feature registry shape [schemas/feature-registry.schema.json](schemas/feature-registry.schema.json) and the bundled catalog [registries/feature-modules.yaml](registries/feature-modules.yaml), the catalog-derived Remote Config templates in `deploy/remote-config/`, and the domain registry [registries/domains.yaml](registries/domains.yaml) with its shape [schemas/domains-registry.schema.json](schemas/domains-registry.schema.json) (no code anchor: its dependency graph must be acyclic and its labels must match `.agents/github/labels.json`). [contracts/](contracts/mcp-tools.yaml) (MCP tools; raw/domain event schemas per ADR 0005; entitlement and legal-document schemas per ADR 0008 and ADR 0009) are spec-ahead and not validated by that checker.
 

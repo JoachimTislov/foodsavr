@@ -1,5 +1,7 @@
 # Groups Collection
 
+> Historical and non-authoritative. [specs/INDEX.md](../../../specs/INDEX.md) is canonical; where this file differs, the spec wins.
+
 The `groups` collection manages collaborative groups, their members, and shared items.
 
 ## Collection Path

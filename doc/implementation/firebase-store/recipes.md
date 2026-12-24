@@ -1,5 +1,7 @@
 # Recipes Subcollection
 
+> Historical and non-authoritative. [specs/INDEX.md](../../../specs/INDEX.md) is canonical; where this file differs, the spec wins.
+
 The `recipes` subcollection is nested under each user's document and stores their private recipes. There is also a global `recipes` collection for shared recipes.
 
 ## Collection Path

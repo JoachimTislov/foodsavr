@@ -1,5 +1,7 @@
 # Firestore Guards and Fallback Actions
 
+> Historical and non-authoritative. [specs/INDEX.md](../../../specs/INDEX.md) is canonical; where this file differs, the spec wins.
+
 This document defines the standards for implementing "guards" (pre-conditions) and "fallback actions" (error/missing data handling) when interacting with Cloud Firestore in the FoodSavr project.
 
 ## 1. Core Philosophy

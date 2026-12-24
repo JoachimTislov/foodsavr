@@ -1,5 +1,7 @@
 # Unified User & State Initialization
 
+> Historical and non-authoritative. [specs/INDEX.md](../../../specs/INDEX.md) is canonical; where this file differs, the spec wins.
+
 This document defines the standard for ensuring that a user's Firestore document and its required schema exist across all environments (Local Development, Remote Test, and Production).
 
 ## 1. Core Philosophy

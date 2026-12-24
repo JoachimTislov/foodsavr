@@ -1,5 +1,7 @@
 # Firestore Data Model for foodsavr
 
+> Historical and non-authoritative. [specs/INDEX.md](../../../specs/INDEX.md) is canonical; where this file differs, the spec wins.
+
 This document provides a summary of the Cloud Firestore data model for the foodsavr application. The data is structured in a NoSQL format, with collections and documents, and is designed to be scalable and efficient for common queries.
 
 The collections are listed here in order of their essentiality to the core functionality of the application.
