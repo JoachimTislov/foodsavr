@@ -52,6 +52,23 @@ class BoughtItemsService {
   /// existing dates are kept. While expiry tracking is off, new stock stays
   /// undated. A failed or rejected move leaves the item as it was.
   /// [onRejected] reports a queued move the server rejects later.
+  /// Reverses a manual [moveToInventory] for [item], putting it back on [list].
+  Future<void> undoManualMoveToInventory({
+    required Collection list,
+    required String inventoryId,
+    required Product item,
+  }) async {
+    if (!_shoppingOn) return;
+    final stored = await _lookupProduct(list.userId, item);
+    if (stored == null) throw StateError('The product is unavailable.');
+    await _moveEntriesTo(
+      stored,
+      fromLocationId: inventoryId,
+      toLocationId: list.id,
+    );
+    await _collections.moveProduct(inventoryId, list.id, stored.id);
+  }
+
   Future<void> moveToInventory({
     required Collection list,
     required String inventoryId,
