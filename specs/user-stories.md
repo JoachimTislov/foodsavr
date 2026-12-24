@@ -60,6 +60,7 @@ The dashboard is the home of the app; inventory and shopping are sections of it.
 
 - As a user, I want a shopping section on the dashboard, so that planning purchases stays next to my inventory.
 - As a user, I want to mark items as bought so inventory updates automatically, and duplicates merged, so that the list stays truthful.
+- As a user, I want a manual shopping-list check-off to be undoable (unchecking or an Undo snackbar restores the item and removes the matching purchase-history entry), while purchases from receipts or third-party store APIs stay irreversible from the list, so that accidental ticks are recoverable but transaction records stay authoritative.
 - As a user, I want to paste a word-based list from another app, so that moving to FoodSavr does not mean retyping.
 
 ## Imports and ingestion

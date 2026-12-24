@@ -389,8 +389,64 @@ class _ShoppingListDetailViewState
       } catch (_) {
         showMessage('collection.errorLoadingProducts'.tr());
       }
+      if (mounted && succeeded && entry != null && reportError) {
+        _showManualPurchaseUndo(
+          product,
+          entry,
+          inventoryId,
+        );
+      }
     });
     return succeeded;
+  }
+
+  void _showManualPurchaseUndo(
+    StockedProduct product,
+    Map<String, dynamic> entry,
+    String inventoryId,
+  ) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'collection.itemRemoved'.tr(namedArgs: {'name': product.name}),
+        ),
+        persist: false,
+        action: SnackBarAction(
+          label: 'common.undo'.tr(),
+          onPressed: () => unawaited(
+            _undoManualPurchase(product, entry, inventoryId),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _undoManualPurchase(
+    StockedProduct product,
+    Map<String, dynamic> entry,
+    String inventoryId,
+  ) async {
+    if (!_shoppingOn) return;
+    await changeItem(product.id, () async {
+      try {
+        final history = await _history.withdraw(
+          currentCollection.userId,
+          entry,
+        );
+        if (mounted) setState(() => _purchaseHistory = history);
+        await _boughtItems.undoManualMoveToInventory(
+          list: currentCollection,
+          inventoryId: inventoryId,
+          item: product.product,
+        );
+        if (mounted) await refreshCollectionAndProducts();
+        if (mounted) widget.onChanged?.call(currentCollection);
+      } catch (e, stack) {
+        showMessage(
+          getIt<UserErrors>().message(e, 'shopping.moveError'.tr(), stack),
+        );
+      }
+    });
   }
 
   void _dropRow(String id) {
@@ -1001,10 +1057,13 @@ class _ShoppingListDetailViewState
                           dense: true,
                           title: Text(entry['name']?.toString() ?? ''),
                           subtitle: Text(_purchaseSummary(context, entry)),
-                          trailing: TextButton(
-                            onPressed: () => _reAddPurchase(entry),
-                            child: Text('collection.reAdd'.tr()),
-                          ),
+                          trailing:
+                              entry['source'] == PurchaseSource.manual.name
+                              ? TextButton(
+                                  onPressed: () => _reAddPurchase(entry),
+                                  child: Text('collection.reAdd'.tr()),
+                                )
+                              : null,
                         ),
                     ],
                   ),

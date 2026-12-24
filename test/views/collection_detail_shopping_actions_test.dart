@@ -313,6 +313,46 @@ void main() {
     expect(find.textContaining('manual'), findsNothing);
   });
 
+  testWidgets('manual check-off undo restores the item and clears history', (
+    tester,
+  ) async {
+    await inventoryApi.addEntry(
+      const OwnerId(userId),
+      product: milk.snapshot,
+      quantity: 1,
+      operationId: const OperationId('milk'),
+    );
+    getIt.registerSingleton<OwnedStock>(OwnedStock(inventoryApi));
+    await pumpList(tester);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    expect(await history.load(userId), hasLength(1));
+    expect(find.byType(Checkbox), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(await history.load(userId), isEmpty);
+    expect(find.byType(Checkbox), findsOneWidget);
+  });
+
+  testWidgets('receipt purchases do not offer re-add from history', (
+    tester,
+  ) async {
+    await history.record(
+      userId,
+      [milk],
+      PurchaseSource.receipt,
+      quantities: const {'milk': 1},
+    );
+    await pumpList(tester);
+
+    expect(find.text('Re-add'), findsNothing);
+    expect(find.textContaining('Receipt'), findsOneWidget);
+  });
+
   testWidgets('a removal rejected later withdraws the purchase', (
     tester,
   ) async {
