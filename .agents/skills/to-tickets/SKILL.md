@@ -78,8 +78,10 @@ Do NOT close or modify any parent issue.
 
 **Status:** agent-ready
 
-- [ ] Acceptance criterion 1
-- [ ] Acceptance criterion 2
+## Acceptance criteria
+
+1. Acceptance criterion 1
+2. Acceptance criterion 2
 
 </local-ticket-template>
 
@@ -95,13 +97,15 @@ The end-to-end behavior this ticket makes work, from the user's perspective, not
 
 ## Acceptance criteria
 
-- [ ] Criterion 1
-- [ ] Criterion 2
+1. Criterion 1
+2. Criterion 2
 
 ## Blocked by
 
 - A reference to each blocking ticket, or "None (can start immediately)". Omit this section when blockers were set as native edges.
 
 </issue-template>
+
+Author numbered acceptance criteria, not GitHub task-list boxes (`- [ ]`). Agents ignore checkbox state when judging whether a ticket or its blockers are done ([specs/agent-system.md](../../../specs/agent-system.md#25-issue-completion-ignore-github-checkboxes)).
 
 In either form, avoid specific file paths or code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.

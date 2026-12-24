@@ -20,6 +20,8 @@ List, oldest first: unlabeled issues, `triage/needs-triage`, and `triage/needs-i
 
 ## Triage one issue
 
+Judge whether work is finished from issue/PR state, linked children, and numbered acceptance criteria — not from GitHub task-list checkbox state (`- [ ]` / `- [x]`). An unchecked box on a parent does not reopen a closed child ([specs/agent-system.md](../../../specs/agent-system.md#25-issue-completion-ignore-github-checkboxes)).
+
 1. **Context.** Read the issue, its comments, and prior triage notes (do not re-ask what is answered). Run `knowledge` on the area. Check **redundancy** (an existing implementation, searched by domain concept) and **prior rejection** (`.out-of-scope/`, [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md)).
 2. **Verify.** Reproduce a bug from its steps, or confirm the request against the code: confirmed (with code path), failed, or insufficient detail.
 3. **Sharpen** when the request is vague: with the owner present, `grilling` a round at a time and record terms with `spec`; headless, it becomes `needs-info`.

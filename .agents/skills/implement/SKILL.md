@@ -10,6 +10,8 @@ metadata:
 
 The issue tracker is configured in [.agents/tracker.md](../../tracker.md). Fetch any referenced issue and state its title before starting; when a reference is ambiguous, ask, or in a headless run record the blocker and stop.
 
+Completion is issue/PR state, linked children, and numbered acceptance criteria — not GitHub task-list checkboxes. Ignore `- [ ]` / `- [x]` when deciding what remains open; a closed child is done even if a parent epic still shows an unchecked box for it ([specs/agent-system.md](../../../specs/agent-system.md#25-issue-completion-ignore-github-checkboxes)).
+
 Pick the mode from the work:
 
 - **One ticket or issue** → build it here.

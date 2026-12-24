@@ -17,9 +17,9 @@ Tracker operations and labels: [.agents/tracker.md](../../tracker.md).
    - **Task**: goal and acceptance criteria.
    - **PRD** (a feature with many stories or decisions): [PRD.md](PRD.md).
    - **Expand** (enrich a raw issue): add objective, affected areas and edge cases, and verification, then `gh issue edit <n> --body-file <file>`.
-   Every body ends in acceptance criteria an agent can check.
+   Every body ends in **numbered** acceptance criteria an agent can check (`1. …`, `2. …`). Do not author GitHub task-list boxes (`- [ ]` / `- [x]`); humans may keep boxes in existing issues, but agents ignore checkbox state ([specs/agent-system.md](../../../specs/agent-system.md#25-issue-completion-ignore-github-checkboxes)).
 3. **Title**: a Conventional Commit subject (`fix: crash on login`, `feat: google sign-in`).
 4. **Create**: write the body to a temporary file, then `gh issue create --title "<title>" --body-file <file>` with the matching `type/*` (`type/bug`, `type/feature`, `type/improvement`, `type/architecture`, `type/domain`, `type/refactor`, `type/task`, `type/documentation`, `type/dependency`) and `priority/*` (`priority/high|medium|low`) labels when clear; the label workflow infers missing `type/*` labels and preserves explicit ones. `triage/ready-for-agent` is the owner's to apply.
 5. Add an `Agent-Session: <harness>:<id>` footer to the issue body when the session ID is available.
 
-Done when the issue exists (or the duplicate is commented) and its acceptance criteria are checkable.
+Done when the issue exists (or the duplicate is commented) and its numbered acceptance criteria are checkable.
