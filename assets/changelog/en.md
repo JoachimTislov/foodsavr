@@ -10,10 +10,9 @@
 - Product expiry scan and add actions now wrap onto the next line on narrow screens instead of overflowing the header row.
 - Local and release web builds now stamp a unique service-worker cache id, so a new build replaces the previous cached app on the next load.
 - Removing a stored product from a shopping list with the delete icon now keeps it gone after reload, and Undo restores the item.
+- The dashboard no longer shows a banner above the Expired section, and opening Settings on wide windows now shows the breadcrumbs bar right away.
 
 ## 2026-12-22
-
-- The dashboard no longer shows a banner above the Expired section, and opening Settings on wide windows now shows the breadcrumbs bar right away.
 - Added native Android home-screen loyalty card widget support (and the shared mobile widget bridge), letting you display saved static EAN-13 barcodes offline on your home screen, cycle between saved cards, jump straight into live rotating QR codes with one tap, and automatically clear widget data when disconnecting a store or signing out.
 - Added a unified Loyalty Cards checkout view (`/cards`) with a quick-access dashboard tile and PWA shortcut, letting you save static EAN-13 store barcodes offline on your device, display high-contrast scanner-ready barcodes and expiring QR codes while keeping your screen awake, and fall back to cached offline barcodes when rotating QR codes are temporarily unavailable.
 - Grocery integrations on mobile now let you choose between keeping store tokens strictly on your phone (the default) or opting into encrypted server sync after reviewing a plain-language proxy notice, and Web/PWA shows your live server-synced connection status with one-tap disconnect and server token deletion without storing store credentials in the browser.

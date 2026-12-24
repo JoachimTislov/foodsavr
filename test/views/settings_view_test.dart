@@ -20,6 +20,7 @@ import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_ser
 import 'package:foodsavr/constants/public_routes.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/app/routes.dart';
+import 'package:foodsavr/widgets/common/app_breadcrumbs.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
 import 'package:go_router/go_router.dart';
@@ -918,6 +919,44 @@ void main() async {
         expect(find.byType(DomainLifecycleSection), findsNothing);
       });
     });
+
+    testWidgets(
+      'medium viewports hide the AppBar BackButton when breadcrumbs handle back',
+      (tester) async {
+        await tester.runAsync(() async {
+          await tester.pumpWidget(
+            EasyLocalization(
+              supportedLocales: const [Locale('en'), Locale('nb')],
+              path: 'assets/translations',
+              fallbackLocale: const Locale('en'),
+              child: Builder(
+                builder: (context) => MaterialApp(
+                  localizationsDelegates: context.localizationDelegates,
+                  supportedLocales: context.supportedLocales,
+                  locale: context.locale,
+                  home: Center(
+                    child: SizedBox(
+                      width: 700,
+                      height: 900,
+                      child: AppBreadcrumbs(
+                        pathOverride: '/settings/profile',
+                        child: const SettingsView(
+                          section: SettingsSectionId.profile,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        });
+
+        expect(find.bySemanticsLabel('Back to Settings'), findsOneWidget);
+        expect(find.byType(BackButton), findsNothing);
+      },
+    );
 
     testWidgets('split /settings resolves to the functionality section', (
       tester,
