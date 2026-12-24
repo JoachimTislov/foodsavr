@@ -924,6 +924,10 @@ void main() async {
     testWidgets(
       'clicking the settings icon on a split window shows breadcrumbs immediately',
       (tester) async {
+        tester.view.physicalSize = const Size(1200, 2800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
         final router = GoRouter(
           initialLocation: '/dashboard',
           routes: [
@@ -1004,7 +1008,6 @@ void main() async {
         // drilling into a section shows breadcrumbs instead of a BackButton;
         // widening to 1200px from `/settings` syncs the default section crumb.
         tester.view.physicalSize = const Size(700, 2800);
-        addTearDown(() => tester.view.physicalSize = const Size(1200, 2800));
         router.go('/dashboard');
         await tester.pumpAndSettle();
 
