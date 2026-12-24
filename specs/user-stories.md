@@ -76,6 +76,7 @@ Any scan can start the record; details can arrive later.
 - As a user, I want camera-permission errors handled with clear state, retry, and persistence, and steps for my own operating system and browser (from Flutter's platform API) when access is blocked, so that I control the access and can recover from a denied grant.
 - As a web or installed-PWA user, I want live barcode scanning in the browser, including Firefox on Android, so that the camera works outside the native apps.
 - As a user, I want Import to list receipt scan, barcode, shopping-list paste, catalog pick, and every available grocery store with connect or status, so that Intake owns the ways in.
+- As a user with a connected store that can deliver purchase history, I want Import to offer Sync purchases, so that accepted store lines enter inventory and withheld lines wait on the loyalty review.
 - As a user, I want in-app loyalty cards on web, Android, and iOS, including desktop web, and native home-screen widgets only on Android and iOS, so that checkout works on every client without pretending a browser has a home-screen widget.
 - As a user, I want loyalty cards to come from connected stores, so that unsupported manual barcodes are not offered.
 

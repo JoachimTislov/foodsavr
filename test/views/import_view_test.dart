@@ -1,9 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/controllers/pending_items_controller.dart';
+import 'package:foodsavr/controllers/store_purchase_sync_controller.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
+import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
+import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/interfaces/i_receipt_repository.dart';
+import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/product_service.dart';
+import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/views/import_view.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
@@ -14,32 +25,127 @@ import '../support/localized_app.dart';
 
 class _OAuth extends Mock implements IOAuthService {}
 
+class _Auth extends Mock implements IAuthService {}
+
+class _Products extends Mock implements ProductService {}
+
+class _Import extends Mock implements ImportService {}
+
+class _Ingestion extends Mock implements ReceiptIngestionService {}
+
+class _Receipts extends Mock implements IReceiptRepository {}
+
 class _Actions extends Mock implements DashboardActions {}
 
 class _QuickImport extends Mock implements QuickImportShopping {}
 
+class _FakePurchaseSource implements SourceAdapter {
+  _FakePurchaseSource({required this.connected});
+
+  final bool connected;
+
+  @override
+  String get id => 'rema';
+
+  @override
+  String get displayName => 'Rema';
+
+  @override
+  String get logoPath => 'assets/logos/rema.svg';
+
+  @override
+  Set<SourceCapability> get capabilities => const {
+    SourceCapability.purchaseHistory,
+  };
+
+  @override
+  Future<Connection?> connection() async =>
+      Connection(sourceId: id, connected: connected);
+
+  @override
+  bool get usesWebView => false;
+
+  @override
+  Future<void> connect() async {}
+
+  @override
+  void cancelConnect() {}
+
+  @override
+  Future<void> disconnect({String? account}) async {}
+
+  @override
+  Future<TransactionPage> listTransactions({String? since}) async =>
+      const TransactionPage([]);
+}
+
 void main() {
+  late _OAuth oauth;
+  late OAuthController oauthController;
+  late StorePurchaseSyncController sync;
+
   setUpAll(() async {
     registerFallbackValue(Provider.coop);
     await setUpLocalizedApp();
   });
 
-  setUp(() async {
+  var registered = false;
+
+  Future<void> registerImport({required bool connected}) async {
+    if (registered) {
+      sync.dispose();
+      oauthController.dispose();
+    }
     await getIt.reset();
-    final oauth = _OAuth();
+    registered = true;
+    oauth = _OAuth();
     when(() => oauth.getConnection(any())).thenAnswer((_) async => null);
     when(() => oauth.signedInAccount).thenReturn('user');
     when(() => oauth.signedInSession).thenReturn(('user', 1));
+    final auth = _Auth();
+    when(() => auth.getUserId()).thenReturn('user');
+    final products = _Products();
+    when(() => products.getProducts(any())).thenAnswer((_) async => []);
+    oauthController = OAuthController(
+      oauth,
+      Logger(level: Level.off),
+      sources: SourceAdapterRegistry([
+        _FakePurchaseSource(connected: connected),
+      ]),
+      isWebOverride: false,
+    );
+    sync = StorePurchaseSyncController(
+      auth,
+      _Import(),
+      products,
+      PendingItemsController(
+        _Ingestion(),
+        products,
+        _Receipts(),
+        Logger(level: Level.off),
+      ),
+      oauthController,
+      InMemoryLocalKeyValueStore(),
+      Logger(level: Level.off),
+    );
     getIt
       ..registerSingleton<Logger>(Logger(level: Level.off))
       ..registerSingleton<DashboardActions>(_Actions())
       ..registerSingleton<QuickImportShopping>(_QuickImport())
-      ..registerSingleton<OAuthController>(
-        OAuthController(oauth, Logger(level: Level.off)),
-      );
-  });
+      ..registerSingleton<OAuthController>(oauthController)
+      ..registerSingleton<StorePurchaseSyncController>(sync);
+  }
 
-  tearDown(() => getIt.reset());
+  setUp(() => registerImport(connected: false));
+
+  tearDown(() async {
+    if (registered) {
+      sync.dispose();
+      oauthController.dispose();
+      registered = false;
+    }
+    await getIt.reset();
+  });
 
   testWidgets('lists every Intake way in, including grocery stores', (
     tester,
@@ -54,5 +160,18 @@ void main() {
     expect(find.byKey(const Key('import_catalog_pick')), findsOneWidget);
     expect(find.byKey(const Key('import_loyalty_cards')), findsOneWidget);
     expect(find.text('GROCERY INTEGRATIONS'), findsOneWidget);
+    expect(find.byKey(const Key('import_sync_purchases')), findsNothing);
   });
+
+  testWidgets(
+    'offers Sync purchases when a connected store can deliver history',
+    (tester) async {
+      await registerImport(connected: true);
+      await pumpLocalized(tester, const ImportView());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('import_sync_purchases')), findsOneWidget);
+      expect(find.text('Sync purchases'), findsOneWidget);
+    },
+  );
 }

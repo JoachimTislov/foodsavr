@@ -20,8 +20,8 @@ import 'package:logger/logger.dart';
 ///
 /// Combines cached BFF static codes, connected rotating QR loyalty codes,
 /// live TTL countdown + proactive pre-expiry refresh, and
-/// [IntegrationAvailabilityEvaluator] quarantine gating. Manual static cards
-/// stay in storage and are not presented.
+/// [IntegrationAvailabilityEvaluator] quarantine gating. Loading erases leftover
+/// manual static cards from device storage and does not present them.
 @injectable
 class LoyaltyCardsController extends ChangeNotifier {
   LoyaltyCardsController(
@@ -825,64 +825,6 @@ class LoyaltyCardsController extends ChangeNotifier {
     if (rem == Duration.zero && !_loadingCode) {
       _stopCountdownTimer();
     }
-  }
-
-  /// Adds a local-only static EAN-13 loyalty card for the current owner.
-  Future<LoyaltyCardEntry> addManualStaticCard({
-    required String chainName,
-    required String ean13,
-    String? sourceId,
-  }) async {
-    final ownerId = _requireOwnerId();
-    final LoyaltyCardEntry saved;
-    try {
-      saved = await _store.saveManualStaticCard(
-        ownerId,
-        chainName: chainName,
-        ean13: ean13,
-        sourceId: sourceId,
-      );
-    } catch (error, stack) {
-      _logger.e(
-        'LoyaltyCards: failed to add manual loyalty card',
-        error: error,
-        stackTrace: stack,
-      );
-      rethrow;
-    }
-    if (_disposed) return saved;
-    await load();
-    return saved;
-  }
-
-  /// Updates an existing local-only static EAN-13 loyalty card.
-  Future<LoyaltyCardEntry> updateManualStaticCard({
-    required String id,
-    required String chainName,
-    required String ean13,
-    String? sourceId,
-  }) async {
-    final ownerId = _requireOwnerId();
-    final LoyaltyCardEntry saved;
-    try {
-      saved = await _store.saveManualStaticCard(
-        ownerId,
-        id: id,
-        chainName: chainName,
-        ean13: ean13,
-        sourceId: sourceId,
-      );
-    } catch (error, stack) {
-      _logger.e(
-        'LoyaltyCards: failed to update manual loyalty card',
-        error: error,
-        stackTrace: stack,
-      );
-      rethrow;
-    }
-    if (_disposed) return saved;
-    await load();
-    return saved;
   }
 
   /// Deletes a saved loyalty card by [cardId].

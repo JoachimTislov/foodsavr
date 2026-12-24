@@ -31,6 +31,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../support/localized_app.dart';
+import 'support/leftover_manual_card.dart';
 
 class _MockAuthService extends Mock implements IAuthService {}
 
@@ -378,21 +379,17 @@ void main() {
         );
         addTearDown(controller.dispose);
 
+        await seedLeftoverManualCards(localStore, 'owner-1', [
+          leftoverManualCard(
+            id: 'manual_1',
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            ean13: '4006381333931',
+          ),
+        ]);
         await controller.load();
+        expect(controller.cards, isEmpty);
         expect(bridge.clearCount, 1);
-
-        await controller.addManualStaticCard(
-          chainName: 'Rema 1000',
-          ean13: '4006381333931',
-        );
-        expect(controller.cards, isEmpty);
-        expect(bridge.writes, isEmpty);
-
-        await controller.addManualStaticCard(
-          chainName: 'Coop',
-          ean13: '7038010000010',
-        );
-        expect(controller.cards, isEmpty);
         expect(bridge.writes, isEmpty);
       },
     );
@@ -478,10 +475,17 @@ void main() {
             mode: LoyaltyCodeMode.staticOffline,
           ),
         );
-        await cardStore.saveManualStaticCard(
+        await cardStore.cacheStaticCode(
           'owner-1',
-          chainName: 'Coop',
-          ean13: '7038010000010',
+          'coop',
+          'Coop',
+          const LoyaltyCodePayload(
+            sourceId: 'coop',
+            chainName: 'Coop',
+            format: LoyaltyCodeFormat.ean13,
+            value: '7038010000010',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
         );
 
         final remaAdapter = _FakeAdapter('rema', 'Rema 1000');
@@ -501,13 +505,14 @@ void main() {
         expect(remaining, hasLength(1));
         expect(remaining.single.chainName, 'Coop');
 
-        expect(bridge.clearCount, 1);
-        expect(bridge.writes, isEmpty);
+        expect(bridge.clearCount, 0);
+        expect(bridge.writes, isNotEmpty);
+        expect(bridge.writes.last.cards.single.chainName, 'Coop');
 
-        // Removing the manual card and disconnecting Coop clears widget completely.
+        // Removing the remaining cached card and disconnecting Coop clears the widget.
         await cardStore.deleteCard('owner-1', remaining.single.id);
         await syncService.onSourceDisconnected('owner-1', 'coop', cardStore);
-        expect(bridge.clearCount, 2);
+        expect(bridge.clearCount, 1);
       },
     );
 
@@ -611,10 +616,17 @@ void main() {
             mode: LoyaltyCodeMode.staticOffline,
           ),
         );
-        await cardStore.saveManualStaticCard(
+        await cardStore.cacheStaticCode(
           'owner-2',
-          chainName: 'Coop',
-          ean13: '7038010000010',
+          'coop',
+          'Coop',
+          const LoyaltyCodePayload(
+            sourceId: 'coop',
+            chainName: 'Coop',
+            format: LoyaltyCodeFormat.ean13,
+            value: '7038010000010',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
         );
 
         final oauthService = _FakeOAuthService()..signedInAccount = 'owner-1';
@@ -662,18 +674,32 @@ void main() {
           clock: fixedClock,
         );
 
-        await secureStore.saveManualStaticCard(
+        await secureStore.cacheStaticCode(
           'uid-1',
-          chainName: 'Rema 1000',
-          ean13: '4006381333931',
+          'rema',
+          'Rema 1000',
+          const LoyaltyCodePayload(
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            format: LoyaltyCodeFormat.ean13,
+            value: '4006381333931',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
         );
         await localStore
             .scopeForOwner('loyalty_cards', const OwnerId('uid-1'))
             .setString('cards', '[{"id":"legacy"}]');
-        await secureStore.saveManualStaticCard(
+        await secureStore.cacheStaticCode(
           'uid-2',
-          chainName: 'Coop',
-          ean13: '7038010000010',
+          'coop',
+          'Coop',
+          const LoyaltyCodePayload(
+            sourceId: 'coop',
+            chainName: 'Coop',
+            format: LoyaltyCodeFormat.ean13,
+            value: '7038010000010',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
         );
 
         final handler = LoyaltyCardsErasureHandler(secureStore, syncService);
@@ -698,10 +724,17 @@ void main() {
     test(
       'erase does not throw when HomeWidgetSyncService.clear fails',
       () async {
-        await cardStore.saveManualStaticCard(
+        await cardStore.cacheStaticCode(
           'uid-1',
-          chainName: 'Rema 1000',
-          ean13: '4006381333931',
+          'rema',
+          'Rema 1000',
+          const LoyaltyCodePayload(
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            format: LoyaltyCodeFormat.ean13,
+            value: '4006381333931',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
         );
         final throwingSync = _ThrowingClearHomeWidgetSyncService(
           logger,

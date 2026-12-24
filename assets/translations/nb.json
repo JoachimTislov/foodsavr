@@ -400,7 +400,11 @@
     "receiptScan": "Skann en kvittering",
     "barcodeScan": "Skann en strekkode",
     "pasteList": "Lim inn en handleliste",
-    "catalogPick": "Velg fra katalogen"
+    "catalogPick": "Velg fra katalogen",
+    "syncPurchases": "Synkroniser kjøp",
+    "syncingPurchases": "Synkroniserer kjøp",
+    "syncPurchasesDone": "Lagret {saved} varer. {review} må gjennomgås.",
+    "syncPurchasesError": "Kunne ikke synkronisere butikkjøp."
   },
   "inventory": {
     "entries": {
@@ -480,25 +484,15 @@
     "noMatches": "Ingen produkter samsvarer"
   },
   "loyaltyCards": {
-    "addCardTitle": "Legg til medlemskort",
     "addToAppleWallet": "Legg til i Apple Wallet",
     "addToGoogleWallet": "Legg til i Google Wallet",
     "backToDashboard": "Tilbake til oversikten",
-    "chainNameLabel": "Butikk- eller kjedenavn",
-    "chainNameRequired": "Skriv inn et butikk- eller kjedenavn",
-    "chainPresetCustom": "Egendefinert",
     "connectStoreAction": "Koble til en butikk",
     "dashboardSubtitle": "Vis strekkoder og roterende QR-koder i kassen",
-    "eanChecksumError": "Ugyldig kontrollsiffer for EAN-13. Kontroller de 13 sifrene.",
-    "eanFieldHint": "13 sifre (f.eks. 4006381333931)",
-    "eanFieldLabel": "EAN-13 strekkodenummer",
-    "eanLengthError": "Skriv inn alle 13 sifrene i EAN-13-strekkoden",
-    "editCardTitle": "Rediger medlemskort",
     "emptySubtitle": "Koble til en butikk for å vise medlemskortet raskt i kassen – også uten nett.",
     "emptyTitle": "Ingen medlemskort ennå",
     "expiresIn": "Oppdateres om {seconds}s",
     "fetchError": "Kunne ikke hente den nyeste medlemskoden.",
-    "manualCardHint": "Lagres kun på denne enheten for frakoblet skanning i kassen. Krever ingen butikkonto.",
     "modeBonus": "Bonus-ID",
     "modeMembership": "Medlemskap",
     "modePayment": "Betaling",
