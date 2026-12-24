@@ -130,13 +130,16 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
     return preferences.showsDashboardAction(action);
   }
 
+  bool _offersUi(BuildContext context, String id) =>
+      FeatureModuleScope.isEnabled(context, id) &&
+      FeatureModuleScope.showsUi(context, id);
+
   @override
   Widget build(BuildContext context) {
     final preferences = watchIt<PreferencesController>();
-    bool enabled(String id) => FeatureModuleScope.isEnabled(context, id);
-    final inventory = enabled(FeatureModuleIds.inventory);
-    final expiry = enabled(FeatureModuleIds.expiryTracking);
-    final receipts = enabled(FeatureModuleIds.receiptScan);
+    final inventory = _offersUi(context, FeatureModuleIds.inventory);
+    final expiry = _offersUi(context, FeatureModuleIds.expiryTracking);
+    final receipts = _offersUi(context, FeatureModuleIds.receiptScan);
     // The camera setting and the connections can change on another tab.
     return RefreshOnReturn(
       onReturn: _detectAvailability,
@@ -169,7 +172,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                       ? 'dashboard.noCameraHint'.tr()
                       : null,
                 ),
-              if (enabled(FeatureModuleIds.storePurchaseSync) &&
+              if (_offersUi(context, FeatureModuleIds.storePurchaseSync) &&
                   (_integrations?.connections.isNotEmpty ?? false) &&
                   _wants(preferences, DashboardEntryAction.integrations))
                 DashboardActionButton(
@@ -207,7 +210,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                     logger: widget.logger,
                   ),
                 ),
-              if (enabled(FeatureModuleIds.shoppingLists) &&
+              if (_offersUi(context, FeatureModuleIds.shoppingLists) &&
                   _wants(preferences, DashboardEntryAction.createShoppingList))
                 DashboardActionButton(
                   icon: Icons.add_shopping_cart,
@@ -224,21 +227,21 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   onTap: creating ? null : _createInventory,
                 ),
               if (inventory &&
-                  enabled(FeatureModuleIds.sharedCatalog) &&
+                  _offersUi(context, FeatureModuleIds.sharedCatalog) &&
                   _wants(preferences, DashboardEntryAction.globalProducts))
                 DashboardActionButton(
                   icon: Icons.public_outlined,
                   label: 'dashboard.globalProducts'.tr(),
                   onTap: () => context.go('/dashboard/registry'),
                 ),
-              if (enabled(FeatureModuleIds.activity) &&
+              if (_offersUi(context, FeatureModuleIds.activity) &&
                   _wants(preferences, DashboardEntryAction.activity))
                 DashboardActionButton(
                   icon: Icons.history,
                   label: 'activity.title'.tr(),
                   onTap: () => context.go('/dashboard/activity'),
                 ),
-              if (enabled(FeatureModuleIds.transfers) &&
+              if (_offersUi(context, FeatureModuleIds.transfers) &&
                   widget.canTransfer &&
                   _wants(preferences, DashboardEntryAction.transfer))
                 DashboardActionButton(

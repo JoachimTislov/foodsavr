@@ -961,7 +961,29 @@
       "shoppingLists": "Handlelister",
       "activity": "Aktivitet",
       "basicInsights": "Innsikt",
-      "loyaltyCards": "Medlemskort"
+      "loyaltyCards": "Medlemskort",
+      "modeHelp": "Valg av modus endrer hvilke funksjoner som vises i appen. Det slår ikke funksjoner av.",
+      "modes": {
+        "title": "App-modus",
+        "picker": "Modus",
+        "all": "Alle",
+        "expiry": "Holdbarhet",
+        "shopping": "Handleliste",
+        "scanning": "Skanning",
+        "insights": "Innsikt",
+        "storage": "Lager",
+        "productManagement": "Produktstyring",
+        "custom": "Egendefinert",
+        "descriptions": {
+          "all": "Alle funksjoner med synlig flate",
+          "expiry": "Holdbarhetssporing og varsler om utløp",
+          "shopping": "Handlelister",
+          "scanning": "Strekkode- og kvitteringsskanning",
+          "insights": "Aktivitet og grunnleggende innsikt",
+          "storage": "Før lager og se hva som endret seg",
+          "productManagement": "Legg til produkter og styr delt katalog"
+        }
+      }
     },
     "domains": {
       "title": "Domeneaktivitet",

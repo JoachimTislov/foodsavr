@@ -247,6 +247,7 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | `ExportFormatToggle` | `lib/widgets/settings/export_format_toggle.dart` | Chooses between CSV and JSON; the selected segment shows the active one. | F3 |
 | `ExportQuickPicker` | `lib/widgets/settings/export_quick_picker.dart` | Compact export: everything in one tap, or tap a single list. | F3 |
 | `ExportSelectionPanel` | `lib/widgets/settings/export_selection_panel.dart` | Granular export for wide windows: everything, some, or one. | F3 |
+| `AppModeSection` | `lib/widgets/settings/app_mode_section.dart` | Bundled app-mode picker for module UI visibility only (#952) | F3 |
 | `FeatureModulesSection` | `lib/widgets/settings/feature_modules_section.dart` | Lets the user hide the feature modules they do not use (ADR 0008) | F3 |
 | `FunctionalitySection` | `lib/widgets/settings/functionality_section.dart` | How the app behaves: windows, action placement, modules, domains, camera access, and store connections. | F3 |
 | `BehaviorSettings` | `lib/widgets/settings/functionality_section.dart` | Account-synced behavior preferences. | F3 |

@@ -4,8 +4,15 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:io';
+
 import 'package:foodsavr/routes/page_trail.dart';
+import 'package:foodsavr/services/app_mode_catalog.dart';
+import 'package:foodsavr/services/app_mode_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+
+import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/widgets/common/app_navigation_rail.dart';
 import 'package:foodsavr/widgets/common/lettmat_logo.dart';
@@ -22,8 +29,12 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
+  AppModeCatalog bundledModes() =>
+      AppModeCatalog.parse(File(appModeCatalogAsset).readAsStringSync());
+
   GoRouter buildRouter({
     FeatureModuleRegistry? modules,
+    AppModeService? appModes,
     String initialLocation = '/a',
   }) => GoRouter(
     initialLocation: initialLocation,
@@ -31,9 +42,12 @@ void main() {
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) {
           final view = MainNavigationView(navigationShell: shell);
-          return modules == null
-              ? view
-              : FeatureModuleScope(modules: modules, child: view);
+          if (modules == null) return view;
+          return FeatureModuleScope(
+            modules: modules,
+            appModes: appModes,
+            child: view,
+          );
         },
         branches: [
           for (final (i, name) in ['a', 'b', 'c', 'd', 'e'].indexed)
@@ -402,6 +416,25 @@ void main() {
     await pump(tester, 400, buildRouter(modules: withoutShoppingLists));
 
     expect(find.byType(NavigationDestination), findsNWidgets(3));
+  });
+
+  testWidgets('shopping mode hides the shopping destination only', (
+    tester,
+  ) async {
+    final repository = InMemoryPreferencesRepository();
+    final preferences = signedInPreferences(repository);
+    addTearDown(preferences.dispose);
+    final modes = AppModeService(bundledModes(), preferences);
+    addTearDown(modes.dispose);
+    await modes.applyMode('expiry');
+    final resolver = bundledResolver(preferences);
+    addTearDown(resolver.dispose);
+    final registry = resolver.modules;
+
+    await pump(tester, 400, buildRouter(modules: registry, appModes: modes));
+
+    expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+    expect(registry.isEnabled(FeatureModuleIds.shoppingLists), isTrue);
   });
 
   testWidgets(

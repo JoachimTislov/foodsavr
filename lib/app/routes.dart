@@ -11,6 +11,8 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/routes/feature_module_routes.dart';
 import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/services/app_mode_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/sync_status.dart';
@@ -81,11 +83,19 @@ Page<void> changelogPage(BuildContext context, GoRouterState state) =>
 /// Redirects a module-gated route to [fallback] while [moduleId] is off.
 String? Function(BuildContext context, GoRouterState state)
 featureModuleRedirect(String moduleId, {String fallback = '/dashboard'}) =>
-    (BuildContext context, GoRouterState state) =>
-        getIt.isRegistered<FeatureModuleResolver>() &&
-            !getIt<FeatureModuleResolver>().isEnabled(moduleId)
-        ? fallback
-        : null;
+    (BuildContext context, GoRouterState state) {
+      if (getIt.isRegistered<FeatureModuleResolver>() &&
+          !getIt<FeatureModuleResolver>().isEnabled(moduleId)) {
+        return fallback;
+      }
+      if (getIt.isRegistered<AppModeService>()) {
+        final surface = moduleId == FeatureModuleIds.inventoryData
+            ? FeatureModuleIds.inventory
+            : moduleId;
+        if (!getIt<AppModeService>().showsUi(surface)) return fallback;
+      }
+      return null;
+    };
 
 /// Redirects `/barcode-scan` away while its feature module is off.
 String? barcodeScanRedirect(BuildContext context, GoRouterState state) =>
@@ -272,12 +282,20 @@ Widget _shellBuilder(
       lookupQueue: getIt<BarcodeLookupQueue>(),
     ),
   );
-  return getIt.isRegistered<FeatureModuleResolver>()
-      ? FeatureModuleResolverScope(
-          resolver: getIt<FeatureModuleResolver>(),
-          child: shell,
-        )
-      : shell;
+  if (!getIt.isRegistered<FeatureModuleResolver>()) return shell;
+  final resolver = getIt<FeatureModuleResolver>();
+  final appModes = getIt.isRegistered<AppModeService>()
+      ? getIt<AppModeService>()
+      : null;
+  return ListenableBuilder(
+    listenable: Listenable.merge([resolver, ?appModes]),
+    builder: (context, child) => FeatureModuleScope(
+      modules: resolver.modules,
+      appModes: appModes,
+      child: child!,
+    ),
+    child: shell,
+  );
 }
 
 // Each branch reports its pushed pages to its [PageTrail] for the

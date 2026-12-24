@@ -61,6 +61,10 @@ class DashboardView extends WatchingWidget {
     }
   }
 
+  bool _offersUi(BuildContext context, String moduleId) =>
+      FeatureModuleScope.isEnabled(context, moduleId) &&
+      FeatureModuleScope.showsUi(context, moduleId);
+
   @override
   Widget build(BuildContext context) {
     final controller = watchIt<DashboardController>();
@@ -91,10 +95,7 @@ class DashboardView extends WatchingWidget {
     }
 
     Future<void> registerOwned() async {
-      if (!FeatureModuleScope.isEnabled(
-        context,
-        FeatureModuleIds.expiryTracking,
-      )) {
+      if (!_offersUi(context, FeatureModuleIds.expiryTracking)) {
         return;
       }
       if (await getIt<ProductAddHelper>().startExpiryFirstFlow(context) ==
@@ -109,10 +110,7 @@ class DashboardView extends WatchingWidget {
         : Material3Config.spacing24;
     const gap = SizedBox(height: Material3Config.spacing24);
     final estimated = controller.estimatedProducts;
-    final expiryOn = FeatureModuleScope.isEnabled(
-      context,
-      FeatureModuleIds.expiryTracking,
-    );
+    final expiryOn = _offersUi(context, FeatureModuleIds.expiryTracking);
     // A registered expiry is the use-first behavior trigger: the use-soon
     // list leads, and the shopping-suggestion strip is not the default.
     final useFirst = insights.hasExpiries;
@@ -132,10 +130,7 @@ class DashboardView extends WatchingWidget {
           : EstimatedCountBanner(
               count: estimated.length,
               onReview: () async {
-                if (!FeatureModuleScope.isEnabled(
-                  context,
-                  FeatureModuleIds.expiryTracking,
-                )) {
+                if (!_offersUi(context, FeatureModuleIds.expiryTracking)) {
                   return;
                 }
                 final resolverScope = context
@@ -241,10 +236,10 @@ class DashboardView extends WatchingWidget {
       productCounts: controller.productCounts,
       onChanged: reload,
     );
-    final shoppingListsOn = FeatureModuleScope.isEnabled(
-      context,
-      FeatureModuleIds.shoppingLists,
-    );
+    final shoppingListsOn = _offersUi(context, FeatureModuleIds.shoppingLists);
+    final inventoryOn =
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventoryData) &&
+        FeatureModuleScope.showsUi(context, FeatureModuleIds.inventory);
     final shoppingLists = DashboardCollectionsSection(
       createFlow: getIt<CollectionCreateFlow>(),
       productAdd: getIt<ProductAddHelper>(),
@@ -312,10 +307,7 @@ class DashboardView extends WatchingWidget {
                 canTransfer: inventories.length > 1,
               ),
               if (window.isCompact &&
-                  FeatureModuleScope.isEnabled(
-                    context,
-                    FeatureModuleIds.loyaltyCards,
-                  ) &&
+                  _offersUi(context, FeatureModuleIds.loyaltyCards) &&
                   getIt.isRegistered<OAuthController>())
                 ListenableBuilder(
                   listenable: getIt<OAuthController>(),
@@ -372,7 +364,7 @@ class DashboardView extends WatchingWidget {
                   if (expiredSection != null) ...[expiredSection, gap],
                   if (expiringSection != null) ...[expiringSection, gap],
                 ],
-                inventorySection,
+                if (inventoryOn) inventorySection,
                 if (shoppingListsOn) ...[gap, shoppingLists],
               ] else
                 DashboardSectionGrid(
@@ -380,7 +372,10 @@ class DashboardView extends WatchingWidget {
                     if (!useFirst &&
                         (expiredSection != null || expiringSection != null))
                       [?expiredSection, ?expiringSection],
-                    [inventorySection, if (shoppingListsOn) shoppingLists],
+                    [
+                      if (inventoryOn) inventorySection,
+                      if (shoppingListsOn) shoppingLists,
+                    ],
                   ],
                 ),
               PwaInstallBanner(

@@ -961,7 +961,29 @@
       "shoppingLists": "Shopping lists",
       "activity": "Activity",
       "basicInsights": "Insights",
-      "loyaltyCards": "Loyalty cards"
+      "loyaltyCards": "Loyalty cards",
+      "modeHelp": "Choosing a mode changes which features appear in the app. It does not turn features off.",
+      "modes": {
+        "title": "App mode",
+        "picker": "Mode",
+        "all": "All",
+        "expiry": "Expiry",
+        "shopping": "Shopping",
+        "scanning": "Scanning",
+        "insights": "Insights",
+        "storage": "Storage",
+        "productManagement": "Product management",
+        "custom": "Custom",
+        "descriptions": {
+          "all": "Every feature with a visible surface",
+          "expiry": "Expiry tracking and expiring-soon insights",
+          "shopping": "Shopping lists",
+          "scanning": "Barcode and receipt scanning",
+          "insights": "Activity and basic insights",
+          "storage": "Keep stock and see what changed",
+          "productManagement": "Add products and manage the shared catalog"
+        }
+      }
     },
     "domains": {
       "title": "Domain activity",
