@@ -6,6 +6,7 @@ One implementation for the hosting jobs of `.github/workflows/release.yml` and f
 
 Workflow steps (configuration comes from the environment the workflow sets):
   build        write web config, build web (with the bundled web env) into build/web
+  stamp        write release.json and stamp build/web/sw.js with the bundle digest
   sourcemaps   upload web source maps to Crashlytics (Blaze, live only)
   guard        keep Hosting storage in budget; sets `channel` and `fits`
   deploy       deploy a preview channel or live
@@ -205,6 +206,15 @@ def run_redacted(cmd: list[str], hidden: str) -> None:
             print(line.replace(hidden, "<redacted>") if hidden else line, end="", flush=True)
     if process.returncode != 0:
         fail(f"{' '.join(cmd[:3])} failed with exit code {process.returncode}")
+
+
+def cmd_stamp() -> None:
+    """Stamp build/web after any supported web build so the worker cache is per-build."""
+    build_dir = ROOT / "build/web"
+    bundle = build_dir / "main.dart.js"
+    if not bundle.is_file():
+        fail("build/web/main.dart.js is missing; run stamp after flutter build web")
+    write_release_metadata(build_dir, build_revision())
 
 
 def cmd_build() -> None:
@@ -612,7 +622,7 @@ def cmd_local(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("build", "sourcemaps", "guard", "deploy"):
+    for name in ("build", "stamp", "sourcemaps", "guard", "deploy"):
         sub.add_parser(name)
     local = sub.add_parser("local", help="manual bypass: build and deploy with your own logins")
     local.add_argument("--env", required=True, help="environment in deploy/instance.yaml")
@@ -631,7 +641,7 @@ def main(argv: list[str] | None = None) -> int:
         # Exit 3 (preview does not fit) is recorded in `fits`; the workflow skips the deploy step.
         code = cmd_guard()
         return 0 if code == 3 else code
-    {"build": cmd_build, "sourcemaps": cmd_sourcemaps, "deploy": cmd_deploy}[args.command]()
+    {"build": cmd_build, "stamp": cmd_stamp, "sourcemaps": cmd_sourcemaps, "deploy": cmd_deploy}[args.command]()
     return 0
 
 

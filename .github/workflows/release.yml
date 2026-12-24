@@ -329,6 +329,7 @@ jobs:
           [ -n "$ERROR_REPORTER" ] && args+=("--dart-define=ERROR_REPORTER=$ERROR_REPORTER")
           [ -n "$ERROR_COLLECTOR_ENDPOINT" ] && args+=("--dart-define=ERROR_COLLECTOR_ENDPOINT=$ERROR_COLLECTOR_ENDPOINT")
           flutter build web "${args[@]}"
+          python3 scripts/web/deploy_web.py stamp
           if [ -d build/web/about ]; then
             LEGAL_ENVIRONMENT="$DEPLOY_ENVIRONMENT" python3 scripts/web/write_landing_config.py build/web/about/config.js
           fi
