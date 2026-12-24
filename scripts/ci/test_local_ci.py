@@ -70,6 +70,9 @@ class LocalCiTest(unittest.TestCase):
         self.assertEqual(ci.groups_for(["README.md"]), ["docs"])
         self.assertEqual(ci.groups_for(["scripts/release/prepare_android.py"]), ["release"])
         self.assertEqual(ci.groups_for(["scripts/infra/bootstrap_support.py"]), ["infra"])
+        self.assertEqual(ci.groups_for(["web/sw.js"]), ["agents"])
+        self.assertEqual(ci.groups_for(["web/receipt_ocr.js"]), ["agents"])
+        self.assertTrue(ci.ci_filters(["web/sw.js"])["agents"])
 
     def test_pull_request_workflow_decides_suites_with_local_ci(self):
         # #496: suite path decisions come from this module, so CI and `make check` agree.
@@ -470,7 +473,7 @@ class LocalCiTest(unittest.TestCase):
         cmd = re.search(r"^CHECK_HASH_CMD := (.*)$", make_file("app.mk"), re.M).group(1)
         self.assertNotIn("-not -name pubspec.lock", cmd)
         for root in ("assets", "pubspec.lock", "packages", "integration_test", "test_driver",
-                     "scripts/ci", "analysis_options.yaml"):
+                     "scripts/ci", "analysis_options.yaml", "web"):
             self.assertIn(root, cmd)
         import subprocess
         with tempfile.TemporaryDirectory() as directory:
@@ -515,8 +518,9 @@ class LocalCiTest(unittest.TestCase):
         # locally is green on the PR.
         quality = make_file("quality.mk")
         prereqs = re.search(r"^_run-checks: (.*)$", quality, re.M).group(1).split()
-        for target in ("analyze", "test", "locale-check", "shape-sync", "di-roots", "domain-imports"):
+        for target in ("analyze", "test", "locale-check", "shape-sync", "di-roots", "domain-imports", "web-js"):
             self.assertIn(target, prereqs)
+        self.assertIn(["python3", "scripts/ci/check_web_js.py"], ci.GROUPS["agents"].commands)
         for command in ci.GROUPS["dart"].commands:
             if command[:2] == ["dart", "run"] and command[2].startswith("scripts/"):
                 self.assertIn(command[2], quality, command)
