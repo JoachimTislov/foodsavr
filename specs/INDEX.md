@@ -1,6 +1,6 @@
 # FoodSavr Source of Truth
 
-This folder is the canonical spec of FoodSavr (#212). Code and existing docs are absorbed here; the sync loop (#213) keeps it aligned with the code state. Agents: read [status.md](status.md) first, claim a domain, and follow the loop rules in #213.
+This folder records the current FoodSavr project state and constrains drift (#212, ADR 0001). It is not a higher authority than the rest of the repo. The sync loop (#213) keeps it aligned with the code. Future intent lives on GitHub issues. Agents: read [status.md](status.md) first, claim a domain, and follow the loop rules in #213.
 
 ## Reading order
 
@@ -22,8 +22,8 @@ Shaped artifacts (authoritative where they exist, per ADR 0004): [schemas/](sche
 
 ## Authoritative vs derived
 
-- Files in this folder are **authoritative** for what the system is and is spec'd to become.
-- `README.md`, `INDEX.md` (root), `TODO.md`, and `doc/` are historical/entrypoint material; where they conflict with this folder, this folder wins and the conflict is a sync-loop finding.
+- Files in this folder record what the system is today and constrain drift. Shaped artifacts (`schemas/`, `registries/`, `contracts/`) are authoritative where they exist (ADR 0004).
+- `README.md`, `INDEX.md` (root), `TODO.md`, and `doc/` are historical/entrypoint material. Disagreement with this folder is drift: if the code is correct, update the spec (ADR 0001).
 
 ## Update rules
 

@@ -2,9 +2,13 @@
 
 ## Status
 
-Accepted (explicit owner intent, recorded in session 2026-11-21). Spec-ahead: nothing below is built.
+Accepted (explicit owner intent, recorded in session 2026-11-21).
 
-Amended November 22, 2026 with the transition phase "Inbox first" (owner intent on #322, which satisfies ADR 0002 for that section). The transition phase starts building the inbox before the worker exists; everything outside that section stays spec-ahead.
+Built (verified on `origin/develop`): the transition-phase inbox still exists. Clients write user commands to `owners/{ownerId}/rawEvents` (`lib/repositories/product_repository.dart`, `activity_repository.dart`, `inventory_event_repository.dart`); Firestore rules keep that collection create-only except personal-owner delete for erasure; `AccountErasureRunner` still deletes `rawEvents`. `intake` no longer writes external raw payloads there (`lib/repositories/receipt_repository.dart`). Internal command history is `owners/{ownerId}/history` via `DomainEventBus` (ADR 0013).
+
+Spec-ahead: Dart worker, ordered `owners/{ownerId}/events`, projections, inbox-to-event replay, and treating `products` as catalog-only with inventory only as a projection.
+
+Amended November 22, 2026 with the transition phase "Inbox first" (owner intent on #322, which satisfies ADR 0002 for that section). The worker and projections stay spec-ahead until the exit criteria hold.
 
 Amended December 9, 2026 by [ADR 0013](0013-bounded-domains-and-contract-isolation.md): external raw payloads are no longer written to `rawEvents`, and personal owners may erase their own event data. See the last section.
 
