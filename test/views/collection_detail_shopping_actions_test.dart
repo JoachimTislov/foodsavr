@@ -1010,4 +1010,100 @@ void main() {
       expect(units, 3);
     },
   );
+
+  testWidgets(
+    'delete icon removes a stored product and its list-owned stock, and Undo restores both',
+    (tester) async {
+      const eggs = Product(
+        id: 'eggs',
+        name: 'Eggs',
+        description: '',
+        userId: userId,
+      );
+      repository.products.add(eggs);
+      await inventoryApi.addEntry(
+        const OwnerId(userId),
+        product: milk.snapshot,
+        quantity: 1,
+        operationId: const OperationId('list-milk'),
+        locationId: 'shop-1',
+      );
+      await inventoryApi.addEntry(
+        const OwnerId(userId),
+        product: eggs.snapshot,
+        quantity: 2,
+        operationId: const OperationId('fridge-eggs'),
+        locationId: 'inv-1',
+      );
+      getIt.registerSingleton<OwnedStock>(OwnedStock(inventoryApi));
+      when(
+        () => collections.addProductToCollection('shop-1', 'milk'),
+      ).thenAnswer((_) async => members = ['milk']);
+      await pumpList(tester);
+
+      expect(find.text('Milk'), findsOneWidget);
+      await tester.tap(find.byTooltip('Remove from list'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Milk'), findsNothing);
+      expect(members, isEmpty);
+      var entries = await inventoryApi.listEntries(const OwnerId(userId));
+      expect(entries.where((entry) => entry.locationId == 'shop-1'), isEmpty);
+      expect(
+        entries
+            .where((entry) => entry.product.productId.value == 'eggs')
+            .single
+            .quantity,
+        2,
+      );
+      expect(
+        repository.products.where((product) => product.id == 'milk'),
+        isNotEmpty,
+      );
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Milk'), findsOneWidget);
+      expect(members, ['milk']);
+      entries = await inventoryApi.listEntries(const OwnerId(userId));
+      expect(
+        entries.where((entry) => entry.locationId == 'shop-1').single.quantity,
+        1,
+      );
+      expect(
+        entries
+            .where((entry) => entry.product.productId.value == 'eggs')
+            .single
+            .quantity,
+        2,
+      );
+
+      await tester.tap(find.byTooltip('Remove from list'));
+      await tester.pumpAndSettle();
+      await pumpList(tester);
+      expect(find.text('Milk'), findsNothing);
+      entries = await inventoryApi.listEntries(const OwnerId(userId));
+      expect(entries.where((entry) => entry.locationId == 'shop-1'), isEmpty);
+    },
+  );
+
+  testWidgets('quantity above one still decrements instead of removing', (
+    tester,
+  ) async {
+    await inventoryApi.addEntry(
+      const OwnerId(userId),
+      product: milk.snapshot,
+      quantity: 2,
+      operationId: const OperationId('list-milk-2'),
+      locationId: 'shop-1',
+    );
+    getIt.registerSingleton<OwnedStock>(OwnedStock(inventoryApi));
+    await pumpList(tester);
+
+    expect(find.byTooltip('Remove from list'), findsNothing);
+    await tester.tap(find.byTooltip('Decrease quantity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milk'), findsOneWidget);
+  });
 }

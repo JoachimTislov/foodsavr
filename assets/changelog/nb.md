@@ -4,6 +4,7 @@
 - Android-appen bruker nå LettMat-navnet, løv-ikonet, lys og mørk splash-skjerm og en Medlemskort-snarvei på hjemskjermen, i tråd med nettappen.
 - Skann- og legg til-handlingene for produktutløp brytes nå til neste linje på smale skjermer i stedet for å flyte over overskriftsraden.
 - Lokale og publiserte nettbygg stempler nå en unik cache-id på service worker, slik at et nytt bygg erstatter den forrige hurtiglagrede appen ved neste lasting.
+- Når du fjerner et lagret produkt fra en handleliste med sletteikonet, blir det borte også etter ny lasting, og Angre legger varen tilbake.
 
 ## 2026-12-22
 
