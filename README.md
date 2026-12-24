@@ -67,4 +67,4 @@ software for commercial purposes.
 
 Read the [published vision, specification, and documentation](https://joachimtislov.github.io/foodsavr/).
 
-The canonical spec lives in [`specs/`](specs/INDEX.md).
+Project state is recorded in [`specs/`](specs/INDEX.md). It does not outrank the rest of the repo.

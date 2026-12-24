@@ -6,7 +6,7 @@ Accepted (explicit owner intent, recorded on #213)
 
 ## Context
 
-1. The source of truth (#212, this folder) is kept aligned by sync sessions (#213), which are not allowed to add new concepts. Adding *new* specs must therefore be an explicit, owner-initiated act agreed before edits.
+1. `specs/` records project state and constrains drift (#212, ADR 0001). Sync sessions (#213) keep it aligned and may not add new concepts. Adding *new* specs must therefore be an explicit, owner-initiated act agreed before edits.
 2. CI runs the full test suite on every change. The suite is fast today, but the intent is a system that grows; the verification loop must stay effective at catching **core bugs that are costly** (broken login, receipt scanning, inventory sync) while minimizing total suite runtime.
 
 ## Decision

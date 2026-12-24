@@ -1,4 +1,4 @@
-# FoodSavr Source of Truth
+# FoodSavr specs
 
 This folder records the current FoodSavr project state and constrains drift (#212, ADR 0001). It is not a higher authority than the rest of the repo. The sync loop (#213) keeps it aligned with the code. Future intent lives on GitHub issues. Agents: read [status.md](status.md) first, claim a domain, and follow the loop rules in #213.
 

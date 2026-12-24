@@ -6,11 +6,11 @@ Accepted (explicit owner intent, recorded on #213)
 
 ## Context
 
-ADR 0001–0003 established a Markdown source of truth, intent-gated spec additions, and autonomous execution. But prose alone is a weak sync medium: agents must re-derive structure from English sentences, and drift hides in ambiguity. Inspiration: HumanLayer's "frequent intentional compaction" — structured artifacts as the source of truth, prose only for the why.
+ADR 0001–0003 established `specs/` as a parity record of project state, intent-gated spec additions, and autonomous execution. Prose alone is a weak sync medium: agents must re-derive structure from English sentences, and drift hides in ambiguity. Inspiration: HumanLayer's "frequent intentional compaction" — structured artifacts are authoritative where they exist, prose only for the why.
 
 ## Decision
 
-The source of truth is **not limited to text**. Each domain is expressed in the shape that matches its intent and is easiest to sync with the code:
+Project state is **not limited to text**. Where a structured artifact exists, it is authoritative (this ADR). Each domain is expressed in the shape that matches its intent and is easiest to sync with the code:
 
 | Domain | Shape | Path |
 |---|---|---|

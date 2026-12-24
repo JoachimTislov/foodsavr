@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Encode intent into the canonical spec, sync the spec to the code, or challenge a request against the spec. Use when a decision should be recorded in `specs/`, the spec and code disagree, or a request may contradict the spec.
+description: Encode intent into specs, sync specs to the code, or challenge a request against the spec. Use when a decision should be recorded in `specs/`, the spec and code disagree, or a request may contradict the spec.
 metadata:
   audience: agent
   chain: "feedback, triage, wayfinder, grilling, improve-codebase-architecture"
@@ -8,7 +8,7 @@ metadata:
 
 # Spec
 
-`specs/` is canonical; read [specs/INDEX.md](../../../specs/INDEX.md) and `specs/status.md` first. Pick the mode:
+`specs/` records project state and constrains drift (ADR 0001); it does not outrank the rest of the repo. Read [specs/INDEX.md](../../../specs/INDEX.md) and `specs/status.md` first. Pick the mode:
 
 - **Encode**: new intent becomes spec. New specs, sections, or shapes need explicit owner intent, agreed before edits (ADR 0002); with it, write the change where the reading order places it, shaped artifacts first (ADR 0004). Without it, draft the change as a proposal on the issue.
 - **Sync**: the code moved and is correct. Update the spec to match (contract-first), docs only, no new concepts (#213). Load `domain` to find the drift.
