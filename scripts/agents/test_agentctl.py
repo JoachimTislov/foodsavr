@@ -2916,6 +2916,50 @@ class TraceabilityTest(unittest.TestCase):
         self.assertNotIn("**Model-Used:** provider session", workflow)
         self.assertIn("**Model-Used:** ${model}", workflow)
 
+    def test_check_pr_rejects_bodies_created_without_template_fields(self) -> None:
+        """Regression for #932 / #941: gh pr create without PULL_REQUEST_TEMPLATE.md."""
+        self.commit("chore: base")
+        self.git("checkout", "-q", "-b", "topic")
+        self.commit("feat: agent", name="a", env=clean_env(), content="1\n")
+        self.git("commit", "-q", "--amend", "-m", "feat: agent\n\nAgent-Session: claude-code:abc")
+        model_used_error = (
+            "agent PR body is missing a non-empty `**Model-Used:**` with the exact model ID "
+            "(for example claude-opus-5-5 or grok-4.6); the pr skill fills it from "
+            "`agentctl sessions current` / AGENT_MODEL"
+        )
+        door_error = "agent PR body is missing `**Door:**` (two-way or one-way)"
+        blast_error = "agent PR body is missing `**Blast Radius:**` (low, medium or high)"
+
+        def errors_for(body: str) -> list[str]:
+            proc = self.check_pr(body)
+            self.assertEqual(proc.returncode, 1, proc.stdout)
+            return json.loads(proc.stdout)["errors"]
+
+        hand_written = "## Summary\n\nFix workflow wiring.\n\nCloses: #939\n"
+        hand_errors = errors_for(hand_written)
+        self.assertIn(model_used_error, hand_errors)
+        self.assertIn(door_error, hand_errors)
+        self.assertIn(blast_error, hand_errors)
+
+        missing_model = self.template_body(summary="### Summary\n\nDoes the thing.\n\nCloses: #12\n")
+        self.assertEqual(errors_for(missing_model), [model_used_error])
+
+        empty_model = self.template_body(
+            summary="### Summary\n\nDoes the thing.\n\nCloses: #12\n\n**Model-Used:**\n")
+        self.assertEqual(errors_for(empty_model), [model_used_error])
+
+        placeholder_model = self.template_body(
+            summary="### Summary\n\nDoes the thing.\n\nCloses: #12\n\n**Model-Used:** <!-- exact model ID -->\n")
+        self.assertEqual(errors_for(placeholder_model), [model_used_error])
+
+        no_merge_danger = (
+            "### Summary\n\nDoes the thing.\n\nCloses: #12\n\n**Model-Used:** grok-4.6\n"
+            "### Evidence\n\n`make check` passes.\n"
+        )
+        danger_errors = errors_for(no_merge_danger)
+        self.assertIn(door_error, danger_errors)
+        self.assertIn(blast_error, danger_errors)
+
     def test_check_pr_enforces_the_template_on_agent_prs_of_every_harness(self) -> None:
         self.commit("chore: base")
         self.git("checkout", "-q", "-b", "topic")
