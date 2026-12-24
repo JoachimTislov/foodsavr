@@ -5,7 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../services/feature_module_registry.dart';
 import '../services/feature_module_resolver.dart';
 
-/// The feature module each module-gated route belongs to.
+/// The feature module each module-gated route belongs to. Go-router
+/// redirects in `lib/app/routes.dart` send users away when the module API is
+/// off or when app-mode UI visibility hides the surface; this map stays the
+/// presentation gate, while [bindFeatureModuleRoutes] only reacts to API
+/// kill switches.
 const featureModuleRoutes = {
   '/barcode-scan': FeatureModuleIds.barcodeScan,
   '/pending-items': FeatureModuleIds.receiptScan,

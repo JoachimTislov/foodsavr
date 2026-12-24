@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:foodsavr/services/app_mode_catalog.dart';
+import 'package:foodsavr/services/app_mode_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,6 +119,9 @@ void main() {
     'sensorOrientation': 90,
   };
 
+  AppModeCatalog bundledModes() =>
+      AppModeCatalog.parse(File(appModeCatalogAsset).readAsStringSync());
+
   Future<GoRouter> pump(
     WidgetTester tester, {
     double width = 1280,
@@ -123,6 +129,7 @@ void main() {
     Set<DashboardAction> hidden = const {},
     bool canTransfer = false,
     FeatureModuleRegistry? modules,
+    AppModeService? appModes,
   }) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
@@ -178,7 +185,9 @@ void main() {
     if (modules != null) {
       // Above the router, as the shell route places it above the dashboard.
       final app = tester.widget(find.byType(EasyLocalization));
-      await tester.pumpWidget(FeatureModuleScope(modules: modules, child: app));
+      await tester.pumpWidget(
+        FeatureModuleScope(modules: modules, appModes: appModes, child: app),
+      );
       await tester.pumpAndSettle();
     }
     return router;
@@ -569,6 +578,24 @@ void main() {
     expect(find.text('Scan Receipt'), findsNothing);
     expect(find.text('Add Product'), findsOneWidget);
     expect(find.byType(DashboardActionButton), findsNWidgets(7));
+  });
+
+  testWidgets('shopping mode hides list actions while the API stays enabled', (
+    tester,
+  ) async {
+    mockCameras(tester, const [backCamera]);
+    final preferences = getIt<PreferencesController>();
+    final modes = AppModeService(bundledModes(), preferences);
+    addTearDown(modes.dispose);
+    await modes.applyMode('expiry');
+    final modules = FeatureModuleRegistry.parse(
+      File(featureModuleCatalogAsset).readAsStringSync(),
+    );
+
+    await pump(tester, modules: modules, appModes: modes);
+
+    expect(find.text('Create Shopping List'), findsNothing);
+    expect(modules.isEnabled(FeatureModuleIds.shoppingLists), isTrue);
   });
 
   for (final language in ['en', 'nb']) {
