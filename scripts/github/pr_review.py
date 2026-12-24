@@ -53,7 +53,7 @@ CI_REVIEW_CREDENTIALS = {
     "claude": "CLAUDE_CODE_OAUTH_TOKEN",
     "codex": "CODEX_AUTH_JSON_B64",
     "antigravity": "ANTIGRAVITY_OAUTH_TOKEN_B64 or GEMINI_API_KEY",
-    "cursor": "CURSOR_API_KEY",
+    "cursor": "CURSOR_AUTH_JSON_B64",
 }
 WORKFLOW_TIER_MAP: dict[str, str] = {
     "exempt": "fast",

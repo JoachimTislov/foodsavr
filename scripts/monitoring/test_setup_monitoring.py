@@ -208,7 +208,7 @@ class TestMonitoringEntrypoint(unittest.TestCase):
                     self.assertEqual("not a Hosting site recorded" in res.stdout, code == 1)
 
     def test_non_interactive_accepts_antigravity_and_gemini_secrets(self) -> None:
-        for secret_name in ("ANTIGRAVITY_OAUTH_TOKEN_B64", "GEMINI_API_KEY", "CURSOR_API_KEY"):
+        for secret_name in ("ANTIGRAVITY_OAUTH_TOKEN_B64", "GEMINI_API_KEY", "CURSOR_AUTH_JSON_B64"):
             with self.subTest(secret=secret_name), tempfile.TemporaryDirectory() as tmpdir:
                 tmp = Path(tmpdir)
                 state_file = tmp / "state.json"

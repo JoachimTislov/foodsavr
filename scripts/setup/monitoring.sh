@@ -116,11 +116,11 @@ run_audit() {
   if has_secret GEMINI_API_KEY; then
     ok "GEMINI_API_KEY is set"
   fi
-  if has_secret CURSOR_API_KEY; then
-    ok "CURSOR_API_KEY is set"
+  if has_secret CURSOR_AUTH_JSON_B64; then
+    ok "CURSOR_AUTH_JSON_B64 is set"
   fi
-  if ! has_secret CLAUDE_CODE_OAUTH_TOKEN && ! has_secret CODEX_AUTH_JSON_B64 && ! has_secret ANTIGRAVITY_OAUTH_TOKEN_B64 && ! has_secret GEMINI_API_KEY && ! has_secret CURSOR_API_KEY; then
-    miss "Runner auth secret missing; run scripts/human/agents/login-claude-runner.sh, scripts/human/agents/sync-codex-runner.sh, scripts/human/agents/sync-antigravity-runner.sh, or scripts/secrets/rotate.py CURSOR_API_KEY"
+  if ! has_secret CLAUDE_CODE_OAUTH_TOKEN && ! has_secret CODEX_AUTH_JSON_B64 && ! has_secret ANTIGRAVITY_OAUTH_TOKEN_B64 && ! has_secret GEMINI_API_KEY && ! has_secret CURSOR_AUTH_JSON_B64; then
+    miss "Runner auth secret missing; run scripts/human/agents/login-claude-runner.sh, scripts/human/agents/sync-codex-runner.sh, scripts/human/agents/sync-antigravity-runner.sh, or scripts/human/agents/sync-cursor-runner.sh"
   fi
 
   if has_secret AGENT_APP_ID && has_secret AGENT_APP_PRIVATE_KEY; then

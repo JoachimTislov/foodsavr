@@ -18,7 +18,7 @@
         "CODEX_AUTH_JSON_B64",
         "ANTIGRAVITY_OAUTH_TOKEN_B64",
         "GEMINI_API_KEY",
-        "CURSOR_API_KEY"
+        "CURSOR_AUTH_JSON_B64"
       ],
       "agentAppSecretsAllOf": [
         "AGENT_APP_ID",

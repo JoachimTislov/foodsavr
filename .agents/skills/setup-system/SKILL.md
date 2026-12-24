@@ -80,7 +80,7 @@ Ask only the decisions that cannot be inferred:
 Present `plan.human_actions` in order with their exact copy-paste commands. Remind the human:
 - Never paste secret values into chat; `scripts/secrets/rotate.py` and `scripts/human/github/create-agent-app.sh` read hidden TTY input or local files directly.
 - On a new fork, enable GitHub Actions **last** (after vars and secrets are synced) so scheduled workflows do not fire unconfigured.
-- Configure 2+ CI harness logins (`CLAUDE_CODE_OAUTH_TOKEN`, `CODEX_AUTH_JSON_B64`, `ANTIGRAVITY_OAUTH_TOKEN_B64`, `GEMINI_API_KEY`, `CURSOR_API_KEY`) to enable automatic quota-aware failover (`agentctl usage`).
+- Configure 2+ CI harness logins (`CLAUDE_CODE_OAUTH_TOKEN`, `CODEX_AUTH_JSON_B64`, `ANTIGRAVITY_OAUTH_TOKEN_B64`, `GEMINI_API_KEY`, `CURSOR_AUTH_JSON_B64`) to enable automatic quota-aware failover (`agentctl usage`).
 
 ### 5. Verify zero drift
 
