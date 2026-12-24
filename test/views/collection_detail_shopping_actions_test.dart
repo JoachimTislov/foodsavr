@@ -327,8 +327,16 @@ void main() {
     await inventoryApi.addEntry(
       const OwnerId(userId),
       product: milk.snapshot,
+      quantity: 4,
+      operationId: const OperationId('fridge-milk'),
+      locationId: 'inv-1',
+    );
+    await inventoryApi.addEntry(
+      const OwnerId(userId),
+      product: milk.snapshot,
       quantity: 1,
-      operationId: const OperationId('milk'),
+      operationId: const OperationId('list-milk'),
+      locationId: 'shop-1',
     );
     getIt.registerSingleton<OwnedStock>(OwnedStock(inventoryApi));
     await pumpList(tester);
@@ -338,17 +346,44 @@ void main() {
 
     expect(await history.load(userId), hasLength(1));
     expect(find.byType(Checkbox), findsNothing);
+    expect(find.text('Undo'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
     expect(await history.load(userId), isEmpty);
     expect(find.byType(Checkbox), findsOneWidget);
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    final entries = await inventoryApi.listEntries(const OwnerId(userId));
+    expect(
+      entries.singleWhere((entry) => entry.locationId == 'inv-1').quantity,
+      4,
+    );
+    expect(
+      entries.singleWhere((entry) => entry.locationId == 'shop-1').quantity,
+      1,
+    );
   });
 
-  testWidgets('receipt purchases do not offer re-add from history', (
+  testWidgets('unchecking a ticked item leaves purchase history empty', (
     tester,
   ) async {
+    preferences.moveBoughtImmediately = false;
+    await pumpList(tester);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    expect(await history.load(userId), isEmpty);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    expect(await history.load(userId), isEmpty);
+  });
+
+  testWidgets('receipt purchases show no undo from the list', (tester) async {
     await history.record(
       userId,
       [milk],
@@ -357,8 +392,9 @@ void main() {
     );
     await pumpList(tester);
 
-    expect(find.text('Re-add'), findsNothing);
     expect(find.textContaining('Receipt'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+    expect(find.byType(Checkbox), findsOneWidget);
   });
 
   testWidgets('a removal rejected later withdraws the purchase', (

@@ -102,6 +102,9 @@ class _ShoppingListDetailViewState
   /// Items ticked off and waiting for "Done shopping".
   Set<String> _checkedIds = {};
 
+  /// Manual moves that the Undo snackbar can still reverse.
+  final Map<String, ManualInventoryMove> _manualMoves = {};
+
   /// Counts tick changes and unsaved ones, so a reload cannot undo them.
   int _tickChanges = 0;
   int _savingTicks = 0;
@@ -346,8 +349,9 @@ class _ShoppingListDetailViewState
     var succeeded = false;
     await changeItem(product.id, () async {
       final purchase = Completer<Map<String, dynamic>?>();
+      ManualInventoryMove? move;
       try {
-        await _boughtItems.moveToInventory(
+        move = await _boughtItems.moveToInventory(
           list: currentCollection,
           inventoryId: inventoryId,
           item: product.product,
@@ -389,8 +393,9 @@ class _ShoppingListDetailViewState
       } catch (_) {
         showMessage('collection.errorLoadingProducts'.tr());
       }
+      if (move != null) _manualMoves[product.id] = move;
       if (mounted && succeeded && entry != null && reportError) {
-        _showManualPurchaseUndo(product, entry, inventoryId);
+        _showManualPurchaseUndo(product, entry);
       }
     });
     return succeeded;
@@ -399,7 +404,6 @@ class _ShoppingListDetailViewState
   void _showManualPurchaseUndo(
     StockedProduct product,
     Map<String, dynamic> entry,
-    String inventoryId,
   ) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -409,8 +413,7 @@ class _ShoppingListDetailViewState
         persist: false,
         action: SnackBarAction(
           label: 'common.undo'.tr(),
-          onPressed: () =>
-              unawaited(_undoManualPurchase(product, entry, inventoryId)),
+          onPressed: () => unawaited(_undoManualPurchase(product, entry)),
         ),
       ),
     );
@@ -419,21 +422,20 @@ class _ShoppingListDetailViewState
   Future<void> _undoManualPurchase(
     StockedProduct product,
     Map<String, dynamic> entry,
-    String inventoryId,
   ) async {
     if (!_shoppingOn) return;
+    if (entry['source'] != PurchaseSource.manual.name) return;
+    final move = _manualMoves[product.id];
+    if (move == null) return;
     await changeItem(product.id, () async {
       try {
+        await _boughtItems.undoManualMove(move);
+        _manualMoves.remove(product.id);
         final history = await _history.withdraw(
           currentCollection.userId,
           entry,
         );
         if (mounted) setState(() => _purchaseHistory = history);
-        await _boughtItems.undoManualMoveToInventory(
-          list: currentCollection,
-          inventoryId: inventoryId,
-          item: product.product,
-        );
         if (mounted) await refreshCollectionAndProducts();
         if (mounted) widget.onChanged?.call(currentCollection);
       } catch (e, stack) {
@@ -1052,13 +1054,10 @@ class _ShoppingListDetailViewState
                           dense: true,
                           title: Text(entry['name']?.toString() ?? ''),
                           subtitle: Text(_purchaseSummary(context, entry)),
-                          trailing:
-                              entry['source'] == PurchaseSource.manual.name
-                              ? TextButton(
-                                  onPressed: () => _reAddPurchase(entry),
-                                  child: Text('collection.reAdd'.tr()),
-                                )
-                              : null,
+                          trailing: TextButton(
+                            onPressed: () => _reAddPurchase(entry),
+                            child: Text('collection.reAdd'.tr()),
+                          ),
                         ),
                     ],
                   ),
