@@ -135,7 +135,7 @@ jobs:
       - name: Check implementation credentials
         id: credentials
         env:
-          HAS_PROVIDER: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.CODEX_AUTH_JSON_B64 != '' || secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 != '' || secrets.GEMINI_API_KEY != '' }}
+          HAS_PROVIDER: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.CODEX_AUTH_JSON_B64 != '' || secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 != '' || secrets.GEMINI_API_KEY != '' || secrets.CURSOR_API_KEY != '' }}
           HAS_APP: ${{ (vars.AGENT_APP_ID != '' || secrets.AGENT_APP_ID != '') && secrets.AGENT_APP_PRIVATE_KEY != '' }}
         run: |
           if [[ "$HAS_PROVIDER" != true || "$HAS_APP" != true ]]; then
@@ -192,6 +192,7 @@ jobs:
           CODEX_AUTH_JSON_B64: ${{ secrets.CODEX_AUTH_JSON_B64 }}
           ANTIGRAVITY_OAUTH_TOKEN_B64: ${{ secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
         run: bash scripts/agents/install-ci-providers.sh
 
       - name: Prepare issue context
@@ -237,6 +238,7 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           ROUTER_BASE_URL: ${{ vars.ROUTER_BASE_URL || secrets.ROUTER_BASE_URL }}
           ROUTER_API_KEY: ${{ secrets.ROUTER_API_KEY }}
           ROUTER_MODEL: ${{ vars.ROUTER_MODEL || secrets.ROUTER_MODEL }}
@@ -596,7 +598,7 @@ jobs:
         id: credentials
         if: steps.classify.outputs.skip == 'false' && steps.classify.outputs.required_tier != 'exempt' && steps.classify.outputs.carryover != 'true'
         env:
-          HAS_PROVIDER: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.CODEX_AUTH_JSON_B64 != '' || secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 != '' || secrets.GEMINI_API_KEY != '' }}
+          HAS_PROVIDER: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.CODEX_AUTH_JSON_B64 != '' || secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 != '' || secrets.GEMINI_API_KEY != '' || secrets.CURSOR_API_KEY != '' }}
         run: echo "configured=$HAS_PROVIDER" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -612,6 +614,7 @@ jobs:
           CODEX_AUTH_JSON_B64: ${{ secrets.CODEX_AUTH_JSON_B64 }}
           ANTIGRAVITY_OAUTH_TOKEN_B64: ${{ secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
         run: bash scripts/agents/install-ci-providers.sh
 
       # The only step that runs a model. The job token is read-only and GH_TOKEN is unset.
@@ -623,6 +626,7 @@ jobs:
           PROVIDERS: ${{ steps.providers.outputs.providers }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
         run: |
           provider_args=()
           read -r -a providers <<< "$PROVIDERS"

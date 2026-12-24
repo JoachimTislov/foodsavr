@@ -179,6 +179,7 @@ graph LR
 | Claude Code, OpenCode | `.claude/skills/` (symlinked tree) | `disable-model-invocation` |
 | Grok | `.grok/skills/` (symlinked tree) | `disable-model-invocation` |
 | Copilot | `.agents/skills/`, `.claude/skills/` | `disable-model-invocation` |
+| Cursor | `.agents/skills/`, `.claude/skills/`, `.grok/skills/` | `disable-model-invocation` |
 | Gemini | `.gemini/skills/` (agent skills only, one symlink each) | `.gemini/commands/<name>.toml` |
 | Copilot code review | `.github/instructions/<name>.instructions.md` for skills with `metadata.paths` | not projected |
 
