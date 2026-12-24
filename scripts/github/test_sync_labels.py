@@ -164,8 +164,9 @@ class LabelRulesTest(unittest.TestCase):
         listings = [command for command in commands if "--paginate" in command]
         creations = [command for command in commands if command[2] == "repos/owner/repo/labels"]
         self.assertEqual(len(listings), 1)
-        self.assertEqual(len(creations), 1)
-        self.assertIn("name=type/bug", creations[0])
+        self.assertEqual(len(creations), len(self.config["labels"]))
+        self.assertTrue(any("name=type/bug" in command for command in creations))
+        self.assertTrue(any("name=channel/develop" in command for command in creations))
 
     def test_issue_defaults_to_task_and_preserves_human_labels_in_sync_diff(self):
         labels = self.module.classify(
@@ -256,11 +257,27 @@ class LabelRulesTest(unittest.TestCase):
         current = {label["name"] for label in issue["labels"]}
         self.assertEqual(self.module.stale_labels(current, self.config) - desired, set())
 
+    def test_issue_keeps_prefilled_channel_labels_across_syncs(self):
+        issue = {
+            "number": 16,
+            "title": "Widgetbook: Dashboard",
+            "is_pull_request": False,
+            "labels": [{"name": "channel/daily"}, {"name": "area/ui"}, {"name": "type/bug"}],
+        }
+        desired = self.module.classify(issue, [], [], self.config)
+        self.assertIn("channel/daily", desired)
+        self.assertIn("area/ui", desired)
+        current = {label["name"] for label in issue["labels"]}
+        self.assertEqual(self.module.stale_labels(current, self.config) - desired, set())
+
     def test_only_the_seven_business_domains_are_managed_domain_labels(self):
         domains = {label["name"] for label in self.config["labels"] if label["name"].startswith("domain/")}
         self.assertEqual(domains, {rule["label"] for rule in self.config["domain_rules"]})
         self.assertEqual(self.config["schema_version"], 3)
         self.assertIn("domain/", self.config["managed_prefixes"])
+        self.assertIn("channel/", self.config["managed_prefixes"])
+        channels = {label["name"] for label in self.config["labels"] if label["name"].startswith("channel/")}
+        self.assertEqual(channels, {"channel/develop", "channel/daily", "channel/weekly", "channel/stable"})
         for rule in self.config["domain_rules"]:
             self.assertTrue(all(path.startswith(("lib/domains/", "test/domains/", "integration_test/domains/")) for path in rule["paths"]))
 

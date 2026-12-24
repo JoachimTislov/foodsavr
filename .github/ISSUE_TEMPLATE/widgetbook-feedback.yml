@@ -1,0 +1,51 @@
+name: Widgetbook feedback
+description: Report a finding from a channel design page or Widgetbook screen
+title: Widgetbook feedback
+labels:
+  - area/ui
+body:
+  - type: input
+    id: story
+    attributes:
+      label: Story
+      description: Widgetbook path or design-page screen under review
+    validations:
+      required: true
+  - type: textarea
+    id: knobs
+    attributes:
+      label: Knobs
+      description: Active Widgetbook knobs and addons
+    validations:
+      required: false
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Channel
+      options:
+        - develop
+        - daily
+        - weekly
+        - stable
+    validations:
+      required: true
+  - type: input
+    id: sha
+    attributes:
+      label: Commit SHA
+    validations:
+      required: false
+  - type: input
+    id: url
+    attributes:
+      label: URL
+      description: Page URL where the finding was seen
+    validations:
+      required: false
+  - type: textarea
+    id: finding
+    attributes:
+      label: Finding
+      description: What you saw, and what the target PAGES render shows instead
+    validations:
+      required: true

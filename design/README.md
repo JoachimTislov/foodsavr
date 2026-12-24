@@ -31,6 +31,7 @@ Never mix the two: Widgetbook renders `WIDGETS` (live Flutter code) side-by-side
 | --- | --- |
 | [MAP.md](MAP.md) | **Declared layout, pages/screens & content chart/map** (Mermaid architecture + navigation flowchart + content registry) |
 | [map.json](map.json) | Machine-readable declared layout, pages, routes, ADR 0008 gates, content blocks, and navigation edges |
+| [index.html](index.html) | Channel design page: map, target renders, and the static Widgetbook for the current Hosting commit |
 | [map.html](map.html) | **Interactive offline HTML map** connecting every rendered PNG with SVG arrows, breakpoint/theme switches, state pills, and inspector |
 | [STANDARD.md](STANDARD.md) | Visual, interaction, breakpoint, mode-state architecture, product/registry split, and copy standard |
 | [PAGES.md](PAGES.md) | Reviewable end-state design pages (`A11`, `A12`, `C7`, `C9`, `A5`, `B1`, `F3`, `F12`, `F13`, `G1–G8`) |

@@ -84,12 +84,23 @@ function shouldCache(request, response) {
   return true;
 }
 
+function isChannelDesignSurface(pathname) {
+  return (
+    pathname === '/design' ||
+    pathname.startsWith('/design/') ||
+    pathname === '/widgetbook' ||
+    pathname.startsWith('/widgetbook/')
+  );
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Design pages and the static Widgetbook catalog are not part of the app shell.
+  if (isChannelDesignSurface(url.pathname)) return;
 
   event.respondWith(
     fetch(request, { cache: 'no-cache' })
