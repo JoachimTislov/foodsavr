@@ -44,11 +44,9 @@ Two GitHub constraints shape the design:
 - Release branches (`refs/heads/daily`, `refs/heads/weekly`, `refs/heads/stable`) enforce `deletion`, `non_fast_forward`, and `required_linear_history` with no bypass, plus a `pull_request` rule with admin bypass so the owner's promotion workflow can fast-forward them while blocking direct pushes by other actors.
 - **Rollback**: Revert the offending commit via a PR to `develop`, then promote forward through the affected channels (fast-forward).
 
-Channel setup can seed missing `daily` and `weekly` refs from legacy `nightly` and `beta` when those commits are in `develop` and at or ahead of any existing `stable` ref. Setup uses `develop` when a legacy seed cannot meet those conditions. It preserves and reports existing legacy branches. The channel rulesets, production environment policy, and live WIF branch binding follow the active topology.
-
 ## History
 
-- The 2026-11-22 decision named channels `nightly`, `beta`, `stable`, and `release` (renamed from `main`). The 2026-11-23 amendment superseded those names with `daily`, `weekly`, and `stable`. Setup may still mention the old refs as seeds.
+- The 2026-11-22 decision named channels `nightly`, `beta`, `stable`, and `release` (renamed from `main`). The 2026-11-23 amendment superseded those names with `daily`, `weekly`, and `stable`. Channel setup can seed missing `daily` and `weekly` refs from those legacy names when those commits are in `develop` and at or ahead of any existing `stable` ref. Setup uses `develop` when a legacy seed cannot meet those conditions. It preserves and reports existing legacy branches. The channel rulesets, production environment policy, and live WIF branch binding follow the active topology.
 - Expensive checks were originally gated on the `merge/auto` label. That label is retired (#625); every non-draft PR validates.
 
 ## Consequences

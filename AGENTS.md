@@ -38,7 +38,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 - A change users can notice adds a line under today's date in `assets/changelog/en.md` and `nb.md`.
 - Never merge to update a branch: no `git merge` of base into a feature branch, no merge commits. Always `git rebase` onto the base and push with `--force-with-lease`.
 
-## Source of truth & sync rules
+## Specs and sync
 
 - `specs/` records current project state and constrains drift (#212, ADR 0001). It is not a higher authority than the rest of the repo. Disagreement with code or other docs is a sync finding: if the code is correct, update the spec. Future intent lives on GitHub issues.
 - Shaped artifacts (`schemas/`, `registries/`, `contracts/`) are authoritative where they exist; Markdown points at them, never duplicates them (ADR 0004).

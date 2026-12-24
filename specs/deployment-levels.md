@@ -6,7 +6,7 @@ Why and how a FoodSavr instance moves between hosting levels, per environment. D
 |---|---|
 | Manifest shape | [schemas/deployment-instance.schema.json](schemas/deployment-instance.schema.json) |
 | Shared manifest (levels, limits, triggers, environment shapes; no instance state) | [`deploy/instance.yaml`](../../deploy/instance.yaml) |
-| Instance overlay (repository, Firebase identities, Hosting sites) | `DEPLOY_INSTANCE` Actions variable (CI); `deployInstance` in gitignored `.agents/instance.local.json` (local); [ADR 0008 amendment](decisions/0008-reproducible-fork-safe-setup-and-iac.md#amendment--november-26-2026-stateless-repository) |
+| Instance overlay (repository, Firebase identities, Hosting sites) | `DEPLOY_INSTANCE` Actions variable (CI); `deployInstance` in gitignored `.agents/instance.local.json` (local); [ADR 0008 Decision](decisions/0008-reproducible-fork-safe-setup-and-iac.md#1-split-terraform-into-two-independent-roots) |
 | Bring-your-own-Firebase template | [`deploy/examples/firebase-free-web.yaml`](../../deploy/examples/firebase-free-web.yaml) |
 | Semantics (validation, bands, plan, poll, env) | `packages/foodsavr_deploy` (`bin/levels.dart`) and its tests |
 | Deploy-time Hosting guard (5 GB build flag, storage budget) | `scripts/web/hosting_storage_guard.py` |
