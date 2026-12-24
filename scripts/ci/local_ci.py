@@ -178,7 +178,8 @@ CI_FILTERS: dict[str, list[str]] = {
 # stable). Its `on.push.paths` is their union, so pushes that touch none boot nothing.
 RELEASE_FILTERS: dict[str, list[str]] = {
     "hosting": ["lib/**", "web/**", "assets/**", "pubspec.yaml", "pubspec.lock", "packages/**",
-                ".github/workflows/release.yml", "scripts/web/**", "deploy/instance.yaml"],
+                ".github/workflows/release.yml", "scripts/web/**", "deploy/instance.yaml",
+                "design/**", "tool/widgetbook/**"],
     "web": ["lib/**", "packages/**", "web/**", "assets/**", "pubspec.yaml", "pubspec.lock",
             ".github/workflows/release.yml", ".github/actions/setup-flutter-app/**"],
     "docs": GROUPS["docs"].paths,

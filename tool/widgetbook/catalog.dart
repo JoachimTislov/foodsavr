@@ -7,6 +7,7 @@ import 'addons/adaptive_viewport_addon.dart';
 import 'addons/app_mode_knob.dart';
 import 'addons/app_theme_addon.dart';
 import 'addons/feature_module_knob.dart';
+import 'addons/feedback_addon.dart';
 import 'addons/locale_sync_addon.dart';
 import 'stories/dashboard_stories.dart';
 import 'stories/lists_stories.dart';
@@ -35,4 +36,5 @@ List<WidgetbookAddon> buildWidgetbookAddons(BuildContext context) => [
   ),
   AppModeAddon(),
   FeatureModuleAddon(),
+  FeedbackAddon(),
 ];

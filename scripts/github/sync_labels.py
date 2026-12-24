@@ -108,6 +108,8 @@ def classify(item: dict[str, Any], files: list[str], reviews: list[dict[str, Any
         labels.update(label for label in existing_labels & configured_labels if label.startswith("domain/"))
     if not item.get("is_pull_request"):
         labels.update(label for label in existing_labels & configured_labels if label.startswith("area/"))
+    # channel/* is prefilled on Widgetbook feedback issues and stays curated.
+    labels.update(label for label in existing_labels & configured_labels if label.startswith("channel/"))
     return labels
 
 
@@ -132,7 +134,9 @@ def ensure_labels(repo: str, desired: list[str], config: dict[str, Any]) -> None
     existing = _REPOSITORY_LABELS[repo]
     for label in config.get("labels", []):
         name = label["name"]
-        if name in desired and name not in existing:
+        # Create every configured label, not only those on this item, so
+        # Widgetbook issue-form prefills can apply channel/* immediately.
+        if name not in existing:
             result = subprocess.run(
                 ["gh", "api", f"repos/{repo}/labels", "-X", "POST", "-f", f"name={name}",
                  "-f", f"color={label['color']}", "-f", f"description={label['description']}"],
@@ -145,9 +149,8 @@ def ensure_labels(repo: str, desired: list[str], config: dict[str, Any]) -> None
 
 
 def apply_labels(repo: str, number: int, current: set[str], desired: set[str], config: dict[str, Any]) -> dict[str, list[str]]:
+    ensure_labels(repo, sorted(desired), config)
     add = sorted(desired - current)
-    if add:
-        ensure_labels(repo, add, config)
     remove = sorted(stale_labels(current, config) - desired)
     # Write only the difference. Replacing the whole set from the snapshot read
     # earlier would drop labels added meanwhile, such as a concurrent door/one-way.

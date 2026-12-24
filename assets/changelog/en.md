@@ -1,5 +1,6 @@
 ## 2026-12-24
 
+- Each app channel Hosting site now serves a design page and a static Widgetbook catalog for that commit; Widgetbook feedback opens a prefilled GitHub issue instead of email.
 - Dashboard Import now opens an Import view that lists receipt scan, barcode, shopping-list paste, catalog pick, grocery-store connections, and Loyalty Cards. Settings Functionality edits the same store connections. Loyalty Cards on the dashboard appear only on a compact layout when a store is connected. Manual loyalty barcodes are no longer offered. Coop purchase history and loyalty codes go through the optional integration server.
 - Added Trumf receipt sync across Trumf grocery chains when the optional integration server is configured, plus optional store-backed shelf-life and storage-temperature hints when open product databases do not provide an expiry estimate.
 - The Android app now uses the LettMat name, leaf launcher icon, light and dark splash screen, and a Loyalty Cards home-screen shortcut, matching the web app.

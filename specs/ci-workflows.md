@@ -25,7 +25,7 @@ Six workflows in `.github/workflows/` cover every trigger (#496); `pull-request.
   - `build-web` on pushes to `daily`/`weekly`/`stable` that touch web paths, or dispatch; `build-android` on dispatch only (`make build-remote PLATFORM=android`). Both share `.github/actions/setup-flutter-app`.
   - `Evaluate release gate` (`scripts/release/release_gate.cjs`) runs on `daily`, `weekly`, and `stable` pushes (when Hosting is ready or, on `stable`, when `web_build` runs) and waits for the `Pull Request` push run of the same commit to succeed — its Check & Test and Validation jobs are the release prerequisites; agent validation is a develop-PR and weekly-schedule check and stays off stable pushes. It gates `hosting-deploy` on `daily`, `weekly`, and `stable` pushes (while `develop` pushes and manual dispatches skip the gate to stay fast), and on `stable` pushes `Release Web candidate` republishes this run's `web-build` artifact as `release-web-candidate` after both `build-web` and `release-gate` succeed (#145).
   - `hosting` (see [Firebase Hosting](#firebase-hosting)) with an environment-scoped post-deploy web probe (`.github/actions/web-probe`).
-  - `docs-publish` on `stable` pushes that touch documentation paths, or dispatch: the strict MkDocs build and local navigation/asset validation, then GitHub Pages publishing of the vision, canonical spec, and project docs. This is the sole Pages deployment owner; documentation PRs and `daily`/`weekly` pushes run the same build in `pull-request.yml` without publishing.
+  - `docs-publish` on `stable` pushes that touch documentation paths, or dispatch: the strict MkDocs build and local navigation/asset validation, then GitHub Pages publishing of the vision, canonical spec, and project docs. This is the sole Pages deployment owner; documentation PRs and `daily`/`weekly` pushes run the same build in `pull-request.yml` without publishing. Specs and MkDocs stay on GitHub Pages from `stable` only. The design map, target renders, and static Widgetbook publish with Hosting on `develop`, `daily`, `weekly`, and `stable`.
   - Push path decisions come from `local_ci.py --release-filters`; the workflow's `on.push.paths` is their union, so pushes that touch none boot nothing. There is no workflow-level concurrency: each operation keeps its former group at job level, so a scheduled promotion and a channel push never cancel each other.
 - `agent-ops.yml` (`Agent Ops`) — autonomous agent operations, one concurrency group per operation and item:
   - `implement` (issues labeled `triage/ready-for-agent`, or dispatch): runs the `implement-issue` agent workflow and opens a draft PR. Only a run with status `succeeded` may open its PR ready for review (verified healing fixes with `AUTO_HEAL_MERGE`); any other status, such as `unavailable` from a provider usage limit, keeps the PR a draft titled `(incomplete)` with an `<!-- agent-run: incomplete -->` marker the merge gate refuses (#516).
@@ -63,6 +63,10 @@ The `hosting` operation of `release.yml` first resolves an environment and Hosti
 (`levels env --channel`; see [deployment-levels.md](deployment-levels.md)): a push to a release
 channel deploys live to the environment that declares it, `develop`, `daily` and `weekly` to their
 own sites in the `test` project (GitHub Environment `test`) and `stable` to `production`.
+Each of those channel sites also serves `/design/` (the design map and target renders) and
+`/widgetbook/` (a static `flutter build web -t tool/widgetbook/main.dart` of that commit).
+The release app bundle stays `lib/main.dart` and does not include Widgetbook. Specs and MkDocs
+are not copied onto Hosting.
 `workflow_dispatch` (`operation: hosting`) takes inputs `environment` (default `auto`: the environment deploying the branch
 for live, `staging`, else `test`, for previews) and `channel` (default: the branch). A live dispatch
 whose channel the selected environment does not deploy fails with an error listing the valid

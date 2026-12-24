@@ -5,7 +5,8 @@ One implementation for the hosting jobs of `.github/workflows/release.yml` and f
 `make deploy-web` (the manual bypass), so the two cannot drift.
 
 Workflow steps (configuration comes from the environment the workflow sets):
-  build        write web config, build web (with the bundled web env) into build/web
+  build        write web config, build web (with the bundled web env) into build/web,
+               then attach the channel design page and static Widgetbook
   stamp        write release.json and stamp build/web/sw.js with the bundle digest
   sourcemaps   upload web source maps to Crashlytics (Blaze, live only)
   guard        keep Hosting storage in budget; sets `channel` and `fits`
@@ -54,6 +55,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+from assemble_channel_design import assemble_channel_design
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIREBASE_TOOLS = "firebase-tools@15"
@@ -244,6 +247,7 @@ def cmd_build() -> None:
                      env_b64)
     write_release_metadata(ROOT / "build/web", revision)
     write_landing_config(ROOT / "build/web/about/config.js", environment)
+    assemble_channel_design(ROOT / "build/web", root=ROOT, sha=revision)
 
 
 def write_landing_config(output: Path, environment: str) -> None:

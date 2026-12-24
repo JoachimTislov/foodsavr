@@ -6,7 +6,7 @@ default branch and reacts to issue, pull-request, and selected workflow-run
 events.
 
 The synchronizer manages only purpose-driven namespaced labels (`type/`,
-`priority/`, `area/`, `risk/`, and `domain/`; config `schema_version` 3).
+`priority/`, `area/`, `risk/`, `domain/`, and `channel/`; config `schema_version` 3).
 GitHub remains the source of truth for CI state and open/closed, draft/ready,
 and review state, so those states are deliberately not duplicated as labels.
 Explicit `type/*` and `area/*` labels on issues and `priority/*` / `risk/*`

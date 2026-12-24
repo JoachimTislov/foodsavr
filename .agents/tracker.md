@@ -32,11 +32,12 @@ Used by `integration-flow`. The **flow tracker** is one open issue per scope, ti
 
 ## Labels
 
-Managed classification labels (`type/`, `priority/`, `area/`, `risk/`, `domain/`) come from [.agents/github/labels.json](github/labels.json) and are synced by the label workflow; never hand-create them. Explicit `type/*` labels on issues and `priority/*` labels are preserved across syncs.
+Managed classification labels (`type/`, `priority/`, `area/`, `risk/`, `domain/`, `channel/`) come from [.agents/github/labels.json](github/labels.json) and are synced by the label workflow; never hand-create them. Explicit `type/*` labels on issues and `priority/*` labels are preserved across syncs.
 
 - **Type (`type/`)**: `type/bug`, `type/feature`, `type/improvement`, `type/architecture`, `type/domain`, `type/refactor`, `type/task`, `type/documentation`, `type/dependency`.
 - **Priority (`priority/`)**: `priority/high`, `priority/medium`, `priority/low`.
 - **Domain (`domain/`)**: one label per business domain, `domain/intake`, `domain/catalog`, `domain/inventory`, `domain/shopping-lists`, `domain/history`, `domain/suggestions`, `domain/insights`. On a pull request the workflow derives them from the changed files (several when the PR crosses domains); the four non-domain layers `lib/contracts/`, `lib/platform/`, `lib/ui/`, and `lib/app/` get none. A `domain/*` label you apply to an issue is preserved.
+- **Channel (`channel/`)**: `channel/develop`, `channel/daily`, `channel/weekly`, `channel/stable`. Widgetbook feedback issues prefill the matching channel label. The synchronizer preserves an applied `channel/*` label and does not infer one from files.
 
 Triage state labels use the unmanaged `triage/` prefix, created on first use with `gh label create`:
 

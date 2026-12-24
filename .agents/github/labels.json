@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "managed_prefixes": ["type/", "area/", "risk/", "priority/", "domain/"],
+  "managed_prefixes": ["type/", "area/", "risk/", "priority/", "domain/", "channel/"],
   "legacy_label_map": {
     "bug": "type/bug", "feature": "type/feature", "enhancement": "type/feature",
     "task": "type/task", "chore": "type/task", "documentation": "type/documentation",
@@ -37,7 +37,11 @@
     {"name": "domain/shopping-lists", "color": "6a1b9a", "description": "Shopping lists, the buying workflow, and the paused-inventory outbox"},
     {"name": "domain/history", "color": "795548", "description": "Append-only internal event log"},
     {"name": "domain/suggestions", "color": "26a69a", "description": "Derived, replaceable suggestion caches"},
-    {"name": "domain/insights", "color": "e91e63", "description": "Activity feed and waste and spend projections"}
+    {"name": "domain/insights", "color": "e91e63", "description": "Activity feed and waste and spend projections"},
+    {"name": "channel/develop", "color": "1d76db", "description": "Finding from the develop channel design surface"},
+    {"name": "channel/daily", "color": "0e8a16", "description": "Finding from the daily channel design surface"},
+    {"name": "channel/weekly", "color": "fbca04", "description": "Finding from the weekly channel design surface"},
+    {"name": "channel/stable", "color": "5319e7", "description": "Finding from the stable channel design surface"}
   ],
   "area_priority": ["area/agents", "area/ci", "area/firestore", "area/android", "area/web", "area/ui", "area/app"],
   "title_body_rules": [

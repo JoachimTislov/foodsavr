@@ -36,7 +36,7 @@ dev-chrome: deps start-firebase-emulators ## Run the app in Chrome with emulator
 	@$(FLUTTER_RUN_CMD) -d chrome
 
 widgetbook: deps ## Run the Widgetbook catalog in Chrome
-	@flutter run -t tool/widgetbook/main.dart -d chrome
+	@flutter run -t tool/widgetbook/main.dart -d chrome --dart-define=WIDGETBOOK_CHANNEL=develop --dart-define=WIDGETBOOK_SHA=$$(git rev-parse HEAD)
 
 BASE_HREF ?= /
 build-web: deps ## Build the web app

@@ -180,6 +180,20 @@ class ServiceWorkerCacheTest(unittest.TestCase):
         results = self.run_worker(exchanges)
         self.assertEqual(results[0]["cached"], [url])
 
+    def test_channel_design_and_widgetbook_are_not_handled_by_the_app_worker(self):
+        exchanges = [
+            {
+                "request": {"url": f"{ORIGIN}/design/map.html", "mode": "navigate"},
+                "response": {"status": 200, "type": "basic", "contentType": "text/html"},
+            },
+            {
+                "request": {"url": f"{ORIGIN}/widgetbook/", "mode": "navigate"},
+                "response": {"status": 200, "type": "basic", "contentType": "text/html"},
+            },
+        ]
+        results = self.run_worker(exchanges)
+        self.assertEqual([entry["cached"] for entry in results], [[], []])
+
 
 if __name__ == "__main__":
     unittest.main()
