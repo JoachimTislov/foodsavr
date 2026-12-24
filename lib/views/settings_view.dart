@@ -140,6 +140,15 @@ class _SettingsViewState extends State<SettingsView> {
     // that is not const.
     context.locale;
     final split = MasterDetailLayout.isSplit(context);
+    if (split && widget.section == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final router = GoRouter.maybeOf(context);
+        if (router != null && router.state.uri.path == '/settings') {
+          router.go('/settings/${SettingsSectionId.functionality.path}');
+        }
+      });
+    }
     final sections = _visibleSections(context);
     final shown = _shown(split, sections);
     final drilledIn = shown != null && !split;
