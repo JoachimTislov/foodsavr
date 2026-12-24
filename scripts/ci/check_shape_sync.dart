@@ -19,6 +19,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:foodsavr/services/app_mode_catalog.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:json_schema/json_schema.dart';
 import 'package:yaml/yaml.dart';
@@ -27,6 +28,7 @@ final repo = Directory.current.path;
 int failures = 0;
 
 const featureRegistrySchema = 'specs/schemas/feature-registry.schema.json';
+const appModesRegistrySchema = 'specs/schemas/app-modes.schema.json';
 const legalDocumentsSchema = 'specs/schemas/legal-documents.schema.json';
 const legalDocumentsAnchor = 'lib/constants/legal_docs.dart';
 const domainsRegistrySchema = 'specs/schemas/domains-registry.schema.json';
@@ -90,6 +92,8 @@ void checkSchemas() {
     if (entity is! File || !entity.path.endsWith('.schema.json')) continue;
     // Anchored per module, not at the top level: see checkFeatureCatalog.
     if (entity.path.endsWith(featureRegistrySchema.split('/').last)) continue;
+    // Anchored per mode, not at the top level: see checkAppModeCatalog.
+    if (entity.path.endsWith(appModesRegistrySchema.split('/').last)) continue;
     // Anchored per class, with its manifests: see checkLegalManifests.
     if (entity.path.endsWith(legalDocumentsSchema.split('/').last)) continue;
     // No code anchor; see checkDomainsRegistry.
@@ -220,6 +224,64 @@ List<String> featureCatalogErrors(String catalog, String schema) {
   } on FormatException catch (e) {
     return [e.message];
   }
+}
+
+List<String> appModeCatalogErrors(String catalog, String schema) {
+  final instance = jsonDecode(jsonEncode(loadYaml(catalog)));
+  final result = JsonSchema.create(
+    jsonDecode(schema) as Map<String, dynamic>,
+  ).validate(instance);
+  if (!result.isValid) {
+    return [for (final error in result.errors) error.toString()];
+  }
+  try {
+    final parsed = AppModeCatalog.parse(catalog);
+    final featureCatalog = File(
+      '$repo/$featureModuleCatalogAsset',
+    ).readAsStringSync();
+    final moduleIds = {
+      for (final module in FeatureModuleRegistry.parse(featureCatalog).modules)
+        module.id,
+    };
+    return [
+      for (final mode in parsed.modes)
+        for (final surface in mode.uiSurfaces)
+          if (!moduleIds.contains(surface))
+            '${mode.id}: uiSurface "$surface" is not a feature module id',
+    ];
+  } on FormatException catch (e) {
+    return [e.message];
+  }
+}
+
+void checkAppModeCatalog() {
+  final schema = File('$repo/$appModesRegistrySchema').readAsStringSync();
+  final catalog = File('$repo/$appModeCatalogAsset').readAsStringSync();
+  appModeCatalogErrors(
+    catalog,
+    schema,
+  ).forEach((error) => fail('$appModeCatalogAsset: $error'));
+
+  final defs = (jsonDecode(schema) as Map<String, dynamic>)[r'$defs'] as Map;
+  final props = ((defs['mode'] as Map)['properties'] as Map).keys.toSet();
+  const anchor = 'lib/services/app_mode_catalog.dart';
+  final code = File('$repo/$anchor').readAsStringSync();
+  final start = code.indexOf('class AppMode {');
+  final end = code.indexOf('\n}', start);
+  if (start < 0 || end < 0) {
+    fail('class AppMode not found in $anchor');
+    return;
+  }
+  final fields = _declaredFields(code.substring(start, end), 'AppMode');
+  for (final p in props.where((p) => !fields.contains(p))) {
+    fail('mode property "$p" not found in $anchor');
+  }
+  for (final f in fields.where((f) => !props.contains(f))) {
+    fail('model field "$f" of AppMode missing from schema properties');
+  }
+  stdout.writeln(
+    'app-mode catalog: ${props.length} mode properties checked against $anchor',
+  );
 }
 
 void checkFeatureCatalog() {
@@ -436,6 +498,7 @@ void main() {
   checkAnchors();
   checkSchemas();
   checkFeatureCatalog();
+  checkAppModeCatalog();
   checkRemoteConfigTemplates();
   checkLegalManifests();
   checkDomainsRegistry();

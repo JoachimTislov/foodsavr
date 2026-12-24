@@ -115,6 +115,7 @@ flutter:
     - assets/seed/
     - assets/translations/
     - specs/registries/feature-modules.yaml
+    - specs/registries/app-modes.yaml
     - path: assets/logos/
       transformers:
         - package: vector_graphics_compiler

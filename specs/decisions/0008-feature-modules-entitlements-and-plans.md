@@ -37,7 +37,11 @@ A module is enabled for a user when all of these hold, checked in this order:
 3. the user's plan includes it, or the user has an active trial of it (a Plus user may trial a module they have not picked), or it is one of the user's Plus picks;
 4. the user has not hidden it.
 
-A module whose dependency resolves to disabled is disabled. Viewing your own data (`inventoryData`) and export and delete (`dataPortability`) are never kill-switchable and never plan-gated. In production, the bundled Remote Config default for paid (automation and cloud) modules is off until the pre-paid-launch sign-off is recorded ([ADR 0009](0009-legal-documents-per-environment.md)), so an unreachable Remote Config never enables them early; standard modules default on. Remote Config is only for kill switches and rollouts, never for plan gating, because its targeting is client-asserted.
+A module whose dependency resolves to disabled is disabled.
+
+### App modes (UI visibility)
+
+Bundled **app modes** ([registries/app-modes.yaml](../registries/app-modes.yaml), #952) choose which module **UI surfaces** are shown. They are stored as `appMode` and `shownModuleUis` on user preferences, separate from `hiddenModules` and from resolver output. Applying a mode updates presentation only: it must not call the hidden-modules setter, change entitlements or Remote Config, pause module APIs, or delete user data. Call sites that decide whether to show navigation, dashboard sections, or scan/list entry points consult UI visibility (for example `AppModeService.showsUi`) separately from `FeatureModuleResolver.isEnabled`, which remains the API, plan, and kill-switch gate. A module UI hidden by a mode stays usable through another enabled module's API. Viewing your own data (`inventoryData`) and export and delete (`dataPortability`) are never kill-switchable and never plan-gated. In production, the bundled Remote Config default for paid (automation and cloud) modules is off until the pre-paid-launch sign-off is recorded ([ADR 0009](0009-legal-documents-per-environment.md)), so an unreachable Remote Config never enables them early; standard modules default on. Remote Config is only for kill switches and rollouts, never for plan gating, because its targeting is client-asserted.
 
 ### Plans and limits
 

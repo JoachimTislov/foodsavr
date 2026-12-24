@@ -19,6 +19,7 @@ import 'package:foodsavr/platform/lifecycle/app_tasks.dart';
 import 'package:foodsavr/platform/portability/account_erasure_runner.dart';
 import 'package:foodsavr/platform/portability/data_export_runner.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
+import 'package:foodsavr/services/app_mode_catalog.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
@@ -94,6 +95,14 @@ abstract class RegisterModule {
       FeatureModuleRegistry.parse(
         await rootBundle.loadString(featureModuleCatalogAsset),
       );
+
+  /// The app-mode catalog bundled with the app (#952): presentation modes for
+  /// the Settings > Functionality picker. Modes select UI visibility only and
+  /// never gate module APIs (ADR 0008).
+  @preResolve
+  @singleton
+  Future<AppModeCatalog> get appModes async =>
+      AppModeCatalog.parse(await rootBundle.loadString(appModeCatalogAsset));
 
   /// The Remote Config kill switches of the catalog's modules; emulator runs
   /// have no Remote Config and keep the bundled defaults. Bundled defaults

@@ -36,6 +36,18 @@ abstract class UserPreferences with _$UserPreferences {
     /// marked `userHideable` in the catalog are affected.
     @Default(<String>{}) Set<String> hiddenModules,
 
+    /// The bundled app mode (specs/registries/app-modes.yaml, #952) whose UI
+    /// surfaces are shown. Presentation only: it never hides a module API, so
+    /// it is stored separately from [hiddenModules]. `custom` means
+    /// [shownModuleUis] holds a selection no bundled mode matches.
+    @Default('all') String appMode,
+
+    /// The module UI surfaces shown under the current [appMode]. Null means
+    /// every otherwise-available surface (the `all` mode). An explicit set —
+    /// including an empty one — is a custom selection. Unknown ids are kept so
+    /// a newer client's choices survive a round trip.
+    Set<String>? shownModuleUis,
+
     /// Edge where list and view action groups dock (#804). An unknown value
     /// from a newer client falls back to trailing so this client still loads.
     @JsonKey(unknownEnumValue: ActionEdge.trailing)

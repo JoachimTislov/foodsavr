@@ -1,0 +1,32 @@
+# App-mode catalog (#952, part of #995). Bundled presentation modes for the
+# Settings > Functionality picker. A mode selects which module UI surfaces are
+# visible; it never enables or disables a module API (ADR 0008 keeps capability
+# gating in hiddenModules, entitlements and Remote Config, independent of this).
+# Dependencies of a visible module stay usable through their APIs, but their UI
+# is not shown unless the mode lists it. The app bundles this file so the
+# picker works offline.
+
+version: 1
+
+modes:
+  - id: all
+    description: Every module UI surface that is otherwise available
+    uiSurfaces: [inventory, shoppingLists, barcodeScan, receiptScan, expiryTracking, sharedCatalog, activity, basicInsights]
+  - id: expiry
+    description: Expiry-tracking UI and expiring-soon insights
+    uiSurfaces: [expiryTracking, basicInsights]
+  - id: shopping
+    description: Shopping-list UI
+    uiSurfaces: [shoppingLists]
+  - id: scanning
+    description: Barcode- and receipt-scanning UI
+    uiSurfaces: [barcodeScan, receiptScan]
+  - id: insights
+    description: Activity and basic-insights UI
+    uiSurfaces: [activity, basicInsights]
+  - id: storage
+    description: Keep stock and see what changed in it
+    uiSurfaces: [inventory, activity]
+  - id: productManagement
+    description: Add products by barcode or receipt and manage the shared catalog
+    uiSurfaces: [barcodeScan, receiptScan, sharedCatalog]
