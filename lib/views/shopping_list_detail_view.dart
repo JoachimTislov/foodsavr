@@ -390,11 +390,7 @@ class _ShoppingListDetailViewState
         showMessage('collection.errorLoadingProducts'.tr());
       }
       if (mounted && succeeded && entry != null && reportError) {
-        _showManualPurchaseUndo(
-          product,
-          entry,
-          inventoryId,
-        );
+        _showManualPurchaseUndo(product, entry, inventoryId);
       }
     });
     return succeeded;
@@ -413,9 +409,8 @@ class _ShoppingListDetailViewState
         persist: false,
         action: SnackBarAction(
           label: 'common.undo'.tr(),
-          onPressed: () => unawaited(
-            _undoManualPurchase(product, entry, inventoryId),
-          ),
+          onPressed: () =>
+              unawaited(_undoManualPurchase(product, entry, inventoryId)),
         ),
       ),
     );
