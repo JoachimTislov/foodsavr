@@ -919,41 +919,40 @@ void main() async {
       });
     });
 
-    testWidgets(
-      'split /settings resolves to the functionality section',
-      (tester) async {
-        tester.view.physicalSize = const Size(1200, 2800);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+    testWidgets('split /settings resolves to the functionality section', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-        final router = GoRouter(
-          initialLocation: '/settings',
-          routes: [
-            GoRoute(
-              path: '/settings',
-              redirect: settingsRootRedirect,
-              builder: (_, _) => const Text('settings root'),
-              routes: [
-                GoRoute(
-                  path: SettingsSectionId.functionality.path,
-                  builder: (_, _) => const Text('functionality pane'),
-                ),
-              ],
-            ),
-          ],
-        );
-        addTearDown(router.dispose);
+      final router = GoRouter(
+        initialLocation: '/settings',
+        routes: [
+          GoRoute(
+            path: '/settings',
+            redirect: settingsRootRedirect,
+            builder: (_, _) => const Text('settings root'),
+            routes: [
+              GoRoute(
+                path: SettingsSectionId.functionality.path,
+                builder: (_, _) => const Text('functionality pane'),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
 
-        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
 
-        expect(
-          router.routeInformationProvider.value.uri.path,
-          '/settings/functionality',
-        );
-        expect(find.text('functionality pane'), findsOneWidget);
-      },
-    );
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        '/settings/functionality',
+      );
+      expect(find.text('functionality pane'), findsOneWidget);
+    });
   });
 }
 
