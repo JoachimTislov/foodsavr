@@ -163,6 +163,53 @@ void main() {
       expect(find.text('Pantry'), findsOneWidget);
     });
 
+    testWidgets('an unnamed shopping list shows the default title', (
+      tester,
+    ) async {
+      const unnamed = Collection(
+        id: 'c',
+        name: '',
+        userId: 'user',
+        type: CollectionType.shoppingList,
+        productIds: [],
+      );
+      await pump(
+        tester,
+        CollectionHeader(collection: unnamed, productCount: 0),
+      );
+
+      expect(find.text('Shopping list'), findsOneWidget);
+    });
+
+    testWidgets('clearing a shopping-list title saves an empty stored name', (
+      tester,
+    ) async {
+      const weekly = Collection(
+        id: 'c',
+        name: 'Weekly',
+        userId: 'user',
+        type: CollectionType.shoppingList,
+        productIds: [],
+      );
+      renamed = [];
+      await pump(
+        tester,
+        CollectionHeader(
+          collection: weekly,
+          productCount: 0,
+          onRename: (name) async => renamed.add(name),
+        ),
+      );
+
+      await tester.tap(find.text('Weekly'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(renamed, ['']);
+    });
+
     testWidgets('losing focus saves the name', (tester) async {
       await pumpHeader(tester);
       await tester.tap(find.text('Pantry'));
@@ -273,6 +320,25 @@ void main() {
     final badge = tester.getRect(find.text('12 items'));
     expect(badge.left, greaterThan(title.right));
     expect((badge.center.dy - title.center.dy).abs(), lessThan(8));
+  });
+
+  testWidgets('CollectionCard shows the default title for an unnamed list', (
+    tester,
+  ) async {
+    const unnamed = Collection(
+      id: 'c',
+      name: '',
+      userId: 'user',
+      type: CollectionType.shoppingList,
+      productIds: [],
+    );
+    await pump(
+      tester,
+      const CollectionCard(collection: unnamed, productCount: 2),
+    );
+
+    expect(find.text('Shopping list'), findsOneWidget);
+    expect(find.text('2 items'), findsOneWidget);
   });
 
   testWidgets('a kickstart card can fill the width of its section', (
