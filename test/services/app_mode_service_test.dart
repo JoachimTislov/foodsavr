@@ -86,6 +86,10 @@ void main() {
     expect(stored.hiddenModules, {FeatureModuleIds.activity});
     expect(service.showsUi(FeatureModuleIds.barcodeScan), isTrue);
     expect(service.showsUi(FeatureModuleIds.shoppingLists), isFalse);
+    // Loyalty, transfers, and inventory viewing are not catalog surfaces.
+    expect(service.showsUi(FeatureModuleIds.loyaltyCards), isTrue);
+    expect(service.showsUi(FeatureModuleIds.transfers), isTrue);
+    expect(service.showsUi(FeatureModuleIds.inventoryData), isTrue);
   });
 
   test('applying all clears the explicit surface selection', () async {

@@ -11,7 +11,6 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/routes/feature_module_routes.dart';
 import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
-import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/app_mode_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
@@ -88,11 +87,11 @@ featureModuleRedirect(String moduleId, {String fallback = '/dashboard'}) =>
           !getIt<FeatureModuleResolver>().isEnabled(moduleId)) {
         return fallback;
       }
-      if (getIt.isRegistered<AppModeService>()) {
-        final surface = moduleId == FeatureModuleIds.inventoryData
-            ? FeatureModuleIds.inventory
-            : moduleId;
-        if (!getIt<AppModeService>().showsUi(surface)) return fallback;
+      // inventoryData is not a catalog UI surface: expiry mode still opens
+      // the product list. Other non-surface modules stay reachable too.
+      if (getIt.isRegistered<AppModeService>() &&
+          !getIt<AppModeService>().showsUi(moduleId)) {
+        return fallback;
       }
       return null;
     };
@@ -194,12 +193,7 @@ final List<RouteBase> captureRoutes = [
         allowSeveral: state.uri.queryParameters['single'] != '1',
       );
       // Capture routes sit outside the shell, so they keep the live resolver.
-      return getIt.isRegistered<FeatureModuleResolver>()
-          ? FeatureModuleResolverScope(
-              resolver: getIt<FeatureModuleResolver>(),
-              child: view,
-            )
-          : view;
+      return _captureScope(view);
     },
   ),
   GoRoute(
@@ -207,12 +201,7 @@ final List<RouteBase> captureRoutes = [
     redirect: featureModuleRedirect(FeatureModuleIds.receiptScan),
     builder: (context, state) {
       const view = PendingItemsView();
-      return getIt.isRegistered<FeatureModuleResolver>()
-          ? FeatureModuleResolverScope(
-              resolver: getIt<FeatureModuleResolver>(),
-              child: view,
-            )
-          : view;
+      return _captureScope(view);
     },
   ),
   GoRoute(
@@ -226,24 +215,14 @@ final List<RouteBase> captureRoutes = [
         fromLocationName: extra['fromLocationName'] ?? '',
         toLocationName: extra['toLocationName'] ?? '',
       );
-      return getIt.isRegistered<FeatureModuleResolver>()
-          ? FeatureModuleResolverScope(
-              resolver: getIt<FeatureModuleResolver>(),
-              child: view,
-            )
-          : view;
+      return _captureScope(view);
     },
   ),
   GoRoute(
     path: '/import',
     builder: (context, state) {
       const view = ImportView();
-      return getIt.isRegistered<FeatureModuleResolver>()
-          ? FeatureModuleResolverScope(
-              resolver: getIt<FeatureModuleResolver>(),
-              child: view,
-            )
-          : view;
+      return _captureScope(view);
     },
   ),
   GoRoute(
@@ -254,15 +233,23 @@ final List<RouteBase> captureRoutes = [
         initialSourceId: state.uri.queryParameters['source'],
         initialCardId: state.uri.queryParameters['card'],
       );
-      return getIt.isRegistered<FeatureModuleResolver>()
-          ? FeatureModuleResolverScope(
-              resolver: getIt<FeatureModuleResolver>(),
-              child: view,
-            )
-          : view;
+      return _captureScope(view);
     },
   ),
 ];
+
+/// Capture routes sit outside the shell, so they reinstall the live resolver
+/// and the current app-mode UI selection.
+Widget _captureScope(Widget child) {
+  if (!getIt.isRegistered<FeatureModuleResolver>()) return child;
+  return FeatureModuleResolverScope(
+    resolver: getIt<FeatureModuleResolver>(),
+    appModes: getIt.isRegistered<AppModeService>()
+        ? getIt<AppModeService>()
+        : null,
+    child: child,
+  );
+}
 
 Widget _shellBuilder(
   BuildContext context,
@@ -283,17 +270,11 @@ Widget _shellBuilder(
     ),
   );
   if (!getIt.isRegistered<FeatureModuleResolver>()) return shell;
-  final resolver = getIt<FeatureModuleResolver>();
-  final appModes = getIt.isRegistered<AppModeService>()
-      ? getIt<AppModeService>()
-      : null;
-  return ListenableBuilder(
-    listenable: Listenable.merge([resolver, ?appModes]),
-    builder: (context, child) => FeatureModuleScope(
-      modules: resolver.modules,
-      appModes: appModes,
-      child: child!,
-    ),
+  return FeatureModuleResolverScope(
+    resolver: getIt<FeatureModuleResolver>(),
+    appModes: getIt.isRegistered<AppModeService>()
+        ? getIt<AppModeService>()
+        : null,
     child: shell,
   );
 }

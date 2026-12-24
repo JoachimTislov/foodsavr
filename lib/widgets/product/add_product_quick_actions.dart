@@ -90,7 +90,7 @@ class _AddProductQuickActionsState extends State<AddProductQuickActions> {
     final inventoryId = widget.isShoppingList ? null : id;
     final listId = widget.isShoppingList ? id : null;
     final scanReceipt = widget.onScanReceipt;
-    bool enabled(String id) => FeatureModuleScope.isEnabled(context, id);
+    bool enabled(String id) => FeatureModuleScope.offersUi(context, id);
     // The camera setting can change on another tab.
     return RefreshOnReturn(
       onReturn: _detectCamera,

@@ -131,8 +131,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
   }
 
   bool _offersUi(BuildContext context, String id) =>
-      FeatureModuleScope.isEnabled(context, id) &&
-      FeatureModuleScope.showsUi(context, id);
+      FeatureModuleScope.offersUi(context, id);
 
   @override
   Widget build(BuildContext context) {
