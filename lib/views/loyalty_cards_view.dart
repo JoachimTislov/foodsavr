@@ -6,10 +6,8 @@ import 'package:foodsavr/constants/adaptive_layout.dart';
 import 'package:foodsavr/constants/material3_config.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
 import 'package:foodsavr/features/loyalty_cards/loyalty_cards_controller.dart';
-import 'package:foodsavr/features/loyalty_cards/models/loyalty_card_entry.dart';
 import 'package:foodsavr/features/loyalty_cards/utils/ean13_encoder.dart';
 import 'package:foodsavr/features/loyalty_cards/widgets/ean13_barcode_widget.dart';
-import 'package:foodsavr/features/loyalty_cards/widgets/manual_loyalty_card_sheet.dart';
 import 'package:foodsavr/features/loyalty_cards/widgets/qr_code_widget.dart';
 import 'package:foodsavr/injection.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
@@ -93,75 +91,6 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
     super.dispose();
   }
 
-  void _showErrorSnackBar(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _openAddSheet() async {
-    final result = await ManualLoyaltyCardSheet.show(context);
-    if (result == null || !mounted) return;
-    try {
-      await _controller.addManualStaticCard(
-        chainName: result.chainName,
-        ean13: result.ean13,
-        sourceId: result.sourceId,
-      );
-    } catch (_) {
-      _showErrorSnackBar('loyaltyCards.saveError'.tr());
-    }
-  }
-
-  Future<void> _openEditSheet(LoyaltyCardEntry card) async {
-    final result = await ManualLoyaltyCardSheet.show(
-      context,
-      initialCard: card,
-    );
-    if (result == null || !mounted) return;
-    try {
-      await _controller.updateManualStaticCard(
-        id: card.id,
-        chainName: result.chainName,
-        ean13: result.ean13,
-        sourceId: result.sourceId,
-      );
-    } catch (_) {
-      _showErrorSnackBar('loyaltyCards.saveError'.tr());
-    }
-  }
-
-  Future<void> _confirmDelete(LoyaltyCardEntry card) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('loyaltyCards.deleteCardTitle'.tr()),
-        content: Text(
-          'loyaltyCards.deleteCardConfirm'.tr(
-            namedArgs: {'chain': card.chainName},
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('common.cancel'.tr()),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text('common.delete'.tr()),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    try {
-      await _controller.deleteCard(card.id);
-    } catch (_) {
-      _showErrorSnackBar('loyaltyCards.deleteError'.tr());
-    }
-  }
-
   Future<void> _openWalletPass(WalletPassLink pass) async {
     final uri = Uri.tryParse(pass.url);
     if (uri == null || !isSafeExternalHttpsUri(uri)) {
@@ -188,7 +117,7 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
       context,
       FeatureModuleIds.storePurchaseSync,
     );
-    router.push(storeSyncOn ? '/settings/integrations' : '/settings');
+    router.push(storeSyncOn ? '/import' : '/settings');
   }
 
   @override
@@ -206,14 +135,6 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
                 onPressed: () => router.go('/dashboard'),
               ),
         title: Text('loyaltyCards.title'.tr()),
-        actions: [
-          IconButton(
-            key: const Key('loyalty_cards_add_button'),
-            icon: const Icon(Icons.add),
-            tooltip: 'loyaltyCards.addCard'.tr(),
-            onPressed: _openAddSheet,
-          ),
-        ],
       ),
       body: ListenableBuilder(
         listenable: _controller,
@@ -223,14 +144,11 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
           }
           if (_controller.cards.isEmpty) {
             return _EmptyLoyaltyCardsState(
-              onAddManual: _openAddSheet,
               onConnectStore: _navigateToConnectStore,
             );
           }
           return _LoadedLoyaltyCardsBody(
             controller: _controller,
-            onEditCard: _openEditSheet,
-            onDeleteCard: _confirmDelete,
             onOpenWalletPass: _openWalletPass,
           );
         },
@@ -240,12 +158,8 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
 }
 
 class _EmptyLoyaltyCardsState extends StatelessWidget {
-  const _EmptyLoyaltyCardsState({
-    required this.onAddManual,
-    required this.onConnectStore,
-  });
+  const _EmptyLoyaltyCardsState({required this.onConnectStore});
 
-  final VoidCallback onAddManual;
   final VoidCallback onConnectStore;
 
   @override
@@ -282,13 +196,6 @@ class _EmptyLoyaltyCardsState extends StatelessWidget {
               ),
               const SizedBox(height: Material3Config.spacing24),
               FilledButton.icon(
-                key: const Key('empty_add_manual_card_button'),
-                onPressed: onAddManual,
-                icon: const Icon(Icons.add),
-                label: Text('loyaltyCards.addManualAction'.tr()),
-              ),
-              const SizedBox(height: Material3Config.spacing12),
-              OutlinedButton.icon(
                 key: const Key('empty_connect_store_button'),
                 onPressed: onConnectStore,
                 icon: const Icon(Icons.store_outlined),
@@ -305,14 +212,10 @@ class _EmptyLoyaltyCardsState extends StatelessWidget {
 class _LoadedLoyaltyCardsBody extends StatelessWidget {
   const _LoadedLoyaltyCardsBody({
     required this.controller,
-    required this.onEditCard,
-    required this.onDeleteCard,
     required this.onOpenWalletPass,
   });
 
   final LoyaltyCardsController controller;
-  final Future<void> Function(LoyaltyCardEntry card) onEditCard;
-  final Future<void> Function(LoyaltyCardEntry card) onDeleteCard;
   final Future<void> Function(WalletPassLink pass) onOpenWalletPass;
 
   String _modeLabel(LoyaltyCodeMode mode) => switch (mode) {
@@ -394,20 +297,6 @@ class _LoadedLoyaltyCardsBody extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (activeCard.isManualStatic) ...[
-                  IconButton(
-                    key: const Key('edit_manual_card_button'),
-                    icon: const Icon(Icons.edit_outlined),
-                    tooltip: 'loyaltyCards.editCardTitle'.tr(),
-                    onPressed: () => onEditCard(activeCard),
-                  ),
-                  IconButton(
-                    key: const Key('delete_manual_card_button'),
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: 'common.delete'.tr(),
-                    onPressed: () => onDeleteCard(activeCard),
-                  ),
-                ],
               ],
             ),
             if (activeCard.supportsRotatingQr &&

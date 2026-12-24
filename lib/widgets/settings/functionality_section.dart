@@ -6,11 +6,15 @@ import 'package:watch_it/watch_it.dart';
 import '../../constants/preferences_config.dart';
 import '../../contracts/domain_lifecycle.dart';
 import '../../controllers/collection_preferences_controller.dart';
+import '../../features/third_party_integration/oauth_controller.dart';
+import '../../features/third_party_integration/widgets/connections_list.dart';
 import '../../interfaces/i_auth_service.dart';
 import '../../models/collection_model.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
 import '../../register_module.dart';
 import '../../services/camera_preference_service.dart';
 import '../../services/collection_service.dart';
+import '../../services/feature_module_registry.dart';
 import '../../services/feature_module_resolver.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/config.dart';
@@ -31,6 +35,7 @@ class FunctionalitySection extends StatelessWidget {
   final IAuthService auth;
   final FeatureModuleResolver? modules;
   final DomainLifecycle? lifecycle;
+  final OAuthController? connections;
 
   /// Overrides production detection in tests; defaults to production build
   /// configuration (`FLAVOR=production` or `DEPLOY_ENVIRONMENT=production`).
@@ -44,6 +49,7 @@ class FunctionalitySection extends StatelessWidget {
     required this.auth,
     this.modules,
     this.lifecycle,
+    this.connections,
     this.isProduction,
   });
 
@@ -56,6 +62,7 @@ class FunctionalitySection extends StatelessWidget {
     const gap = SizedBox(height: 24);
     final modules = this.modules;
     final lifecycle = this.lifecycle;
+    final connections = this.connections;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -66,6 +73,14 @@ class FunctionalitySection extends StatelessWidget {
         const DashboardActionSettings(),
         gap,
         if (modules != null) ...[FeatureModulesSection(resolver: modules), gap],
+        if (connections != null &&
+            FeatureModuleScope.isEnabled(
+              context,
+              FeatureModuleIds.storePurchaseSync,
+            )) ...[
+          OAuthConnectionsList(controller: connections),
+          gap,
+        ],
         if (lifecycle != null && !_hideDomainLifecycle) ...[
           DomainLifecycleSection(lifecycle: lifecycle),
           gap,

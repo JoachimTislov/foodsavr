@@ -14,7 +14,6 @@ import '../../services/camera_capability.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/collection_create_flow.dart';
 import '../../utils/dashboard_actions.dart';
-import '../collection/quick_import_shopping_dialog.dart';
 import '../common/refresh_on_return.dart';
 import 'dashboard_action_button.dart';
 import 'dashboard_export_dialog.dart';
@@ -40,7 +39,6 @@ class DashboardEntryPoints extends WatchingStatefulWidget {
 
   final DashboardActions actions;
   final CollectionCreateFlow createFlow;
-  final QuickImportShopping quickImport;
   final CameraCapability camera;
 
   /// Creates the integrations controller once for this state; returns null
@@ -54,7 +52,6 @@ class DashboardEntryPoints extends WatchingStatefulWidget {
     super.key,
     required this.actions,
     required this.createFlow,
-    required this.quickImport,
     required this.camera,
     required this.newIntegrations,
     required this.logger,
@@ -109,16 +106,17 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
   Future<void> _run(DashboardAction action) async =>
       _reloadIf(await widget.actions.run(context, action));
 
-  Future<void> _import() async =>
-      _reloadIf(await widget.quickImport.show(context));
+  Future<void> _import() async {
+    await context.push('/import');
+    if (mounted) await widget.onChanged();
+  }
 
   Future<void> _createInventory() async => _reloadIf(
     await widget.createFlow.run(context, CollectionType.inventory) != null,
   );
 
   /// The user asked for [action], and an insight tile is not already offering
-  /// it. Import is not an entry in [DashboardEntryAction]; it stays while
-  /// shopping lists are on.
+  /// it. Import is not an entry in [DashboardEntryAction]; it always stays.
   bool _wants(PreferencesController preferences, DashboardEntryAction action) {
     final insight = switch (action) {
       DashboardEntryAction.scanReceipt => DashboardAction.scanReceipt,
@@ -178,7 +176,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   icon: Icons.hub_outlined,
                   label: 'dashboard.integrations'.tr(),
                   primary: true,
-                  onTap: () => context.go('/settings'),
+                  onTap: () => context.go('/settings/functionality'),
                 ),
               if (inventory &&
                   _wants(preferences, DashboardEntryAction.addProduct))
@@ -193,12 +191,11 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   label: 'product.add_expiry'.tr(),
                   onTap: () => _run(DashboardAction.addExpiry),
                 ),
-              if (enabled(FeatureModuleIds.shoppingLists))
-                DashboardActionButton(
-                  icon: Icons.playlist_add,
-                  label: 'dashboard.import'.tr(),
-                  onTap: _import,
-                ),
+              DashboardActionButton(
+                icon: Icons.playlist_add,
+                label: 'dashboard.import'.tr(),
+                onTap: _import,
+              ),
               if (_wants(preferences, DashboardEntryAction.exportData))
                 DashboardActionButton(
                   icon: Icons.download,

@@ -37,7 +37,6 @@ import '../../support/localized_app.dart';
 import 'package:foodsavr/utils/collection_create_flow.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/services/camera_capability.dart';
-import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
 import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 
@@ -140,7 +139,6 @@ void main() {
               child: DashboardEntryPoints(
                 actions: getIt<DashboardActions>(),
                 createFlow: getIt<CollectionCreateFlow>(),
-                quickImport: getIt<QuickImportShopping>(),
                 camera: getIt<CameraCapability>(),
                 newIntegrations: () => getIt.isRegistered<OAuthController>()
                     ? getIt<OAuthController>()
@@ -156,6 +154,11 @@ void main() {
           ),
         ),
         GoRoute(path: '/settings', builder: (_, _) => const Text('settings')),
+        GoRoute(
+          path: '/settings/functionality',
+          builder: (_, _) => const Text('functionality'),
+        ),
+        GoRoute(path: '/import', builder: (_, _) => const Text('import-view')),
         GoRoute(
           path: '/dashboard/activity',
           builder: (_, _) => const Text('activity'),
@@ -230,20 +233,13 @@ void main() {
     expect(find.byType(ReceiptScanView), findsOneWidget);
   });
 
-  testWidgets('Import opens the quick-import modal on the dashboard', (
-    tester,
-  ) async {
-    final router = await pump(tester);
+  testWidgets('Import opens the Intake Import view', (tester) async {
+    await pump(tester);
 
     await tester.tap(find.text('Import'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(Dialog), findsOneWidget);
-    expect(find.text('Quick import items'), findsOneWidget);
-    expect(router.routeInformationProvider.value.uri.path, '/');
-
-    await tester.tap(find.byTooltip('Close'));
-    await tester.pumpAndSettle();
+    expect(find.text('import-view'), findsOneWidget);
     expect(changes, 0);
   });
 
@@ -463,7 +459,10 @@ void main() {
     await tester.tap(find.text('Integrations'));
     await tester.pumpAndSettle();
 
-    expect(router.routeInformationProvider.value.uri.path, '/settings');
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      '/settings/functionality',
+    );
   });
 
   /// The bundled catalog with [disabled] switched off remotely.
@@ -489,11 +488,10 @@ void main() {
       await pump(tester, modules: without(module));
 
       expect(find.text(hiddenLabel), findsNothing);
+      expect(find.text('Import'), findsOneWidget);
       if (module == FeatureModuleIds.shoppingLists) {
-        expect(find.text('Import'), findsNothing);
-        expect(find.byType(DashboardActionButton), findsNWidgets(7));
+        expect(find.byType(DashboardActionButton), findsNWidgets(8));
       } else {
-        expect(find.text('Import'), findsOneWidget);
         expect(find.byType(DashboardActionButton), findsNWidgets(8));
       }
     });

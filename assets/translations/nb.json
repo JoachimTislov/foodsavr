@@ -394,6 +394,14 @@
     "useSoonTitle": "Bruk disse snart",
     "expiredBanner": "Disse produktene har gått ut på dato. Se gjennom dem nedenfor, eller lukk denne beskjeden."
   },
+  "importView": {
+    "title": "Import",
+    "subtitle": "Velg hvordan dagligvarer kommer inn i appen.",
+    "receiptScan": "Skann en kvittering",
+    "barcodeScan": "Skann en strekkode",
+    "pasteList": "Lim inn en handleliste",
+    "catalogPick": "Velg fra katalogen"
+  },
   "inventory": {
     "entries": {
       "title": "Uavhengige oppføringer",
@@ -472,9 +480,7 @@
     "noMatches": "Ingen produkter samsvarer"
   },
   "loyaltyCards": {
-    "addCard": "Legg til medlemskort",
     "addCardTitle": "Legg til medlemskort",
-    "addManualAction": "Legg til strekkode manuelt",
     "addToAppleWallet": "Legg til i Apple Wallet",
     "addToGoogleWallet": "Legg til i Google Wallet",
     "backToDashboard": "Tilbake til oversikten",
@@ -483,15 +489,12 @@
     "chainPresetCustom": "Egendefinert",
     "connectStoreAction": "Koble til en butikk",
     "dashboardSubtitle": "Vis strekkoder og roterende QR-koder i kassen",
-    "deleteCardConfirm": "Fjerne {chain} fra lagrede medlemskort?",
-    "deleteCardTitle": "Fjern medlemskort",
-    "deleteError": "Kunne ikke slette medlemskortet. Prøv igjen.",
     "eanChecksumError": "Ugyldig kontrollsiffer for EAN-13. Kontroller de 13 sifrene.",
     "eanFieldHint": "13 sifre (f.eks. 4006381333931)",
     "eanFieldLabel": "EAN-13 strekkodenummer",
     "eanLengthError": "Skriv inn alle 13 sifrene i EAN-13-strekkoden",
     "editCardTitle": "Rediger medlemskort",
-    "emptySubtitle": "Lagre en statisk strekkode på enheten eller koble til en butikk for å vise medlemskortet raskt i kassen – også uten nett.",
+    "emptySubtitle": "Koble til en butikk for å vise medlemskortet raskt i kassen – også uten nett.",
     "emptyTitle": "Ingen medlemskort ennå",
     "expiresIn": "Oppdateres om {seconds}s",
     "fetchError": "Kunne ikke hente den nyeste medlemskoden.",
@@ -507,7 +510,6 @@
     "qrSemantics": "QR-kode for medlemskort",
     "refresh": "Oppdater",
     "retry": "Prøv igjen",
-    "saveError": "Kunne ikke lagre medlemskortet. Prøv igjen.",
     "temporarilyUnavailable": "Roterende medlemskoder er midlertidig utilgjengelige for denne butikken.",
     "title": "Medlemskort",
     "unavailableWithFallback": "Roterende QR-kode er midlertidig utilgjengelig. Viser din mellomlagrede strekkode i stedet.",
@@ -886,7 +888,7 @@
         "description": "FoodSavr slutter å bruke {provider}-kontoen din. Du kan koble til igjen når som helst. Listene og produktene dine forblir som de er.",
         "serverDescription": "FoodSavr kobler fra {provider}-kontoen din og sletter de lagrede tokenene permanent fra serveren. Du kan koble til igjen når som helst. Listene og produktene dine forblir som de er."
       },
-      "webConnectGuidance": "For å synkronisere {provider} kobler du kontoen til én gang i FoodSavr-mobilappen med serversynkronisering slått på. Du kan også legge inn medlemsstrekkoden lokalt uten å koble til en konto.",
+      "webConnectGuidance": "For å synkronisere {provider} kobler du kontoen til én gang i FoodSavr-mobilappen med serversynkronisering slått på.",
       "webReconnectHint": "Innloggingen hos {provider} er utløpt eller trukket tilbake. Åpne FoodSavr-mobilappen med serversynkronisering slått på for å koble til på nytt, eller koble fra nedenfor.",
       "webNotice": "Butikkinnlogging skjer i mobilappen slik at påloggingsinformasjon aldri lagres i nettleseren. Serversynkroniserte tilkoblinger vises her og kan kobles fra når som helst.",
       "webViewUnsupported": "Butikkinnlogging er bare tilgjengelig i FoodSavr-mobilappen. Åpne mobilappen med serversynkronisering slått på for å koble til en butikk.",

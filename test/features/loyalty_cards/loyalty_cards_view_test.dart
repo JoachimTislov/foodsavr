@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
@@ -28,8 +27,6 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import '../../helpers/test_translation_loader.dart';
 
 class _MockAuthService extends Mock implements IAuthService {}
-
-class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
 
 class _FakeBffClient implements IIntegrationBffClient {
   @override
@@ -157,7 +154,7 @@ void main() {
 
   group('LoyaltyCardsView', () {
     testWidgets(
-      'shows empty state, validates manual EAN-13 checksum, saves card, and keeps pure white barcode surface in dark theme',
+      'shows empty state without manual barcode entry and keeps a cached store barcode on a pure white surface',
       (tester) async {
         final controller = buildController();
         addTearDown(controller.dispose);
@@ -171,48 +168,49 @@ void main() {
         );
 
         expect(find.text('No loyalty cards yet'), findsOneWidget);
-        expect(find.text('Add barcode manually'), findsOneWidget);
+        expect(find.text('Add barcode manually'), findsNothing);
+        expect(
+          find.byKey(const Key('empty_add_manual_card_button')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('loyalty_cards_add_button')), findsNothing);
         expect(find.text('Connect a store'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('empty_add_manual_card_button')));
-        await tester.pumpAndSettle();
-
-        await tester.enterText(
-          find.byKey(const Key('manual_card_chain_field')),
-          'Rema 1000',
-        );
-        // Invalid check digit (7038010000018 instead of 7038010000010).
-        await tester.enterText(
-          find.byKey(const Key('manual_card_ean_field')),
-          '7038010000018',
-        );
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text(
-            'Invalid EAN-13 check digit. Please double-check the 13 digits.',
+        bffClient.isConfigured = true;
+        bffClient.connections = const [
+          BffConnectionStatus(
+            sourceId: 'rema',
+            state: BffConnectionState.connected,
+            capabilities: {SourceCapability.loyaltyCode},
           ),
-          findsOneWidget,
+        ];
+        await cardStore.cacheStaticCode(
+          'test-owner',
+          'rema',
+          'Rema 1000',
+          const LoyaltyCodePayload(
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            format: LoyaltyCodeFormat.ean13,
+            value: '4006381333931',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
         );
-
-        await tester.tap(find.byKey(const Key('manual_card_save_button')));
-        await tester.pumpAndSettle();
-        // Sheet stays open due to validation failure.
-        expect(find.byKey(const Key('manual_card_ean_field')), findsOneWidget);
-
-        // Enter valid EAN-13 barcode.
-        await tester.enterText(
-          find.byKey(const Key('manual_card_ean_field')),
-          '4006381333931',
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('manual_card_save_button')));
+        bffClient.onFetchLoyaltyCode = (sourceId, mode) async {
+          return const LoyaltyCodePayload(
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            format: LoyaltyCodeFormat.ean13,
+            value: '4006381333931',
+            mode: LoyaltyCodeMode.staticOffline,
+          );
+        };
+        await controller.load();
         await tester.pumpAndSettle();
 
         expect(find.byType(Ean13BarcodeWidget), findsOneWidget);
-        expect(find.text('Available offline'), findsOneWidget);
+        expect(find.byKey(const Key('edit_manual_card_button')), findsNothing);
 
-        // Verify pure white scanner surface even under ThemeMode.dark.
         final cardWidget = tester.widget<Card>(
           find.byKey(const Key('loyalty_scanner_surface')),
         );
@@ -428,111 +426,27 @@ void main() {
       },
     );
 
-    testWidgets(
-      'shows localized error SnackBars when add, edit, or delete fails',
-      (tester) async {
-        final secureData = <String, String?>{};
-        var shouldFailWrite = true;
-        final secureStorage = _MockSecureStorage();
-        when(() => secureStorage.read(key: any(named: 'key'))).thenAnswer(
-          (invocation) async =>
-              secureData[invocation.namedArguments[#key] as String],
-        );
-        when(
-          () => secureStorage.write(
-            key: any(named: 'key'),
-            value: any(named: 'value'),
-          ),
-        ).thenAnswer((invocation) async {
-          if (shouldFailWrite) {
-            throw Exception('storage write failed');
-          }
-          secureData[invocation.namedArguments[#key] as String] =
-              invocation.namedArguments[#value] as String?;
-        });
+    testWidgets('does not offer add, edit, or delete for manual barcodes', (
+      tester,
+    ) async {
+      final controller = buildController();
+      addTearDown(controller.dispose);
 
-        final failingStore = LoyaltyCardStore(
-          localStore,
-          secureStorage: secureStorage,
-        );
-        final controller = LoyaltyCardsController(
-          authService,
-          failingStore,
-          bffClient,
-          const IntegrationAvailabilityEvaluator(),
-          SourceAdapterRegistry(const []),
-          Logger(level: Level.off),
-        );
-        addTearDown(controller.dispose);
+      await pumpCardsView(
+        tester,
+        controller: controller,
+        wakeLock: _FakeWakeLock(),
+      );
 
-        await pumpCardsView(
-          tester,
-          controller: controller,
-          wakeLock: _FakeWakeLock(),
-        );
-
-        // 1. Add failure shows saveError SnackBar.
-        await tester.tap(find.byKey(const Key('empty_add_manual_card_button')));
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const Key('manual_card_chain_field')),
-          'Rema 1000',
-        );
-        await tester.enterText(
-          find.byKey(const Key('manual_card_ean_field')),
-          '4006381333931',
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('manual_card_save_button')));
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Could not save the loyalty card. Try again.'),
-          findsOneWidget,
-        );
-        ScaffoldMessenger.of(
-          tester.element(find.byType(LoyaltyCardsView)),
-        ).clearSnackBars();
-        await tester.pumpAndSettle();
-
-        // Allow save to succeed so we can test edit & delete failures.
-        shouldFailWrite = false;
-        await controller.addManualStaticCard(
-          chainName: 'Rema 1000',
-          ean13: '4006381333931',
-        );
-        await tester.pumpAndSettle();
-
-        // 2. Edit failure shows saveError SnackBar.
-        shouldFailWrite = true;
-        await tester.tap(find.byKey(const Key('edit_manual_card_button')));
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const Key('manual_card_chain_field')),
-          'Coop',
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('manual_card_save_button')));
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Could not save the loyalty card. Try again.'),
-          findsOneWidget,
-        );
-        ScaffoldMessenger.of(
-          tester.element(find.byType(LoyaltyCardsView)),
-        ).clearSnackBars();
-        await tester.pumpAndSettle();
-
-        // 3. Delete failure shows deleteError SnackBar.
-        await tester.tap(find.byKey(const Key('delete_manual_card_button')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Could not delete the loyalty card. Try again.'),
-          findsOneWidget,
-        );
-      },
-    );
+      expect(find.byKey(const Key('loyalty_cards_add_button')), findsNothing);
+      expect(
+        find.byKey(const Key('empty_add_manual_card_button')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('edit_manual_card_button')), findsNothing);
+      expect(find.byKey(const Key('delete_manual_card_button')), findsNothing);
+      expect(find.text('Connect a store'), findsOneWidget);
+    });
   });
 
   group('MethodChannelScreenWakeLock', () {

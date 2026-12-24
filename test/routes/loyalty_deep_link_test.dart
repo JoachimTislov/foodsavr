@@ -10,10 +10,13 @@ import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/controllers/user_controller.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
+import 'package:foodsavr/contracts/integration_capabilities.dart';
+import 'package:foodsavr/contracts/loyalty_code.dart';
 import 'package:foodsavr/features/loyalty_cards/loyalty_cards_controller.dart';
 import 'package:foodsavr/features/loyalty_cards/services/loyalty_card_store.dart';
 import 'package:foodsavr/features/loyalty_cards/widgets/ean13_barcode_widget.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
 import 'package:foodsavr/features/third_party_integration/services/oauth_service.dart';
@@ -103,13 +106,40 @@ class _FakeAuthService implements IAuthService {
 
 class _FakeBffClient implements IIntegrationBffClient {
   @override
-  bool isConfigured = false;
+  bool isConfigured = true;
 
   @override
-  Uri? get baseUri => null;
+  Uri? get baseUri => Uri.parse('https://bff.example.com');
 
   @override
-  Future<List<BffConnectionStatus>> listConnections() async => const [];
+  Future<List<BffConnectionStatus>> listConnections() async => const [
+    BffConnectionStatus(
+      sourceId: 'rema',
+      state: BffConnectionState.connected,
+      capabilities: {SourceCapability.loyaltyCode},
+    ),
+    BffConnectionStatus(
+      sourceId: 'coop',
+      state: BffConnectionState.connected,
+      capabilities: {SourceCapability.loyaltyCode},
+    ),
+  ];
+
+  @override
+  Future<CapabilitiesSnapshot> fetchCapabilities() async =>
+      CapabilitiesSnapshot.empty(DateTime.utc(2026));
+
+  @override
+  Future<LoyaltyCodePayload> fetchLoyaltyCode(
+    String sourceId, {
+    LoyaltyCodeMode? mode,
+  }) async => LoyaltyCodePayload(
+    sourceId: sourceId,
+    chainName: sourceId == 'coop' ? 'Coop' : 'Rema 1000',
+    format: LoyaltyCodeFormat.ean13,
+    value: sourceId == 'coop' ? '7038010000010' : '4006381333931',
+    mode: LoyaltyCodeMode.staticOffline,
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -325,19 +355,29 @@ void main() {
     testWidgets(
       'signed-in foodsavr://cards?source=... and ?card=... open LoyaltyCardsView on the selected card',
       (tester) async {
-        await cardStore.saveManualStaticCard(
+        await cardStore.cacheStaticCode(
           'user-1',
-          id: 'manual-1',
-          chainName: 'Rema 1000',
-          ean13: '4006381333931',
-          sourceId: 'rema',
+          'rema',
+          'Rema 1000',
+          const LoyaltyCodePayload(
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            format: LoyaltyCodeFormat.ean13,
+            value: '4006381333931',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
         );
-        await cardStore.saveManualStaticCard(
+        await cardStore.cacheStaticCode(
           'user-1',
-          id: 'manual-2',
-          chainName: 'Coop',
-          ean13: '7038010000010',
-          sourceId: 'coop',
+          'coop',
+          'Coop',
+          const LoyaltyCodePayload(
+            sourceId: 'coop',
+            chainName: 'Coop',
+            format: LoyaltyCodeFormat.ean13,
+            value: '7038010000010',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
         );
 
         authService.setSignedIn('user-1');
@@ -359,12 +399,12 @@ void main() {
         );
         expect(find.text('Coop'), findsWidgets);
 
-        router!.go('foodsavr://cards?card=manual-1');
+        router!.go('foodsavr://cards?source=rema');
         await tester.pumpAndSettle();
 
         expect(
           router!.routeInformationProvider.value.uri.toString(),
-          '/cards?card=manual-1',
+          '/cards?source=rema',
         );
         expect(
           find.byWidgetPredicate(

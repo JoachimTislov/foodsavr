@@ -300,7 +300,6 @@ class DashboardView extends WatchingWidget {
               DashboardEntryPoints(
                 actions: getIt<DashboardActions>(),
                 createFlow: getIt<CollectionCreateFlow>(),
-                quickImport: getIt<QuickImportShopping>(),
                 camera: getIt<CameraCapability>(),
                 newIntegrations: () => getIt.isRegistered<OAuthController>()
                     ? getIt<OAuthController>()
@@ -312,22 +311,37 @@ class DashboardView extends WatchingWidget {
                 hidden: insights.emptyActions,
                 canTransfer: inventories.length > 1,
               ),
-              if (FeatureModuleScope.isEnabled(
-                context,
-                FeatureModuleIds.loyaltyCards,
-              )) ...[
-                const SizedBox(height: Material3Config.spacing12),
-                Card(
-                  key: const Key('dashboard_loyalty_cards_tile'),
-                  child: ListTile(
-                    leading: const Icon(Icons.credit_card_outlined),
-                    title: Text('loyaltyCards.title'.tr()),
-                    subtitle: Text('loyaltyCards.dashboardSubtitle'.tr()),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => GoRouter.maybeOf(context)?.push('/cards'),
-                  ),
+              if (window.isCompact &&
+                  FeatureModuleScope.isEnabled(
+                    context,
+                    FeatureModuleIds.loyaltyCards,
+                  ) &&
+                  getIt.isRegistered<OAuthController>())
+                ListenableBuilder(
+                  listenable: getIt<OAuthController>(),
+                  builder: (context, _) {
+                    final connected = getIt<OAuthController>().connections.any(
+                      (connection) => connection.isConnected,
+                    );
+                    if (!connected) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(
+                        top: Material3Config.spacing12,
+                      ),
+                      child: Card(
+                        key: const Key('dashboard_loyalty_cards_tile'),
+                        child: ListTile(
+                          leading: const Icon(Icons.credit_card_outlined),
+                          title: Text('loyaltyCards.title'.tr()),
+                          subtitle: Text('loyaltyCards.dashboardSubtitle'.tr()),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () =>
+                              GoRouter.maybeOf(context)?.push('/cards'),
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              ],
               gap,
               if (controller.isEmptyAccount) ...[
                 AccountKickstartCard(

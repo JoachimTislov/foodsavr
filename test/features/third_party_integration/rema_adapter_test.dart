@@ -323,7 +323,7 @@ void main() {
     final registry = SourceAdapterRegistry.alphabetical([
       TrumfAdapter(oauth, bffClient),
       adapter(),
-      CoopAdapter(oauth),
+      CoopAdapter(oauth, bffClient),
     ]);
 
     expect(
@@ -337,7 +337,7 @@ void main() {
         ))
           a.id,
       ],
-      ['rema', 'trumf'],
+      ['coop', 'rema', 'trumf'],
     );
   });
 }

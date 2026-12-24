@@ -144,9 +144,8 @@ void main() {
       'trumf',
     ]);
     expect(sources.byId('rema')?.displayName, 'Rema');
-    // Coop is a registered source without purchase history yet; Trumf
-    // advertises purchase history via the optional integration BFF.
     expect(sources.withPurchaseHistory.map((source) => source.id), [
+      'coop',
       'fake-market',
       'rema',
       'trumf',

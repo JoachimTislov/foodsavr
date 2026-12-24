@@ -133,8 +133,11 @@ class HomeWidgetSyncService {
       final mergedSnapshots = <HomeWidgetCardSnapshot>[
         ...keptConnected,
         for (final card in remainingStored)
-          if (!(card.origin == LoyaltyCardOrigin.bffCachedStatic &&
-              connectedSources.contains(card.sourceId.trim().toLowerCase())))
+          if (card.origin != LoyaltyCardOrigin.manualStatic &&
+              !(card.origin == LoyaltyCardOrigin.bffCachedStatic &&
+                  connectedSources.contains(
+                    card.sourceId.trim().toLowerCase(),
+                  )))
             HomeWidgetCardSnapshot.fromLoyaltyCard(card),
       ];
 

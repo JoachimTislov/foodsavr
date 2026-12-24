@@ -381,51 +381,19 @@ void main() {
         await controller.load();
         expect(bridge.clearCount, 1);
 
-        final card1 = await controller.addManualStaticCard(
+        await controller.addManualStaticCard(
           chainName: 'Rema 1000',
           ean13: '4006381333931',
         );
-        expect(bridge.writes, hasLength(1));
-        expect(bridge.writes.last.activeCardId, card1.id);
-        expect(bridge.writes.last.cards.single.staticEan13, '4006381333931');
+        expect(controller.cards, isEmpty);
+        expect(bridge.writes, isEmpty);
 
-        final card2 = await controller.addManualStaticCard(
+        await controller.addManualStaticCard(
           chainName: 'Coop',
           ean13: '7038010000010',
         );
-        expect(bridge.writes, hasLength(2));
-        expect(bridge.writes.last.activeCardId, card2.id);
-        expect(bridge.writes.last.cards, hasLength(2));
-
-        await controller.selectCard(card1.id);
-        expect(bridge.writes, hasLength(3));
-        expect(bridge.writes.last.activeCardId, card1.id);
-
-        await controller.updateManualStaticCard(
-          id: card1.id,
-          chainName: 'Rema 1000 Updated',
-          ean13: '5901234123457',
-        );
-        expect(bridge.writes, hasLength(4));
-        expect(
-          bridge.writes.last.cards
-              .firstWhere((c) => c.cardId == card1.id)
-              .chainName,
-          'Rema 1000 Updated',
-        );
-        expect(
-          bridge.writes.last.cards
-              .firstWhere((c) => c.cardId == card1.id)
-              .staticEan13,
-          '5901234123457',
-        );
-
-        await controller.deleteCard(card1.id);
-        expect(bridge.writes, hasLength(5));
-        expect(bridge.writes.last.cards, hasLength(1));
-
-        await controller.deleteCard(card2.id);
-        expect(bridge.clearCount, 2);
+        expect(controller.cards, isEmpty);
+        expect(bridge.writes, isEmpty);
       },
     );
 
@@ -533,14 +501,13 @@ void main() {
         expect(remaining, hasLength(1));
         expect(remaining.single.chainName, 'Coop');
 
-        expect(bridge.writes, hasLength(1));
-        expect(bridge.writes.last.cards, hasLength(1));
-        expect(bridge.writes.last.cards.single.chainName, 'Coop');
+        expect(bridge.clearCount, 1);
+        expect(bridge.writes, isEmpty);
 
         // Removing the manual card and disconnecting Coop clears widget completely.
         await cardStore.deleteCard('owner-1', remaining.single.id);
         await syncService.onSourceDisconnected('owner-1', 'coop', cardStore);
-        expect(bridge.clearCount, 1);
+        expect(bridge.clearCount, 2);
       },
     );
 

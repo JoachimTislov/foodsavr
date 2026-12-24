@@ -37,6 +37,8 @@ The dashboard is the home of the app; inventory and shopping are sections of it.
 
 - As a user, I want inventory and shopping-list views as dashboard sections, so that everything I track is one scroll away.
 - As a user, I want widgets and entry points on the dashboard — scan receipt, import, export, integrations when they exist — so that I know where to click without hunting through views.
+- As a user, I want the dashboard Import quick link to open the Intake Import view, so that every way into the app is listed in one place.
+- As a user on a compact layout, I want a Loyalty Cards dashboard link only when at least one store is connected, so that checkout cards stay one tap away on a phone without crowding desktop.
 - As a user, I want "My products" kept apart from the shared product registry (the catalog, later also a discount registry), so that my own items and the catalog never blur.
 - As a user, I want readable insights on the dashboard (products tracked, expiring, expired, shopping-list items, receipts) where an insight without data shows the action that would fill it, and no action repeated elsewhere in the view, so that the overview always leads somewhere.
 - As a user on a wide window, I want breadcrumbs instead of a task bar and instead of back buttons, so that navigation reads as one path.
@@ -73,14 +75,18 @@ Any scan can start the record; details can arrive later.
 - As a user, I want "Add product" to offer global catalog products covering the essentials, so that common items are one tap away.
 - As a user, I want camera-permission errors handled with clear state, retry, and persistence, and steps for my own operating system and browser (from Flutter's platform API) when access is blocked, so that I control the access and can recover from a denied grant.
 - As a web or installed-PWA user, I want live barcode scanning in the browser, including Firefox on Android, so that the camera works outside the native apps.
+- As a user, I want Import to list receipt scan, barcode, shopping-list paste, catalog pick, and every available grocery store with connect or status, so that Intake owns the ways in.
+- As a user, I want in-app loyalty cards on web, Android, and iOS, including desktop web, and native home-screen widgets only on Android and iOS, so that checkout works on every client without pretending a browser has a home-screen widget.
+- As a user, I want loyalty cards to come from connected stores, so that unsupported manual barcodes are not offered.
 
 ## Settings
 
-Settings are a fixed-width, centered column; exports and connections live in it.
+Settings are a fixed-width, centered column. Exports live in Import and export. Store connections are managed in Functionality and shown in Import; both edit the same per-store connection.
 
 - As a user, I want settings laid out at a fixed width with centered rows, so that nothing stretches into hard-to-read lines.
 - As a user, I want small shorthand toggles for language and dark/light mode in the appearance settings, so that switching is one click and replaces the dual-language selector.
 - As a user, I want a section per social provider showing connection status, so that I can connect or disconnect Google and Facebook in place.
+- As a user, I want Functionality to manage each grocery-store connection, so that connecting or disconnecting a store is the same state Import shows. There is no separate hide flag and no Integrations settings section.
 - As a user, I want camera access as an optional settings toggle, so that I can grant or revoke deliberately.
 - As a user, I want "Delete Account" placed with account actions, not under "About", so that destructive and informational settings are separate.
 - As a user, I want account and legal flows such as "Delete Account", terms of service, and privacy notice to open as small modals like "New Shopping List", each reachable through the URL state but showing neither the path nor a second close button beside the close icon, so that they are consistent, linkable from outside (for example the Facebook app's policy links), and render a sensible default state directly.
