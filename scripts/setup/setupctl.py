@@ -447,7 +447,7 @@ def build_plan(
             "title": "Push at least one CI agent harness login secret",
             "command": (
                 f"scripts/secrets/rotate.py --repo {effective_repo} CLAUDE_CODE_OAUTH_TOKEN "
-                f"# or CODEX_AUTH_JSON_B64 / ANTIGRAVITY_OAUTH_TOKEN_B64 / GEMINI_API_KEY"
+                f"# or CODEX_AUTH_JSON_B64 / ANTIGRAVITY_OAUTH_TOKEN_B64 / GEMINI_API_KEY / CURSOR_API_KEY"
             ),
             "reason": "CI runs harnesses directly with quota-aware routing (ADR 0008); add 2+ for automatic failover.",
         })

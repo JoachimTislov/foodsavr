@@ -29,4 +29,9 @@ if [[ -n "${ANTIGRAVITY_OAUTH_TOKEN_B64:-}" || -n "${GEMINI_API_KEY:-}" ]]; then
     )
     providers+=(antigravity)
 fi
+if [[ -n "${CURSOR_API_KEY:-}" ]]; then
+    curl -fsSL https://cursor.com/install | bash
+    echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    providers+=(cursor)
+fi
 echo "providers=${providers[*]}" >> "$GITHUB_OUTPUT"

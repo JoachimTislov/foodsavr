@@ -442,6 +442,7 @@ class PrepareReviewTest(unittest.TestCase):
             self.assertFalse(plan["run_model"])
             self.assertIn("CLAUDE_CODE_OAUTH_TOKEN", plan["skip_reason"])
             self.assertIn("CODEX_AUTH_JSON_B64", plan["skip_reason"])
+            self.assertIn("CURSOR_API_KEY", plan["skip_reason"])
             self.assertEqual(len(plan["skip_reason"].splitlines()), 1)
             self.assertFalse(result.exists())
 

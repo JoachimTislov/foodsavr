@@ -11,7 +11,7 @@
 - `agents/openai.yaml` policy (Codex, Vibe): implicit invocation disabled for human skills.
 - `.agents/skills/README.md`: the generated catalog, split by audience.
 
-Codex, Vibe, and Copilot also read `.agents/skills/` natively. Every harness loads only
+Codex, Vibe, Copilot, and Cursor also read `.agents/skills/` natively. Every harness loads only
 names and descriptions up front; a skill body loads when the skill is invoked.
 """
 
@@ -374,6 +374,7 @@ def catalog(skills: list[Skill]) -> str:
         "| Claude Code, OpenCode | `.claude/skills/` (symlinked tree) | `disable-model-invocation` |",
         "| Grok | `.grok/skills/` (symlinked tree) | `disable-model-invocation` |",
         "| Copilot | `.agents/skills/`, `.claude/skills/` | `disable-model-invocation` |",
+        "| Cursor | `.agents/skills/`, `.claude/skills/`, `.grok/skills/` | `disable-model-invocation` |",
         "| Gemini | `.gemini/skills/` (agent skills only, one symlink each) | `.gemini/commands/<name>.toml` |",
         "| Copilot code review | `.github/instructions/<name>.instructions.md` for skills with `metadata.paths` | not projected |",
         "", "Always-loaded context is `AGENTS.md` only; `CLAUDE.md` and `GEMINI.md` are symlinks to it, and `.github/copilot-instructions.md` is a generated pointer.",

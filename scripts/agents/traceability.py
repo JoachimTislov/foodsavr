@@ -44,6 +44,8 @@ SESSION_ENV: list[tuple[str, str, str]] = [
     ("OPENCODE_SESSION_ID", "opencode", "opencode"),
     ("COPILOT_AGENT_SESSION_ID", "copilot", "github"),
     ("ANTIGRAVITY_CONVERSATION_ID", "antigravity", "antigravity"),
+    # Cursor Agent (CLI, SDK, and T3 Code's Cursor harness) exports this conversation id.
+    ("CURSOR_CONVERSATION_ID", "cursor", "cursor"),
 ]
 OVERRIDE_ENV = "AGENT_SESSION_ID"
 MODEL_ENV = (

@@ -1559,6 +1559,15 @@ class AgentctlTest(unittest.TestCase):
         self.assertIs(manifest["claude"], module.effective_spec(manifest["claude"], read_only))
         self.assertNotIn("permission_modes", manifest["gemini"])
         self.assertIs(manifest["gemini"], module.effective_spec(manifest["gemini"], write))
+        cursor_read = module.effective_spec(manifest["cursor"], read_only)
+        cursor_write = module.effective_spec(manifest["cursor"], write)
+        self.assertIn("plan", cursor_read["headless"])
+        self.assertNotIn("--force", cursor_read["headless"])
+        self.assertIn("--force", cursor_write["headless"])
+        cursor_cmd, cursor_stdin = module.provider_command("cursor", cursor_read, "review this")
+        self.assertEqual(cursor_cmd[0], "cursor-agent")
+        self.assertEqual(cursor_stdin, "review this")
+        self.assertNotIn("review this", cursor_cmd)
         with patch.object(module, "version_for", return_value="2.1.326 (Claude Code)"):
             self.assertTrue(module.capability_report("claude", claude, write)["permissions_enforced"])
             pushing = {**write, "git": "push"}
@@ -2523,7 +2532,7 @@ class AgentctlTest(unittest.TestCase):
 
 
 SESSION_ENV_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "T3CODE_THREAD_ID", "GROK_SESSION_ID", "OPENCODE_SESSION_ID",
-                    "COPILOT_AGENT_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID", "AGENT_SESSION_ID", "AGENT_HARNESS",
+                    "COPILOT_AGENT_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID", "CURSOR_CONVERSATION_ID", "AGENT_SESSION_ID", "AGENT_HARNESS",
                     "AGENT_PROVIDER", "AGENT_MODEL", "T3CODE_MODEL", "GROK_MODEL", "ANTHROPIC_MODEL", "CLAUDE_MODEL",
                     "CODEX_MODEL", "OPENAI_MODEL", "AGENT_SESSION_REGISTRY",
                     "GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_REPOSITORY", "PR_BODY", "PR_AUTHOR")
@@ -2591,6 +2600,9 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(tr.detect_session({"OPENCODE_SESSION_ID": "ses_d707"}).session_id, "opencode:ses_d707")
         self.assertEqual(tr.detect_session({"COPILOT_AGENT_SESSION_ID": "c1"}).session_id, "copilot:c1")
         self.assertEqual(tr.detect_session({"ANTIGRAVITY_CONVERSATION_ID": "conv-9"}).session_id, "antigravity:conv-9")
+        cursor = tr.detect_session({"CURSOR_CONVERSATION_ID": "agent-bdd597de-e036-4cde-9e25-2843f299856b"})
+        self.assertEqual((cursor.session_id, cursor.harness, cursor.provider), ("cursor:agent-bdd597de-e036-4cde-9e25-2843f299856b", "cursor", "cursor"))
+        self.assertEqual(tr.detect_session({"T3CODE_THREAD_ID": "th-9", "CURSOR_CONVERSATION_ID": "agent-1"}).session_id, "t3-code:th-9")
         self.assertEqual(tr.detect_session({"T3CODE_THREAD_ID": "th-9", "GROK_SESSION_ID": "abc-1"}).session_id, "t3-code:th-9")
         override = tr.detect_session({"AGENT_SESSION_ID": "vibe:s1", "T3CODE_THREAD_ID": "th-9", "CLAUDE_CODE_SESSION_ID": "abc-1"})
         self.assertEqual((override.session_id, override.related), ("vibe:s1", ["t3-code:th-9", "claude-code:abc-1"]))

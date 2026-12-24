@@ -248,6 +248,43 @@
       "usage_fields": ["usage.input_tokens", "usage.output_tokens", "usage.total_tokens"],
       "version": ["--version"],
       "session_id_source": "session output or --session-id"
+    },
+    "cursor": {
+      "command": "cursor-agent",
+      "headless": ["-p", "--output-format", "json", "--mode", "plan", "--sandbox", "enabled", "--trust"],
+      "prompt_mode": "stdin",
+      "model_flag": "--model",
+      "default_model": "grok-4.7",
+      "models": {
+        "composer-2.5": {
+          "tier": "fast",
+          "work_types": ["triage", "documentation", "research"],
+          "reasoning_effort": "low"
+        },
+        "grok-4.7": {
+          "tier": "balanced",
+          "work_types": ["implementation", "review", "testing", "refactoring", "documentation", "research"],
+          "reasoning_effort": "medium"
+        },
+        "claude-opus-5-5": {
+          "tier": "deep",
+          "work_types": ["architecture", "security", "review", "refactoring"],
+          "reasoning_effort": "high"
+        }
+      },
+      "enforces_read_only": true,
+      "enforced_permissions": {"filesystem": ["read-only"], "network": ["none"], "git": ["read-only"], "github": ["none"]},
+      "capability_verification": {"mode": "version-and-flags", "verified_version_prefix": "2026.", "required_flags": ["-p", "--output-format", "json", "--mode", "plan", "--sandbox", "enabled", "--trust"]},
+      "usage_fields": ["usage.input_tokens", "usage.output_tokens", "usage.total_tokens"],
+      "version": ["--version"],
+      "session_id_source": "JSON session_id",
+      "permission_modes": {
+        "workspace-write": {
+          "headless": ["-p", "--output-format", "json", "--force", "--sandbox", "enabled", "--trust"],
+          "enforced_permissions": {"filesystem": ["workspace-write"], "network": ["none"], "git": ["read-only"], "github": ["none"]},
+          "capability_verification": {"required_flags": ["-p", "--output-format", "json", "--force", "--sandbox", "enabled", "--trust"]}
+        }
+      }
     }
   }
 }
