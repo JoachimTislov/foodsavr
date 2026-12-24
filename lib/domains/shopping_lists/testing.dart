@@ -142,7 +142,6 @@ class FakeShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
     _entries.remove(entryId.value);
   }
 
-  @override
   Future<BuyEntryOutcome> markBought(
     OwnerId ownerId,
     ListEntryId entryId, {
@@ -221,7 +220,6 @@ class FakeShoppingListsApi implements ShoppingListsApi, PendingOutboxApi {
     );
   }
 
-  @override
   Future<RevertOutcome> revertBuy(OwnerId ownerId, ListEntryId entryId) async {
     final inventory = _requireInventory();
     final entry = _entries[entryId.value];

@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/domain_event.dart';
@@ -104,6 +103,51 @@ void main() {
   Future<ShoppingListEntry> addMilkEntry({int quantity = 2}) => shopping
       .addEntry(owner, listId: 'list-1', product: milk, quantity: quantity);
 
+  Future<OperationId> seedQueuedBuy(
+    ShoppingListEntry entry, {
+    OwnerId ownerId = owner,
+  }) async {
+    final operation =
+        entry.pendingOperationId ?? OperationId('buy:${entry.id.value}');
+    await firestore
+        .collection('owners')
+        .doc(ownerId.value)
+        .collection('pending')
+        .doc(operation.value)
+        .set(
+          pendingOperationDoc(
+            operationId: operation,
+            ownerId: ownerId,
+            listEntryId: entry.id,
+            lines: [
+              StockLine(
+                product: entry.product,
+                quantity: entry.quantity.toDouble(),
+              ),
+            ],
+          ),
+        );
+    await shopping.updateEntry(
+      ShoppingListEntry(
+        id: entry.id,
+        ownerId: entry.ownerId,
+        listId: entry.listId,
+        product: entry.product,
+        quantity: entry.quantity,
+        checked: true,
+        notes: entry.notes,
+        pendingOperationId: operation,
+        boughtAt: entry.boughtAt,
+        legacyProductId: entry.legacyProductId,
+        legacyTextItemId: entry.legacyTextItemId,
+        createdAt: entry.createdAt,
+        updatedAt: entry.updatedAt,
+      ),
+    );
+    tracker.track(ownerId);
+    return operation;
+  }
+
   Future<Map<String, dynamic>?> pendingDoc(OperationId operationId) => firestore
       .collection('owners')
       .doc(owner.value)
@@ -171,144 +215,13 @@ void main() {
         throwsA(isA<DomainPausedException>()),
       );
     });
-
-    test('markBought queues a create-only pending operation (D8)', () async {
-      final entry = await addMilkEntry();
-      await lifecycle.setMode('inventory', DomainMode.paused);
-
-      final bought = await shopping.markBought(owner, entry.id);
-      final operation =
-          entry.pendingOperationId ?? OperationId('buy:${entry.id.value}');
-
-      expect(bought.queued, isTrue);
-      expect(bought.stockOutcome, isNull);
-      expect(bought.duplicate, isFalse);
-      expect(bought.entry.checked, isTrue);
-      expect(bought.entry.pendingOperationId, operation);
-
-      // Nothing reached inventory and nothing was published.
-      expect(await inventory.listEntries(owner), isEmpty);
-      expect(bus.events, isEmpty);
-
-      // The pending document is exactly what validPendingOperation allows.
-      final doc = await pendingDoc(operation);
-      expect(doc, isNotNull);
-      expect(doc!.keys.toSet(), {
-        'operationId',
-        'ownerId',
-        'listEntryId',
-        'kind',
-        'lines',
-        'createdAt',
-        'schemaVersion',
-      });
-      expect(doc['operationId'], operation.value);
-      expect(doc['ownerId'], owner.value);
-      expect(doc['listEntryId'], entry.id.value);
-      expect(doc['kind'], 'add');
-      expect(doc['lines'] as List, [
-        {
-          'product': {
-            'productId': 'milk',
-            'name': 'Milk',
-            'barcode': '1234',
-            'category': 'Dairy',
-            'unit': null,
-          },
-          'quantity': 2.0,
-        },
-      ]);
-      expect(doc['schemaVersion'], 1);
-      expect(doc['createdAt'], isA<Timestamp>());
-
-      // The tracker learned the owner for the offline replay.
-      expect(tracker.owners, [owner]);
-    });
-
-    test('retrying markBought while paused is idempotent', () async {
-      final entry = await addMilkEntry();
-      await lifecycle.setMode('inventory', DomainMode.paused);
-
-      final first = await shopping.markBought(owner, entry.id);
-      final retry = await shopping.markBought(owner, entry.id);
-
-      expect(retry.queued, isTrue);
-      expect(retry.stockOutcome, isNull);
-      expect(retry.duplicate, isTrue, reason: 'the operation already queued');
-      expect(retry.entry.checked, isTrue);
-
-      final pending = await firestore
-          .collection('owners')
-          .doc(owner.value)
-          .collection('pending')
-          .get();
-      expect(pending.docs, hasLength(1));
-      expect(pending.docs.single.id, first.entry.pendingOperationId!.value);
-      expect(await shopping.listPending(owner), hasLength(1));
-      expect(await inventory.listEntries(owner), isEmpty);
-      expect(bus.events, isEmpty);
-    });
-
-    test(
-      'revertBuy while paused cancels the queued operation only (D8)',
-      () async {
-        final entry = await addMilkEntry(quantity: 3);
-        await lifecycle.setMode('inventory', DomainMode.paused);
-        await shopping.markBought(owner, entry.id);
-        final operation = (await shopping.getEntry(
-          owner,
-          entry.id,
-        ))!.pendingOperationId!;
-
-        final reverted = await shopping.revertBuy(owner, entry.id);
-
-        expect(reverted.reverted, isTrue);
-        expect(reverted.shortfall, 0);
-        expect(reverted.operationId, operation);
-
-        // The cancel is the delete; nothing reached inventory, so no revert
-        // of a stock effect ran (it would have been rejected while paused).
-        expect(await pendingDoc(operation), isNull);
-        final read = await shopping.getEntry(owner, entry.id);
-        expect(read!.checked, isFalse);
-        expect(read.boughtAt, isNull);
-        // The next buy starts a fresh operation.
-        expect(read.pendingOperationId, OperationId('${operation.value}:2'));
-        expect(await inventory.listEntries(owner), isEmpty);
-        expect(bus.events, isEmpty);
-
-        // Resuming applies nothing: the buy was canceled, not queued.
-        await lifecycle.setMode('inventory', DomainMode.active);
-        expect(await shopping.replayPending(owner), 0);
-        expect(await inventory.listEntries(owner), isEmpty);
-      },
-    );
-
-    test(
-      'revertBuy of an applied buy is a write, rejected while paused',
-      () async {
-        final entry = await addMilkEntry(quantity: 3);
-        await shopping.markBought(owner, entry.id);
-        await lifecycle.setMode('inventory', DomainMode.paused);
-
-        expect(
-          shopping.revertBuy(owner, entry.id),
-          throwsA(isA<DomainPausedException>()),
-        );
-        // The completed buy is untouched by the rejected revert.
-        final read = await shopping.getEntry(owner, entry.id);
-        expect(read!.checked, isTrue);
-        expect(await inventory.listEntries(owner), isNotEmpty);
-      },
-    );
   });
 
   group('resumed inventory', () {
     test('replayPending applies the queued buy exactly once (D8)', () async {
       final entry = await addMilkEntry(quantity: 2);
       await lifecycle.setMode('inventory', DomainMode.paused);
-      final queued = await shopping.markBought(owner, entry.id);
-      final operation = queued.entry.pendingOperationId!;
+      final operation = await seedQueuedBuy(entry);
 
       await lifecycle.setMode('inventory', DomainMode.active);
       final replayed = await shopping.replayPending(owner);
@@ -337,8 +250,7 @@ void main() {
     test('replayPending consumes a duplicate without publishing', () async {
       final entry = await addMilkEntry();
       await lifecycle.setMode('inventory', DomainMode.paused);
-      final queued = await shopping.markBought(owner, entry.id);
-      final operation = queued.entry.pendingOperationId!;
+      final operation = await seedQueuedBuy(entry);
 
       // The effect applied out-of-band (another device or the 3.5s retry)
       // before the replay ran.
@@ -365,8 +277,7 @@ void main() {
       () async {
         final entry = await addMilkEntry();
         await lifecycle.setMode('inventory', DomainMode.paused);
-        final queued = await shopping.markBought(owner, entry.id);
-        final operation = queued.entry.pendingOperationId!;
+        final operation = await seedQueuedBuy(entry);
 
         // Still paused: nothing applies, nothing throws.
         expect(await shopping.replayPending(owner), 0);
@@ -383,15 +294,15 @@ void main() {
     test('replayPending applies only its own owner\'s queue', () async {
       final entry = await addMilkEntry();
       await lifecycle.setMode('inventory', DomainMode.paused);
-      await shopping.markBought(owner, entry.id);
-      await shopping.markBought(owner, entry.id);
+      await seedQueuedBuy(entry);
+      await seedQueuedBuy(entry);
 
       final otherEntry = await shopping.addEntry(
         otherOwner,
         listId: 'list-1',
         product: milk,
       );
-      await shopping.markBought(otherOwner, otherEntry.id);
+      await seedQueuedBuy(otherEntry, ownerId: otherOwner);
 
       await lifecycle.setMode('inventory', DomainMode.active);
       expect(await shopping.replayPending(owner), 1);

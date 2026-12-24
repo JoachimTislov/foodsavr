@@ -1,5 +1,4 @@
 import 'package:core/core.dart';
-import 'package:injectable/injectable.dart';
 
 import '../../../contracts/ids.dart';
 
@@ -78,7 +77,6 @@ abstract interface class IntakeDuplicateDetector {
 /// The [IntakeDuplicateDetector] over the pure-Dart [DuplicateMatcher]:
 /// hard deduplication on a shared `(sourceId, externalTransactionId)`,
 /// soft confirmation-level matching for noisy camera-OCR rescans.
-@LazySingleton(as: IntakeDuplicateDetector)
 class CoreIntakeDuplicateDetector implements IntakeDuplicateDetector {
   const CoreIntakeDuplicateDetector();
 
@@ -98,7 +96,6 @@ class CoreIntakeDuplicateDetector implements IntakeDuplicateDetector {
 /// or Firestore. A new session starts empty, and the loyalty channel stays
 /// duplicate-safe across sessions regardless, because its operation ids
 /// derive deterministically from the external id.
-@LazySingleton()
 class SessionDuplicateGuard {
   SessionDuplicateGuard(this._detector);
 
