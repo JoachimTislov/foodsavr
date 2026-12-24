@@ -8,6 +8,7 @@ import '../domains/catalog/api.dart';
 import '../domains/inventory/api.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../models/shopping_text_item.dart';
 import '../utils/registration_mirror.dart';
 import '../utils/shelf_life.dart';
 import 'collection_service.dart';
@@ -52,30 +53,15 @@ class BoughtItemsService {
   /// existing dates are kept. While expiry tracking is off, new stock stays
   /// undated. A failed or rejected move leaves the item as it was.
   /// [onRejected] reports a queued move the server rejects later.
-  /// Reverses a manual [moveToInventory] for [item], putting it back on [list].
-  Future<void> undoManualMoveToInventory({
-    required Collection list,
-    required String inventoryId,
-    required Product item,
-  }) async {
-    if (!_shoppingOn) return;
-    final stored = await _lookupProduct(list.userId, item);
-    if (stored == null) throw StateError('The product is unavailable.');
-    await _moveEntriesTo(
-      stored,
-      fromLocationId: inventoryId,
-      toLocationId: list.id,
-    );
-    await _collections.moveProduct(inventoryId, list.id, stored.id);
-  }
-
-  Future<void> moveToInventory({
+  /// Returns the snapshot a later [undoManualMove] needs, or null when
+  /// shopping lists are off.
+  Future<ManualInventoryMove?> moveToInventory({
     required Collection list,
     required String inventoryId,
     required Product item,
     void Function()? onRejected,
   }) async {
-    if (!_shoppingOn) return;
+    if (!_shoppingOn) return null;
     final textItem = list.textItems[item.id];
     if (textItem == null) {
       final stored = await _lookupProduct(list.userId, item);
@@ -108,7 +94,12 @@ class BoughtItemsService {
         ),
         undoMove,
       );
-      return;
+      return ManualInventoryMove(
+        list: list,
+        inventoryId: inventoryId,
+        item: stored,
+        movedEntries: moved,
+      );
     }
 
     final category = ProductCategory.inferFromName(textItem.name);
@@ -170,6 +161,54 @@ class BoughtItemsService {
         onRejected: () => _undoRejected(discard, onRejected),
       ),
       discard,
+    );
+    return ManualInventoryMove(
+      list: list,
+      inventoryId: inventoryId,
+      item: item,
+      textItem: textItem,
+      createdProduct: created,
+      placedEntry: placed,
+      createdInCatalog: createdInCatalog,
+    );
+  }
+
+  /// Reverses [move], putting the item back on the shopping list and restoring
+  /// only the stock that move changed.
+  Future<void> undoManualMove(ManualInventoryMove move) async {
+    if (!_shoppingOn) return;
+    final textItem = move.textItem;
+    if (textItem != null) {
+      await _collections.updateTextItem(move.list.id, move.item.id, textItem);
+      final created = move.createdProduct;
+      if (created == null) return;
+      final placed = move.placedEntry;
+      if (placed != null) {
+        await _entries?.deleteEntry(OwnerId(created.userId), placed.id);
+      }
+      if (move.createdInCatalog) {
+        await _catalog?.deletePersonal(OwnerId(created.userId), created.id);
+      } else {
+        await _products.deleteProduct(created.id);
+      }
+      await _collections.removeProductFromCollection(
+        move.inventoryId,
+        created.id,
+      );
+      return;
+    }
+
+    final entries = _entries;
+    if (entries != null) {
+      final owner = OwnerId(move.item.userId);
+      for (final entry in move.movedEntries) {
+        await entries.moveEntry(owner, entry.id, locationId: entry.locationId);
+      }
+    }
+    await _collections.moveProduct(
+      move.inventoryId,
+      move.list.id,
+      move.item.id,
     );
   }
 
@@ -270,4 +309,27 @@ class BoughtItemsService {
       locationId: locationId,
     );
   }
+}
+
+/// What a successful manual [BoughtItemsService.moveToInventory] changed.
+class ManualInventoryMove {
+  const ManualInventoryMove({
+    required this.list,
+    required this.inventoryId,
+    required this.item,
+    this.movedEntries = const [],
+    this.textItem,
+    this.createdProduct,
+    this.placedEntry,
+    this.createdInCatalog = false,
+  });
+
+  final Collection list;
+  final String inventoryId;
+  final Product item;
+  final List<InventoryEntry> movedEntries;
+  final ShoppingTextItem? textItem;
+  final Product? createdProduct;
+  final InventoryEntry? placedEntry;
+  final bool createdInCatalog;
 }
