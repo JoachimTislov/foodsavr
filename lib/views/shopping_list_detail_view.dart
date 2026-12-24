@@ -416,14 +416,17 @@ class _ShoppingListDetailViewState
       final textItem = currentCollection.textItems[item.id];
       // A dismissed row must leave the tree at once.
       if (swiped) _dropRow(item.id);
+      var listOwned = const <InventoryEntry>[];
       try {
         if (textItem != null) {
           await collectionService.removeTextItem(listId, item.id);
         } else {
+          listOwned = await _takeListOwnedEntries(item.id, listId);
           await collectionService.removeProductFromCollection(listId, item.id);
         }
         if (mounted) await refreshCollectionAndProducts();
       } catch (_) {
+        await _restoreListOwnedEntries(listOwned);
         showMessage('product.saveError'.tr());
         if (swiped && mounted) await refreshCollectionAndProducts();
         return;
@@ -438,14 +441,57 @@ class _ShoppingListDetailViewState
           persist: false,
           action: SnackBarAction(
             label: 'common.undo'.tr(),
-            onPressed: () => _restoreItem(item.id, textItem),
+            onPressed: () => _restoreItem(item.id, textItem, listOwned),
           ),
         ),
       );
     });
   }
 
-  Future<void> _restoreItem(String id, ShoppingTextItem? textItem) {
+  /// Inventory entries kept on this shopping list for [productId].
+  ///
+  /// `OwnedStock.heldIn` still projects those entries after the product
+  /// leaves `collection.productIds`, so a delete-icon removal has to clear
+  /// them. Stock in other locations stays.
+  Future<List<InventoryEntry>> _takeListOwnedEntries(
+    String productId,
+    String listId,
+  ) async {
+    final entriesApi = inventoryEntries;
+    if (entriesApi == null) return const [];
+    final owner = OwnerId(currentCollection.userId);
+    final owned = [
+      for (final entry in await entriesApi.listEntries(owner))
+        if (entry.locationId == listId &&
+            (entry.product.productId.value == productId ||
+                entry.legacyProductId == productId))
+          entry,
+    ];
+    for (final entry in owned) {
+      await entriesApi.deleteEntry(owner, entry.id);
+    }
+    _ownedStock?.invalidateCache(currentCollection.userId);
+    return owned;
+  }
+
+  Future<void> _restoreListOwnedEntries(List<InventoryEntry> entries) async {
+    final entriesApi = inventoryEntries;
+    if (entriesApi == null || entries.isEmpty) return;
+    for (final entry in entries) {
+      await entriesApi.restoreEntry(entry);
+    }
+    _ownedStock?.invalidateCache(currentCollection.userId);
+    _ownedStock?.forgetRemoved(
+      currentCollection.userId,
+      entryIds: [for (final entry in entries) entry.id.value],
+    );
+  }
+
+  Future<void> _restoreItem(
+    String id,
+    ShoppingTextItem? textItem, [
+    List<InventoryEntry> listOwned = const [],
+  ]) {
     if (!_shoppingOn) return Future<void>.value();
     return changeItem(id, () async {
       try {
@@ -456,6 +502,7 @@ class _ShoppingListDetailViewState
             textItem,
           );
         } else {
+          await _restoreListOwnedEntries(listOwned);
           await collectionService.addProductToCollection(
             currentCollection.id,
             id,
