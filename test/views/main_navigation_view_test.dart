@@ -418,7 +418,7 @@ void main() {
     expect(find.byType(NavigationDestination), findsNWidgets(3));
   });
 
-  testWidgets('shopping mode hides the shopping destination only', (
+  testWidgets('expiry mode hides shopping and inventory destinations', (
     tester,
   ) async {
     final repository = InMemoryPreferencesRepository();
@@ -433,8 +433,11 @@ void main() {
 
     await pump(tester, 400, buildRouter(modules: registry, appModes: modes));
 
+    expect(find.byType(NavigationDestination), findsNWidgets(2));
     expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+    expect(find.byIcon(Icons.inventory_2_outlined), findsNothing);
     expect(registry.isEnabled(FeatureModuleIds.shoppingLists), isTrue);
+    expect(registry.isEnabled(FeatureModuleIds.inventoryData), isTrue);
   });
 
   testWidgets(

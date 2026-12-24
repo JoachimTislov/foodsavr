@@ -59,9 +59,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     // index.
     bool shown(_NavItem item) => switch (item.module) {
       null => true,
-      final module =>
-        FeatureModuleScope.isEnabled(context, module) &&
-            FeatureModuleScope.showsUi(context, module),
+      final module => FeatureModuleScope.offersUi(context, module),
     };
     final items = [..._items.where(shown)];
     final footerItems = [..._footerItems.where(shown)];

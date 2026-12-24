@@ -9,6 +9,8 @@ import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/app_mode_catalog.dart';
+import 'package:foodsavr/services/app_mode_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -664,6 +666,53 @@ void main() {
         ),
         '/dashboard',
       );
+    },
+  );
+
+  test(
+    'shopping mode redirects hidden scan UI and leaves inventory viewing open',
+    () async {
+      addTearDown(getIt.reset);
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = bundledResolver(preferences);
+      addTearDown(resolver.dispose);
+      final modes = AppModeService(
+        AppModeCatalog.parse(File(appModeCatalogAsset).readAsStringSync()),
+        preferences,
+      );
+      addTearDown(modes.dispose);
+      await modes.applyMode('shopping');
+      getIt
+        ..registerSingleton(resolver)
+        ..registerSingleton(modes);
+
+      expect(
+        featureModuleRedirect(FeatureModuleIds.barcodeScan)(
+          _Context(),
+          _State(),
+        ),
+        '/dashboard',
+      );
+      expect(
+        featureModuleRedirect(FeatureModuleIds.shoppingLists)(
+          _Context(),
+          _State(),
+        ),
+        isNull,
+      );
+      expect(
+        featureModuleRedirect(FeatureModuleIds.inventoryData)(
+          _Context(),
+          _State(),
+        ),
+        isNull,
+      );
+      expect(
+        featureModuleRedirect(FeatureModuleIds.transfers)(_Context(), _State()),
+        isNull,
+      );
+      expect(resolver.isEnabled(FeatureModuleIds.barcodeScan), isTrue);
     },
   );
 

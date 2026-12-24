@@ -36,6 +36,10 @@ class FeatureModuleScope extends InheritedWidget {
     return modes.showsUi(surface);
   }
 
+  /// Whether [moduleId] is both API-enabled and offered as a UI surface.
+  static bool offersUi(BuildContext context, String moduleId) =>
+      isEnabled(context, moduleId) && showsUi(context, moduleId);
+
   static String _uiSurfaceFor(String moduleId) =>
       moduleId == FeatureModuleIds.inventoryData
       ? FeatureModuleIds.inventory

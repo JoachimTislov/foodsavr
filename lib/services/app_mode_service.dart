@@ -45,7 +45,9 @@ class AppModeService extends ChangeNotifier {
 
   /// Whether [moduleId]'s UI is shown under the current mode. Availability is
   /// separate: a surface hidden here stays usable through its module's API.
+  /// Modules that are not catalog UI surfaces stay shown in every mode.
   bool showsUi(String moduleId) {
+    if (!_catalog.uiSurfaces.contains(moduleId)) return true;
     final shown = shownModuleUis;
     if (shown == null) return true;
     return shown.contains(moduleId);

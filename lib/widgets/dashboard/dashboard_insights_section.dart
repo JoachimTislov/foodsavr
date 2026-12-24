@@ -144,14 +144,18 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
           const SizedBox(height: Material3Config.spacing8),
           _TileGrid(
             children: [
-              if (insights.productCount > 0)
+              if (insights.productCount > 0 &&
+                  FeatureModuleScope.showsUi(
+                    context,
+                    FeatureModuleIds.inventory,
+                  ))
                 InsightTile(
                   icon: Icons.inventory_2_outlined,
                   label: 'dashboard.insightProducts'.tr(),
                   value: '${insights.productCount}',
                   onTap: () => context.go('/dashboard/my-products'),
                 )
-              else if (FeatureModuleScope.isEnabled(
+              else if (FeatureModuleScope.offersUi(
                 context,
                 FeatureModuleIds.inventory,
               ))
@@ -162,11 +166,11 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                   onTap: () => _run(DashboardAction.addProduct),
                 ),
               if (insights.hasExpiries &&
-                  FeatureModuleScope.isEnabled(
+                  FeatureModuleScope.offersUi(
                     context,
                     FeatureModuleIds.basicInsights,
                   ) &&
-                  FeatureModuleScope.isEnabled(
+                  FeatureModuleScope.offersUi(
                     context,
                     FeatureModuleIds.expiryTracking,
                   )) ...[
@@ -189,7 +193,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                     ),
                   ),
               ] else if (!insights.hasExpiries &&
-                  FeatureModuleScope.isEnabled(
+                  FeatureModuleScope.offersUi(
                     context,
                     FeatureModuleIds.expiryTracking,
                   ))
@@ -199,7 +203,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                   actionLabel: 'product.add_expiry'.tr(),
                   onTap: () => _run(DashboardAction.addExpiry),
                 ),
-              if (FeatureModuleScope.isEnabled(
+              if (FeatureModuleScope.offersUi(
                 context,
                 FeatureModuleIds.shoppingLists,
               )) ...[
@@ -219,7 +223,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                   ),
               ],
               if (insights.receiptCount > 0 &&
-                  FeatureModuleScope.isEnabled(
+                  FeatureModuleScope.offersUi(
                     context,
                     FeatureModuleIds.receiptScan,
                   ))
@@ -238,7 +242,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                         ),
                   onTap: () => context.go('/dashboard/receipts'),
                 )
-              else if (FeatureModuleScope.isEnabled(
+              else if (FeatureModuleScope.offersUi(
                 context,
                 FeatureModuleIds.receiptScan,
               ))
@@ -254,7 +258,7 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
             ],
           ),
           if (waste != null &&
-              FeatureModuleScope.isEnabled(
+              FeatureModuleScope.offersUi(
                 context,
                 FeatureModuleIds.basicInsights,
               )) ...[

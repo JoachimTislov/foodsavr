@@ -164,12 +164,12 @@ class _ProductListViewState extends State<ProductListView> {
     final scansReceipts =
         !widget.showGlobalProducts &&
         _controller.userId != null &&
-        FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan);
+        FeatureModuleScope.offersUi(context, FeatureModuleIds.receiptScan);
     // Without a camera or barcode scanning the flow opens manual entry, so
     // the button must not promise a scanner.
     final scansBarcodes =
         _canScan &&
-        FeatureModuleScope.isEnabled(context, FeatureModuleIds.barcodeScan);
+        FeatureModuleScope.offersUi(context, FeatureModuleIds.barcodeScan);
     final writesOn =
         !widget.showGlobalProducts &&
         FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory);

@@ -580,7 +580,7 @@ void main() {
     expect(find.byType(DashboardActionButton), findsNWidgets(7));
   });
 
-  testWidgets('shopping mode hides list actions while the API stays enabled', (
+  testWidgets('expiry mode hides list actions while the API stays enabled', (
     tester,
   ) async {
     mockCameras(tester, const [backCamera]);
@@ -595,7 +595,9 @@ void main() {
     await pump(tester, modules: modules, appModes: modes);
 
     expect(find.text('Create Shopping List'), findsNothing);
+    expect(find.text('Scan Receipt'), findsNothing);
     expect(modules.isEnabled(FeatureModuleIds.shoppingLists), isTrue);
+    expect(modules.isEnabled(FeatureModuleIds.receiptScan), isTrue);
   });
 
   for (final language in ['en', 'nb']) {

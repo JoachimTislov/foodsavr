@@ -71,6 +71,10 @@ class AppModeCatalog {
 
   bool has(String id) => _modes.containsKey(id);
 
+  /// Module ids the catalog treats as UI surfaces. Other modules stay visible
+  /// under every mode.
+  Set<String> get uiSurfaces => {...mode(appModeAll).uiSurfaces};
+
   /// The bundled mode whose surface set equals [uiSurfaces], or null when the
   /// selection is custom.
   AppMode? matching(Set<String> uiSurfaces) {

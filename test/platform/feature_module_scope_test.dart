@@ -83,4 +83,33 @@ void main() {
       expect(modules.isEnabled(FeatureModuleIds.shoppingLists), isTrue);
     },
   );
+
+  testWidgets(
+    'shopping mode keeps loyalty cards visible because they are not a mode surface',
+    (tester) async {
+      await modes.applyMode('shopping');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FeatureModuleScope(
+            modules: modules,
+            appModes: modes,
+            child: Builder(
+              builder: (context) {
+                return Text(
+                  FeatureModuleScope.offersUi(
+                        context,
+                        FeatureModuleIds.loyaltyCards,
+                      )
+                      ? 'loyalty-on'
+                      : 'loyalty-off',
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      expect(find.text('loyalty-on'), findsOneWidget);
+    },
+  );
 }

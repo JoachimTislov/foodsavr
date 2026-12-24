@@ -10,9 +10,14 @@ import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/services/camera_permission_service.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
+import 'package:foodsavr/services/app_mode_catalog.dart';
+import 'package:foodsavr/services/app_mode_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+
+import '../../helpers/feature_modules.dart';
+import '../../helpers/in_memory_preferences_repository.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 import 'package:foodsavr/widgets/dashboard/insight_tile.dart';
 import 'package:go_router/go_router.dart';
@@ -55,6 +60,7 @@ void main() {
     double width = 400,
     String language = 'en',
     FeatureModuleRegistry? modules,
+    AppModeService? appModes,
     WasteInsight? waste,
   }) async {
     tester.view.physicalSize = Size(width, 900);
@@ -83,7 +89,11 @@ void main() {
             );
             return modules == null
                 ? page
-                : FeatureModuleScope(modules: modules, child: page);
+                : FeatureModuleScope(
+                    modules: modules,
+                    appModes: appModes,
+                    child: page,
+                  );
           },
         ),
         GoRoute(
@@ -295,6 +305,26 @@ void main() {
 
     expect(find.text('No camera available'), findsOneWidget);
     expect(find.text('Scan Receipt'), findsNothing);
+  });
+
+  testWidgets('expiry mode hides shopping and receipt tiles', (tester) async {
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    addTearDown(preferences.dispose);
+    final modes = AppModeService(
+      AppModeCatalog.parse(File(appModeCatalogAsset).readAsStringSync()),
+      preferences,
+    );
+    addTearDown(modes.dispose);
+    await modes.applyMode('expiry');
+    final modules = bundledResolver(preferences).modules;
+
+    await pump(tester, filled, modules: modules, appModes: modes);
+
+    expect(find.text('7'), findsNothing);
+    expect(find.text('4'), findsNothing);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('12'), findsNothing);
+    expect(modules.isEnabled(FeatureModuleIds.shoppingLists), isTrue);
   });
 
   for (final language in ['en', 'nb']) {

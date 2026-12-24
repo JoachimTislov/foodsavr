@@ -73,7 +73,7 @@ class _ImportViewState extends State<ImportView> {
               ),
             ),
             const SizedBox(height: Material3Config.spacing16),
-            if (FeatureModuleScope.isEnabled(
+            if (FeatureModuleScope.offersUi(
               context,
               FeatureModuleIds.receiptScan,
             ))
@@ -86,7 +86,7 @@ class _ImportViewState extends State<ImportView> {
                   DashboardAction.scanReceipt,
                 ),
               ),
-            if (FeatureModuleScope.isEnabled(
+            if (FeatureModuleScope.offersUi(
               context,
               FeatureModuleIds.barcodeScan,
             ))
@@ -96,7 +96,7 @@ class _ImportViewState extends State<ImportView> {
                 title: Text('importView.barcodeScan'.tr()),
                 onTap: () => context.push('/barcode-scan'),
               ),
-            if (FeatureModuleScope.isEnabled(
+            if (FeatureModuleScope.offersUi(
               context,
               FeatureModuleIds.shoppingLists,
             ))
@@ -106,7 +106,7 @@ class _ImportViewState extends State<ImportView> {
                 title: Text('importView.pasteList'.tr()),
                 onTap: () => getIt<QuickImportShopping>().show(context),
               ),
-            if (FeatureModuleScope.isEnabled(
+            if (FeatureModuleScope.offersUi(
               context,
               FeatureModuleIds.sharedCatalog,
             ))
@@ -116,7 +116,7 @@ class _ImportViewState extends State<ImportView> {
                 title: Text('importView.catalogPick'.tr()),
                 onTap: () => context.go('/dashboard/registry'),
               ),
-            if (FeatureModuleScope.isEnabled(
+            if (FeatureModuleScope.offersUi(
               context,
               FeatureModuleIds.loyaltyCards,
             ))
@@ -126,7 +126,7 @@ class _ImportViewState extends State<ImportView> {
                 title: Text('loyaltyCards.title'.tr()),
                 onTap: () => context.push('/cards'),
               ),
-            if (FeatureModuleScope.isEnabled(
+            if (FeatureModuleScope.offersUi(
                   context,
                   FeatureModuleIds.storePurchaseSync,
                 ) &&
@@ -147,7 +147,7 @@ class _ImportViewState extends State<ImportView> {
                 ),
                 onTap: sync.syncing ? null : _syncPurchases,
               ),
-            if (FeatureModuleScope.isEnabled(
+            if (FeatureModuleScope.offersUi(
                   context,
                   FeatureModuleIds.storePurchaseSync,
                 ) &&

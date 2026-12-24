@@ -62,8 +62,7 @@ class DashboardView extends WatchingWidget {
   }
 
   bool _offersUi(BuildContext context, String moduleId) =>
-      FeatureModuleScope.isEnabled(context, moduleId) &&
-      FeatureModuleScope.showsUi(context, moduleId);
+      FeatureModuleScope.offersUi(context, moduleId);
 
   @override
   Widget build(BuildContext context) {
@@ -237,9 +236,8 @@ class DashboardView extends WatchingWidget {
       onChanged: reload,
     );
     final shoppingListsOn = _offersUi(context, FeatureModuleIds.shoppingLists);
-    final inventoryOn =
-        FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventoryData) &&
-        FeatureModuleScope.showsUi(context, FeatureModuleIds.inventory);
+    final inventoryOn = _offersUi(context, FeatureModuleIds.inventoryData);
+    final insightsOn = _offersUi(context, FeatureModuleIds.basicInsights);
     final shoppingLists = DashboardCollectionsSection(
       createFlow: getIt<CollectionCreateFlow>(),
       productAdd: getIt<ProductAddHelper>(),
@@ -356,8 +354,7 @@ class DashboardView extends WatchingWidget {
                   gap,
                 ],
               ],
-              insightsSection,
-              gap,
+              if (insightsOn) ...[insightsSection, gap],
               if (registerOwnedCard != null) ...[registerOwnedCard, gap],
               if (window.isCompact) ...[
                 if (!useFirst) ...[
