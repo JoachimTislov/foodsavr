@@ -1,5 +1,7 @@
 # TODO
 
+> Historical backlog. Open work is tracked in GitHub issues. Canonical intent lives in [specs/](specs/INDEX.md).
+
 Open work is tracked in GitHub issues. Start from the entrypoint epic:
 
 - **#212 — Epic: Markdown source of truth (`specs/`) — agents align all work against it (sync loop: #213)**
@@ -13,7 +15,7 @@ Other open epics/tracking issues:
 ## remaining prototype tasks
 
 - [ ] "firestore.indexes.json" composite indexes guide
-- [ ] Firestore rules best-practices pass (rules are deliberately untracked; CI validates via `FIRESTORE_RULES_B64` secret — see #165/#185)
+- [ ] Firestore rules best-practices pass (rules are tracked in `firestore.rules`; see ADR 0010)
 
 ## packages to consider
 
