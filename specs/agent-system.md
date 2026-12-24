@@ -108,7 +108,7 @@ FoodSavr uses **free GitHub Actions Linux runners** (`ubuntu-latest` / `ubuntu-2
 - Owner-only interactive setup wizards live under `scripts/human/` and must be run by the human owner, never by agents:
   - `scripts/human/github/create-agent-app.sh` — provisions `AGENT_APP_ID`, `AGENT_APP_PRIVATE_KEY`, and repository variable `AGENT_APP_SLUG` (no `Workflows` permission so agent patches cannot alter CI; PRs/pushes made by the App trigger CI unlike `github.token`).
   - `scripts/human/agents/login-claude-runner.sh` / `scripts/human/agents/sync-codex-runner.sh` / `scripts/human/agents/sync-cursor-runner.sh` — configures harness logins (`CLAUDE_CODE_OAUTH_TOKEN`, `CODEX_AUTH_JSON_B64`, `CURSOR_AUTH_JSON_B64`).
-  - `scripts/agents/install-ci-providers.sh` installs `cursor-agent` only when `CURSOR_AUTH_JSON_B64` is set, writes `~/.config/cursor/auth.json`, and forces `AGENT_CLI_CREDENTIAL_STORE=file`.
+  - `scripts/agents/install-ci-providers.sh` installs `cursor-agent` only when `CURSOR_AUTH_JSON_B64` is set and writes `~/.config/cursor/auth.json`. The CLI default store already reads that harness login.
   - The **Create the Release-Gate GitHub App** entry in `make human` provisions `RELEASE_GATE_APP_ID` and `RELEASE_GATE_APP_PRIVATE_KEY`. The App authenticates merge-gate integrations and release promotions (ADR 0008).
 
 ### 3.5 Remaining Integration Gaps (Spec-Ahead / Tracked)
