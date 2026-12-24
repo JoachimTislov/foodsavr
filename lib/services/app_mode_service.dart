@@ -70,7 +70,12 @@ class AppModeService extends ChangeNotifier {
   /// update.
   Future<void> setUiSurfaceShown(String moduleId, bool shown) {
     return _preferences.update((current) {
-      final next = {...?current.shownModuleUis};
+      // `all` stores a null selection, meaning every catalog surface is shown.
+      // Materialize that set before a toggle so hiding one surface does not
+      // collapse the selection to only the toggled id.
+      final next = {
+        ...(current.shownModuleUis ?? _catalog.mode(appModeAll).uiSurfaces),
+      };
       shown ? next.add(moduleId) : next.remove(moduleId);
       final bundled = _catalog.matching(next);
       return current.copyWith(

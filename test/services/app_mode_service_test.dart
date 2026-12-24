@@ -125,6 +125,24 @@ void main() {
     },
   );
 
+  test(
+    'hiding one surface from all keeps the other all-mode surfaces',
+    () async {
+      final preferences = signedInPreferences(repository);
+      addTearDown(preferences.dispose);
+      final service = serviceFor(preferences);
+      addTearDown(service.dispose);
+
+      await service.setUiSurfaceShown(FeatureModuleIds.shoppingLists, false);
+
+      expect(service.showsUi(FeatureModuleIds.shoppingLists), isFalse);
+      expect(service.showsUi(FeatureModuleIds.barcodeScan), isTrue);
+      expect(service.showsUi(FeatureModuleIds.expiryTracking), isTrue);
+      expect(service.isCustom, isTrue);
+      expect(preferences.hiddenModules, isEmpty);
+    },
+  );
+
   test('a mode changes UI visibility only: resolver and API availability are '
       'unchanged', () async {
     final preferences = signedInPreferences(repository);
