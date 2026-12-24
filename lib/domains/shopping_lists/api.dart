@@ -231,27 +231,6 @@ abstract class ShoppingListsApi {
   /// Removes the entry [entryId] from its list.
   Future<void> removeEntry(OwnerId ownerId, ListEntryId entryId);
 
-  /// Marks the entry [entryId] bought and hands its units to `inventory`.
-  ///
-  /// The buy runs under [operationId], or the entry's persisted
-  /// [ShoppingListEntry.pendingOperationId], or the deterministic
-  /// `buy:<entryId>`, so marking the same entry bought again reports
-  /// [BuyEntryOutcome.duplicate] and creates no second inventory entry
-  /// (#712).
-  Future<BuyEntryOutcome> markBought(
-    OwnerId ownerId,
-    ListEntryId entryId, {
-    OperationId? operationId,
-  });
-
-  /// Undoes the entry's buy: the stock effect is reverted and the entry
-  /// returns to its list unchecked. A later buy starts a fresh operation.
-  ///
-  /// A buy that is still queued in the paused-inventory outbox is canceled
-  /// instead: its pending operation is deleted and no stock effect is
-  /// reverted, because none was applied yet.
-  Future<RevertOutcome> revertBuy(OwnerId ownerId, ListEntryId entryId);
-
   /// Migrates the owner's legacy shopping lists to independent entries
   /// (#712, D14) and returns how many entries the run wrote.
   ///
