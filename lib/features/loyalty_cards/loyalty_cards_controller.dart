@@ -18,9 +18,10 @@ import 'package:logger/logger.dart';
 
 /// Reactive view state for the unified checkout loyalty cards view.
 ///
-/// Combines offline local static EAN-13 cards, cached BFF static codes,
-/// connected rotating QR loyalty codes, live TTL countdown + proactive
-/// pre-expiry refresh, and [IntegrationAvailabilityEvaluator] quarantine gating.
+/// Combines cached BFF static codes, connected rotating QR loyalty codes,
+/// live TTL countdown + proactive pre-expiry refresh, and
+/// [IntegrationAvailabilityEvaluator] quarantine gating. Manual static cards
+/// stay in storage and are not presented.
 @injectable
 class LoyaltyCardsController extends ChangeNotifier {
   LoyaltyCardsController(
@@ -262,13 +263,10 @@ class LoyaltyCardsController extends ChangeNotifier {
     List<BffConnectionStatus> connections,
     CapabilitiesSnapshot? capabilities,
   ) {
-    final manualCards = <LoyaltyCardEntry>[];
     final cachedStaticBySource = <String, LoyaltyCardEntry>{};
 
     for (final card in storedCards) {
-      if (card.origin == LoyaltyCardOrigin.manualStatic) {
-        manualCards.add(card);
-      } else if (card.origin == LoyaltyCardOrigin.bffCachedStatic) {
+      if (card.origin == LoyaltyCardOrigin.bffCachedStatic) {
         cachedStaticBySource[card.sourceId] = card;
       }
     }
@@ -327,7 +325,6 @@ class LoyaltyCardsController extends ChangeNotifier {
       }
     }
 
-    merged.addAll(manualCards);
     return List.unmodifiable(merged);
   }
 
@@ -854,11 +851,7 @@ class LoyaltyCardsController extends ChangeNotifier {
       rethrow;
     }
     if (_disposed) return saved;
-    _cards = List.unmodifiable([..._cards, saved]);
-    _setActiveCard(saved);
-    _notify();
-    await _syncHomeWidget();
-    await _activateSelectedCard();
+    await load();
     return saved;
   }
 
@@ -888,19 +881,7 @@ class LoyaltyCardsController extends ChangeNotifier {
       rethrow;
     }
     if (_disposed) return saved;
-    _cards = List.unmodifiable([
-      for (final card in _cards)
-        if (card.id == id) saved else card,
-    ]);
-    if (_activeCardId == id) {
-      _setActiveCard(saved);
-      _notify();
-      await _syncHomeWidget();
-      await _activateSelectedCard();
-    } else {
-      _notify();
-      await _syncHomeWidget();
-    }
+    await load();
     return saved;
   }
 

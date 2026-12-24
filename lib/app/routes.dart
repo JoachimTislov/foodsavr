@@ -25,6 +25,7 @@ import 'package:foodsavr/views/catalog_jobs_view.dart';
 import 'package:foodsavr/views/catalog_review_queue_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
+import 'package:foodsavr/views/import_view.dart';
 import 'package:foodsavr/views/dynamic_collection_view.dart';
 import 'package:foodsavr/views/landing_page_view.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
@@ -224,6 +225,18 @@ final List<RouteBase> captureRoutes = [
     },
   ),
   GoRoute(
+    path: '/import',
+    builder: (context, state) {
+      const view = ImportView();
+      return getIt.isRegistered<FeatureModuleResolver>()
+          ? FeatureModuleResolverScope(
+              resolver: getIt<FeatureModuleResolver>(),
+              child: view,
+            )
+          : view;
+    },
+  ),
+  GoRoute(
     path: '/cards',
     redirect: mappedFeatureModuleRedirect,
     builder: (context, state) {
@@ -374,9 +387,8 @@ final List<StatefulShellBranch> shellBranches = [
             GoRoute(
               path: section.path,
               redirect: switch (section) {
-                SettingsSectionId.integrations => featureModuleRedirect(
-                  FeatureModuleIds.storePurchaseSync,
-                ),
+                SettingsSectionId.integrations =>
+                  (context, state) => '/settings/functionality',
                 SettingsSectionId.catalog => catalogReviewRedirect,
                 _ => null,
               },

@@ -69,6 +69,8 @@ class AppBreadcrumbs extends StatelessWidget {
     'profile': 'profile.title',
     'web-view': 'settings.integrations.title',
     'barcode-scan': 'product.scanBarcode',
+    'import': 'importView.title',
+    'cards': 'loyaltyCards.title',
     'select-products': 'product.select',
     'privacy': 'settings.privacy_policy',
     'terms': 'settings.terms_of_service',

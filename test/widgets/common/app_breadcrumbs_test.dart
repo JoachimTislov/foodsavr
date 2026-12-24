@@ -74,6 +74,15 @@ void main() {
       final products = AppBreadcrumbs.resolveBreadcrumbs('/products');
       expect(products.single.translationKey, 'product.all_products');
 
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs('/import').single.translationKey,
+        'importView.title',
+      );
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs('/cards').single.translationKey,
+        'loyaltyCards.title',
+      );
+
       final custom = AppBreadcrumbs.resolveBreadcrumbs(
         '/dashboard/custom-view',
       );

@@ -10,14 +10,11 @@ import '../contracts/ids.dart';
 import '../controllers/pwa_install_controller.dart';
 import '../domains/catalog/api.dart';
 import '../features/third_party_integration/oauth_controller.dart';
-import '../features/third_party_integration/widgets/connections_list.dart';
 import '../interfaces/i_auth_service.dart';
-import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
 import '../services/camera_preference_service.dart';
 import '../services/collection_service.dart';
 import '../services/data_export_service.dart';
-import '../services/feature_module_registry.dart';
 import '../services/feature_module_resolver.dart';
 import '../utils/theme_notifier.dart';
 import '../widgets/common/content_constraint.dart';
@@ -101,14 +98,10 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   List<SettingsSectionId> _visibleSections(BuildContext context) {
-    final storeSyncEnabled = FeatureModuleScope.isEnabled(
-      context,
-      FeatureModuleIds.storePurchaseSync,
-    );
     return [
       for (final section in SettingsSectionId.values)
-        if ((section != SettingsSectionId.catalog || _canReviewCatalog) &&
-            (section != SettingsSectionId.integrations || storeSyncEnabled))
+        if (section != SettingsSectionId.integrations &&
+            (section != SettingsSectionId.catalog || _canReviewCatalog))
           section,
     ];
   }
@@ -191,6 +184,9 @@ class _SettingsViewState extends State<SettingsView> {
         lifecycle: getIt.isRegistered<DomainLifecycle>()
             ? getIt<DomainLifecycle>()
             : null,
+        connections: getIt.isRegistered<OAuthController>()
+            ? getIt<OAuthController>()
+            : null,
       ),
       SettingsSectionId.importExport => DataExportSection(
         key: ValueKey(_authService.getUserId()),
@@ -231,8 +227,20 @@ class _SettingsViewState extends State<SettingsView> {
         showChangelog: false,
         showVersion: false,
       ),
-      SettingsSectionId.integrations => OAuthConnectionsList(
-        controller: getIt<OAuthController>(),
+      SettingsSectionId.integrations => FunctionalitySection(
+        camera: getIt<CameraPreferenceService>(),
+        logger: getIt<Logger>(),
+        collections: getIt<CollectionService>(),
+        auth: _authService,
+        modules: getIt.isRegistered<FeatureModuleResolver>()
+            ? getIt<FeatureModuleResolver>()
+            : null,
+        lifecycle: getIt.isRegistered<DomainLifecycle>()
+            ? getIt<DomainLifecycle>()
+            : null,
+        connections: getIt.isRegistered<OAuthController>()
+            ? getIt<OAuthController>()
+            : null,
       ),
       SettingsSectionId.catalog => CatalogReviewSection(
         catalog: getIt<CatalogApi>(),

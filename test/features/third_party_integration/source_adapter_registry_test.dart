@@ -192,7 +192,7 @@ void main() {
       TrumfAdapter(oauth, bffClient),
       fake,
       RemaAdapter(oauth, logger, credentials, _remaApi),
-      CoopAdapter(oauth),
+      CoopAdapter(oauth, bffClient),
     ]);
   }
 

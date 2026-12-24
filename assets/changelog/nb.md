@@ -1,5 +1,6 @@
 ## 2026-12-24
 
+- Import på dashbordet åpner nå en importvisning som lister kvitteringsskanning, strekkode, innlimt handleliste, katalogvalg, butikktilkoblinger og medlemskort. Funksjonalitet i innstillinger redigerer de samme butikktilkoblingene. Medlemskort på dashbordet vises bare på kompakt layout når en butikk er tilkoblet. Manuelle medlemsstrekkoder tilbys ikke lenger. Coop-kjøpshistorikk og medlemskoder går gjennom den valgfrie integrasjonsserveren.
 - Lagt til synkronisering av Trumf-kvitteringer på tvers av Trumf-kjedene når den valgfrie integrasjonsserveren er konfigurert, samt valgfrie holdbarhets- og oppbevaringstemperaturhint fra butikk når åpne produktdatabaser mangler utløpsestimat.
 - Android-appen bruker nå LettMat-navnet, løv-ikonet, lys og mørk splash-skjerm og en Medlemskort-snarvei på hjemskjermen, i tråd med nettappen.
 - Skann- og legg til-handlingene for produktutløp brytes nå til neste linje på smale skjermer i stedet for å flyte over overskriftsraden.

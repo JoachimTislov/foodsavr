@@ -7,6 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
+import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
+import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
+import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -55,6 +59,8 @@ class _Auth extends Mock implements IAuthService {}
 class _Products extends Mock implements ProductService {}
 
 class _Collections extends Mock implements CollectionService {}
+
+class _OAuth extends Mock implements IOAuthService {}
 
 class _Rows extends OwnedStock {
   _Rows(this.rows) : super(FakeInventoryApi());
@@ -106,6 +112,7 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     registerFallbackValue(CollectionType.inventory);
+    registerFallbackValue(Provider.coop);
     registerFallbackValue(
       const Collection(id: '', name: '', productIds: [], userId: ''),
     );
@@ -724,23 +731,64 @@ void main() {
     expect(find.text('Expired 3 days ago'), findsOneWidget);
   });
 
-  testWidgets('shows Loyalty Cards tile unless module_loyalty_cards is off', (
-    tester,
-  ) async {
-    await pump(tester);
-    expect(
-      find.byKey(const Key('dashboard_loyalty_cards_tile')),
-      findsOneWidget,
-    );
+  testWidgets(
+    'hides Loyalty Cards tile unless a store is connected on a compact layout',
+    (tester) async {
+      await pump(tester);
+      expect(
+        find.byKey(const Key('dashboard_loyalty_cards_tile')),
+        findsNothing,
+      );
 
-    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
-    await pump(
-      tester,
-      modules: FeatureModuleRegistry.parse(
-        catalog,
-        remoteEnabled: (key) => key != 'module_loyalty_cards',
-      ),
-    );
-    expect(find.byKey(const Key('dashboard_loyalty_cards_tile')), findsNothing);
-  });
+      final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+      await pump(
+        tester,
+        modules: FeatureModuleRegistry.parse(
+          catalog,
+          remoteEnabled: (key) => key != 'module_loyalty_cards',
+        ),
+      );
+      expect(
+        find.byKey(const Key('dashboard_loyalty_cards_tile')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'shows Loyalty Cards tile on a compact layout when a store is connected',
+    (tester) async {
+      final oauth = _OAuth();
+      when(() => oauth.signedInAccount).thenReturn('user');
+      when(() => oauth.signedInSession).thenReturn(('user', 1));
+      when(() => oauth.getConnection(any())).thenAnswer(
+        (invocation) async =>
+            invocation.positionalArguments.single == Provider.trumf
+            ? Connection(
+                sourceId: 'trumf',
+                accessToken: 'token',
+                refreshToken: 'token',
+                accessTokenExpiration: DateTime.now().add(
+                  const Duration(hours: 1),
+                ),
+              )
+            : const Connection(sourceId: 'coop'),
+      );
+      getIt.registerSingleton<OAuthController>(
+        OAuthController(oauth, Logger(level: Level.off)),
+      );
+
+      await pump(tester);
+      expect(
+        find.byKey(const Key('dashboard_loyalty_cards_tile')),
+        findsOneWidget,
+      );
+
+      await pump(tester, width: 1280);
+      expect(
+        find.byKey(const Key('dashboard_loyalty_cards_tile')),
+        findsNothing,
+      );
+    },
+  );
 }

@@ -149,7 +149,7 @@ void main() {
 
   group('LoyaltyCardsController', () {
     test(
-      'supports local-only manual static EAN-13 add/edit/delete without BFF',
+      'stores leftover manual static cards without presenting them',
       () async {
         bffClient.isConfigured = false;
         final controller = buildController();
@@ -163,24 +163,21 @@ void main() {
           ean13: '4006381333931',
           sourceId: 'rema',
         );
-        expect(controller.cards, hasLength(1));
-        expect(controller.activeCard?.id, added.id);
-        expect(controller.activeCode?.value, '4006381333931');
-        expect(controller.activeCode?.isStatic, isTrue);
+        expect(added.chainName, 'Rema 1000');
+        expect(controller.cards, isEmpty);
+        expect(controller.activeCard, isNull);
 
-        final updated = await controller.updateManualStaticCard(
+        await controller.updateManualStaticCard(
           id: added.id,
           chainName: 'Coop',
           ean13: '7038010000010',
           sourceId: 'coop',
         );
-        expect(updated.chainName, 'Coop');
-        expect(controller.activeCode?.value, '7038010000010');
+        expect(controller.cards, isEmpty);
 
         await controller.deleteCard(added.id);
+        expect(await cardStore.loadCards('owner-1'), isEmpty);
         expect(controller.cards, isEmpty);
-        expect(controller.activeCard, isNull);
-        expect(controller.activeCode, isNull);
       },
     );
 

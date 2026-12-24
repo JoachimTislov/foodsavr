@@ -394,6 +394,14 @@
     "useSoonTitle": "Use these soon",
     "expiredBanner": "These products have expired. Review them below, or dismiss this note."
   },
+  "importView": {
+    "title": "Import",
+    "subtitle": "Choose how groceries enter the app.",
+    "receiptScan": "Scan a receipt",
+    "barcodeScan": "Scan a barcode",
+    "pasteList": "Paste a shopping list",
+    "catalogPick": "Pick from the catalog"
+  },
   "inventory": {
     "entries": {
       "title": "Independent entries",
@@ -472,9 +480,7 @@
     "noMatches": "No matching products"
   },
   "loyaltyCards": {
-    "addCard": "Add loyalty card",
     "addCardTitle": "Add loyalty card",
-    "addManualAction": "Add barcode manually",
     "addToAppleWallet": "Add to Apple Wallet",
     "addToGoogleWallet": "Add to Google Wallet",
     "backToDashboard": "Back to dashboard",
@@ -483,15 +489,12 @@
     "chainPresetCustom": "Custom",
     "connectStoreAction": "Connect a store",
     "dashboardSubtitle": "Show barcodes and rotating QR codes at checkout",
-    "deleteCardConfirm": "Remove {chain} from your saved loyalty cards?",
-    "deleteCardTitle": "Remove loyalty card",
-    "deleteError": "Could not delete the loyalty card. Try again.",
     "eanChecksumError": "Invalid EAN-13 check digit. Please double-check the 13 digits.",
     "eanFieldHint": "13 digits (e.g. 4006381333931)",
     "eanFieldLabel": "EAN-13 barcode number",
     "eanLengthError": "Enter all 13 digits of your EAN-13 barcode",
     "editCardTitle": "Edit loyalty card",
-    "emptySubtitle": "Save a static barcode on this device or connect a store to show your checkout card quickly—even offline.",
+    "emptySubtitle": "Connect a store to show your checkout card quickly—even offline.",
     "emptyTitle": "No loyalty cards yet",
     "expiresIn": "Refreshes in {seconds}s",
     "fetchError": "Could not load the latest loyalty code.",
@@ -507,7 +510,6 @@
     "qrSemantics": "Loyalty QR code",
     "refresh": "Refresh",
     "retry": "Retry",
-    "saveError": "Could not save the loyalty card. Try again.",
     "temporarilyUnavailable": "Rotating loyalty codes are temporarily unavailable for this store.",
     "title": "Loyalty Cards",
     "unavailableWithFallback": "Rotating QR code is temporarily unavailable. Showing your cached offline barcode instead.",
@@ -886,7 +888,7 @@
         "description": "FoodSavr stops using your {provider} account. You can reconnect at any time. Your lists and products stay as they are.",
         "serverDescription": "FoodSavr will disconnect your {provider} account and permanently delete its stored tokens from the server. You can reconnect at any time. Your lists and products stay as they are."
       },
-      "webConnectGuidance": "To sync {provider}, link it once in the FoodSavr mobile app with server sync enabled. You can also enter your loyalty barcode locally without linking an account.",
+      "webConnectGuidance": "To sync {provider}, link it once in the FoodSavr mobile app with server sync enabled.",
       "webReconnectHint": "Your {provider} sign-in has expired or was revoked. Open the FoodSavr mobile app with server sync enabled to reconnect, or disconnect below.",
       "webNotice": "Store sign-in runs in the mobile app so store credentials are never stored in browser storage. Server-synced connections appear here and can be disconnected at any time.",
       "webViewUnsupported": "Store sign-in is only available in the FoodSavr mobile app. Open the mobile app with server sync enabled to link a store.",

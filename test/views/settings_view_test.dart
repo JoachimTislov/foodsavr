@@ -332,7 +332,6 @@ void main() async {
           'Theme Mode',
           "What's new",
           'Legal',
-          'Grocery integrations',
           'About',
         ]) {
           expect(find.text(label), findsOneWidget, reason: label);
@@ -344,10 +343,11 @@ void main() async {
         expect(find.text('Barcode scanning'), findsOneWidget);
         expect(find.text('PERMISSIONS'), findsOneWidget);
         expect(find.text('Camera access'), findsOneWidget);
+        expect(find.text('GROCERY INTEGRATIONS'), findsOneWidget);
+        expect(find.text('Coop Medlem'), findsOneWidget);
+        expect(find.text('Rema'), findsOneWidget);
+        expect(find.text('Trumf'), findsOneWidget);
         expect(find.textContaining('Two-factor'), findsNothing);
-        // expect(find.text('Coop'), findsOneWidget);
-        // expect(find.text('Rema 1000'), findsOneWidget);
-        // expect(find.text('Trumf'), findsOneWidget);
         // expect(find.byType(VectorGraphic), findsNWidgets(3));
         // expect(find.text('Not connected'), findsNothing);
       });
@@ -857,7 +857,7 @@ void main() async {
     });
 
     testWidgets(
-      'shows Catalog section for admins and hides Grocery integrations when storePurchaseSync is off',
+      'shows Catalog section for admins and never lists Grocery integrations',
       (tester) async {
         final catalog = FakeCatalogApi()..canReview = true;
         if (getIt.isRegistered<CatalogApi>()) {

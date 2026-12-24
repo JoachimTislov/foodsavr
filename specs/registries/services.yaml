@@ -78,8 +78,8 @@ third_party_integrations:
     - id: coop
       anchor: lib/features/third_party_integration/clients/coop_client.dart
       domain: integrations
-      status: stub
-      description: Coop client stub returning empty lists, unused until #194
+      status: researched
+      description: Unused public stub; Coop purchase history and loyalty codes go through the chain-agnostic BFF
     - id: trumf
       anchor: null
       domain: integrations
@@ -128,8 +128,8 @@ third_party_integrations:
     - id: coop_adapter
       anchor: lib/features/third_party_integration/adapters/coop_adapter.dart
       domain: integrations
-      status: stub
-      description: Connectable; listTransactions reports unavailable until #194
+      status: built
+      description: Coop purchase history and loyalty integration over integration_bff_client (cursor pagination, capability gating, session-change guard)
     - id: trumf_adapter
       anchor: lib/features/third_party_integration/adapters/trumf_adapter.dart
       domain: integrations
@@ -148,7 +148,7 @@ third_party_integrations:
       anchor: lib/features/loyalty_cards/services/loyalty_card_store.dart
       domain: integrations
       status: built
-      description: Per-owner offline storage for manual static EAN-13 cards and cached static BFF loyalty payloads
+      description: Per-owner offline storage for cached static BFF loyalty payloads; leftover manual static cards stay stored and are not presented
     - id: home_widget_sync_service
       anchor: lib/features/loyalty_cards/services/home_widget_sync_service.dart
       domain: integrations
