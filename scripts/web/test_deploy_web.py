@@ -15,6 +15,7 @@ from unittest.mock import DEFAULT, MagicMock, Mock, call, patch
 from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import assemble_channel_design as assemble  # noqa: E402
 import deploy_web as dw  # noqa: E402
 import hosting_storage_guard as guard  # noqa: E402
 
@@ -261,6 +262,53 @@ class DotenvTest(unittest.TestCase):
         args, kwargs = seen["assemble_calls"][0]
         self.assertEqual(args[0], dw.ROOT / "build/web")
         self.assertEqual(kwargs.get("root"), dw.ROOT)
+
+    def test_widgetbook_build_keeps_empty_dotenv_when_checkout_has_none(self):
+        """Hosting checkouts omit gitignored assets/.env; Widgetbook still compiles that asset."""
+        repo = dw.ROOT
+        (repo / "tool/widgetbook").mkdir(parents=True)
+        (repo / "tool/widgetbook/main.dart").write_text("// catalog\n")
+        (repo / "design").mkdir()
+        (repo / "design/index.html").write_text("<html>design</html>\n")
+        dotenv = repo / "assets/.env"
+        self.assertFalse(dotenv.exists())
+        seen = {"widgetbook_dotenv": None}
+
+        def run(cmd, **kwargs):
+            return subprocess.CompletedProcess(cmd, 0, "{}", "")
+
+        def popen(cmd, **kwargs):
+            build_web = repo / "build/web"
+            build_web.mkdir(parents=True, exist_ok=True)
+            (build_web / "main.dart.js").write_text("release-app")
+            (build_web / "index.html").write_text("app")
+            process = MagicMock(returncode=0, stdout=iter(["built\n"]))
+            process.__enter__.return_value = process
+            return process
+
+        def widgetbook_run(command, cwd, check):
+            target = Path(cwd) / "assets/.env"
+            if not target.is_file():
+                raise FileNotFoundError("No file or variants found for asset: assets/.env.")
+            seen["widgetbook_dotenv"] = target.read_text()
+            output = Path(command[command.index("--output") + 1])
+            output.mkdir(parents=True)
+            (output / "index.html").write_text("<html>widgetbook</html>\n")
+            (output / "main.dart.js").write_text(assemble.WIDGETBOOK_MARKER)
+
+        with patch.object(assemble, "ROOT", repo), \
+                patch.dict(os.environ, {"PROJECT_ID": "p", "WEB_APP_ID": "w", "FLAVOR": "test"}), \
+                patch.object(dw, "run", side_effect=run), \
+                patch.object(dw.subprocess, "Popen", side_effect=popen), \
+                patch.object(dw, "build_revision", return_value="abc"), \
+                patch.object(dw, "write_release_metadata"), \
+                patch.object(dw, "write_landing_config"), \
+                patch.object(assemble.subprocess, "run", side_effect=widgetbook_run), \
+                redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            dw.cmd_build()
+
+        self.assertEqual(seen["widgetbook_dotenv"], "")
+        self.assertFalse(dotenv.exists())
 
     def test_base64_source_is_bundled_as_one_line(self):
         self.env(WEB_ENV_B64=" QT1wYXls\r\nb2Fk\nCg==\n")
