@@ -360,6 +360,32 @@ class DotenvTest(unittest.TestCase):
         )
         self.assertNotIn("__BUILD_ID__", (dw.ROOT / "sw.js").read_text())
 
+    def test_stamp_command_changes_cache_name_per_build(self):
+        build = dw.ROOT / "build/web"
+        build.mkdir(parents=True)
+        source = "const CACHE_NAME = 'foodsavr-pwa-__BUILD_ID__';\n"
+
+        def stamp(bundle: bytes) -> str:
+            (build / "main.dart.js").write_bytes(bundle)
+            (build / "sw.js").write_text(source)
+            with patch.object(dw, "build_revision", return_value="a" * 40):
+                dw.cmd_stamp()
+            text = (build / "sw.js").read_text()
+            self.assertNotIn("__BUILD_ID__", text)
+            self.assertTrue((build / "release.json").is_file())
+            return text
+
+        first = stamp(b"compiled app one")
+        second = stamp(b"compiled app two")
+        self.assertNotEqual(first, second)
+        self.assertIn("foodsavr-pwa-", first)
+        self.assertIn("foodsavr-pwa-", second)
+
+    def test_make_build_web_stamps_the_service_worker(self):
+        makefile = (ROOT / "make/app.mk").read_text()
+        recipe = makefile.split("\nbuild-web:", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("scripts/web/deploy_web.py stamp", recipe)
+
     def test_write_landing_config_follows_the_environment(self):
         about_dir = dw.ROOT / "build/web/about"
         about_dir.mkdir(parents=True)
@@ -704,6 +730,7 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("--dart-define=DEPLOY_ENVIRONMENT=$DEPLOY_ENVIRONMENT", job)
         self.assertIn("--dart-define=LEGAL_ENVIRONMENT=$DEPLOY_ENVIRONMENT", job)
         self.assertIn("scripts/web/write_landing_config.py build/web/about/config.js", job)
+        self.assertIn("scripts/web/deploy_web.py stamp", job)
 
 if __name__ == "__main__":
     unittest.main()

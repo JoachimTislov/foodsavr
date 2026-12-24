@@ -3,6 +3,7 @@
 - Added Trumf receipt sync across Trumf grocery chains when the optional integration server is configured, plus optional store-backed shelf-life and storage-temperature hints when open product databases do not provide an expiry estimate.
 - The Android app now uses the LettMat name, leaf launcher icon, light and dark splash screen, and a Loyalty Cards home-screen shortcut, matching the web app.
 - Product expiry scan and add actions now wrap onto the next line on narrow screens instead of overflowing the header row.
+- Local and release web builds now stamp a unique service-worker cache id, so a new build replaces the previous cached app on the next load.
 
 ## 2026-12-22
 
