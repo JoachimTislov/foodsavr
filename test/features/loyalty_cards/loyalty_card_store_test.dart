@@ -1,5 +1,7 @@
 // ignore_for_file: depend_on_referenced_packages
 
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
@@ -8,6 +10,8 @@ import 'package:foodsavr/features/loyalty_cards/models/loyalty_card_entry.dart';
 import 'package:foodsavr/features/loyalty_cards/services/loyalty_card_store.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 import 'package:mocktail/mocktail.dart';
+
+import 'support/leftover_manual_card.dart';
 
 class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
 
@@ -20,62 +24,94 @@ void main() {
     cardStore = LoyaltyCardStore(localStore);
   });
 
+  const cachedRema = LoyaltyCodePayload(
+    sourceId: 'rema',
+    chainName: 'Rema 1000',
+    format: LoyaltyCodeFormat.ean13,
+    value: '7038010000010',
+    mode: LoyaltyCodeMode.staticOffline,
+  );
+
   group('LoyaltyCardStore', () {
     test(
-      'isolates manual and cached cards per owner and preserves manual on clearSourceCache',
+      'erases leftover manuals on load, isolates cached cards per owner, and keeps the other source on clearSourceCache',
       () async {
-        await cardStore.saveManualStaticCard(
-          'owner-a',
-          chainName: 'Rema 1000',
-          ean13: '4006381333931',
-          sourceId: 'rema',
-        );
+        await seedLeftoverManualCards(localStore, 'owner-a', [
+          leftoverManualCard(
+            id: 'manual_rema',
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            ean13: '4006381333931',
+          ),
+        ]);
         await cardStore.cacheStaticCode(
           'owner-a',
           'rema',
           'Rema 1000',
+          cachedRema,
+        );
+        await seedLeftoverManualCards(localStore, 'owner-b', [
+          leftoverManualCard(
+            id: 'manual_coop',
+            sourceId: 'coop',
+            chainName: 'Coop',
+            ean13: '5901234123457',
+          ),
+        ]);
+        await cardStore.cacheStaticCode(
+          'owner-b',
+          'coop',
+          'Coop',
           const LoyaltyCodePayload(
-            sourceId: 'rema',
-            chainName: 'Rema 1000',
+            sourceId: 'coop',
+            chainName: 'Coop',
+            format: LoyaltyCodeFormat.ean13,
+            value: '5901234123457',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
+        );
+
+        final ownerACards = await cardStore.loadCards('owner-a');
+        final ownerBCards = await cardStore.loadCards('owner-b');
+        expect(ownerACards, hasLength(1));
+        expect(ownerACards.single.origin, LoyaltyCardOrigin.bffCachedStatic);
+        expect(ownerBCards, hasLength(1));
+        expect(ownerBCards.single.chainName, 'Coop');
+        expect(
+          await localStore
+              .scopeForOwner('loyalty_cards', const OwnerId('owner-a'))
+              .getString('cards'),
+          isNot(contains('manualStatic')),
+        );
+        expect(
+          await localStore
+              .scopeForOwner('loyalty_cards', const OwnerId('owner-b'))
+              .getString('cards'),
+          isNot(contains('manualStatic')),
+        );
+
+        await cardStore.cacheStaticCode(
+          'owner-a',
+          'coop',
+          'Coop',
+          const LoyaltyCodePayload(
+            sourceId: 'coop',
+            chainName: 'Coop',
             format: LoyaltyCodeFormat.ean13,
             value: '7038010000010',
             mode: LoyaltyCodeMode.staticOffline,
           ),
         );
-        await cardStore.saveManualStaticCard(
-          'owner-b',
-          chainName: 'Coop',
-          ean13: '5901234123457',
-          sourceId: 'coop',
-        );
-
-        final ownerACards = await cardStore.loadCards('owner-a');
-        final ownerBCards = await cardStore.loadCards('owner-b');
-        expect(ownerACards, hasLength(2));
-        expect(ownerBCards, hasLength(1));
-        expect(ownerBCards.single.chainName, 'Coop');
-
         await cardStore.clearSourceCache('owner-a', 'rema');
         final afterCacheClear = await cardStore.loadCards('owner-a');
         expect(afterCacheClear, hasLength(1));
-        expect(afterCacheClear.single.origin, LoyaltyCardOrigin.manualStatic);
+        expect(afterCacheClear.single.sourceId, 'coop');
 
         await cardStore.clearAllForOwner('owner-a');
         expect(await cardStore.loadCards('owner-a'), isEmpty);
         expect(await cardStore.loadCards('owner-b'), hasLength(1));
       },
     );
-
-    test('rejects invalid EAN-13 checksum when saving manual card', () async {
-      expect(
-        () => cardStore.saveManualStaticCard(
-          'owner-a',
-          chainName: 'Rema 1000',
-          ean13: '7038010000018',
-        ),
-        throwsArgumentError,
-      );
-    });
 
     test(
       'uses secureStorage exclusively when provided, propagates write failures, and clears both stores',
@@ -106,15 +142,14 @@ void main() {
           secureStorage: secureStorage,
         );
 
-        await secureBackedStore.saveManualStaticCard(
+        await secureBackedStore.cacheStaticCode(
           'owner-sec',
-          chainName: 'Rema 1000',
-          ean13: '4006381333931',
-          sourceId: 'rema',
+          'rema',
+          'Rema 1000',
+          cachedRema,
         );
 
-        // Authoritative secure storage holds the card; localStore was not written.
-        expect(secureData.values.single, contains('4006381333931'));
+        expect(secureData.values.single, contains('7038010000010'));
         expect(
           await localStore
               .scopeForOwner('loyalty_cards', const OwnerId('owner-sec'))
@@ -123,7 +158,6 @@ void main() {
         );
         expect(await secureBackedStore.loadCards('owner-sec'), hasLength(1));
 
-        // Simulate secure storage write failure -> propagates, no fallback write to localStore.
         when(
           () => secureStorage.write(
             key: any(named: 'key'),
@@ -132,11 +166,17 @@ void main() {
         ).thenThrow(Exception('keystore locked'));
 
         await expectLater(
-          secureBackedStore.saveManualStaticCard(
+          secureBackedStore.cacheStaticCode(
             'owner-sec',
-            chainName: 'Coop',
-            ean13: '7038010000010',
-            sourceId: 'coop',
+            'coop',
+            'Coop',
+            const LoyaltyCodePayload(
+              sourceId: 'coop',
+              chainName: 'Coop',
+              format: LoyaltyCodeFormat.ean13,
+              value: '7038010000010',
+              mode: LoyaltyCodeMode.staticOffline,
+            ),
           ),
           throwsException,
         );
@@ -147,7 +187,6 @@ void main() {
           isNull,
         );
 
-        // Seed a legacy localStore entry to verify clearAllForOwner clears both stores.
         await localStore
             .scopeForOwner('loyalty_cards', const OwnerId('owner-sec'))
             .setString('cards', 'legacy');
@@ -161,5 +200,43 @@ void main() {
         );
       },
     );
+
+    test('erases leftover manuals from secure storage on load', () async {
+      final secureData = <String, String?>{};
+      final secureStorage = _MockSecureStorage();
+      when(() => secureStorage.read(key: any(named: 'key'))).thenAnswer(
+        (invocation) async =>
+            secureData[invocation.namedArguments[#key] as String],
+      );
+      when(
+        () => secureStorage.write(
+          key: any(named: 'key'),
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((invocation) async {
+        secureData[invocation.namedArguments[#key] as String] =
+            invocation.namedArguments[#value] as String?;
+      });
+
+      final secureBackedStore = LoyaltyCardStore(
+        localStore,
+        secureStorage: secureStorage,
+      );
+      final leftover = leftoverManualCard(
+        id: 'manual_1',
+        sourceId: 'rema',
+        chainName: 'Rema 1000',
+        ean13: '4006381333931',
+      );
+      secureData['loyalty_cards.owner-sec.cards'] = jsonEncode([
+        leftover.toJson(),
+      ]);
+
+      expect(await secureBackedStore.loadCards('owner-sec'), isEmpty);
+      expect(
+        secureData['loyalty_cards.owner-sec.cards'],
+        isNot(contains('manualStatic')),
+      );
+    });
   });
 }

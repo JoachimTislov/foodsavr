@@ -6,11 +6,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
 import 'package:foodsavr/features/loyalty_cards/models/loyalty_card_entry.dart';
-import 'package:foodsavr/features/loyalty_cards/utils/ean13_encoder.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 import 'package:injectable/injectable.dart';
 
-/// Persists per-owner local static loyalty cards and cached static BFF codes.
+/// Persists per-owner cached static BFF loyalty codes.
 ///
 /// On mobile platforms (`!kIsWeb`), [FlutterSecureStorage] is authoritative when
 /// provided; on web (`kIsWeb`) or when secure storage is omitted (such as in
@@ -35,7 +34,6 @@ class LoyaltyCardStore {
   final Clock _clock;
 
   Future<void>? _pending;
-  int _sequence = 0;
 
   Future<T> _serialized<T>(Future<T> Function() action) {
     final previous = _pending;
@@ -55,74 +53,21 @@ class LoyaltyCardStore {
     return next;
   }
 
-  /// Loads all stored loyalty cards for [ownerId].
-  Future<List<LoyaltyCardEntry>> loadCards(String ownerId) =>
-      _serialized(() => _readCards(ownerId));
-
-  /// Creates or updates a local-only static EAN-13 loyalty card for [ownerId].
-  Future<LoyaltyCardEntry> saveManualStaticCard(
-    String ownerId, {
-    String? id,
-    required String chainName,
-    required String ean13,
-    String? sourceId,
-  }) {
-    final trimmedOwner = _requireOwnerId(ownerId);
-    final trimmedChain = chainName.trim();
-    if (trimmedChain.isEmpty) {
-      throw ArgumentError.value(
-        chainName,
-        'chainName',
-        'Chain name must not be empty',
-      );
-    }
-    final normalizedDigits = ean13.trim();
-    if (!isValidEan13(normalizedDigits)) {
-      throw ArgumentError.value(
-        ean13,
-        'ean13',
-        'Barcode must be a valid 13-digit EAN-13',
-      );
-    }
-
+  /// Loads stored loyalty cards for [ownerId] and erases leftover
+  /// [LoyaltyCardOrigin.manualStatic] records from that owner's device storage.
+  Future<List<LoyaltyCardEntry>> loadCards(String ownerId) {
+    final trimmedOwner = ownerId.trim();
+    if (trimmedOwner.isEmpty) return Future.value(const []);
     return _serialized(() async {
       final cards = await _readCards(trimmedOwner);
-      final now = _clock.now().toUtc();
-      final cardId = (id != null && id.trim().isNotEmpty)
-          ? id.trim()
-          : 'manual_${now.microsecondsSinceEpoch}_${_sequence++}';
-      final resolvedSourceId = (sourceId != null && sourceId.trim().isNotEmpty)
-          ? sourceId.trim()
-          : 'manual:$cardId';
-
-      final entry = LoyaltyCardEntry(
-        id: cardId,
-        sourceId: resolvedSourceId,
-        chainName: trimmedChain,
-        origin: LoyaltyCardOrigin.manualStatic,
-        staticPayload: LoyaltyCodePayload(
-          sourceId: resolvedSourceId,
-          chainName: trimmedChain,
-          format: LoyaltyCodeFormat.ean13,
-          value: normalizedDigits,
-          mode: LoyaltyCodeMode.staticOffline,
-          refreshable: false,
-          fetchedAt: now,
-        ),
-        supportsRotatingQr: false,
-        supportedModes: const [LoyaltyCodeMode.staticOffline],
-        updatedAt: now,
-      );
-
-      final index = cards.indexWhere((card) => card.id == cardId);
-      final updated = [...cards];
-      if (index >= 0) {
-        updated[index] = entry;
-      } else {
-        updated.add(entry);
+      final kept = [
+        for (final card in cards)
+          if (card.origin != LoyaltyCardOrigin.manualStatic) card,
+      ];
+      if (kept.length != cards.length) {
+        await _writeCards(trimmedOwner, kept);
       }
-      await _writeCards(trimmedOwner, updated);
-      return entry;
+      return List.unmodifiable(kept);
     });
   }
 
@@ -184,7 +129,7 @@ class LoyaltyCardStore {
     });
   }
 
-  /// Removes cached BFF static codes for [sourceId] while preserving manual cards.
+  /// Removes cached BFF static codes for [sourceId].
   Future<void> clearSourceCache(String ownerId, String sourceId) {
     final trimmedOwner = _requireOwnerId(ownerId);
     return _serialized(() async {
@@ -260,7 +205,10 @@ class LoyaltyCardStore {
   }
 
   Future<void> _writeCards(String ownerId, List<LoyaltyCardEntry> cards) async {
-    final encoded = jsonEncode([for (final card in cards) card.toJson()]);
+    final encoded = jsonEncode([
+      for (final card in cards)
+        if (card.origin != LoyaltyCardOrigin.manualStatic) card.toJson(),
+    ]);
     if (_useSecureStorage) {
       await _secureStorage!.write(key: _secureKey(ownerId), value: encoded);
       return;

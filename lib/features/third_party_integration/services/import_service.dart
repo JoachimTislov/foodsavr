@@ -10,8 +10,10 @@ import 'package:foodsavr/services/product_enrichment_fallback_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:http/http.dart' as http;
+import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
+@lazySingleton
 class ImportService implements IImportService {
   final IAuthService _authService;
   final Logger _logger;

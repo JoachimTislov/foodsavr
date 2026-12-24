@@ -22,6 +22,8 @@ import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'support/leftover_manual_card.dart';
+
 class _MockAuthService extends Mock implements IAuthService {}
 
 class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
@@ -149,35 +151,24 @@ void main() {
 
   group('LoyaltyCardsController', () {
     test(
-      'stores leftover manual static cards without presenting them',
+      'erases leftover manual static cards on load and does not present them',
       () async {
         bffClient.isConfigured = false;
+        await seedLeftoverManualCards(localStore, 'owner-1', [
+          leftoverManualCard(
+            id: 'manual_1',
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            ean13: '4006381333931',
+          ),
+        ]);
         final controller = buildController();
         addTearDown(controller.dispose);
 
         await controller.load();
         expect(controller.cards, isEmpty);
-
-        final added = await controller.addManualStaticCard(
-          chainName: 'Rema 1000',
-          ean13: '4006381333931',
-          sourceId: 'rema',
-        );
-        expect(added.chainName, 'Rema 1000');
-        expect(controller.cards, isEmpty);
         expect(controller.activeCard, isNull);
-
-        await controller.updateManualStaticCard(
-          id: added.id,
-          chainName: 'Coop',
-          ean13: '7038010000010',
-          sourceId: 'coop',
-        );
-        expect(controller.cards, isEmpty);
-
-        await controller.deleteCard(added.id);
         expect(await cardStore.loadCards('owner-1'), isEmpty);
-        expect(controller.cards, isEmpty);
       },
     );
 
@@ -431,12 +422,14 @@ void main() {
 
         // 2. Account switches during BFF listConnections / fetchCapabilities.
         currentUid = 'owner-1';
-        await cardStore.saveManualStaticCard(
-          'owner-1',
-          chainName: 'Rema 1000',
-          ean13: '4006381333931',
-          sourceId: 'rema',
-        );
+        await seedLeftoverManualCards(localStore, 'owner-1', [
+          leftoverManualCard(
+            id: 'manual_1',
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            ean13: '4006381333931',
+          ),
+        ]);
         final connCompleter = Completer<List<BffConnectionStatus>>();
         bffClient.onListConnections = () => connCompleter.future;
 

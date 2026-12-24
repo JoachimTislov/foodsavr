@@ -400,7 +400,11 @@
     "receiptScan": "Scan a receipt",
     "barcodeScan": "Scan a barcode",
     "pasteList": "Paste a shopping list",
-    "catalogPick": "Pick from the catalog"
+    "catalogPick": "Pick from the catalog",
+    "syncPurchases": "Sync purchases",
+    "syncingPurchases": "Syncing purchases",
+    "syncPurchasesDone": "Saved {saved} items. {review} need review.",
+    "syncPurchasesError": "Could not sync store purchases."
   },
   "inventory": {
     "entries": {
@@ -480,25 +484,15 @@
     "noMatches": "No matching products"
   },
   "loyaltyCards": {
-    "addCardTitle": "Add loyalty card",
     "addToAppleWallet": "Add to Apple Wallet",
     "addToGoogleWallet": "Add to Google Wallet",
     "backToDashboard": "Back to dashboard",
-    "chainNameLabel": "Store or chain name",
-    "chainNameRequired": "Enter a store or chain name",
-    "chainPresetCustom": "Custom",
     "connectStoreAction": "Connect a store",
     "dashboardSubtitle": "Show barcodes and rotating QR codes at checkout",
-    "eanChecksumError": "Invalid EAN-13 check digit. Please double-check the 13 digits.",
-    "eanFieldHint": "13 digits (e.g. 4006381333931)",
-    "eanFieldLabel": "EAN-13 barcode number",
-    "eanLengthError": "Enter all 13 digits of your EAN-13 barcode",
-    "editCardTitle": "Edit loyalty card",
     "emptySubtitle": "Connect a store to show your checkout card quickly—even offline.",
     "emptyTitle": "No loyalty cards yet",
     "expiresIn": "Refreshes in {seconds}s",
     "fetchError": "Could not load the latest loyalty code.",
-    "manualCardHint": "Stored only on this device for offline checkout scanning. No store account required.",
     "modeBonus": "Bonus ID",
     "modeMembership": "Membership",
     "modePayment": "Payment",

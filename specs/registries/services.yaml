@@ -76,10 +76,10 @@ third_party_integrations:
       status: built
       description: Rema 1000 loyalty API client
     - id: coop
-      anchor: lib/features/third_party_integration/clients/coop_client.dart
+      anchor: null
       domain: integrations
       status: researched
-      description: Unused public stub; Coop purchase history and loyalty codes go through the chain-agnostic BFF
+      description: No direct client in this public repo; CoopAdapter is BFF-backed via integration_bff_client
     - id: trumf
       anchor: null
       domain: integrations

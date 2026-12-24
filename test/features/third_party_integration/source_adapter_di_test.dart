@@ -6,6 +6,7 @@ import 'package:foodsavr/features/third_party_integration/interfaces/source_adap
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
+import 'package:foodsavr/controllers/store_purchase_sync_controller.dart';
 import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/injection.dart';
@@ -181,4 +182,12 @@ void main() {
     // Rema has no grant, so only the new source delivers.
     expect([for (final p in products) p.id], ['apple']);
   });
+
+  test(
+    'the production container registers ImportService and Sync purchases',
+    () {
+      expect(getIt.isRegistered<ImportService>(), isTrue);
+      expect(getIt.isRegistered<StorePurchaseSyncController>(), isTrue);
+    },
+  );
 }

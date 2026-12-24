@@ -2,24 +2,63 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/adaptive_layout.dart';
 import 'package:foodsavr/constants/material3_config.dart';
+import 'package:foodsavr/controllers/store_purchase_sync_controller.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/features/third_party_integration/widgets/connections_list.dart';
-import 'package:foodsavr/injection.dart';
-import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/models/dashboard_insights.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
 import 'package:foodsavr/widgets/common/content_constraint.dart';
 import 'package:go_router/go_router.dart';
+import 'package:watch_it/watch_it.dart';
 
 /// Intake Import surface: every way into the app, including grocery stores.
-class ImportView extends StatelessWidget {
+class ImportView extends WatchingStatefulWidget {
   const ImportView({super.key});
+
+  @override
+  State<ImportView> createState() => _ImportViewState();
+}
+
+class _ImportViewState extends State<ImportView> {
+  @override
+  void initState() {
+    super.initState();
+    getIt<StorePurchaseSyncController>().refreshAvailability();
+  }
+
+  Future<void> _syncPurchases() async {
+    final sync = getIt<StorePurchaseSyncController>();
+    await sync.syncPurchases();
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (sync.error != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('importView.syncPurchasesError'.tr())),
+      );
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'importView.syncPurchasesDone'.tr(
+            namedArgs: {
+              'saved': '${sync.lastSavedCount}',
+              'review': '${sync.lastReviewCount}',
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final sync = watchIt<StorePurchaseSyncController>();
     return Scaffold(
       appBar: AppBar(title: Text('importView.title'.tr())),
       body: ContentConstraint(
@@ -86,6 +125,27 @@ class ImportView extends StatelessWidget {
                 leading: const Icon(Icons.credit_card_outlined),
                 title: Text('loyaltyCards.title'.tr()),
                 onTap: () => context.push('/cards'),
+              ),
+            if (FeatureModuleScope.isEnabled(
+                  context,
+                  FeatureModuleIds.storePurchaseSync,
+                ) &&
+                sync.canSync)
+              ListTile(
+                key: const Key('import_sync_purchases'),
+                leading: sync.syncing
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync),
+                title: Text(
+                  sync.syncing
+                      ? 'importView.syncingPurchases'.tr()
+                      : 'importView.syncPurchases'.tr(),
+                ),
+                onTap: sync.syncing ? null : _syncPurchases,
               ),
             if (FeatureModuleScope.isEnabled(
                   context,
