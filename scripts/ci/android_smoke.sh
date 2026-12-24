@@ -25,6 +25,9 @@ collect() {
 }
 trap collect EXIT
 
+# The cached AVD can carry a package installed with an older signing key;
+# uninstall the stale build so a signature mismatch cannot fail the install.
+adb uninstall com.foodsavr.app.development || true
 adb install -r build/app/outputs/flutter-apk/app-development-debug.apk
 adb logcat -c
 adb shell screenrecord --time-limit 30 /sdcard/foodsavr-startup.mp4 &
