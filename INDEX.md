@@ -12,41 +12,60 @@ This document maps the core files and folders of the codebase. Instead of guessi
 
 ## Core Entities & Structure
 
+The legacy core trio below still exists; the full data model lives in `lib/models/` (14 models, e.g. `stocked_product`, `inventory_command`, `activity_entry`, `receipt_record`, `user_preferences_model`) and the domain layer in `lib/domains/`. The legacy product model is catalog identity only — quantity and expiry live on inventory entries (see `specs/status.md`).
+
 | Feature | Model | Interface | Implementation |
 | :--- | :--- | :--- | :--- |
 | Auth | N/A | `i_auth_service` | `auth_service` |
-| Product | `product_model` | `i_product_repository` | `product_repository` |
+| Product (catalog identity) | `product_model` | `i_product_repository` | `product_repository` |
 | Collection | `collection_model` | `i_collection_repository` | `collection_repository` |
 
-**Firestore Collections**: `products`, `collections`.
-**Future Specs**: See `doc/implementation/` for users, shopping lists, recipes, meals, and groups.
+**Firestore Collections**: owner-scoped data lives under `owners/{ownerId}/` — `inventory` (with quantity and expiry), `shopping`, `history`, `pending`. The legacy `products` collection is catalog identity only (see `specs/status.md`).
 
 ## Directory Tree
 
 ```text
 /
 ├── lib/                      # Application Source Code
+│   ├── app/                  # App-level shell and bootstrap widgets
 │   ├── constants/            # Configuration, layout tokens, enums
+│   ├── contracts/            # Pure Dart contracts (no Flutter imports)
+│   ├── controllers/          # Feature controllers (state orchestration)
 │   ├── di/                   # Dependency injection third-party modules
+│   ├── domains/              # Seven business domains (intake, catalog, inventory, shopping_lists, history, suggestions, insights)
+│   ├── features/             # Feature packages (views, widgets, services per feature)
 │   ├── interfaces/           # Base contracts and APIs
 │   ├── mock_data/            # Static instances of models for testing
 │   ├── models/               # Domain data structures
+│   ├── platform/             # Platform channels and device integrations
 │   ├── repositories/         # Data layer implementations (Firestore)
+│   ├── routes/               # Route helpers and deep links
 │   ├── services/             # Business logic layer
+│   ├── ui/                   # Shared design-system UI
 │   ├── utils/                # Utility classes, helpers, theme config
+│   ├── validation/           # Validation rules
 │   ├── views/                # Full-screen routed widgets
 │   ├── widgets/              # Reusable UI components
 │   ├── injection.dart        # GetIt configuration script
 │   ├── main.dart             # Application entry point
-│   ├── router.dart           # GoRouter definitions
 │   └── service_locator.dart  # Dependency injection registry
-├── test/                     # Unit and Widget Tests
+├── packages/                 # Local packages (core shared models/logic)
+├── test/                     # Unit, Widget, and Domain Tests
+│   ├── contracts/            # Pure Dart contract tests
+│   ├── controllers/          # Controller tests
+│   ├── domains/              # Domain logic tests
+│   ├── features/             # Feature-level tests
 │   ├── models/               # Domain model unit tests
+│   ├── repositories/         # Data layer tests
 │   ├── services/             # Business logic unit tests
-│   ├── tool/                 # Tooling script tests
 │   ├── utils/                # Utility unit tests
-│   └── views/                # Widget tests for UI screens
-└── integration_test/         # End-to-End Tests running on emulators
+│   ├── validation/           # Validation rule tests
+│   ├── views/                # Widget tests for UI screens
+│   ├── widgets/              # Reusable component tests
+│   ├── e2e/                  # Emulator-backed end-to-end tests
+│   └── fixtures/             # Test fixtures
+├── integration_test/         # End-to-End Tests running on emulators
+└── specs/                    # Source-of-truth specs (see specs/INDEX.md)
 ```
 
 ## Context Guide
