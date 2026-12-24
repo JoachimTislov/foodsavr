@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "foodsavr://app-modes",
+  "title": "AppModeRegistry",
+  "description": "Bundled presentation modes for the Settings > Functionality picker (#952); applying a mode changes UI visibility only, not module API availability (ADR 0008). Instance: registries/app-modes.yaml. Code anchor: lib/services/app_mode_catalog.dart (AppMode holds the mode properties).",
+  "type": "object",
+  "required": ["version", "modes"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "modes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/mode" }
+    }
+  },
+  "$defs": {
+    "modeId": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9]*$",
+      "description": "Bundled mode id; `custom` is reserved for preferences when no mode matches"
+    },
+    "moduleId": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$" },
+    "mode": {
+      "type": "object",
+      "required": ["id", "description", "uiSurfaces"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/modeId" },
+        "description": { "type": "string", "minLength": 1 },
+        "uiSurfaces": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/moduleId" },
+          "uniqueItems": true,
+          "description": "Feature-module ids whose UI the mode shows; dependencies are not implicit"
+        }
+      }
+    }
+  }
+}
