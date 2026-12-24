@@ -1,5 +1,6 @@
 ## 2026-12-24
 
+- Nye handlelister kan opprettes uten navn; listetittelen vises som «Handleliste» til du velger et navn.
 - Funksjonalitet i innstillinger tilbyr nå en app-modus som endrer hvilken navigasjon, hvilke dashbordseksjoner og hvilke hurtighandlinger du ser, uten å slå funksjoner av.
 - Hver appkanal sitt Hosting-nettsted viser nå en designside og en statisk Widgetbook-katalog for den committen; tilbakemelding fra Widgetbook åpner et forhåndsutfylt GitHub-issue i stedet for e-post.
 - Hosting-utrullinger for kanalene lykkes igjen, slik at design- og Widgetbook-sidene oppdateres med gjeldende commit.

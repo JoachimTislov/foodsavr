@@ -91,8 +91,19 @@ class _CollectionHeaderState extends State<CollectionHeader> {
   void _commit() {
     final name = _controller.text.trim();
     setState(() => _editing = false);
-    if (name.isEmpty || name == widget.collection.name) return;
+    if (name == widget.collection.name) return;
+    if (name.isEmpty && widget.collection.type != CollectionType.shoppingList) {
+      return;
+    }
     widget.onRename?.call(name);
+  }
+
+  String get _displayTitle {
+    if (widget.collection.type == CollectionType.shoppingList &&
+        widget.collection.name.trim().isEmpty) {
+      return 'collection.defaultShoppingListName'.tr();
+    }
+    return widget.collection.name;
   }
 
   void _cancel() => setState(() => _editing = false);
@@ -136,7 +147,7 @@ class _CollectionHeaderState extends State<CollectionHeader> {
                   ? null
                   : () => setState(_startEditing),
               child: Text(
-                widget.collection.name,
+                _displayTitle,
                 style: titleStyle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

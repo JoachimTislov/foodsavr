@@ -54,7 +54,7 @@ The dashboard is the home of the app; inventory and shopping are sections of it.
 - As a user, I want to add products by barcode scan or manual entry, so that either a camera or a keyboard is enough.
 - As a user, I want a small icon per product when it is cheap to support, so that lists are scannable even without image support.
 - As a user, I want badges that never collide and sit above the search field, so that the list header stays readable on wide screens.
-- As a user, I want "New inventory" and "New shopping list" to create one at once with a unique default name that is already selected for editing, and the add button beside the collection title, so that creating never forces a name dialog.
+- As a user, I want "New inventory" to create one at once with a unique default name that is already selected for editing, and "New shopping list" to allow an empty stored name that displays as "Shopping list", with the add button beside the collection title, so that creating never forces a name dialog.
 
 ## Shopping
 

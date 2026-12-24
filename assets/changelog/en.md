@@ -1,5 +1,6 @@
 ## 2026-12-24
 
+- New shopping lists can be created without a name; the list title shows as "Shopping list" until you choose a name.
 - Settings Functionality now offers an app mode that changes which navigation, dashboard sections, and quick actions you see without turning features off.
 - Each app channel Hosting site now serves a design page and a static Widgetbook catalog for that commit; Widgetbook feedback opens a prefilled GitHub issue instead of email.
 - Channel Hosting deploys succeed again, so those design and Widgetbook pages update with the current commit.

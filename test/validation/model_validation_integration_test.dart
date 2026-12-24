@@ -21,13 +21,16 @@ class _FakeCollection extends Fake implements Collection {}
 
 class _FakeProduct extends Fake implements Product {}
 
-Collection buildCollection({String name = 'Pantry'}) {
+Collection buildCollection({
+  String name = 'Pantry',
+  CollectionType type = CollectionType.inventory,
+}) {
   return Collection(
     id: 'c1',
     name: name,
     productIds: const [],
     userId: 'user-1',
-    type: CollectionType.inventory,
+    type: type,
   );
 }
 
@@ -67,7 +70,7 @@ void main() {
   });
 
   group('model validators', () {
-    test('CollectionModelValidator rejects empty and blank names', () {
+    test('CollectionModelValidator rejects empty inventory names', () {
       final validator = CollectionModelValidator();
 
       final empty = validator.validate(buildCollection(name: ''));
@@ -77,6 +80,17 @@ void main() {
 
       final blank = validator.validate(buildCollection(name: '   '));
       expect(blank.isValid, isFalse);
+    });
+
+    test('CollectionModelValidator allows an empty shopping-list name', () {
+      final validator = CollectionModelValidator();
+      final emptyShopping = validator.validate(
+        buildCollection(
+          name: '',
+          type: CollectionType.shoppingList,
+        ),
+      );
+      expect(emptyShopping.isValid, isTrue);
     });
 
     test('CollectionModelValidator accepts a valid collection', () {

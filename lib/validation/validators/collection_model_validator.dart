@@ -1,5 +1,6 @@
 import 'package:foodsavr/interfaces/i_validator.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/validation/validation_error.dart';
 import 'package:foodsavr/validation/validation_result.dart';
 
@@ -8,7 +9,8 @@ class CollectionModelValidator implements IValidator<Collection> {
   ValidationResult validate(Collection instance) {
     final errors = <ValidationError>[];
 
-    if (instance.name.trim().isEmpty) {
+    if (instance.name.trim().isEmpty &&
+        instance.type != CollectionType.shoppingList) {
       errors.add(
         const ValidationError(
           field: 'name',

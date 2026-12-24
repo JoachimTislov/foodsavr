@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../constants/collection_config.dart';
 import '../../constants/material3_config.dart';
 import '../../models/collection_model.dart';
+import '../../utils/collection_types.dart';
 import '../../utils/app_theme.dart';
 
 class CollectionCard extends StatelessWidget {
@@ -68,7 +69,10 @@ class CollectionCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            collection.name,
+                            collection.type == CollectionType.shoppingList &&
+                                    collection.name.trim().isEmpty
+                                ? 'collection.defaultShoppingListName'.tr()
+                                : collection.name,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
