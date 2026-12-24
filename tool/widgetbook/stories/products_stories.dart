@@ -5,6 +5,7 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/views/catalog_review_queue_view.dart';
+import 'package:foodsavr/views/entry_detail_view.dart';
 import 'package:foodsavr/views/product_detail_view.dart';
 import 'package:foodsavr/widgets/product/estimated_expiry_indicator.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
@@ -56,6 +57,28 @@ WidgetbookCategory buildProductsStories() {
                   child: ProductDetailView(
                     product: KitchenFixtures.stockedOats(),
                     onChanged: () {},
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'EntryDetailView',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Milk batch in Fridge',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/views/entry_detail_view.dart',
+                  targetSubdir: 'products/personal/in-stock',
+                  child: EntryDetailView(
+                    ownerId: KitchenFixtures.userOwner,
+                    entryId: KitchenFixtures.inventoryEntries().first.id,
                   ),
                 ),
               );

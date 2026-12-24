@@ -68,7 +68,7 @@ WidgetbookCategory buildSettingsStories() {
         ],
       ),
       WidgetbookComponent(
-        name: 'AppearanceSection & ShorthandToggles',
+        name: 'AppearanceSection & Toggle Pills',
         useCases: [
           WidgetbookUseCase(
             name: 'Theme & Language Pills',

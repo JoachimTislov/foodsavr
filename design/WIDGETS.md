@@ -1,6 +1,6 @@
 # WIDGETS — Current-State App Components (`lib/`)
 
-**`WIDGETS` = the real Flutter components currently shipped in `lib/widgets/` and `lib/views/`.** PAGES.md(PAGES.md) remains the approved target end state. This inventory lists every current surface, then records only real gaps against `PAGES`. Live Widgetbook stories sit beside those target renders; target PNGs are not regenerated to copy today's UI.
+**`WIDGETS` = the real Flutter components currently shipped in `lib/widgets/` and `lib/views/`.** [PAGES.md](PAGES.md) remains the approved target end state. This inventory lists every current surface, then records only real gaps against `PAGES`. Live Widgetbook stories sit beside those target renders; target PNGs are not regenerated to copy today's UI.
 
 Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open-source licenses, Mode switcher configuration) stay listed as gaps. They are not current `lib/` surfaces.
 
@@ -55,6 +55,7 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | Current widget | Path | Current role | `PAGES` mapping |
 | --- | --- | --- | --- |
 | `ActivityTile` | `lib/widgets/activity/activity_tile.dart` | One feed row: what happened, who did it and when, with its revert action. | A11 Activity |
+| `DomainActivityTile` | `lib/widgets/activity/activity_tile.dart` | One feed row for a domain history event, with its domain revert action. | A11 Activity |
 
 ### `auth/`
 
@@ -69,7 +70,7 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | `GuestSignInButton` | `lib/widgets/auth/guest_sign_in_button.dart` | Signs in as a guest and opens the dashboard | — |
 | `LegalAgreementNotice` | `lib/widgets/auth/legal_agreement_notice.dart` | States that signing in or creating an account accepts the legal documents. | — |
 | `PublicPageLinks` | `lib/widgets/auth/public_page_links.dart` | PublicPageLinks | — |
-| `_SilentListenable` | `lib/widgets/auth/social_auth_section.dart` | A Listenable that never notifies, so ListenableBuilder can always wrap the buttons when the sign-in route has no FeatureModuleResolv... | — |
+| `SocialAuthSection` | `lib/widgets/auth/social_auth_section.dart` | Google and Facebook sign-in buttons on the auth screen. | — |
 | `SocialLoginButton` | `lib/widgets/auth/social_login_button.dart` | SocialLoginButton | — |
 
 ### `collection/`
@@ -95,12 +96,13 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | --- | --- | --- | --- |
 | `ActionDock` | `lib/widgets/common/action_dock.dart` | Groups actions on one edge and gives content the rest of the row | A11 chrome |
 | `AdaptiveSheet` | `lib/widgets/common/adaptive_sheet.dart` | Presents one body widget as a modal bottom sheet on Compact windows and as a centered dialog on Medium and Expanded windows | A11 chrome |
-| `BreadcrumbItem` | `lib/widgets/common/app_breadcrumbs.dart` | A single breadcrumb segment resolved from a GoRouter path. | A11 chrome |
-| `AppNavigationRailItem` | `lib/widgets/common/app_navigation_rail.dart` | One entry of AppNavigationRail. | A11 chrome |
+| `AppBreadcrumbs` | `lib/widgets/common/app_breadcrumbs.dart` | Full-width breadcrumb bar around nested routes on medium and expanded windows. | A11 chrome |
+| `AppNavigationRail` | `lib/widgets/common/app_navigation_rail.dart` | Material 3 navigation rail with optional extended labels, footer, and task bar. | A11 chrome |
 | `AppRefreshIndicator` | `lib/widgets/common/app_refresh_indicator.dart` | A native wrapper for pull-to-refresh functionality | A11 chrome |
 | `AppUpdateBanner` | `lib/widgets/common/app_update_banner.dart` | Shows a persistent refresh banner above every route when the running web build differs from the deployed release, so stale screens withou... | A11 chrome |
 | `AppZoomWrapper` | `lib/widgets/common/app_zoom_wrapper.dart` | Wraps the app root to provide app-wide zoom in/out and responsive desktop theme adaptation | A11 chrome |
-| `content_constraint` | `lib/widgets/common/content_constraint.dart` | content_constraint | A11 chrome |
+| `ContentConstraint` | `lib/widgets/common/content_constraint.dart` | Centers child content and limits its width. | A11 chrome |
+| `SliverContentConstraint` | `lib/widgets/common/content_constraint.dart` | Sliver counterpart that centers slivers in a width-limited column. | A11 chrome |
 | `DismissibleBanner` | `lib/widgets/common/dismissible_banner.dart` | Shared in-app notification banner that automatically hides when visible becomes `false` (fulfilled intent) and always renders an access... | A11 chrome |
 | `DocumentBody` | `lib/widgets/common/document_body.dart` | Renders the small Markdown subset used by bundled documents: `##` and `###` headings, `-` or `*` bullets and `**bold**`. | A11 chrome |
 | `EmptyStateWidget` | `lib/widgets/common/empty_state_widget.dart` | Reusable empty state widget with reliably centered copy and optional action controls across mobile, tablet, and wide desktop viewports. | A11 chrome |
@@ -113,11 +115,12 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | `NavigationCard` | `lib/widgets/common/navigation_card.dart` | Reusable navigation card widget with responsive radii and desktop hover/focus interaction affordances. | A11 chrome |
 | `PendingSyncBanner` | `lib/widgets/common/pending_sync_banner.dart` | A slim dismissible banner with the number of local changes waiting to sync: writes the server has not acknowledged and barcode lookups qu... | A11 chrome |
 | `PwaInstallBanner` | `lib/widgets/common/pwa_install_banner.dart` | Material 3 banner card that prompts web users to install LettMat as a PWA | A11 chrome |
-| `QuickAction` | `lib/widgets/common/quick_actions.dart` | One entry in an object's quick-action menu. | A11 chrome |
+| `PwaInstallSheet` | `lib/widgets/common/pwa_install_banner.dart` | Manual PWA installation guide when the browser has no native install prompt. | A11 chrome |
+| `QuickActions` | `lib/widgets/common/quick_actions.dart` | Long-press or right-click menu of quick actions around a child. | A11 chrome |
 | `RefreshOnReturn` | `lib/widgets/common/refresh_on_return.dart` | Calls onReturn when child becomes visible again, such as a kept-alive navigation tab or a route that was covered, so data changed els... | A11 chrome |
 | `RetryScaffold` | `lib/widgets/common/retry_scaffold.dart` | A scaffold that wraps a view with built-in retry logic, pull-to-refresh, and error state management. | A11 chrome |
 | `SearchField` | `lib/widgets/common/search_field.dart` | SearchField | A11 chrome |
-| `ModalDialogPage` | `lib/widgets/common/url_modal_dialog.dart` | A GoRouter Page that presents its child inside a translucent DialogRoute | A11 chrome |
+| `UrlModalDialog` | `lib/widgets/common/url_modal_dialog.dart` | Small centered modal frame backed by a URL route. | A11 chrome |
 
 ### `dashboard/`
 
@@ -149,7 +152,7 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 
 | Current widget | Path | Current role | `PAGES` mapping |
 | --- | --- | --- | --- |
-| `PurchaseHistoryOrigin` | `lib/widgets/history/purchase_history_lines.dart` | Where a purchase line was observed. | — |
+| `PurchaseHistoryLine` | `lib/widgets/history/purchase_history_lines.dart` | One kept product on the purchase history surface. | — |
 | `PurchaseHistoryTile` | `lib/widgets/history/purchase_history_tile.dart` | One purchase history row: name, when, source, and spend when known | — |
 
 ### `insights/`
@@ -206,12 +209,13 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | `ProductDetailsCard` | `lib/widgets/product/product_details_card.dart` | Card widget displaying detailed product information | C7 / lists |
 | `ProductIcon` | `lib/widgets/product/product_icon.dart` | Expressive, image-free visual badge for any grocery product | C7 / lists |
 | `ProductListItem` | `lib/widgets/product/product_list_item.dart` | ProductListItem | C7 / lists |
-| `_PanelResult` | `lib/widgets/product/product_lookup_panel.dart` | One lookup the panel ran. | C7 / lists |
+| `ProductLookupPanel` | `lib/widgets/product/product_lookup_panel.dart` | Looks products up by barcode or by name and lists catalog candidates. | C7 / lists |
 | `ProductSaveErrorBanner` | `lib/widgets/product/product_save_error_banner.dart` | Inline error shown inside the product form's dialog or sheet. | C7 / lists |
 | `ProductSelectItem` | `lib/widgets/product/product_select_item.dart` | ProductSelectItem | C7 / lists |
-| `product_status_style` | `lib/widgets/product/product_status_style.dart` | Color, icon and message for a ProductStatus. | C7 / lists |
+| `ProductStatusStyle` | `lib/widgets/product/product_status_style.dart` | Color, icon and message for a ProductStatus. | C7 / lists |
 | `QuantitySection` | `lib/widgets/product/quantity_section.dart` | QuantitySection | C7 / lists |
-| `StockActions` | `lib/widgets/product/stock_actions.dart` | StockActions | C7 / lists |
+| `StockActionButtons` | `lib/widgets/product/stock_actions.dart` | Used and thrown-away buttons; disabled while out of stock. | C7 / lists |
+| `StockActionGestures` | `lib/widgets/product/stock_actions.dart` | Swipe and quick-action gestures that mark stock used or thrown away. | C7 / lists |
 | `ViewModeToggle` | `lib/widgets/product/view_mode_toggle.dart` | ViewModeToggle | C7 / lists |
 | `WebBarcodeScanner` | `lib/widgets/product/web_barcode_scanner.dart` | Live barcode preview for browsers, where the camera plugin cannot feed ML Kit | C7 / lists |
 
@@ -238,14 +242,15 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | `DashboardActionSettings` | `lib/widgets/settings/dashboard_action_section.dart` | Lets the user choose which optional dashboard actions appear under Quick Actions (#810) | F3 |
 | `DataExportSection` | `lib/widgets/settings/data_export_section.dart` | Exports the user's data: one tap on compact windows, granular selection on wider ones. | F3 |
 | `DomainLifecycleSection` | `lib/widgets/settings/domain_lifecycle_section.dart` | Lets the user pause and resume the domains they control (ADR 0013) | F3 |
-| `export_collection_type_label` | `lib/widgets/settings/export_collection_type_label.dart` | export_collection_type_label | F3 |
+| `exportCollectionTypeLabel` | `lib/widgets/settings/export_collection_type_label.dart` | Localized inventory or shopping-list label for export. | F3 |
 | `ExportFormatToggle` | `lib/widgets/settings/export_format_toggle.dart` | Chooses between CSV and JSON; the selected segment shows the active one. | F3 |
 | `ExportQuickPicker` | `lib/widgets/settings/export_quick_picker.dart` | Compact export: everything in one tap, or tap a single list. | F3 |
 | `ExportSelectionPanel` | `lib/widgets/settings/export_selection_panel.dart` | Granular export for wide windows: everything, some, or one. | F3 |
 | `FeatureModulesSection` | `lib/widgets/settings/feature_modules_section.dart` | Lets the user hide the feature modules they do not use (ADR 0008) | F3 |
 | `FunctionalitySection` | `lib/widgets/settings/functionality_section.dart` | How the app behaves: windows, action placement, modules, domains and camera access. | F3 |
+| `BehaviorSettings` | `lib/widgets/settings/functionality_section.dart` | Account-synced behavior preferences. | F3 |
 | `PasswordActionTile` | `lib/widgets/settings/password_action_tile.dart` | "Add password" for accounts that only sign in through a social provider, and "Forgot password" for accounts that have one | F3 |
-| `password_error_message` | `lib/widgets/settings/password_error_message.dart` | Explains why adding or resetting a password failed. | F3 |
+| `passwordErrorMessage` | `lib/widgets/settings/password_error_message.dart` | Explains why adding or resetting a password failed. | F3 |
 | `PasswordResetForm` | `lib/widgets/settings/password_reset_form.dart` | Emails a password reset link. | F3 |
 | `PasswordSheetBody` | `lib/widgets/settings/password_sheet_body.dart` | Layout of the small password modals: title, fields, error and actions. | F3 |
 | `SegmentedPill` | `lib/widgets/settings/segmented_pill.dart` | One choice of a SegmentedPill: visible as label or icon, and named semanticLabel for assistive technology and tooltips. | F3 |
@@ -259,6 +264,7 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | `SettingsTaskBar` | `lib/widgets/settings/settings_task_bar.dart` | Language, theme and sign-out on the wide-window task bar (feedback #21). | F3 |
 | `SettingsTile` | `lib/widgets/settings/settings_tile.dart` | A settings row that is tappable as a whole. | F3 |
 | `LanguageTogglePill` | `lib/widgets/settings/shorthand_toggles.dart` | Switches the app language between Norwegian and English in one tap. | F3 |
+| `ThemeTogglePill` | `lib/widgets/settings/shorthand_toggles.dart` | Switches between the light, system and dark theme in one tap. | F3 |
 | `SocialConnectionsSection` | `lib/widgets/settings/social_connections_section.dart` | Shows which social sign-in providers the account has, and links the rest. | F3 |
 | `SocialProviderTile` | `lib/widgets/settings/social_provider_tile.dart` | One social sign-in provider: connected with its account, or connectable. | F3 |
 
@@ -319,7 +325,7 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 | Current widget / view | Path | Current behavior | Gap vs `PAGES` (`F3`, `F12`, `F13`) | Target PR |
 | --- | --- | --- | --- | --- |
 | `SettingsView` / `SettingsHub` / `SettingsSectionId` / `ProfileView` | `lib/views/settings_view.dart`, `lib/widgets/settings/settings_hub.dart`, `settings_section_id.dart`, `lib/views/profile_view.dart` | 11-entry master-detail hub: profile, functionality, import/export, connections, language, theme, changelog, legal, integrations, catalog, about | Single-page centered column (`Account`, merged `Appearance`, inline `Mode switcher`, `Functionality`, `Data & connections`, merged `About`) | PR 7 |
-| `AppearanceSection` / `ShorthandToggles` | `lib/widgets/settings/appearance_section.dart`, `shorthand_toggles.dart` | Theme and language as separate hub entries with toggle pills | Unified **Appearance** card with `Theme` (`System | Light | Dark`) and `Language` (`English | Norsk`) segmented pills | PR 7 |
+| `AppearanceSection` / `LanguageTogglePill` / `ThemeTogglePill` | `lib/widgets/settings/appearance_section.dart`, `shorthand_toggles.dart` | Theme and language as separate hub entries with toggle pills | Unified **Appearance** card with `Theme` (`System | Light | Dark`) and `Language` (`English | Norsk`) segmented pills | PR 7 |
 | `FunctionalitySection` / `FeatureModulesSection` / `DomainLifecycleSection` / `ActionEdgeSettings` / `DashboardActionSettings` | `lib/widgets/settings/functionality_section.dart`, `feature_modules_section.dart`, `domain_lifecycle_section.dart`, `action_edge_section.dart`, `dashboard_action_section.dart` | Functionality hub pane: modules, domains, action edge, dashboard actions, camera | Same controls on the single-page Settings column | PR 7 |
 | `DataExportSection` / `SocialConnectionsSection` | `lib/widgets/settings/data_export_section.dart`, `social_connections_section.dart` | Separate Import/Export and Connections hub entries | Fold into **Data & connections** on the single-page layout | PR 7 |
 | `AboutSection` | `lib/widgets/settings/about_section.dart` | Split across `changelog`, `legal`, and `about` hub entries; no licenses row | Unified **About** card (`What's new`, `Terms of service`, `Privacy policy`, `Open-source licenses`, `App version`) | PR 7 / PR 8 |
