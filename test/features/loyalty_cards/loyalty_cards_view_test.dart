@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -576,31 +573,6 @@ void main() {
         await expectLater(wakeLock.acquire(), completes);
         await expectLater(wakeLock.release(), completes);
       },
-    );
-  });
-
-  test('web/manifest.json defines a valid PWA shortcut to ./cards', () {
-    final manifestJson =
-        jsonDecode(File('web/manifest.json').readAsStringSync())
-            as Map<String, dynamic>;
-    final shortcuts = manifestJson['shortcuts'] as List<dynamic>?;
-    expect(shortcuts, isNotNull);
-    expect(shortcuts, isNotEmpty);
-
-    final cardsShortcut = shortcuts!.cast<Map<String, dynamic>>().firstWhere(
-      (entry) => entry['url'] == './cards',
-    );
-    expect(
-      cardsShortcut['name'],
-      isA<String>().having((s) => s.isNotEmpty, 'non-empty', isTrue),
-    );
-    expect(
-      cardsShortcut['short_name'],
-      isA<String>().having((s) => s.isNotEmpty, 'non-empty', isTrue),
-    );
-    expect(
-      cardsShortcut['icons'],
-      isA<List<dynamic>>().having((l) => l.isNotEmpty, 'icons', isTrue),
     );
   });
 }

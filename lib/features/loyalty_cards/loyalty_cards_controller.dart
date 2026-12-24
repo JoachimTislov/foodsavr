@@ -103,9 +103,6 @@ class LoyaltyCardsController extends ChangeNotifier {
       _activeStaticDecision;
   bool get isDisposed => _disposed;
 
-  @visibleForTesting
-  bool get hasActiveCountdownTimer => _countdownTimer?.isActive ?? false;
-
   List<WalletPassLink> get activeWalletPasses =>
       _activeCode?.walletPasses ?? const [];
 
