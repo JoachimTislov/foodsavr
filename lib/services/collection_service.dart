@@ -167,10 +167,13 @@ class CollectionService {
     required String baseName,
   }) async {
     final existing = await getCollectionsForUser(userId, type: type);
+    final name = type == CollectionType.shoppingList
+        ? ''
+        : uniqueName(baseName, existing.map((c) => c.name));
     return addCollection(
       Collection(
         id: '',
-        name: uniqueName(baseName, existing.map((c) => c.name)),
+        name: name,
         userId: userId,
         type: type,
         productIds: const [],
@@ -181,7 +184,13 @@ class CollectionService {
   /// Renames [collection]; a blank [name] keeps the current one.
   Future<Collection> rename(Collection collection, String name) async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty || trimmed == collection.name) return collection;
+    if (trimmed == collection.name) return collection;
+    if (trimmed.isEmpty) {
+      if (collection.type != CollectionType.shoppingList) return collection;
+      final cleared = collection.copyWith(name: '');
+      await updateCollection(cleared, metadataOnly: true);
+      return cleared;
+    }
     final renamed = collection.copyWith(name: trimmed);
     await updateCollection(renamed, metadataOnly: true);
     return renamed;

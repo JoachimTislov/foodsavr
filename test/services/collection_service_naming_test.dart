@@ -94,7 +94,15 @@ void main() {
 
       expect(inventory.name, 'Inventory');
       expect(second.name, 'Inventory 2');
-      expect(list.name, 'Shopping list 2');
+      expect(list.name, '');
+    });
+
+    test('rename clears a shopping-list name when trimmed empty', () async {
+      final shopping = _named('Weekly', type: CollectionType.shoppingList);
+      final cleared = await service.rename(shopping, '   ');
+
+      expect(cleared.name, '');
+      verify(() => repository.update(cleared, metadataOnly: true)).called(1);
     });
 
     test('rename saves the trimmed name as metadata', () async {
