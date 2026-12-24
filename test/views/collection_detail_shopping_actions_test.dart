@@ -154,6 +154,14 @@ void main() {
       ),
     ).thenAnswer((_) async => members = []);
     when(
+      () => collections.moveProduct(
+        'inv-1',
+        'shop-1',
+        'milk',
+        onRejected: any(named: 'onRejected'),
+      ),
+    ).thenAnswer((_) async => members = ['milk']);
+    when(
       () => collections.getInventoriesByProductId(userId, any()),
     ).thenAnswer((_) async => []);
     when(
