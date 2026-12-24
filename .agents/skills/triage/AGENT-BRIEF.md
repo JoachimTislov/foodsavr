@@ -26,7 +26,7 @@ Describe **what** the system should do, not **how** to implement it. The agent w
 
 ### Complete acceptance criteria
 
-The agent needs to know when it's done. Every agent brief must have concrete, testable acceptance criteria. Each criterion should be independently verifiable.
+The agent needs to know when it's done. Every agent brief must have concrete, testable acceptance criteria as a **numbered** list. Each criterion should be independently verifiable. Do not use GitHub task-list boxes (`- [ ]` / `- [x]`); unchecked boxes are not unfinished work — completion is issue/PR state and these numbered criteria ([specs/agent-system.md](../../../specs/agent-system.md#25-issue-completion-ignore-github-checkboxes)).
 
 - **Good:** "Running `gh issue list --label needs-triage` returns issues that have been through initial classification"
 - **Bad:** "Triage should work correctly"
@@ -57,9 +57,9 @@ Be specific about edge cases and error conditions.
 - Config shape: any new configuration options needed
 
 **Acceptance criteria:**
-- [ ] Specific, testable criterion 1
-- [ ] Specific, testable criterion 2
-- [ ] Specific, testable criterion 3
+1. Specific, testable criterion 1
+2. Specific, testable criterion 2
+3. Specific, testable criterion 3
 
 **Out of scope:**
 - Thing that should NOT be changed or addressed in this issue
@@ -92,11 +92,11 @@ and append "..." to indicate truncation.
 - Any function that reads SKILL.md frontmatter and extracts the description
 
 **Acceptance criteria:**
-- [ ] Descriptions under 1024 chars are unchanged
-- [ ] Descriptions over 1024 chars are truncated at the last word boundary
-      before 1024 chars
-- [ ] Truncated descriptions end with "..."
-- [ ] The total length including "..." does not exceed 1024 chars
+1. Descriptions under 1024 chars are unchanged
+2. Descriptions over 1024 chars are truncated at the last word boundary
+   before 1024 chars
+3. Truncated descriptions end with "..."
+4. The total length including "..." does not exceed 1024 chars
 
 **Out of scope:**
 - Changing the 1024 char limit itself
@@ -131,12 +131,12 @@ checked for matches.
   and match incoming issues against them by concept similarity
 
 **Acceptance criteria:**
-- [ ] Closing a feature as wontfix creates/updates a file in `.out-of-scope/`
-- [ ] The file includes the decision, reasoning, and link to the closed issue
-- [ ] If a matching `.out-of-scope/` file already exists, the new issue is
-      appended to its "Prior requests" list rather than creating a duplicate
-- [ ] During triage, existing `.out-of-scope/` files are checked and surfaced
-      when a new issue matches a prior rejection
+1. Closing a feature as wontfix creates/updates a file in `.out-of-scope/`
+2. The file includes the decision, reasoning, and link to the closed issue
+3. If a matching `.out-of-scope/` file already exists, the new issue is
+   appended to its "Prior requests" list rather than creating a duplicate
+4. During triage, existing `.out-of-scope/` files are checked and surfaced
+   when a new issue matches a prior rejection
 
 **Out of scope:**
 - Automated matching (human confirms the match)
