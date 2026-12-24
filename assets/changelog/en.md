@@ -1,3 +1,7 @@
+## 2026-12-24
+
+- The Android app now uses the LettMat name, leaf launcher icon, light and dark splash screen, and a Loyalty Cards home-screen shortcut, matching the web app.
+
 ## 2026-12-22
 
 - Added native Android home-screen loyalty card widget support (and the shared mobile widget bridge), letting you display saved static EAN-13 barcodes offline on your home screen, cycle between saved cards, jump straight into live rotating QR codes with one tap, and automatically clear widget data when disconnecting a store or signing out.
