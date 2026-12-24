@@ -85,10 +85,7 @@ void main() {
     test('CollectionModelValidator allows an empty shopping-list name', () {
       final validator = CollectionModelValidator();
       final emptyShopping = validator.validate(
-        buildCollection(
-          name: '',
-          type: CollectionType.shoppingList,
-        ),
+        buildCollection(name: '', type: CollectionType.shoppingList),
       );
       expect(emptyShopping.isValid, isTrue);
     });
