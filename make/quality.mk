@@ -1,4 +1,4 @@
-.PHONY: check _run-checks analyze fmt fix test clean locales locale-check locale-clean generate-locales domain-imports shape-sync di-roots
+.PHONY: check _run-checks analyze fmt fix test clean locales locale-check locale-clean generate-locales domain-imports shape-sync di-roots web-js
 # Code quality commands
 check: ## Analyze, check formatting, test and validate translations
 	+@CURRENT_HASH=$$($(CHECK_HASH_CMD)); \
@@ -12,7 +12,11 @@ check: ## Analyze, check formatting, test and validate translations
 
 # Rewrites run before every verifying step, so the hash `check` stores after the
 # run covers the exact tree that was analyzed and tested.
-_run-checks: fix fmt analyze test locale-check shape-sync di-roots domain-imports
+_run-checks: fix fmt analyze test locale-check shape-sync di-roots domain-imports web-js
+
+web-js: ## Check hand-written JavaScript under web/**
+	@echo "Checking web JavaScript..."
+	@python3 scripts/ci/check_web_js.py
 
 shape-sync: deps ## Check shaped artifacts and registry anchors (ADR 0004)
 	@echo "Checking shape sync..."

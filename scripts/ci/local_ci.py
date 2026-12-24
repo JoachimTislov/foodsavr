@@ -67,7 +67,7 @@ GROUPS: dict[str, Group] = {
         local_paths=("scripts/git_bisect.py", "scripts/link_local_files.sh", "scripts/create_worktree.sh"),
         paths=[
             ".agents/**", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "scripts/agents/**", "scripts/github/**",
-            "scripts/secrets/**", "scripts/monitoring/**", "scripts/ci/*.py", "web/about/**", ".githooks/**", ".agents/github/**",
+            "scripts/secrets/**", "scripts/monitoring/**", "scripts/ci/*.py", "web/**", ".githooks/**", ".agents/github/**",
             ".github/workflows/ops-maintenance.yml", ".github/workflows/merge-gate.yml",
             ".github/workflows/release.yml", "Makefile", "make/**", "scripts/web/**",
             "specs/**", "docs/**", "doc/**",
@@ -89,6 +89,7 @@ GROUPS: dict[str, Group] = {
              "scripts/monitoring/verify_and_close.py", "scripts/monitoring/check_healing_patch.py",
              "scripts/monitoring/poll_firebase_telemetry.py", "scripts/github/merge_gate.py", "scripts/github/pr_review.py"],
             ["python3", "scripts/agents/check_logs.py"],
+            ["python3", "scripts/ci/check_web_js.py"],
             ["python3", "-m", "unittest", "discover", "-b", "-s", "scripts", "-p", "test_*.py"],
             *[["python3", "-m", "unittest", "discover", "-b", "-s", f"scripts/{d}", "-p", "test_*.py"]
               for d in PYTHON_TEST_DIRS],
