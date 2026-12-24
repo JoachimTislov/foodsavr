@@ -66,7 +66,8 @@ own sites in the `test` project (GitHub Environment `test`) and `stable` to `pro
 Each of those channel sites also serves `/design/` (the design map and target renders) and
 `/widgetbook/` (a static `flutter build web -t tool/widgetbook/main.dart` of that commit).
 The release app bundle stays `lib/main.dart` and does not include Widgetbook. Specs and MkDocs
-are not copied onto Hosting.
+are not copied onto Hosting. The Widgetbook compile uses the same empty `assets/.env` as the
+release app build, because both read the app pubspec.
 `workflow_dispatch` (`operation: hosting`) takes inputs `environment` (default `auto`: the environment deploying the branch
 for live, `staging`, else `test`, for previews) and `channel` (default: the branch). A live dispatch
 whose channel the selected environment does not deploy fails with an error listing the valid
@@ -94,7 +95,7 @@ Before each deploy `scripts/web/hosting_storage_guard.py` flags builds over 5 GB
 in budget: above 8 GB it deletes preview channels oldest-first and skips a
 preview that would not fit; a live deploy may also delete live versions older
 than the 3 latest to stay under 10 GB, and fails only if that is not enough.
-Hosted web builds keep the served `assets/.env` empty and intentionally do not bundle the mobile-only `APP_ENV` secret because third-party store integrations are `mobile_only` on web. When optional public web-only config is supplied via `WEB_ENV_B64` (or local `WEB_ENV_FILE`), `scripts/web/deploy_web.py` refuses credential-like keys and passes it via `--dart-define=BUNDLED_ENV_B64=...`, while local `flutter run` still reads local `assets/.env`. An absent or empty web env is valid: the app starts with an empty environment (`lib/utils/env_loader.dart`) and integrations that need keys fail at use time.
+Hosted web builds keep the served `assets/.env` empty, including the Widgetbook compile, and intentionally do not bundle the mobile-only `APP_ENV` secret because third-party store integrations are `mobile_only` on web. When optional public web-only config is supplied via `WEB_ENV_B64` (or local `WEB_ENV_FILE`), `scripts/web/deploy_web.py` refuses credential-like keys and passes it via `--dart-define=BUNDLED_ENV_B64=...`, while local `flutter run` still reads local `assets/.env`. An absent or empty web env is valid: the app starts with an empty environment (`lib/utils/env_loader.dart`) and integrations that need keys fail at use time.
 
 ## Cloud infrastructure
 

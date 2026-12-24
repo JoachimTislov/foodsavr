@@ -35,9 +35,10 @@ selects its Firebase project with `--dart-define=DEPLOY_ENVIRONMENT=<env>`
 production deploy never falls back to the test project.
 
 The web env is compiled into the app as `--dart-define=BUNDLED_ENV_B64=...`
-(lib/utils/env_loader.dart). assets/.env is empty during the build, so Hosting
-serves no standalone env file. The values still ship to every browser: only
-public client configuration belongs in them. They are never printed.
+(lib/utils/env_loader.dart). assets/.env is empty during the release app build
+and the Widgetbook build, so Hosting serves no standalone env file. The values
+still ship to every browser: only public client configuration belongs in them.
+They are never printed.
 """
 
 from __future__ import annotations
@@ -245,9 +246,9 @@ def cmd_build() -> None:
         )
         run_redacted(["flutter", "build", "web", *build_flags(os.environ.get("FIREBASE_PLAN", ""), target), *defines],
                      env_b64)
-    write_release_metadata(ROOT / "build/web", revision)
-    write_landing_config(ROOT / "build/web/about/config.js", environment)
-    assemble_channel_design(ROOT / "build/web", root=ROOT, sha=revision)
+        write_release_metadata(ROOT / "build/web", revision)
+        write_landing_config(ROOT / "build/web/about/config.js", environment)
+        assemble_channel_design(ROOT / "build/web", root=ROOT, sha=revision)
 
 
 def write_landing_config(output: Path, environment: str) -> None:

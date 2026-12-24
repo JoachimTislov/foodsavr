@@ -2,6 +2,7 @@
 
 - Funksjonalitet i innstillinger tilbyr nå en app-modus som endrer hvilken navigasjon, hvilke dashbordseksjoner og hvilke hurtighandlinger du ser, uten å slå funksjoner av.
 - Hver appkanal sitt Hosting-nettsted viser nå en designside og en statisk Widgetbook-katalog for den committen; tilbakemelding fra Widgetbook åpner et forhåndsutfylt GitHub-issue i stedet for e-post.
+- Hosting-utrullinger for kanalene lykkes igjen, slik at design- og Widgetbook-sidene oppdateres med gjeldende commit.
 - Import på dashbordet åpner nå en importvisning som lister kvitteringsskanning, strekkode, innlimt handleliste, katalogvalg, butikktilkoblinger og medlemskort. Funksjonalitet i innstillinger redigerer de samme butikktilkoblingene. Medlemskort på dashbordet vises bare på kompakt layout når en butikk er tilkoblet. Manuelle medlemsstrekkoder tilbys ikke lenger. Coop-kjøpshistorikk og medlemskoder går gjennom den valgfrie integrasjonsserveren.
 - Import tilbyr nå Synkroniser kjøp når en tilkoblet butikk kan levere kjøpshistorikk. Godkjente linjer lagres i beholdningen, og linjer som må ses nærmere på, venter i gjennomgangen av medlemskjøp. Gjenværende manuelle medlemskort som er lagret på enheten, fjernes neste gang Medlemskort lastes.
 - Lagt til synkronisering av Trumf-kvitteringer på tvers av Trumf-kjedene når den valgfrie integrasjonsserveren er konfigurert, samt valgfrie holdbarhets- og oppbevaringstemperaturhint fra butikk når åpne produktdatabaser mangler utløpsestimat.
