@@ -1,69 +1,105 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:widgetbook/widgetbook.dart';
+
+import '../../tool/widgetbook/catalog.dart';
 
 /// Current Shell, Dashboard, Lists, Products, and Settings surfaces the app
-/// ships. Widgetbook stories must mention each path so the live catalog stays
-/// aligned with `lib/` (#1081).
-const _requiredCatalogPaths = <String>[
-  'lib/views/main_navigation_view.dart',
-  'lib/widgets/common/app_navigation_rail.dart',
-  'lib/widgets/common/app_breadcrumbs.dart',
-  'lib/widgets/common/lettmat_logo.dart',
-  'lib/widgets/settings/settings_task_bar.dart',
-  'lib/views/dashboard_view.dart',
-  'lib/widgets/dashboard/dashboard_insights_section.dart',
-  'lib/widgets/dashboard/insight_tile.dart',
-  'lib/widgets/dashboard/expiring_soon_section.dart',
-  'lib/widgets/dashboard/expired_items_section.dart',
-  'lib/widgets/dashboard/dashboard_collections_section.dart',
-  'lib/widgets/dashboard/dashboard_entry_points.dart',
-  'lib/widgets/dashboard/dashboard_action_button.dart',
-  'lib/widgets/dashboard/estimated_count_banner.dart',
-  'lib/widgets/dashboard/expiring_item_card.dart',
-  'lib/widgets/dashboard/dashboard_section_grid.dart',
-  'lib/widgets/collection/account_kickstart_card.dart',
-  'lib/widgets/collection/collection_kickstart_card.dart',
-  'lib/widgets/common/kickstart_card.dart',
-  'lib/widgets/insights/waste_insight_card.dart',
-  'lib/widgets/product/product_list_item.dart',
-  'lib/widgets/product/product_card_compact.dart',
-  'lib/widgets/product/product_card_normal.dart',
-  'lib/widgets/product/product_card_details.dart',
-  'lib/widgets/product/view_mode_toggle.dart',
-  'lib/widgets/collection/shopping_list_item_card.dart',
-  'lib/widgets/collection/collection_card.dart',
-  'lib/widgets/collection/add_text_item_field.dart',
-  'lib/widgets/inventory/list_query_controls.dart',
-  'lib/widgets/inventory/list_sort_menu.dart',
-  'lib/widgets/common/search_field.dart',
-  'lib/widgets/common/empty_state_widget.dart',
-  'lib/widgets/common/inline_submit_field.dart',
-  'lib/widgets/activity/activity_tile.dart',
-  'lib/widgets/common/adaptive_sheet.dart',
-  'lib/views/collection_list_view.dart',
-  'lib/views/product_detail_view.dart',
-  'lib/widgets/product/product_details_card.dart',
-  'lib/widgets/product/expiries_section.dart',
-  'lib/widgets/product/stock_actions.dart',
-  'lib/widgets/product/quantity_section.dart',
-  'lib/widgets/product/estimated_expiry_indicator.dart',
-  'lib/widgets/product/product_detail_item.dart',
-  'lib/widgets/product/product_lookup_panel.dart',
-  'lib/views/catalog_review_queue_view.dart',
-  'lib/views/settings_view.dart',
-  'lib/views/profile_view.dart',
-  'lib/widgets/settings/settings_hub.dart',
-  'lib/widgets/settings/appearance_section.dart',
-  'lib/widgets/settings/shorthand_toggles.dart',
-  'lib/widgets/settings/about_section.dart',
-  'lib/widgets/settings/functionality_section.dart',
-  'lib/widgets/settings/feature_modules_section.dart',
-  'lib/widgets/settings/data_export_section.dart',
-  'lib/widgets/settings/social_connections_section.dart',
-  'lib/widgets/settings/domain_lifecycle_section.dart',
-  'lib/widgets/settings/action_edge_section.dart',
-  'lib/widgets/settings/dashboard_action_section.dart',
+/// ships. Widgetbook stories must construct each type so the live catalog
+/// stays aligned with `lib/` (#1081).
+const _requiredCatalogTypes = <String, String>{
+  'lib/views/main_navigation_view.dart': 'MainNavigationView',
+  'lib/widgets/common/app_navigation_rail.dart': 'AppNavigationRail',
+  'lib/widgets/common/app_breadcrumbs.dart': 'AppBreadcrumbs',
+  'lib/widgets/common/lettmat_logo.dart': 'LettMatLogo',
+  'lib/widgets/settings/settings_task_bar.dart': 'SettingsTaskBar',
+  'lib/views/dashboard_view.dart': 'DashboardView',
+  'lib/widgets/dashboard/dashboard_insights_section.dart':
+      'DashboardInsightsSection',
+  'lib/widgets/dashboard/insight_tile.dart': 'InsightTile',
+  'lib/widgets/dashboard/expiring_soon_section.dart': 'ExpiringSoonSection',
+  'lib/widgets/dashboard/expired_items_section.dart': 'ExpiredItemsSection',
+  'lib/widgets/dashboard/dashboard_collections_section.dart':
+      'DashboardCollectionsSection',
+  'lib/widgets/dashboard/dashboard_entry_points.dart': 'DashboardEntryPoints',
+  'lib/widgets/dashboard/dashboard_action_button.dart': 'DashboardActionButton',
+  'lib/widgets/dashboard/estimated_count_banner.dart': 'EstimatedCountBanner',
+  'lib/widgets/dashboard/expiring_item_card.dart': 'ExpiringItemCard',
+  'lib/widgets/dashboard/dashboard_section_grid.dart': 'DashboardSectionGrid',
+  'lib/widgets/collection/account_kickstart_card.dart': 'AccountKickstartCard',
+  'lib/widgets/collection/collection_kickstart_card.dart':
+      'CollectionKickstartCard',
+  'lib/widgets/common/kickstart_card.dart': 'KickstartCard',
+  'lib/widgets/insights/waste_insight_card.dart': 'WasteInsightCard',
+  'lib/views/inventory_detail_view.dart': 'InventoryDetailView',
+  'lib/views/collection_list_view.dart': 'CollectionListView',
+  'lib/widgets/product/product_list_item.dart': 'ProductListItem',
+  'lib/widgets/product/product_card_compact.dart': 'ProductCardCompact',
+  'lib/widgets/product/product_card_normal.dart': 'ProductCardNormal',
+  'lib/widgets/product/product_card_details.dart': 'ProductCardDetails',
+  'lib/widgets/product/view_mode_toggle.dart': 'ViewModeToggle',
+  'lib/widgets/collection/shopping_list_item_card.dart': 'ShoppingListItemCard',
+  'lib/widgets/collection/collection_card.dart': 'CollectionCard',
+  'lib/widgets/collection/add_text_item_field.dart': 'AddTextItemField',
+  'lib/widgets/inventory/list_query_controls.dart': 'ListQueryControls',
+  'lib/widgets/inventory/list_sort_menu.dart': 'ListSortMenu',
+  'lib/widgets/common/search_field.dart': 'SearchField',
+  'lib/widgets/common/empty_state_widget.dart': 'EmptyStateWidget',
+  'lib/widgets/common/inline_submit_field.dart': 'InlineSubmitField',
+  'lib/widgets/activity/activity_tile.dart': 'ActivityTile',
+  'lib/widgets/activity/activity_tile.dart#domain': 'DomainActivityTile',
+  'lib/widgets/common/adaptive_sheet.dart': 'AdaptiveSheet',
+  'lib/views/product_detail_view.dart': 'ProductDetailView',
+  'lib/views/entry_detail_view.dart': 'EntryDetailView',
+  'lib/widgets/product/product_details_card.dart': 'ProductDetailsCard',
+  'lib/widgets/product/expiries_section.dart': 'ExpiriesSection',
+  'lib/widgets/product/stock_actions.dart': 'StockActionButtons',
+  'lib/widgets/product/quantity_section.dart': 'QuantitySection',
+  'lib/widgets/product/estimated_expiry_indicator.dart':
+      'EstimatedExpiryIndicator',
+  'lib/widgets/product/product_detail_item.dart': 'ProductDetailItem',
+  'lib/widgets/product/product_lookup_panel.dart': 'ProductLookupPanel',
+  'lib/views/catalog_review_queue_view.dart': 'CatalogReviewQueueView',
+  'lib/views/settings_view.dart': 'SettingsView',
+  'lib/views/profile_view.dart': 'ProfileView',
+  'lib/widgets/settings/settings_hub.dart': 'SettingsHub',
+  'lib/widgets/settings/appearance_section.dart': 'AppearanceSection',
+  'lib/widgets/settings/shorthand_toggles.dart': 'LanguageTogglePill',
+  'lib/widgets/settings/shorthand_toggles.dart#theme': 'ThemeTogglePill',
+  'lib/widgets/settings/about_section.dart': 'AboutSection',
+  'lib/widgets/settings/functionality_section.dart': 'FunctionalitySection',
+  'lib/widgets/settings/feature_modules_section.dart': 'FeatureModulesSection',
+  'lib/widgets/settings/data_export_section.dart': 'DataExportSection',
+  'lib/widgets/settings/social_connections_section.dart':
+      'SocialConnectionsSection',
+  'lib/widgets/settings/domain_lifecycle_section.dart':
+      'DomainLifecycleSection',
+  'lib/widgets/settings/action_edge_section.dart': 'ActionEdgeSettings',
+  'lib/widgets/settings/dashboard_action_section.dart':
+      'DashboardActionSettings',
+};
+
+const _unshippedCatalogNames = <String>[
+  'ModeFab',
+  'OpenSourceLicensesView',
+  'CatalogProductDetailView',
+  'ModeSwitcherSection',
+];
+
+final _tableRow = RegExp(r'^\| `([^`]+)` \| `([^`]+)` \|', multiLine: true);
+
+String _currentInventory(String markdown) =>
+    markdown.split('## Gaps against').first;
+
+Set<String> _inventoryPaths(String markdown) => {
+  for (final match in _tableRow.allMatches(_currentInventory(markdown)))
+    if (match.group(2)!.startsWith('lib/')) match.group(2)!,
+};
+
+List<(String name, String path)> _inventoryRows(String markdown) => [
+  for (final match in _tableRow.allMatches(_currentInventory(markdown)))
+    if (match.group(2)!.startsWith('lib/')) (match.group(1)!, match.group(2)!),
 ];
 
 String _storySources() {
@@ -77,14 +113,41 @@ String _storySources() {
       .join('\n');
 }
 
-bool _mentionsPath(String sources, String libPath) {
-  final packagePath = libPath.replaceFirst('lib/', 'package:foodsavr/');
-  return sources.contains(libPath) || sources.contains(packagePath);
+String _sourceFor(String path) {
+  final file = File(path);
+  expect(file.existsSync(), isTrue, reason: path);
+  final source = file.readAsStringSync();
+  final export = RegExp(
+    r"^export '([^']+)';",
+    multiLine: true,
+  ).firstMatch(source);
+  if (export == null) return source;
+  final resolved = file.parent.uri.resolve(export.group(1)!).toFilePath();
+  return File(resolved).readAsStringSync();
+}
+
+bool _declaresPublicName(String source, String name) {
+  return RegExp(
+    '(?:class|enum|extension|mixin)\\s+$name\\b|'
+    '(?:^|\\n)(?:[\\w<>,?\\s]+)\\s+$name\\s*\\(',
+  ).hasMatch(source);
+}
+
+List<String> _catalogNames(List<WidgetbookNode> nodes) {
+  final names = <String>[];
+  for (final node in nodes) {
+    names.add(node.name);
+    if (node.children != null) {
+      names.addAll(_catalogNames(node.children!));
+    }
+  }
+  return names;
 }
 
 void main() {
   test('WIDGETS.md lists every current lib/widgets and lib/views file', () {
     final inventory = File('design/WIDGETS.md').readAsStringSync();
+    final listed = _inventoryPaths(inventory);
     final missing = <String>[];
 
     for (final file
@@ -92,17 +155,31 @@ void main() {
           (file) => file.path.endsWith('.dart'),
         )) {
       final path = 'lib/views/${file.uri.pathSegments.last}';
-      if (!inventory.contains(path)) missing.add(path);
+      if (!listed.contains(path)) missing.add(path);
     }
 
     for (final entity in Directory('lib/widgets').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final path = entity.path.replaceAll('\\', '/');
       final relative = path.substring(path.indexOf('lib/widgets/'));
-      if (!inventory.contains(relative)) missing.add(relative);
+      if (!listed.contains(relative)) missing.add(relative);
     }
 
     expect(missing, isEmpty, reason: missing.join('\n'));
+  });
+
+  test('WIDGETS.md names a public surface declared by each listed file', () {
+    final inventory = File('design/WIDGETS.md').readAsStringSync();
+    final mismatches = <String>[];
+
+    for (final row in _inventoryRows(inventory)) {
+      final source = _sourceFor(row.$2);
+      if (row.$1.startsWith('_') || !_declaresPublicName(source, row.$1)) {
+        mismatches.add('${row.$2} listed as ${row.$1}');
+      }
+    }
+
+    expect(mismatches, isEmpty, reason: mismatches.join('\n'));
   });
 
   test(
@@ -110,18 +187,19 @@ void main() {
     () {
       final sources = _storySources();
       final missing = [
-        for (final path in _requiredCatalogPaths)
-          if (!_mentionsPath(sources, path)) path,
+        for (final type in _requiredCatalogTypes.values)
+          if (!sources.contains('$type(') && !sources.contains('$type.')) type,
       ];
       expect(missing, isEmpty, reason: missing.join('\n'));
     },
   );
 
   test('Widgetbook stories do not catalog unshipped PAGES widgets', () {
-    final sources = _storySources();
-    expect(sources.contains('mode_fab.dart'), isFalse);
-    expect(sources.contains('open_source_licenses_view.dart'), isFalse);
-    expect(sources.contains('catalog_product_detail_view.dart'), isFalse);
-    expect(sources.contains('mode_switcher_section.dart'), isFalse);
+    final names = _catalogNames(buildWidgetbookDirectories());
+    final present = [
+      for (final name in _unshippedCatalogNames)
+        if (names.contains(name)) name,
+    ];
+    expect(present, isEmpty, reason: present.join('\n'));
   });
 }

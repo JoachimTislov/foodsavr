@@ -3,6 +3,7 @@ import 'package:foodsavr/controllers/list_query_state.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/view_mode_helper.dart';
 import 'package:foodsavr/views/collection_list_view.dart';
+import 'package:foodsavr/views/inventory_detail_view.dart';
 import 'package:foodsavr/widgets/activity/activity_tile.dart';
 import 'package:foodsavr/widgets/collection/add_text_item_field.dart';
 import 'package:foodsavr/widgets/collection/collection_card.dart';
@@ -244,6 +245,27 @@ WidgetbookCategory buildListsStories() {
                   targetSubdir: 'modes/inventory',
                   child: const CollectionListView(
                     typeFilter: CollectionType.inventory,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'InventoryDetailView',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Fridge stock',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/views/inventory_detail_view.dart',
+                  targetSubdir: 'modes/inventory',
+                  child: InventoryDetailView(
+                    collection: KitchenFixtures.fridgeCollection,
                   ),
                 ),
               );
