@@ -34,9 +34,6 @@ if [[ -n "${CURSOR_AUTH_JSON_B64:-}" ]]; then
     echo "$HOME/.local/bin" >> "$GITHUB_PATH"
     install -d -m 700 "$HOME/.config/cursor"
     (umask 077; printf '%s' "$CURSOR_AUTH_JSON_B64" | base64 -d > "$HOME/.config/cursor/auth.json")
-    if [[ -n "${GITHUB_ENV:-}" ]]; then
-        echo "AGENT_CLI_CREDENTIAL_STORE=file" >> "$GITHUB_ENV"
-    fi
     providers+=(cursor)
 fi
 echo "providers=${providers[*]}" >> "$GITHUB_OUTPUT"
