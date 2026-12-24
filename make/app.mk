@@ -1,4 +1,4 @@
-.PHONY: run-dev run-prod build-apk-debug build-apk-release install-dev install-prod dev-chrome-prod dev-chrome build-web serve-web watch build bump-version deps
+.PHONY: run-dev run-prod build-apk-debug build-apk-release install-dev install-prod dev-chrome-prod dev-chrome widgetbook build-web serve-web watch build bump-version deps
 DOTENV_FLAGS := $(shell [ -f .env ] && echo "--dart-define-from-file=.env") $(shell python3 scripts/firebase_options.py flags)
 FLUTTER_INSTALL := flutter install
 FLUTTER_RUN_CMD := flutter run --no-pub $(DOTENV_FLAGS)
@@ -34,6 +34,9 @@ dev-chrome-prod: deps
 dev-chrome: deps start-firebase-emulators ## Run the app in Chrome with emulators
 	@echo "First launch on an empty emulator can stay on the loading screen. Reload the tab once; see doc/local-web.md."
 	@$(FLUTTER_RUN_CMD) -d chrome
+
+widgetbook: deps ## Run the Widgetbook catalog in Chrome
+	@flutter run -t tool/widgetbook/main.dart -d chrome
 
 BASE_HREF ?= /
 build-web: deps ## Build the web app

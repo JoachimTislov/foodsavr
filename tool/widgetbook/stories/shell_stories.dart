@@ -1,0 +1,315 @@
+import 'package:flutter/material.dart';
+import 'package:foodsavr/constants/adaptive_layout.dart';
+import 'package:foodsavr/routes/page_trail.dart';
+import 'package:foodsavr/views/dashboard_view.dart';
+import 'package:foodsavr/views/main_navigation_view.dart';
+import 'package:foodsavr/views/settings_view.dart';
+import 'package:foodsavr/widgets/common/app_breadcrumbs.dart';
+import 'package:foodsavr/widgets/common/app_navigation_rail.dart';
+import 'package:go_router/go_router.dart';
+import 'package:widgetbook/widgetbook.dart';
+
+import '../addons/app_mode_knob.dart';
+import '../addons/feature_module_knob.dart';
+import '../fixtures/widgetbook_di.dart';
+import '../frames/design_comparison_frame.dart';
+
+import 'dashboard_stories.dart';
+
+/// Baseline `WIDGETS` catalog for Shell, Navigation & Breadcrumbs (`design/WIDGETS.md §1`).
+WidgetbookCategory buildShellStories() {
+  return WidgetbookCategory(
+    name: 'Shell',
+    children: [
+      WidgetbookComponent(
+        name: 'MainNavigationView',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Default Shell',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              final mode = appModeKnob(context);
+              final presetOverride = adr0008PresetOverrideKnob(context);
+              final effectivePreset =
+                  presetOverride ?? WidgetbookFeaturePresetScope.of(context);
+              return WidgetbookScenarioHost(
+                emptyAccount: effectivePreset.isEmptyAccount,
+                child: FeatureModuleScopeOverrideIfNeeded(
+                  preset: presetOverride,
+                  child: DesignComparisonFrame(
+                    widgetPath: 'lib/views/main_navigation_view.dart',
+                    targetSubdir: 'modes/inventory',
+                    child: _MainNavigationShellPreview(mode: mode),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'AppNavigationRail',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Rail (Collapsed / Extended)',
+            builder: (context) {
+              final mode = appModeKnob(context);
+              final isExpanded = WindowSize.of(context).isExpanded;
+              final selected = mode.branchIndex.clamp(0, 3);
+              return DesignComparisonFrame(
+                widgetPath: 'lib/widgets/common/app_navigation_rail.dart',
+                targetSubdir: 'modes/switcher-open',
+                child: Scaffold(
+                  body: Row(
+                    children: [
+                      AppNavigationRail(
+                        extended: isExpanded,
+                        selectedIndex: selected,
+                        onDestinationSelected: (_) {},
+                        items: const [
+                          AppNavigationRailItem(
+                            icon: Icons.home_outlined,
+                            selectedIcon: Icons.home,
+                            label: 'Dashboard',
+                          ),
+                          AppNavigationRailItem(
+                            icon: Icons.inventory_2_outlined,
+                            selectedIcon: Icons.inventory_2,
+                            label: 'Inventory',
+                          ),
+                          AppNavigationRailItem(
+                            icon: Icons.shopping_cart_outlined,
+                            selectedIcon: Icons.shopping_cart,
+                            label: 'Shopping',
+                          ),
+                        ],
+                        footerItems: const [
+                          AppNavigationRailItem(
+                            icon: Icons.settings_outlined,
+                            selectedIcon: Icons.settings,
+                            label: 'Settings',
+                          ),
+                        ],
+                      ),
+                      const VerticalDivider(width: 1),
+                      Expanded(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(
+                              'Active mode: ${mode.label}',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'AppBreadcrumbs',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Nested Trail',
+            builder: (context) {
+              final mode = appModeKnob(context);
+              final samplePath = switch (mode) {
+                WidgetbookAppMode.inventory => '/my-inventory/col-fridge',
+                WidgetbookAppMode.expiry => '/my-inventory/expiry',
+                WidgetbookAppMode.shopping => '/shopping-lists/col-helg',
+                WidgetbookAppMode.activity => '/activity',
+                WidgetbookAppMode.catalog => '/registry',
+                WidgetbookAppMode.freezerStock => '/my-inventory',
+                WidgetbookAppMode.dashboard => '/settings/functionality',
+              };
+              return DesignComparisonFrame(
+                widgetPath: 'lib/widgets/common/app_breadcrumbs.dart',
+                targetSubdir: 'settings/mode-switcher/default',
+                child: Scaffold(
+                  body: AppBreadcrumbs(
+                    pathOverride: samplePath,
+                    onNavigate: (_) {},
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Card.outlined(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Route path: $samplePath',
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  WindowSize.of(context).isCompact
+                                      ? 'Compact viewport hides the desktop breadcrumb bar in current lib/.'
+                                      : 'Medium & Expanded viewports render the breadcrumb bar above content.',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+class _MainNavigationShellPreview extends StatefulWidget {
+  const _MainNavigationShellPreview({required this.mode});
+
+  final WidgetbookAppMode mode;
+
+  @override
+  State<_MainNavigationShellPreview> createState() =>
+      _MainNavigationShellPreviewState();
+}
+
+class _MainNavigationShellPreviewState
+    extends State<_MainNavigationShellPreview> {
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _router = GoRouter(
+      initialLocation: _locationFor(widget.mode),
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) =>
+              MainNavigationView(navigationShell: navigationShell),
+          branches: [
+            StatefulShellBranch(
+              observers: [PageTrail.branches[0]],
+              routes: [
+                GoRoute(
+                  path: '/dashboard',
+                  builder: (_, _) => const DashboardView(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              observers: [PageTrail.branches[1]],
+              routes: [
+                GoRoute(
+                  path: '/my-inventory',
+                  builder: (_, _) => const _ShellBranchPlaceholder(
+                    title: 'Inventory',
+                    subtitle: 'MainNavigationView branch 1',
+                  ),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              observers: [PageTrail.branches[2]],
+              routes: [
+                GoRoute(
+                  path: '/shopping-lists',
+                  builder: (_, _) => const _ShellBranchPlaceholder(
+                    title: 'Shopping',
+                    subtitle: 'MainNavigationView branch 2',
+                  ),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              observers: [PageTrail.branches[3]],
+              routes: [
+                GoRoute(
+                  path: '/profile',
+                  builder: (_, _) => const _ShellBranchPlaceholder(
+                    title: 'Activity & Catalog',
+                    subtitle: 'MainNavigationView branch 3',
+                  ),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              observers: [PageTrail.branches[4]],
+              routes: [
+                GoRoute(
+                  path: '/settings',
+                  builder: (_, _) => const SettingsView(),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _MainNavigationShellPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode) {
+      final nextLocation = _locationFor(widget.mode);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _router.go(nextLocation);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  static String _locationFor(WidgetbookAppMode mode) => switch (mode) {
+    WidgetbookAppMode.dashboard => '/dashboard',
+    WidgetbookAppMode.inventory ||
+    WidgetbookAppMode.expiry ||
+    WidgetbookAppMode.freezerStock => '/my-inventory',
+    WidgetbookAppMode.shopping => '/shopping-lists',
+    WidgetbookAppMode.activity || WidgetbookAppMode.catalog => '/profile',
+  };
+
+  @override
+  Widget build(BuildContext context) => Router.withConfig(config: _router);
+}
+
+class _ShellBranchPlaceholder extends StatelessWidget {
+  const _ShellBranchPlaceholder({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

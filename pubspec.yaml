@@ -96,6 +96,7 @@ dev_dependencies:
   freezed: ^4.0.1 # MIT
   json_schema: ^5.2.2 # BSL-1.0
   fake_cloud_firestore: ^4.4.0
+  widgetbook: ^3.10.0 # MIT
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -117,6 +118,50 @@ flutter:
     - path: assets/logos/
       transformers:
         - package: vector_graphics_compiler
+    # Target design renders used by Widgetbook DesignComparisonFrame on Web.
+    - design/renders/pages/dashboard/all-off-readonly/
+    - design/renders/pages/dashboard/empty-all-off/
+    - design/renders/pages/dashboard/empty-first-run/
+    - design/renders/pages/dashboard/full/
+    - design/renders/pages/dashboard/partial-no-expiry/
+    - design/renders/pages/dashboard/single-mode-inventory/
+    - design/renders/pages/meals/calendar/month/
+    - design/renders/pages/meals/calendar/planned/
+    - design/renders/pages/meals/calendar/week/
+    - design/renders/pages/meals/recipe/detail/
+    - design/renders/pages/meals/recipe/plan/
+    - design/renders/pages/meals/recipe/planned-added/
+    - design/renders/pages/meals/recipes/empty/
+    - design/renders/pages/meals/recipes/list/
+    - design/renders/pages/modes/activity/
+    - design/renders/pages/modes/expiry/
+    - design/renders/pages/modes/expiry-empty/
+    - design/renders/pages/modes/inventory/
+    - design/renders/pages/modes/shopping/
+    - design/renders/pages/modes/switcher-open/
+    - design/renders/pages/products/catalog/linked/
+    - design/renders/pages/products/catalog/not-owned/
+    - design/renders/pages/products/personal/in-stock/
+    - design/renders/pages/products/personal/readonly/
+    - design/renders/pages/receipt/reading/error/
+    - design/renders/pages/receipt/reading/offline/
+    - design/renders/pages/receipt/reading/reading/
+    - design/renders/pages/receipt/review/check/
+    - design/renders/pages/receipt/review/fix/
+    - design/renders/pages/receipt/review/resolved/
+    - design/renders/pages/settings/licenses/detail/
+    - design/renders/pages/settings/licenses/filtered/
+    - design/renders/pages/settings/licenses/list/
+    - design/renders/pages/settings/mode-switcher/add-custom/
+    - design/renders/pages/settings/mode-switcher/customized/
+    - design/renders/pages/settings/mode-switcher/default/
+    - design/renders/pages/settings/mode-switcher/single-mode/
+    - design/renders/pages/settings/settings/default/
+    - design/renders/pages/shopping/suggestions/all/
+    - design/renders/pages/shopping/suggestions/approved/
+    - design/renders/pages/shopping/suggestions/from-meal/
+    - design/renders/pages/shopping/suggestions/suggested/
+    - design/renders/pages/shopping/suggestions/why/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

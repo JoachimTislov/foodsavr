@@ -24,31 +24,37 @@ class ExpiriesSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'product.expiries'.tr(),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (onScan != null)
-                  TextButton.icon(
-                    icon: const Icon(Icons.document_scanner_outlined),
-                    label: Text('product.scan_expiry'.tr()),
-                    onPressed: onScan,
-                  ),
-                if (onAdd != null)
-                  TextButton.icon(
-                    icon: const Icon(Icons.add),
-                    label: Text('product.add_expiry'.tr()),
-                    onPressed: onAdd,
-                  ),
-              ],
-            ),
-          ],
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                'product.expiries'.tr(),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (onScan != null)
+                    TextButton.icon(
+                      icon: const Icon(Icons.document_scanner_outlined),
+                      label: Text('product.scan_expiry'.tr()),
+                      onPressed: onScan,
+                    ),
+                  if (onAdd != null)
+                    TextButton.icon(
+                      icon: const Icon(Icons.add),
+                      label: Text('product.add_expiry'.tr()),
+                      onPressed: onAdd,
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
         ...batches.asMap().entries.map((entry) {
           final idx = entry.key;
