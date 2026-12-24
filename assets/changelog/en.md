@@ -1,10 +1,10 @@
 ## 2026-12-24
 
+- Added Trumf receipt sync across Trumf grocery chains when the optional integration server is configured, plus optional store-backed shelf-life and storage-temperature hints when open product databases do not provide an expiry estimate.
 - The Android app now uses the LettMat name, leaf launcher icon, light and dark splash screen, and a Loyalty Cards home-screen shortcut, matching the web app.
 
 ## 2026-12-22
 
-- Added Trumf receipt sync across Trumf grocery chains when the optional integration server is configured, plus optional store-backed shelf-life and storage-temperature hints when open product databases do not provide an expiry estimate.
 - Added native Android home-screen loyalty card widget support (and the shared mobile widget bridge), letting you display saved static EAN-13 barcodes offline on your home screen, cycle between saved cards, jump straight into live rotating QR codes with one tap, and automatically clear widget data when disconnecting a store or signing out.
 - Added a unified Loyalty Cards checkout view (`/cards`) with a quick-access dashboard tile and PWA shortcut, letting you save static EAN-13 store barcodes offline on your device, display high-contrast scanner-ready barcodes and expiring QR codes while keeping your screen awake, and fall back to cached offline barcodes when rotating QR codes are temporarily unavailable.
 - Grocery integrations on mobile now let you choose between keeping store tokens strictly on your phone (the default) or opting into encrypted server sync after reviewing a plain-language proxy notice, and Web/PWA shows your live server-synced connection status with one-tap disconnect and server token deletion without storing store credentials in the browser.
