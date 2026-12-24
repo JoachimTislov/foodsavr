@@ -6,9 +6,12 @@ import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/views/catalog_review_queue_view.dart';
 import 'package:foodsavr/views/product_detail_view.dart';
+import 'package:foodsavr/widgets/product/estimated_expiry_indicator.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
+import 'package:foodsavr/widgets/product/product_detail_item.dart';
 import 'package:foodsavr/widgets/product/product_details_card.dart';
 import 'package:foodsavr/widgets/product/product_lookup_panel.dart';
+import 'package:foodsavr/widgets/product/quantity_section.dart';
 import 'package:foodsavr/widgets/product/stock_actions.dart';
 import 'package:widgetbook/widgetbook.dart';
 
@@ -179,6 +182,34 @@ WidgetbookCategory buildProductsStories() {
                   child: CatalogReviewQueueView(
                     catalog: getIt<CatalogApi>(),
                     viewer: KitchenFixtures.userOwner,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'Product detail helpers',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Quantity, expiry cue & detail row',
+            builder: (context) {
+              return DesignComparisonFrame(
+                widgetPath: 'lib/widgets/product/quantity_section.dart',
+                targetSubdir: 'products/personal/in-stock',
+                child: Scaffold(
+                  body: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      QuantitySection(quantity: 2, onChanged: (_) {}),
+                      const ProductDetailItem(
+                        icon: Icons.place_outlined,
+                        label: 'Location',
+                        value: 'Fridge',
+                        valueTrailing: EstimatedExpiryIndicator(),
+                      ),
+                    ],
                   ),
                 ),
               );

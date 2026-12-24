@@ -4,8 +4,12 @@ import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/views/settings_view.dart';
+import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:foodsavr/widgets/common/app_breadcrumbs.dart';
 import 'package:foodsavr/widgets/common/app_navigation_rail.dart';
+import 'package:foodsavr/widgets/common/lettmat_logo.dart';
+import 'package:foodsavr/widgets/settings/settings_task_bar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:widgetbook/widgetbook.dart';
 
@@ -53,6 +57,7 @@ WidgetbookCategory buildShellStories() {
           WidgetbookUseCase(
             name: 'Rail (Collapsed / Extended)',
             builder: (context) {
+              ensureWidgetbookDependencies();
               final mode = appModeKnob(context);
               final isExpanded = WindowSize.of(context).isExpanded;
               final selected = mode.branchIndex.clamp(0, 3);
@@ -90,6 +95,7 @@ WidgetbookCategory buildShellStories() {
                             label: 'Settings',
                           ),
                         ],
+                        bottom: _ShellTaskBarPreview(),
                       ),
                       const VerticalDivider(width: 1),
                       Expanded(
@@ -168,8 +174,58 @@ WidgetbookCategory buildShellStories() {
           ),
         ],
       ),
+      WidgetbookComponent(
+        name: 'SettingsTaskBar',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Language, Theme & Sign Out',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return DesignComparisonFrame(
+                widgetPath: 'lib/widgets/settings/settings_task_bar.dart',
+                targetSubdir: 'modes/inventory',
+                child: Scaffold(
+                  body: Center(
+                    child: SettingsTaskBar(
+                      themeNotifier: getIt<ThemeNotifier>(),
+                      onSignOut: (_) {},
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'LettMatLogo',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Rail Brand Mark',
+            builder: (context) {
+              return const DesignComparisonFrame(
+                widgetPath: 'lib/widgets/common/lettmat_logo.dart',
+                targetSubdir: 'modes/inventory',
+                child: Scaffold(body: Center(child: LettMatLogo(size: 48))),
+              );
+            },
+          ),
+        ],
+      ),
     ],
   );
+}
+
+class _ShellTaskBarPreview extends StatelessWidget {
+  const _ShellTaskBarPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsTaskBar(
+      themeNotifier: getIt<ThemeNotifier>(),
+      onSignOut: (_) {},
+    );
+  }
 }
 
 class _MainNavigationShellPreview extends StatefulWidget {
@@ -193,8 +249,10 @@ class _MainNavigationShellPreviewState
       initialLocation: _locationFor(widget.mode),
       routes: [
         StatefulShellRoute.indexedStack(
-          builder: (context, state, navigationShell) =>
-              MainNavigationView(navigationShell: navigationShell),
+          builder: (context, state, navigationShell) => MainNavigationView(
+            navigationShell: navigationShell,
+            taskBar: const _ShellTaskBarPreview(),
+          ),
           branches: [
             StatefulShellBranch(
               observers: [PageTrail.branches[0]],
@@ -202,6 +260,22 @@ class _MainNavigationShellPreviewState
                 GoRoute(
                   path: '/dashboard',
                   builder: (_, _) => const DashboardView(),
+                  routes: [
+                    GoRoute(
+                      path: 'activity',
+                      builder: (_, _) => const _ShellBranchPlaceholder(
+                        title: 'Activity',
+                        subtitle: 'Current /dashboard/activity route',
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'registry',
+                      builder: (_, _) => const _ShellBranchPlaceholder(
+                        title: 'Catalog',
+                        subtitle: 'Current /dashboard/registry route',
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -281,7 +355,8 @@ class _MainNavigationShellPreviewState
     WidgetbookAppMode.expiry ||
     WidgetbookAppMode.freezerStock => '/my-inventory',
     WidgetbookAppMode.shopping => '/shopping-lists',
-    WidgetbookAppMode.activity || WidgetbookAppMode.catalog => '/profile',
+    WidgetbookAppMode.activity => '/dashboard/activity',
+    WidgetbookAppMode.catalog => '/dashboard/registry',
   };
 
   @override
