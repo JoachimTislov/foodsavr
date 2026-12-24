@@ -278,7 +278,6 @@ WidgetbookCategory buildDashboardStories() {
                       child: DashboardEntryPoints(
                         actions: getIt<DashboardActions>(),
                         createFlow: getIt<CollectionCreateFlow>(),
-                        quickImport: getIt<QuickImportShopping>(),
                         camera: getIt<CameraCapability>(),
                         newIntegrations: () => getIt<OAuthController>(),
                         logger: getIt<Logger>(),

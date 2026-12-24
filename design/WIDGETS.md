@@ -26,10 +26,11 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | `EntryDetailView` | `lib/views/entry_detail_view.dart` | Stock detail of one inventory entry: expiry, used/thrown away, location. | C7 |
 | `ExpiryReviewView` | `lib/views/expiry_review_view.dart` | Reviews items whose expiry dates are estimates. | — |
 | `ExpiryScanView` | `lib/views/expiry_scan_view.dart` | OCR-scans a printed expiry date. | — |
+| `ImportView` | `lib/views/import_view.dart` | Intake Import surface: every way into the app, including grocery stores. | — |
 | `InventoryDetailView` | `lib/views/inventory_detail_view.dart` | Current stock, expiry status, and stock actions for one inventory. | A11 Inventory |
 | `LandingPageView` | `lib/views/landing_page_view.dart` | Signed-out entry with Get started and guest access. | — |
 | `LegalDocumentView` | `lib/views/legal_document_view.dart` | Terms or privacy document modal. | F3 About |
-| `LoyaltyCardsView` | `lib/views/loyalty_cards_view.dart` | Checkout cards with offline EAN-13 barcodes and rotating QR codes. | — |
+| `LoyaltyCardsView` | `lib/views/loyalty_cards_view.dart` | Checkout cards with offline EAN-13 barcodes, rotating QR codes, and store connections. | — |
 | `MainNavigationView` | `lib/views/main_navigation_view.dart` | Compact NavigationBar; medium/expanded AppNavigationRail plus breadcrumbs. | A11 |
 | `NotFoundView` | `lib/views/not_found_view.dart` | Shown when a path matches no route. | — |
 | `PendingItemsView` | `lib/views/pending_items_view.dart` | Keep, discard, match, or edit uncertain receipt lines. | A5 |
@@ -247,7 +248,7 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open
 | `ExportQuickPicker` | `lib/widgets/settings/export_quick_picker.dart` | Compact export: everything in one tap, or tap a single list. | F3 |
 | `ExportSelectionPanel` | `lib/widgets/settings/export_selection_panel.dart` | Granular export for wide windows: everything, some, or one. | F3 |
 | `FeatureModulesSection` | `lib/widgets/settings/feature_modules_section.dart` | Lets the user hide the feature modules they do not use (ADR 0008) | F3 |
-| `FunctionalitySection` | `lib/widgets/settings/functionality_section.dart` | How the app behaves: windows, action placement, modules, domains and camera access. | F3 |
+| `FunctionalitySection` | `lib/widgets/settings/functionality_section.dart` | How the app behaves: windows, action placement, modules, domains, camera access, and store connections. | F3 |
 | `BehaviorSettings` | `lib/widgets/settings/functionality_section.dart` | Account-synced behavior preferences. | F3 |
 | `PasswordActionTile` | `lib/widgets/settings/password_action_tile.dart` | "Add password" for accounts that only sign in through a social provider, and "Forgot password" for accounts that have one | F3 |
 | `passwordErrorMessage` | `lib/widgets/settings/password_error_message.dart` | Explains why adding or resetting a password failed. | F3 |
@@ -286,7 +287,7 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 | --- | --- | --- | --- | --- |
 | `MainNavigationView` | `lib/views/main_navigation_view.dart` | `NavigationBar` on compact; `AppNavigationRail` from **medium** (`>= 600`). Destinations: Dashboard, Inventory, Shopping (module-gated) and Settings. Extended rail labels from `1200`. | Replace compact bottom bar and medium rail with `ModeFab`; start rail at **expanded** (`>= 840`); auto-collapse when `<= 1` mode | PR 3 |
 | `AppNavigationRail` | `lib/widgets/common/app_navigation_rail.dart` | Fixed Dashboard / Inventory / Shopping items, Settings footer, `LettMatLogo` when extended, and `SettingsTaskBar` language/theme/sign-out | Dynamic ordered mode list, count badges, *More* divider, Settings footer without the duplicate theme/language task bar | PR 3 |
-| `AppBreadcrumbs` | `lib/widgets/common/app_breadcrumbs.dart` | Full-width bar on medium/expanded when `crumbs.length > 1`; hidden on compact. Segment keys cover current routes (`dashboard`, `my-inventory`, `shopping-lists`, `registry`, `activity`, `settings`, …) | Root mode path (`Dashboard`, `Inventory`, `My data`), compact inline trail when nested, and segment keys for `licenses` and `mode-switcher` | PR 2 |
+| `AppBreadcrumbs` | `lib/widgets/common/app_breadcrumbs.dart` | Full-width bar on medium/expanded when `crumbs.length > 1`; hidden on compact. Segment keys cover current routes (`dashboard`, `my-inventory`, `shopping-lists`, `import`, `registry`, `activity`, `settings`, …) | Root mode path (`Dashboard`, `Inventory`, `My data`), compact inline trail when nested, and segment keys for `licenses` and `mode-switcher` | PR 2 |
 | `SettingsTaskBar` | `lib/widgets/settings/settings_task_bar.dart` | Language, theme, and sign-out on the wide-window rail | PAGES Settings lives in the single-page column; rail chrome should not duplicate theme/language | PR 3 |
 | `ModeFab` *(missing)* | `lib/widgets/common/mode_fab.dart` *(new)* | Does not exist yet | New floating extended FAB + popover (`Dashboard`, active modes with counts, *More views*, left/right edge pref, `<= 1` collapse) | PR 3 |
 
@@ -326,7 +327,7 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 | --- | --- | --- | --- | --- |
 | `SettingsView` / `SettingsHub` / `SettingsSectionId` / `ProfileView` | `lib/views/settings_view.dart`, `lib/widgets/settings/settings_hub.dart`, `settings_section_id.dart`, `lib/views/profile_view.dart` | 11-entry master-detail hub: profile, functionality, import/export, connections, language, theme, changelog, legal, integrations, catalog, about | Single-page centered column (`Account`, merged `Appearance`, inline `Mode switcher`, `Functionality`, `Data & connections`, merged `About`) | PR 7 |
 | `AppearanceSection` / `LanguageTogglePill` / `ThemeTogglePill` | `lib/widgets/settings/appearance_section.dart`, `shorthand_toggles.dart` | Theme and language as separate hub entries with toggle pills | Unified **Appearance** card with `Theme` (`System | Light | Dark`) and `Language` (`English | Norsk`) segmented pills | PR 7 |
-| `FunctionalitySection` / `FeatureModulesSection` / `DomainLifecycleSection` / `ActionEdgeSettings` / `DashboardActionSettings` | `lib/widgets/settings/functionality_section.dart`, `feature_modules_section.dart`, `domain_lifecycle_section.dart`, `action_edge_section.dart`, `dashboard_action_section.dart` | Functionality hub pane: modules, domains, action edge, dashboard actions, camera | Same controls on the single-page Settings column | PR 7 |
+| `FunctionalitySection` / `FeatureModulesSection` / `DomainLifecycleSection` / `ActionEdgeSettings` / `DashboardActionSettings` | `lib/widgets/settings/functionality_section.dart`, `feature_modules_section.dart`, `domain_lifecycle_section.dart`, `action_edge_section.dart`, `dashboard_action_section.dart` | Functionality hub pane: modules, domains, action edge, dashboard actions, camera, and store connections | Same controls on the single-page Settings column | PR 7 |
 | `DataExportSection` / `SocialConnectionsSection` | `lib/widgets/settings/data_export_section.dart`, `social_connections_section.dart` | Separate Import/Export and Connections hub entries | Fold into **Data & connections** on the single-page layout | PR 7 |
 | `AboutSection` | `lib/widgets/settings/about_section.dart` | Split across `changelog`, `legal`, and `about` hub entries; no licenses row | Unified **About** card (`What's new`, `Terms of service`, `Privacy policy`, `Open-source licenses`, `App version`) | PR 7 / PR 8 |
 | `OpenSourceLicensesView` / `LicenseRow` / `LicenseText` *(missing)* | `lib/views/open_source_licenses_view.dart`, `lib/widgets/settings/license_*.dart` *(new)* | Does not exist yet | Dedicated `/settings/licenses` route backed lazily by `LicenseRegistry.licenses`, SPDX filter chips, expanded split master-detail | PR 8 |
