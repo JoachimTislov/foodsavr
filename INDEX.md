@@ -1,14 +1,17 @@
 # FoodSavr Codebase Index
 
-Start with the [source-of-truth index](specs/INDEX.md).
+> Historical map. Start with the [source-of-truth index](specs/INDEX.md); where this file differs, `specs/` wins.
 
-This document maps the core files and folders of the codebase. Instead of guessing where to look, **always consult this index first** to understand the directory structure and to figure out what context each file provides.
+This document maps the core files and folders of the codebase. Use it as a directory guide after you have read `specs/`.
 
 ## Layers Summary
-- **UI (`views/`, `widgets/`)**: Screens and reusable components; inject services via `getIt<Service>()`.
-- **Service (`services/`)**: Business logic, validation, orchestration; depends on repository **interfaces**.
-- **Data (`interfaces/`, `repositories/`)**: Base contract (`i_repository`) and feature contracts.
-- **Domain (`models/`)**: Plain data classes with `toJson`/`fromJson` and computed properties.
+- **Domains (`lib/domains/`)**: `intake`, `catalog`, `inventory`, `shopping_lists`, `history`, `suggestions`, and `insights`.
+- **Contracts (`lib/contracts/`)**: Pure-Dart IDs, snapshots, commands, outcomes, events, and route intents.
+- **Platform (`lib/platform/`)**: Authentication, owner resolution, feature modules, event bus, storage, export, and erasure.
+- **Design system (`lib/ui/`)**: Material 3 configuration, theme, and adaptive layout.
+- **Composition shell (`lib/app/`)**: Router, dashboard, navigation, and settings.
+- **Shared core (`packages/core/`)**: Pure-Dart LineItem, matching, and shelf-life algorithms.
+- Legacy screens, widgets, services, and models still live in `lib/views/`, `lib/widgets/`, `lib/services/`, and `lib/models/`.
 
 ## Core Entities & Structure
 

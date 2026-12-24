@@ -1,17 +1,19 @@
 # Architecture
 
-## Current state (absorbed from code @ 103a70f)
+## Current state (absorbed from code @ aaea4bc8)
 
-Flutter/Firebase app with layered architecture (see root `INDEX.md` and `doc/implementation/product-architecture-refactor.md`):
+Flutter/Firebase app with bounded domains and four non-domain layers (see [domains.md](domains.md) and [ADR 0013](decisions/0013-bounded-domains-and-contract-isolation.md)):
 
-- **UI** (`lib/views/`, `lib/widgets/`) — screens and reusable components; services injected via `getIt<Service>()`; controller layer with `watch_it` reactivity for dashboard and collection lists.
-- **Adaptive layout** (`lib/constants/adaptive_layout.dart`) — Material 3 window size classes: compact (<600 dp) uses the bottom navigation bar; medium (600-839) and expanded (>=840) use a navigation rail (labels beside icons from 1200); expanded windows show list and detail side by side (`MasterDetailLayout`) and cap page content at a readable width.
-- **Service** (`lib/services/`, `lib/features/third_party_integration/services/`) — business logic; depends on repository interfaces.
-- **Data** (`lib/interfaces/`, `lib/repositories/`) — `i_repository` base contract and feature contracts.
-- **Domain** (`lib/models/`) — plain data classes with `toJson`/`fromJson`.
+- **Domains** (`lib/domains/`) — `intake`, `catalog`, `inventory`, `shopping_lists`, `history`, `suggestions`, and `insights`. Each domain owns its data and reaches another domain only through that domain's `api.dart`.
+- **Contracts** (`lib/contracts/`) — pure-Dart IDs, snapshots, commands, outcomes, events, and route intents.
+- **Platform** (`lib/platform/`) — authentication, owner resolution, `FeatureModuleScope`, `DomainEventBus`, local storage, and export/erasure runners.
+- **Design system** (`lib/ui/`) — Material 3 configuration, theme, and adaptive layout.
+- **Composition shell** (`lib/app/`) — router, dashboard, navigation, and settings.
+- **Adaptive layout** (`lib/ui/adaptive_layout.dart`, re-exported from `lib/constants/adaptive_layout.dart`) — Material 3 window size classes: compact (<600 dp) uses the bottom navigation bar; medium (600-839) and expanded (>=840) use a navigation rail (labels beside icons from 1200); expanded windows show list and detail side by side (`MasterDetailLayout`) and cap page content at a readable width.
 - **Shared core** (`packages/core/`) — pure Dart package: `line_item.dart`, `normalizer.dart`, `matcher.dart`, `shelf_life.dart`, `confidence_gate.dart`, `pipeline.dart`. Wired into receipt OCR and Rema/loyalty import through `lib/services/ingestion_pipeline.dart` (#192); live barcode scans resolve exact codes directly via `CatalogApi.lookupBarcode` and estimate expiry with `ObservedShelfLife`.
+- Legacy screens and models still live in `lib/views/`, `lib/widgets/`, `lib/services/`, and `lib/models/`. `lib/models/` holds plain data classes; it is not the domain layer.
 
-Working features: inventory core (products, collections, transfers), Open Food Facts enrichment, ML Kit barcode scanning, OCR expiry scanning, receipt ingestion via `receipt_recognition`, Rema third-party integration.
+Working features: inventory and shopping lists, Open Food Facts enrichment, ML Kit barcode scanning, OCR expiry scanning, receipt ingestion via `receipt_recognition`, Rema third-party integration, the chain-agnostic BFF client, loyalty cards, and the Trumf BFF-backed adapter.
 
 ## Target architecture (spec-ahead)
 
@@ -29,6 +31,6 @@ Vision: FoodSavr is an adapter, not a duplicate architecture — normalize any f
 
 - `core` (`packages/core/`) is pure Dart, no Flutter or Firebase imports; both the app and MCP server depend on it, never the reverse.
 - A Firestore collection path is private to the `src/` adapter of the domain that owns it. `lib/contracts/` holds no database type and no collection path, so a backend change stays inside one domain (ADR 0013).
-- Firestore collections: owner-scoped data under `owners/{ownerId}/` — `inventory` (quantity and expiry on inventory entries, #820), `shopping`, `history`, `pending`; the legacy `products` collection is catalog identity only (#819).
+- Firestore collections: owner-scoped data under `owners/{ownerId}/` — `inventory` (quantity and expiry on inventory entries, #820), `shopping`, `history`, `pending`; the legacy `products` collection is catalog identity only (#819). Users, recipes, meals, and groups remain unbuilt (#195–#197).
 - Feature call sites ask the module resolver, never a plan, a flag or RevenueCat directly (ADR 0008).
 - Firestore rules are tracked in `firestore.rules`; CI tests that file in the Firestore emulator. Live web deploys release the tracked file through the Firebase Rules API when a Google access token is available, otherwise `firebase deploy --only firestore:rules`; a rules failure prints the Firebase response and fails the deploy. The deploy identity needs `roles/firebaserules.admin` from `make infra-gcp-apply ENV=<environment>`; the `make deploy-firestore-rules` bypass remains supported ([ADR 0010](decisions/0010-track-firestore-rules-during-test-phase.md), #897, superseding #165/#185).
