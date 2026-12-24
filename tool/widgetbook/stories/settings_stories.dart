@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:foodsavr/contracts/domain_lifecycle.dart';
+import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
@@ -178,6 +179,7 @@ WidgetbookCategory buildSettingsStories() {
                         auth: getIt<IAuthService>(),
                         modules: getIt<FeatureModuleResolver>(),
                         lifecycle: getIt<DomainLifecycle>(),
+                        connections: getIt<OAuthController>(),
                       ),
                     ),
                   ),
