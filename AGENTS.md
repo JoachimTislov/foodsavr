@@ -40,7 +40,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 
 ## Source of truth & sync rules
 
-- `specs/` is the canonical spec (#212). Where root docs (`README.md`, `INDEX.md`, `TODO.md`, `doc/`) conflict with it, it wins; the conflict is a sync finding.
+- `specs/` records current project state and constrains drift (#212, ADR 0001). It is not a higher authority than the rest of the repo. Disagreement with code or other docs is a sync finding: if the code is correct, update the spec. Future intent lives on GitHub issues.
 - Shaped artifacts (`schemas/`, `registries/`, `contracts/`) are authoritative where they exist; Markdown points at them, never duplicates them (ADR 0004).
 - Before doing repo work, consult `specs/status.md` for domain sync state.
 - Sync sessions: docs-only writes, no new concepts, contract-first authority (if the code is correct, the spec is updated). Full rules in #213; shape drift is caught in CI by `scripts/ci/check_shape_sync.dart`.

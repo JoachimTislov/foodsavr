@@ -2,11 +2,15 @@
 
 ## Status
 
-Accepted (explicit owner intent, 2026-11-22: plans and entitlements interview; the owner confirmed the decision summary). Tracked by Epic #381. Builds on the automation-runtime decision on #321 (interaction-driven, on-device first, no scheduled or always-on cloud jobs). Amended November 22, 2026 with the owner's answers to the open questions (follow-up on PR #380). Spec-ahead: nothing here is implemented yet.
+Accepted (explicit owner intent, 2026-11-22: plans and entitlements interview; the owner confirmed the decision summary). Tracked by Epic #381. Builds on the automation-runtime decision on #321 (interaction-driven, on-device first, no scheduled or always-on cloud jobs). Amended November 22, 2026 with the owner's answers to the open questions (follow-up on PR #380).
+
+Built (verified on `origin/develop`): bundled catalog ([schemas/feature-registry.schema.json](../schemas/feature-registry.schema.json), [registries/feature-modules.yaml](../registries/feature-modules.yaml)), `FeatureModuleResolver` (`lib/services/feature_module_resolver.dart`) with Remote Config kill switches, Free-plan default gating (`entitlement == 'standard'`), user hide in Settings, catalog-derived templates in `deploy/remote-config/`, and the `inventoryData` / `inventory` split (ADR 0013).
+
+Spec-ahead: paid plans (Plus, Pro, Family), RevenueCat entitlements, trials, Plus picks, household plans, and trusted server-side cloud-module checks.
 
 ## Context
 
-FoodSavr runs on Firebase Spark at about zero cost to the owner (`deploy/instance.yaml`, [ADR 0005](0005-deployment-levels.md)). Automation runs on the device when the user interacts (#321). The owner wants a growth-oriented free app, paid automation, household plans, and the ability to switch any feature off remotely without a release. Nothing in the code models a feature, a plan, or an entitlement today; every feature is always on. Research with sources and confidence markers: [doc/research/entitlements-and-flags-2026-11.md](../../../doc/research/entitlements-and-flags-2026-11.md) (non-authoritative).
+FoodSavr runs on Firebase Spark at about zero cost to the owner (`deploy/instance.yaml`, [ADR 0005](0005-deployment-levels.md)). Automation runs on the device when the user interacts (#321). The owner wants a growth-oriented free app, paid automation, household plans, and the ability to switch any feature off remotely without a release. Research with sources and confidence markers: [doc/research/entitlements-and-flags-2026-11.md](../../../doc/research/entitlements-and-flags-2026-11.md) (non-authoritative).
 
 ## Decision
 
@@ -135,4 +139,4 @@ The owner answered the questions raised after the interview (November 22, 2026);
 - Modules of several domains: `inventory` and `bulkActions` span `inventory` and `shopping_lists`. `shoppingLists` depends on `inventory` because check-off writes stock.
 - `dataPortability` (`killSwitchable: false`) belongs to no domain. It is hosted in `lib/platform/`, whose runner calls each domain's `ExportContributor` and `ErasureHandler` (defined in `lib/contracts/`).
 - `sharing` is platform code in `lib/platform/`, with the screens that gate it in `inventory` and `shopping_lists`.
-- Planned split (Phase 2, S7): the `inventory` module splits into `inventoryData`, which stays not kill-switchable because it gives access to your own data, and `inventory`, which may be switched off. The resolver's rule that a module which is not kill-switchable never depends on a kill-switchable module (`FeatureModuleRegistry._checkDependencies()`) must hold after the split.
+- The `inventory` module is split into `inventoryData`, which is not kill-switchable because it gives access to your own data, and `inventory`, which may be switched off. The resolver's rule that a module which is not kill-switchable never depends on a kill-switchable module (`FeatureModuleRegistry._checkDependencies()`) must hold.

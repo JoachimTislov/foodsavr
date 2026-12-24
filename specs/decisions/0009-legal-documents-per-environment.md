@@ -2,7 +2,11 @@
 
 ## Status
 
-Accepted (explicit owner intent, 2026-11-22: plans and entitlements interview; the owner confirmed the decision summary). Tracked by Epic #381. Amended November 22, 2026 with the owner's answers to the open questions (follow-up on PR #380). Spec-ahead: today the app bundles one English privacy notice and one terms of service for every environment (`assets/legal/`, `lib/constants/legal_docs.dart`).
+Accepted (explicit owner intent, 2026-11-22: plans and entitlements interview; the owner confirmed the decision summary). Tracked by Epic #381. Amended November 22, 2026 with the owner's answers to the open questions (follow-up on PR #380).
+
+Built (verified on `origin/develop`): per-environment manifests `assets/legal/legal_<env>.json` (`development`, `test`, `staging`, `production`) loaded by `lib/constants/legal_docs.dart` (`LegalDocs.manifestPathFor`). Production serves privacy and terms; non-production uses tester terms for the terms surface.
+
+Spec-ahead: stored acceptance records, subscription terms, the public landing page (#371), and the pre-paid-launch legal review gate.
 
 ## Context
 
