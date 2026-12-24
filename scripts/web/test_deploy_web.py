@@ -231,12 +231,14 @@ class DotenvTest(unittest.TestCase):
         with patch.dict(os.environ, {"PROJECT_ID": "p", "WEB_APP_ID": "w", "FLAVOR": "test"}), \
                 patch.object(dw, "run", side_effect=run), patch.object(dw.subprocess, "Popen", side_effect=popen), \
                 patch.object(dw, "build_revision", return_value=""), patch.object(dw, "write_release_metadata"), \
-                patch.object(dw, "write_landing_config"), redirect_stdout(output), redirect_stderr(output):
+                patch.object(dw, "write_landing_config"), patch.object(dw, "assemble_channel_design"), \
+                redirect_stdout(output), redirect_stderr(output):
             try:
                 dw.cmd_build()
             except SystemExit as error:
                 print(error)
                 seen["error"] = str(error)
+            seen["assemble_calls"] = dw.assemble_channel_design.call_args_list
         seen["output"] = output.getvalue()
         return seen
 
@@ -252,6 +254,13 @@ class DotenvTest(unittest.TestCase):
         self.assertEqual(set(seen["dotenv"]), {""})
         self.assertNotIn(encoded, seen["output"])
         self.assertNotIn(content.decode().strip(), seen["output"])
+
+    def test_build_attaches_channel_design_and_widgetbook(self):
+        seen = self.build()
+        self.assertEqual(len(seen["assemble_calls"]), 1)
+        args, kwargs = seen["assemble_calls"][0]
+        self.assertEqual(args[0], dw.ROOT / "build/web")
+        self.assertEqual(kwargs.get("root"), dw.ROOT)
 
     def test_base64_source_is_bundled_as_one_line(self):
         self.env(WEB_ENV_B64=" QT1wYXls\r\nb2Fk\nCg==\n")

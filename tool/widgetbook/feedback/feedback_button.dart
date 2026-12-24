@@ -30,7 +30,7 @@ class WidgetbookFeedbackButton extends StatelessWidget {
     final story = (state?.path?.trim().isNotEmpty ?? false)
         ? state!.path!
         : 'catalog';
-    final knobs = describeWidgetbookKnobs(state?.queryParams ?? const {});
+    final knobs = describeWidgetbookState(state);
     return widgetbookFeedbackIssueUri(
       story: story,
       knobs: knobs,

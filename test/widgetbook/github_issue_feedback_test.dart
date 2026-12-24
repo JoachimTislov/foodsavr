@@ -35,6 +35,19 @@ void main() {
   test('unknown channels fall back to develop rather than a title prefix', () {
     expect(widgetbookChannelLabel('local'), 'channel/develop');
     expect(widgetbookChannelName('weekly'), 'weekly');
+    final uri = widgetbookFeedbackIssueUri(
+      story: 'Dashboard / DashboardView',
+      knobs: '(none)',
+      channel: 'local',
+      sha: 'abc123',
+      url: 'https://example.test/widgetbook/',
+    );
+    expect(
+      uri.queryParameters['title'],
+      'Widgetbook: Dashboard / DashboardView',
+    );
+    expect(uri.queryParameters['labels'], 'channel/develop,area/ui');
+    expect(uri.queryParameters['title'], isNot(startsWith('local')));
   });
 
   test('knob maps are serialized in label order', () {

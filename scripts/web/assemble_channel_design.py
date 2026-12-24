@@ -16,7 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CHANNELS = ("develop", "daily", "weekly", "stable")
-WIDGETBOOK_MARKER = "FoodSavrWidgetbookApp"
+# String literal kept in tool/widgetbook/main.dart so dart2js minify cannot hide a leak.
+WIDGETBOOK_MARKER = "foodsavr.widgetbook.bundle"
 
 
 def resolve_channel(environ: dict[str, str] | None = None) -> str:
@@ -43,7 +44,18 @@ def assemble_channel_design(
     repo = root or ROOT
     entrypoint = repo / "tool/widgetbook/main.dart"
     design_index = repo / "design/index.html"
-    if not entrypoint.is_file() or not design_index.is_file():
+    missing = [
+        path.relative_to(repo).as_posix()
+        for path in (entrypoint, design_index)
+        if not path.is_file()
+    ]
+    if missing:
+        # cmd_build unit tests use a fake ROOT with neither file. A real Hosting
+        # checkout must ship both surfaces.
+        if repo.resolve() == ROOT.resolve():
+            raise SystemExit(
+                "channel design assemble is missing " + ", ".join(missing)
+            )
         return
     channel_name = channel or resolve_channel()
     _copy_design_surface(repo, build_web, channel_name, sha)

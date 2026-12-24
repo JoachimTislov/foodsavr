@@ -9,8 +9,15 @@ import 'catalog.dart';
 import 'fixtures/widgetbook_di.dart';
 import 'frames/render_image.dart';
 
+/// Survives dart2js minify so Hosting can reject a release bundle that
+/// accidentally compiled this entrypoint.
+const String widgetbookBundleMarker = 'foodsavr.widgetbook.bundle';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (widgetbookBundleMarker.isEmpty) {
+    throw StateError(widgetbookBundleMarker);
+  }
   await EasyLocalization.ensureInitialized();
   await Future.wait([
     initializeDateFormatting('en'),

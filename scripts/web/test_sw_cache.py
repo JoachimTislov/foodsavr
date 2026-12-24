@@ -98,7 +98,7 @@ vm.runInNewContext(source, sandbox);
     // The cache put hangs off an unawaited caches.open() chain; let it settle.
     await new Promise((resolve) => setImmediate(resolve));
     await new Promise((resolve) => setImmediate(resolve));
-    results.push({ url: request.url, cached: puts.slice() });
+    results.push({ url: request.url, cached: puts.slice(), handled: responded !== null });
   }
   process.stdout.write(JSON.stringify(results));
 })().catch((error) => {
@@ -193,6 +193,7 @@ class ServiceWorkerCacheTest(unittest.TestCase):
         ]
         results = self.run_worker(exchanges)
         self.assertEqual([entry["cached"] for entry in results], [[], []])
+        self.assertEqual([entry["handled"] for entry in results], [False, False])
 
 
 if __name__ == "__main__":
