@@ -1,3 +1,7 @@
+## 2026-12-24
+
+- Android-appen bruker nå LettMat-navnet, løv-ikonet, lys og mørk splash-skjerm og en Medlemskort-snarvei på hjemskjermen, i tråd med nettappen.
+
 ## 2026-12-22
 
 - Lagt til støtte for Android-hjemmeskjermwidget for medlemskort (og delt mobilbro for widgeter), slik at du kan vise lagrede statiske EAN-13-strekkoder uten nett rett på hjemmeskjermen, bla mellom lagrede kort, åpne direktelenke til levende QR-koder med ett trykk, og få widgetdata automatisk slettet når du kobler fra en butikk eller logger ut.
