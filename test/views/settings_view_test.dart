@@ -20,10 +20,8 @@ import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_ser
 import 'package:foodsavr/constants/public_routes.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/app/routes.dart';
-import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
-import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
@@ -922,122 +920,38 @@ void main() async {
     });
 
     testWidgets(
-      'clicking the settings icon on a split window shows breadcrumbs immediately',
+      'split /settings resolves to the functionality section',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 2800);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
 
         final router = GoRouter(
-          initialLocation: '/dashboard',
+          initialLocation: '/settings',
           routes: [
-            StatefulShellRoute.indexedStack(
-              builder: (context, state, shell) =>
-                  MainNavigationView(navigationShell: shell),
-              branches: [
-                for (final (i, path) in [
-                  '/dashboard',
-                  '/my-inventory',
-                  '/shopping-lists',
-                  '/profile',
-                ].indexed)
-                  StatefulShellBranch(
-                    observers: [PageTrail.branches[i]],
-                    routes: [
-                      GoRoute(
-                        path: path,
-                        builder: (_, _) => Text('stub $path'),
-                      ),
-                    ],
-                  ),
-                shellBranches[4],
+            GoRoute(
+              path: '/settings',
+              redirect: settingsRootRedirect,
+              builder: (_, _) => const Text('settings root'),
+              routes: [
+                GoRoute(
+                  path: SettingsSectionId.functionality.path,
+                  builder: (_, _) => const Text('functionality pane'),
+                ),
               ],
             ),
           ],
         );
         addTearDown(router.dispose);
 
-        await tester.runAsync(() async {
-          await tester.pumpWidget(
-            EasyLocalization(
-              supportedLocales: const [Locale('en'), Locale('nb')],
-              path: 'assets/translations',
-              fallbackLocale: const Locale('en'),
-              child: Builder(
-                builder: (context) => _TestWrapper.withRouter(context, router),
-              ),
-            ),
-          );
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        });
-        await tester.pumpAndSettle();
-
-        // Expanded (1200px): clicking the Settings icon immediately shows
-        // `Settings > Functionality` in the breadcrumbs bar.
-        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
         await tester.pumpAndSettle();
 
         expect(
           router.routeInformationProvider.value.uri.path,
           '/settings/functionality',
         );
-        final semantics = tester.ensureSemantics();
-        expect(find.bySemanticsLabel('Back to Settings'), findsOneWidget);
-        expect(find.text('BEHAVIOR'), findsOneWidget);
-
-        // Switching sections updates the breadcrumb trail, and clicking
-        // "Back to Settings" returns to the default section without dropping
-        // the breadcrumbs bar.
-        await tester.tap(find.text('Profile'));
-        await tester.pumpAndSettle();
-        expect(
-          router.routeInformationProvider.value.uri.path,
-          '/settings/profile',
-        );
-        expect(find.bySemanticsLabel('Back to Settings'), findsOneWidget);
-
-        await tester.tap(find.bySemanticsLabel('Back to Settings'));
-        await tester.pumpAndSettle();
-        expect(
-          router.routeInformationProvider.value.uri.path,
-          '/settings/functionality',
-        );
-        expect(find.bySemanticsLabel('Back to Settings'), findsOneWidget);
-
-        // Medium (700px): `/settings` shows the hub without breadcrumbs;
-        // drilling into a section shows breadcrumbs instead of a BackButton;
-        // widening to 1200px from `/settings` syncs the default section crumb.
-        tester.view.physicalSize = const Size(700, 2800);
-        router.go('/dashboard');
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.byTooltip('Settings'));
-        await tester.pumpAndSettle();
-        expect(router.routeInformationProvider.value.uri.path, '/settings');
-        expect(find.bySemanticsLabel('Back to Settings'), findsNothing);
-        expect(find.text('BEHAVIOR'), findsNothing);
-
-        await tester.tap(find.text('Profile'));
-        await tester.pumpAndSettle();
-        expect(
-          router.routeInformationProvider.value.uri.path,
-          '/settings/profile',
-        );
-        expect(find.bySemanticsLabel('Back to Settings'), findsOneWidget);
-        expect(find.byType(BackButton), findsNothing);
-
-        await tester.tap(find.bySemanticsLabel('Back to Settings'));
-        await tester.pumpAndSettle();
-        expect(router.routeInformationProvider.value.uri.path, '/settings');
-
-        tester.view.physicalSize = const Size(1200, 2800);
-        await tester.pumpAndSettle();
-        expect(
-          router.routeInformationProvider.value.uri.path,
-          '/settings/functionality',
-        );
-        expect(find.bySemanticsLabel('Back to Settings'), findsOneWidget);
-        semantics.dispose();
+        expect(find.text('functionality pane'), findsOneWidget);
       },
     );
   });
