@@ -1,12 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:foodsavr/contracts/domain_lifecycle.dart';
+import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/camera_preference_service.dart';
+import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/data_export_service.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
+import 'package:foodsavr/views/profile_view.dart';
 import 'package:foodsavr/views/settings_view.dart';
 import 'package:foodsavr/widgets/settings/about_section.dart';
+import 'package:foodsavr/widgets/settings/action_edge_section.dart';
 import 'package:foodsavr/widgets/settings/appearance_section.dart';
+import 'package:foodsavr/widgets/settings/dashboard_action_section.dart';
+import 'package:foodsavr/widgets/settings/data_export_section.dart';
+import 'package:foodsavr/widgets/settings/domain_lifecycle_section.dart';
+import 'package:foodsavr/widgets/settings/feature_modules_section.dart';
+import 'package:foodsavr/widgets/settings/functionality_section.dart';
 import 'package:foodsavr/widgets/settings/settings_hub.dart';
 import 'package:foodsavr/widgets/settings/settings_section_id.dart';
 import 'package:foodsavr/widgets/settings/shorthand_toggles.dart';
+import 'package:foodsavr/widgets/settings/social_connections_section.dart';
+import 'package:logger/logger.dart';
 import 'package:widgetbook/widgetbook.dart';
 
 import '../fixtures/widgetbook_di.dart';
@@ -134,6 +149,146 @@ WidgetbookCategory buildSettingsStories() {
                     sections: SettingsSectionId.values,
                     selected: SettingsSectionId.functionality,
                     onSelect: (_) {},
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'FunctionalitySection',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Modules, domains & actions',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/widgets/settings/functionality_section.dart',
+                  targetSubdir: 'settings/mode-switcher/default',
+                  child: Scaffold(
+                    body: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: FunctionalitySection(
+                        camera: getIt<CameraPreferenceService>(),
+                        logger: getIt<Logger>(),
+                        collections: getIt<CollectionService>(),
+                        auth: getIt<IAuthService>(),
+                        modules: getIt<FeatureModuleResolver>(),
+                        lifecycle: getIt<DomainLifecycle>(),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'DataExportSection',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Import & export',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/widgets/settings/data_export_section.dart',
+                  targetSubdir: 'settings/settings/default',
+                  child: Scaffold(
+                    body: DataExportSection(
+                      service: getIt<DataExportService>(),
+                      authService: getIt<IAuthService>(),
+                      logger: getIt<Logger>(),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'SocialConnectionsSection',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Linked providers',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath:
+                      'lib/widgets/settings/social_connections_section.dart',
+                  targetSubdir: 'settings/settings/default',
+                  child: Scaffold(
+                    body: SocialConnectionsSection(
+                      authService: getIt<IAuthService>(),
+                      logger: getIt<Logger>(),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'ProfileView',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Embedded account',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/views/profile_view.dart',
+                  targetSubdir: 'settings/settings/default',
+                  child: const ProfileView(embedded: true),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'Settings supporting sections',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Modules, lifecycle & preferences',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath:
+                      'lib/widgets/settings/feature_modules_section.dart',
+                  targetSubdir: 'settings/settings/default',
+                  child: Scaffold(
+                    body: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FeatureModulesSection(
+                            resolver: getIt<FeatureModuleResolver>(),
+                          ),
+                          const SizedBox(height: 16),
+                          DomainLifecycleSection(
+                            lifecycle: getIt<DomainLifecycle>(),
+                          ),
+                          const SizedBox(height: 16),
+                          const ActionEdgeSettings(),
+                          const SizedBox(height: 16),
+                          const DashboardActionSettings(),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               );

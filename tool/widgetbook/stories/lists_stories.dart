@@ -1,13 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:foodsavr/controllers/list_query_state.dart';
+import 'package:foodsavr/utils/collection_types.dart';
+import 'package:foodsavr/utils/view_mode_helper.dart';
+import 'package:foodsavr/views/collection_list_view.dart';
 import 'package:foodsavr/widgets/activity/activity_tile.dart';
+import 'package:foodsavr/widgets/collection/add_text_item_field.dart';
+import 'package:foodsavr/widgets/collection/collection_card.dart';
 import 'package:foodsavr/widgets/collection/shopping_list_item_card.dart';
 import 'package:foodsavr/widgets/common/adaptive_sheet.dart';
+import 'package:foodsavr/widgets/common/empty_state_widget.dart';
+import 'package:foodsavr/widgets/common/inline_submit_field.dart';
 import 'package:foodsavr/widgets/common/search_field.dart';
 import 'package:foodsavr/widgets/inventory/list_query_controls.dart';
+import 'package:foodsavr/widgets/inventory/list_sort_menu.dart';
 import 'package:foodsavr/widgets/product/product_card_compact.dart';
+import 'package:foodsavr/widgets/product/product_card_details.dart';
 import 'package:foodsavr/widgets/product/product_card_normal.dart';
 import 'package:foodsavr/widgets/product/product_list_item.dart';
+import 'package:foodsavr/widgets/product/view_mode_toggle.dart';
 import 'package:widgetbook/widgetbook.dart';
 
 import '../fixtures/kitchen_fixtures.dart';
@@ -44,6 +54,17 @@ WidgetbookCategory buildListsStories() {
                         ProductCardNormal(
                           product: products.first,
                           onTap: () {},
+                        ),
+                        ProductCardDetails(
+                          product: KitchenFixtures.stockedOats(),
+                          onTap: () {},
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: ViewModeToggle(
+                            viewMode: ProductViewMode.compact,
+                            onModeChanged: (_) {},
+                          ),
                         ),
                       ],
                     ),
@@ -209,8 +230,96 @@ WidgetbookCategory buildListsStories() {
           ),
         ],
       ),
+      WidgetbookComponent(
+        name: 'CollectionListView',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Inventories',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/views/collection_list_view.dart',
+                  targetSubdir: 'modes/inventory',
+                  child: const CollectionListView(
+                    typeFilter: CollectionType.inventory,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'List supporting widgets',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Cards, empty state & add field',
+            builder: (context) {
+              return DesignComparisonFrame(
+                widgetPath: 'lib/widgets/collection/collection_card.dart',
+                targetSubdir: 'modes/inventory',
+                child: const _ListSupportingPreview(),
+              );
+            },
+          ),
+        ],
+      ),
     ],
   );
+}
+
+class _ListSupportingPreview extends StatefulWidget {
+  const _ListSupportingPreview();
+
+  @override
+  State<_ListSupportingPreview> createState() => _ListSupportingPreviewState();
+}
+
+class _ListSupportingPreviewState extends State<_ListSupportingPreview> {
+  final _inlineController = TextEditingController();
+
+  @override
+  void dispose() {
+    _inlineController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        children: [
+          CollectionCard(
+            collection: KitchenFixtures.fridgeCollection,
+            productCount: KitchenFixtures.fridgeCollection.itemCount,
+            onTap: () {},
+          ),
+          const EmptyStateWidget(
+            icon: Icons.inventory_2_outlined,
+            title: 'No products yet',
+            subtitle: 'Add one product or scan a receipt.',
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: AddTextItemField(onAdd: (_) async => true),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: InlineSubmitField(
+              controller: _inlineController,
+              onSubmit: () {},
+              tooltip: 'Add',
+              icon: Icons.add,
+              decoration: const InputDecoration(hintText: 'Add an item'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ListQueryPreview extends StatefulWidget {
@@ -242,6 +351,7 @@ class _ListQueryPreviewState extends State<_ListQueryPreview> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              ListSortMenu(state: _queryState),
               ListQueryControls(
                 state: _queryState,
                 products: products,
