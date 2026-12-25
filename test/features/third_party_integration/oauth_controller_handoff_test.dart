@@ -181,9 +181,7 @@ REMA_REVOCATION_URL=https://store.example/revoke
       logger,
       sources:
           sources ??
-          SourceAdapterRegistry([
-            RemaAdapter(oauth, logger, credentials, http.Client()),
-          ]),
+          SourceAdapterRegistry([RemaAdapter(oauth, bff ?? bffClient)]),
       bffClient: bff ?? bffClient,
       storagePreferences: prefs,
       isWebOverride: isWebOverride ?? false,

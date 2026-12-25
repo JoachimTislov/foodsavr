@@ -1,97 +1,118 @@
-import 'package:foodsavr/features/third_party_integration/clients/rema_client.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:foodsavr/contracts/integration_capabilities.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
+import 'package:foodsavr/features/third_party_integration/oauth_util.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
-import 'package:http/http.dart' as http;
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:injectable/injectable.dart';
-import 'package:logger/logger.dart';
 
 import 'oauth_source_adapter.dart';
 
-/// Rema 1000 purchase history.
+/// Rema 1000 purchase history and loyalty integration, strictly backed by the
+/// chain-agnostic [IIntegrationBffClient].
 @named
 @LazySingleton(as: SourceAdapter)
 class RemaAdapter extends OAuthSourceAdapter {
   RemaAdapter(
     IOAuthService oauth,
-    this._logger,
-    this._credentials,
-    this._http, {
-    @ignoreParam RemaClient? client,
-  }) : _injectedClient = client,
+    this._bffClient, {
+    StoreCredentials? credentials,
+    IntegrationAvailabilityEvaluator? availabilityEvaluator,
+    IntegrationCapabilitiesCache? capabilitiesCache,
+    FeatureModuleResolver? modules,
+  }) : _credentials = credentials,
+       _availabilityEvaluator =
+           availabilityEvaluator ?? const IntegrationAvailabilityEvaluator(),
+       _capabilitiesCache = capabilitiesCache,
+       _modules = modules,
        super(Provider.rema, oauth);
 
-  static const chain = 'Rema 1000';
-
-  final Logger _logger;
-  final StoreCredentials _credentials;
-  final http.Client _http;
-  final RemaClient? _injectedClient;
-
-  // The client reads its keys from the environment on construction, so it is
-  // created on first use to keep startup independent of the env file.
-  late final RemaClient _client =
-      _injectedClient ?? RemaClient(_logger, _credentials, _http);
+  final IIntegrationBffClient _bffClient;
+  final StoreCredentials? _credentials;
+  final IntegrationAvailabilityEvaluator _availabilityEvaluator;
+  final IntegrationCapabilitiesCache? _capabilitiesCache;
+  final FeatureModuleResolver? _modules;
 
   @override
   Set<SourceCapability> get capabilities => const {
     SourceCapability.purchaseHistory,
+    SourceCapability.loyaltyCode,
   };
 
-  /// Rema lists every receipt: [since] is ignored and the cursor is null.
-  ///
-  /// Only rows with a product code and a product name are purchases; the
-  /// rest are deposits, bags and discounts. Throws [StoreAccountChanged] when
-  /// the signed-in FoodSavr account or session changes during the listing.
+  @override
+  Future<void> connect() async {
+    try {
+      OAuthUtil(Provider.rema).authUri();
+      await super.connect();
+    } on AssertionError {
+      throw const SourceException(
+        SourceErrorKind.unavailable,
+        'Rema OAuth configuration is not available in this build',
+      );
+    } on NotInitializedError {
+      throw const SourceException(
+        SourceErrorKind.unavailable,
+        'Rema OAuth configuration is not available in this build',
+      );
+    }
+  }
+
+  /// Lists Rema receipts through the BFF, following incremental [since]
+  /// cursors and guarding against unconfigured BFFs, quarantined capabilities,
+  /// and mid-flight account/session changes.
   @override
   Future<TransactionPage> listTransactions({String? since}) async {
-    final account = _credentials.account;
-    final session = _credentials.accountGeneration;
+    if (!_bffClient.isConfigured) {
+      throw const SourceException(
+        SourceErrorKind.notConnected,
+        'Integration BFF is not configured',
+      );
+    }
+
+    final snapshot = _capabilitiesCache?.current;
+    final remoteEnabled =
+        _modules?.isEnabled(FeatureModuleIds.storePurchaseSync) ?? true;
+    if (snapshot != null || !remoteEnabled) {
+      final decision = _availabilityEvaluator.evaluate(
+        sourceId: id,
+        capability: IntegrationCapabilityKey.receipts,
+        snapshot: snapshot,
+        isRemoteConfigModuleEnabled: remoteEnabled,
+      );
+      if (decision.pauseAutoRetries) {
+        throw const SourceException(
+          SourceErrorKind.unavailable,
+          'Rema receipts capability is temporarily unavailable',
+        );
+      }
+    }
+
+    final account = oauth.signedInAccount;
+    final session = oauth.signedInSession;
+    final credAccount = _credentials?.account;
+    final credGeneration = _credentials?.accountGeneration;
+
     bool sessionChanged() =>
-        _credentials.account != account ||
-        _credentials.accountGeneration != session;
+        oauth.signedInAccount != account ||
+        oauth.signedInSession != session ||
+        (_credentials != null &&
+            (_credentials.account != credAccount ||
+                _credentials.accountGeneration != credGeneration));
 
-    Future<T> forSession<T>(Future<T> Function() run) async {
-      if (sessionChanged()) throw const StoreAccountChanged();
-      try {
-        final result = await run();
-        if (sessionChanged()) throw const StoreAccountChanged();
-        return result;
-      } on SourceException {
-        if (sessionChanged()) throw const StoreAccountChanged();
-        rethrow;
-      }
-    }
-
-    final transactions = <RawTransaction>[];
-    for (final head in await forSession(_client.getTransactions)) {
-      for (final transaction in head.transactions ?? const []) {
-        final id = transaction.id;
-        if (id == null) continue;
-        final details = await forSession(
-          () => _client.getTransactionDetails(id),
-        );
-        transactions.add(
-          RawTransaction(
-            externalId: '$id',
-            chain: chain,
-            lines: [
-              for (final row in details.rows ?? const [])
-                if (row.productCode case final code?
-                    when row.prodtxt1 != null || row.prodtxt2 != null)
-                  RawTransactionLine(
-                    externalId: code,
-                    name: row.name,
-                    quantity: row.pieces ?? 1,
-                    barcode: row.prodtxt3,
-                  ),
-            ],
-          ),
-        );
-      }
-    }
     if (sessionChanged()) throw const StoreAccountChanged();
-    return TransactionPage(transactions);
+    try {
+      final page = await _bffClient.listTransactions(id, since: since);
+      if (sessionChanged()) throw const StoreAccountChanged();
+      return page;
+    } on SourceException {
+      if (sessionChanged()) throw const StoreAccountChanged();
+      rethrow;
+    }
   }
 }

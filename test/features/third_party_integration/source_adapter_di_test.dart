@@ -22,7 +22,6 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import '../../helpers/feature_modules.dart';
 import 'support/fake_accounts.dart';
-import 'support/rema_env.dart';
 
 class _MockOAuthService extends Mock implements IOAuthService {}
 
@@ -80,7 +79,6 @@ void main() {
   setUpAll(() => registerFallbackValue(Provider.coop));
 
   setUp(() async {
-    loadRemaEnv();
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
@@ -121,13 +119,17 @@ void main() {
 
   test('the registry lists a newly registered adapter with the shipped '
       'ones', () {
+    final registry = getIt<SourceAdapterRegistry>();
     expect(
-      [
-        for (final adapter in getIt<SourceAdapterRegistry>().adapters)
-          adapter.id,
-      ],
+      [for (final adapter in registry.adapters) adapter.id],
       ['coop', 'fake-market', 'rema', 'trumf'],
     );
+    for (final id in ['coop', 'rema', 'trumf']) {
+      expect(registry.byId(id)?.capabilities, {
+        SourceCapability.purchaseHistory,
+        SourceCapability.loyaltyCode,
+      });
+    }
   });
 
   test('the intake registry bridges every registered adapter, without '
@@ -179,7 +181,8 @@ void main() {
 
     final products = await import.getProducts();
 
-    // Rema has no grant, so only the new source delivers.
+    // BFF is not configured, so Coop, Rema, and Trumf skip cleanly and only
+    // the new source delivers.
     expect([for (final p in products) p.id], ['apple']);
   });
 

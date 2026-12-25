@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +32,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_translation_loader.dart';
 import 'support/fake_accounts.dart';
-import 'support/rema_env.dart';
 
 class _MockOAuthService extends Mock implements IOAuthService {}
 
@@ -109,34 +107,6 @@ class _FakeMarket implements SourceAdapter {
   }
 }
 
-/// One Rema receipt with one purchased row.
-final _remaApi = MockClient((request) async {
-  final path = request.url.path;
-  if (path.endsWith('/heads')) {
-    return http.Response(
-      jsonEncode([
-        {
-          'transactions': [
-            {'id': 7},
-          ],
-        },
-      ]),
-      200,
-    );
-  }
-  if (path.endsWith('/rows/7')) {
-    return http.Response(
-      jsonEncode({
-        'rows': [
-          {'productCode': 'p1', 'prodtxt1': 'Lettmelk', 'pieces': 1},
-        ],
-      }),
-      200,
-    );
-  }
-  return http.Response('', 404);
-});
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   EasyLocalization.logger.enableBuildModes = [];
@@ -153,7 +123,6 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
-    loadRemaEnv();
     FlutterSecureStorage.setMockInitialValues({});
     accounts = FakeAccounts();
     storage = SecureStorage(const FlutterSecureStorage(), auth: accounts.auth);
@@ -164,6 +133,8 @@ void main() {
       logger,
     );
     oauth = _MockOAuthService();
+    when(() => oauth.signedInAccount).thenReturn('a');
+    when(() => oauth.signedInSession).thenReturn(('a', 1));
     when(() => oauth.getConnection(any())).thenAnswer(
       (invocation) async => Connection(
         sourceId: (invocation.positionalArguments.single as Provider).name,
@@ -185,13 +156,16 @@ void main() {
   }
 
   /// The shipped adapters plus [fake], in registration order.
-  SourceAdapterRegistry withShipped(SourceAdapter fake) {
+  SourceAdapterRegistry withShipped(
+    SourceAdapter fake, {
+    IIntegrationBffClient? remaBff,
+  }) {
     final bffClient = _MockBffClient();
     when(() => bffClient.isConfigured).thenReturn(false);
     return SourceAdapterRegistry.alphabetical([
       TrumfAdapter(oauth, bffClient),
       fake,
-      RemaAdapter(oauth, logger, credentials, _remaApi),
+      RemaAdapter(oauth, remaBff ?? bffClient),
       CoopAdapter(oauth, bffClient),
     ]);
   }
@@ -384,17 +358,26 @@ void main() {
     });
 
     test('is imported alongside Rema', () async {
-      await credentials.save(
-        Provider.rema,
-        accessToken: 'access',
-        refreshToken: 'refresh',
-        accessTokenExpiration: DateTime.now().toUtc().add(
-          const Duration(hours: 1),
-        ),
+      final remaBff = _MockBffClient();
+      when(() => remaBff.isConfigured).thenReturn(true);
+      when(() => remaBff.listTransactions('rema', since: null)).thenAnswer(
+        (_) async => const TransactionPage([
+          RawTransaction(
+            externalId: 'receipt-rema-1',
+            chain: 'Rema 1000',
+            lines: [
+              RawTransactionLine(
+                externalId: 'p1',
+                name: 'Lettmelk',
+                quantity: 1,
+              ),
+            ],
+          ),
+        ]),
       );
 
       final products = await importService(
-        withShipped(_FakeMarket()),
+        withShipped(_FakeMarket(), remaBff: remaBff),
       ).getProducts();
 
       expect(
