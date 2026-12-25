@@ -102,6 +102,11 @@ test.describe('Dashboard as the home of the app (#532)', () => {
     await expect(
       page.getByText('Choose how groceries enter the app.'),
     ).toBeVisible();
+    await expect(button(page, 'Scan a receipt')).toBeVisible();
+    await expect(button(page, 'Scan a barcode')).toBeVisible();
+    await expect(button(page, 'Paste a shopping list')).toBeVisible();
+    await expect(button(page, 'Pick from the catalog')).toBeVisible();
+    await expect(button(page, 'Loyalty Cards')).toBeVisible();
     await expect(button(page, 'Import items')).toHaveCount(0);
     await page.getByRole('button', { name: /^Back( Back)?$/ }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
