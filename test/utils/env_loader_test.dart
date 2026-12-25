@@ -39,7 +39,7 @@ void main() {
       await loadEnv(bundle: _EnvBundle(''));
 
       expect(dotenv.isInitialized, isTrue);
-      expect(dotenv.maybeGet('REMA_API_URL'), isNull);
+      expect(dotenv.maybeGet('INTEGRATION_BFF_URL'), isNull);
     });
 
     test('succeeds when the bundled env file is missing', () async {
@@ -49,23 +49,25 @@ void main() {
     });
 
     test('loads values when the env file is populated', () async {
-      await loadEnv(bundle: _EnvBundle('REMA_API_URL=https://rema.example\n'));
+      await loadEnv(
+        bundle: _EnvBundle('INTEGRATION_BFF_URL=https://bff.example\n'),
+      );
 
-      expect(dotenv.get('REMA_API_URL'), 'https://rema.example');
+      expect(dotenv.get('INTEGRATION_BFF_URL'), 'https://bff.example');
     });
   });
 
   group('loadEnv with a bundled Base64 environment', () {
-    final asset = _EnvBundle('REMA_API_URL=https://asset.example\n');
+    final asset = _EnvBundle('INTEGRATION_BFF_URL=https://asset.example\n');
     String encode(String env) => base64.encode(utf8.encode(env));
 
     test('takes precedence over the env asset', () async {
       await loadEnv(
         bundle: asset,
-        bundledEnvB64: encode('REMA_API_URL=https://bundled.example\n'),
+        bundledEnvB64: encode('INTEGRATION_BFF_URL=https://bundled.example\n'),
       );
 
-      expect(dotenv.get('REMA_API_URL'), 'https://bundled.example');
+      expect(dotenv.get('INTEGRATION_BFF_URL'), 'https://bundled.example');
     });
 
     test('ignores whitespace and decodes UTF-8', () async {
@@ -78,13 +80,13 @@ void main() {
       );
 
       expect(dotenv.get('STORE_NAME'), 'Bj\u00f8rn');
-      expect(dotenv.maybeGet('REMA_API_URL'), isNull);
+      expect(dotenv.maybeGet('INTEGRATION_BFF_URL'), isNull);
     });
 
     test('reads the env asset when empty', () async {
       await loadEnv(bundle: asset, bundledEnvB64: '');
 
-      expect(dotenv.get('REMA_API_URL'), 'https://asset.example');
+      expect(dotenv.get('INTEGRATION_BFF_URL'), 'https://asset.example');
     });
 
     for (final (name, value) in [

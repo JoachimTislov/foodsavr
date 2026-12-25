@@ -714,5 +714,92 @@ void main() {
         expect(cache.current, same(snapshot));
       },
     );
+
+    test(
+      'static-only BFF chain (rotating QR disabled via manualOverride) fetches uncached static code once and serves cached barcode without errors on reload',
+      () async {
+        bffClient.connections = const [
+          BffConnectionStatus(
+            sourceId: 'coop',
+            state: BffConnectionState.connected,
+            capabilities: {SourceCapability.loyaltyCode},
+          ),
+        ];
+        bffClient.capabilities = CapabilitiesSnapshot(
+          fetchedAt: DateTime.utc(2026, 12, 22, 10),
+          stores: const {
+            'coop': StoreCapabilities(
+              sourceId: 'coop',
+              capabilities: {
+                IntegrationCapabilityKey.loyaltyRotatingQr: CapabilityState(
+                  availability: CapabilityAvailability.disabled,
+                  reason: CapabilityReason.manualOverride,
+                ),
+                IntegrationCapabilityKey.loyaltyStatic: CapabilityState(
+                  availability: CapabilityAvailability.enabled,
+                ),
+              },
+            ),
+          },
+        );
+        var fetchCount = 0;
+        bffClient.onFetchLoyaltyCode = (sourceId, mode) async {
+          fetchCount++;
+          return LoyaltyCodePayload(
+            sourceId: sourceId,
+            chainName: 'Coop',
+            format: LoyaltyCodeFormat.ean13,
+            value: '7038010000010',
+            mode: LoyaltyCodeMode.staticOffline,
+            refreshable: false,
+            fetchedAt: DateTime.utc(2026, 12, 22, 10, fetchCount),
+          );
+        };
+
+        // 1. First load fetches staticOffline from BFF and caches it.
+        final firstController = buildController();
+        addTearDown(firstController.dispose);
+        await firstController.load(initialSourceId: 'coop');
+
+        expect(bffClient.fetchCalls, [
+          (sourceId: 'coop', mode: LoyaltyCodeMode.staticOffline),
+        ]);
+        expect(firstController.activeCard?.supportsRotatingQr, isFalse);
+        expect(
+          firstController.availableModes,
+          equals([LoyaltyCodeMode.staticOffline]),
+        );
+        expect(firstController.isCapabilityUnavailable, isFalse);
+        expect(firstController.isShowingCachedStaticFallback, isFalse);
+        expect(firstController.codeError, isNull);
+        expect(firstController.activeCode?.value, '7038010000010');
+
+        // 2. Subsequent load uses the cached static barcode without hitting BFF
+        //    and without flagging capability unavailable or fallback banner.
+        bffClient.fetchCalls.clear();
+        final secondController = buildController();
+        addTearDown(secondController.dispose);
+        await secondController.load(initialSourceId: 'coop');
+
+        expect(bffClient.fetchCalls, isEmpty);
+        expect(secondController.activeCard?.supportsRotatingQr, isFalse);
+        expect(
+          secondController.availableModes,
+          equals([LoyaltyCodeMode.staticOffline]),
+        );
+        expect(secondController.isCapabilityUnavailable, isFalse);
+        expect(secondController.isShowingCachedStaticFallback, isFalse);
+        expect(secondController.codeError, isNull);
+        expect(secondController.activeCode?.value, '7038010000010');
+
+        // 3. Explicit manual refresh forces a staticOffline BFF fetch.
+        await secondController.refreshActiveCode();
+        expect(bffClient.fetchCalls, [
+          (sourceId: 'coop', mode: LoyaltyCodeMode.staticOffline),
+        ]);
+        expect(secondController.isCapabilityUnavailable, isFalse);
+        expect(secondController.activeCode?.value, '7038010000010');
+      },
+    );
   });
 }

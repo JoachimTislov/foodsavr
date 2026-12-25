@@ -71,10 +71,10 @@ third_party_integrations:
       status: built
       description: Chain-agnostic REST client for the optional store-integration BFF (loyalty codes, transactions, product enrichment, capabilities, connection lifecycle)
     - id: rema
-      anchor: lib/features/third_party_integration/clients/rema_client.dart
+      anchor: null
       domain: integrations
-      status: built
-      description: Rema 1000 loyalty API client
+      status: researched
+      description: No direct client in this public repo; RemaAdapter is BFF-backed via integration_bff_client
     - id: coop
       anchor: null
       domain: integrations
@@ -124,7 +124,7 @@ third_party_integrations:
       anchor: lib/features/third_party_integration/adapters/rema_adapter.dart
       domain: integrations
       status: built
-      description: Rema 1000 purchase history over rema_client
+      description: Rema 1000 purchase history and loyalty integration over integration_bff_client (cursor pagination, capability gating, session-change guard)
     - id: coop_adapter
       anchor: lib/features/third_party_integration/adapters/coop_adapter.dart
       domain: integrations

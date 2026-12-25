@@ -149,9 +149,7 @@ REMA_REVOCATION_URL=https://store.example/revoke
     return OAuthController(
       oauth,
       logger,
-      sources: SourceAdapterRegistry([
-        RemaAdapter(oauth, logger, credentials, http.Client()),
-      ]),
+      sources: SourceAdapterRegistry([RemaAdapter(oauth, bffClient)]),
       bffClient: bffClient,
       storagePreferences: prefs,
       isWebOverride: isWeb,

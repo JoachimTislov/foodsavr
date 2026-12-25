@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/features/third_party_integration/clients/base_client.dart';
-import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
@@ -53,8 +51,6 @@ REMA_CLIENT_ID=test
 REMA_REDIRECT_URL=https://app.example/callback
 REMA_TOKEN_URL=$tokenUrl
 REMA_REVOCATION_URL=https://store.example/revoke
-REMA_API_URL=https://api.example
-REMA_RECEIPTS=/receipts
 ''',
     );
     FlutterSecureStorage.setMockInitialValues({});
@@ -543,51 +539,61 @@ REMA_RECEIPTS=/receipts
     expect(await storage.read(provider, Key.access_token), 'new-access');
   });
 
-  test('HTTP 401 from the store API refreshes once and retries', () async {
-    await connect(expiresIn: const Duration(hours: 1));
-    final authorizations = <String?>[];
-    final api = MockClient((request) async {
-      if (request.url.toString() == tokenUrl) {
-        return http.Response('{"access_token":"new-access"}', 200);
-      }
-      authorizations.add(request.headers['Authorization']);
-      return request.headers['Authorization'] == 'new-access'
-          ? http.Response('{"ok":true}', 200)
-          : http.Response('', 401);
-    });
-    final client = _StoreClient(
-      StoreCredentials(storage, api, Logger(level: Level.off)),
-      api,
-    );
+  test(
+    'HTTP 401 from an authorized API call refreshes once and retries',
+    () async {
+      await connect(expiresIn: const Duration(hours: 1));
+      final authorizations = <String?>[];
+      final api = MockClient((request) async {
+        if (request.url.toString() == tokenUrl) {
+          return http.Response('{"access_token":"new-access"}', 200);
+        }
+        authorizations.add(request.headers['Authorization']);
+        return request.headers['Authorization'] == 'new-access'
+            ? http.Response('{"ok":true}', 200)
+            : http.Response('', 401);
+      });
+      final stored = StoreCredentials(storage, api, Logger(level: Level.off));
 
-    expect(await client.fetch('REMA_RECEIPTS'), {'ok': true});
-    expect(authorizations, ['old-access', 'new-access']);
-  });
-
-  test('a second HTTP 401 from the store API records reconnect', () async {
-    await connect(expiresIn: const Duration(hours: 1));
-    final api = MockClient((request) async {
-      if (request.url.toString() == tokenUrl) {
-        return http.Response('{"access_token":"new-access"}', 200);
-      }
-      return http.Response('', 401);
-    });
-    final stored = StoreCredentials(storage, api, Logger(level: Level.off));
-    final client = _StoreClient(stored, api);
-
-    await expectLater(
-      client.fetch('REMA_RECEIPTS'),
-      throwsA(
-        isA<SourceException>().having(
-          (error) => error.kind,
-          'kind',
-          SourceErrorKind.unauthorized,
+      final response = await stored.send(
+        provider,
+        (token) => api.get(
+          Uri.parse('https://api.example/resource'),
+          headers: {'Authorization': token},
         ),
-      ),
-    );
-    expect(await stored.reconnectRequired(provider), isTrue);
-    expect(await storage.read(provider, Key.access_token), isNull);
-  });
+      );
+      expect(response?.statusCode, 200);
+      expect(response?.body, '{"ok":true}');
+      expect(authorizations, ['old-access', 'new-access']);
+    },
+  );
+
+  test(
+    'a second HTTP 401 from an authorized API call records reconnect',
+    () async {
+      await connect(expiresIn: const Duration(hours: 1));
+      final api = MockClient((request) async {
+        if (request.url.toString() == tokenUrl) {
+          return http.Response('{"access_token":"new-access"}', 200);
+        }
+        return http.Response('', 401);
+      });
+      final stored = StoreCredentials(storage, api, Logger(level: Level.off));
+
+      await expectLater(
+        stored.send(
+          provider,
+          (token) => api.get(
+            Uri.parse('https://api.example/resource'),
+            headers: {'Authorization': token},
+          ),
+        ),
+        throwsA(isA<StoreReconnectRequired>()),
+      );
+      expect(await stored.reconnectRequired(provider), isTrue);
+      expect(await storage.read(provider, Key.access_token), isNull);
+    },
+  );
 
   test('account generation changes when the same account returns', () async {
     final start = storage.accountGeneration;
@@ -703,14 +709,4 @@ class _HookedStorage extends SecureStorage {
     );
     await afterWrite?.call(key);
   }
-}
-
-final class _StoreClient extends Client {
-  _StoreClient(StoreCredentials credentials, http.Client client)
-    : super(
-        Logger(level: Level.off),
-        credentials,
-        client,
-        provider: Provider.rema,
-      );
 }
