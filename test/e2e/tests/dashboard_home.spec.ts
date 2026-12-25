@@ -91,17 +91,21 @@ test.describe('Dashboard as the home of the app (#532)', () => {
       .toEqual(['E2E Pantry']);
   });
 
-  test('import and export open as modals on the dashboard', async ({
+  test('import opens the Intake Import view and export opens as a modal', async ({
     page,
     isMobile,
   }) => {
     await openDashboard(page, wideUnlessMobile(isMobile));
 
     await button(page, 'Import').click();
-    await expect(button(page, 'Import items')).toBeVisible();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await button(page, 'Close').click();
+    await expect(page).toHaveURL(/\/import$/);
+    await expect(
+      page.getByText('Choose how groceries enter the app.'),
+    ).toBeVisible();
     await expect(button(page, 'Import items')).toHaveCount(0);
+    await page.getByRole('button', { name: /^Back( Back)?$/ }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByText('Quick Actions', { exact: true })).toBeVisible();
 
     await button(page, 'Export').click();
     await expect(page.getByText('DATA EXPORT', { exact: true })).toBeVisible();
