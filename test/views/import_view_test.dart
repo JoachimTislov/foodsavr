@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/pending_items_controller.dart';
@@ -11,8 +13,10 @@ import 'package:foodsavr/features/third_party_integration/services/import_servic
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/interfaces/i_receipt_repository.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
@@ -172,6 +176,26 @@ void main() {
 
       expect(find.byKey(const Key('import_sync_purchases')), findsOneWidget);
       expect(find.text('Sync purchases'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'shows store connections under loyaltyCards while keeping Sync purchases hidden',
+    (tester) async {
+      await registerImport(connected: true);
+      final modules = FeatureModuleRegistry.parse(
+        File(featureModuleCatalogAsset).readAsStringSync(),
+      );
+      await pumpLocalized(
+        tester,
+        FeatureModuleScope(modules: modules, child: const ImportView()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('import_loyalty_cards')), findsOneWidget);
+      expect(find.text('GROCERY INTEGRATIONS'), findsOneWidget);
+      expect(find.text('Rema'), findsOneWidget);
+      expect(find.byKey(const Key('import_sync_purchases')), findsNothing);
     },
   );
 }

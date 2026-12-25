@@ -884,6 +884,33 @@ void main() async {
 
           expect(find.text('Catalog'), findsOneWidget);
           expect(find.text('Grocery integrations'), findsNothing);
+          expect(find.text('GROCERY INTEGRATIONS'), findsOneWidget);
+        });
+      },
+    );
+
+    testWidgets(
+      'hides store connections in Functionality when loyaltyCards and storePurchaseSync are both off',
+      (tester) async {
+        final modules = FeatureModuleRegistry.parse(
+          File(featureModuleCatalogAsset).readAsStringSync(),
+          remoteEnabled: (key) => key != 'module_loyalty_cards',
+        );
+        await tester.runAsync(() async {
+          await tester.pumpWidget(
+            EasyLocalization(
+              supportedLocales: const [Locale('en'), Locale('nb')],
+              path: 'assets/translations',
+              fallbackLocale: const Locale('en'),
+              child: FeatureModuleScope(
+                modules: modules,
+                child: const _TestWrapper(child: SettingsView()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('GROCERY INTEGRATIONS'), findsNothing);
         });
       },
     );

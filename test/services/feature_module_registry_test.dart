@@ -8,6 +8,7 @@ import 'package:foodsavr/app/routes.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/routes/feature_module_routes.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/app_mode_catalog.dart';
 import 'package:foodsavr/services/app_mode_service.dart';
@@ -618,10 +619,39 @@ void main() {
       '/dashboard',
     );
     expect(
+      anyFeatureModuleRedirect(featureModuleRouteAnyOf['/settings/web-view']!)(
+        _Context(),
+        _State(),
+      ),
+      isNull,
+    );
+    expect(
       featureModuleRedirect(FeatureModuleIds.inventory)(_Context(), _State()),
       isNull,
     );
   });
+
+  test(
+    'anyFeatureModuleRedirect blocks /settings/web-view only when all listed modules are off',
+    () async {
+      addTearDown(getIt.reset);
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = bundledResolver(
+        preferences,
+        off: {'module_loyalty_cards'},
+      );
+      addTearDown(resolver.dispose);
+      getIt.registerSingleton(resolver);
+
+      expect(
+        anyFeatureModuleRedirect(
+          featureModuleRouteAnyOf['/settings/web-view']!,
+        )(_Context(), _State()),
+        '/dashboard',
+      );
+    },
+  );
 
   test(
     'shopping lists, activity, insights, and receipt review redirect while off',

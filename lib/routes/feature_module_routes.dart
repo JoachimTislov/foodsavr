@@ -23,9 +23,19 @@ const featureModuleRoutes = {
   '/select-products': FeatureModuleIds.transfers,
   '/my-inventory': FeatureModuleIds.inventoryData,
   '/shopping-lists': FeatureModuleIds.shoppingLists,
-  '/settings/integrations': FeatureModuleIds.storePurchaseSync,
-  '/settings/web-view': FeatureModuleIds.storePurchaseSync,
   '/cards': FeatureModuleIds.loyaltyCards,
+};
+
+/// Routes unlocked when at least one of their listed modules is enabled.
+const featureModuleRouteAnyOf = {
+  '/settings/integrations': [
+    FeatureModuleIds.loyaltyCards,
+    FeatureModuleIds.storePurchaseSync,
+  ],
+  '/settings/web-view': [
+    FeatureModuleIds.loyaltyCards,
+    FeatureModuleIds.storePurchaseSync,
+  ],
 };
 
 /// Closes an open page whose feature module went off, as by a Remote Config
@@ -38,8 +48,12 @@ void bindFeatureModuleRoutes(GoRouter router, FeatureModuleResolver modules) {
     // A router that is no longer mounted has no navigator to close pages in.
     if (router.routerDelegate.navigatorKey.currentContext == null) return;
     final path = router.state.uri.path;
+    final anyOf = featureModuleRouteAnyOf[path];
     final module = featureModuleRoutes[path];
-    if (module == null || modules.isEnabled(module)) {
+    final isAllowed = anyOf != null
+        ? anyOf.any(modules.isEnabled)
+        : (module == null || modules.isEnabled(module));
+    if (isAllowed) {
       closingPath = '';
       return;
     }

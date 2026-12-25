@@ -80,10 +80,14 @@ class FunctionalitySection extends StatelessWidget {
         if (appModes != null) ...[AppModeSection(modes: appModes), gap],
         if (modules != null) ...[FeatureModulesSection(resolver: modules), gap],
         if (connections != null &&
-            FeatureModuleScope.isEnabled(
-              context,
-              FeatureModuleIds.storePurchaseSync,
-            )) ...[
+            (FeatureModuleScope.isEnabled(
+                  context,
+                  FeatureModuleIds.loyaltyCards,
+                ) ||
+                FeatureModuleScope.isEnabled(
+                  context,
+                  FeatureModuleIds.storePurchaseSync,
+                ))) ...[
           OAuthConnectionsList(controller: connections),
           gap,
         ],

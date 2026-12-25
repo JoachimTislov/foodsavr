@@ -147,10 +147,14 @@ class _ImportViewState extends State<ImportView> {
                 ),
                 onTap: sync.syncing ? null : _syncPurchases,
               ),
-            if (FeatureModuleScope.offersUi(
-                  context,
-                  FeatureModuleIds.storePurchaseSync,
-                ) &&
+            if ((FeatureModuleScope.offersUi(
+                      context,
+                      FeatureModuleIds.loyaltyCards,
+                    ) ||
+                    FeatureModuleScope.offersUi(
+                      context,
+                      FeatureModuleIds.storePurchaseSync,
+                    )) &&
                 getIt.isRegistered<OAuthController>()) ...[
               const SizedBox(height: Material3Config.spacing16),
               OAuthConnectionsList(controller: getIt<OAuthController>()),

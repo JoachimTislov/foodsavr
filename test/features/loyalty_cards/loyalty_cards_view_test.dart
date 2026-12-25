@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -14,10 +16,13 @@ import 'package:foodsavr/features/third_party_integration/interfaces/source_adap
 import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/screen_wake_lock.dart';
 import 'package:foodsavr/services/screen_wake_lock_stub.dart';
 import 'package:foodsavr/views/loyalty_cards_view.dart';
+import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -447,6 +452,68 @@ void main() {
       expect(find.byKey(const Key('delete_manual_card_button')), findsNothing);
       expect(find.text('Connect a store'), findsOneWidget);
     });
+
+    testWidgets(
+      'empty state Connect a store navigates to /import when loyaltyCards is enabled',
+      (tester) async {
+        final controller = buildController();
+        addTearDown(controller.dispose);
+        final modules = FeatureModuleRegistry.parse(
+          File(featureModuleCatalogAsset).readAsStringSync(),
+        );
+        final router = GoRouter(
+          initialLocation: '/cards',
+          routes: [
+            GoRoute(
+              path: '/cards',
+              builder: (context, state) => LoyaltyCardsView(
+                controller: controller,
+                wakeLock: _FakeWakeLock(),
+              ),
+            ),
+            GoRoute(
+              path: '/import',
+              builder: (context, state) => const Scaffold(body: Text('Import')),
+            ),
+            GoRoute(
+              path: '/settings',
+              builder: (context, state) =>
+                  const Scaffold(body: Text('Settings')),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          EasyLocalization(
+            supportedLocales: const [Locale('en')],
+            path: 'assets/translations',
+            assetLoader: translationLoader,
+            fallbackLocale: const Locale('en'),
+            startLocale: const Locale('en'),
+            saveLocale: false,
+            child: FeatureModuleScope(
+              modules: modules,
+              child: Builder(
+                builder: (context) => MaterialApp.router(
+                  localizationsDelegates: context.localizationDelegates,
+                  supportedLocales: context.supportedLocales,
+                  locale: context.locale,
+                  routerConfig: router,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('empty_connect_store_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Import'), findsOneWidget);
+        expect(find.text('Settings'), findsNothing);
+      },
+    );
   });
 
   group('MethodChannelScreenWakeLock', () {

@@ -83,19 +83,25 @@ Page<void> changelogPage(BuildContext context, GoRouterState state) =>
 /// Redirects a module-gated route to [fallback] while [moduleId] is off.
 String? Function(BuildContext context, GoRouterState state)
 featureModuleRedirect(String moduleId, {String fallback = '/dashboard'}) =>
-    (BuildContext context, GoRouterState state) {
-      if (getIt.isRegistered<FeatureModuleResolver>() &&
-          !getIt<FeatureModuleResolver>().isEnabled(moduleId)) {
-        return fallback;
-      }
-      // inventoryData is not a catalog UI surface: expiry mode still opens
-      // the product list. Other non-surface modules stay reachable too.
-      if (getIt.isRegistered<AppModeService>() &&
-          !getIt<AppModeService>().showsUi(moduleId)) {
-        return fallback;
-      }
-      return null;
-    };
+    anyFeatureModuleRedirect([moduleId], fallback: fallback);
+
+/// Redirects a route to [fallback] when none of [moduleIds] allow access.
+String? Function(BuildContext context, GoRouterState state)
+anyFeatureModuleRedirect(
+  Iterable<String> moduleIds, {
+  String fallback = '/dashboard',
+}) => (BuildContext context, GoRouterState state) {
+  final resolver = getIt.isRegistered<FeatureModuleResolver>()
+      ? getIt<FeatureModuleResolver>()
+      : null;
+  final modes = getIt.isRegistered<AppModeService>()
+      ? getIt<AppModeService>()
+      : null;
+  final allowed = moduleIds.any(
+    (id) => (resolver?.isEnabled(id) ?? true) && (modes?.showsUi(id) ?? true),
+  );
+  return allowed ? null : fallback;
+};
 
 /// Redirects `/barcode-scan` away while its feature module is off.
 String? barcodeScanRedirect(BuildContext context, GoRouterState state) =>
@@ -104,6 +110,8 @@ String? barcodeScanRedirect(BuildContext context, GoRouterState state) =>
 /// Redirects a viewing route from the module map, so inventory viewing stays
 /// on [FeatureModuleIds.inventoryData] while `inventory` is off.
 String? mappedFeatureModuleRedirect(BuildContext context, GoRouterState state) {
+  final anyOf = featureModuleRouteAnyOf[state.uri.path];
+  if (anyOf != null) return anyFeatureModuleRedirect(anyOf)(context, state);
   final module = featureModuleRoutes[state.uri.path];
   if (module == null) return null;
   return featureModuleRedirect(module)(context, state);
@@ -414,7 +422,9 @@ final List<StatefulShellBranch> shellBranches = [
           ),
           GoRoute(
             path: 'web-view',
-            redirect: featureModuleRedirect(FeatureModuleIds.storePurchaseSync),
+            redirect: anyFeatureModuleRedirect(
+              featureModuleRouteAnyOf['/settings/web-view']!,
+            ),
             builder: (context, state) => WebView(
               sourceId:
                   state.uri.queryParameters['source'] ??

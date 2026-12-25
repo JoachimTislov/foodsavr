@@ -1,3 +1,7 @@
+## 2026-12-26
+
+- Dagligvareintegrasjoner er nå synlige i Innstillinger → Funksjonalitet og Import når Medlemskort er slått på, slik at du kan koble til butikker uten å slå på skybasert kjøpssynkronisering.
+
 ## 2026-12-24
 
 - Nye handlelister kan opprettes uten navn; listetittelen vises som «Handleliste» til du velger et navn.

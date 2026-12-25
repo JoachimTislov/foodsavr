@@ -1,3 +1,7 @@
+## 2026-12-26
+
+- Grocery store connections are now visible in Settings → Functionality and Import whenever Loyalty Cards is enabled, so you can link stores without enabling cloud purchase sync.
+
 ## 2026-12-24
 
 - New shopping lists can be created without a name; the list title shows as "Shopping list" until you choose a name.
