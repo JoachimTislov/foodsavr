@@ -113,11 +113,13 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
   void _navigateToConnectStore() {
     final router = GoRouter.maybeOf(context);
     if (router == null) return;
-    final storeSyncOn = FeatureModuleScope.isEnabled(
-      context,
-      FeatureModuleIds.storePurchaseSync,
-    );
-    router.push(storeSyncOn ? '/import' : '/settings');
+    final canConnectOnImport =
+        FeatureModuleScope.offersUi(context, FeatureModuleIds.loyaltyCards) ||
+        FeatureModuleScope.offersUi(
+          context,
+          FeatureModuleIds.storePurchaseSync,
+        );
+    router.push(canConnectOnImport ? '/import' : '/settings');
   }
 
   @override
