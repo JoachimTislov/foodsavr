@@ -260,3 +260,8 @@ variable "integration_bff_maintenance_schedule" {
   default     = "0 3 * * *"
 }
 
+variable "scheduler_region" {
+  description = "GCP region for Cloud Scheduler jobs (must be a Cloud Scheduler-supported region such as europe-west1; europe-north1 is unsupported)."
+  type        = string
+  default     = "europe-west1"
+}
