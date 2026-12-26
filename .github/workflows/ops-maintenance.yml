@@ -245,7 +245,7 @@ jobs:
         if: env.POLL == 'true'
         env:
           ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
-          FIREBASE_PLAN: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
+          FIREBASE_PLAN: ${{ vars.FIREBASE_PLAN }}
           INPUT_SOURCE: ${{ inputs.source }}
           project: ${{ steps.target.outputs.project }}
         run: |
@@ -263,8 +263,8 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
           INPUT_DISPATCH: ${{ inputs.dispatch_healing }}
-          AUTO_HEAL_ENABLED: ${{ secrets.AUTO_HEAL_ENABLED || vars.AUTO_HEAL_ENABLED }}
-          FIREBASE_PLAN: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
+          AUTO_HEAL_ENABLED: ${{ vars.AUTO_HEAL_ENABLED }}
+          FIREBASE_PLAN: ${{ vars.FIREBASE_PLAN }}
         run: |
           args=(--input "$RUNNER_TEMP/intake-payload.json" --deployment-level "firebase-${FIREBASE_PLAN:-spark}" --ref "${{ github.event.repository.default_branch }}")
           if [ "$DRY_RUN" = "true" ]; then
@@ -308,8 +308,8 @@ jobs:
         with:
           target-url: ${{ inputs.target_url || secrets.MONITOR_TARGET_URL || vars.MONITOR_TARGET_URL }}
           dry-run: ${{ inputs.dry_run && 'true' || '' }}
-          firebase-plan: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
-          auto-heal-enabled: ${{ secrets.AUTO_HEAL_ENABLED || vars.AUTO_HEAL_ENABLED }}
+          firebase-plan: ${{ vars.FIREBASE_PLAN }}
+          auto-heal-enabled: ${{ vars.AUTO_HEAL_ENABLED }}
           app-id: ${{ secrets.AGENT_APP_ID || vars.AGENT_APP_ID }}
           app-private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
           github-token: ${{ github.token }}

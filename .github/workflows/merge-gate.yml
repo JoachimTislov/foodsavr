@@ -120,8 +120,8 @@ jobs:
           AGENT_APP_SLUG: ${{ secrets.AGENT_APP_SLUG || vars.AGENT_APP_SLUG }}
           MERGE_TRAIN_DEPTH: ${{ secrets.MERGE_TRAIN_DEPTH || vars.MERGE_TRAIN_DEPTH }}
           # Review mode (#594): unset, empty or `false` is manual, anything else auto.
-          AUTO_MERGE: ${{ secrets.AUTO_MERGE || vars.AUTO_MERGE }}
-          AGENT_REVIEW: ${{ secrets.AGENT_REVIEW || vars.AGENT_REVIEW }}
+          AUTO_MERGE: ${{ vars.AUTO_MERGE }}
+          AGENT_REVIEW: ${{ vars.AGENT_REVIEW }}
           # ADR 0012 switch (#729, #949): the gate App token cannot read repository
           # variables, so pass it here instead of `gh variable get`.
           RISK_BYPASS: ${{ secrets.RISK_BYPASS || vars.RISK_BYPASS }}

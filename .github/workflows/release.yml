@@ -218,32 +218,20 @@ jobs:
             echo "docs=$docs"
           } | tee -a "$GITHUB_OUTPUT"
 
-      - name: Check hosting opt-in
-        id: hosting_flag
-        if: steps.ops.outputs.hosting == 'true'
-        env:
-          FIREBASE_HOSTING_ENABLED: ${{ secrets.FIREBASE_HOSTING_ENABLED || vars.FIREBASE_HOSTING_ENABLED }}
-        run: |
-          if [ "$FIREBASE_HOSTING_ENABLED" = "true" ]; then
-            echo "enabled=yes" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=no" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Set up Dart
-        if: steps.ops.outputs.hosting == 'true' && steps.hosting_flag.outputs.enabled == 'yes'
+        if: steps.ops.outputs.hosting == 'true' && vars.FIREBASE_HOSTING_ENABLED == 'true'
         uses: dart-lang/setup-dart@v1
 
       - name: Resolve environment
         id: env
-        if: steps.ops.outputs.hosting == 'true' && steps.hosting_flag.outputs.enabled == 'yes'
+        if: steps.ops.outputs.hosting == 'true' && vars.FIREBASE_HOSTING_ENABLED == 'true'
         working-directory: packages/foodsavr_deploy
         env:
           DEPLOY_INSTANCE: ${{ secrets.DEPLOY_INSTANCE || vars.DEPLOY_INSTANCE }}
           REQUESTED: ${{ inputs.environment || 'auto' }}
           REQUESTED_CHANNEL: ${{ inputs.channel || 'auto' }}
           BRANCH: ${{ github.ref_name }}
-          RELEASE_TOPOLOGY: ${{ secrets.RELEASE_TOPOLOGY || vars.RELEASE_TOPOLOGY || 'single' }}
+          RELEASE_TOPOLOGY: ${{ vars.RELEASE_TOPOLOGY || 'single' }}
         run: |
           skip() {
             echo "::notice::$1"
@@ -345,7 +333,10 @@ jobs:
           [ -n "$INTEGRATION_BFF_URL" ] && args+=("--dart-define=INTEGRATION_BFF_URL=$INTEGRATION_BFF_URL")
           if [ -n "$WEB_ENV_B64" ]; then
             bundled_env="$(python3 -c 'import sys; sys.path.insert(0, "scripts/web"); import deploy_web; print(deploy_web.web_env_b64())')"
-            [ -n "$bundled_env" ] && args+=("--dart-define=BUNDLED_ENV_B64=$bundled_env")
+            if [ -n "$bundled_env" ]; then
+              echo "::add-mask::$bundled_env"
+              args+=("--dart-define=BUNDLED_ENV_B64=$bundled_env")
+            fi
           fi
           flutter build web "${args[@]}"
           python3 scripts/web/deploy_web.py stamp
@@ -512,7 +503,6 @@ jobs:
       RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       WIF_PROVIDER: ${{ secrets[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', needs.plan.outputs.suffix)] || vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', needs.plan.outputs.suffix)] }}
       DEPLOY_SA: ${{ secrets[format('GCP_DEPLOY_SERVICE_ACCOUNT{0}', needs.plan.outputs.suffix)] || vars[format('GCP_DEPLOY_SERVICE_ACCOUNT{0}', needs.plan.outputs.suffix)] }}
-      FIREBASE_PLAN: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
     steps:
       - name: Check deploy configuration
         id: config
@@ -564,12 +554,13 @@ jobs:
           ANDROID_APK_URL: ${{ secrets.ANDROID_APK_URL || vars.ANDROID_APK_URL }}
           RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ secrets[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] || vars[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] }}
           WEB_ACCESS_CODE: ${{ secrets.WEB_ACCESS_CODE || vars.WEB_ACCESS_CODE }}
+          FIREBASE_PLAN: ${{ vars.FIREBASE_PLAN }}
           ERROR_REPORTER: ${{ secrets.ERROR_REPORTER || vars.ERROR_REPORTER }}
           ERROR_COLLECTOR_ENDPOINT: ${{ secrets.ERROR_COLLECTOR_ENDPOINT || vars.ERROR_COLLECTOR_ENDPOINT }}
         run: python3 scripts/web/deploy_web.py build
 
       - name: Upload web source maps (Blaze)
-        if: ${{ steps.config.outputs.ready == 'true' && env.TARGET == 'live' && env.FIREBASE_PLAN == 'blaze' }}
+        if: ${{ steps.config.outputs.ready == 'true' && env.TARGET == 'live' && vars.FIREBASE_PLAN == 'blaze' }}
         run: python3 scripts/web/deploy_web.py sourcemaps
 
       - name: Check Hosting storage budget
@@ -636,8 +627,8 @@ jobs:
           target-url: ${{ needs.hosting-deploy.outputs.url || secrets.MONITOR_TARGET_URL || vars.MONITOR_TARGET_URL }}
           deployed-sha: ${{ github.sha }}
           environment: ${{ needs.hosting-deploy.outputs.url != '' && needs.plan.outputs.flavor || 'production' }}
-          firebase-plan: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
-          auto-heal-enabled: ${{ secrets.AUTO_HEAL_ENABLED || vars.AUTO_HEAL_ENABLED }}
+          firebase-plan: ${{ vars.FIREBASE_PLAN }}
+          auto-heal-enabled: ${{ vars.AUTO_HEAL_ENABLED }}
           app-id: ${{ secrets.AGENT_APP_ID || vars.AGENT_APP_ID }}
           app-private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
           github-token: ${{ github.token }}
@@ -709,7 +700,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      RELEASE_TOPOLOGY: ${{ secrets.RELEASE_TOPOLOGY || vars.RELEASE_TOPOLOGY || 'single' }}
+      RELEASE_TOPOLOGY: ${{ vars.RELEASE_TOPOLOGY || 'single' }}
     steps:
       - name: Skip cleanly in single-branch topology
         if: env.RELEASE_TOPOLOGY == 'single'

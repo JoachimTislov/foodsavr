@@ -533,6 +533,28 @@ def select_channel(env_name: str, requested: str, target: str) -> str:
     return channel
 
 
+def local_dotenv_value(name: str, env_path: Path | None = None) -> str:
+    """Resolve `name` from os.environ first, then from local dotenv without calling gh variable get."""
+    value = os.environ.get(name, "").strip()
+    if value:
+        return value
+    dotenv = env_path or (ROOT / "assets/.env")
+    if not dotenv.is_file():
+        return ""
+    for line in dotenv.read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, raw = stripped.split("=", 1)
+        if key.strip() != name:
+            continue
+        raw = raw.strip()
+        if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in {"'", '"'}:
+            raw = raw[1:-1].strip()
+        return raw
+    return ""
+
+
 def actions_variable(name: str) -> str:
     """Environment first, then the repository's Actions variable via your `gh` login."""
     if os.environ.get(name):
@@ -614,7 +636,7 @@ def cmd_local(args: argparse.Namespace) -> int:
             return 1
     check_firebase_login()
     optional = {
-        "INTEGRATION_BFF_URL": actions_variable("INTEGRATION_BFF_URL"),
+        "INTEGRATION_BFF_URL": local_dotenv_value("INTEGRATION_BFF_URL"),
         "RECAPTCHA_ENTERPRISE_SITE_KEY": actions_variable(f"RECAPTCHA_ENTERPRISE_SITE_KEY{suffix}"),
         "FIREBASE_PLAN": actions_variable("FIREBASE_PLAN"),
         "ERROR_REPORTER": actions_variable("ERROR_REPORTER"),

@@ -74,8 +74,8 @@ whose channel the selected environment does not deploy fails with an error listi
 environment and channel pairs; `make deploy-web` refuses the same. It builds the web
 app with the remote-backend app flavor (`--dart-define=FLAVOR=production`; web builds cannot pass
 `--flavor`) and `--dart-define=DEPLOY_ENVIRONMENT=<environment>`, which selects that environment's
-Firebase options, and deploys to its Firebase project, web app and site. All deployments are skipped unless the owner explicitly sets repository secret
-`FIREBASE_HOSTING_ENABLED=true` (with legacy variable fallback tracked for removal in #1111). Keep it unset while Hosting is disabled;
+Firebase options, and deploys to its Firebase project, web app and site. All deployments are skipped unless the owner explicitly sets repository variable
+`FIREBASE_HOSTING_ENABLED=true` (bare boolean/enum switches such as `FIREBASE_HOSTING_ENABLED`, `AUTO_MERGE`, `AGENT_REVIEW`, `AUTO_HEAL_ENABLED`, `AUTO_HEAL_MERGE`, `FIREBASE_PLAN`, and `RELEASE_TOPOLOGY` stay on `vars.*` until #1111 migrates them to a non-colliding secret bundle, preventing `"true"`/`"spark"`/`"single"` from masking `$GITHUB_OUTPUT` lines). Keep it unset while Hosting is disabled;
 merging the workflow does not authorize enabling it.
 Previews are manual only (`workflow_dispatch`, target `preview`: channel named after the branch,
 expiring after input `expires` (default `4h`), linked on its PR; target `live` deploys live). It signs in
@@ -94,7 +94,7 @@ Before each deploy `scripts/web/hosting_storage_guard.py` flags builds over 5 GB
 in budget: above 8 GB it deletes preview channels oldest-first and skips a
 preview that would not fit; a live deploy may also delete live versions older
 than the 3 latest to stay under 10 GB, and fails only if that is not enough.
-Hosted web builds keep the served `assets/.env` empty, including the Widgetbook compile, and intentionally do not bundle the mobile-only `APP_ENV` secret because third-party store integrations are `mobile_only` on web. When optional public web-only config is supplied via `WEB_ENV_B64` (or local `WEB_ENV_FILE`) or `INTEGRATION_BFF_URL`, `scripts/web/deploy_web.py` refuses credential-like keys in dotenv payloads, masks `BUNDLED_ENV_B64`, `INTEGRATION_BFF_URL`, and `WEB_ACCESS_CODE` in Flutter build logs, and passes them via `--dart-define=...`, while local `flutter run` still reads local `assets/.env`. Workflows prefer GitHub Actions `secrets.*` for all build/deploy configuration (falling back to legacy `vars.*` during migration tracked in #1111). An absent or empty web env is valid: the app starts with an empty environment (`lib/utils/env_loader.dart`) and integrations that need keys fail at use time.
+Hosted web builds keep the served `assets/.env` empty, including the Widgetbook compile, and intentionally do not bundle the mobile-only `APP_ENV` secret because third-party store integrations are `mobile_only` on web. When optional public web-only config is supplied via `WEB_ENV_B64` (or local `WEB_ENV_FILE`) or `INTEGRATION_BFF_URL`, `scripts/web/deploy_web.py` refuses credential-like keys in dotenv payloads, masks `BUNDLED_ENV_B64`, `INTEGRATION_BFF_URL`, and `WEB_ACCESS_CODE` in Flutter build logs, and passes them via `--dart-define=...`, while local `flutter run` still reads local `assets/.env` (and `deploy_web.py local` falls back to local `assets/.env` for `INTEGRATION_BFF_URL` rather than querying a GitHub variable). Workflows prefer GitHub Actions `secrets.*` for identifiers, URLs, keys, and JSON payloads (falling back to legacy `vars.*` during migration tracked in #1111), while keeping bare boolean/enum switches on `vars.*` until #1111 moves them to a non-colliding secret bundle. An absent or empty web env is valid: the app starts with an empty environment (`lib/utils/env_loader.dart`) and integrations that need keys fail at use time.
 
 ## Cloud infrastructure
 
