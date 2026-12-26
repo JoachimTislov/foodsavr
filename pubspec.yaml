@@ -68,7 +68,7 @@ dependencies:
     path: packages/core
   jobs:
     path: packages/jobs
-  path_provider: ^2.1.5 # BSD-3-Clause
+  path_provider: ^2.1.7 # BSD-3-Clause
   path: ^1.9.1 # BSD-3-Clause
   mobile_scanner: ^7.5.1 # BSD-3-Clause
   yaml: ^3.1.4 # MIT
