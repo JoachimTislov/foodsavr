@@ -19,7 +19,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 
 - Every agent commit carries an `Agent-Session: <harness>:<id>` trailer. Install hooks with `make hooks` (the commit fails, including amend, when an agent session cannot be stamped). A clone without hooks must pass `scripts/agents/agentctl check-push` before push. Set `AGENT_SESSION_ID=<harness>:<id>` if detection is unavailable. CI runs the base branch's `agentctl check-pr`; it enforces the trailer and the PR template (a non-empty `Model-Used`, `Door`, `Blast Radius` and `Closes: #N`) on agent PRs, whatever the harness. The body carries only `Model-Used`: the commits' `Agent-Session` trailer already identifies the session and harness, so the body must not repeat `Agent-Session`, `Harness` or an author field.
 - Use [knowledge](.agents/skills/knowledge/SKILL.md) for code rationale, delivery history and resuming earlier work.
-- Check health with `scripts/agents/agentctl status` or `make agent-status`. Use `--offline` in CI.
+- Check health with `scripts/agents/agentctl status` or `make agent-status`. Use `--offline` in CI. Inspect combined harness + API/CI token and cost usage with `scripts/agents/agentctl usage --overview [--format table|json|markdown]`.
 
 ## Skills
 
@@ -31,6 +31,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 ## Workflow
 
 - Task order: (1) existing PRs, (2) open issues, (3) new issues from the `TODO.md` backlog.
+- Orchestration defaults to the cheapest capable model (`orchestration` work route, `antigravity/gemini-helium` at `tier: "fast"`, `reasoning_effort: "low"` in [.agents/runners/router.json](.agents/runners/router.json) and [.agents/runners/providers.json](.agents/runners/providers.json)); delegate code, review, architecture, and security tasks to specialist/deep routes.
 - The main working folder is for meta tasks (agents, docs, research); source-code changes go in a worktree (`make worktree name=<issue>`), which fetches `origin` and starts a new branch at `origin/develop`.
 - Local shell: run commands with absolute paths, give non-interactive commands `< /dev/null`, bound long `git commit`/`git push` and test suites with `timeout`, and use `git switch` / `git switch -c` for branches.
 - `make check` (analyze, format, test, locale-check) is green before every commit. After two consecutive failures, stop retrying blindly and diagnose. Continue when the cause points to a low-risk, reversible fix; otherwise ask (headless: record the blocker), blocking only the dependent work.

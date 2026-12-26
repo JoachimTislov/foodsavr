@@ -35,7 +35,7 @@
         "properties": {
           "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
           "role": {"type": "string"},
-          "work_type": {"enum": ["triage", "research", "documentation", "review", "testing", "implementation", "refactoring", "architecture", "security"]},
+          "work_type": {"enum": ["orchestration", "triage", "research", "documentation", "review", "testing", "implementation", "refactoring", "architecture", "security"]},
           "tier": {"enum": ["fast", "balanced", "deep", "code-specialist"]},
           "model": {"type": "string", "minLength": 1},
           "prompt": {"type": "string", "minLength": 1},

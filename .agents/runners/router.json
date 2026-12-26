@@ -33,9 +33,17 @@
   ],
   "model_tiers": {
     "fast": {
-      "description": "Low-latency triage, classification, and lightweight checks.",
+      "description": "Low-latency orchestration, triage, classification, and lightweight checks.",
       "default_reasoning_effort": "low",
-      "models": ["gemini-3.8-flash", "claude-haiku-5-5", "opencode/claude-haiku-5-5", "composer-2.5"]
+      "models": [
+        "gemini-helium",
+        "zai-glm-5-3-flash",
+        "mistral-5-0-nano",
+        "composer-2.5",
+        "gemini-3.8-flash",
+        "claude-haiku-5-5",
+        "opencode/claude-haiku-5-5"
+      ]
     },
     "balanced": {
       "description": "General research, documentation, verification, and standard code work.",
@@ -54,18 +62,34 @@
     }
   },
   "work_routes": {
+    "orchestration": {
+      "tier": "fast",
+      "reasoning_effort": "low",
+      "preferences": [
+        {"provider": "antigravity", "model": "gemini-helium"},
+        {"provider": "opencode", "model": "zai-glm-5-3-flash"},
+        {"provider": "opencode", "model": "opencode/claude-haiku-5-5"},
+        {"provider": "cursor", "model": "composer-2.5"},
+        {"provider": "vibe", "model": "mistral-5-0-nano"},
+        {"provider": "gemini", "model": "gemini-3.8-flash"},
+        {"provider": "claude", "model": "claude-haiku-5-5"},
+        {"provider": "copilot", "model": "claude-sonnet-5-5"},
+        {"provider": "codex", "model": "gpt-6.2-sol"}
+      ]
+    },
     "triage": {
       "tier": "fast",
       "reasoning_effort": "low",
       "preferences": [
-        {"provider": "antigravity", "model": "gemini-3.8-flash"},
+        {"provider": "antigravity", "model": "gemini-helium"},
+        {"provider": "opencode", "model": "zai-glm-5-3-flash"},
         {"provider": "gemini", "model": "gemini-3.8-flash"},
         {"provider": "claude", "model": "claude-haiku-5-5"},
         {"provider": "opencode", "model": "opencode/claude-haiku-5-5"},
-        {"provider": "codex", "model": "gpt-6.2-sol"},
-        {"provider": "vibe", "model": "mistral-large-3"},
+        {"provider": "cursor", "model": "composer-2.5"},
+        {"provider": "vibe", "model": "mistral-5-0-nano"},
         {"provider": "copilot", "model": "claude-sonnet-5-5"},
-        {"provider": "cursor", "model": "composer-2.5"}
+        {"provider": "codex", "model": "gpt-6.2-sol"}
       ]
     },
     "research": {

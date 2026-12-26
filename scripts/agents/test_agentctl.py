@@ -1765,6 +1765,7 @@ class AgentctlTest(unittest.TestCase):
         self.assertEqual(router["decision_provider"]["api_key_env"], "ROUTER_API_KEY")
         self.assertEqual(router["decision_provider"]["model_env"], "ROUTER_MODEL")
         cases = [
+            ("orchestration", {"role": "orchestrator", "prompt": "Orchestrate and dispatch parallel lanes"}, "read-only"),
             ("triage", {"role": "triage-bot", "prompt": "Classify incoming issue"}, "read-only"),
             ("research", {"role": "researcher", "prompt": "Investigate package alternatives", "skills": ["research"]}, "read-only"),
             ("documentation", {"role": "docs-writer", "prompt": "Update README guide", "skills": ["docs-writer"]}, "read-only"),
@@ -1946,10 +1947,11 @@ class AgentctlTest(unittest.TestCase):
             matrix_res = self.run_cli("router", "matrix", database=db)
             matrix = json.loads(matrix_res.stdout)
             self.assertEqual(set(matrix["work_types"]), {
-                "triage", "research", "documentation", "review",
+                "orchestration", "triage", "research", "documentation", "review",
                 "testing", "implementation", "refactoring", "architecture", "security",
             })
             self.assertIn("code-specialist", matrix["tiers"])
+            self.assertIn("gemini-helium", matrix["providers"]["antigravity"]["models"])
             self.assertIn("gemini-4-neon", matrix["providers"]["gemini"]["models"])
 
             decide_res = self.run_cli(
@@ -1988,6 +1990,69 @@ class AgentctlTest(unittest.TestCase):
             errors = "\n".join(module.validate_workflow_file(invalid_path))
             self.assertIn("invalid work_type", errors)
             self.assertIn("invalid tier", errors)
+
+    def test_cheapest_orchestration_policy_and_billing_manifest_validation(self) -> None:
+        module = load_agentctl_module()
+        runners_data = json.loads((ROOT / ".agents/runners/providers.json").read_text())
+        router_data = json.loads((ROOT / ".agents/runners/router.json").read_text())
+        specs = runners_data["providers"]
+
+        agy = specs["antigravity"]
+        self.assertEqual(agy["default_model"], "gemini-helium")
+        helium = agy["models"]["gemini-helium"]
+        self.assertEqual(helium["tier"], "fast")
+        self.assertEqual(helium["cost_rank"], 1)
+        self.assertEqual(helium["speed_rank"], 1)
+        self.assertEqual(helium["reasoning_effort"], "low")
+        self.assertIn("orchestration", helium["work_types"])
+
+        readonly_wf = {
+            "id": "orch-test",
+            "objective": "Coordinate subagents",
+            "permissions": {"filesystem": "read-only", "network": "none", "git": "read-only", "github": "none"},
+        }
+        for work_type, role in (("orchestration", "orchestrator"), ("triage", "triage-bot")):
+            step = {"id": "coord", "role": role, "work_type": work_type, "prompt": "Coordinate tasks"}
+            decision, profile, _ = module.resolve_step_route(
+                readonly_wf, step, ["antigravity", "claude", "codex", "gemini"], specs, router_data,
+            )
+            self.assertIsNotNone(decision)
+            assert decision is not None
+            self.assertEqual(profile.work_type.value, work_type)
+            self.assertEqual(decision.provider, "antigravity")
+            self.assertEqual(decision.model, "gemini-helium")
+            self.assertEqual(decision.reasoning_effort, "low")
+
+        for specialist_wt, fs in (
+            ("implementation", "workspace-write"),
+            ("review", "read-only"),
+            ("architecture", "read-only"),
+            ("security", "read-only"),
+        ):
+            spec_wf = {
+                "id": f"spec-{specialist_wt}",
+                "objective": f"Execute {specialist_wt}",
+                "permissions": {"filesystem": fs, "network": "none", "git": "read-only", "github": "none"},
+            }
+            step = {"id": "work", "work_type": specialist_wt, "prompt": f"Run {specialist_wt}"}
+            decision, _, _ = module.resolve_step_route(
+                spec_wf, step, ["antigravity", "claude", "codex", "gemini"], specs, router_data,
+            )
+            self.assertIsNotNone(decision)
+            assert decision is not None
+            self.assertNotEqual(decision.model, "gemini-helium")
+
+        self.assertEqual(module.validate_declarative_manifests(), [])
+        with tempfile.TemporaryDirectory() as directory:
+            bad_providers = Path(directory) / "providers.json"
+            mutated = json.loads((ROOT / ".agents/runners/providers.json").read_text())
+            mutated["providers"]["antigravity"]["billing_mode"] = "free-forever"
+            mutated["providers"]["gemini"]["models"]["gemini-3.8-flash"]["input_usd_per_1m"] = -1.0
+            bad_providers.write_text(json.dumps(mutated))
+            with patch.object(module, "RUNNERS", bad_providers):
+                errors = "\n".join(module.validate_declarative_manifests())
+            self.assertIn("billing_mode is invalid", errors)
+            self.assertIn("input_usd_per_1m must be a non-negative number", errors)
 
     def test_audit_fixes_sha_redaction_memoization_and_doc_api_exclusion(self) -> None:
         module = load_agentctl_module()

@@ -7,16 +7,19 @@
       "prompt_mode": "stdin",
       "model_flag": "--model",
       "default_model": "gpt-6.2-sol",
+      "billing_mode": "subscription-quota",
       "models": {
         "gpt-6.2-sol": {
           "tier": "code-specialist",
           "work_types": ["implementation", "refactoring", "testing", "review"],
-          "reasoning_effort": "high"
+          "reasoning_effort": "high",
+          "cost_rank": 2
         },
         "gpt-6.1-terra": {
           "tier": "deep",
           "work_types": ["architecture", "security", "review"],
-          "reasoning_effort": "xhigh"
+          "reasoning_effort": "xhigh",
+          "cost_rank": 3
         }
       },
       "enforces_read_only": true,
@@ -39,21 +42,26 @@
       "prompt_mode": "stdin",
       "model_flag": "--model",
       "default_model": "claude-sonnet-5-5",
+      "billing_mode": "subscription-quota",
       "models": {
         "claude-haiku-5-5": {
           "tier": "fast",
-          "work_types": ["triage", "documentation", "research"],
-          "reasoning_effort": "low"
+          "work_types": ["orchestration", "triage", "documentation", "research"],
+          "reasoning_effort": "low",
+          "cost_rank": 1,
+          "speed_rank": 1
         },
         "claude-sonnet-5-5": {
           "tier": "balanced",
           "work_types": ["implementation", "review", "testing", "refactoring", "documentation", "research"],
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "cost_rank": 2
         },
         "claude-opus-5-5": {
           "tier": "deep",
           "work_types": ["architecture", "security", "review", "refactoring"],
-          "reasoning_effort": "high"
+          "reasoning_effort": "high",
+          "cost_rank": 3
         }
       },
       "enforces_read_only": true,
@@ -77,41 +85,50 @@
       "prompt_flag": "--print",
       "max_prompt_argv_bytes": 131071,
       "model_flag": "--model",
-      "default_model": "gemini-4-hydrogen",
+      "default_model": "gemini-helium",
+      "billing_mode": "subscription-quota",
       "cost_rank": 1,
-      "strengths": ["audit", "implementation", "testing", "review", "ci-triage", "low-harness-overhead"],
+      "strengths": ["orchestration", "audit", "implementation", "testing", "review", "ci-triage", "low-harness-overhead"],
       "models": {
-        "gemini-4-hydrogen": {
-          "tier": "deep",
-          "work_types": ["implementation", "refactoring", "review", "architecture", "security"],
-          "reasoning_effort": "high",
+        "gemini-helium": {
+          "tier": "fast",
+          "work_types": ["orchestration", "triage", "documentation", "research"],
+          "reasoning_effort": "low",
+          "cost_rank": 1,
+          "speed_rank": 1,
+          "strengths": ["orchestration", "triage", "ci-triage", "delegation", "low-cost"]
+        },
+        "gemini-3.8-flash": {
+          "tier": "fast",
+          "work_types": ["orchestration", "triage", "documentation", "research"],
+          "reasoning_effort": "low",
           "cost_rank": 2,
-          "speed_rank": 2,
-          "strengths": ["implementation", "refactoring", "review", "deep-reasoning"]
+          "speed_rank": 1,
+          "strengths": ["triage", "ci-triage", "fast-classification"]
         },
         "gemini-4-neon": {
           "tier": "balanced",
           "work_types": ["research", "documentation", "testing", "review"],
           "reasoning_effort": "medium",
-          "cost_rank": 1,
-          "speed_rank": 1,
+          "cost_rank": 2,
+          "speed_rank": 2,
           "strengths": ["research", "documentation", "testing", "low-latency"]
+        },
+        "gemini-4-hydrogen": {
+          "tier": "deep",
+          "work_types": ["implementation", "refactoring", "review", "architecture", "security"],
+          "reasoning_effort": "high",
+          "cost_rank": 3,
+          "speed_rank": 2,
+          "strengths": ["implementation", "refactoring", "review", "deep-reasoning"]
         },
         "gemini-4-argon": {
           "tier": "deep",
           "work_types": ["architecture", "security", "review", "research"],
           "reasoning_effort": "xhigh",
-          "cost_rank": 3,
+          "cost_rank": 4,
           "speed_rank": 3,
           "strengths": ["architecture", "security", "audit", "complex-analysis"]
-        },
-        "gemini-3.8-flash": {
-          "tier": "fast",
-          "work_types": ["triage", "documentation", "research"],
-          "reasoning_effort": "low",
-          "cost_rank": 1,
-          "speed_rank": 1,
-          "strengths": ["triage", "ci-triage", "fast-classification"]
         }
       },
       "enforces_read_only": true,
@@ -143,16 +160,27 @@
       "prompt_mode": "argument",
       "model_flag": "--model",
       "default_model": "opencode/claude-haiku-5-5",
+      "billing_mode": "unknown",
       "models": {
+        "zai-glm-5-3-flash": {
+          "tier": "fast",
+          "work_types": ["orchestration", "triage", "documentation", "research"],
+          "reasoning_effort": "low",
+          "cost_rank": 1,
+          "speed_rank": 1
+        },
         "opencode/claude-haiku-5-5": {
           "tier": "fast",
-          "work_types": ["triage", "documentation", "research"],
-          "reasoning_effort": "low"
+          "work_types": ["orchestration", "triage", "documentation", "research"],
+          "reasoning_effort": "low",
+          "cost_rank": 2,
+          "speed_rank": 1
         },
         "opencode/claude-sonnet-5-5": {
           "tier": "balanced",
           "work_types": ["implementation", "testing", "review", "refactoring"],
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "cost_rank": 3
         }
       },
       "enforces_read_only": false,
@@ -168,26 +196,32 @@
       "prompt_mode": "argument",
       "model_flag": "--model",
       "default_model": "gemini-4-neon",
+      "billing_mode": "metered-api",
       "models": {
         "gemini-3.8-flash": {
           "tier": "fast",
-          "work_types": ["triage", "documentation"],
-          "reasoning_effort": "low"
+          "work_types": ["orchestration", "triage", "documentation"],
+          "reasoning_effort": "low",
+          "cost_rank": 1,
+          "speed_rank": 1
         },
         "gemini-4-neon": {
           "tier": "balanced",
           "work_types": ["research", "documentation", "testing", "review"],
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "cost_rank": 2
         },
         "gemini-4-hydrogen": {
           "tier": "deep",
           "work_types": ["implementation", "refactoring", "architecture", "security"],
-          "reasoning_effort": "high"
+          "reasoning_effort": "high",
+          "cost_rank": 3
         },
         "gemini-4-argon": {
           "tier": "deep",
           "work_types": ["architecture", "security", "research"],
-          "reasoning_effort": "xhigh"
+          "reasoning_effort": "xhigh",
+          "cost_rank": 4
         }
       },
       "enforces_read_only": false,
@@ -204,16 +238,26 @@
       "prompt_flag": "--prompt",
       "model_flag": "--model",
       "default_model": "devstral-2",
+      "billing_mode": "unknown",
       "models": {
+        "mistral-5-0-nano": {
+          "tier": "fast",
+          "work_types": ["orchestration", "triage", "documentation"],
+          "reasoning_effort": "low",
+          "cost_rank": 1,
+          "speed_rank": 1
+        },
         "devstral-2": {
           "tier": "code-specialist",
           "work_types": ["implementation", "refactoring", "testing"],
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "cost_rank": 2
         },
         "mistral-large-3": {
           "tier": "balanced",
           "work_types": ["research", "documentation", "review"],
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "cost_rank": 3
         }
       },
       "enforces_read_only": false,
@@ -230,16 +274,19 @@
       "prompt_flag": "--prompt",
       "model_flag": "--model",
       "default_model": "gpt-6.2-sol",
+      "billing_mode": "subscription-quota",
       "models": {
         "gpt-6.2-sol": {
           "tier": "code-specialist",
           "work_types": ["implementation", "refactoring", "testing", "review"],
-          "reasoning_effort": "high"
+          "reasoning_effort": "high",
+          "cost_rank": 2
         },
         "claude-sonnet-5-5": {
           "tier": "balanced",
-          "work_types": ["research", "documentation", "review"],
-          "reasoning_effort": "medium"
+          "work_types": ["orchestration", "research", "documentation", "review"],
+          "reasoning_effort": "medium",
+          "cost_rank": 2
         }
       },
       "enforces_read_only": false,
@@ -255,21 +302,26 @@
       "prompt_mode": "stdin",
       "model_flag": "--model",
       "default_model": "grok-4.7",
+      "billing_mode": "subscription-quota",
       "models": {
         "composer-2.5": {
           "tier": "fast",
-          "work_types": ["triage", "documentation", "research"],
-          "reasoning_effort": "low"
+          "work_types": ["orchestration", "triage", "documentation", "research"],
+          "reasoning_effort": "low",
+          "cost_rank": 1,
+          "speed_rank": 1
         },
         "grok-4.7": {
           "tier": "balanced",
           "work_types": ["implementation", "review", "testing", "refactoring", "documentation", "research"],
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "cost_rank": 2
         },
         "claude-opus-5-5": {
           "tier": "deep",
           "work_types": ["architecture", "security", "review", "refactoring"],
-          "reasoning_effort": "high"
+          "reasoning_effort": "high",
+          "cost_rank": 3
         }
       },
       "enforces_read_only": true,

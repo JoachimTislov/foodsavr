@@ -87,3 +87,35 @@ Setup, diagnostics, and overrides:
 - `scripts/agents/agentctl router status` and `scripts/agents/agentctl router configure`:
   inspect readiness/credentials (without printing secret values) and update or
   emit validated router and policy allowlist configurations.
+
+### Cheapest-model orchestration policy
+
+`orchestration` and `triage` are fast-tier, low-effort routes in `router.json`
+prioritizing the lowest-cost policy-safe model (`antigravity/gemini-helium`
+first, `reasoning_effort: "low"`, with deterministic local tie-breaking by
+`cost_rank` and `speed_rank`). Specialist/deep routes (`implementation`,
+`refactoring`, `review`, `architecture`, `security`) remain mapped to stronger
+code and reasoning models (`gemini-4-hydrogen`, `claude-opus-5-5`,
+`gpt-6.2-sol`, etc.).
+
+## Usage, billing metadata, and cost overview
+
+`providers.json` (validated by `providers.schema.json`) supports optional
+billing metadata at the provider and model levels:
+
+- `billing_mode`: `"subscription-quota"`, `"metered-api"`, or `"unknown"`.
+- Optional unit rates (`input_usd_per_1m`, `output_usd_per_1m`,
+  `cached_input_usd_per_1m`) when known; omitted rates are reported as
+  `pricing unknown` rather than guessed.
+
+Run `scripts/agents/agentctl usage --overview [--format table|json|markdown] [--since 7d|all]`
+(add `--offline` in CI to skip live quota probes) to view a unified breakdown
+across:
+
+- **Harness usage:** local `agentctl` runs (`.agents/state/runs/*/result.json`
+  and `events.jsonl`), telemetry SQLite/JSONL records, and local T3 Code,
+  Claude Code, Codex, and Antigravity session transcripts.
+- **API & CI usage:** `github-actions` telemetry records, `ROUTER_*` decision
+  logs (`--router-log`), and metered API snapshots (`--api-usage`).
+- **Billing & role separation:** keeps `subscription-quota` usage distinct from
+  `metered-api` USD spend and splits `orchestrator` vs `worker` token share.
