@@ -1,0 +1,80 @@
+{
+  "id": "design-suggestions",
+  "title": "Ported app design & layout suggestions",
+  "description": "Side-by-side comparison of the ported FoodSavr app design (real ProductIcon colors, ExpiringItemCard, CollectionCard, SettingsSection, SegmentedPill, zero giant M3 boxes) alongside 6 distinct layout suggestions for Dashboard, Inventory, Shopping, and Settings.",
+  "order": 0,
+  "design": "A12",
+  "start": "dashboard-app",
+  "steps": [
+    {
+      "id": "dashboard-app",
+      "screen": "dashboard/dashboard-variants",
+      "state": "full",
+      "title": "Dashboard · Ported app",
+      "note": "Real FoodSavr DashboardActionButton wrap (Scan, Create, Import) + ExpiringItemCard rows on canvas + CollectionCard list rows.",
+      "on": {
+        "open-scan": "dashboard-sugg-hub"
+      }
+    },
+    {
+      "id": "dashboard-sugg-hub",
+      "screen": "dashboard/dashboard-variants",
+      "state": "suggestion-action-hub",
+      "title": "Suggestion A · 4-action hub",
+      "note": "Progressive disclosure launchpad: Lists hero card + 3 clean single-line Scan/Create/Import tiles + compact Use soon strip.",
+      "on": {
+        "open-scan": "dashboard-sugg-glance"
+      }
+    },
+    {
+      "id": "dashboard-sugg-glance",
+      "screen": "dashboard/dashboard-variants",
+      "state": "suggestion-glance-first",
+      "title": "Suggestion B · Insight strip",
+      "note": "Compact InsightTile strip + Use-first ExpiringItemCard rows + zero top button clutter (Scan & + live in thumb-reach bottom dock).",
+      "on": {
+        "open-scan": "dashboard-sugg-today"
+      }
+    },
+    {
+      "id": "dashboard-sugg-today",
+      "screen": "dashboard/dashboard-variants",
+      "state": "suggestion-focus-today",
+      "title": "Suggestion C · Calm Today",
+      "note": "Editorial single-focus Today view: horizontal list jump chips + priority expiry list with maximum breathing room.",
+      "on": {
+        "mode-inventory": "inventory-compact"
+      }
+    },
+    {
+      "id": "inventory-compact",
+      "screen": "modes/mode-shell",
+      "state": "inventory-compact-app",
+      "title": "Suggestion · Dense Inventory",
+      "note": "Ported ProductCardCompact rows (4px status accent bar, category ProductIcon, x1 badge, right-aligned status) fitting 7+ rows without scrolling.",
+      "on": {
+        "toggle-modes": "shopping-inline"
+      }
+    },
+    {
+      "id": "shopping-inline",
+      "screen": "modes/mode-shell",
+      "state": "shopping-inline-suggest",
+      "title": "Suggestion · Inline Shopping",
+      "note": "Compact tonal \"4 suggested\" chip inline beside the store picker + individual ShoppingListItemCard rows with -/+ steppers and zero dots menus.",
+      "on": {
+        "open-settings": "settings-tiles"
+      }
+    },
+    {
+      "id": "settings-tiles",
+      "screen": "settings/settings",
+      "state": "suggestion-compact-tiles",
+      "title": "Suggestion · 2×2 Settings",
+      "note": "Compact 2×2 settings category tiles above a single-row Appearance bar with icon-only Theme SegmentedPill and EN/NB toggle.",
+      "on": {
+        "mode-dashboard": "dashboard-app"
+      }
+    }
+  ]
+}

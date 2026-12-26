@@ -1,7 +1,7 @@
-// Compact single-page Settings (F3) with merged Appearance (Theme + Language)
-// and merged About (Changelog + Legal + Open-source licenses + Version).
-// Recommended Option A: Open-source licenses sits as one row inside About and
-// opens the dedicated /settings/licenses route (F12).
+// Settings (F3): Ported directly from lib/widgets/settings/settings_section.dart,
+// settings_icon.dart, and segmented_pill.dart (outside uppercase headers, flat
+// 20px surfaceContainer groups, circular SettingsIcon, primary SegmentedPill),
+// plus a compact 2x2 Quick Tiles suggestion. Fits cleanly on one screen.
 
 const RAIL_MODES = [
   { id: 'dashboard', label: 'Dashboard', icon: 'home_outlined', selectedIcon: 'home', action: 'mode-dashboard' },
@@ -15,34 +15,134 @@ const SECONDARY_MODES = [
 ];
 
 export default {
-  title: 'Settings (single-page)',
+  title: 'Settings (single-screen)',
   design: 'F3',
   states: {
     default: {
-      label: 'Compact single-page Settings with About licenses row',
+      label: 'Ported app SettingsSection + SegmentedPill',
+      variant: 'app',
       variants: ['compact-light', 'medium-light', 'medium-dark', 'expanded-light'],
     },
+    'suggestion-compact-tiles': {
+      label: 'Suggestion · 2×2 Quick tiles + inline bar',
+      variant: 'tiles',
+      variants: ['compact-light', 'medium-light', 'expanded-light'],
+    },
   },
-  render({ c }) {
-    const accountSection = c.section({
-      title: 'Account',
-      trailing: c.button({ kind: 'text', label: 'Sign out', action: 'sign-out' }),
-      children: c.layout({
-        kind: 'stack',
-        gap: 'item',
+  render({ variant, c }) {
+    if (variant === 'tiles') {
+      const tileGrid = c.layout({
+        kind: 'grid',
+        cols: { compact: 2, medium: 2, expanded: 4 },
         children: [
-          c.factList({
-            facts: [
-              { label: 'Signed in as', value: 'Joachim · joachim@example.com' },
-              { label: 'Plan', value: 'Household beta' },
-            ],
+          c.actionRow({
+            variant: 'tile',
+            icon: 'person_outline',
+            title: 'Account',
+            text: 'Joachim · Google',
+            action: 'open-account',
           }),
-          c.layout({
-            kind: 'row',
-            gap: 'item',
-            children: [
-              c.button({ kind: 'text', icon: 'delete_outline', label: 'Delete account', danger: true, action: 'delete-account' }),
-            ],
+          c.actionRow({
+            variant: 'tile',
+            icon: 'tune',
+            title: 'Features & modes',
+            text: 'Modules · Switcher',
+            action: 'open-mode-switcher',
+          }),
+          c.actionRow({
+            variant: 'tile',
+            icon: 'import_export',
+            title: 'Backup & export',
+            text: 'JSON export · Restore',
+            action: 'open-export',
+          }),
+          c.actionRow({
+            variant: 'tile',
+            icon: 'info_outline',
+            title: 'About & legal',
+            text: 'Licenses · v1.12.13',
+            action: 'open-licenses',
+          }),
+        ],
+      });
+
+      const appearanceBar = c.section({
+        title: 'Appearance',
+        surface: 'group',
+        children: c.layout({
+          kind: 'spread',
+          gap: 'item',
+          children: [
+            c.segmented({
+              ariaLabel: 'Theme mode',
+              options: [
+                { icon: 'brightness_auto', ariaLabel: 'System theme', selected: true, action: 'theme-system' },
+                { icon: 'light_mode', ariaLabel: 'Light theme', action: 'theme-light' },
+                { icon: 'dark_mode', ariaLabel: 'Dark theme', action: 'theme-dark' },
+              ],
+            }),
+            c.segmented({
+              ariaLabel: 'App language',
+              options: [
+                { label: 'EN', selected: true, action: 'lang-en' },
+                { label: 'NB', action: 'lang-nb' },
+              ],
+            }),
+          ],
+        }),
+      });
+
+      return c.adaptiveShell({
+        mode: 'settings',
+        modes: RAIL_MODES,
+        secondaryModes: SECONDARY_MODES,
+        showFab: false,
+        omitTitle: true,
+        crumbs: [
+          { label: 'Dashboard', action: 'mode-dashboard' },
+          { label: 'Settings' },
+        ],
+        title: 'Settings',
+        actionSettings: 'open-settings',
+        children: [tileGrid, appearanceBar],
+      });
+    }
+
+    // Default: Ported FoodSavr SettingsSection + circular SettingsIcon + SegmentedPill
+    const generalSection = c.section({
+      title: 'General',
+      surface: 'group',
+      flush: true,
+      children: c.list({
+        divided: true,
+        items: [
+          c.actionRow({
+            variant: 'settings',
+            icon: 'person_outline',
+            title: 'Account & sign-in',
+            text: 'Joachim · Google connected · Delete account',
+            action: 'open-account',
+          }),
+          c.actionRow({
+            variant: 'settings',
+            icon: 'tune',
+            title: 'Features & modes',
+            text: 'Feature modules · Mode switcher · Camera',
+            action: 'open-mode-switcher',
+          }),
+          c.actionRow({
+            variant: 'settings',
+            icon: 'import_export',
+            title: 'Import & export',
+            text: 'Export JSON backup or restore stored items',
+            action: 'open-export',
+          }),
+          c.actionRow({
+            variant: 'settings',
+            icon: 'info_outline',
+            title: 'About & legal',
+            text: "What's new · Terms · Privacy · Licenses · v1.12.13",
+            action: 'open-licenses',
           }),
         ],
       }),
@@ -50,6 +150,7 @@ export default {
 
     const appearanceSection = c.section({
       title: 'Appearance',
+      surface: 'group',
       children: c.layout({
         kind: 'stack',
         gap: 'item',
@@ -58,14 +159,7 @@ export default {
             kind: 'spread',
             gap: 'item',
             children: [
-              c.layout({
-                kind: 'stack',
-                gap: 'none',
-                children: [
-                  c.text({ kind: 'subtitle', text: 'Theme' }),
-                  c.text({ kind: 'caption', muted: true, text: 'Follows device setting' }),
-                ],
-              }),
+              c.text({ kind: 'subtitle', text: 'Theme' }),
               c.segmented({
                 ariaLabel: 'Theme mode',
                 options: [
@@ -80,14 +174,7 @@ export default {
             kind: 'spread',
             gap: 'item',
             children: [
-              c.layout({
-                kind: 'stack',
-                gap: 'none',
-                children: [
-                  c.text({ kind: 'subtitle', text: 'Language' }),
-                  c.text({ kind: 'caption', muted: true, text: 'App labels and dates' }),
-                ],
-              }),
+              c.text({ kind: 'subtitle', text: 'Language' }),
               c.segmented({
                 ariaLabel: 'App language',
                 options: [
@@ -101,196 +188,19 @@ export default {
       }),
     });
 
-    const modeSwitcherSection = c.section({
-      title: 'Mode switcher',
-      subtitle: '4 active · floating button & rail',
-      trailing: c.button({ kind: 'text', label: 'Customize', action: 'open-mode-switcher' }),
-      children: c.layout({
-        kind: 'stack',
-        gap: 'item',
-        children: [
-          c.list({
-            items: [
-              c.modeConfigRow({
-                icon: 'home',
-                label: 'Dashboard',
-                subtitle: 'Home root · always first when 2+ modes are active',
-                badge: 'Root',
-                pinned: true,
-              }),
-              c.modeConfigRow({
-                icon: 'shopping_cart',
-                label: 'Shopping',
-                subtitle: 'To buy & suggested items',
-                on: true,
-                first: true,
-                actionToggle: 'open-mode-switcher',
-                actionDown: 'open-mode-switcher',
-              }),
-              c.modeConfigRow({
-                icon: 'schedule',
-                label: 'Expiry',
-                subtitle: 'Expired & next 3 days',
-                on: true,
-                actionToggle: 'open-mode-switcher',
-                actionUp: 'open-mode-switcher',
-                actionDown: 'open-mode-switcher',
-              }),
-              c.modeConfigRow({
-                icon: 'inventory_2',
-                label: 'Inventory',
-                subtitle: 'All tracked items by location',
-                on: true,
-                actionToggle: 'open-mode-switcher',
-                actionUp: 'open-mode-switcher',
-                actionDown: 'open-mode-switcher',
-              }),
-              c.modeConfigRow({
-                icon: 'history',
-                label: 'Activity',
-                subtitle: 'Shown under More views when off',
-                on: false,
-                last: true,
-                actionToggle: 'open-mode-switcher',
-                actionUp: 'open-mode-switcher',
-              }),
-            ],
-          }),
-          c.layout({
-            kind: 'spread',
-            gap: 'item',
-            children: [
-              c.layout({
-                kind: 'stack',
-                gap: 'none',
-                children: [
-                  c.text({ kind: 'subtitle', text: 'Floating button side' }),
-                  c.text({ kind: 'caption', muted: true, text: 'Compact & medium screens only' }),
-                ],
-              }),
-              c.segmented({
-                ariaLabel: 'Floating button side',
-                options: [
-                  { label: 'Left', action: 'fab-left' },
-                  { label: 'Right', selected: true, action: 'fab-right' },
-                ],
-              }),
-            ],
-          }),
-          c.layout({
-            kind: 'row',
-            gap: 'item',
-            children: [
-              c.button({ kind: 'outlined', icon: 'add', label: 'Add custom mode', action: 'add-custom-mode' }),
-            ],
-          }),
-        ],
-      }),
-    });
-
-    const functionalitySection = c.section({
-      title: 'Functionality',
-      children: c.layout({
-        kind: 'stack',
-        gap: 'item',
-        children: [
-          c.actionRow({
-            icon: 'tune',
-            title: 'Feature modules',
-            text: 'Shopping, Expiry, Activity and Receipt scan active',
-            action: 'open-modules',
-          }),
-          c.switchRow({
-            label: 'Camera access',
-            text: 'Used for barcode and receipt scanning',
-            on: true,
-            action: 'toggle-camera',
-          }),
-        ],
-      }),
-    });
-
-    const dataConnectionsSection = c.section({
-      title: 'Data & connections',
-      children: c.layout({
-        kind: 'stack',
-        gap: 'item',
-        children: [
-          c.actionRow({
-            icon: 'import_export',
-            title: 'Import & export',
-            text: 'Export JSON backup or restore stored items',
-            action: 'open-export',
-          }),
-          c.actionRow({
-            icon: 'people_outline',
-            title: 'Sign-in providers',
-            text: 'Google connected · Facebook not connected',
-            action: 'open-social',
-          }),
-        ],
-      }),
-    });
-
-    const aboutSection = c.section({
-      title: 'About',
-      children: c.layout({
-        kind: 'stack',
-        gap: 'item',
-        children: [
-          c.actionRow({
-            icon: 'new_releases_outlined',
-            title: "What's new",
-            text: 'v1.12.13 · Nov 2026 release notes',
-            action: 'open-changelog',
-          }),
-          c.actionRow({
-            icon: 'description_outlined',
-            title: 'Terms of service',
-            text: 'Updated Oct 2026',
-            action: 'open-terms',
-          }),
-          c.actionRow({
-            icon: 'privacy_tip_outlined',
-            title: 'Privacy policy',
-            text: 'Updated Oct 2026',
-            action: 'open-privacy',
-          }),
-          c.actionRow({
-            icon: 'gavel',
-            title: 'Open-source licenses',
-            text: '42 packages · BSD-3-Clause, MIT, Apache-2.0',
-            action: 'open-licenses',
-          }),
-          c.factList({
-            facts: [
-              { label: 'App version', value: '1.12.13 (39)' },
-            ],
-          }),
-        ],
-      }),
-    });
-
     return c.adaptiveShell({
       mode: 'settings',
       modes: RAIL_MODES,
       secondaryModes: SECONDARY_MODES,
       showFab: false,
+      omitTitle: true,
       crumbs: [
         { label: 'Dashboard', action: 'mode-dashboard' },
         { label: 'Settings' },
       ],
       title: 'Settings',
-      subtitle: 'LettMat v1.12.13 · Household beta',
       actionSettings: 'open-settings',
-      children: [
-        accountSection,
-        appearanceSection,
-        modeSwitcherSection,
-        functionalitySection,
-        dataConnectionsSection,
-        aboutSection,
-      ],
+      children: [generalSection, appearanceSection],
     });
   },
 };

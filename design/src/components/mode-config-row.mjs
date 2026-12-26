@@ -15,7 +15,7 @@ export default {
   css: `
 .c-mrow {
   display: flex; align-items: center; gap: var(--space-8); min-height: 60px; width: 100%;
-  padding: var(--space-8) 0; color: var(--on-surface);
+  padding: 8px 12px; color: var(--on-surface); border-radius: 14px; background: var(--surface-card); border: 1px solid var(--border-subtle);
 }
 .c-mrow--off { color: var(--on-surface-variant); }
 .c-mrow__grip {

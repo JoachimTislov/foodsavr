@@ -13,8 +13,7 @@
       "state": "default",
       "note": "Compact single-page Settings embeds the Mode switcher card right after Appearance so toggling, reordering and FAB-side choice need zero extra hops.",
       "on": {
-        "open-mode-switcher": "default",
-        "add-custom-mode": "add-custom"
+        "open-mode-switcher": "default"
       }
     },
     {

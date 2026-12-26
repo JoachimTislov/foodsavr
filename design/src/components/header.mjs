@@ -42,7 +42,7 @@ export default {
   },
   states: [
     { id: 'compact-root', label: 'Compact, root screen', size: 'compact', width: 390, props: { title: 'Dashboard', subtitle: '2 to use today', actions: [{ icon: 'search', ariaLabel: 'Search' }] } },
-    { id: 'compact-back', label: 'Compact, child screen', size: 'compact', width: 390, props: { title: 'Review receipt', back: 'back', actions: [{ icon: 'more_vert', ariaLabel: 'More actions' }] } },
+    { id: 'compact-back', label: 'Compact, child screen', size: 'compact', width: 390, props: { title: 'Review receipt', back: 'back', actions: [{ icon: 'search', ariaLabel: 'Search lines' }] } },
     { id: 'wide', label: 'Expanded', size: 'expanded', width: 900, props: { title: 'Meals', subtitle: 'Week 48 · 3 planned', crumbs: [{ label: 'Dashboard', action: 'home' }, { label: 'Meals' }] } },
   ],
 };

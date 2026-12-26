@@ -7,7 +7,7 @@ export default {
   title: 'Ingredient row',
   description: 'Status icon + word for have / partial / missing / on list (never color alone). Have rows show location and expiry labels; missing rows have a 48px "Add to list" button.',
   css: `
-.c-ing { display: flex; align-items: center; gap: var(--space-12); min-height: 56px; padding: var(--space-4) 0; }
+.c-ing { display: flex; align-items: center; gap: var(--space-12); min-height: 56px; padding: 8px 12px; border-radius: 14px; background: var(--surface-card); border: 1px solid var(--border-subtle); }
 .c-ing__status { width: 32px; height: 32px; border-radius: var(--radius-full); display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .c-ing__status .ico { font-size: 20px; }
 .c-ing--have .c-ing__status { background: var(--secondary-container); color: var(--on-secondary-container); }

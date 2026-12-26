@@ -56,7 +56,7 @@ export default {
     { id: 'outlined-hover', label: 'Outlined, hover', props: { label: 'Import', icon: 'upload', state: 'hover' } },
     { id: 'text', label: 'Text (link style)', props: { kind: 'text', label: 'New shopping list' } },
     { id: 'text-hover', label: 'Text, hover', props: { kind: 'text', label: 'New shopping list', state: 'hover' } },
-    { id: 'icon', label: 'Icon', props: { kind: 'icon', icon: 'more_vert', ariaLabel: 'More actions' } },
+    { id: 'icon', label: 'Icon', props: { kind: 'icon', icon: 'tune', ariaLabel: 'Filter options' } },
     { id: 'icon-tonal', label: 'Icon, tonal', props: { kind: 'icon-tonal', icon: 'check', ariaLabel: 'Approve' } },
   ],
 };

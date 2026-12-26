@@ -13,7 +13,7 @@
       "title": "All core modules on",
       "note": "Root breadcrumb (Dashboard) + floating FAB (with Activity under More views), 5-tile insight grid and item-specific previews.",
       "on": {
-        "mode-shopping": "partial",
+        "mode-inventory": "partial",
         "mode-expiry": "empty-first-run",
         "open-settings": "all-off-readonly"
       }
@@ -46,8 +46,7 @@
       "title": "All switchable off (read-only)",
       "note": "ADR 0008 floor: read-only stored items (delete allowed) and JSON export/erase stay available even when every switchable module is off. Breadcrumb is My data; no FAB or write actions.",
       "on": {
-        "open-settings": "full",
-        "export-data": "empty-all-off"
+        "open-settings": "full"
       }
     },
     {
@@ -55,9 +54,9 @@
       "screen": "dashboard/dashboard-variants",
       "state": "empty-first-run",
       "title": "Empty first run (modules on)",
-      "note": "0 items tracked with core modules on: insight strip hidden, concrete kickstarters for enabled intake/shopping modules only, FAB switcher intact without noisy zero badges.",
+      "note": "0 items tracked with core modules on: progressive hub boxes (Lists, Scan, Create, Import) ready without noisy zero badges.",
       "on": {
-        "scan-receipt": "full",
+        "open-scan": "full",
         "open-settings": "empty-all-off"
       }
     },

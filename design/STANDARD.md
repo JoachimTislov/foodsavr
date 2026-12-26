@@ -40,6 +40,8 @@ One top-down, datamodel-driven shell replaces per-module navigation chrome:
 - **Appearance:** Tonal extended FAB pill showing active mode icon, active mode label, and vertical swap indicator (`unfold_more`), docked to the user's preferred edge (default bottom-right; configurable to bottom-left in Settings per rule 2).
 - **Popover menu:** Lists `Dashboard` (root) followed by enabled primary modes with live urgency/item counts, a divider, and secondary views (`More views`, e.g. `Activity`). Disabled ADR 0008 modules omit themselves automatically.
 - **Collapse invariant:** When `<= 1` functional mode is active (single-mode `Inventory` or read-only `My data`), the FAB and its `80px` bottom clearance disappear completely.
+- **Partial hide while reading:** When `ModeFab` is enabled, scrolling content down tucks the pill toward its docked edge until only a 48px icon peek remains. The peek keeps the active-mode icon and stays tappable. Scrolling up, tapping the peek, or opening the switcher restores the full pill. The tuck is overlay motion only: list rows do not shift, and the `80px` clearance stays while the FAB is enabled.
+- **Permanent hide:** Settings **Functionality** has a `Show mode button` switch, default on. Turning it off hides `ModeFab` completely, including the peek, and removes the `80px` clearance. Mode changes then happen from the Settings **Mode switcher** card, from dashboard section links, and from the expanded rail. Turning the switch back on restores the FAB. Permanent hide is independent of the `<= 1` mode collapse.
 
 ## 4. Breadcrumbs (`AppBreadcrumbs`)
 
@@ -72,7 +74,7 @@ Single fixed-width centered column (`maxWidth: 680–760px`), replacing the 11-e
 1. **Account** — Profile summary, `Sign out`, and `Delete account` (kept with account actions, never under About per `specs/user-stories.md:85`).
 2. **Appearance** *(merged Language + Theme)* — Shorthand segmented toggles for `Theme` (`System | Light | Dark`) and `Language` (`English | Norsk`).
 3. **Mode switcher** *(inline card)* — `Dashboard` pinned as `Root` when `>= 2` modes are active; toggleable & orderable predefined modes (`drag_indicator` on compact, inline `48px` up/down arrows on medium/expanded); `Sole mode` minimum-1 lock; `Module off` muted state with `Enable` link; `Floating button side` (`Left | Right`); `Start app on` (`Dashboard | Last used`); optional v2 `+ Add custom mode` (up to 3 saved datamodel filter presets).
-4. **Functionality** — Feature module visibility & camera access toggle.
+4. **Functionality** — Feature module visibility, camera access, and `Show mode button` (permanent `ModeFab` hide).
 5. **Data & connections** — Import/export JSON and social/store sign-in providers.
 6. **About** *(merged Changelog + Legal + About)* — `What's new`, `Terms of service`, `Privacy policy`, **`Open-source licenses`** (`42 packages · BSD-3-Clause, MIT, Apache-2.0`), and `App version`.
    - **Open-source licenses (`/settings/licenses`):** Option A — dedicated searchable route backed lazily by `LicenseRegistry.licenses` with SPDX filter chips, full-page drill-down on compact/medium, and split master-detail (`68ch` verbatim notice + `Copy text`) on expanded (`>= 840`).
@@ -88,4 +90,4 @@ FoodSavr strictly separates **private household stock** from **shared canonical 
 - **Global (`catalog`) product (`C9`):**
   - Breadcrumb: `Dashboard › Catalog › <Product>` (`Catalog › <Product>` on compact); highlights `Catalog` under *More* in the left rail / FAB.
   - Shows read-only shared GTIN facts (barcode, brand, packaging, category, default storage, observed shelf life), a household bridge card (`2 pc currently in Fridge -> Open personal product` when owned, or status note when not owned), and primary header CTAs (`+ Add to inventory`, `+ Shopping list`).
-- **Future Global Registry scope:** Starts with **Products** today and expands to **Meals**, **Recipes**, **Products**, and possibly **Meal plans** under the same canonical-vs-personal boundary.
+- **Catalog scope:** This pack covers shared **Products**. Further catalog kinds stay on [#1029](https://github.com/JoachimTislov/foodsavr/issues/1029).

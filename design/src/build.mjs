@@ -197,7 +197,8 @@ async function main() {
   fs.rmSync(DIST, { recursive: true, force: true });
   fs.mkdirSync(DIST, { recursive: true });
   if (!ONLY && !NO_RENDER) {
-    fs.rmSync(RENDERS, { recursive: true, force: true });
+    fs.rmSync(path.join(RENDERS, 'pages'), { recursive: true, force: true });
+    fs.rmSync(path.join(RENDERS, 'boards'), { recursive: true, force: true });
     fs.mkdirSync(RENDERS, { recursive: true });
   }
 

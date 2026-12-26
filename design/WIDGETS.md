@@ -2,7 +2,7 @@
 
 **`WIDGETS` = the real Flutter components currently shipped in `lib/widgets/` and `lib/views/`.** [PAGES.md](PAGES.md) remains the approved target end state. This inventory lists every current surface, then records only real gaps against `PAGES`. Live Widgetbook stories sit beside those target renders; target PNGs are not regenerated to copy today's UI.
 
-Unshipped target pieces (`ModeFab`, consumer Global Catalog product detail, Open-source licenses, Mode switcher configuration) stay listed as gaps. They are not current `lib/` surfaces.
+Unshipped target pieces (`ModeFab`, consumer Global Catalog hub and product detail, Open-source licenses, Mode switcher configuration, scan-first add, batch expiry capture) stay listed as gaps. They are not current `lib/` surfaces.
 
 ## Current views (`lib/views/`)
 
@@ -290,7 +290,7 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 | `AppNavigationRail` | `lib/widgets/common/app_navigation_rail.dart` | Fixed Dashboard / Inventory / Shopping items, Settings footer, `LettMatLogo` when extended, and `SettingsTaskBar` language/theme/sign-out | Dynamic ordered mode list, count badges, *More* divider, Settings footer without the duplicate theme/language task bar | PR 3 |
 | `AppBreadcrumbs` | `lib/widgets/common/app_breadcrumbs.dart` | Full-width bar on medium/expanded when `crumbs.length > 1`; hidden on compact. Segment keys cover current routes (`dashboard`, `my-inventory`, `shopping-lists`, `import`, `registry`, `activity`, `settings`, …) | Root mode path (`Dashboard`, `Inventory`, `My data`), compact inline trail when nested, and segment keys for `licenses` and `mode-switcher` | PR 2 |
 | `SettingsTaskBar` | `lib/widgets/settings/settings_task_bar.dart` | Language, theme, and sign-out on the wide-window rail | PAGES Settings lives in the single-page column; rail chrome should not duplicate theme/language | PR 3 |
-| `ModeFab` *(missing)* | `lib/widgets/common/mode_fab.dart` *(new)* | Does not exist yet | New floating extended FAB + popover (`Dashboard`, active modes with counts, *More views*, left/right edge pref, `<= 1` collapse) | PR 3 |
+| `ModeFab` *(missing)* | `lib/widgets/common/mode_fab.dart` *(new)* | Does not exist yet | New floating extended FAB + popover (`Dashboard`, active modes with counts, *More views*, left/right edge pref, `<= 1` collapse, scroll-tuck peek, Functionality permanent hide) | PR 3 |
 
 ### 2. Dashboard Cards & Adaptive Variants
 
@@ -320,7 +320,7 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 | --- | --- | --- | --- | --- |
 | `ProductDetailView` / `EntryDetailView` / `ProductDetailsCard` | `lib/views/product_detail_view.dart`, `entry_detail_view.dart`, `lib/widgets/product/product_details_card.dart` | Personal product and inventory-entry detail mix stock summary, quantity, and expiry | Separate personal stock batches, purchase/shelf-life history, read-only `inventoryData` floor, and explicit link to the Global Catalog entry (`C7`) | PR 6 |
 | `ExpiriesSection` / `StockActions` / `QuantitySection` | `lib/widgets/product/expiries_section.dart`, `stock_actions.dart`, `quantity_section.dart` | Draft batch list, used/thrown-away swipe and buttons, quantity steppers | Unified batch rows with expiry chips, `Mark 1 used` primary header CTA, `Move location` / `Add to Shopping` / `Thrown away` with Undo (`C7`) | PR 6 |
-| `ProductLookupPanel` / `CatalogReviewQueueView` *(no consumer catalog detail)* | `lib/widgets/product/product_lookup_panel.dart`, `lib/views/catalog_review_queue_view.dart` | Lookup panel for adding items plus admin review queue; no user-facing Global Catalog product detail view | Consumer **Global Catalog product detail** (`C9`): shared read-only GTIN facts, observed shelf life, household stock bridge, `+ Add to inventory` / `+ Shopping list` | PR 6 |
+| `ProductLookupPanel` / `CatalogReviewQueueView` *(no consumer catalog hub or detail)* | `lib/widgets/product/product_lookup_panel.dart`, `lib/views/catalog_review_queue_view.dart` | Lookup panel for adding items plus admin review queue; no user-facing Global Catalog hub or product detail view | Consumer **Global Catalog hub** (`C8`) and **product detail** (`C9`): shared read-only GTIN facts, observed shelf life, household stock bridge, `+ Add to inventory` / `+ Shopping list` | PR 6 |
 
 ### 5. Settings, Licenses & Mode Switcher Configuration
 
@@ -332,5 +332,5 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 | `DataExportSection` / `SocialConnectionsSection` | `lib/widgets/settings/data_export_section.dart`, `social_connections_section.dart` | Separate Import/Export and Connections hub entries | Fold into **Data & connections** on the single-page layout | PR 7 |
 | `AboutSection` | `lib/widgets/settings/about_section.dart` | Split across `changelog`, `legal`, and `about` hub entries; no licenses row | Unified **About** card (`What's new`, `Terms of service`, `Privacy policy`, `Open-source licenses`, `App version`) | PR 7 / PR 8 |
 | `OpenSourceLicensesView` / `LicenseRow` / `LicenseText` *(missing)* | `lib/views/open_source_licenses_view.dart`, `lib/widgets/settings/license_*.dart` *(new)* | Does not exist yet | Dedicated `/settings/licenses` route backed lazily by `LicenseRegistry.licenses`, SPDX filter chips, expanded split master-detail | PR 8 |
-| `ModeSwitcherSection` / `ModeConfigRow` *(missing)* | `lib/widgets/settings/mode_switcher_section.dart`, `mode_config_row.dart` *(new)* | Does not exist yet | Inline Settings card for global `mode` config: predefined enable/disable, drag + arrow reorder, `Root` & `Sole mode` locks, `Module off` link, FAB edge, start mode (v1) + state-constrained custom modes (v2) | PR 9 / PR 10 |
+| `ModeSwitcherSection` / `ModeConfigRow` *(missing)* | `lib/widgets/settings/mode_switcher_section.dart`, `mode_config_row.dart` *(new)* | Does not exist yet | Inline Settings card for global `mode` config: predefined enable/disable, drag + arrow reorder, `Root` & `Sole mode` locks, `Module off` link, FAB edge, start mode (v1) + state-constrained custom modes (v2); Functionality `Show mode button` permanently hides `ModeFab` | PR 9 / PR 10 |
 

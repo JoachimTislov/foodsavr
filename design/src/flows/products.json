@@ -13,7 +13,7 @@
       "state": "in-stock",
       "note": "Private household inventory item with dated expiry batches, storage location, Mark used / Move / Discard actions, personal purchase history and link to the global catalog entry.",
       "on": {
-        "open-catalog-product": "catalog-linked",
+        "mark-used": "catalog-linked",
         "open-settings": "personal-readonly"
       }
     },
@@ -33,7 +33,7 @@
       "title": "Global catalog product (not owned)",
       "screen": "products/catalog-product",
       "state": "not-owned",
-      "note": "Global catalog entry before the household owns any stock: clear Add to my inventory and Add to Shopping CTAs plus future global registry scope (Products, Recipes, Meals, Meal plans).",
+      "note": "Global catalog entry before the household owns any stock: clear Add to my inventory and Add to Shopping CTAs.",
       "on": {
         "add-to-inventory": "personal-in-stock"
       }
@@ -45,7 +45,6 @@
       "state": "readonly",
       "note": "ADR 0008 inventoryData floor when module_inventory is off: breadcrumb becomes My data > TINE Lettmelk 1 l, write actions drop out, delete & Settings remain available.",
       "on": {
-        "open-catalog-product": "catalog-linked",
         "open-settings": "personal-in-stock"
       }
     }

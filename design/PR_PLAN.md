@@ -2,11 +2,11 @@
 
 Linear, independently mergeable PR stack to bring `lib/` from current `WIDGETS` ([WIDGETS.md](WIDGETS.md)) to the approved `PAGES` ([PAGES.md](PAGES.md)) using Widgetbook parity verification ([WIDGETBOOK_PLAN.md](WIDGETBOOK_PLAN.md)).
 
-> **Gate:** **PR 0 (Owner Approval)** blocks PR 1–PR 11. Do **not** begin any `lib/` changes until the owner approves `design/`. After approval, PR 1–PR 11 are scoped cleanly for execution by cost-efficient models (e.g. Gemini Hydrogen / grok provider).
+> **Gate:** The owner accepted `design/` on December 24, 2026. PR 0 and PR 1 have landed. PR 2–PR 11 may proceed with cost-efficient models (GLM Flash on Mistral Vibe, or Gemini Hydrogen on Antigravity).
 
 ---
 
-## PR 0 — Owner Approval Gate: Design Standard, Runnable Source & Target `PAGES` *(docs/design only)*
+## PR 0 — Owner Approval Gate: Design Standard, Runnable Source & Target `PAGES` *(landed)*
 
 - **Scope:** Commit `design/` (standard, `PAGES`, `WIDGETS`, Widgetbook plan, PR plan, runnable `design/src/` builder, and 82 generated PNGs in `design/renders/`). No `lib/` or `pubspec.yaml` changes.
 - **Files:** `design/**`
@@ -17,7 +17,7 @@ Linear, independently mergeable PR stack to bring `lib/` from current `WIDGETS` 
 
 ---
 
-## PR 1 — Widgetbook Harness & Baseline `WIDGETS` Catalog
+## PR 1 — Widgetbook Harness & Baseline `WIDGETS` Catalog *(landed)*
 
 - **Scope:** Add `widgetbook` dev dependency, `tool/widgetbook/main.dart`, Theme (`AppTheme`), Locale (`en`/`nb`), Breakpoint (`AdaptiveLayout`), and ADR 0008 `FeatureModuleScope` addons, plus `DesignComparisonFrame` rendering current `WIDGETS` side-by-side with `design/renders/` targets.
 - **Files:** `pubspec.yaml` (`dev_dependencies`), `Makefile` (`widgetbook` target), `tool/widgetbook/**`, `test/widgetbook/widgetbook_smoke_test.dart`
@@ -41,12 +41,14 @@ Linear, independently mergeable PR stack to bring `lib/` from current `WIDGETS` 
 
 ## PR 3 — Global `mode` State, `ModeFab` & `AdaptiveShell` Breakpoint Shift (Rail Starts at Expanded `840+`)
 
-- **Scope:** Introduce the global `mode` state holder (representing a combination of module/widget state, designed cleanly so future agent-generated views can target the same `mode` state), implement `ModeFab` (floating tonal extended pill + popover with counts, *More views*, left/right edge support, automatic collapse when `<= 1` mode), and update `MainNavigationView` so compact & medium use `ModeFab` + `AppBreadcrumbs` (no bottom bar, no radio bar, no medium rail) and expanded (`>= 840`) uses `AppNavigationRail` + `AppBreadcrumbs` (no FAB).
+- **Scope:** Introduce the global `mode` state holder (representing a combination of module/widget state, designed cleanly so future agent-generated views can target the same `mode` state), implement `ModeFab` (floating tonal extended pill + popover with counts, *More views*, left/right edge support, automatic collapse when `<= 1` mode, scroll-tuck peek, and Functionality permanent hide), and update `MainNavigationView` so compact & medium use `ModeFab` + `AppBreadcrumbs` (no bottom bar, no radio bar, no medium rail) and expanded (`>= 840`) uses `AppNavigationRail` + `AppBreadcrumbs` (no FAB).
 - **Files:** `lib/ui/app_mode.dart` *(new)*, `lib/widgets/common/mode_fab.dart`, `lib/views/main_navigation_view.dart`, `lib/widgets/common/app_navigation_rail.dart`, widget & state tests, `tool/widgetbook/stories/shell_stories.dart`
 - **Acceptance criteria:**
   - Compact (`390`) and medium (`768`) render `ModeFab` with `80px` content bottom clearance and zero bottom nav bar or rail.
   - Expanded (`1280`) renders left rail (`240–256px`) with primary modes, *More* (`Activity`, `Catalog`), and Settings footer, and zero floating FAB.
   - Disabling all but 1 mode hides `ModeFab` and removes bottom clearance automatically.
+  - Scrolling content down tucks `ModeFab` to a 48px icon peek; scroll-up, peek tap, or opening the switcher restores the full pill; list rows do not shift.
+  - Settings Functionality `Show mode button` off hides `ModeFab` and its clearance; mode changes remain available from Settings, dashboard links, and the expanded rail.
 
 ---
 
@@ -72,7 +74,7 @@ Linear, independently mergeable PR stack to bring `lib/` from current `WIDGETS` 
 
 ## PR 6 — Personal (`inventory`) & Global (`catalog`) Product Detail Views (`C7`, `C9`)
 
-- **Scope:** Align `ProductDetailView` / `ProductDetailsCard` / `ExpiriesSection` as the **Personal (`inventory`) product** (`C7`: private stock batches, expiry dates, location, `Mark 1 used` primary CTA, `Move location` / `Add to Shopping` / `Thrown away` with Undo, ADR 0008 read-only floor, and GTIN link to Global Catalog) and add the consumer **Global (`catalog`) product** detail view (`C9`: read-only shared GTIN facts, observed shelf life, household stock bridge, `+ Add to inventory` / `+ Shopping list` CTAs, structured cleanly for future Global Registry expansion to meals, recipes, products, and meal plans).
+- **Scope:** Align `ProductDetailView` / `ProductDetailsCard` / `ExpiriesSection` as the **Personal (`inventory`) product** (`C7`: private stock batches, expiry dates, location, `Mark 1 used` primary CTA, `Move location` / `Add to Shopping` / `Thrown away` with Undo, ADR 0008 read-only floor, and GTIN link to Global Catalog) and add the consumer **Global (`catalog`) product** detail view (`C9`: read-only shared GTIN facts, observed shelf life, household stock bridge, `+ Add to inventory` / `+ Shopping list` CTAs). Catalog kinds beyond products stay on #1029.
 - **Files:** `lib/views/product_detail_view.dart`, `lib/views/catalog_product_detail_view.dart` *(new)*, `lib/widgets/product/product_details_card.dart`, `lib/widgets/product/expiries_section.dart`, `lib/app/routes.dart`, `assets/translations/{en,nb}.json`, unit/widget tests, `tool/widgetbook/stories/products_stories.dart`
 - **Acceptance criteria:**
   - Personal product clearly shows household-private stock batches & history and links to the Global Catalog product when GTIN-matched.
@@ -103,11 +105,12 @@ Linear, independently mergeable PR stack to bring `lib/` from current `WIDGETS` 
 
 ## PR 9 — Mode Switcher Configuration in Settings (`F13` v1: Predefined Modes)
 
-- **Scope:** Persist `ModeSwitcherPreferences` (enabled flags, order, FAB left/right edge, start mode `dashboard | lastUsed`) in user preferences; render the inline **Mode switcher** card inside single-page Settings (`Dashboard` pinned `Root`, drag grip on compact, inline 48px up/down arrows on medium/expanded, `Sole mode` minimum-1 invariant, ADR 0008 `Module off` row with `Enable` link); wire live updates into `ModeFab` and `AppNavigationRail`.
+- **Scope:** Persist `ModeSwitcherPreferences` (enabled flags, order, FAB left/right edge, start mode `dashboard | lastUsed`, `showModeButton`) in user preferences; render the inline **Mode switcher** card inside single-page Settings (`Dashboard` pinned `Root`, drag grip on compact, inline 48px up/down arrows on medium/expanded, `Sole mode` minimum-1 invariant, ADR 0008 `Module off` row with `Enable` link) and a **Functionality** `Show mode button` switch; wire live updates into `ModeFab` and `AppNavigationRail`.
 - **Files:** `lib/services/mode_switcher_preferences.dart`, `lib/widgets/settings/mode_switcher_section.dart`, `lib/widgets/settings/mode_config_row.dart`, `lib/views/settings_view.dart`, `lib/views/main_navigation_view.dart`, `assets/translations/{en,nb}.json`, tests & `tool/widgetbook/stories/settings_stories.dart`
 - **Acceptance criteria:**
   - Reordering or toggling modes in Settings immediately updates both `ModeFab` (compact/medium) and `AppNavigationRail` (expanded).
   - Enforces `Dashboard` slot-1 root lock (`>= 2` modes) and `Sole mode` minimum-1 lock (`1` mode hides FAB).
+  - Functionality `Show mode button` persists and immediately shows or hides `ModeFab`.
 
 ---
 

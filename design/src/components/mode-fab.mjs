@@ -64,6 +64,8 @@ export default {
 .c-mfab__btn--open:hover { background-image: linear-gradient(color-mix(in srgb, var(--on-primary) 8%, transparent), color-mix(in srgb, var(--on-primary) 8%, transparent)); }
 .c-mfab__cue { opacity: 0.85; display: inline-flex; }
 .c-mfab__cue .ico { font-size: 18px; }
+.c-mfab__btn--peek { width: 48px; min-width: 48px; padding: 0; justify-content: center; border-radius: 16px; }
+.c-mfab__btn--peek span, .c-mfab__btn--peek .c-mfab__cue { display: none; }
 `,
   render(p) {
     const primary = p.modes ?? [];
@@ -92,7 +94,8 @@ export default {
     const btnText = open ? 'Close' : active.label;
     const cue = open ? '' : `<span class="c-mfab__cue">${icon('unfold_more', { size: 18 })}</span>`;
     const aria = open ? 'Close mode switcher' : `Switch mode, current: ${active.label}`;
-    const btn = `<button type="button" class="${cls('c-mfab__btn', open && 'c-mfab__btn--open')}" aria-expanded="${open ? 'true' : 'false'}" aria-haspopup="menu" aria-label="${esc(aria)}"${act(p.actionToggle, open ? 'Close modes' : `Mode: ${active.label}`)}>${btnIcon}<span>${esc(btnText)}</span>${cue}</button>`;
+    const peek = !!p.peek && !open;
+    const btn = `<button type="button" class="${cls('c-mfab__btn', open && 'c-mfab__btn--open', peek && 'c-mfab__btn--peek')}" aria-expanded="${open ? 'true' : 'false'}" aria-haspopup="menu" aria-label="${esc(aria)}"${act(p.actionToggle, open ? 'Close modes' : `Mode: ${active.label}`)}>${btnIcon}<span>${esc(btnText)}</span>${cue}</button>`;
     return `${scrim}<div class="${cls('c-mfab', p.floating && 'c-mfab--floating')}">${menu}${btn}</div>`;
   },
   states: [
@@ -123,6 +126,20 @@ export default {
         ],
         secondaryModes: [
           { id: 'activity', label: 'Activity', icon: 'history', selectedIcon: 'history', count: 3 },
+        ],
+      },
+    },
+    {
+      id: 'peek',
+      label: 'Scroll-tuck peek (icon only)',
+      props: {
+        selected: 'shopping',
+        peek: true,
+        modes: [
+          { id: 'dashboard', label: 'Dashboard', icon: 'home_outlined', selectedIcon: 'home' },
+          { id: 'shopping', label: 'Shopping', icon: 'shopping_cart_outlined', selectedIcon: 'shopping_cart', count: 3 },
+          { id: 'expiry', label: 'Expiry', icon: 'schedule', selectedIcon: 'schedule', count: 4, tone: 'caution' },
+          { id: 'inventory', label: 'Inventory', icon: 'inventory_2_outlined', selectedIcon: 'inventory_2', count: 24 },
         ],
       },
     },

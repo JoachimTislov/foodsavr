@@ -11,7 +11,7 @@ export default {
   title: 'Receipt line',
   description: 'Raw line in monospace → matched product. "Check" lines carry a help icon and the word "Check", plus 48px Fix and Skip; skipped lines are struck through with "Skipped" and an Undo. Location label is editable per line.',
   css: `
-.c-rline { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8) 0; min-height: 64px; }
+.c-rline { display: flex; align-items: flex-start; gap: var(--space-12); padding: 10px 12px; min-height: 64px; border-radius: 14px; background: var(--surface-card); border: 1px solid var(--border-subtle); }
 .c-rline__glyph { width: 40px; height: 40px; border-radius: var(--radius-full); display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--secondary-container); color: var(--on-secondary-container); margin-top: 4px; }
 .c-rline--check .c-rline__glyph { background: var(--caution-container); color: var(--on-caution-container); }
 .c-rline--skipped .c-rline__glyph { background: var(--surface-container-high); color: var(--on-surface-variant); }
