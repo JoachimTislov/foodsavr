@@ -123,8 +123,8 @@ class LocalCiTest(unittest.TestCase):
         review = ops.split("\n  review:\n", 1)[1].split("\n    runs-on:", 1)[0]
         self.assertIn(f"       {condition} &&\n       !github.event.pull_request.draft", review)
         gate_env = workflow_text("merge-gate.yml")
-        self.assertIn("AUTO_MERGE: ${{ secrets.AUTO_MERGE || vars.AUTO_MERGE }}", gate_env)
-        self.assertIn("AGENT_REVIEW: ${{ secrets.AGENT_REVIEW || vars.AGENT_REVIEW }}", gate_env)
+        self.assertIn("AUTO_MERGE: ${{ vars.AUTO_MERGE }}", gate_env)
+        self.assertIn("AGENT_REVIEW: ${{ vars.AGENT_REVIEW }}", gate_env)
         for workflow in ("agent-ops.yml", "merge-gate.yml", "pull-request.yml"):
             text = workflow_text(workflow)
             for old in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED", "AUTO" + "_REVIEW"):

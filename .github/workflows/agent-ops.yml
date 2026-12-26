@@ -370,7 +370,7 @@ jobs:
           MODEL: ${{ needs.implement.outputs.model }}
           STATUS: ${{ needs.implement.outputs.status }}
           VERIFY: ${{ needs.implement.outputs.verify }}
-          AUTO_HEAL_MERGE: ${{ secrets.AUTO_HEAL_MERGE || vars.AUTO_HEAL_MERGE }}
+          AUTO_HEAL_MERGE: ${{ vars.AUTO_HEAL_MERGE }}
           ARTIFACTS: ${{ runner.temp }}/agent
         run: |
           title="$(gh issue view "$ISSUE" --json title --jq .title)"

@@ -532,6 +532,97 @@ class DeployTest(unittest.TestCase):
             call.cmd_build(), call.cmd_sourcemaps(), call.cmd_guard(), call.cmd_deploy(),
         ])
 
+    def test_local_dotenv_value_resolves_env_then_dotenv_without_gh_variable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dotenv = Path(tmp) / "assets/.env"
+            dotenv.parent.mkdir(parents=True)
+            dotenv.write_text(
+                "# comment\n"
+                "OTHER='x'\n"
+                "INTEGRATION_BFF_URL=\"https://from-dotenv.example.com\"\n"
+            )
+            with patch.object(dw, "ROOT", Path(tmp)), \
+                    patch.dict(os.environ, {}, clear=True), \
+                    patch.object(dw, "actions_variable") as actions_var:
+                self.assertEqual(dw.local_dotenv_value("INTEGRATION_BFF_URL"), "https://from-dotenv.example.com")
+                actions_var.assert_not_called()
+
+            with patch.object(dw, "ROOT", Path(tmp)), \
+                    patch.dict(os.environ, {"INTEGRATION_BFF_URL": "  https://from-env.example.com  "}, clear=True), \
+                    patch.object(dw, "actions_variable") as actions_var:
+                self.assertEqual(dw.local_dotenv_value("INTEGRATION_BFF_URL"), "https://from-env.example.com")
+                actions_var.assert_not_called()
+
+            with patch.object(dw, "ROOT", Path(tmp)), \
+                    patch.dict(os.environ, {}, clear=True):
+                dotenv.write_text("INTEGRATION_BFF_URL='https://single-quoted.example.com'\n")
+                self.assertEqual(dw.local_dotenv_value("INTEGRATION_BFF_URL"), "https://single-quoted.example.com")
+                dotenv.unlink()
+                self.assertEqual(dw.local_dotenv_value("INTEGRATION_BFF_URL"), "")
+
+    def test_cmd_local_resolves_integration_bff_url_without_querying_github_variable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dotenv = root / "assets/.env"
+            dotenv.parent.mkdir(parents=True)
+            dotenv.write_text("INTEGRATION_BFF_URL=https://local-bff.example.com\n")
+            seen_env_bff_urls = []
+            actions_var_names = []
+
+            def fake_actions_variable(name):
+                actions_var_names.append(name)
+                return ""
+
+            def fake_cmd_build():
+                # Simulate blank_dotenv() inside cmd_build clearing assets/.env;
+                # cmd_local must already have resolved INTEGRATION_BFF_URL beforehand.
+                with dw.blank_dotenv():
+                    self.assertEqual(dotenv.read_text(), "")
+                    seen_env_bff_urls.append(os.environ.get("INTEGRATION_BFF_URL", ""))
+
+            # Case 1: falls back to local assets/.env when INTEGRATION_BFF_URL is not in os.environ
+            with patch.object(dw, "ROOT", root), \
+                    patch.dict(os.environ, {"PATH": "/usr/bin"}, clear=True), \
+                    patch.object(dw, "pinned_flutter_dir", return_value="/pinned/bin"), \
+                    patch.object(dw, "environment_channels", return_value={"test": ["develop"]}), \
+                    patch.object(dw, "manifest_env", return_value={
+                        "PROJECT_ID": "selected", "WEB_APP_ID": "web-id", "SITE_ID": "selected-site",
+                        "CHANNEL": "develop", "FLAVOR": "test", "VAR_SUFFIX": "_TEST",
+                    }), \
+                    patch.object(dw, "check_firebase_login"), \
+                    patch.object(dw, "actions_variable", side_effect=fake_actions_variable), \
+                    patch.object(dw, "cmd_build", side_effect=fake_cmd_build), \
+                    patch.object(dw, "cmd_guard", return_value=0), \
+                    patch.object(dw, "cmd_deploy"), \
+                    redirect_stdout(StringIO()):
+                self.assertEqual(dw.main(["local", "--env", "test", "--branch", "develop", "--yes"]), 0)
+
+            self.assertEqual(seen_env_bff_urls, ["https://local-bff.example.com"])
+            self.assertEqual(dotenv.read_text(), "INTEGRATION_BFF_URL=https://local-bff.example.com\n")
+            self.assertNotIn("INTEGRATION_BFF_URL", actions_var_names)
+
+            # Case 2: os.environ takes precedence over local assets/.env
+            seen_env_bff_urls.clear()
+            actions_var_names.clear()
+            with patch.object(dw, "ROOT", root), \
+                    patch.dict(os.environ, {"PATH": "/usr/bin", "INTEGRATION_BFF_URL": "https://env-bff.example.com"}, clear=True), \
+                    patch.object(dw, "pinned_flutter_dir", return_value="/pinned/bin"), \
+                    patch.object(dw, "environment_channels", return_value={"test": ["develop"]}), \
+                    patch.object(dw, "manifest_env", return_value={
+                        "PROJECT_ID": "selected", "WEB_APP_ID": "web-id", "SITE_ID": "selected-site",
+                        "CHANNEL": "develop", "FLAVOR": "test", "VAR_SUFFIX": "_TEST",
+                    }), \
+                    patch.object(dw, "check_firebase_login"), \
+                    patch.object(dw, "actions_variable", side_effect=fake_actions_variable), \
+                    patch.object(dw, "cmd_build", side_effect=fake_cmd_build), \
+                    patch.object(dw, "cmd_guard", return_value=0), \
+                    patch.object(dw, "cmd_deploy"), \
+                    redirect_stdout(StringIO()):
+                self.assertEqual(dw.main(["local", "--env", "test", "--branch", "develop", "--yes"]), 0)
+
+            self.assertEqual(seen_env_bff_urls, ["https://env-bff.example.com"])
+            self.assertNotIn("INTEGRATION_BFF_URL", actions_var_names)
+
     def test_guard_failure_never_reports_fit(self):
         real_run = dw.subprocess.run
 
@@ -825,9 +916,27 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("--dart-define=LEGAL_ENVIRONMENT=$DEPLOY_ENVIRONMENT", job)
         self.assertIn("INTEGRATION_BFF_URL: ${{ secrets.INTEGRATION_BFF_URL || vars.INTEGRATION_BFF_URL }}", job)
         self.assertIn('--dart-define=INTEGRATION_BFF_URL=$INTEGRATION_BFF_URL', job)
+        self.assertIn('echo "::add-mask::$bundled_env"', job)
         self.assertIn("scripts/web/write_landing_config.py build/web/about/config.js", job)
         self.assertIn("scripts/web/deploy_web.py stamp", job)
         self.assertIn("INTEGRATION_BFF_URL: ${{ secrets.INTEGRATION_BFF_URL || vars.INTEGRATION_BFF_URL }}", hosting_jobs())
+
+    def test_bare_boolean_and_enum_switches_do_not_use_secrets_context(self):
+        bare_switches = (
+            "AUTO_MERGE",
+            "AGENT_REVIEW",
+            "AUTO_HEAL_ENABLED",
+            "AUTO_HEAL_MERGE",
+            "FIREBASE_PLAN",
+            "RELEASE_TOPOLOGY",
+            "FIREBASE_HOSTING_ENABLED",
+            "TELEMETRY_POLL_ENABLED",
+        )
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            text = path.read_text()
+            for name in bare_switches:
+                with self.subTest(workflow=path.name, switch=name):
+                    self.assertNotIn(f"secrets.{name}", text)
 
 if __name__ == "__main__":
     unittest.main()
