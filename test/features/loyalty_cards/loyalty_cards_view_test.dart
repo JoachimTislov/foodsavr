@@ -514,6 +514,60 @@ void main() {
         expect(find.text('Settings'), findsNothing);
       },
     );
+
+    testWidgets(
+      'on Web, empty state hides Connect a store when storePurchaseSync is off even if loyaltyCards is on',
+      (tester) async {
+        final controller = LoyaltyCardsController(
+          authService,
+          cardStore,
+          bffClient,
+          const IntegrationAvailabilityEvaluator(),
+          SourceAdapterRegistry(const []),
+          Logger(level: Level.off),
+          storePurchaseSyncEnabledOverride: false,
+          isWebOverride: true,
+        );
+        addTearDown(controller.dispose);
+        final baseModules = FeatureModuleRegistry.parse(
+          File(featureModuleCatalogAsset).readAsStringSync(),
+          remoteEnabled: (key) => key != 'module_store_purchase_sync',
+        );
+
+        await tester.pumpWidget(
+          EasyLocalization(
+            supportedLocales: const [Locale('en')],
+            path: 'assets/translations',
+            assetLoader: translationLoader,
+            fallbackLocale: const Locale('en'),
+            startLocale: const Locale('en'),
+            saveLocale: false,
+            child: FeatureModuleScope(
+              modules: baseModules,
+              child: Builder(
+                builder: (context) => MaterialApp(
+                  localizationsDelegates: context.localizationDelegates,
+                  supportedLocales: context.supportedLocales,
+                  locale: context.locale,
+                  home: LoyaltyCardsView(
+                    controller: controller,
+                    wakeLock: _FakeWakeLock(),
+                    isWebOverride: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('No loyalty cards yet'), findsOneWidget);
+        expect(
+          find.byKey(const Key('empty_connect_store_button')),
+          findsNothing,
+        );
+      },
+    );
   });
 
   group('MethodChannelScreenWakeLock', () {

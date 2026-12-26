@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/adaptive_layout.dart';
 import 'package:foodsavr/constants/material3_config.dart';
@@ -27,6 +28,7 @@ class LoyaltyCardsView extends StatefulWidget {
     this.controller,
     this.wakeLock,
     this.openUrl,
+    this.isWebOverride,
   });
 
   final String? initialSourceId;
@@ -34,6 +36,9 @@ class LoyaltyCardsView extends StatefulWidget {
   final LoyaltyCardsController? controller;
   final ScreenWakeLock? wakeLock;
   final Future<bool> Function(Uri)? openUrl;
+
+  @visibleForTesting
+  final bool? isWebOverride;
 
   @override
   State<LoyaltyCardsView> createState() => _LoyaltyCardsViewState();
@@ -110,22 +115,35 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
     );
   }
 
-  void _navigateToConnectStore() {
-    final router = GoRouter.maybeOf(context);
-    if (router == null) return;
-    final canConnectOnImport =
-        FeatureModuleScope.offersUi(context, FeatureModuleIds.loyaltyCards) ||
+  bool _canConnectStore(BuildContext context) {
+    final isWeb = widget.isWebOverride ?? kIsWeb;
+    if (isWeb) {
+      return FeatureModuleScope.offersUi(
+        context,
+        FeatureModuleIds.storePurchaseSync,
+      );
+    }
+    return FeatureModuleScope.offersUi(
+          context,
+          FeatureModuleIds.loyaltyCards,
+        ) ||
         FeatureModuleScope.offersUi(
           context,
           FeatureModuleIds.storePurchaseSync,
         );
-    router.push(canConnectOnImport ? '/import' : '/settings');
+  }
+
+  void _navigateToConnectStore() {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    router.push(_canConnectStore(context) ? '/import' : '/settings');
   }
 
   @override
   Widget build(BuildContext context) {
     final router = GoRouter.maybeOf(context);
     final canPop = Navigator.canPop(context);
+    final canConnectStore = _canConnectStore(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -146,7 +164,7 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
           }
           if (_controller.cards.isEmpty) {
             return _EmptyLoyaltyCardsState(
-              onConnectStore: _navigateToConnectStore,
+              onConnectStore: canConnectStore ? _navigateToConnectStore : null,
             );
           }
           return _LoadedLoyaltyCardsBody(
@@ -162,7 +180,7 @@ class _LoyaltyCardsViewState extends State<LoyaltyCardsView>
 class _EmptyLoyaltyCardsState extends StatelessWidget {
   const _EmptyLoyaltyCardsState({required this.onConnectStore});
 
-  final VoidCallback onConnectStore;
+  final VoidCallback? onConnectStore;
 
   @override
   Widget build(BuildContext context) {
@@ -196,13 +214,15 @@ class _EmptyLoyaltyCardsState extends StatelessWidget {
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: Material3Config.spacing24),
-              FilledButton.icon(
-                key: const Key('empty_connect_store_button'),
-                onPressed: onConnectStore,
-                icon: const Icon(Icons.store_outlined),
-                label: Text('loyaltyCards.connectStoreAction'.tr()),
-              ),
+              if (onConnectStore != null) ...[
+                const SizedBox(height: Material3Config.spacing24),
+                FilledButton.icon(
+                  key: const Key('empty_connect_store_button'),
+                  onPressed: onConnectStore,
+                  icon: const Icon(Icons.store_outlined),
+                  label: Text('loyaltyCards.connectStoreAction'.tr()),
+                ),
+              ],
             ],
           ),
         ),

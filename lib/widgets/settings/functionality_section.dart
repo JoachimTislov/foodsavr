@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
 import 'package:watch_it/watch_it.dart';
@@ -44,6 +45,9 @@ class FunctionalitySection extends StatelessWidget {
   /// configuration (`FLAVOR=production` or `DEPLOY_ENVIRONMENT=production`).
   final bool? isProduction;
 
+  @visibleForTesting
+  final bool? isWebOverride;
+
   const FunctionalitySection({
     super.key,
     required this.camera,
@@ -55,6 +59,7 @@ class FunctionalitySection extends StatelessWidget {
     this.lifecycle,
     this.connections,
     this.isProduction,
+    this.isWebOverride,
   });
 
   bool get _hideDomainLifecycle =>
@@ -68,6 +73,22 @@ class FunctionalitySection extends StatelessWidget {
     final appModes = this.appModes;
     final lifecycle = this.lifecycle;
     final connections = this.connections;
+    final isWeb = isWebOverride ?? connections?.isWebPlatform ?? kIsWeb;
+    final showConnections =
+        connections != null &&
+        (isWeb
+            ? FeatureModuleScope.isEnabled(
+                context,
+                FeatureModuleIds.storePurchaseSync,
+              )
+            : (FeatureModuleScope.isEnabled(
+                    context,
+                    FeatureModuleIds.loyaltyCards,
+                  ) ||
+                  FeatureModuleScope.isEnabled(
+                    context,
+                    FeatureModuleIds.storePurchaseSync,
+                  )));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -79,15 +100,7 @@ class FunctionalitySection extends StatelessWidget {
         gap,
         if (appModes != null) ...[AppModeSection(modes: appModes), gap],
         if (modules != null) ...[FeatureModulesSection(resolver: modules), gap],
-        if (connections != null &&
-            (FeatureModuleScope.isEnabled(
-                  context,
-                  FeatureModuleIds.loyaltyCards,
-                ) ||
-                FeatureModuleScope.isEnabled(
-                  context,
-                  FeatureModuleIds.storePurchaseSync,
-                ))) ...[
+        if (showConnections) ...[
           OAuthConnectionsList(controller: connections),
           gap,
         ],

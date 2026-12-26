@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../services/feature_module_registry.dart';
@@ -26,7 +27,9 @@ const featureModuleRoutes = {
   '/cards': FeatureModuleIds.loyaltyCards,
 };
 
-/// Routes unlocked when at least one of their listed modules is enabled.
+/// Routes unlocked when at least one of their listed modules is enabled on
+/// mobile/native platforms. On Web (`isWeb`), store-integration routes strictly
+/// require [FeatureModuleIds.storePurchaseSync] (see [requiredFeatureModulesForRoute]).
 const featureModuleRouteAnyOf = {
   '/settings/integrations': [
     FeatureModuleIds.loyaltyCards,
@@ -38,6 +41,27 @@ const featureModuleRouteAnyOf = {
   ],
 };
 
+/// Returns the candidate modules (any of which unlocks [path]), or `null` when
+/// [path] is not feature-module gated.
+///
+/// On Web ([isWeb] == `true`), `/settings/integrations` and `/settings/web-view`
+/// strictly require [FeatureModuleIds.storePurchaseSync] and never unlock just
+/// because [FeatureModuleIds.loyaltyCards] is enabled.
+List<String>? requiredFeatureModulesForRoute(
+  String path, {
+  bool isWeb = kIsWeb,
+}) {
+  if (isWeb &&
+      (path == '/settings/integrations' || path == '/settings/web-view')) {
+    return const [FeatureModuleIds.storePurchaseSync];
+  }
+  final anyOf = featureModuleRouteAnyOf[path];
+  if (anyOf != null) return anyOf;
+  final module = featureModuleRoutes[path];
+  if (module != null) return [module];
+  return null;
+}
+
 /// Closes an open page whose feature module went off, as by a Remote Config
 /// kill switch. The router refreshes when [modules] changes, but a refresh
 /// keeps a page pushed over an unchanged location, so the router goes back to
@@ -48,11 +72,8 @@ void bindFeatureModuleRoutes(GoRouter router, FeatureModuleResolver modules) {
     // A router that is no longer mounted has no navigator to close pages in.
     if (router.routerDelegate.navigatorKey.currentContext == null) return;
     final path = router.state.uri.path;
-    final anyOf = featureModuleRouteAnyOf[path];
-    final module = featureModuleRoutes[path];
-    final isAllowed = anyOf != null
-        ? anyOf.any(modules.isEnabled)
-        : (module == null || modules.isEnabled(module));
+    final required = requiredFeatureModulesForRoute(path);
+    final isAllowed = required == null || required.any(modules.isEnabled);
     if (isAllowed) {
       closingPath = '';
       return;

@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/adaptive_layout.dart';
 import 'package:foodsavr/constants/material3_config.dart';
@@ -17,7 +18,10 @@ import 'package:watch_it/watch_it.dart';
 
 /// Intake Import surface: every way into the app, including grocery stores.
 class ImportView extends WatchingStatefulWidget {
-  const ImportView({super.key});
+  const ImportView({super.key, this.isWebOverride});
+
+  @visibleForTesting
+  final bool? isWebOverride;
 
   @override
   State<ImportView> createState() => _ImportViewState();
@@ -59,6 +63,24 @@ class _ImportViewState extends State<ImportView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final sync = watchIt<StorePurchaseSyncController>();
+    final oauthController = getIt.isRegistered<OAuthController>()
+        ? getIt<OAuthController>()
+        : null;
+    final isWeb =
+        widget.isWebOverride ?? oauthController?.isWebPlatform ?? kIsWeb;
+    final showStoreLinking = isWeb
+        ? FeatureModuleScope.offersUi(
+            context,
+            FeatureModuleIds.storePurchaseSync,
+          )
+        : (FeatureModuleScope.offersUi(
+                context,
+                FeatureModuleIds.loyaltyCards,
+              ) ||
+              FeatureModuleScope.offersUi(
+                context,
+                FeatureModuleIds.storePurchaseSync,
+              ));
     return Scaffold(
       appBar: AppBar(title: Text('importView.title'.tr())),
       body: ContentConstraint(
@@ -147,17 +169,9 @@ class _ImportViewState extends State<ImportView> {
                 ),
                 onTap: sync.syncing ? null : _syncPurchases,
               ),
-            if ((FeatureModuleScope.offersUi(
-                      context,
-                      FeatureModuleIds.loyaltyCards,
-                    ) ||
-                    FeatureModuleScope.offersUi(
-                      context,
-                      FeatureModuleIds.storePurchaseSync,
-                    )) &&
-                getIt.isRegistered<OAuthController>()) ...[
+            if (showStoreLinking && oauthController != null) ...[
               const SizedBox(height: Material3Config.spacing16),
-              OAuthConnectionsList(controller: getIt<OAuthController>()),
+              OAuthConnectionsList(controller: oauthController),
             ],
           ],
         ),

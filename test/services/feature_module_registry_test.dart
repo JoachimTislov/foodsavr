@@ -13,7 +13,10 @@ import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/app_mode_catalog.dart';
 import 'package:foodsavr/services/app_mode_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_remote_config.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:go_router/go_router.dart';
+import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../scripts/ci/check_shape_sync.dart';
@@ -767,4 +770,89 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test(
+    'on Web, /settings/integrations and /settings/web-view strictly require storePurchaseSync even when loyaltyCards is on',
+    () async {
+      addTearDown(getIt.reset);
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      final resolver = bundledResolver(
+        preferences,
+        off: {'module_store_purchase_sync'},
+      );
+      addTearDown(resolver.dispose);
+      getIt.registerSingleton(resolver);
+
+      expect(resolver.isEnabled(FeatureModuleIds.loyaltyCards), isTrue);
+      expect(resolver.isEnabled(FeatureModuleIds.storePurchaseSync), isFalse);
+
+      // Mobile allows both routes via loyaltyCards.
+      expect(
+        requiredFeatureModulesForRoute('/settings/integrations', isWeb: false),
+        contains(FeatureModuleIds.loyaltyCards),
+      );
+      expect(
+        integrationsSettingsRedirect(_Context(), _State(), isWeb: false),
+        '/settings/functionality',
+      );
+
+      // Web strictly requires storePurchaseSync and blocks while it is off.
+      expect(
+        requiredFeatureModulesForRoute('/settings/integrations', isWeb: true),
+        [FeatureModuleIds.storePurchaseSync],
+      );
+      expect(
+        requiredFeatureModulesForRoute('/settings/web-view', isWeb: true),
+        [FeatureModuleIds.storePurchaseSync],
+      );
+      expect(
+        integrationsSettingsRedirect(_Context(), _State(), isWeb: true),
+        '/dashboard',
+      );
+      final webViewState = _State();
+      when(() => webViewState.uri).thenReturn(Uri.parse('/settings/web-view'));
+      expect(
+        mappedFeatureModuleRedirect(_Context(), webViewState, isWeb: true),
+        '/dashboard',
+      );
+
+      // With storePurchaseSync enabled, Web permits /settings/integrations -> /settings/functionality.
+      await getIt.reset();
+      final enabledRegistry = FeatureModuleRegistry([
+        const FeatureModule(
+          id: FeatureModuleIds.storePurchaseSync,
+          dependencies: [],
+          costClass: 'cloud',
+          entitlement: 'standard',
+          userHideable: true,
+          trialable: false,
+          killSwitchable: true,
+          remoteConfigKey: 'module_store_purchase_sync',
+          status: 'built',
+        ),
+      ]);
+      final enabledResolver = FeatureModuleResolver(
+        enabledRegistry,
+        FeatureModuleRemoteConfig(null, {
+          'module_store_purchase_sync': true,
+        }, Logger(level: Level.off)),
+        preferences,
+      );
+      addTearDown(enabledResolver.dispose);
+      getIt.registerSingleton(enabledResolver);
+      expect(
+        enabledResolver.isEnabled(FeatureModuleIds.storePurchaseSync),
+        isTrue,
+      );
+      expect(
+        integrationsSettingsRedirect(_Context(), _State(), isWeb: true),
+        '/settings/functionality',
+      );
+      expect(
+        mappedFeatureModuleRedirect(_Context(), webViewState, isWeb: true),
+        isNull,
+      );
+    },
+  );
 }

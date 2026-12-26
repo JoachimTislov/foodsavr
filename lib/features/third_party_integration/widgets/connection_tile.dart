@@ -17,6 +17,7 @@ class ConnectionTile extends StatelessWidget {
     required this.onConnect,
     required this.onDisconnect,
     this.isWeb = false,
+    this.showStorageCustody = false,
     this.capabilityDecision,
   });
 
@@ -28,6 +29,7 @@ class ConnectionTile extends StatelessWidget {
   final VoidCallback onConnect;
   final VoidCallback onDisconnect;
   final bool isWeb;
+  final bool showStorageCustody;
   final EffectiveCapabilityDecision? capabilityDecision;
 
   @override
@@ -63,7 +65,7 @@ class ConnectionTile extends StatelessWidget {
         : switch (lifecycle) {
             ConnectionLifecycleState.connectedLocal => (
               Icons.check_circle,
-              connection.hasBffStatus
+              (connection.hasBffStatus || showStorageCustody)
                   ? 'settings.integrations.status.connectedLocal'.tr()
                   : 'settings.integrations.status.connected'.tr(),
               colorScheme.primary,

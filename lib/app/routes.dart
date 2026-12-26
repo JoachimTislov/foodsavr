@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:foodsavr/constants/legal_docs.dart';
 import 'package:foodsavr/constants/public_routes.dart';
@@ -109,12 +110,30 @@ String? barcodeScanRedirect(BuildContext context, GoRouterState state) =>
 
 /// Redirects a viewing route from the module map, so inventory viewing stays
 /// on [FeatureModuleIds.inventoryData] while `inventory` is off.
-String? mappedFeatureModuleRedirect(BuildContext context, GoRouterState state) {
-  final anyOf = featureModuleRouteAnyOf[state.uri.path];
-  if (anyOf != null) return anyFeatureModuleRedirect(anyOf)(context, state);
-  final module = featureModuleRoutes[state.uri.path];
-  if (module == null) return null;
-  return featureModuleRedirect(module)(context, state);
+String? mappedFeatureModuleRedirect(
+  BuildContext context,
+  GoRouterState state, {
+  bool isWeb = kIsWeb,
+}) {
+  final required = requiredFeatureModulesForRoute(state.uri.path, isWeb: isWeb);
+  if (required == null) return null;
+  return anyFeatureModuleRedirect(required)(context, state);
+}
+
+/// Redirects `/settings/integrations` away when integration access is disabled
+/// (strictly [FeatureModuleIds.storePurchaseSync] on Web), or forwards allowed
+/// requests to `/settings/functionality`.
+String? integrationsSettingsRedirect(
+  BuildContext context,
+  GoRouterState state, {
+  bool isWeb = kIsWeb,
+}) {
+  final required = requiredFeatureModulesForRoute(
+    '/settings/integrations',
+    isWeb: isWeb,
+  )!;
+  final blocked = anyFeatureModuleRedirect(required)(context, state);
+  return blocked ?? '/settings/functionality';
 }
 
 /// Redirects `/dashboard/registry` away while shared-catalog present is off.
@@ -403,8 +422,7 @@ final List<StatefulShellBranch> shellBranches = [
             GoRoute(
               path: section.path,
               redirect: switch (section) {
-                SettingsSectionId.integrations =>
-                  (context, state) => '/settings/functionality',
+                SettingsSectionId.integrations => integrationsSettingsRedirect,
                 SettingsSectionId.catalog => catalogReviewRedirect,
                 _ => null,
               },
@@ -423,7 +441,7 @@ final List<StatefulShellBranch> shellBranches = [
           GoRoute(
             path: 'web-view',
             redirect: anyFeatureModuleRedirect(
-              featureModuleRouteAnyOf['/settings/web-view']!,
+              requiredFeatureModulesForRoute('/settings/web-view')!,
             ),
             builder: (context, state) => WebView(
               sourceId:

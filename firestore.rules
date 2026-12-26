@@ -532,6 +532,30 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ---- server-only BFF collections ---------------------------------
+    // Accessed exclusively by the integration BFF via service credentials
+    // (which bypass rules). Explicit client deny prevents accidental exposure.
+
+    match /bff_tokens/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /bff_rate_limits/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /bff_blocks/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /bff_enrichment_cache/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /bff_tx_cache/{document=**} {
+      allow read, write: if false;
+    }
+
     // ---- default deny (also the effect of no match) -------------------
     // _migrations and any other path is reachable only with service
     // credentials, which bypass rules.

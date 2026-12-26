@@ -75,7 +75,7 @@ void main() {
       final adapter = createAdapter(
         createBffClient((request) async {
           requested.add(request.url);
-          expect(request.url.path, '/v1/integrations/coop/transactions');
+          expect(request.url.path, '/integrations/coop/transactions');
           return http.Response(
             jsonEncode({
               'transactions': [

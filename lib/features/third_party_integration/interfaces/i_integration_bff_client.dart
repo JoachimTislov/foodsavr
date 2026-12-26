@@ -122,7 +122,11 @@ abstract interface class IIntegrationBffClient {
     LoyaltyCodeMode? mode,
   });
 
-  Future<TransactionPage> listTransactions(String sourceId, {String? since});
+  Future<TransactionPage> listTransactions(
+    String sourceId, {
+    String? since,
+    bool forceRefresh = false,
+  });
 
   Future<ProductEnrichmentHint?> lookupProductEnrichment(String gtin);
 

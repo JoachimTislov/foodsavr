@@ -14,6 +14,8 @@ import 'package:foodsavr/features/loyalty_cards/models/loyalty_card_entry.dart';
 import 'package:foodsavr/features/loyalty_cards/services/loyalty_card_store.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/models/credential_storage_mode.dart';
+import 'package:foodsavr/features/third_party_integration/services/credential_storage_preferences.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
@@ -135,6 +137,9 @@ void main() {
     Clock? clock,
     Duration refreshLeadTime = const Duration(seconds: 15),
     bool? isModuleEnabledOverride,
+    bool? storePurchaseSyncEnabledOverride,
+    bool? isWebOverride,
+    CredentialStoragePreferences? storagePreferences,
     IntegrationCapabilitiesCache? capabilitiesCache,
   }) => LoyaltyCardsController(
     authService,
@@ -146,6 +151,9 @@ void main() {
     clock: clock,
     refreshLeadTime: refreshLeadTime,
     isModuleEnabledOverride: isModuleEnabledOverride,
+    storePurchaseSyncEnabledOverride: storePurchaseSyncEnabledOverride,
+    isWebOverride: isWebOverride,
+    storagePreferences: storagePreferences,
     capabilitiesCache: capabilitiesCache,
   );
 
@@ -799,6 +807,82 @@ void main() {
         ]);
         expect(secondController.isCapabilityUnavailable, isFalse);
         expect(secondController.activeCode?.value, '7038010000010');
+      },
+    );
+
+    test(
+      'makes ZERO BFF calls when storePurchaseSync is disabled (Web & Mobile) or mobile storage mode is deviceOnly',
+      () async {
+        var listCalls = 0;
+        var capCalls = 0;
+        bffClient.onListConnections = () async {
+          listCalls++;
+          return const [
+            BffConnectionStatus(
+              sourceId: 'rema',
+              state: BffConnectionState.connected,
+            ),
+          ];
+        };
+        bffClient.onFetchCapabilities = () async {
+          capCalls++;
+          return CapabilitiesSnapshot.empty(DateTime.utc(2026));
+        };
+        await cardStore.cacheStaticCode(
+          'owner-1',
+          'rema',
+          'Rema 1000',
+          const LoyaltyCodePayload(
+            sourceId: 'rema',
+            chainName: 'Rema 1000',
+            format: LoyaltyCodeFormat.ean13,
+            value: '4006381333931',
+            mode: LoyaltyCodeMode.staticOffline,
+          ),
+        );
+
+        final prefs = CredentialStoragePreferences(
+          InMemoryLocalKeyValueStore(),
+        );
+        // Mobile deviceOnly even with storePurchaseSync enabled -> zero BFF calls.
+        final mobileDeviceOnly = buildController(
+          isWebOverride: false,
+          storePurchaseSyncEnabledOverride: true,
+          storagePreferences: prefs,
+        );
+        addTearDown(mobileDeviceOnly.dispose);
+        await mobileDeviceOnly.load();
+        await mobileDeviceOnly.refreshActiveCode();
+        expect(mobileDeviceOnly.activeCode?.value, '4006381333931');
+        expect(listCalls, 0);
+        expect(capCalls, 0);
+        expect(bffClient.fetchCalls, isEmpty);
+
+        // Even with serverBff stored, disabling storePurchaseSync keeps zero BFF calls.
+        await prefs.setStorageMode('owner-1', CredentialStorageMode.serverBff);
+        final mobileFree = buildController(
+          isWebOverride: false,
+          storePurchaseSyncEnabledOverride: false,
+          storagePreferences: prefs,
+        );
+        addTearDown(mobileFree.dispose);
+        await mobileFree.load();
+        await mobileFree.refreshActiveCode();
+        expect(listCalls, 0);
+        expect(capCalls, 0);
+        expect(bffClient.fetchCalls, isEmpty);
+
+        // Web with storePurchaseSync disabled -> zero BFF calls.
+        final webDisabled = buildController(
+          isWebOverride: true,
+          storePurchaseSyncEnabledOverride: false,
+        );
+        addTearDown(webDisabled.dispose);
+        await webDisabled.load();
+        await webDisabled.refreshActiveCode();
+        expect(listCalls, 0);
+        expect(capCalls, 0);
+        expect(bffClient.fetchCalls, isEmpty);
       },
     );
   });

@@ -7,6 +7,8 @@ import 'package:foodsavr/features/third_party_integration/models/connection_mode
 import 'package:foodsavr/features/third_party_integration/models/credential_storage_mode.dart';
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/services/credential_storage_preferences.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -32,7 +34,9 @@ class OAuthController extends ChangeNotifier {
     CredentialStoragePreferences? storagePreferences,
     LoyaltyCardStore? loyaltyCardStore,
     HomeWidgetSyncService? homeWidgetSync,
+    FeatureModuleResolver? modules,
     @ignoreParam bool? isWebOverride,
+    @ignoreParam bool? storePurchaseSyncEnabledOverride,
     @ignoreParam Future<void> Function(String sourceId)? onSourceDisconnected,
   }) : sources = sources ?? SourceAdapterRegistry.connectable(_oauthService),
        _bffClient = bffClient,
@@ -42,8 +46,12 @@ class OAuthController extends ChangeNotifier {
        _storagePreferences = storagePreferences,
        _loyaltyCardStore = loyaltyCardStore,
        _homeWidgetSync = homeWidgetSync,
+       _modules = modules,
        _isWebOverride = isWebOverride,
-       _onSourceDisconnected = onSourceDisconnected;
+       _storePurchaseSyncEnabledOverride = storePurchaseSyncEnabledOverride,
+       _onSourceDisconnected = onSourceDisconnected {
+    _modules?.addListener(_onModulesChanged);
+  }
 
   final IOAuthService _oauthService;
   final Logger _logger;
@@ -53,7 +61,9 @@ class OAuthController extends ChangeNotifier {
   final CredentialStoragePreferences? _storagePreferences;
   final LoyaltyCardStore? _loyaltyCardStore;
   final HomeWidgetSyncService? _homeWidgetSync;
+  final FeatureModuleResolver? _modules;
   final bool? _isWebOverride;
+  final bool? _storePurchaseSyncEnabledOverride;
   final Future<void> Function(String sourceId)? _onSourceDisconnected;
 
   /// The registered sources; the list shows the offered ones in this order.
@@ -65,7 +75,35 @@ class OAuthController extends ChangeNotifier {
 
   bool get isWebPlatform => _isWebOverride ?? kIsWeb;
 
-  bool get canToggleStorageMode => !isWebPlatform && isBffConfigured;
+  bool get isStorePurchaseSyncEnabled =>
+      _storePurchaseSyncEnabledOverride ??
+      (_modules?.isEnabled(FeatureModuleIds.storePurchaseSync) ?? true);
+
+  bool get canToggleStorageMode =>
+      !isWebPlatform && isBffConfigured && isStorePurchaseSyncEnabled;
+
+  bool _canCallBffForMode(CredentialStorageMode mode) {
+    if (!isBffConfigured || !isStorePurchaseSyncEnabled) return false;
+    return isWebPlatform || mode == CredentialStorageMode.serverBff;
+  }
+
+  void _onModulesChanged() {
+    if (!isStorePurchaseSyncEnabled) {
+      if (storageMode == CredentialStorageMode.serverBff) {
+        storageMode = CredentialStorageMode.deviceOnly;
+      }
+      if (isWebPlatform) {
+        connections = [];
+      }
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _modules?.removeListener(_onModulesChanged);
+    super.dispose();
+  }
 
   String? get bffHost {
     final host = _bffClient?.baseUri?.host.trim();
@@ -102,7 +140,12 @@ class OAuthController extends ChangeNotifier {
   /// Refreshes sanitized store/capability availability from the integration BFF.
   Future<void> loadCapabilities() async {
     final client = _bffClient;
-    if (client == null || !client.isConfigured) return;
+    if (client == null ||
+        !client.isConfigured ||
+        !isStorePurchaseSyncEnabled ||
+        (!isWebPlatform && storageMode != CredentialStorageMode.serverBff)) {
+      return;
+    }
     try {
       final snapshot = await client.fetchCapabilities();
       capabilities = snapshot;
@@ -127,7 +170,7 @@ class OAuthController extends ChangeNotifier {
   }) => _availabilityEvaluator.evaluate(
     sourceId: sourceId,
     capability: capability,
-    snapshot: capabilities,
+    snapshot: _capabilitiesCache?.current ?? capabilities,
     isRemoteConfigModuleEnabled: isRemoteConfigModuleEnabled,
     isAlreadyConnected: isAlreadyConnected,
     hasCachedStaticBarcode: hasCachedStaticBarcode,
@@ -158,21 +201,23 @@ class OAuthController extends ChangeNotifier {
       final account = _oauthService.signedInAccount;
       final session = _oauthService.signedInSession;
 
-      var loadedMode = isWebPlatform && isBffConfigured
+      var loadedMode =
+          isWebPlatform && isBffConfigured && isStorePurchaseSyncEnabled
           ? CredentialStorageMode.serverBff
           : CredentialStorageMode.deviceOnly;
       ProxyConsentRecord? loadedConsent;
       if (account != null && _storagePreferences != null) {
-        if (!isWebPlatform) {
+        if (!isWebPlatform && isStorePurchaseSyncEnabled) {
           loadedMode = await _storagePreferences.getStorageMode(account);
         }
         loadedConsent = await _storagePreferences.getConsentRecord(account);
       }
 
+      final useBff = _canCallBffForMode(loadedMode);
       Map<String, BffConnectionStatus>? bffStatuses;
       var bffUnavailable = false;
-      var loadedCapabilities = capabilities;
-      if (isBffConfigured) {
+      var loadedCapabilities = _capabilitiesCache?.current ?? capabilities;
+      if (useBff) {
         try {
           final remote = await _bffClient!.listConnections();
           bffStatuses = {for (final status in remote) status.sourceId: status};
@@ -211,9 +256,7 @@ class OAuthController extends ChangeNotifier {
       final loaded = <Connection>[];
       for (final adapter in sources.adapters) {
         if (isWebPlatform) {
-          if (!isBffConfigured) {
-            final local = await adapter.connection();
-            if (local != null) loaded.add(_connectionWithoutBff(local));
+          if (!useBff) {
             continue;
           }
           loaded.add(
@@ -229,7 +272,7 @@ class OAuthController extends ChangeNotifier {
         }
 
         final local = await adapter.connection();
-        if (!isBffConfigured) {
+        if (!useBff) {
           if (local != null) loaded.add(_connectionWithoutBff(local));
           continue;
         }
@@ -642,6 +685,7 @@ class OAuthController extends ChangeNotifier {
       }
       final shouldDisconnectBff =
           isBffConfigured &&
+          isStorePurchaseSyncEnabled &&
           (isWebPlatform ||
               existing?.custody == CredentialCustody.serverBff ||
               storageMode == CredentialStorageMode.serverBff);
@@ -707,7 +751,9 @@ class OAuthController extends ChangeNotifier {
     }
 
     if (storageMode == CredentialStorageMode.serverBff &&
-        (!isBffConfigured || needsProxyConsent)) {
+        (!isBffConfigured ||
+            !isStorePurchaseSyncEnabled ||
+            needsProxyConsent)) {
       connectionFailed = true;
       _logger.w('Cannot connect in serverBff mode without valid proxy consent');
       notifyListeners();

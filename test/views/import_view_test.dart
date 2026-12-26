@@ -198,4 +198,27 @@ void main() {
       expect(find.byKey(const Key('import_sync_purchases')), findsNothing);
     },
   );
+
+  testWidgets(
+    'on Web, hides store linking when storePurchaseSync is off even if loyaltyCards is on',
+    (tester) async {
+      await registerImport(connected: true);
+      final modules = FeatureModuleRegistry.parse(
+        File(featureModuleCatalogAsset).readAsStringSync(),
+        remoteEnabled: (key) => key != 'module_store_purchase_sync',
+      );
+      await pumpLocalized(
+        tester,
+        FeatureModuleScope(
+          modules: modules,
+          child: const ImportView(isWebOverride: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('import_loyalty_cards')), findsOneWidget);
+      expect(find.text('GROCERY INTEGRATIONS'), findsNothing);
+      expect(find.byKey(const Key('import_sync_purchases')), findsNothing);
+    },
+  );
 }

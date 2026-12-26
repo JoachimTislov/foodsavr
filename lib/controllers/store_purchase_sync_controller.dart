@@ -8,6 +8,8 @@ import 'package:foodsavr/features/third_party_integration/oauth_controller.dart'
 import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/platform/storage/local_key_value_store.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:injectable/injectable.dart';
@@ -23,8 +25,11 @@ class StorePurchaseSyncController extends ChangeNotifier {
     this._pending,
     this._oauth,
     this._store,
-    this._logger,
-  );
+    this._logger, {
+    FeatureModuleResolver? modules,
+  }) : _modules = modules {
+    _modules?.addListener(_onModulesChanged);
+  }
 
   static const _domain = 'store_purchase_sync';
   static const _seenKey = 'seen';
@@ -36,6 +41,23 @@ class StorePurchaseSyncController extends ChangeNotifier {
   final OAuthController _oauth;
   final LocalKeyValueStore _store;
   final Logger _logger;
+  final FeatureModuleResolver? _modules;
+
+  bool get _isStorePurchaseSyncEnabled =>
+      _modules?.isEnabled(FeatureModuleIds.storePurchaseSync) ?? true;
+
+  void _onModulesChanged() {
+    if (!_isStorePurchaseSyncEnabled && _canSync) {
+      _canSync = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _modules?.removeListener(_onModulesChanged);
+    super.dispose();
+  }
 
   bool _syncing = false;
   bool _canSync = false;
@@ -51,6 +73,11 @@ class StorePurchaseSyncController extends ChangeNotifier {
 
   /// Reloads store connections and whether Sync purchases should appear.
   Future<void> refreshAvailability() async {
+    if (!_isStorePurchaseSyncEnabled) {
+      _canSync = false;
+      notifyListeners();
+      return;
+    }
     await _oauth.loadConnections();
     _canSync = _hasConnectedPurchaseHistory();
     notifyListeners();
@@ -64,6 +91,11 @@ class StorePurchaseSyncController extends ChangeNotifier {
   /// duplicate saved lines.
   Future<void> syncPurchases() async {
     if (_syncing) return;
+    if (!_isStorePurchaseSyncEnabled) {
+      _canSync = false;
+      notifyListeners();
+      return;
+    }
     final userId = _authService.getUserId();
     if (userId == null || userId.isEmpty) return;
 
