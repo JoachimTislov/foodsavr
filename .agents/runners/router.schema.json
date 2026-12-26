@@ -59,6 +59,7 @@
     "work_routes": {
       "type": "object",
       "required": [
+        "orchestration",
         "triage",
         "research",
         "documentation",
@@ -71,6 +72,7 @@
       ],
       "propertyNames": {
         "enum": [
+          "orchestration",
           "triage",
           "research",
           "documentation",

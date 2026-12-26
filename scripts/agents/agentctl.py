@@ -38,6 +38,7 @@ import trace_facts as tf  # noqa: E402
 import session_archive as sa  # noqa: E402
 import system_status as ss  # noqa: E402
 import harness_usage as hu  # noqa: E402
+import usage_overview as uo  # noqa: E402
 import shell_hooks as shell_hooks_mod  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts" / "github"))
@@ -1385,6 +1386,7 @@ def traceability_report(root: Path = ROOT, limit: int = 50) -> dict[str, Any]:
 
 
 class WorkType(str, Enum):
+    ORCHESTRATION = "orchestration"
     TRIAGE = "triage"
     RESEARCH = "research"
     DOCUMENTATION = "documentation"
@@ -1406,6 +1408,7 @@ class ComplexityTier(str, Enum):
 REASONING_EFFORTS = ("low", "medium", "high", "xhigh")
 
 DEFAULT_WORK_ROUTES: dict[str, dict[str, Any]] = {
+    WorkType.ORCHESTRATION.value: {"tier": ComplexityTier.FAST.value, "reasoning_effort": "low", "preferences": []},
     WorkType.TRIAGE.value: {"tier": ComplexityTier.FAST.value, "reasoning_effort": "low", "preferences": []},
     WorkType.RESEARCH.value: {"tier": ComplexityTier.BALANCED.value, "reasoning_effort": "medium", "preferences": []},
     WorkType.DOCUMENTATION.value: {"tier": ComplexityTier.BALANCED.value, "reasoning_effort": "low", "preferences": []},
@@ -1857,6 +1860,7 @@ class LocalWorkClassifier:
         WorkType.REVIEW: ("review", "reviewer", "audit", "auditor", "inspect", "parity", "contradiction"),
         WorkType.DOCUMENTATION: ("doc", "docs", "documentation", "readme", "mkdocs", "guide", "spec", "changelog", "writer"),
         WorkType.RESEARCH: ("research", "researcher", "investigate", "explore", "survey", "benchmark", "fetch"),
+        WorkType.ORCHESTRATION: ("orchestrator", "orchestration", "orchestrate", "coordinator", "coordinate", "supervisor", "dispatch", "delegate", "conductor"),
         WorkType.TRIAGE: ("triage", "classify", "route", "label", "intake", "summarize", "summary"),
     }
 
@@ -1877,6 +1881,11 @@ class LocalWorkClassifier:
         "spec": WorkType.DOCUMENTATION,
         "maintenance": WorkType.REFACTORING,
         "triage": WorkType.TRIAGE,
+        "integration-flow": WorkType.ORCHESTRATION,
+        "queue-planner": WorkType.ORCHESTRATION,
+        "pr-integrate": WorkType.ORCHESTRATION,
+        "align": WorkType.ORCHESTRATION,
+        "onboard": WorkType.ORCHESTRATION,
         "diagnosing-bugs": WorkType.REVIEW,
     }
 
@@ -2027,7 +2036,7 @@ def _best_model_for_provider(
         return requested_model
     models = spec.get("models")
     if isinstance(models, dict) and models:
-        scored: list[tuple[int, str]] = []
+        scored: list[tuple[int, int, int, str]] = []
         for model_id, meta in models.items():
             if not isinstance(meta, dict):
                 continue
@@ -2040,10 +2049,12 @@ def _best_model_for_provider(
                 score += 1
             if model_id == spec.get("default_model"):
                 score += 1
-            scored.append((score, model_id))
+            cost_rank = meta.get("cost_rank") if type(meta.get("cost_rank")) is int else 999
+            speed_rank = meta.get("speed_rank") if type(meta.get("speed_rank")) is int else 999
+            scored.append((-score, cost_rank, speed_rank, model_id))
         if scored:
-            scored.sort(key=lambda item: (-item[0], item[1]))
-            return scored[0][1]
+            scored.sort()
+            return scored[0][3]
     default_model = spec.get("default_model")
     return default_model if isinstance(default_model, str) and default_model.strip() else None
 
@@ -2346,6 +2357,13 @@ def validate_declarative_manifests() -> list[str]:
                     errors.append(f"{RUNNERS}: provider {provider}.model_flag must be a non-empty string")
                 if "default_model" in spec and (not isinstance(spec["default_model"], str) or not spec["default_model"].strip()):
                     errors.append(f"{RUNNERS}: provider {provider}.default_model must be a non-empty string")
+                if "billing_mode" in spec and spec["billing_mode"] not in uo.BILLING_MODES:
+                    errors.append(f"{RUNNERS}: provider {provider}.billing_mode is invalid")
+                for price_field in ("input_usd_per_1m", "output_usd_per_1m", "cached_input_usd_per_1m"):
+                    if price_field in spec:
+                        val = spec[price_field]
+                        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or val < 0:
+                            errors.append(f"{RUNNERS}: provider {provider}.{price_field} must be a non-negative number")
                 if "models" in spec:
                     models = spec["models"]
                     if not isinstance(models, dict) or not models:
@@ -2364,6 +2382,13 @@ def validate_declarative_manifests() -> list[str]:
                                 errors.append(f"{RUNNERS}: provider {provider}.models.{model_id}.work_types is invalid")
                             if "reasoning_effort" in meta and meta["reasoning_effort"] not in REASONING_EFFORTS:
                                 errors.append(f"{RUNNERS}: provider {provider}.models.{model_id}.reasoning_effort is invalid")
+                            if "billing_mode" in meta and meta["billing_mode"] not in uo.BILLING_MODES:
+                                errors.append(f"{RUNNERS}: provider {provider}.models.{model_id}.billing_mode is invalid")
+                            for price_field in ("input_usd_per_1m", "output_usd_per_1m", "cached_input_usd_per_1m"):
+                                if price_field in meta:
+                                    val = meta[price_field]
+                                    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or val < 0:
+                                        errors.append(f"{RUNNERS}: provider {provider}.models.{model_id}.{price_field} must be a non-negative number")
                 enforced = spec.get("enforced_permissions", {})
                 if not isinstance(enforced, dict):
                     errors.append(f"{RUNNERS}: provider {provider}.enforced_permissions must be an object")
@@ -2722,8 +2747,40 @@ def status_command(args: argparse.Namespace) -> int:
 
 
 def usage_command(args: argparse.Namespace) -> int:
-    providers = args.provider or list(hu.SUPPORTED_PROVIDERS)
     ref = hu.utc_now()
+    if getattr(args, "overview", False):
+        fmt = "json" if args.json else getattr(args, "format", "table")
+        since = telemetry_storage().parse_since(getattr(args, "since", "all"), ref)
+        state_dir = Path(args.state_dir).expanduser() if getattr(args, "state_dir", None) else None
+        raw_db = getattr(args, "database", str(DATABASE))
+        if state_dir is not None and raw_db == str(DATABASE):
+            db_path = state_dir / "knowledge.sqlite3"
+        else:
+            db_path = Path(raw_db).expanduser()
+        providers_file = Path(args.providers_file).expanduser() if getattr(args, "providers_file", None) else RUNNERS
+        home_dir = Path(args.home).expanduser() if getattr(args, "home", None) else None
+        t3_db = Path(args.t3_db).expanduser() if getattr(args, "t3_db", None) else None
+        api_paths = [Path(p).expanduser() for p in getattr(args, "api_usage", []) or []]
+        router_paths = [Path(p).expanduser() for p in getattr(args, "router_log", []) or []]
+        probe_quota = not (getattr(args, "offline", False) or getattr(args, "no_probe", False))
+        report = uo.collect_usage_overview(
+            root=ROOT,
+            state_dir=state_dir,
+            database=db_path,
+            providers_file=providers_file,
+            home=home_dir,
+            t3_db=t3_db,
+            api_usage_paths=api_paths,
+            router_log_paths=router_paths,
+            since=since,
+            include_transcripts=not getattr(args, "no_transcripts", False),
+            probe_quota=probe_quota,
+            quota_timeout=float(args.timeout),
+            now=ref,
+        )
+        print(uo.render_usage_overview(report, fmt=fmt))
+        return 0
+    providers = args.provider or list(hu.SUPPORTED_PROVIDERS)
     snapshots = hu.probe_all(providers, timeout=float(args.timeout), now=ref, cache_dir=QUOTA_CACHE)
     ranked, meta = hu.rank_providers_by_quota(list(dict.fromkeys(providers)), snapshots, threshold=float(args.threshold), now=ref)
     if args.json:
@@ -5152,11 +5209,27 @@ def build_parser() -> argparse.ArgumentParser:
     status_parser.add_argument("--offline", action="store_true", help="skip remote GitHub/GCS probes (safe for CI)")
     status_parser.add_argument("--strict", action="store_true", help="exit 1 if any evaluated component is not Ready")
     status_parser.add_argument("--manifest", default=str(SYSTEM), help="path to AgentSystem manifest")
-    usage_parser = commands.add_parser("usage", help="probe direct harness quota limits (Claude, Codex, Antigravity) and rank by headroom")
+    usage_parser = commands.add_parser(
+        "usage",
+        help="probe direct harness quota limits or show unified harness/API cost and token usage (--overview)",
+    )
     usage_parser.add_argument("--provider", action="append", default=[], choices=list(hu.SUPPORTED_PROVIDERS))
     usage_parser.add_argument("--threshold", type=float, default=hu.DEFAULT_EXHAUSTION_THRESHOLD, help="used-percent threshold treated as exhausted")
     usage_parser.add_argument("--timeout", type=float, default=hu.DEFAULT_TIMEOUT_SECONDS, help="per-harness probe timeout in seconds")
     usage_parser.add_argument("--json", action="store_true")
+    usage_parser.add_argument("--overview", action="store_true", help="aggregate harness + API/CI token and cost usage overview")
+    usage_parser.add_argument("--format", choices=list(uo.FORMATS), default="table", help="output format for --overview (default: table)")
+    usage_parser.add_argument("--since", default="all", help="24h, 7d, 30d, an ISO date, or all (default: all)")
+    usage_parser.add_argument("--state-dir", help="override .agents/state directory for --overview")
+    usage_parser.add_argument("--home", help="override home directory used for transcript discovery")
+    usage_parser.add_argument("--t3-db", help="override T3 Code SQLite database path")
+    usage_parser.add_argument("--api-usage", action="append", default=[], help="additional API/CI usage JSON or JSONL file(s)")
+    usage_parser.add_argument("--router-log", action="append", default=[], help="additional router decision JSON/JSONL log file(s)")
+    usage_parser.add_argument("--providers-file", help="override providers.json billing/rate manifest")
+    usage_parser.add_argument("--no-transcripts", action="store_true", help="skip scanning local T3/Claude/Codex/Antigravity transcripts")
+    usage_parser.add_argument("--offline", action="store_true", help="skip live quota probes during --overview")
+    usage_parser.add_argument("--no-probe", action="store_true", help="alias for --offline during --overview")
+    usage_parser.add_argument("--database", default=argparse.SUPPRESS, help="knowledge database (default: the global --database)")
     commands.add_parser("maintain")
     commands.add_parser("heal")
     workflow = commands.add_parser("workflow")
