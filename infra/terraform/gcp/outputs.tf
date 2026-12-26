@@ -42,3 +42,14 @@ output "github_environment" {
   description = "GitHub Environment bound to github-deploy-live WIF impersonation."
   value       = var.github_environment
 }
+
+output "integration_bff_url" {
+  description = "Public HTTPS URL of the Integration BFF Cloud Run service when deployed on Blaze."
+  value       = try(google_cloud_run_v2_service.integration_bff[0].uri, "")
+}
+
+output "integration_bff_repository" {
+  description = "Artifact Registry Docker repository URL for Integration BFF images on Blaze."
+  value       = local.bff_enabled ? "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.integration_bff[0].repository_id}" : ""
+}
+
