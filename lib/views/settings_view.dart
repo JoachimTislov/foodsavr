@@ -217,31 +217,8 @@ class _SettingsViewState extends State<SettingsView> {
           if (mounted) setState(() {});
         },
       ),
-      SettingsSectionId.language => AppearanceSection(
+      SettingsSectionId.appearance => AppearanceSection(
         themeNotifier: _themeNotifier,
-        title: 'settings.language'.tr(),
-        showTheme: false,
-      ),
-      SettingsSectionId.theme => AppearanceSection(
-        themeNotifier: _themeNotifier,
-        title: 'settings.theme_mode'.tr(),
-        showLanguage: false,
-      ),
-      SettingsSectionId.changelog => AboutSection(
-        pwaInstallController: _pwaInstallController,
-        version: _version,
-        title: 'changelog.title'.tr(),
-        showInstall: false,
-        showLegal: false,
-        showVersion: false,
-      ),
-      SettingsSectionId.legal => AboutSection(
-        pwaInstallController: _pwaInstallController,
-        version: _version,
-        title: 'settings.sections.legal'.tr(),
-        showInstall: false,
-        showChangelog: false,
-        showVersion: false,
       ),
       SettingsSectionId.integrations => FunctionalitySection(
         camera: getIt<CameraPreferenceService>(),
@@ -268,8 +245,6 @@ class _SettingsViewState extends State<SettingsView> {
       SettingsSectionId.about => AboutSection(
         pwaInstallController: _pwaInstallController,
         version: _version,
-        showLegal: false,
-        showChangelog: false,
       ),
     };
     if (section == SettingsSectionId.profile) return child;

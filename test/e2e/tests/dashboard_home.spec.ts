@@ -139,7 +139,7 @@ test.describe('Dashboard as the home of the app (#532)', () => {
   }) => {
     await openDashboard(page, wideUnlessMobile(isMobile));
     await goToSettings(page);
-    await page.getByRole('button', { name: 'Language', exact: true }).click();
+    await page.getByRole('button', { name: 'Appearance', exact: true }).click();
 
     await button(page, 'Norwegian').dispatchEvent('click');
     await expect(page.getByRole('tab', { name: 'Mitt lager' })).toBeVisible();

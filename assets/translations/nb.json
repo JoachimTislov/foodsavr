@@ -327,6 +327,7 @@
     "close": "Lukk",
     "create": "Opprett",
     "delete": "Slett",
+    "done": "Ferdig",
     "error_loading_data": "Feil ved lasting av data",
     "from": "Fra",
     "maximumRetriesReached": "Maksimalt antall forsøk nådd",
@@ -998,8 +999,7 @@
     "sections": {
       "functionality": "Funksjonalitet",
       "importExport": "Import og eksport",
-      "social": "Sosiale tilkoblinger",
-      "legal": "Juridisk"
+      "social": "Sosiale tilkoblinger"
     },
     "taskBar": {
       "switchLanguage": "Bytt språk"

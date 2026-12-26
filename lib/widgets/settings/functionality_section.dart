@@ -218,46 +218,52 @@ class _BehaviorSettingsState extends State<BehaviorSettings> {
     return showDialog<void>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text('settings.behavior.expiringSoonWindow'.tr()),
-          content: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.remove),
-                tooltip: 'a11y.decreaseDays'.tr(),
-                onPressed: days > PreferencesConfig.minExpiringSoonDays
-                    ? () => setDialogState(() => days--)
-                    : null,
-              ),
-              Text(
-                'product.status_days'.tr(namedArgs: {'days': '$days'}),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              IconButton(
-                icon: const Icon(Icons.add),
-                tooltip: 'a11y.increaseDays'.tr(),
-                onPressed: days < PreferencesConfig.maxExpiringSoonDays
-                    ? () => setDialogState(() => days++)
-                    : null,
+        builder: (context, setDialogState) {
+          // Each step applies at once; no save confirmation.
+          void step(int delta) {
+            final next = days + delta;
+            if (next < PreferencesConfig.minExpiringSoonDays ||
+                next > PreferencesConfig.maxExpiringSoonDays) {
+              return;
+            }
+            setDialogState(() => days = next);
+            _sync(preferences.setExpiringSoonDays(next));
+          }
+
+          return AlertDialog(
+            title: Text('settings.behavior.expiringSoonWindow'.tr()),
+            content: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove),
+                  tooltip: 'a11y.decreaseDays'.tr(),
+                  onPressed: days > PreferencesConfig.minExpiringSoonDays
+                      ? () => step(-1)
+                      : null,
+                ),
+                Text(
+                  'product.status_days'.tr(namedArgs: {'days': '$days'}),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: 'a11y.increaseDays'.tr(),
+                  onPressed: days < PreferencesConfig.maxExpiringSoonDays
+                      ? () => step(1)
+                      : null,
+                ),
+              ],
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text('common.done'.tr()),
               ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text('common.cancel'.tr()),
-            ),
-            FilledButton(
-              onPressed: () {
-                _sync(preferences.setExpiringSoonDays(days));
-                Navigator.of(context).pop();
-              },
-              child: Text('common.save'.tr()),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
