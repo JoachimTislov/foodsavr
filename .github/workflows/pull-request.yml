@@ -410,7 +410,7 @@ jobs:
     env:
       # Instance state: the repository is stateless (ADR 0008); the levels CLI
       # merges this overlay over deploy/instance.yaml. Unset on a fresh fork.
-      DEPLOY_INSTANCE: ${{ vars.DEPLOY_INSTANCE }}
+      DEPLOY_INSTANCE: ${{ secrets.DEPLOY_INSTANCE || vars.DEPLOY_INSTANCE }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -663,5 +663,5 @@ jobs:
           BRANCH_NAME: ${{ github.ref_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           NEEDS_JSON: ${{ toJSON(needs) }}
-          AUTO_HEAL_ENABLED: ${{ vars.AUTO_HEAL_ENABLED }}
+          AUTO_HEAL_ENABLED: ${{ secrets.AUTO_HEAL_ENABLED || vars.AUTO_HEAL_ENABLED }}
         run: python3 scripts/github/daily_ci_alert.py --soft-fail

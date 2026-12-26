@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Client options come from FIREBASE_DEFINES (JSON; CI: the FIREBASE_DEFINES_TEST
-# Actions variable written by setup) or the local defines file; the repository
-# tracks no project ids.
+# Actions secret or legacy variable written by setup) or the local defines file;
+# the repository tracks no project ids.
 defines="$(python3 scripts/firebase_options.py path)"
 google_services='android/app/src/production/debug/google-services.json'
 env_file='assets/.env'

@@ -38,7 +38,15 @@ except ValueError as error:
 PY
     flutter pub get
     dart run build_runner build --delete-conflicting-outputs
-    flutter build apk --flavor production --debug "--dart-define-from-file=$build_defines"
+    build_args=(
+      --flavor production
+      --debug
+      "--dart-define-from-file=$build_defines"
+    )
+    if [ -n "${INTEGRATION_BFF_URL:-}" ]; then
+      build_args+=("--dart-define=INTEGRATION_BFF_URL=$INTEGRATION_BFF_URL")
+    fi
+    flutter build apk "${build_args[@]}"
     ;;
   upload)
     : "${GOOGLE_DRIVE_FOLDER_ID:?Missing GOOGLE_DRIVE_FOLDER_ID}"

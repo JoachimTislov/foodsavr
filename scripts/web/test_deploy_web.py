@@ -183,6 +183,15 @@ class PureTest(unittest.TestCase):
                 f"--dart-define=APP_RELEASE={'a' * 40}",
             ],
         )
+        self.assertEqual(
+            dw.build_defines("test", "key", integration_bff_url="https://bff.example.com"),
+            [
+                "--dart-define=FLAVOR=production",
+                "--dart-define=DEPLOY_ENVIRONMENT=test",
+                "--dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY=key",
+                "--dart-define=INTEGRATION_BFF_URL=https://bff.example.com",
+            ],
+        )
 
     def test_source_maps_only_for_live_blaze(self):
         self.assertEqual(dw.build_flags("blaze", "live"), ["--release", "--source-maps"])
@@ -206,13 +215,23 @@ class DotenvTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def env(self, **values):
-        patcher = patch.dict(os.environ, {"APP_ENV": "", "WEB_ENV_B64": "", "WEB_ENV_FILE": "", **values})
+        patcher = patch.dict(
+            os.environ,
+            {
+                "APP_ENV": "",
+                "WEB_ENV_B64": "",
+                "WEB_ENV_FILE": "",
+                "INTEGRATION_BFF_URL": "",
+                "WEB_ACCESS_CODE": "",
+                **values,
+            },
+        )
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def build(self, returncode=0, echo=""):
         """Run cmd_build with every tool faked; report what the Flutter build saw."""
-        seen = {"dotenv": [], "defines": None}
+        seen = {"dotenv": [], "defines": None, "cmd": []}
         target = dw.ROOT / "assets/.env"
 
         def run(cmd, **kwargs):
@@ -223,6 +242,7 @@ class DotenvTest(unittest.TestCase):
         def popen(cmd, **kwargs):
             self.assertEqual(cmd[:3], ["flutter", "build", "web"])
             seen["dotenv"].append(target.read_text())
+            seen["cmd"] = cmd
             seen["defines"] = [a for a in cmd if a.startswith("--dart-define=BUNDLED_ENV_B64=")]
             process = MagicMock(returncode=returncode, stdout=iter([echo.format(cmd=" ".join(cmd))]))
             process.__enter__.return_value = process
@@ -385,12 +405,29 @@ class DotenvTest(unittest.TestCase):
     def test_build_output_and_failure_never_show_the_payload(self):
         target = self.dotenv("A=local\n")
         encoded = base64.b64encode(b"A=payload\n").decode()
-        self.env(WEB_ENV_B64=encoded)
+        self.env(
+            WEB_ENV_B64=encoded,
+            INTEGRATION_BFF_URL="https://bff.example.com",
+            WEB_ACCESS_CODE="secret-code-123",
+        )
         seen = self.build(returncode=1, echo="Command: {cmd}\n")
         self.assertIn("flutter build web failed with exit code 1", seen["error"])
         self.assertIn("BUNDLED_ENV_B64=<redacted>", seen["output"])
+        self.assertIn("INTEGRATION_BFF_URL=<redacted>", seen["output"])
+        self.assertIn("WEB_ACCESS_CODE=<redacted>", seen["output"])
         self.assertNotIn(encoded, seen["output"])
+        self.assertNotIn("https://bff.example.com", seen["output"])
+        self.assertNotIn("secret-code-123", seen["output"])
         self.assertEqual(target.read_text(), "A=local\n")
+
+    def test_cmd_build_injects_integration_bff_url_only_when_non_empty(self):
+        self.env(INTEGRATION_BFF_URL="  https://bff.example.com  ")
+        seen = self.build()
+        self.assertIn("--dart-define=INTEGRATION_BFF_URL=https://bff.example.com", seen["cmd"])
+
+        self.env(INTEGRATION_BFF_URL="   ")
+        seen_blank = self.build()
+        self.assertFalse(any(arg.startswith("--dart-define=INTEGRATION_BFF_URL=") for arg in seen_blank["cmd"]))
 
     def test_preserved_restores_and_removes_files(self):
         (dw.ROOT / "lib").mkdir()
@@ -786,8 +823,11 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("--dart-define=FLAVOR=production", job)
         self.assertIn("--dart-define=DEPLOY_ENVIRONMENT=$DEPLOY_ENVIRONMENT", job)
         self.assertIn("--dart-define=LEGAL_ENVIRONMENT=$DEPLOY_ENVIRONMENT", job)
+        self.assertIn("INTEGRATION_BFF_URL: ${{ secrets.INTEGRATION_BFF_URL || vars.INTEGRATION_BFF_URL }}", job)
+        self.assertIn('--dart-define=INTEGRATION_BFF_URL=$INTEGRATION_BFF_URL', job)
         self.assertIn("scripts/web/write_landing_config.py build/web/about/config.js", job)
         self.assertIn("scripts/web/deploy_web.py stamp", job)
+        self.assertIn("INTEGRATION_BFF_URL: ${{ secrets.INTEGRATION_BFF_URL || vars.INTEGRATION_BFF_URL }}", hosting_jobs())
 
 if __name__ == "__main__":
     unittest.main()

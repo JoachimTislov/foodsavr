@@ -211,13 +211,27 @@ class PushTest(unittest.TestCase):
             secret = rotate.Secret("S", generate="sync", sync_file="~/secret.txt", encode="base64")
             self.assertEqual(rotate.generate(secret, env={"HOME": str(home)}), "aGVsbG8Kd29ybGQ=")
 
-    def test_public_code_uses_github_variable_sink(self):
-        secret = rotate.load_registry()["WEB_ACCESS_CODE"]
+    def test_public_hosting_entries_use_github_secret_sink(self):
+        registry = rotate.load_registry()
+        for name in ("WEB_ACCESS_CODE", "WEB_ENV_B64", "INTEGRATION_BFF_URL"):
+            with self.subTest(name=name):
+                self.assertIn("github", registry[name].sinks)
+                self.assertNotIn("github-variable", registry[name].sinks)
+        run = MagicMock()
+        rotate.push(registry["WEB_ACCESS_CODE"], "example-code", env_path=Path("/nonexistent"),
+                    repo="alice/foodsavr", run=run)
+        run.assert_called_once_with(
+            ["gh", "secret", "set", "WEB_ACCESS_CODE", "--repo", "alice/foodsavr"],
+            input="example-code", text=True, check=True,
+        )
+
+    def test_github_variable_sink_uses_gh_variable_set(self):
+        secret = rotate.Secret("PUBLIC_VAR", public=True, sinks=["github-variable"])
         run = MagicMock()
         rotate.push(secret, "example-code", env_path=Path("/nonexistent"),
                     repo="alice/foodsavr", run=run)
         run.assert_called_once_with(
-            ["gh", "variable", "set", "WEB_ACCESS_CODE", "--repo", "alice/foodsavr"],
+            ["gh", "variable", "set", "PUBLIC_VAR", "--repo", "alice/foodsavr"],
             input="example-code", text=True, check=True,
         )
 

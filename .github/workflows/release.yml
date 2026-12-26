@@ -152,9 +152,6 @@ permissions:
 # cancel or replace each other. Each operation keeps its former group at job level.
 
 env:
-  # Instance state: the repository is stateless (ADR 0008); the levels CLI
-  # merges this overlay over deploy/instance.yaml. Unset on a fresh fork.
-  DEPLOY_INSTANCE: ${{ vars.DEPLOY_INSTANCE }}
   FIREBASE_TOOLS: firebase-tools@15
   TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'live' }}
 
@@ -221,19 +218,32 @@ jobs:
             echo "docs=$docs"
           } | tee -a "$GITHUB_OUTPUT"
 
+      - name: Check hosting opt-in
+        id: hosting_flag
+        if: steps.ops.outputs.hosting == 'true'
+        env:
+          FIREBASE_HOSTING_ENABLED: ${{ secrets.FIREBASE_HOSTING_ENABLED || vars.FIREBASE_HOSTING_ENABLED }}
+        run: |
+          if [ "$FIREBASE_HOSTING_ENABLED" = "true" ]; then
+            echo "enabled=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=no" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Dart
-        if: steps.ops.outputs.hosting == 'true' && vars.FIREBASE_HOSTING_ENABLED == 'true'
+        if: steps.ops.outputs.hosting == 'true' && steps.hosting_flag.outputs.enabled == 'yes'
         uses: dart-lang/setup-dart@v1
 
       - name: Resolve environment
         id: env
-        if: steps.ops.outputs.hosting == 'true' && vars.FIREBASE_HOSTING_ENABLED == 'true'
+        if: steps.ops.outputs.hosting == 'true' && steps.hosting_flag.outputs.enabled == 'yes'
         working-directory: packages/foodsavr_deploy
         env:
+          DEPLOY_INSTANCE: ${{ secrets.DEPLOY_INSTANCE || vars.DEPLOY_INSTANCE }}
           REQUESTED: ${{ inputs.environment || 'auto' }}
           REQUESTED_CHANNEL: ${{ inputs.channel || 'auto' }}
           BRANCH: ${{ github.ref_name }}
-          RELEASE_TOPOLOGY: ${{ vars.RELEASE_TOPOLOGY || 'single' }}
+          RELEASE_TOPOLOGY: ${{ secrets.RELEASE_TOPOLOGY || vars.RELEASE_TOPOLOGY || 'single' }}
         run: |
           skip() {
             echo "::notice::$1"
@@ -313,11 +323,13 @@ jobs:
       - name: Build web
         env:
           DEPLOY_ENVIRONMENT: ${{ needs.plan.outputs.flavor || (github.ref == 'refs/heads/stable' && 'production' || 'test') }}
-          RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ vars[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] }}
-          WEB_ACCESS_CODE: ${{ vars.WEB_ACCESS_CODE }}
-          ERROR_REPORTER: ${{ vars.ERROR_REPORTER }}
-          ERROR_COLLECTOR_ENDPOINT: ${{ vars.ERROR_COLLECTOR_ENDPOINT }}
-          ANDROID_APK_URL: ${{ vars.ANDROID_APK_URL }}
+          WEB_ENV_B64: ${{ secrets.WEB_ENV_B64 }}
+          INTEGRATION_BFF_URL: ${{ secrets.INTEGRATION_BFF_URL || vars.INTEGRATION_BFF_URL }}
+          RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ secrets[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] || vars[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] }}
+          WEB_ACCESS_CODE: ${{ secrets.WEB_ACCESS_CODE || vars.WEB_ACCESS_CODE }}
+          ERROR_REPORTER: ${{ secrets.ERROR_REPORTER || vars.ERROR_REPORTER }}
+          ERROR_COLLECTOR_ENDPOINT: ${{ secrets.ERROR_COLLECTOR_ENDPOINT || vars.ERROR_COLLECTOR_ENDPOINT }}
+          ANDROID_APK_URL: ${{ secrets.ANDROID_APK_URL || vars.ANDROID_APK_URL }}
         run: |
           args=(
             --release
@@ -330,6 +342,11 @@ jobs:
           [ -n "$WEB_ACCESS_CODE" ] && args+=("--dart-define=WEB_ACCESS_CODE=$WEB_ACCESS_CODE")
           [ -n "$ERROR_REPORTER" ] && args+=("--dart-define=ERROR_REPORTER=$ERROR_REPORTER")
           [ -n "$ERROR_COLLECTOR_ENDPOINT" ] && args+=("--dart-define=ERROR_COLLECTOR_ENDPOINT=$ERROR_COLLECTOR_ENDPOINT")
+          [ -n "$INTEGRATION_BFF_URL" ] && args+=("--dart-define=INTEGRATION_BFF_URL=$INTEGRATION_BFF_URL")
+          if [ -n "$WEB_ENV_B64" ]; then
+            bundled_env="$(python3 -c 'import sys; sys.path.insert(0, "scripts/web"); import deploy_web; print(deploy_web.web_env_b64())')"
+            [ -n "$bundled_env" ] && args+=("--dart-define=BUNDLED_ENV_B64=$bundled_env")
+          fi
           flutter build web "${args[@]}"
           python3 scripts/web/deploy_web.py stamp
           if [ -d build/web/about ]; then
@@ -493,8 +510,9 @@ jobs:
       # Not CHANNEL: subosito/flutter-action reads that from the environment and
       # lets it override its `channel` input.
       RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
-      WIF_PROVIDER: ${{ vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', needs.plan.outputs.suffix)] }}
-      DEPLOY_SA: ${{ vars[format('GCP_DEPLOY_SERVICE_ACCOUNT{0}', needs.plan.outputs.suffix)] }}
+      WIF_PROVIDER: ${{ secrets[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', needs.plan.outputs.suffix)] || vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', needs.plan.outputs.suffix)] }}
+      DEPLOY_SA: ${{ secrets[format('GCP_DEPLOY_SERVICE_ACCOUNT{0}', needs.plan.outputs.suffix)] || vars[format('GCP_DEPLOY_SERVICE_ACCOUNT{0}', needs.plan.outputs.suffix)] }}
+      FIREBASE_PLAN: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
     steps:
       - name: Check deploy configuration
         id: config
@@ -542,16 +560,16 @@ jobs:
         env:
           # Third-party store integrations are mobile_only on web; do not bundle secrets.APP_ENV into public JS.
           WEB_ENV_B64: ${{ secrets.WEB_ENV_B64 }}
-          ANDROID_APK_URL: ${{ vars.ANDROID_APK_URL }}
-          RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ vars[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] }}
-          WEB_ACCESS_CODE: ${{ vars.WEB_ACCESS_CODE }}
-          FIREBASE_PLAN: ${{ vars.FIREBASE_PLAN }}
-          ERROR_REPORTER: ${{ vars.ERROR_REPORTER }}
-          ERROR_COLLECTOR_ENDPOINT: ${{ vars.ERROR_COLLECTOR_ENDPOINT }}
+          INTEGRATION_BFF_URL: ${{ secrets.INTEGRATION_BFF_URL || vars.INTEGRATION_BFF_URL }}
+          ANDROID_APK_URL: ${{ secrets.ANDROID_APK_URL || vars.ANDROID_APK_URL }}
+          RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ secrets[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] || vars[format('RECAPTCHA_ENTERPRISE_SITE_KEY{0}', needs.plan.outputs.suffix)] }}
+          WEB_ACCESS_CODE: ${{ secrets.WEB_ACCESS_CODE || vars.WEB_ACCESS_CODE }}
+          ERROR_REPORTER: ${{ secrets.ERROR_REPORTER || vars.ERROR_REPORTER }}
+          ERROR_COLLECTOR_ENDPOINT: ${{ secrets.ERROR_COLLECTOR_ENDPOINT || vars.ERROR_COLLECTOR_ENDPOINT }}
         run: python3 scripts/web/deploy_web.py build
 
       - name: Upload web source maps (Blaze)
-        if: ${{ steps.config.outputs.ready == 'true' && env.TARGET == 'live' && vars.FIREBASE_PLAN == 'blaze' }}
+        if: ${{ steps.config.outputs.ready == 'true' && env.TARGET == 'live' && env.FIREBASE_PLAN == 'blaze' }}
         run: python3 scripts/web/deploy_web.py sourcemaps
 
       - name: Check Hosting storage budget
@@ -584,8 +602,7 @@ jobs:
       !cancelled() &&
       needs.plan.result == 'success' && needs.plan.outputs.hosting == 'true' &&
       needs.release-gate.result != 'failure' && needs.release-gate.result != 'cancelled' &&
-      (needs.hosting-deploy.result == 'success' || needs.hosting-deploy.result == 'skipped') &&
-      (needs.hosting-deploy.outputs.url != '' || vars.MONITOR_TARGET_URL != '')
+      (needs.hosting-deploy.result == 'success' || needs.hosting-deploy.result == 'skipped')
     concurrency:
       group: web-monitor-refs/heads/${{ github.event.repository.default_branch }}
       cancel-in-progress: false
@@ -597,19 +614,31 @@ jobs:
       actions: write
       pull-requests: read
     steps:
+      - name: Check probe target
+        id: has_target
+        env:
+          URL: ${{ needs.hosting-deploy.outputs.url || secrets.MONITOR_TARGET_URL || vars.MONITOR_TARGET_URL }}
+        run: |
+          if [ -n "$URL" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No live deploy URL or MONITOR_TARGET_URL is configured; skipping post-deploy probe."
+          fi
       - name: Checkout trusted monitor scripts
+        if: steps.has_target.outputs.ready == 'yes'
         uses: actions/checkout@v6
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: ./.github/actions/web-probe
+        if: steps.has_target.outputs.ready == 'yes'
         with:
-          target-url: ${{ needs.hosting-deploy.outputs.url || vars.MONITOR_TARGET_URL }}
+          target-url: ${{ needs.hosting-deploy.outputs.url || secrets.MONITOR_TARGET_URL || vars.MONITOR_TARGET_URL }}
           deployed-sha: ${{ github.sha }}
           environment: ${{ needs.hosting-deploy.outputs.url != '' && needs.plan.outputs.flavor || 'production' }}
-          firebase-plan: ${{ vars.FIREBASE_PLAN }}
-          auto-heal-enabled: ${{ vars.AUTO_HEAL_ENABLED }}
-          app-id: ${{ vars.AGENT_APP_ID || secrets.AGENT_APP_ID }}
+          firebase-plan: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
+          auto-heal-enabled: ${{ secrets.AUTO_HEAL_ENABLED || vars.AUTO_HEAL_ENABLED }}
+          app-id: ${{ secrets.AGENT_APP_ID || vars.AGENT_APP_ID }}
           app-private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
           github-token: ${{ github.token }}
 
@@ -680,7 +709,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      RELEASE_TOPOLOGY: ${{ vars.RELEASE_TOPOLOGY || 'single' }}
+      RELEASE_TOPOLOGY: ${{ secrets.RELEASE_TOPOLOGY || vars.RELEASE_TOPOLOGY || 'single' }}
     steps:
       - name: Skip cleanly in single-branch topology
         if: env.RELEASE_TOPOLOGY == 'single'
@@ -692,7 +721,7 @@ jobs:
         if: env.RELEASE_TOPOLOGY != 'single'
         id: app-config
         env:
-          RELEASE_GATE_APP_ID: ${{ vars.RELEASE_GATE_APP_ID || secrets.RELEASE_GATE_APP_ID }}
+          RELEASE_GATE_APP_ID: ${{ secrets.RELEASE_GATE_APP_ID || vars.RELEASE_GATE_APP_ID }}
           RELEASE_GATE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_GATE_APP_PRIVATE_KEY }}
         run: |
           if [ -n "$RELEASE_GATE_APP_ID" ] && [ -n "$RELEASE_GATE_APP_PRIVATE_KEY" ]; then
@@ -708,7 +737,7 @@ jobs:
         if: env.RELEASE_TOPOLOGY != 'single' && steps.app-config.outputs.configured == 'true'
         uses: actions/create-github-app-token@v2
         with:
-          app-id: ${{ vars.RELEASE_GATE_APP_ID || secrets.RELEASE_GATE_APP_ID }}
+          app-id: ${{ secrets.RELEASE_GATE_APP_ID || vars.RELEASE_GATE_APP_ID }}
           private-key: ${{ secrets.RELEASE_GATE_APP_PRIVATE_KEY }}
 
       - name: Checkout repository

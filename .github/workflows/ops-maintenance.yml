@@ -105,11 +105,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Instance state: the repository is stateless (ADR 0008); the levels CLI
-  # merges this overlay over deploy/instance.yaml. Unset on a fresh fork.
-  DEPLOY_INSTANCE: ${{ vars.DEPLOY_INSTANCE }}
-
 jobs:
   labels:
     name: Synchronize GitHub labels
@@ -151,7 +146,7 @@ jobs:
       # Scheduled and push-triggered runs stay on the test project (#489).
       TELEMETRY_ENV: ${{ inputs.environment || 'test' }}
       POLL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.source != 'payload') }}
-      DEPLOY_INSTANCE: ${{ vars.DEPLOY_INSTANCE }}
+      DEPLOY_INSTANCE: ${{ secrets.DEPLOY_INSTANCE || vars.DEPLOY_INSTANCE }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -161,7 +156,7 @@ jobs:
       - name: Check agent App configuration
         id: app-config
         env:
-          AGENT_APP_ID: ${{ vars.AGENT_APP_ID || secrets.AGENT_APP_ID }}
+          AGENT_APP_ID: ${{ secrets.AGENT_APP_ID || vars.AGENT_APP_ID }}
           AGENT_APP_PRIVATE_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
         run: |
           if [ -n "$AGENT_APP_ID" ] && [ -n "$AGENT_APP_PRIVATE_KEY" ]; then
@@ -173,7 +168,7 @@ jobs:
         if: steps.app-config.outputs.configured == 'true'
         uses: actions/create-github-app-token@v2
         with:
-          app-id: ${{ vars.AGENT_APP_ID || secrets.AGENT_APP_ID }}
+          app-id: ${{ secrets.AGENT_APP_ID || vars.AGENT_APP_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
 
       - name: Write push payload (repository_dispatch)
@@ -223,8 +218,8 @@ jobs:
         env:
           PROJECT_ID: ${{ steps.target.outputs.project }}
           SUFFIX: ${{ steps.target.outputs.suffix }}
-          WIF_PROVIDER: ${{ vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] }}
-          TELEMETRY_SA: ${{ vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] }}
+          WIF_PROVIDER: ${{ secrets[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] || vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] }}
+          TELEMETRY_SA: ${{ secrets[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] || vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] }}
         run: |
           fix="Fix: make infra-gcp-apply ENV=$TELEMETRY_ENV, or set TELEMETRY_POLL_ENABLED=false."
           if [ -z "$WIF_PROVIDER" ] || [ -z "$TELEMETRY_SA" ]; then
@@ -242,15 +237,15 @@ jobs:
         if: env.POLL == 'true'
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] }}
-          service_account: ${{ vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] }}
+          workload_identity_provider: ${{ secrets[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] || vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] }}
+          service_account: ${{ secrets[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] || vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] }}
           token_format: access_token
 
       - name: Poll Firebase telemetry (Spark Firestore / Blaze Cloud Logging)
         if: env.POLL == 'true'
         env:
           ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
-          FIREBASE_PLAN: ${{ vars.FIREBASE_PLAN }}
+          FIREBASE_PLAN: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
           INPUT_SOURCE: ${{ inputs.source }}
           project: ${{ steps.target.outputs.project }}
         run: |
@@ -268,8 +263,8 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
           INPUT_DISPATCH: ${{ inputs.dispatch_healing }}
-          AUTO_HEAL_ENABLED: ${{ vars.AUTO_HEAL_ENABLED }}
-          FIREBASE_PLAN: ${{ vars.FIREBASE_PLAN }}
+          AUTO_HEAL_ENABLED: ${{ secrets.AUTO_HEAL_ENABLED || vars.AUTO_HEAL_ENABLED }}
+          FIREBASE_PLAN: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
         run: |
           args=(--input "$RUNNER_TEMP/intake-payload.json" --deployment-level "firebase-${FIREBASE_PLAN:-spark}" --ref "${{ github.event.repository.default_branch }}")
           if [ "$DRY_RUN" = "true" ]; then
@@ -282,8 +277,8 @@ jobs:
   web-monitor:
     name: Probe live web app
     if: >-
-      ((github.event_name == 'schedule' && github.event.schedule == '13 */6 * * *') || (github.event_name == 'workflow_dispatch' && inputs.operation == 'web-monitor')) &&
-      (inputs.target_url != '' || vars.MONITOR_TARGET_URL != '')
+      (github.event_name == 'schedule' && github.event.schedule == '13 */6 * * *') ||
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'web-monitor')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -292,18 +287,30 @@ jobs:
       actions: write
       pull-requests: read
     steps:
+      - name: Check probe target
+        id: has_target
+        env:
+          URL: ${{ inputs.target_url || secrets.MONITOR_TARGET_URL || vars.MONITOR_TARGET_URL }}
+        run: |
+          if [ -n "$URL" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::MONITOR_TARGET_URL is not configured; skipping web probe."
+          fi
       - name: Checkout trusted monitor scripts
+        if: steps.has_target.outputs.ready == 'yes'
         uses: actions/checkout@v6
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: ./.github/actions/web-probe
+        if: steps.has_target.outputs.ready == 'yes'
         with:
-          target-url: ${{ inputs.target_url || vars.MONITOR_TARGET_URL }}
+          target-url: ${{ inputs.target_url || secrets.MONITOR_TARGET_URL || vars.MONITOR_TARGET_URL }}
           dry-run: ${{ inputs.dry_run && 'true' || '' }}
-          firebase-plan: ${{ vars.FIREBASE_PLAN }}
-          auto-heal-enabled: ${{ vars.AUTO_HEAL_ENABLED }}
-          app-id: ${{ vars.AGENT_APP_ID || secrets.AGENT_APP_ID }}
+          firebase-plan: ${{ secrets.FIREBASE_PLAN || vars.FIREBASE_PLAN }}
+          auto-heal-enabled: ${{ secrets.AUTO_HEAL_ENABLED || vars.AUTO_HEAL_ENABLED }}
+          app-id: ${{ secrets.AGENT_APP_ID || vars.AGENT_APP_ID }}
           app-private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
           github-token: ${{ github.token }}
 
@@ -314,6 +321,8 @@ jobs:
       (github.event_name != 'schedule' || vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      DEPLOY_INSTANCE: ${{ secrets.DEPLOY_INSTANCE || vars.DEPLOY_INSTANCE }}
     outputs:
       environments: ${{ steps.check.outputs.environments }}
     steps:
@@ -340,8 +349,9 @@ jobs:
         env: ${{ fromJSON(needs.deployment-check.outputs.environments) }}
     env:
       ENV_NAME: ${{ matrix.env.name }}
-      WIF_PROVIDER: ${{ vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', matrix.env.varSuffix)] }}
-      TELEMETRY_SA: ${{ vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', matrix.env.varSuffix)] || vars[format('GCP_DEPLOY_SERVICE_ACCOUNT{0}', matrix.env.varSuffix)] }}
+      DEPLOY_INSTANCE: ${{ secrets.DEPLOY_INSTANCE || vars.DEPLOY_INSTANCE }}
+      WIF_PROVIDER: ${{ secrets[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', matrix.env.varSuffix)] || vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', matrix.env.varSuffix)] }}
+      TELEMETRY_SA: ${{ secrets[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', matrix.env.varSuffix)] || secrets[format('GCP_DEPLOY_SERVICE_ACCOUNT{0}', matrix.env.varSuffix)] || vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', matrix.env.varSuffix)] || vars[format('GCP_DEPLOY_SERVICE_ACCOUNT{0}', matrix.env.varSuffix)] }}
     steps:
       - name: Skip without telemetry WIF configuration
         if: ${{ env.WIF_PROVIDER == '' || env.TELEMETRY_SA == '' }}
