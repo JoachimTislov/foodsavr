@@ -205,3 +205,48 @@ variable "identity_provider_secrets" {
   default     = {}
   sensitive   = true
 }
+
+variable "integration_bff_image" {
+  description = "Container image URI in Artifact Registry for the Go Integration BFF and maintenance job. Empty leaves Cloud Run service/job undeployed until first image push."
+  type        = string
+  default     = ""
+}
+
+variable "integration_bff_allowed_origins" {
+  description = "Additional HTTPS origins allowed by Integration BFF CORS alongside the project's Firebase Hosting domains."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for o in var.integration_bff_allowed_origins : can(regex("^https://[^*]+$", o))])
+    error_message = "integration_bff_allowed_origins entries must be explicit https:// origins without wildcards."
+  }
+}
+
+variable "integration_bff_app_check_enforce" {
+  description = "Enforces Firebase App Check on the Integration BFF (always forced true in production)."
+  type        = bool
+  default     = true
+}
+
+variable "integration_bff_allow_mock_providers" {
+  description = "Enables generic mock providers in non-production Blaze test environments (forced false in production)."
+  type        = bool
+  default     = false
+}
+
+variable "integration_bff_max_instances" {
+  description = "Optional Cloud Run max_instance_count override for the Integration BFF (0 uses 5 in production, 2 in test)."
+  type        = number
+  default     = 0
+  validation {
+    condition     = var.integration_bff_max_instances >= 0 && var.integration_bff_max_instances <= 20
+    error_message = "integration_bff_max_instances must be between 0 and 20."
+  }
+}
+
+variable "integration_bff_maintenance_schedule" {
+  description = "Cloud Scheduler cron schedule (UTC) for the Integration BFF Firestore expiration cleanup job."
+  type        = string
+  default     = "0 3 * * *"
+}
+
