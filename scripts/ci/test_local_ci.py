@@ -123,8 +123,8 @@ class LocalCiTest(unittest.TestCase):
         review = ops.split("\n  review:\n", 1)[1].split("\n    runs-on:", 1)[0]
         self.assertIn(f"       {condition} &&\n       !github.event.pull_request.draft", review)
         gate_env = workflow_text("merge-gate.yml")
-        self.assertIn("AUTO_MERGE: ${{ vars.AUTO_MERGE }}", gate_env)
-        self.assertIn("AGENT_REVIEW: ${{ vars.AGENT_REVIEW }}", gate_env)
+        self.assertIn("AUTO_MERGE: ${{ secrets.AUTO_MERGE || vars.AUTO_MERGE }}", gate_env)
+        self.assertIn("AGENT_REVIEW: ${{ secrets.AGENT_REVIEW || vars.AGENT_REVIEW }}", gate_env)
         for workflow in ("agent-ops.yml", "merge-gate.yml", "pull-request.yml"):
             text = workflow_text(workflow)
             for old in ("SELF_MANAGED" + "_MERGE", "AGENT_AUTO_REVIEW" + "_ENABLED", "AUTO" + "_REVIEW"):
@@ -168,8 +168,9 @@ class LocalCiTest(unittest.TestCase):
     def test_post_deploy_probe_targets_the_deployed_site(self):
         text = workflow_text("release.yml")
         self.assertIn("url: ${{ steps.live.outputs.url }}", text)
-        self.assertIn("(needs.hosting-deploy.outputs.url != '' || vars.MONITOR_TARGET_URL != '')", text)
-        self.assertIn("target-url: ${{ needs.hosting-deploy.outputs.url || vars.MONITOR_TARGET_URL }}", text)
+        self.assertIn("URL: ${{ needs.hosting-deploy.outputs.url || secrets.MONITOR_TARGET_URL || vars.MONITOR_TARGET_URL }}", text)
+        self.assertIn("target-url: ${{ needs.hosting-deploy.outputs.url || secrets.MONITOR_TARGET_URL || vars.MONITOR_TARGET_URL }}", text)
+        self.assertIn("if: steps.has_target.outputs.ready == 'yes'", text)
         self.assertIn(
             "environment: ${{ needs.hosting-deploy.outputs.url != '' && needs.plan.outputs.flavor || 'production' }}",
             text,

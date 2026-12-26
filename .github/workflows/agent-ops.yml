@@ -136,7 +136,7 @@ jobs:
         id: credentials
         env:
           HAS_PROVIDER: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.CODEX_AUTH_JSON_B64 != '' || secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 != '' || secrets.GEMINI_API_KEY != '' || secrets.CURSOR_AUTH_JSON_B64 != '' }}
-          HAS_APP: ${{ (vars.AGENT_APP_ID != '' || secrets.AGENT_APP_ID != '') && secrets.AGENT_APP_PRIVATE_KEY != '' }}
+          HAS_APP: ${{ (secrets.AGENT_APP_ID != '' || vars.AGENT_APP_ID != '') && secrets.AGENT_APP_PRIVATE_KEY != '' }}
         run: |
           if [[ "$HAS_PROVIDER" != true || "$HAS_APP" != true ]]; then
             echo "Agent implementation skipped. Configure a model login and the agent GitHub App." >> "$GITHUB_STEP_SUMMARY"
@@ -238,9 +238,9 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          ROUTER_BASE_URL: ${{ vars.ROUTER_BASE_URL || secrets.ROUTER_BASE_URL }}
+          ROUTER_BASE_URL: ${{ secrets.ROUTER_BASE_URL || vars.ROUTER_BASE_URL }}
           ROUTER_API_KEY: ${{ secrets.ROUTER_API_KEY }}
-          ROUTER_MODEL: ${{ vars.ROUTER_MODEL || secrets.ROUTER_MODEL }}
+          ROUTER_MODEL: ${{ secrets.ROUTER_MODEL || vars.ROUTER_MODEL }}
           AGENT_POLICY_FILE: .agents/policies/agent-implement.json
           PROVIDERS: ${{ steps.providers.outputs.providers }}
         run: |
@@ -345,7 +345,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@v2
         with:
-          app-id: ${{ vars.AGENT_APP_ID || secrets.AGENT_APP_ID }}
+          app-id: ${{ secrets.AGENT_APP_ID || vars.AGENT_APP_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
 
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -370,7 +370,7 @@ jobs:
           MODEL: ${{ needs.implement.outputs.model }}
           STATUS: ${{ needs.implement.outputs.status }}
           VERIFY: ${{ needs.implement.outputs.verify }}
-          AUTO_HEAL_MERGE: ${{ vars.AUTO_HEAL_MERGE }}
+          AUTO_HEAL_MERGE: ${{ secrets.AUTO_HEAL_MERGE || vars.AUTO_HEAL_MERGE }}
           ARTIFACTS: ${{ runner.temp }}/agent
         run: |
           title="$(gh issue view "$ISSUE" --json title --jq .title)"
@@ -695,7 +695,7 @@ jobs:
       - name: Check agent App credentials
         id: app-config
         env:
-          HAS_APP: ${{ (vars.AGENT_APP_ID != '' || secrets.AGENT_APP_ID != '') && secrets.AGENT_APP_PRIVATE_KEY != '' }}
+          HAS_APP: ${{ (secrets.AGENT_APP_ID != '' || vars.AGENT_APP_ID != '') && secrets.AGENT_APP_PRIVATE_KEY != '' }}
         run: echo "configured=$HAS_APP" >> "$GITHUB_OUTPUT"
 
       # Reviews are published as the agent GitHub App when it is configured.
@@ -704,7 +704,7 @@ jobs:
         if: steps.app-config.outputs.configured == 'true'
         uses: actions/create-github-app-token@v2
         with:
-          app-id: ${{ vars.AGENT_APP_ID || secrets.AGENT_APP_ID }}
+          app-id: ${{ secrets.AGENT_APP_ID || vars.AGENT_APP_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
 
       # History is re-fetched here, never taken from the model job's artifact.
@@ -718,7 +718,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
-          AGENT_APP_SLUG: ${{ vars.AGENT_APP_SLUG }}
+          AGENT_APP_SLUG: ${{ secrets.AGENT_APP_SLUG || vars.AGENT_APP_SLUG }}
           BASE_SHA: ${{ needs.review.outputs.base_sha }}
           HEAD_SHA: ${{ needs.review.outputs.head_sha }}
           REQ_TIER: ${{ needs.review.outputs.required_tier }}
@@ -930,9 +930,9 @@ jobs:
         id: collect
         env:
           GH_TOKEN: ${{ github.token }}
-          AUDIT_MIN_SESSIONS: ${{ vars.AUDIT_MIN_SESSIONS }}
-          AUDIT_MIN_MERGED_PRS: ${{ vars.AUDIT_MIN_MERGED_PRS }}
-          MERGE_TRAIN_DEPTH: ${{ vars.MERGE_TRAIN_DEPTH }}
+          AUDIT_MIN_SESSIONS: ${{ secrets.AUDIT_MIN_SESSIONS || vars.AUDIT_MIN_SESSIONS }}
+          AUDIT_MIN_MERGED_PRS: ${{ secrets.AUDIT_MIN_MERGED_PRS || vars.AUDIT_MIN_MERGED_PRS }}
+          MERGE_TRAIN_DEPTH: ${{ secrets.MERGE_TRAIN_DEPTH || vars.MERGE_TRAIN_DEPTH }}
           FORCE: ${{ inputs.force }}
         run: |
           args=()

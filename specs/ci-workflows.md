@@ -74,9 +74,8 @@ whose channel the selected environment does not deploy fails with an error listi
 environment and channel pairs; `make deploy-web` refuses the same. It builds the web
 app with the remote-backend app flavor (`--dart-define=FLAVOR=production`; web builds cannot pass
 `--flavor`) and `--dart-define=DEPLOY_ENVIRONMENT=<environment>`, which selects that environment's
-Firebase options, and deploys to its Firebase project, web app and site. All deployments are
-skipped unless the owner explicitly sets repository variable
-`FIREBASE_HOSTING_ENABLED=true`. Keep it unset while Hosting is disabled;
+Firebase options, and deploys to its Firebase project, web app and site. All deployments are skipped unless the owner explicitly sets repository secret
+`FIREBASE_HOSTING_ENABLED=true` (with legacy variable fallback tracked for removal in #1111). Keep it unset while Hosting is disabled;
 merging the workflow does not authorize enabling it.
 Previews are manual only (`workflow_dispatch`, target `preview`: channel named after the branch,
 expiring after input `expires` (default `4h`), linked on its PR; target `live` deploys live). It signs in
@@ -88,14 +87,14 @@ is not provisioned (`provisioned: false`), when `GCP_WORKLOAD_IDENTITY_PROVIDER`
 `GCP_DEPLOY_SERVICE_ACCOUNT` (suffixed per non-production environment, e.g. `_TEST`) is missing, or
 when the service account belongs to another project than the environment's. Build and deploy logic
 lives in `scripts/web/deploy_web.py`, shared by the workflow and `make deploy-web`. On `daily`, `weekly`, and `stable` pushes, `hosting-deploy` waits for `Evaluate release gate`; `develop` pushes and manual dispatches skip the gate. After every hosting run that does not fail (and was not blocked by `release-gate`), `Probe live web app` probes the site a live deploy replaced (`https://<site>.web.app`) with its resolved environment (`test` or `production`), else (preview or skipped deploy) `MONITOR_TARGET_URL` as `production`, using the default branch's monitor scripts. `fault_intake.py` tags healing issues with `<!-- healing-environment:<env> -->` and deduplicates per `(fingerprint, environment)`, and `verify_and_close.py` matches the probed environment so a clean `test` probe never closes an open `production` healing issue.
-`scripts/web/write_web_config.py` includes the `firestore.rules` config in `firebase.json` when present and marks every Hosting file `Cache-Control: no-cache, max-age=0, must-revalidate` so browsers revalidate stable Flutter asset names after a deploy. Every supported web build path (`make build-web`, the `build-web` job in `release.yml`, and `scripts/web/deploy_web.py build`) stamps `build/web/sw.js` with the bundle digest (`__BUILD_ID__`) and writes `release.json` so each release installs a new service worker and removes old caches; the page registers it with `updateViaCache: 'none'`. Hosted builds embed the release revision (`APP_RELEASE`); open pages compare it with `/release.json` on startup, resume, and periodically and show a global Refresh banner on every screen when a newer build is deployed. A live deploy releases the tracked rules after Hosting; a rules failure prints the Firebase response and fails the deploy, naming `make infra-gcp-apply` and `make deploy-firestore-rules`. `ANDROID_APK_URL` (`/android` redirect) and optional web-only `WEB_ENV_B64` are optional.
+`scripts/web/write_web_config.py` includes the `firestore.rules` config in `firebase.json` when present and marks every Hosting file `Cache-Control: no-cache, max-age=0, must-revalidate` so browsers revalidate stable Flutter asset names after a deploy. Every supported web build path (`make build-web`, the `build-web` job in `release.yml`, and `scripts/web/deploy_web.py build`) stamps `build/web/sw.js` with the bundle digest (`__BUILD_ID__`) and writes `release.json` so each release installs a new service worker and removes old caches; the page registers it with `updateViaCache: 'none'`. Hosted builds embed the release revision (`APP_RELEASE`); open pages compare it with `/release.json` on startup, resume, and periodically and show a global Refresh banner on every screen when a newer build is deployed. A live deploy releases the tracked rules after Hosting; a rules failure prints the Firebase response and fails the deploy, naming `make infra-gcp-apply` and `make deploy-firestore-rules`. `ANDROID_APK_URL` (`/android` redirect), `INTEGRATION_BFF_URL` (injected via `--dart-define=INTEGRATION_BFF_URL=...`), and web-only `WEB_ENV_B64` are optional.
 `RECAPTCHA_ENTERPRISE_SITE_KEY` is optional only while App Check enforcement for
 Firestore and Storage is `UNENFORCED`.
 Before each deploy `scripts/web/hosting_storage_guard.py` flags builds over 5 GB and keeps Hosting storage
 in budget: above 8 GB it deletes preview channels oldest-first and skips a
 preview that would not fit; a live deploy may also delete live versions older
 than the 3 latest to stay under 10 GB, and fails only if that is not enough.
-Hosted web builds keep the served `assets/.env` empty, including the Widgetbook compile, and intentionally do not bundle the mobile-only `APP_ENV` secret because third-party store integrations are `mobile_only` on web. When optional public web-only config is supplied via `WEB_ENV_B64` (or local `WEB_ENV_FILE`), `scripts/web/deploy_web.py` refuses credential-like keys and passes it via `--dart-define=BUNDLED_ENV_B64=...`, while local `flutter run` still reads local `assets/.env`. An absent or empty web env is valid: the app starts with an empty environment (`lib/utils/env_loader.dart`) and integrations that need keys fail at use time.
+Hosted web builds keep the served `assets/.env` empty, including the Widgetbook compile, and intentionally do not bundle the mobile-only `APP_ENV` secret because third-party store integrations are `mobile_only` on web. When optional public web-only config is supplied via `WEB_ENV_B64` (or local `WEB_ENV_FILE`) or `INTEGRATION_BFF_URL`, `scripts/web/deploy_web.py` refuses credential-like keys in dotenv payloads, masks `BUNDLED_ENV_B64`, `INTEGRATION_BFF_URL`, and `WEB_ACCESS_CODE` in Flutter build logs, and passes them via `--dart-define=...`, while local `flutter run` still reads local `assets/.env`. Workflows prefer GitHub Actions `secrets.*` for all build/deploy configuration (falling back to legacy `vars.*` during migration tracked in #1111). An absent or empty web env is valid: the app starts with an empty environment (`lib/utils/env_loader.dart`) and integrations that need keys fail at use time.
 
 ## Cloud infrastructure
 
@@ -149,9 +148,10 @@ removed.
 The workflow requires `GOOGLE_DRIVE_FOLDER_ID`,
 `GOOGLE_DRIVE_OAUTH_JSON`, and `ANDROID_APP_CHECK_DEBUG_TOKEN` (an App Check
 debug token registered for the test project's Android app). It reads the test
-project's Firebase defines from the `FIREBASE_DEFINES_TEST` variable and
+project's Firebase defines from the `FIREBASE_DEFINES_TEST` secret (or legacy variable) and
 derives the matching native Android configuration from them
-(`scripts/ci/write_android_test_config.sh`).
+(`scripts/ci/write_android_test_config.sh`), and passes `INTEGRATION_BFF_URL`
+via `--dart-define=INTEGRATION_BFF_URL=...` when configured.
 `APP_ENV` (a repository secret holding plain dotenv) or legacy `ANDROID_ENV_B64` may provide the bundled runtime configuration; when absent,
 the workflow writes a minimal `assets/.env` (`ENVIRONMENT=production`) without third-party store endpoints. It uses the debug signing
 key intended for direct test installation.

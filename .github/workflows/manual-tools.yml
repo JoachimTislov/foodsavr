@@ -40,7 +40,8 @@ jobs:
       APP_ENV: ${{ secrets.APP_ENV }}
       ANDROID_ENV_B64: ${{ secrets.ANDROID_ENV_B64 }}
       ANDROID_APP_CHECK_DEBUG_TOKEN: ${{ secrets.ANDROID_APP_CHECK_DEBUG_TOKEN }}
-      FIREBASE_DEFINES: ${{ vars.FIREBASE_DEFINES_TEST }}
+      FIREBASE_DEFINES: ${{ secrets.FIREBASE_DEFINES_TEST || vars.FIREBASE_DEFINES_TEST }}
+      INTEGRATION_BFF_URL: ${{ secrets.INTEGRATION_BFF_URL || vars.INTEGRATION_BFF_URL }}
     steps:
       - name: Check manual tools configuration
         run: |

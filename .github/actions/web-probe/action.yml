@@ -79,27 +79,24 @@ runs:
         URL: ${{ inputs.target-url }}
         DEPLOYED_SHA: ${{ inputs.deployed-sha }}
         ENVIRONMENT: ${{ inputs.environment }}
-        FIREBASE_PLAN: ${{ inputs.firebase-plan }}
       run: |
         if [ -z "$URL" ]; then
           echo "::warning::MONITOR_TARGET_URL is not configured; skipping web probe."
           exit 0
         fi
-        level="firebase-${FIREBASE_PLAN:-spark}"
         environment="${ENVIRONMENT:-production}"
-        echo "url=${URL}" >> "$GITHUB_OUTPUT"
+        echo "has_target=yes" >> "$GITHUB_OUTPUT"
         echo "sha=${DEPLOYED_SHA}" >> "$GITHUB_OUTPUT"
         echo "environment=${environment}" >> "$GITHUB_OUTPUT"
-        echo "level=${level}" >> "$GITHUB_OUTPUT"
 
     - name: Run Playwright web probe
       id: probe
-      if: steps.target.outputs.url != ''
+      if: steps.target.outputs.has_target == 'yes'
       shell: bash
       env:
-        TARGET_URL: ${{ steps.target.outputs.url }}
+        TARGET_URL: ${{ inputs.target-url }}
         RELEASE_SHA: ${{ steps.target.outputs.sha }}
-        DEPLOYMENT_LEVEL: ${{ steps.target.outputs.level }}
+        DEPLOYMENT_LEVEL: firebase-${{ inputs.firebase-plan || 'spark' }}
         ENVIRONMENT: ${{ steps.target.outputs.environment }}
       run: |
         node scripts/monitoring/probe_web.mjs \
@@ -114,14 +111,14 @@ runs:
         cat "$RUNNER_TEMP/probe-report.json" >> "$GITHUB_STEP_SUMMARY" || true
 
     - name: Process probe failure through Fault Intake
-      if: steps.target.outputs.url != '' && steps.probe.outputs.ok != 'true'
+      if: steps.target.outputs.has_target == 'yes' && steps.probe.outputs.ok != 'true'
       shell: bash
       env:
         GH_TOKEN: ${{ steps.app.outputs.token || inputs.github-token }}
         GH_DISPATCH_TOKEN: ${{ inputs.github-token }}
         DRY_RUN: ${{ inputs.dry-run }}
         AUTO_HEAL_ENABLED: ${{ inputs.auto-heal-enabled }}
-        TARGET_URL: ${{ steps.target.outputs.url }}
+        TARGET_URL: ${{ inputs.target-url }}
         DEPLOYED_SHA: ${{ steps.target.outputs.sha }}
         ENVIRONMENT: ${{ steps.target.outputs.environment }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -139,12 +136,12 @@ runs:
         python3 scripts/monitoring/verify_and_close.py "${verify_args[@]}"
 
     - name: Verify and close resolved healing issues on clean boot
-      if: steps.target.outputs.url != '' && steps.probe.outputs.ok == 'true'
+      if: steps.target.outputs.has_target == 'yes' && steps.probe.outputs.ok == 'true'
       shell: bash
       env:
         GH_TOKEN: ${{ steps.app.outputs.token || inputs.github-token }}
         DRY_RUN: ${{ inputs.dry-run }}
-        TARGET_URL: ${{ steps.target.outputs.url }}
+        TARGET_URL: ${{ inputs.target-url }}
         DEPLOYED_SHA: ${{ steps.target.outputs.sha }}
         ENVIRONMENT: ${{ steps.target.outputs.environment }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -156,10 +153,10 @@ runs:
         python3 scripts/monitoring/verify_and_close.py "${verify_args[@]}"
 
     - name: Fail job when live web probe detected errors
-      if: steps.target.outputs.url != '' && steps.probe.outputs.ok != 'true' && inputs.dry-run != 'true'
+      if: steps.target.outputs.has_target == 'yes' && steps.probe.outputs.ok != 'true' && inputs.dry-run != 'true'
       shell: bash
       env:
-        TARGET_URL: ${{ steps.target.outputs.url }}
+        TARGET_URL: ${{ inputs.target-url }}
       run: |
         echo "::error::Web probe failed on ${TARGET_URL}; see Fault Intake output."
         exit 1

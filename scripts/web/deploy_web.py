@@ -26,8 +26,9 @@ Manual bypass:
 Environment: PROJECT_ID, WEB_APP_ID, SITE_ID, FLAVOR (the manifest
 environment, e.g. test or production), TARGET (live|preview), BRANCH, EXPIRES,
 FIREBASE_TOOLS, APP_ENV, WEB_ENV_B64 or WEB_ENV_FILE (dotenv content; none when neither
-is set), ANDROID_APK_URL, RECAPTCHA_ENTERPRISE_SITE_KEY,
-FIREBASE_PLAN, ERROR_REPORTER, ERROR_COLLECTOR_ENDPOINT.
+is set), INTEGRATION_BFF_URL, WEB_ACCESS_CODE, ANDROID_APK_URL,
+RECAPTCHA_ENTERPRISE_SITE_KEY, FIREBASE_PLAN, ERROR_REPORTER,
+ERROR_COLLECTOR_ENDPOINT.
 
 Every hosted build uses the app's remote-backend flavor (`production`) and
 selects its Firebase project with `--dart-define=DEPLOY_ENVIRONMENT=<env>`
@@ -52,6 +53,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterable
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -109,7 +111,7 @@ def check_expires(expires: str) -> str:
 
 def build_defines(environment: str, recaptcha: str = "", reporter: str = "", endpoint: str = "", *,
                   access_code: str = "", legal_environment: str = "", env_b64: str = "",
-                  release: str = "") -> list[str]:
+                  release: str = "", integration_bff_url: str = "") -> list[str]:
     defines = [f"--dart-define=FLAVOR={APP_FLAVOR}", f"--dart-define=DEPLOY_ENVIRONMENT={environment}"]
     if access_code:
         defines.append(f"--dart-define=WEB_ACCESS_CODE={access_code}")
@@ -127,6 +129,8 @@ def build_defines(environment: str, recaptcha: str = "", reporter: str = "", end
         defines.append(f"--dart-define=BUNDLED_ENV_B64={env_b64}")
     if release:
         defines.append(f"--dart-define=APP_RELEASE={release}")
+    if integration_bff_url:
+        defines.append(f"--dart-define=INTEGRATION_BFF_URL={integration_bff_url}")
     return defines
 
 
@@ -199,15 +203,19 @@ def blank_dotenv():
         yield
 
 
-def run_redacted(cmd: list[str], hidden: str) -> None:
-    """Run cmd, masking `hidden`: Flutter can echo compiler command lines, defines included.
+def run_redacted(cmd: list[str], hidden: str | Iterable[str] = "") -> None:
+    """Run cmd, masking `hidden` values: Flutter can echo compiler command lines, defines included.
 
     A failure reports only the exit code, because CalledProcessError prints the command.
     """
+    secrets = [hidden] if isinstance(hidden, str) else list(hidden)
+    secrets = [s for s in dict.fromkeys(secrets) if s]
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, errors="replace") as process:
         for line in process.stdout:
-            print(line.replace(hidden, "<redacted>") if hidden else line, end="", flush=True)
+            for secret in secrets:
+                line = line.replace(secret, "<redacted>")
+            print(line, end="", flush=True)
     if process.returncode != 0:
         fail(f"{' '.join(cmd[:3])} failed with exit code {process.returncode}")
 
@@ -233,19 +241,22 @@ def cmd_build() -> None:
         run(["flutter", "pub", "get"])
         run(["dart", "run", "build_runner", "build", "--delete-conflicting-outputs"])
         run(["flutter", "create", ".", "--platforms", "web"])
+        access_code = os.environ.get("WEB_ACCESS_CODE", "")
+        bff_url = os.environ.get("INTEGRATION_BFF_URL", "").strip()
         defines = build_defines(
             environment,
             os.environ.get("RECAPTCHA_ENTERPRISE_SITE_KEY", ""),
             os.environ.get("ERROR_REPORTER", ""),
             os.environ.get("ERROR_COLLECTOR_ENDPOINT", ""),
-            access_code=os.environ.get("WEB_ACCESS_CODE", ""),
+            access_code=access_code,
             # ADR 0009: each environment ships its own legal documents.
             legal_environment=environment,
             env_b64=env_b64,
             release=revision,
+            integration_bff_url=bff_url,
         )
         run_redacted(["flutter", "build", "web", *build_flags(os.environ.get("FIREBASE_PLAN", ""), target), *defines],
-                     env_b64)
+                     (env_b64, bff_url, access_code))
         write_release_metadata(ROOT / "build/web", revision)
         write_landing_config(ROOT / "build/web/about/config.js", environment)
         assemble_channel_design(ROOT / "build/web", root=ROOT, sha=revision)
@@ -603,6 +614,7 @@ def cmd_local(args: argparse.Namespace) -> int:
             return 1
     check_firebase_login()
     optional = {
+        "INTEGRATION_BFF_URL": actions_variable("INTEGRATION_BFF_URL"),
         "RECAPTCHA_ENTERPRISE_SITE_KEY": actions_variable(f"RECAPTCHA_ENTERPRISE_SITE_KEY{suffix}"),
         "FIREBASE_PLAN": actions_variable("FIREBASE_PLAN"),
         "ERROR_REPORTER": actions_variable("ERROR_REPORTER"),
