@@ -325,7 +325,7 @@ resource "google_cloud_scheduler_job" "integration_bff_maintenance_daily" {
   provider         = google-beta
   count            = local.bff_deploy ? 1 : 0
   name             = "integration-bff-maintenance-daily"
-  region           = var.region
+  region           = var.scheduler_region
   description      = "Daily bounded Firestore cleanup of expired Integration BFF cache and rate-limit records."
   schedule         = var.integration_bff_maintenance_schedule
   time_zone        = "Etc/UTC"
