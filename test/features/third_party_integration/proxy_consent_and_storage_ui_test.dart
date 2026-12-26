@@ -13,6 +13,7 @@ import 'package:foodsavr/features/third_party_integration/models/credential_stor
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/features/third_party_integration/services/credential_storage_preferences.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
 import 'package:foodsavr/features/third_party_integration/services/oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
@@ -42,12 +43,16 @@ class _FakeUiBffClient implements IIntegrationBffClient {
   final Map<String, BffConnectionStatus> remote = {};
   final List<String> handoffSources = [];
   final List<String> disconnectSources = [];
+  int listCalls = 0;
+  int capabilityCalls = 0;
   CapabilitiesSnapshot? capabilitiesSnapshot;
   Object? capabilitiesError;
 
   @override
-  Future<List<BffConnectionStatus>> listConnections() async =>
-      remote.values.toList();
+  Future<List<BffConnectionStatus>> listConnections() async {
+    listCalls++;
+    return remote.values.toList();
+  }
 
   @override
   Future<BffConnectionStatus> getConnectionStatus(String sourceId) async =>
@@ -59,6 +64,7 @@ class _FakeUiBffClient implements IIntegrationBffClient {
 
   @override
   Future<CapabilitiesSnapshot> fetchCapabilities() async {
+    capabilityCalls++;
     if (capabilitiesError != null) throw capabilitiesError!;
     return capabilitiesSnapshot ??
         CapabilitiesSnapshot.empty(DateTime.utc(2026, 12, 22, 12));
@@ -93,8 +99,11 @@ class _FakeUiBffClient implements IIntegrationBffClient {
   }) => throw UnimplementedError();
 
   @override
-  Future<TransactionPage> listTransactions(String sourceId, {String? since}) =>
-      throw UnimplementedError();
+  Future<TransactionPage> listTransactions(
+    String sourceId, {
+    String? since,
+    bool forceRefresh = false,
+  }) => throw UnimplementedError();
 
   @override
   Future<ProductEnrichmentHint?> lookupProductEnrichment(String gtin) async =>
@@ -111,6 +120,7 @@ void main() {
   late SecureStorage storage;
   late StoreCredentials credentials;
   late CredentialStoragePreferences prefs;
+  late IntegrationCapabilitiesCache capabilitiesCache;
   late _FakeUiBffClient bffClient;
   late List<http.Request> storeHttpRequests;
 
@@ -142,6 +152,7 @@ REMA_REVOCATION_URL=https://store.example/revoke
       logger,
     );
     prefs = CredentialStoragePreferences(InMemoryLocalKeyValueStore());
+    capabilitiesCache = IntegrationCapabilitiesCache();
     bffClient = _FakeUiBffClient();
     await accounts.use(FakeAccounts.user('user-a'));
 
@@ -151,6 +162,7 @@ REMA_REVOCATION_URL=https://store.example/revoke
       logger,
       sources: SourceAdapterRegistry([RemaAdapter(oauth, bffClient)]),
       bffClient: bffClient,
+      capabilitiesCache: capabilitiesCache,
       storagePreferences: prefs,
       isWebOverride: isWeb,
     );
@@ -370,17 +382,19 @@ REMA_REVOCATION_URL=https://store.example/revoke
     'unconnected user sees Temporarily unavailable without Connect when store is quarantined',
     (tester) async {
       final controller = await arrange(isWeb: false);
-      bffClient.capabilitiesSnapshot = CapabilitiesSnapshot(
-        fetchedAt: DateTime.utc(2026, 12, 22, 13, 0),
-        stores: {
-          'rema': const StoreCapabilities(
-            sourceId: 'rema',
-            storeState: CapabilityState(
-              availability: CapabilityAvailability.quarantined,
-              reason: CapabilityReason.transientOutage,
+      capabilitiesCache.update(
+        CapabilitiesSnapshot(
+          fetchedAt: DateTime.utc(2026, 12, 22, 13, 0),
+          stores: {
+            'rema': const StoreCapabilities(
+              sourceId: 'rema',
+              storeState: CapabilityState(
+                availability: CapabilityAvailability.quarantined,
+                reason: CapabilityReason.transientOutage,
+              ),
             ),
-          ),
-        },
+          },
+        ),
       );
 
       await pumpConnections(tester, controller);
@@ -392,6 +406,8 @@ REMA_REVOCATION_URL=https://store.example/revoke
         findsOneWidget,
       );
       expect(find.widgetWithText(FilledButton, 'Connect'), findsNothing);
+      expect(bffClient.listCalls, 0);
+      expect(bffClient.capabilityCalls, 0);
     },
   );
 
@@ -449,21 +465,23 @@ REMA_REVOCATION_URL=https://store.example/revoke
     'while store manualOverride disabled hides Connect',
     (tester) async {
       final controller = await arrange(isWeb: false);
-      bffClient.capabilitiesSnapshot = CapabilitiesSnapshot(
-        fetchedAt: DateTime.utc(2026, 12, 22, 13, 0),
-        stores: {
-          'rema': const StoreCapabilities(
-            sourceId: 'rema',
-            storeState: CapabilityState.enabled,
-            capabilities: {
-              IntegrationCapabilityKey.loyaltyRotatingQr: CapabilityState(
-                availability: CapabilityAvailability.quarantined,
-                reason: CapabilityReason.transientOutage,
-              ),
-              IntegrationCapabilityKey.receipts: CapabilityState.enabled,
-            },
-          ),
-        },
+      capabilitiesCache.update(
+        CapabilitiesSnapshot(
+          fetchedAt: DateTime.utc(2026, 12, 22, 13, 0),
+          stores: {
+            'rema': const StoreCapabilities(
+              sourceId: 'rema',
+              storeState: CapabilityState.enabled,
+              capabilities: {
+                IntegrationCapabilityKey.loyaltyRotatingQr: CapabilityState(
+                  availability: CapabilityAvailability.quarantined,
+                  reason: CapabilityReason.transientOutage,
+                ),
+                IntegrationCapabilityKey.receipts: CapabilityState.enabled,
+              },
+            ),
+          },
+        ),
       );
 
       await pumpConnections(tester, controller);
@@ -472,26 +490,30 @@ REMA_REVOCATION_URL=https://store.example/revoke
       expect(find.text('Temporarily unavailable'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
 
-      bffClient.capabilitiesSnapshot = CapabilitiesSnapshot(
-        fetchedAt: DateTime.utc(2026, 12, 22, 13, 5),
-        stores: {
-          'rema': const StoreCapabilities(
-            sourceId: 'rema',
-            storeState: CapabilityState(
-              availability: CapabilityAvailability.disabled,
-              reason: CapabilityReason.manualOverride,
+      capabilitiesCache.update(
+        CapabilitiesSnapshot(
+          fetchedAt: DateTime.utc(2026, 12, 22, 13, 5),
+          stores: {
+            'rema': const StoreCapabilities(
+              sourceId: 'rema',
+              storeState: CapabilityState(
+                availability: CapabilityAvailability.disabled,
+                reason: CapabilityReason.manualOverride,
+              ),
+              capabilities: {
+                IntegrationCapabilityKey.receipts: CapabilityState.enabled,
+              },
             ),
-            capabilities: {
-              IntegrationCapabilityKey.receipts: CapabilityState.enabled,
-            },
-          ),
-        },
+          },
+        ),
       );
       await controller.loadConnections();
       await tester.pumpAndSettle();
 
       expect(find.text('Temporarily unavailable'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Connect'), findsNothing);
+      expect(bffClient.listCalls, 0);
+      expect(bffClient.capabilityCalls, 0);
     },
   );
 }

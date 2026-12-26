@@ -1162,6 +1162,36 @@ describe('_migrations and unknown paths', () => {
   });
 });
 
+describe('server-only BFF collections', () => {
+  const BFF_COLLECTIONS = [
+    'bff_tokens',
+    'bff_rate_limits',
+    'bff_blocks',
+    'bff_enrichment_cache',
+    'bff_tx_cache',
+  ];
+
+  test.each(BFF_COLLECTIONS)(
+    '%s denies read, list, create, update, and delete for unauth, user, and admin',
+    async (collectionName) => {
+      await seedAdmin();
+      await seedDoc(`${collectionName}/doc-1`, { uid: ALICE, marker: 'seeded' });
+
+      for (const db of [unauthDb(), aliceDb(), adminDb()]) {
+        await assertFails(db.doc(`${collectionName}/doc-1`).get());
+        await assertFails(db.collection(collectionName).get());
+        await assertFails(
+          db.doc(`${collectionName}/doc-2`).set({ uid: ALICE, marker: 'new' }),
+        );
+        await assertFails(
+          db.doc(`${collectionName}/doc-1`).update({ marker: 'tampered' }),
+        );
+        await assertFails(db.doc(`${collectionName}/doc-1`).delete());
+      }
+    },
+  );
+});
+
 describe('Chunked >500-doc personal account erasure (ADR 0013 D7/B1)', () => {
   const OWNER_COLLECTIONS = [
     'inventory', 'effects', 'shopping', 'pending', 'catalog', 'candidates',

@@ -120,6 +120,7 @@ class OAuthConnectionsList extends StatelessWidget {
                           connection,
                         ),
                         isWeb: controller.isWebPlatform,
+                        showStorageCustody: controller.canToggleStorageMode,
                         // The controller runs one store operation at a time,
                         // so every store's actions wait for it.
                         busy: busy,

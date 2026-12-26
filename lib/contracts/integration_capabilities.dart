@@ -1,7 +1,7 @@
 /// Pure-Dart capability and quarantine snapshot contracts for store
 /// integrations (ADR 0013).
 ///
-/// Represents sanitized BFF `GET /v1/integrations/capabilities` responses with
+/// Represents sanitized BFF `GET /integrations/capabilities` responses with
 /// per-store and per-capability availability states and reasons. Never holds
 /// internal store URLs, OAuth client IDs, or credentials.
 library;

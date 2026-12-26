@@ -196,7 +196,7 @@ void main() {
         final bff = createBffClient((request) async {
           requestedUrls.add(request.url);
           expect(request.headers['authorization'], 'Bearer firebase-token');
-          expect(request.url.path, '/v1/integrations/rema/transactions');
+          expect(request.url.path, '/integrations/rema/transactions');
 
           final since = request.url.queryParameters['since'];
           const headers = {'content-type': 'application/json; charset=utf-8'};
@@ -383,7 +383,7 @@ void main() {
       () async {
         var httpCalls = 0;
         final bff = createBffClient((request) async {
-          if (request.url.path == '/v1/integrations/capabilities') {
+          if (request.url.path == '/integrations/capabilities') {
             return http.Response(
               jsonEncode({
                 'fetchedAt': '2026-12-22T00:00:00Z',
@@ -415,6 +415,7 @@ void main() {
           logger,
           bffClient: bff,
           capabilitiesCache: cache,
+          isWebOverride: true,
         );
         final cachedAdapter = createAdapter(
           bff,

@@ -29,10 +29,11 @@ enum SourceErrorKind {
 
 /// A typed failure from a [SourceAdapter] or the client behind it.
 class SourceException implements Exception {
-  const SourceException(this.kind, [this.message]);
+  const SourceException(this.kind, [this.message, this.retryAfter]);
 
   final SourceErrorKind kind;
   final String? message;
+  final Duration? retryAfter;
 
   @override
   String toString() => message == null

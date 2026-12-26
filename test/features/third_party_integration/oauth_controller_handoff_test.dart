@@ -12,6 +12,7 @@ import 'package:foodsavr/features/third_party_integration/models/credential_stor
 import 'package:foodsavr/features/third_party_integration/models/provider_model.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/features/third_party_integration/services/credential_storage_preferences.dart';
+import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
 import 'package:foodsavr/features/third_party_integration/services/oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/features/third_party_integration/services/store_credentials.dart';
@@ -50,6 +51,8 @@ class _FakeBffClient implements IIntegrationBffClient {
   >
   handoffs = [];
   final List<String> disconnects = [];
+  int listCalls = 0;
+  int capabilityCalls = 0;
 
   SourceException? listError;
   SourceException? handoffError;
@@ -59,6 +62,7 @@ class _FakeBffClient implements IIntegrationBffClient {
 
   @override
   Future<List<BffConnectionStatus>> listConnections() async {
+    listCalls++;
     if (listError != null) throw listError!;
     return remote.values.toList();
   }
@@ -75,6 +79,7 @@ class _FakeBffClient implements IIntegrationBffClient {
 
   @override
   Future<CapabilitiesSnapshot> fetchCapabilities() async {
+    capabilityCalls++;
     if (capabilitiesError != null) throw capabilitiesError!;
     return capabilitiesSnapshot ??
         CapabilitiesSnapshot.empty(DateTime.utc(2026, 12, 22, 12));
@@ -120,8 +125,11 @@ class _FakeBffClient implements IIntegrationBffClient {
   }) => throw UnimplementedError();
 
   @override
-  Future<TransactionPage> listTransactions(String sourceId, {String? since}) =>
-      throw UnimplementedError();
+  Future<TransactionPage> listTransactions(
+    String sourceId, {
+    String? since,
+    bool forceRefresh = false,
+  }) => throw UnimplementedError();
 
   @override
   Future<ProductEnrichmentHint?> lookupProductEnrichment(String gtin) async =>
@@ -171,7 +179,9 @@ REMA_REVOCATION_URL=https://store.example/revoke
 
   OAuthController makeController({
     bool? isWebOverride,
+    bool? storePurchaseSyncEnabledOverride,
     _FakeBffClient? bff,
+    IntegrationCapabilitiesCache? capabilitiesCache,
     Future<void> Function(String sourceId)? onSourceDisconnected,
     SourceAdapterRegistry? sources,
   }) {
@@ -183,8 +193,10 @@ REMA_REVOCATION_URL=https://store.example/revoke
           sources ??
           SourceAdapterRegistry([RemaAdapter(oauth, bff ?? bffClient)]),
       bffClient: bff ?? bffClient,
+      capabilitiesCache: capabilitiesCache,
       storagePreferences: prefs,
       isWebOverride: isWebOverride ?? false,
+      storePurchaseSyncEnabledOverride: storePurchaseSyncEnabledOverride,
       onSourceDisconnected: onSourceDisconnected,
     );
   }
@@ -567,8 +579,9 @@ REMA_REVOCATION_URL=https://store.example/revoke
   );
 
   test(
-    'loadConnections refreshes capabilities and survives non-fatal capability fetch failures',
+    'loadConnections in serverBff refreshes capabilities and survives non-fatal capability fetch failures',
     () async {
+      await prefs.setStorageMode('user-a', CredentialStorageMode.serverBff);
       final fetchedAt = DateTime.utc(2026, 12, 22, 13, 0);
       bffClient.capabilitiesSnapshot = CapabilitiesSnapshot(
         fetchedAt: fetchedAt,
@@ -603,7 +616,7 @@ REMA_REVOCATION_URL=https://store.example/revoke
   );
 
   test(
-    'quarantined or disabled store blocks new connect cleanly without authorizing',
+    'quarantined or disabled store blocks new connect cleanly without authorizing or calling BFF in deviceOnly',
     () async {
       var connectCalls = 0;
       final oauth = OAuthService(logger, storage, credentials: credentials);
@@ -622,24 +635,30 @@ REMA_REVOCATION_URL=https://store.example/revoke
         CapabilityAvailability.disabled,
       ]) {
         connectCalls = 0;
-        bffClient.capabilitiesSnapshot = CapabilitiesSnapshot(
-          fetchedAt: DateTime.utc(2026, 12, 22, 13, 0),
-          stores: {
-            'rema': StoreCapabilities(
-              sourceId: 'rema',
-              storeState: CapabilityState(
-                availability: availability,
-                reason: availability == CapabilityAvailability.disabled
-                    ? CapabilityReason.manualOverride
-                    : CapabilityReason.probeFailure,
-              ),
+        final cache = IntegrationCapabilitiesCache()
+          ..update(
+            CapabilitiesSnapshot(
+              fetchedAt: DateTime.utc(2026, 12, 22, 13, 0),
+              stores: {
+                'rema': StoreCapabilities(
+                  sourceId: 'rema',
+                  storeState: CapabilityState(
+                    availability: availability,
+                    reason: availability == CapabilityAvailability.disabled
+                        ? CapabilityReason.manualOverride
+                        : CapabilityReason.probeFailure,
+                  ),
+                ),
+              },
             ),
-          },
-        );
+          );
         final controller = makeController(
+          capabilitiesCache: cache,
           sources: SourceAdapterRegistry([fakeAdapter]),
         );
         await controller.loadConnections();
+        expect(bffClient.listCalls, 0);
+        expect(bffClient.capabilityCalls, 0);
 
         final decision = controller.storeDecision(
           controller.connections.single,
@@ -721,24 +740,28 @@ REMA_REVOCATION_URL=https://store.example/revoke
             oauth.disconnect(Provider.rema, account: account),
       );
 
-      bffClient.capabilitiesSnapshot = CapabilitiesSnapshot(
-        fetchedAt: DateTime.utc(2026, 12, 22, 13, 0),
-        stores: {
-          'rema': const StoreCapabilities(
-            sourceId: 'rema',
-            storeState: CapabilityState.enabled,
-            capabilities: {
-              IntegrationCapabilityKey.loyaltyRotatingQr: CapabilityState(
-                availability: CapabilityAvailability.quarantined,
-                reason: CapabilityReason.transientOutage,
+      final cache = IntegrationCapabilitiesCache()
+        ..update(
+          CapabilitiesSnapshot(
+            fetchedAt: DateTime.utc(2026, 12, 22, 13, 0),
+            stores: {
+              'rema': const StoreCapabilities(
+                sourceId: 'rema',
+                storeState: CapabilityState.enabled,
+                capabilities: {
+                  IntegrationCapabilityKey.loyaltyRotatingQr: CapabilityState(
+                    availability: CapabilityAvailability.quarantined,
+                    reason: CapabilityReason.transientOutage,
+                  ),
+                  IntegrationCapabilityKey.receipts: CapabilityState.enabled,
+                },
               ),
-              IntegrationCapabilityKey.receipts: CapabilityState.enabled,
             },
           ),
-        },
-      );
+        );
 
       final controller = makeController(
+        capabilitiesCache: cache,
         sources: SourceAdapterRegistry([fakeAdapter]),
       );
       await controller.loadConnections();
@@ -753,20 +776,22 @@ REMA_REVOCATION_URL=https://store.example/revoke
 
       // Now store-level manualOverride disabled overrides receipts: enabled.
       await credentials.clearLocalGrant(Provider.rema);
-      bffClient.capabilitiesSnapshot = CapabilitiesSnapshot(
-        fetchedAt: DateTime.utc(2026, 12, 22, 13, 5),
-        stores: {
-          'rema': const StoreCapabilities(
-            sourceId: 'rema',
-            storeState: CapabilityState(
-              availability: CapabilityAvailability.disabled,
-              reason: CapabilityReason.manualOverride,
+      cache.update(
+        CapabilitiesSnapshot(
+          fetchedAt: DateTime.utc(2026, 12, 22, 13, 5),
+          stores: {
+            'rema': const StoreCapabilities(
+              sourceId: 'rema',
+              storeState: CapabilityState(
+                availability: CapabilityAvailability.disabled,
+                reason: CapabilityReason.manualOverride,
+              ),
+              capabilities: {
+                IntegrationCapabilityKey.receipts: CapabilityState.enabled,
+              },
             ),
-            capabilities: {
-              IntegrationCapabilityKey.receipts: CapabilityState.enabled,
-            },
-          ),
-        },
+          },
+        ),
       );
       await controller.loadConnections();
       expect(
@@ -777,6 +802,8 @@ REMA_REVOCATION_URL=https://store.example/revoke
       );
       await controller.connect('rema');
       expect(connectCalls, 1);
+      expect(bffClient.listCalls, 0);
+      expect(bffClient.capabilityCalls, 0);
     },
   );
 
@@ -805,6 +832,71 @@ REMA_REVOCATION_URL=https://store.example/revoke
       expect(switched, isTrue);
       expect(controller.storageMode, CredentialStorageMode.deviceOnly);
       expect(bffClient.disconnects, containsAll(['rema', 'trumf']));
+    },
+  );
+
+  test(
+    'mobile deviceOnly and disabled storePurchaseSync make ZERO BFF calls and disable storage toggle',
+    () async {
+      await credentials.save(
+        Provider.rema,
+        accessToken: 'local-at',
+        refreshToken: 'local-rt',
+        accessTokenExpiration: DateTime.utc(2099, 1, 1),
+      );
+      bffClient.remote['rema'] = const BffConnectionStatus(
+        sourceId: 'rema',
+        state: BffConnectionState.connected,
+      );
+
+      // Mobile deviceOnly even with storePurchaseSync enabled -> zero BFF calls.
+      final deviceOnlyController = makeController(
+        isWebOverride: false,
+        storePurchaseSyncEnabledOverride: true,
+      );
+      await deviceOnlyController.loadConnections();
+      await deviceOnlyController.loadCapabilities();
+      expect(deviceOnlyController.canToggleStorageMode, isTrue);
+      expect(deviceOnlyController.connections.single.isConnected, isTrue);
+      expect(bffClient.listCalls, 0);
+      expect(bffClient.capabilityCalls, 0);
+
+      // Even if preferences had serverBff saved, disabling storePurchaseSync keeps
+      // mobile in deviceOnly with zero BFF calls and hides storage toggle.
+      await prefs.setStorageMode('user-a', CredentialStorageMode.serverBff);
+      final freeMobileController = makeController(
+        isWebOverride: false,
+        storePurchaseSyncEnabledOverride: false,
+      );
+      expect(freeMobileController.canToggleStorageMode, isFalse);
+      await freeMobileController.loadConnections();
+      await freeMobileController.loadCapabilities();
+      expect(
+        freeMobileController.storageMode,
+        CredentialStorageMode.deviceOnly,
+      );
+      expect(
+        await freeMobileController.switchStorageMode(
+          CredentialStorageMode.serverBff,
+          consentAccepted: true,
+        ),
+        isFalse,
+      );
+      expect(bffClient.listCalls, 0);
+      expect(bffClient.capabilityCalls, 0);
+      expect(bffClient.handoffs, isEmpty);
+
+      // Web with storePurchaseSync disabled makes zero BFF calls and stays empty.
+      final webDisabledController = makeController(
+        isWebOverride: true,
+        storePurchaseSyncEnabledOverride: false,
+      );
+      expect(webDisabledController.canToggleStorageMode, isFalse);
+      await webDisabledController.loadConnections();
+      await webDisabledController.loadCapabilities();
+      expect(webDisabledController.connections, isEmpty);
+      expect(bffClient.listCalls, 0);
+      expect(bffClient.capabilityCalls, 0);
     },
   );
 }

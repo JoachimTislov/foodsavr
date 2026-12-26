@@ -915,6 +915,45 @@ void main() async {
       },
     );
 
+    testWidgets(
+      'on Web, Functionality hides store connections when storePurchaseSync is off even if loyaltyCards is on',
+      (tester) async {
+        final modules = FeatureModuleRegistry.parse(
+          File(featureModuleCatalogAsset).readAsStringSync(),
+          remoteEnabled: (key) => key != 'module_store_purchase_sync',
+        );
+        await tester.runAsync(() async {
+          await tester.pumpWidget(
+            EasyLocalization(
+              supportedLocales: const [Locale('en'), Locale('nb')],
+              path: 'assets/translations',
+              fallbackLocale: const Locale('en'),
+              child: FeatureModuleScope(
+                modules: modules,
+                child: _TestWrapper(
+                  child: Scaffold(
+                    body: SingleChildScrollView(
+                      child: FunctionalitySection(
+                        camera: getIt<CameraPreferenceService>(),
+                        logger: getIt<Logger>(),
+                        collections: mockCollectionService,
+                        auth: mockAuthService,
+                        connections: getIt<OAuthController>(),
+                        isWebOverride: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('GROCERY INTEGRATIONS'), findsNothing);
+        });
+      },
+    );
+
     testWidgets('hides DomainLifecycleSection in production builds', (
       tester,
     ) async {

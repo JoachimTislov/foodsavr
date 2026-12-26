@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/integration_capabilities.dart';
 import 'package:foodsavr/contracts/loyalty_code.dart';
@@ -30,6 +31,8 @@ void main() {
     required Future<http.Response> Function(http.Request) handler,
     String? baseUrl = 'https://bff.example.com/',
     String? idToken = 'firebase-jwt-token',
+    Future<String?> Function()? appCheckTokenProvider,
+    Clock? clock,
     Duration timeout = const Duration(seconds: 5),
   }) => IntegrationBffClient(
     authService,
@@ -37,6 +40,8 @@ void main() {
     logger,
     resolveBaseUrl: () => baseUrl,
     getIdToken: () async => idToken,
+    appCheckTokenProvider: appCheckTokenProvider,
+    clock: clock,
     timeout: timeout,
   );
 
@@ -192,7 +197,7 @@ void main() {
       expect(sent.method, 'GET');
       expect(
         sent.url.toString(),
-        'https://bff.example.com/v1/integrations/chain-alpha/loyalty-code',
+        'https://bff.example.com/integrations/chain-alpha/loyalty-code',
       );
       expect(sent.headers['Authorization'], 'Bearer firebase-jwt-token');
       expect(sent.headers['Accept'], 'application/json');
@@ -238,7 +243,7 @@ void main() {
 
       expect(
         sent.url.toString(),
-        'https://bff.example.com/v1/integrations/chain-beta/loyalty-code?mode=payment',
+        'https://bff.example.com/integrations/chain-beta/loyalty-code?mode=payment',
       );
       expect(payload.format, LoyaltyCodeFormat.qr);
       expect(payload.mode, LoyaltyCodeMode.payment);
@@ -309,7 +314,7 @@ void main() {
 
       expect(
         sent.url.toString(),
-        'https://bff.example.com/v1/integrations/chain-alpha/transactions?since=cursor-1',
+        'https://bff.example.com/integrations/chain-alpha/transactions?since=cursor-1',
       );
       expect(page.cursor, 'cursor-next-2');
       expect(page.transactions, hasLength(1));
@@ -352,7 +357,7 @@ void main() {
 
       expect(
         sent.url.toString(),
-        'https://bff.example.com/v1/enrichment/products/7038010001234',
+        'https://bff.example.com/enrichment/products/7038010001234',
       );
       expect(hint, isNotNull);
       expect(hint!.shelfLifeDays, 10);
@@ -451,8 +456,8 @@ void main() {
       expect(list[1].capabilities, {SourceCapability.loyaltyCode});
 
       expect(requests.map((r) => '${r.method} ${r.url.path}'), [
-        'GET /v1/integrations/chain-alpha/status',
-        'GET /v1/integrations/connections',
+        'GET /integrations/chain-alpha/status',
+        'GET /integrations/connections',
       ]);
     });
 
@@ -481,7 +486,7 @@ void main() {
       expect(post.method, 'POST');
       expect(
         post.url.toString(),
-        'https://bff.example.com/v1/integrations/chain-alpha/tokens',
+        'https://bff.example.com/integrations/chain-alpha/tokens',
       );
       expect(post.headers['Authorization'], 'Bearer firebase-jwt-token');
       expect(post.headers['Content-Type'], startsWith('application/json'));
@@ -497,7 +502,7 @@ void main() {
       expect(del.method, 'DELETE');
       expect(
         del.url.toString(),
-        'https://bff.example.com/v1/integrations/chain-alpha/tokens',
+        'https://bff.example.com/integrations/chain-alpha/tokens',
       );
       expect(del.headers['Authorization'], 'Bearer firebase-jwt-token');
     });
@@ -688,7 +693,7 @@ void main() {
         expect(sent.method, 'GET');
         expect(
           sent.url.toString(),
-          'https://bff.example.com/v1/integrations/capabilities',
+          'https://bff.example.com/integrations/capabilities',
         );
         expect(sent.headers['Authorization'], 'Bearer firebase-jwt-token');
         expect(snapshot.fetchedAt, DateTime.utc(2026, 12, 22, 9, 15));
@@ -761,5 +766,489 @@ void main() {
         throwsSourceError(SourceErrorKind.schemaChanged),
       );
     });
+  });
+
+  group('Firebase App Check header', () {
+    test('sends X-Firebase-AppCheck when token provider returns non-empty '
+        'token', () async {
+      final seenHeaders = <Map<String, String>>[];
+      final client = createClient(
+        appCheckTokenProvider: () async => 'app-check-jwt',
+        handler: (request) async {
+          seenHeaders.add(request.headers);
+          if (request.url.path.endsWith('/capabilities')) {
+            return http.Response(
+              jsonEncode({
+                'fetchedAt': '2026-12-22T09:15:00Z',
+                'stores': <String, Object?>{},
+              }),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/tokens')) {
+            return http.Response('', 200);
+          }
+          return http.Response(
+            jsonEncode({'gtin': '7038010001234', 'canonicalName': 'Oat Milk'}),
+            200,
+          );
+        },
+      );
+
+      await client.fetchCapabilities();
+      await client.handoffTokens(
+        sourceId: 'chain-alpha',
+        accessToken: 'at',
+        refreshToken: 'rt',
+        consentVersion: 'v1',
+      );
+      await client.lookupProductEnrichment('7038010001234');
+
+      expect(seenHeaders, hasLength(3));
+      for (final headers in seenHeaders) {
+        expect(headers['X-Firebase-AppCheck'], 'app-check-jwt');
+        expect(headers['Authorization'], 'Bearer firebase-jwt-token');
+      }
+    });
+
+    test('omits X-Firebase-AppCheck when provider returns null, blank, or '
+        'throws', () async {
+      String? nextToken;
+      var shouldThrow = false;
+      final seenHeaders = <Map<String, String>>[];
+      final client = createClient(
+        appCheckTokenProvider: () async {
+          if (shouldThrow) throw StateError('App Check not initialized');
+          return nextToken;
+        },
+        handler: (request) async {
+          seenHeaders.add(request.headers);
+          return http.Response(
+            jsonEncode({
+              'sourceId': 'chain-alpha',
+              'chainName': 'Chain Alpha',
+              'format': 'ean13',
+              'value': '2901234567892',
+              'mode': 'staticOffline',
+            }),
+            200,
+          );
+        },
+      );
+
+      await client.fetchLoyaltyCode('chain-alpha');
+      nextToken = '   ';
+      await client.fetchLoyaltyCode('chain-alpha');
+      shouldThrow = true;
+      await client.fetchLoyaltyCode('chain-alpha');
+
+      expect(seenHeaders, hasLength(3));
+      for (final headers in seenHeaders) {
+        expect(headers.containsKey('X-Firebase-AppCheck'), isFalse);
+      }
+    });
+  });
+
+  group('Client-side caching, ETag/304, and Retry-After', () {
+    test('caches capabilities for 24h, sends If-None-Match on expiry, and '
+        'extends TTL on 304 Not Modified', () async {
+      var now = DateTime.utc(2026, 12, 22, 10);
+      var requests = 0;
+      String? lastIfNoneMatch;
+      final client = createClient(
+        clock: Clock(() => now),
+        handler: (request) async {
+          requests++;
+          lastIfNoneMatch = request.headers['If-None-Match'];
+          if (requests == 1) {
+            return http.Response(
+              jsonEncode({
+                'fetchedAt': '2026-12-22T10:00:00Z',
+                'stores': {
+                  'chain-alpha': {
+                    'storeState': {'availability': 'enabled'},
+                  },
+                },
+              }),
+              200,
+              headers: {'etag': '"cap-v1"'},
+            );
+          }
+          expect(lastIfNoneMatch, '"cap-v1"');
+          return http.Response('', 304, headers: {'etag': '"cap-v2"'});
+        },
+      );
+
+      final first = await client.fetchCapabilities();
+      expect(requests, 1);
+      expect(
+        first.forStore('chain-alpha')?.storeState.availability,
+        CapabilityAvailability.enabled,
+      );
+
+      // Within 24h: served from memory without network call.
+      now = now.add(const Duration(hours: 23, minutes: 59));
+      final second = await client.fetchCapabilities();
+      expect(requests, 1);
+      expect(
+        second.forStore('chain-alpha')?.storeState.availability,
+        CapabilityAvailability.enabled,
+      );
+
+      // Past 24h: revalidates with If-None-Match and refreshes TTL on 304.
+      now = now.add(const Duration(minutes: 2));
+      final third = await client.fetchCapabilities();
+      expect(requests, 2);
+      expect(lastIfNoneMatch, '"cap-v1"');
+      expect(
+        third.forStore('chain-alpha')?.storeState.availability,
+        CapabilityAvailability.enabled,
+      );
+
+      // Extended freshness window skips network again.
+      now = now.add(const Duration(hours: 12));
+      await client.fetchCapabilities();
+      expect(requests, 2);
+    });
+
+    test('honors Cache-Control max-age and no-store directives', () async {
+      var now = DateTime.utc(2026, 12, 22, 10);
+      var requests = 0;
+      var noStoreNext = false;
+      final client = createClient(
+        clock: Clock(() => now),
+        handler: (_) async {
+          requests++;
+          return http.Response(
+            jsonEncode({
+              'connections': [
+                {'sourceId': 'chain-alpha', 'state': 'connected'},
+              ],
+            }),
+            200,
+            headers: {
+              'cache-control': noStoreNext
+                  ? 'no-store, max-age=300'
+                  : 'private, max-age=30',
+            },
+          );
+        },
+      );
+
+      await client.listConnections();
+      expect(requests, 1);
+
+      // Still fresh within max-age=30.
+      now = now.add(const Duration(seconds: 25));
+      await client.listConnections();
+      expect(requests, 1);
+
+      // Expired after 30s -> fetches again, this time returning no-store.
+      now = now.add(const Duration(seconds: 10));
+      noStoreNext = true;
+      await client.listConnections();
+      expect(requests, 2);
+
+      // Because response had no-store, immediate follow-up hits network again.
+      noStoreNext = false;
+      await client.listConnections();
+      expect(requests, 3);
+    });
+
+    test(
+      'caches connection status for 5m and transactions per (sourceId, since) '
+      'for 15m unless forceRefresh is true',
+      () async {
+        var now = DateTime.utc(2026, 12, 22, 10);
+        var statusCalls = 0;
+        var txCalls = 0;
+        String? lastTxIfNoneMatch;
+        final client = createClient(
+          clock: Clock(() => now),
+          handler: (request) async {
+            if (request.url.path.endsWith('/status')) {
+              statusCalls++;
+              return http.Response(
+                jsonEncode({'sourceId': 'chain-alpha', 'state': 'connected'}),
+                200,
+              );
+            }
+            txCalls++;
+            lastTxIfNoneMatch = request.headers['If-None-Match'];
+            return http.Response(
+              jsonEncode({'transactions': <Object?>[], 'cursor': 'c-$txCalls'}),
+              200,
+              headers: {'etag': '"tx-$txCalls"'},
+            );
+          },
+        );
+
+        await client.getConnectionStatus('chain-alpha');
+        now = now.add(const Duration(minutes: 4));
+        await client.getConnectionStatus('chain-alpha');
+        expect(statusCalls, 1);
+        now = now.add(const Duration(minutes: 2));
+        await client.getConnectionStatus('chain-alpha');
+        expect(statusCalls, 2);
+
+        final txA1 = await client.listTransactions('chain-alpha', since: 'c0');
+        expect(txA1.cursor, 'c-1');
+        final txB1 = await client.listTransactions('chain-alpha', since: 'c1');
+        expect(txB1.cursor, 'c-2');
+        // Cached within 15m for same (sourceId, since).
+        now = now.add(const Duration(minutes: 10));
+        final txA2 = await client.listTransactions('chain-alpha', since: 'c0');
+        expect(txA2.cursor, 'c-1');
+        expect(txCalls, 2);
+
+        // forceRefresh bypasses TTL while still sending held ETag.
+        final txA3 = await client.listTransactions(
+          'chain-alpha',
+          since: 'c0',
+          forceRefresh: true,
+        );
+        expect(txA3.cursor, 'c-3');
+        expect(txCalls, 3);
+        expect(lastTxIfNoneMatch, '"tx-1"');
+      },
+    );
+
+    test('enrichment cache caches hits (24h), 404 misses (6h), supports 304, '
+        'and evicts LRU past 500 entries', () async {
+      var now = DateTime.utc(2026, 12, 22, 10);
+      final requestedGtins = <String>[];
+      var missStatus = 404;
+      final client = createClient(
+        clock: Clock(() => now),
+        handler: (request) async {
+          final gtin = request.url.pathSegments.last;
+          requestedGtins.add(gtin);
+          if (gtin == 'missing-gtin') {
+            if (request.headers['If-None-Match'] == '"miss-etag"') {
+              return http.Response('', 304);
+            }
+            return http.Response(
+              '',
+              missStatus,
+              headers: {'etag': '"miss-etag"'},
+            );
+          }
+          return http.Response(
+            jsonEncode({'gtin': gtin, 'canonicalName': 'Product $gtin'}),
+            200,
+          );
+        },
+      );
+
+      // 404 negative cache holds for 6h and supports 304 extension.
+      expect(await client.lookupProductEnrichment('missing-gtin'), isNull);
+      now = now.add(const Duration(hours: 5));
+      expect(await client.lookupProductEnrichment('missing-gtin'), isNull);
+      expect(requestedGtins, ['missing-gtin']);
+      now = now.add(const Duration(hours: 2));
+      expect(await client.lookupProductEnrichment('missing-gtin'), isNull);
+      expect(requestedGtins, ['missing-gtin', 'missing-gtin']);
+
+      // Populate 500 distinct GTINs (including 'missing-gtin' which is already in cache,
+      // plus 499 more: gtin-0 .. gtin-498 -> total 500 entries).
+      requestedGtins.clear();
+      for (var i = 0; i < 499; i++) {
+        await client.lookupProductEnrichment('gtin-$i');
+      }
+      expect(requestedGtins, hasLength(499));
+
+      // Touch 'missing-gtin' so it becomes MRU, making 'gtin-0' the LRU entry.
+      expect(await client.lookupProductEnrichment('missing-gtin'), isNull);
+      // Verify 'gtin-0' is still cached before eviction.
+      await client.lookupProductEnrichment('gtin-0');
+      expect(requestedGtins, hasLength(499));
+
+      // Now 'gtin-1' is LRU. Adding 'gtin-499' (501st distinct entry) evicts 'gtin-1'.
+      await client.lookupProductEnrichment('gtin-499');
+      expect(requestedGtins, hasLength(500));
+
+      // Accessing 'gtin-0' stays a cache hit; accessing 'gtin-1' misses and fetches.
+      await client.lookupProductEnrichment('gtin-0');
+      expect(requestedGtins, hasLength(500));
+      await client.lookupProductEnrichment('gtin-1');
+      expect(requestedGtins, hasLength(501));
+    });
+
+    test('429 Retry-After (seconds and IMF-fixdate) enforces local cooldown '
+        'without network calls until window elapses', () async {
+      var now = DateTime.utc(2026, 12, 22, 10, 0, 0);
+      var networkCalls = 0;
+      var return429 = true;
+      var retryHeader = '120';
+      final client = createClient(
+        clock: Clock(() => now),
+        handler: (_) async {
+          networkCalls++;
+          if (return429) {
+            return http.Response(
+              '',
+              429,
+              headers: {'retry-after': retryHeader},
+            );
+          }
+          return http.Response(
+            jsonEncode({'sourceId': 'chain-alpha', 'state': 'connected'}),
+            200,
+          );
+        },
+      );
+
+      await expectLater(
+        client.getConnectionStatus('chain-alpha'),
+        throwsA(
+          isA<SourceException>()
+              .having((e) => e.kind, 'kind', SourceErrorKind.rateLimited)
+              .having(
+                (e) => e.retryAfter,
+                'retryAfter',
+                const Duration(seconds: 120),
+              ),
+        ),
+      );
+      expect(networkCalls, 1);
+
+      // Cooldown blocks subsequent calls locally without hitting HTTP client.
+      now = now.add(const Duration(seconds: 60));
+      await expectLater(
+        client.getConnectionStatus('chain-alpha'),
+        throwsA(
+          isA<SourceException>()
+              .having((e) => e.kind, 'kind', SourceErrorKind.rateLimited)
+              .having(
+                (e) => e.retryAfter,
+                'retryAfter',
+                const Duration(seconds: 60),
+              ),
+        ),
+      );
+      expect(networkCalls, 1);
+
+      // Once cooldown expires, HTTP request is allowed again; test IMF-fixdate next.
+      now = now.add(const Duration(seconds: 60));
+      retryHeader = 'Tue, 22 Dec 2026 10:05:00 GMT';
+      await expectLater(
+        client.getConnectionStatus('chain-alpha'),
+        throwsA(
+          isA<SourceException>()
+              .having((e) => e.kind, 'kind', SourceErrorKind.rateLimited)
+              .having(
+                (e) => e.retryAfter,
+                'retryAfter',
+                const Duration(minutes: 3),
+              ),
+        ),
+      );
+      expect(networkCalls, 2);
+
+      // Recover after IMF-fixdate window passes.
+      now = DateTime.utc(2026, 12, 22, 10, 5, 0);
+      return429 = false;
+      final status = await client.getConnectionStatus('chain-alpha');
+      expect(status.state, BffConnectionState.connected);
+      expect(networkCalls, 3);
+    });
+
+    test(
+      'handoffTokens and disconnect invalidate source caches, and user UID '
+      'switch clears user-scoped caches while keeping capabilities/enrichment',
+      () async {
+        var uid = 'user-1';
+        when(() => authService.getUserId()).thenAnswer((_) => uid);
+        var connectionsCalls = 0;
+        var statusCalls = 0;
+        var txCalls = 0;
+        var capCalls = 0;
+        var enrichCalls = 0;
+        final client = createClient(
+          handler: (request) async {
+            final path = request.url.path;
+            if (path.endsWith('/capabilities')) {
+              capCalls++;
+              return http.Response(
+                jsonEncode({
+                  'fetchedAt': '2026-12-22T10:00:00Z',
+                  'stores': <String, Object?>{},
+                }),
+                200,
+              );
+            }
+            if (path.contains('/enrichment/products/')) {
+              enrichCalls++;
+              return http.Response(
+                jsonEncode({'gtin': '7038010001234', 'canonicalName': 'Milk'}),
+                200,
+              );
+            }
+            if (path.endsWith('/connections')) {
+              connectionsCalls++;
+              return http.Response(
+                jsonEncode({'connections': <Object?>[]}),
+                200,
+              );
+            }
+            if (path.endsWith('/status')) {
+              statusCalls++;
+              return http.Response(
+                jsonEncode({'sourceId': 'chain-alpha', 'state': 'connected'}),
+                200,
+              );
+            }
+            if (path.endsWith('/transactions')) {
+              txCalls++;
+              return http.Response(
+                jsonEncode({'transactions': <Object?>[]}),
+                200,
+              );
+            }
+            return http.Response('', 200);
+          },
+        );
+
+        await client.fetchCapabilities();
+        await client.lookupProductEnrichment('7038010001234');
+        await client.listConnections();
+        await client.getConnectionStatus('chain-alpha');
+        await client.listTransactions('chain-alpha');
+
+        // handoffTokens invalidates connections & status for chain-alpha.
+        await client.handoffTokens(
+          sourceId: 'chain-alpha',
+          accessToken: 'at',
+          refreshToken: 'rt',
+          consentVersion: 'v1',
+        );
+        await client.listConnections();
+        await client.getConnectionStatus('chain-alpha');
+        expect(connectionsCalls, 2);
+        expect(statusCalls, 2);
+
+        // disconnect invalidates connections, status, AND transactions.
+        await client.disconnect('chain-alpha');
+        await client.listConnections();
+        await client.getConnectionStatus('chain-alpha');
+        await client.listTransactions('chain-alpha');
+        expect(connectionsCalls, 3);
+        expect(statusCalls, 3);
+        expect(txCalls, 2);
+
+        // Switching user UID clears user-scoped caches but preserves capabilities & enrichment.
+        uid = 'user-2';
+        await client.fetchCapabilities();
+        await client.lookupProductEnrichment('7038010001234');
+        await client.listConnections();
+        await client.getConnectionStatus('chain-alpha');
+        await client.listTransactions('chain-alpha');
+        expect(capCalls, 1);
+        expect(enrichCalls, 1);
+        expect(connectionsCalls, 4);
+        expect(statusCalls, 4);
+        expect(txCalls, 3);
+      },
+    );
   });
 }

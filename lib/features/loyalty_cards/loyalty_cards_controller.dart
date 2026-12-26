@@ -9,10 +9,14 @@ import 'package:foodsavr/features/loyalty_cards/services/home_widget_sync_servic
 import 'package:foodsavr/features/loyalty_cards/services/loyalty_card_store.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_integration_bff_client.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
+import 'package:foodsavr/features/third_party_integration/models/credential_storage_mode.dart';
+import 'package:foodsavr/features/third_party_integration/services/credential_storage_preferences.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_availability_evaluator.dart';
 import 'package:foodsavr/features/third_party_integration/services/integration_capabilities_cache.dart';
 import 'package:foodsavr/features/third_party_integration/services/source_adapter_registry.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
 
@@ -33,14 +37,22 @@ class LoyaltyCardsController extends ChangeNotifier {
     this._logger, {
     HomeWidgetSyncService? homeWidgetSync,
     IntegrationCapabilitiesCache? capabilitiesCache,
+    FeatureModuleResolver? modules,
+    CredentialStoragePreferences? storagePreferences,
     @ignoreParam Clock? clock,
     @ignoreParam Duration refreshLeadTime = const Duration(seconds: 15),
     @ignoreParam bool? isModuleEnabledOverride,
+    @ignoreParam bool? storePurchaseSyncEnabledOverride,
+    @ignoreParam bool? isWebOverride,
   }) : _homeWidgetSync = homeWidgetSync,
        _capabilitiesCache = capabilitiesCache,
+       _modules = modules,
+       _storagePreferences = storagePreferences,
        _clock = clock ?? const Clock(),
        _refreshLeadTime = refreshLeadTime,
-       _isModuleEnabledOverride = isModuleEnabledOverride;
+       _isModuleEnabledOverride = isModuleEnabledOverride,
+       _storePurchaseSyncEnabledOverride = storePurchaseSyncEnabledOverride,
+       _isWebOverride = isWebOverride;
 
   final IAuthService _authService;
   final LoyaltyCardStore _store;
@@ -50,9 +62,33 @@ class LoyaltyCardsController extends ChangeNotifier {
   final Logger _logger;
   final HomeWidgetSyncService? _homeWidgetSync;
   final IntegrationCapabilitiesCache? _capabilitiesCache;
+  final FeatureModuleResolver? _modules;
+  final CredentialStoragePreferences? _storagePreferences;
   final Clock _clock;
   final Duration _refreshLeadTime;
   final bool? _isModuleEnabledOverride;
+  final bool? _storePurchaseSyncEnabledOverride;
+  final bool? _isWebOverride;
+
+  bool get _isLoyaltyModuleEnabled =>
+      _isModuleEnabledOverride ??
+      (_modules?.isEnabled(FeatureModuleIds.loyaltyCards) ?? true);
+
+  bool get _isStorePurchaseSyncEnabled =>
+      _storePurchaseSyncEnabledOverride ??
+      (_modules?.isEnabled(FeatureModuleIds.storePurchaseSync) ?? true);
+
+  bool get _isWebPlatform => _isWebOverride ?? kIsWeb;
+
+  Future<bool> _canCallBff(String? ownerId) async {
+    if (ownerId == null || ownerId.isEmpty) return false;
+    if (!_bffClient.isConfigured || !_isStorePurchaseSyncEnabled) return false;
+    if (_isWebPlatform) return true;
+    final prefs = _storagePreferences;
+    if (prefs == null) return true;
+    return (await prefs.getStorageMode(ownerId)) ==
+        CredentialStorageMode.serverBff;
+  }
 
   List<LoyaltyCardEntry> _cards = const [];
   String? _activeCardId;
@@ -176,9 +212,14 @@ class LoyaltyCardsController extends ChangeNotifier {
     }
 
     List<BffConnectionStatus> bffConnections = const [];
-    CapabilitiesSnapshot? capabilities;
+    CapabilitiesSnapshot? capabilities = _capabilitiesCache?.current;
 
-    if (_bffClient.isConfigured && ownerId != null && ownerId.isNotEmpty) {
+    if (await _canCallBff(ownerId)) {
+      if (_disposed ||
+          generation != _loadGeneration ||
+          _authService.getUserId() != ownerId) {
+        return;
+      }
       final results = await Future.wait([
         _safeListConnections(),
         _safeFetchCapabilities(),
@@ -189,7 +230,7 @@ class LoyaltyCardsController extends ChangeNotifier {
         return;
       }
       bffConnections = results[0] as List<BffConnectionStatus>;
-      capabilities = results[1] as CapabilitiesSnapshot?;
+      capabilities = results[1] as CapabilitiesSnapshot? ?? capabilities;
     }
 
     _capabilities = capabilities;
@@ -273,7 +314,7 @@ class LoyaltyCardsController extends ChangeNotifier {
 
     final merged = <LoyaltyCardEntry>[];
     final connectedSources = <String>{};
-    final isModuleEnabled = _isModuleEnabledOverride ?? true;
+    final isModuleEnabled = _isLoyaltyModuleEnabled;
 
     for (final conn in connections) {
       final supportsLoyalty =
@@ -448,7 +489,7 @@ class LoyaltyCardsController extends ChangeNotifier {
       return;
     }
 
-    final isModuleEnabled = _isModuleEnabledOverride ?? true;
+    final isModuleEnabled = _isLoyaltyModuleEnabled;
     final fallbackStatic = _staticFallbackFor(card);
 
     final rotatingDecision = _availabilityEvaluator.evaluate(
@@ -627,6 +668,22 @@ class LoyaltyCardsController extends ChangeNotifier {
     final requestToken = ++_fetchGeneration;
     final loadGeneration = _loadGeneration;
     final ownerId = _authService.getUserId();
+    if (!await _canCallBff(ownerId)) {
+      if (_disposed ||
+          requestToken != _fetchGeneration ||
+          loadGeneration != _loadGeneration) {
+        return;
+      }
+      _loadingCode = false;
+      _codeError = null;
+      _isOfflineError = false;
+      _isCapabilityUnavailable = true;
+      _activeCode = fallbackStatic;
+      _isShowingCachedStaticFallback = fallbackStatic != null;
+      _remaining = null;
+      _notify();
+      return;
+    }
     _loadingCode = true;
     _codeError = null;
     _isOfflineError = false;
