@@ -163,6 +163,16 @@ variable "monthly_budget_usd" {
   default     = 0
 }
 
+variable "budget_currency" {
+  description = "ISO 4217 currency code for the firebase-blaze monthly budget (must match the billing account currency, e.g. USD or NOK)."
+  type        = string
+  default     = "USD"
+  validation {
+    condition     = can(regex("^[A-Z]{3}$", var.budget_currency))
+    error_message = "budget_currency must be a 3-letter uppercase ISO 4217 currency code (for example USD or NOK)."
+  }
+}
+
 variable "deploy_service_account_id" {
   description = "Deployment service account ID. Local state recovery can adopt the legacy Hosting deploy account."
   type        = string
