@@ -82,7 +82,7 @@ test.describe('Settings rework', () => {
   test('the language pill switches the language in place', async ({ page }) => {
     await openSettings(page, 1280);
 
-    await page.getByRole('button', { name: 'Language', exact: true }).click();
+    await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page
       .getByRole('button', { name: 'Norwegian', exact: true })
       .dispatchEvent('click');

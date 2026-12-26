@@ -33,6 +33,7 @@ import 'package:foodsavr/controllers/user_controller.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/widgets/settings/about_section.dart';
+import 'package:foodsavr/widgets/settings/appearance_section.dart';
 import 'package:foodsavr/widgets/settings/domain_lifecycle_section.dart';
 import 'package:foodsavr/widgets/settings/functionality_section.dart';
 import 'package:foodsavr/widgets/settings/settings_section.dart';
@@ -329,13 +330,18 @@ void main() async {
           'Functionality',
           'Import and export',
           'Social connections',
+          'Appearance',
+          'About',
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        for (final splitLabel in [
           'Language',
           'Theme Mode',
           "What's new",
           'Legal',
-          'About',
         ]) {
-          expect(find.text(label), findsOneWidget, reason: label);
+          expect(find.text(splitLabel), findsNothing, reason: splitLabel);
         }
         // Non-admins must not see the Catalog review section (no blank pane).
         expect(find.text('Catalog'), findsNothing);
@@ -375,7 +381,7 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Language'));
+        await tester.tap(find.text('Appearance'));
         await tester.pumpAndSettle();
         expect(find.byType(LanguageTogglePill), findsOneWidget);
         expect(find.text('English'), findsOneWidget);
@@ -387,7 +393,7 @@ void main() async {
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.byType(Dialog), findsNothing);
         expect(find.text('Funksjonalitet'), findsOneWidget);
-        expect(find.text('SPRÅK'), findsOneWidget);
+        expect(find.text('UTSEENDE'), findsOneWidget);
         expect(find.text('Norsk'), findsOneWidget);
 
         await tester.tap(find.text('EN'));
@@ -408,7 +414,7 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Theme Mode'));
+        await tester.tap(find.text('Appearance'));
         await tester.pumpAndSettle();
         expect(find.byType(ThemeTogglePill), findsOneWidget);
         expect(find.text('System'), findsWidgets);
@@ -510,21 +516,16 @@ void main() async {
       tester,
     ) async {
       final router = GoRouter(
-        initialLocation: '/settings/legal',
+        initialLocation: '/settings/about',
         routes: [
           GoRoute(
             path: '/settings',
             builder: (_, _) => const SettingsView(),
             routes: [
               GoRoute(
-                path: 'legal',
+                path: 'about',
                 builder: (_, _) =>
-                    const SettingsView(section: SettingsSectionId.legal),
-              ),
-              GoRoute(
-                path: 'changelog',
-                builder: (_, _) =>
-                    const SettingsView(section: SettingsSectionId.changelog),
+                    const SettingsView(section: SettingsSectionId.about),
               ),
             ],
           ),
@@ -560,8 +561,6 @@ void main() async {
           router.pop();
           await tester.pumpAndSettle();
         }
-        router.go('/settings/changelog');
-        await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(
             of: find.byType(AboutSection),
@@ -663,13 +662,17 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byIcon(Icons.palette_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.info_outline), findsOneWidget);
+        await tester.tap(find.text('Appearance'));
+        await tester.pumpAndSettle();
         expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
         expect(find.byIcon(Icons.language_outlined), findsOneWidget);
-        expect(find.byIcon(Icons.info_outline), findsOneWidget);
-        await tester.tap(find.text('Legal'));
+        await tester.tap(find.text('About'));
         await tester.pumpAndSettle();
         expect(find.byIcon(Icons.description_outlined), findsOneWidget);
         expect(find.byIcon(Icons.privacy_tip_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.new_releases_outlined), findsOneWidget);
       });
     });
 
@@ -749,14 +752,20 @@ void main() async {
 
         await tester.tap(find.text('Expiring soon window'));
         await tester.pumpAndSettle();
+        expect(find.text('Save'), findsNothing);
+        expect(find.text('Cancel'), findsNothing);
+        // Each step applies at once, without a save confirmation.
         await tester.tap(find.byIcon(Icons.remove));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
         expect(collectionPreferencesController.expiringSoonDays, 5);
-        expect(find.text('5 days'), findsOneWidget);
         expect(preferencesRepository.saved.last.$2.expiringSoonDays, 5);
+
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('5 days'), findsOneWidget);
       });
     });
 
@@ -1057,6 +1066,55 @@ void main() async {
         '/settings/functionality',
       );
       expect(find.text('functionality pane'), findsOneWidget);
+    });
+
+    testWidgets('legacy settings sub-routes redirect to appearance and about', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        initialLocation: '/settings/language',
+        routes: shellBranches[4].routes,
+      );
+      addTearDown(router.dispose);
+
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          EasyLocalization(
+            supportedLocales: const [Locale('en'), Locale('nb')],
+            path: 'assets/translations',
+            fallbackLocale: const Locale('en'),
+            child: Builder(
+              builder: (context) => _TestWrapper.withRouter(context, router),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          '/settings/appearance',
+        );
+        expect(find.byType(AppearanceSection), findsOneWidget);
+
+        router.go('/settings/theme');
+        await tester.pumpAndSettle();
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          '/settings/appearance',
+        );
+        expect(find.byType(AppearanceSection), findsOneWidget);
+
+        for (final legacy in ['/settings/changelog', '/settings/legal']) {
+          router.go(legacy);
+          await tester.pumpAndSettle();
+          expect(
+            router.routeInformationProvider.value.uri.path,
+            '/settings/about',
+            reason: legacy,
+          );
+          expect(find.byType(AboutSection), findsOneWidget);
+        }
+      });
     });
   });
 }

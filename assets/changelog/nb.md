@@ -1,5 +1,6 @@
 ## 2026-12-26
 
+- Innstillinger samler nå Språk og Temamodus under Utseende og kombinerer Nyheter og Juridisk under Om, mens stegene for vinduet for utløper snart gjelder umiddelbart.
 - Design-siden for hver kanal viser nå de oppdaterte målskjermene, inkludert landing, legg til produkt, samlet holdbarhet og produktkatalogen.
 - Dagligvareintegrasjoner er nå synlige i Innstillinger → Funksjonalitet og Import når Medlemskort er slått på, slik at du kan koble til butikker uten å slå på skybasert kjøpssynkronisering.
 

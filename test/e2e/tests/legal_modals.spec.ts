@@ -104,9 +104,9 @@ test.describe('URL-backed legal and delete-account modals', () => {
     await waitForDashboard(page);
 
     await goToSettings(page);
-    // Legal documents live in the Legal section, not on the settings root.
-    await page.getByRole('button', { name: 'Legal', exact: true }).click();
-    await expect(page.getByText('LEGAL', { exact: true })).toBeVisible({
+    // Legal documents live in the About section, not on the settings root.
+    await page.getByRole('button', { name: 'About', exact: true }).click();
+    await expect(page.getByText('ABOUT', { exact: true })).toBeVisible({
       timeout: 15_000,
     });
 
@@ -123,12 +123,12 @@ test.describe('URL-backed legal and delete-account modals', () => {
     await expect(page).toHaveURL(/\/legal\/privacy$/);
     await expect(page.getByRole('dialog')).toContainText(REAL_CONTACT_EMAIL);
 
-    // Closing returns directly to the Legal section of Settings.
+    // Closing returns directly to the About section of Settings.
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Close' })
       .dispatchEvent('click');
-    await expect(page).toHaveURL(/\/settings\/legal$/);
+    await expect(page).toHaveURL(/\/settings\/about$/);
     await expect(page.getByRole('dialog')).toBeHidden();
 
     // Delete Account on the profile page opens the Delete Account modal.

@@ -327,6 +327,7 @@
     "close": "Close",
     "create": "Create",
     "delete": "Delete",
+    "done": "Done",
     "error_loading_data": "Error loading data",
     "from": "From",
     "maximumRetriesReached": "Maximum retries reached",
@@ -998,8 +999,7 @@
     "sections": {
       "functionality": "Functionality",
       "importExport": "Import and export",
-      "social": "Social connections",
-      "legal": "Legal"
+      "social": "Social connections"
     },
     "taskBar": {
       "switchLanguage": "Switch language"

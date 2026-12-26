@@ -438,6 +438,17 @@ final List<StatefulShellBranch> shellBranches = [
             path: 'catalogue-review',
             redirect: (context, state) => '/settings/catalog-review',
           ),
+          // Pre-compaction section paths; keep bookmarks working.
+          for (final legacy in ['language', 'theme'])
+            GoRoute(
+              path: legacy,
+              redirect: (context, state) => '/settings/appearance',
+            ),
+          for (final legacy in ['changelog', 'legal'])
+            GoRoute(
+              path: legacy,
+              redirect: (context, state) => '/settings/about',
+            ),
           GoRoute(
             path: 'web-view',
             redirect: anyFeatureModuleRedirect(
