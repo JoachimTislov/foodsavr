@@ -15,7 +15,7 @@ void main() {
   for (final language in ['en', 'nb']) {
     for (final width in [390.0, 1280.0]) {
       testWidgets(
-        'badges sit below the search field at $width px in $language',
+        'badges sit above the search field at $width px in $language',
         (tester) async {
           tester.view.physicalSize = Size(width, 900);
           tester.view.devicePixelRatio = 1;
@@ -64,7 +64,7 @@ void main() {
           // Every status, plus category and collection; sort is in the header.
           expect(badges, hasLength(ProductStatus.values.length + 2));
           for (final badge in badges) {
-            expect(badge.top, greaterThanOrEqualTo(search.bottom + 12));
+            expect(badge.bottom, lessThanOrEqualTo(search.top));
             expect(badge.left, greaterThanOrEqualTo(0));
             expect(badge.right, lessThanOrEqualTo(width));
           }

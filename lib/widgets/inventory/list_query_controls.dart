@@ -34,18 +34,10 @@ class ListQueryControls extends StatelessWidget {
           ..sort();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      // Chips first, then the search field: the filters always sit above it.
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextFormField(
-            initialValue: state.search,
-            onChanged: state.searchFor,
-            decoration: InputDecoration(
-              labelText: 'listQuery.search'.tr(),
-              prefixIcon: const Icon(Icons.search),
-            ),
-          ),
-          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -113,6 +105,15 @@ class ListQueryControls extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            initialValue: state.search,
+            onChanged: state.searchFor,
+            decoration: InputDecoration(
+              labelText: 'listQuery.search'.tr(),
+              prefixIcon: const Icon(Icons.search),
+            ),
           ),
         ],
       ),

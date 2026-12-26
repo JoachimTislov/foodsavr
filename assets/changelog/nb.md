@@ -2,6 +2,7 @@
 
 - Design-siden for hver kanal viser nå de oppdaterte målskjermene, inkludert landing, legg til produkt, samlet holdbarhet og produktkatalogen.
 - Dagligvareintegrasjoner er nå synlige i Innstillinger → Funksjonalitet og Import når Medlemskort er slått på, slik at du kan koble til butikker uten å slå på skybasert kjøpssynkronisering.
+- Listefiltre og sortering ligger nå over søkefeltet, i tråd med de godkjente modusskjermene.
 
 ## 2026-12-24
 
