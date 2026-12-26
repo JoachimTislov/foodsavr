@@ -11,7 +11,7 @@ export default {
 .c-lrow {
   display: flex; align-items: center; gap: var(--space-12); min-height: 60px; width: 100%;
   padding: var(--space-8) var(--space-12); text-align: left; color: inherit;
-  border-radius: var(--control-radius); background: transparent;
+  border-radius: 14px; background: var(--surface-card); border: 1px solid var(--border-subtle);
 }
 .c-lrow:hover { background: var(--hover-overlay); }
 .c-lrow--selected { background: var(--secondary-container); color: var(--on-secondary-container); }

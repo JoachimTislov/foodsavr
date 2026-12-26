@@ -84,7 +84,7 @@ export default {
         });
 
     const registryNote = c.section({
-      title: 'Global registry scope',
+      title: 'Shared catalog',
       children: c.layout({
         kind: 'stack',
         gap: 'tight',
@@ -93,16 +93,6 @@ export default {
             kind: 'body',
             muted: true,
             text: 'Catalog entries are shared, canonical definitions separate from your private stock batches, quantities and expiry dates.',
-          }),
-          c.layout({
-            kind: 'row',
-            gap: 'tight',
-            children: [
-              c.chip({ label: 'Products (active)', selected: true }),
-              c.chip({ label: 'Recipes (future)' }),
-              c.chip({ label: 'Meals (future)' }),
-              c.chip({ label: 'Meal plans (future)' }),
-            ],
           }),
         ],
       }),

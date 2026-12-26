@@ -8,7 +8,9 @@
 | --- | --- | --- |
 | **Adaptive modes (`A11`)** | Dashboard, Shopping, Expiry (+ empty), Inventory, Activity, FAB switcher open | [boards/adaptive-modes.png](renders/boards/adaptive-modes.png) |
 | **Adaptive dashboard (`A12`)** | All 6 ADR 0008 module & data combinations | [boards/adaptive-dashboard.png](renders/boards/adaptive-dashboard.png) |
-| **Personal & Global products (`C7`, `C9`)** | Personal inventory product (in-stock + read-only) <-> Global catalog product (linked + not-owned) | [boards/products.png](renders/boards/products.png) |
+| **Personal & Global products (`C7`, `C8`, `C9`)** | Personal inventory product (in-stock + read-only) <-> Global Catalog Hub <-> Global catalog product (linked + not-owned) | [boards/products.png](renders/boards/products.png) |
+| **Add product & batch expiry (`A3`, `A9`)** | Scan barcode -> Global Catalog search -> Manual create -> Quick-date & batch expiry review | [boards/intake.png](renders/boards/intake.png) |
+| **Landing, sign-in & catalog entry (`F1`, `C8`)** | Signed-out guest landing -> Email/Google sign-in -> Global Catalog hub -> GTIN product | [boards/auth-entry.png](renders/boards/auth-entry.png) |
 | **Settings & licenses (`F3`, `F12`)** | Single-page Settings -> Open-source licenses list -> filtered -> detail | [boards/settings-licenses.png](renders/boards/settings-licenses.png) |
 | **Mode switcher config (`F3`, `F13`)** | Inline card -> default -> customized/module-off -> add custom mode -> single-mode collapse | [boards/settings-mode-switcher.png](renders/boards/settings-mode-switcher.png) |
 | **Scan & review receipt (`A5`)** | OCR reading / error / offline -> Review uncertain lines -> Catalog Fix sheet -> Add 11 items | [boards/receipt-review.png](renders/boards/receipt-review.png) |
@@ -45,16 +47,28 @@
 
 ---
 
-## 3. Personal (`inventory`) & Global (`catalog`) Products (`C7`, `C9`)
+## 3. Personal (`inventory`) & Global (`catalog`) Products (`C7`, `C8`, `C9`)
 
 | Screen / State | Breadcrumb | Compact (`390`) | Medium Light (`768`) | Medium Dark (`768`) | Expanded (`1280`) |
 | --- | --- | --- | --- | --- | --- |
 | **Personal product: in stock** (`C7`) | `Dashboard › Inventory › TINE Lettmelk 1 l` | [compact](renders/pages/products/personal/in-stock/screen.png) | [medium](renders/pages/products/personal/in-stock/screen_medium.png) | [dark](renders/pages/products/personal/in-stock/screen_medium_dark.png) | [expanded](renders/pages/products/personal/in-stock/screen_expanded.png) |
 | **Personal product: read-only floor** (`C7`) | `My data › TINE Lettmelk 1 l` | [compact](renders/pages/products/personal/readonly/screen.png) | [medium](renders/pages/products/personal/readonly/screen_medium.png) | — | — |
+| **Global catalog hub: products** (`C8`) | `Dashboard › Catalog` | [compact](renders/pages/products/catalog-browse/products/screen.png) | [medium](renders/pages/products/catalog-browse/products/screen_medium.png) | [dark](renders/pages/products/catalog-browse/products/screen_medium_dark.png) | [expanded](renders/pages/products/catalog-browse/products/screen_expanded.png) |
+| **Global catalog hub: no match** (`C8`) | `Dashboard › Catalog` | [compact](renders/pages/products/catalog-browse/empty/screen.png) | [medium](renders/pages/products/catalog-browse/empty/screen_medium.png) | — | — |
 | **Global catalog product: owned** (`C9`) | `Dashboard › Catalog › TINE Lettmelk 1,2% 1 l` | [compact](renders/pages/products/catalog/linked/screen.png) | [medium](renders/pages/products/catalog/linked/screen_medium.png) | [dark](renders/pages/products/catalog/linked/screen_medium_dark.png) | [expanded](renders/pages/products/catalog/linked/screen_expanded.png) |
 | **Global catalog product: not owned** (`C9`) | `Dashboard › Catalog › Oatly Havredrikk 1 l` | [compact](renders/pages/products/catalog/not-owned/screen.png) | [medium](renders/pages/products/catalog/not-owned/screen_medium.png) | — | [expanded](renders/pages/products/catalog/not-owned/screen_expanded.png) |
 
-*Future Global Registry note:* Global Catalog covers **Products** in this milestone and will expand to **Meals**, **Recipes**, **Products**, and possibly **Meal plans**.
+Catalog kinds beyond products are tracked on [#1029](https://github.com/JoachimTislov/foodsavr/issues/1029). This pack designs the products hub and product detail only.
+
+---
+
+## 3b. Entry, Intake & Batch Expiry (`F1`, `A3`, `A9`)
+
+| Screen / State | Breadcrumb | Compact (`390`) | Medium Light (`768`) | Medium Dark (`768`) | Expanded (`1280`) |
+| --- | --- | --- | --- | --- | --- |
+| **Landing & sign-in** (`F1`) | `LettMat` / `LettMat › Sign in` | [landing](renders/pages/auth/entry/landing/screen.png) · [sign-in](renders/pages/auth/entry/signin/screen.png) | [landing](renders/pages/auth/entry/landing/screen_medium.png) · [sign-in](renders/pages/auth/entry/signin/screen_medium.png) | [dark](renders/pages/auth/entry/landing/screen_medium_dark.png) | [landing](renders/pages/auth/entry/landing/screen_expanded.png) · [sign-in](renders/pages/auth/entry/signin/screen_expanded.png) |
+| **Add product & scan** (`A3`) | `Dashboard › Inventory › Add product` | [scan](renders/pages/intake/add-product/scan/screen.png) · [catalog](renders/pages/intake/add-product/catalog-search/screen.png) · [manual](renders/pages/intake/add-product/manual/screen.png) · [denied](renders/pages/intake/add-product/camera-denied/screen.png) | [scan](renders/pages/intake/add-product/scan/screen_medium.png) · [catalog](renders/pages/intake/add-product/catalog-search/screen_medium.png) | [dark](renders/pages/intake/add-product/catalog-search/screen_medium_dark.png) | [scan](renders/pages/intake/add-product/scan/screen_expanded.png) · [catalog](renders/pages/intake/add-product/catalog-search/screen_expanded.png) |
+| **Register & batch expiry** (`A9`) | `Dashboard › Expiry › Register expiry` | [capture](renders/pages/intake/batch-expiry/capture/screen.png) · [review](renders/pages/intake/batch-expiry/review/screen.png) | [capture](renders/pages/intake/batch-expiry/capture/screen_medium.png) · [review](renders/pages/intake/batch-expiry/review/screen_medium.png) | [dark](renders/pages/intake/batch-expiry/review/screen_medium_dark.png) | [capture](renders/pages/intake/batch-expiry/capture/screen_expanded.png) · [review](renders/pages/intake/batch-expiry/review/screen_expanded.png) |
 
 ---
 

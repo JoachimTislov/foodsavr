@@ -1,6 +1,6 @@
 # FoodSavr Core Widget Design Standard
 
-**Status:** Pending Owner Approval — tracked in [Epic #1033](https://github.com/JoachimTislov/foodsavr/issues/1033) (Approval Gate — do **not** start `lib/` implementation until the owner signs off on the target `PAGES` below).
+**Status:** Accepted by the owner on December 24, 2026 ([#1033](https://github.com/JoachimTislov/foodsavr/issues/1033)). `PAGES` is the implementation target. Catalog kinds beyond products stay on [#1029](https://github.com/JoachimTislov/foodsavr/issues/1029); `design/` does not own that expansion.
 
 ## Why `design/`
 
@@ -31,35 +31,38 @@ Never mix the two: Widgetbook renders `WIDGETS` (live Flutter code) side-by-side
 | --- | --- |
 | [MAP.md](MAP.md) | **Declared layout, pages/screens & content chart/map** (Mermaid architecture + navigation flowchart + content registry) |
 | [map.json](map.json) | Machine-readable declared layout, pages, routes, ADR 0008 gates, content blocks, and navigation edges |
-| [index.html](index.html) | Channel design page: map, target renders, and the static Widgetbook for the current Hosting commit |
 | [map.html](map.html) | **Interactive offline HTML map** connecting every rendered PNG with SVG arrows, breakpoint/theme switches, state pills, and inspector |
 | [STANDARD.md](STANDARD.md) | Visual, interaction, breakpoint, mode-state architecture, product/registry split, and copy standard |
-| [PAGES.md](PAGES.md) | Reviewable end-state design pages (`A11`, `A12`, `C7`, `C9`, `A5`, `B1`, `F3`, `F12`, `F13`, `G1–G8`) |
+| [PAGES.md](PAGES.md) | Reviewable end-state design pages (`F1`, `A3`, `A5`, `A9`, `A11`, `A12`, `B1`, `C7`, `C8`, `C9`, `F3`, `F12`, `F13`, `G1–G8`) |
 | [WIDGETS.md](WIDGETS.md) | Inventory of current `lib/widgets/` and `lib/views/` components and exact deltas vs `PAGES` |
 | [WIDGETBOOK_PLAN.md](WIDGETBOOK_PLAN.md) | `widgetbook` setup combining live `WIDGETS` with target `PAGES` (theme, locale, breakpoint, global `mode`, ADR 0008 knobs) |
 | [PR_PLAN.md](PR_PLAN.md) | Ordered pull-request roadmap: **PR 0 (Design)** → **PR 1 (Widgetbook)** → **PR 2–PR 11 (App Migration)** |
-| [src/](src/) | Runnable source implementation (`build.mjs`, tokens, 34 components, 13 screens, 8 flows) generating every PNG + `map.html` |
-| [renders/](renders/) | Tracked PNG approval pack (**122 PNGs**: 114 page renders + 8 flow overview boards) |
+| [src/](src/) | Runnable source implementation (`build.mjs`, tokens, 33 components, 17 screens, 11 flows) generating every PNG + `map.html` |
+| [renders/](renders/) | Tracked PNG approval pack (**172 PNGs**: 161 page renders + 11 flow overview boards) |
 
 ## Updating PNG renders & HTML map
 
 Edit `.mjs` sources in `design/src/` or `design/map.json`, then run from repo root:
 
 ```sh
-node design/src/build.mjs                 # rebuild all 122 PNGs + design/map.html
+node design/src/build.mjs                 # rebuild all 172 PNGs + design/map.html
 node design/src/build.mjs --only products # rebuild only matching screens/flows + design/map.html
 node design/src/build.mjs --no-render     # rebuild design/map.html + HTML previews only (gitignored design/src/.build/)
+node design/src/tools/check-map.mjs       # verify map.json <-> map.html <-> renders/ integrity & freshness
 ```
 
-## Owner Approval Gate
+## Accepted target
 
-Implementation in `lib/` is **blocked** until the owner approves the target designs in [PAGES.md](PAGES.md):
+The owner accepted `design/` on December 24, 2026. Implementation follows [PR_PLAN.md](PR_PLAN.md). PR 0 (this folder) and PR 1 (Widgetbook) have landed. Remaining work is PR 2–PR 11.
 
-- [ ] **Adaptive shell & modes (`A11`)** — global `mode` state, no radio/tab bar, `AppBreadcrumbs` + floating `ModeFab` on compact/medium, persistent left rail + `AppBreadcrumbs` on expanded (`>= 840`).
-- [ ] **Dashboard variants (`A12`)** — all 6 ADR 0008 module/data combinations with concrete item-grounded copy and automatic switcher collapse.
-- [ ] **Personal (`inventory`) & Global (`catalog`) products (`C7`, `C9`)** — separate private stock/expiry batches vs shared read-only GTIN catalog facts with bidirectional handoff.
-- [ ] **Single-page Settings (`F3`)** — fixed-width centered column with merged **Appearance**, inline **Mode switcher**, **Functionality**, **Data & connections**, and merged **About**.
-- [ ] **Open-source licenses (`F12`)** — Option A (row in **About** -> `/settings/licenses` searchable list + expanded split master-detail).
-- [ ] **Mode switcher configuration (`F13`)** — v1 predefined toggle/reorder/FAB-edge/start-mode, v2 state-constrained custom modes, and future v3 Custom View / Screen dependency.
+Accepted surfaces:
 
-Once approved, implementation PRs in [PR_PLAN.md](PR_PLAN.md) may proceed with cost-efficient models (e.g. Gemini Hydrogen / grok provider).
+- **Adaptive shell & modes (`A11`)** — global `mode` state, no radio/tab bar, `AppBreadcrumbs` + floating `ModeFab` on compact/medium, persistent left rail + `AppBreadcrumbs` on expanded (`>= 840`).
+- **Dashboard variants (`A12`)** — all 6 ADR 0008 module/data combinations with concrete item-grounded copy and automatic switcher collapse.
+- **Personal (`inventory`) & Global (`catalog`) products (`C7`, `C8`, `C9`)** — private stock/expiry batches, a products-only catalog hub, and shared read-only GTIN facts with bidirectional handoff.
+- **Landing, add product, and batch expiry (`F1`, `A3`, `A9`)** — signed-out entry, scan-first add, and batch expiry capture.
+- **Single-page Settings (`F3`)** — fixed-width centered column with merged **Appearance**, inline **Mode switcher**, **Functionality**, **Data & connections**, and merged **About**.
+- **Open-source licenses (`F12`)** — Option A (row in **About** -> `/settings/licenses` searchable list + expanded split master-detail).
+- **Mode switcher configuration (`F13`)** — v1 predefined toggle/reorder/FAB-edge/start-mode, v2 state-constrained custom modes, and future v3 Custom View / Screen dependency.
+
+Exploratory suggestion renders under `design/renders/` that are absent from [PAGES.md](PAGES.md) are not implementation targets.

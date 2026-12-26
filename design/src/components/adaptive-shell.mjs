@@ -55,13 +55,33 @@ export default {
 
 /* Mode header: title, concrete data-driven summary line and contextual actions. */
 .c-ashell__head { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-16) 0 var(--space-16); }
-[data-size="compact"] .c-ashell__head { padding: var(--space-4) 0 var(--space-16); }
+[data-size="compact"] .c-ashell__head { padding: var(--space-4) 0 var(--space-12); }
+.c-ashell__head--compact-crumb { padding: var(--space-4) 0 var(--space-8); }
 .c-ashell__headrow { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--space-12); }
 .c-ashell__intro { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .c-ashell__title { font: var(--headline-small); color: var(--on-surface); }
 [data-size="medium"] .c-ashell__title, [data-size="expanded"] .c-ashell__title { font: var(--headline-medium); }
 .c-ashell__sub { font: var(--body-medium); color: var(--on-surface-variant); }
 .c-ashell__actions { display: inline-flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
+
+/* Bottom thumb-reach dock (compact & medium): primary action(s) beside ModeFab. */
+.c-ashell__fabdock {
+  position: fixed; right: var(--space-24); bottom: var(--space-24); z-index: 30;
+  display: inline-flex; align-items: flex-end; gap: var(--space-12);
+}
+[data-size="compact"] .c-ashell__fabdock { right: var(--space-16); bottom: var(--space-16); gap: var(--space-8); }
+.c-ashell__fabdock .c-mfab--floating,
+[data-size="compact"] .c-ashell__fabdock .c-mfab--floating { position: relative; right: 0; bottom: 0; }
+.c-ashell__fabact {
+  display: inline-flex; align-items: center; gap: var(--space-8);
+  height: 56px; padding: 0 var(--space-16); border-radius: 16px;
+  background: var(--primary); color: var(--on-primary);
+  box-shadow: var(--shadow-3); font: var(--label-large); font-weight: 600;
+  white-space: nowrap;
+}
+.c-ashell__fabact--tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
+.c-ashell__fabact--icon { width: 56px; padding: 0; justify-content: center; }
+.c-ashell__fabact .ico { font-size: 22px; }
 
 /* Content column: 80px FAB clearance (Material3Config.fabClearance) only when FAB is rendered. */
 .c-ashell__content { display: flex; flex-direction: column; gap: var(--section-gap); padding-bottom: var(--space-32); }
@@ -117,13 +137,28 @@ export default {
     const secondary = p.secondaryModes ?? [];
     const hasSwitcher = p.showFab !== false && modes.length + secondary.length > 1;
     const crumbs = p.crumbs ?? [];
-    const subtitle = p.subtitle ? `<p class="c-ashell__sub">${esc(p.subtitle)}</p>` : '';
+    const omitTitle = !!p.omitTitle;
+    const subtitle = !omitTitle && p.subtitle ? `<p class="c-ashell__sub">${esc(p.subtitle)}</p>` : '';
     const actions = p.headerActions ? `<div class="c-ashell__actions">${slot(p.headerActions)}</div>` : '';
-    const headRow = `<div class="c-ashell__headrow"><div class="c-ashell__intro"><h1 class="c-ashell__title">${esc(p.title)}</h1>${subtitle}</div>${actions}</div>`;
-    const banner = slot(p.banner);
+    const headRow = omitTitle
+      ? actions
+        ? `<div class="c-ashell__headrow">${actions}</div>`
+        : ''
+      : `<div class="c-ashell__headrow"><div class="c-ashell__intro"><h1 class="c-ashell__title">${esc(p.title)}</h1>${subtitle}</div>${actions}</div>`;
     const bar = p.actionBar ? `<div class="c-ashell__bar">${slot(p.actionBar)}</div>` : '';
     const undo = p.undo ? `<div class="c-ashell__undo">${x.c.undoMessage(p.undo)}</div>` : '';
     const overlay = slot(p.overlay);
+
+    const fabActionsList = Array.isArray(p.fabActions)
+      ? p.fabActions
+      : p.fabAction
+        ? [p.fabAction]
+        : [];
+    const renderFabAction = (a) => {
+      const iconOnly = !a.label;
+      const aria = a.ariaLabel ?? a.label ?? 'Action';
+      return `<button type="button" class="${cls('c-ashell__fabact', a.kind === 'tonal' && 'c-ashell__fabact--tonal', iconOnly && 'c-ashell__fabact--icon')}" aria-label="${esc(aria)}"${act(a.action, aria)}>${a.icon ? icon(a.icon) : ''}${a.label ? `<span>${esc(a.label)}</span>` : ''}</button>`;
+    };
 
     if (x.size === 'expanded') {
       const renderRail = (m) => {
@@ -143,7 +178,8 @@ export default {
       const crumbBar = crumbs.length
         ? `<div class="c-ashell__crumbbar"><div class="c-ashell__crumbinner">${x.c.breadcrumbs({ items: crumbs })}</div></div>`
         : '';
-      return `<div class="c-ashell c-ashell--rail">${rail}<div class="c-ashell__main">${crumbBar}<div class="c-ashell__col"><header class="c-ashell__head">${headRow}</header><main class="c-ashell__content">${banner}${slot(p.children)}</main></div>${bar}</div>${undo}${overlay}</div>`;
+      const headHtml = headRow ? `<header class="c-ashell__head">${headRow}</header>` : `<div style="height:var(--space-16)"></div>`;
+      return `<div class="c-ashell c-ashell--rail">${rail}<div class="c-ashell__main">${crumbBar}<div class="c-ashell__col">${headHtml}<main class="c-ashell__content">${slot(p.children)}</main></div>${bar}</div>${undo}${overlay}</div>`;
     }
 
     const util = [
@@ -153,17 +189,25 @@ export default {
         : x.c.button({ kind: 'icon', icon: 'settings_outlined', ariaLabel: 'Settings', action: p.actionSettings }),
     ].join('');
     const topbar = `<div class="c-ashell__topbar"><span class="c-ashell__brand"><span class="c-ashell__mark">${icon('eco')}</span><span class="c-ashell__brandname">LettMat</span></span><div class="c-ashell__util">${util}</div></div>`;
-    const fab = hasSwitcher && !p.actionBar ? x.c.modeFab({ modes, secondaryModes: secondary, selected: p.mode, open: p.fabOpen, floating: true, actionToggle: p.actionToggleFab }) : '';
+    const modeFabHtml = hasSwitcher && !p.actionBar ? x.c.modeFab({ modes, secondaryModes: secondary, selected: p.mode, open: p.fabOpen, floating: true, actionToggle: p.actionToggleFab }) : '';
+    const extraFabsHtml = !p.actionBar && fabActionsList.length ? fabActionsList.map(renderFabAction).join('') : '';
+    const fab = modeFabHtml || extraFabsHtml
+      ? `<div class="c-ashell__fabdock">${extraFabsHtml}${modeFabHtml}</div>`
+      : '';
 
     if (x.size === 'medium') {
       const crumbBar = crumbs.length
         ? `<div class="c-ashell__crumbbar"><div class="c-ashell__crumbinner">${x.c.breadcrumbs({ items: crumbs })}</div></div>`
         : '';
-      return `<div class="${cls('c-ashell', 'c-ashell--single', fab && 'c-ashell--has-fab', bar && 'c-ashell--has-bar')}"><div class="c-ashell__col" style="flex:0">${topbar}</div>${crumbBar}<div class="c-ashell__col"><header class="c-ashell__head">${headRow}</header><main class="c-ashell__content">${banner}${slot(p.children)}</main></div>${bar}${fab}${undo}${overlay}</div>`;
+      const headHtml = headRow ? `<header class="c-ashell__head">${headRow}</header>` : `<div style="height:var(--space-12)"></div>`;
+      return `<div class="${cls('c-ashell', 'c-ashell--single', fab && 'c-ashell--has-fab', bar && 'c-ashell--has-bar')}"><div class="c-ashell__col" style="flex:0">${topbar}</div>${crumbBar}<div class="c-ashell__col">${headHtml}<main class="c-ashell__content">${slot(p.children)}</main></div>${bar}${fab}${undo}${overlay}</div>`;
     }
 
     const compactCrumbs = crumbs.length > 1 ? `<div class="c-ashell__crumbcompact">${x.c.breadcrumbs({ items: crumbs })}</div>` : '';
-    return `<div class="${cls('c-ashell', 'c-ashell--single', fab && 'c-ashell--has-fab', bar && 'c-ashell--has-bar')}"><div class="c-ashell__col">${topbar}<header class="c-ashell__head">${compactCrumbs}${headRow}</header><main class="c-ashell__content">${banner}${slot(p.children)}</main></div>${bar}${fab}${undo}${overlay}</div>`;
+    const headHtml = compactCrumbs || headRow
+      ? `<header class="${cls('c-ashell__head', omitTitle && !headRow && 'c-ashell__head--compact-crumb')}">${compactCrumbs}${headRow}</header>`
+      : '';
+    return `<div class="${cls('c-ashell', 'c-ashell--single', fab && 'c-ashell--has-fab', bar && 'c-ashell--has-bar')}"><div class="c-ashell__col">${topbar}${headHtml}<main class="c-ashell__content">${slot(p.children)}</main></div>${bar}${fab}${undo}${overlay}</div>`;
   },
   states: [],
 };

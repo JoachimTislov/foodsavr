@@ -1,10 +1,7 @@
-// Single datamodel-driven adaptive shell (A11): one UI that renders whatever
-// the data and enabled feature modules imply, switching Dashboard, Shopping,
-// Expiry, Inventory and secondary Activity. No radio/tab bar: AppBreadcrumbs
-// shows the current mode path and the active list state shows what the user
-// is looking at, while the floating mode-fab switches modes on compact/medium
-// and the left rail takes over on expanded (840+).
-// Composes components only.
+// Adaptive mode shell (A11): Ported FoodSavr app design (no giant outer M3
+// wrapper boxes; crisp canvas controls + individual FoodSavr cards) plus two
+// layout suggestions: dense ProductCardCompact inventory & inline-suggestion
+// shopping with quantity steppers.
 
 function enabledModes(fx, { expiryEmpty = false } = {}) {
   return [
@@ -58,39 +55,48 @@ function secondaryModes() {
 
 function shoppingContent(c, fx) {
   return [
+    c.layout({
+      kind: 'spread',
+      gap: 'item',
+      children: [
+        c.chip({ kind: 'select', icon: 'storefront', label: 'All stores (3)', action: 'pick-store' }),
+        c.button({ kind: 'text', icon: 'playlist_add', label: 'Add list', action: 'add-list' }),
+      ],
+    }),
+    c.actionRow({
+      icon: 'auto_awesome',
+      title: `${fx.suggestions.length} suggested before you shop`,
+      text: 'Lettmelk, Smør, Tortilla, Kyllingfilet · Review',
+      tone: 'primary',
+      action: 'open-suggestions',
+    }),
     c.section({
       title: 'To buy',
       count: `${fx.shoppingList.items.length}`,
-      trailing: c.button({ kind: 'text', icon: 'content_paste', label: 'Paste a list', action: 'paste-list' }),
+      children: c.list({
+        items: fx.shoppingList.items.map((item) => c.shoppingRow({ ...item, actionCheck: 'check-item' })),
+      }),
+    }),
+  ];
+}
+
+function shoppingInlineSuggestContent(c, fx) {
+  return [
+    c.layout({
+      kind: 'row',
+      gap: 'tight',
       children: [
-        c.layout({
-          kind: 'row',
-          gap: 'item',
-          children: [
-            c.chip({ kind: 'filter', label: 'All stores', count: 3, selected: true }),
-            c.chip({ kind: 'filter', label: 'Rema 1000', count: 2 }),
-            c.chip({ kind: 'filter', label: 'Any store', count: 1 }),
-          ],
-        }),
-        c.list({
-          items: fx.shoppingList.items.map((item) => c.shoppingRow({ ...item, trailing: 'more', actionCheck: 'check-item' })),
-        }),
+        c.chip({ kind: 'select', icon: 'storefront', label: 'All stores (3)', action: 'pick-store' }),
+        c.chip({ kind: 'assist', icon: 'auto_awesome', label: `${fx.suggestions.length} suggested`, tonal: true, action: 'open-suggestions' }),
+        c.button({ kind: 'text', icon: 'playlist_add', label: 'Add list', action: 'add-list' }),
       ],
     }),
     c.section({
-      title: 'Suggested',
-      count: `${fx.suggestions.length}`,
-      subtitle: 'Rema 1000 receipts & Taco Friday (Fri 4 Dec)',
-      trailing: c.button({ kind: 'tonal', icon: 'done_all', label: `Approve all (${fx.suggestions.length})`, action: 'approve-all' }),
+      title: 'To buy',
+      count: `${fx.shoppingList.items.length}`,
       children: c.list({
-        items: fx.suggestions.map((s) =>
-          c.shoppingRow({
-            kind: 'suggested',
-            ...s,
-            actionApprove: `approve-${s.id}`,
-            actionDismiss: `dismiss-${s.id}`,
-            actionWhy: `why-${s.id}`,
-          }),
+        items: fx.shoppingList.items.map((item, idx) =>
+          c.shoppingRow({ ...item, stepper: true, count: idx === 0 ? 2 : 1, actionCheck: 'check-item' }),
         ),
       }),
     }),
@@ -107,21 +113,21 @@ function expiryContent(c, fx) {
       children: [
         c.layout({
           kind: 'row',
-          gap: 'item',
+          gap: 'tight',
           children: [
             c.chip({ kind: 'filter', label: 'All', count: fx.expiring.length, selected: true }),
             c.chip({ kind: 'filter', label: 'Expired', count: expired.length }),
-            c.chip({ kind: 'filter', label: 'Next 3 days', count: soon.length }),
+            c.chip({ kind: 'filter', label: 'Next 3d', count: soon.length }),
           ],
         }),
-        c.chip({ kind: 'select', label: 'Sort: Soonest', icon: 'sort' }),
+        c.chip({ kind: 'select', label: 'Soonest', icon: 'sort' }),
       ],
     }),
     c.section({
       title: 'Expired',
       count: `${expired.length}`,
       children: c.list({
-        items: expired.map((p) => c.productRow({ ...p, trailing: 'more', action: 'open-product' })),
+        items: expired.map((p) => c.productRow({ ...p, trailing: 'chevron', action: 'open-product' })),
       }),
     }),
     c.section({
@@ -129,7 +135,7 @@ function expiryContent(c, fx) {
       count: `${soon.length}`,
       subtitle: 'through Thu 3 Dec',
       children: c.list({
-        items: soon.map((p) => c.productRow({ ...p, trailing: 'more', action: 'open-product' })),
+        items: soon.map((p) => c.productRow({ ...p, trailing: 'chevron', action: 'open-product' })),
       }),
     }),
   ];
@@ -138,6 +144,7 @@ function expiryContent(c, fx) {
 function expiryEmptyContent(c) {
   return [
     c.section({
+      surface: 'card',
       children: c.statePanel({
         kind: 'empty',
         icon: 'event',
@@ -149,33 +156,37 @@ function expiryEmptyContent(c) {
   ];
 }
 
-function inventoryContent(c, fx) {
+function inventoryContent(c, fx, { compactDense = false } = {}) {
   return [
+    c.searchFilter({
+      placeholder: 'Search inventory',
+      filters: [
+        { label: 'Fridge', count: 9 },
+        { label: 'Freezer', count: 6 },
+        { label: 'Pantry', count: 9 },
+      ],
+      sort: 'Expiry',
+    }),
     c.section({
       title: 'Tracked items',
       count: `${fx.insights.tracked}`,
-      children: [
-        c.searchFilter({
-          placeholder: 'Search inventory',
-          filters: [
-            { label: 'Fridge', count: 9 },
-            { label: 'Freezer', count: 6 },
-            { label: 'Pantry', count: 9 },
-          ],
-          sort: 'Expiry',
-        }),
-        c.list({
-          items: fx.products.map((p) =>
-            c.productRow({
-              ...p,
-              trailing: 'more',
-              action: 'open-product',
-              actionExpiry: 'add-expiry',
-            }),
-          ),
-          footer: c.button({ kind: 'text', label: `Show all ${fx.insights.tracked}`, action: 'show-all' }),
-        }),
-      ],
+      trailing: compactDense ? c.text({ kind: 'caption', muted: true, text: 'Compact view' }) : null,
+      children: c.list({
+        tight: compactDense,
+        items: fx.products.map((p) =>
+          c.productRow({
+            ...p,
+            density: compactDense ? 'compact' : undefined,
+            qtyBadge: compactDense ? 'x1' : undefined,
+            meta: compactDense ? p.location : p.meta,
+            location: compactDense ? undefined : p.location,
+            trailing: compactDense ? undefined : 'chevron',
+            action: 'open-product',
+            actionExpiry: 'add-expiry',
+          }),
+        ),
+        footer: c.button({ kind: 'text', label: `Show all ${fx.insights.tracked}`, action: 'show-all' }),
+      }),
     }),
   ];
 }
@@ -186,84 +197,84 @@ function activityContent(c) {
       title: 'Recent changes',
       count: '3',
       subtitle: 'Mon 30 Nov – Sat 28 Nov',
-      children: [
-        c.actionRow({
-          icon: 'receipt_long',
-          title: 'Added 11 items from Rema 1000',
-          text: 'Today, 17:42 · 8 Fridge, 3 Pantry · Revert available',
-          action: 'revert-receipt',
-        }),
-        c.actionRow({
-          icon: 'check_box',
-          title: 'Bought Egg (12 pc) -> Fridge',
-          text: 'Yesterday, 19:15 · Checked off in Shopping',
-          action: 'revert-buy',
-        }),
-        c.actionRow({
-          icon: 'delete_outline',
-          title: 'Marked Kyllingfilet 400 g as thrown away',
-          text: 'Sat 28 Nov · Counted in November waste',
-          action: 'revert-discard',
-        }),
-      ],
+      children: c.list({
+        items: [
+          c.actionRow({
+            icon: 'receipt_long',
+            title: 'Added 11 items from Rema 1000',
+            text: 'Today, 17:42 · 8 Fridge, 3 Pantry · Revert available',
+            action: 'revert-receipt',
+          }),
+          c.actionRow({
+            icon: 'check_box',
+            title: 'Bought Egg (12 pc) → Fridge',
+            text: 'Yesterday, 19:15 · Checked off in Shopping',
+            action: 'revert-buy',
+          }),
+          c.actionRow({
+            icon: 'delete_outline',
+            title: 'Marked Kyllingfilet 400 g as thrown away',
+            text: 'Sat 28 Nov · Counted in November waste',
+            action: 'revert-discard',
+          }),
+        ],
+      }),
     }),
   ];
 }
 
-function headerSpec(mode, c, fx, size, empty) {
-  const wide = size !== 'compact';
+function shellSpec(mode, c, size, empty) {
+  const wide = size === 'expanded';
   if (mode === 'shopping') {
     return {
       title: 'Shopping',
-      subtitle: 'Egg, Bananer, Kaffe · 4 suggested from receipts & meals',
       crumbs: [{ label: 'Dashboard', action: 'mode-dashboard' }, { label: 'Shopping' }],
-      headerActions: wide
-        ? [
-            c.button({ kind: 'outlined', icon: 'document_scanner', label: 'Scan receipt', action: 'scan-receipt' }),
-            c.button({ icon: 'add', label: 'Add item', action: 'add-item' }),
-          ]
-        : c.button({ icon: 'add', label: 'Add item', action: 'add-item' }),
+      headerActions: wide ? [c.button({ icon: 'add', label: 'Add item', action: 'add-item' })] : null,
+      fabAction: { icon: 'add', ariaLabel: 'Add item', action: 'add-item' },
     };
   }
   if (mode === 'expiry') {
     return {
       title: 'Expiry',
-      subtitle: empty ? '0 expired · 0 expiring through Thu 3 Dec' : 'Kyllingfilet expired · Lettmelk today · Kjøttdeig tomorrow',
       crumbs: [{ label: 'Dashboard', action: 'mode-dashboard' }, { label: 'Expiry' }],
-      headerActions: empty ? null : c.button({ icon: 'event', label: 'Register expiry', action: 'register-expiry' }),
+      headerActions: wide && !empty ? [c.button({ icon: 'qr_code_scanner', label: 'Scan / date', action: 'register-expiry' })] : null,
+      fabAction: empty ? null : { icon: 'qr_code_scanner', label: 'Scan', action: 'register-expiry' },
     };
   }
   if (mode === 'activity') {
     return {
       title: 'Activity',
-      subtitle: '3 recent stock and list changes · Last: Rema 1000 (17:42)',
       crumbs: [{ label: 'Dashboard', action: 'mode-dashboard' }, { label: 'Activity' }],
       headerActions: null,
+      fabAction: null,
     };
   }
   return {
     title: 'Inventory',
-    subtitle: '24 items · 9 Fridge · 6 Freezer · 9 Pantry',
     crumbs: [{ label: 'Dashboard', action: 'mode-dashboard' }, { label: 'Inventory' }],
     headerActions: wide
       ? [
-          c.button({ kind: 'outlined', icon: 'document_scanner', label: 'Scan receipt', action: 'scan-receipt' }),
-          c.button({ icon: 'add', label: 'Add product', action: 'add-product' }),
+          c.button({ kind: 'outlined', icon: 'qr_code_scanner', label: 'Barcode', action: 'scan-barcode' }),
+          c.button({ icon: 'document_scanner', label: 'Receipt', action: 'scan-receipt' }),
         ]
-      : c.button({ icon: 'document_scanner', label: 'Scan receipt', action: 'scan-receipt' }),
+      : null,
+    fabAction: { icon: 'qr_code_scanner', label: 'Scan', action: 'open-scan' },
   };
 }
 
 const MODE_VARIANTS = ['medium-light', 'medium-dark', 'compact-light', 'expanded-light'];
+const SUGG_VARIANTS = ['compact-light', 'medium-light', 'expanded-light'];
 
 export default {
   title: 'Adaptive mode shell',
   design: 'A11',
   states: {
-    shopping: { label: 'Shopping mode', mode: 'shopping', variants: MODE_VARIANTS },
-    expiry: { label: 'Expiry mode', mode: 'expiry', variants: MODE_VARIANTS },
+    shopping: { label: 'Shopping mode (ported app)', mode: 'shopping', variants: MODE_VARIANTS },
+    'shopping-inline-suggest': { label: 'Suggestion · Inline suggest pill + steppers', mode: 'shopping', inlineSuggest: true, variants: SUGG_VARIANTS },
+    expiry: { label: 'Expiry mode (ported app)', mode: 'expiry', variants: MODE_VARIANTS },
     'expiry-empty': { label: 'Expiry mode (empty)', mode: 'expiry', empty: true, variants: ['medium-light', 'compact-light'] },
-    inventory: { label: 'Inventory mode', mode: 'inventory', variants: MODE_VARIANTS },
+    inventory: { label: 'Inventory mode (ported app)', mode: 'inventory', variants: MODE_VARIANTS },
+    'inventory-compact-app': { label: 'Suggestion · Dense ProductCardCompact', mode: 'inventory', compactDense: true, variants: SUGG_VARIANTS },
     activity: { label: 'Activity mode (secondary)', mode: 'activity', variants: ['medium-light', 'compact-light', 'expanded-light'] },
     'switcher-open': {
       label: 'Mode switcher FAB open',
@@ -273,28 +284,31 @@ export default {
       variants: ['medium-light', 'medium-dark', 'compact-light'],
     },
   },
-  render({ mode, fabOpen, empty, fx, c, size }) {
+  render({ mode, fabOpen, empty, compactDense, inlineSuggest, fx, c, size }) {
     const modes = enabledModes(fx, { expiryEmpty: mode === 'expiry' && !!empty });
     const sec = secondaryModes();
-    const head = headerSpec(mode, c, fx, size, !!empty);
+    const spec = shellSpec(mode, c, size, !!empty);
     const children =
       mode === 'shopping'
-        ? shoppingContent(c, fx)
+        ? inlineSuggest
+          ? shoppingInlineSuggestContent(c, fx)
+          : shoppingContent(c, fx)
         : mode === 'expiry'
           ? empty
             ? expiryEmptyContent(c)
             : expiryContent(c, fx)
           : mode === 'activity'
             ? activityContent(c)
-            : inventoryContent(c, fx);
+            : inventoryContent(c, fx, { compactDense: !!compactDense });
     return c.adaptiveShell({
       modes,
       secondaryModes: sec,
       mode,
-      title: head.title,
-      subtitle: head.subtitle,
-      crumbs: head.crumbs,
-      headerActions: head.headerActions,
+      title: spec.title,
+      omitTitle: true,
+      crumbs: spec.crumbs,
+      headerActions: spec.headerActions,
+      fabAction: spec.fabAction,
       fabOpen: !!fabOpen,
       actionToggleFab: 'toggle-modes',
       actionSettings: 'open-settings',

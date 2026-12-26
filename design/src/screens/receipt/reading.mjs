@@ -1,5 +1,6 @@
-// A5: Reading a scanned receipt (ported from stitch/next onto adaptiveShell).
-// Loading, error, and offline states; offline keeps the photo on device.
+// A5: Receipts & OCR Scan Reading — combines develop's compact Receipts list
+// (with pending-review entry) alongside the OCR reading, error, and offline
+// states from the unified scanner. Zero banners, breadcrumbs replace title.
 
 const MODES = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard_outlined', selectedIcon: 'dashboard', action: 'mode-dashboard' },
@@ -14,10 +15,10 @@ const SECONDARY_MODES = [
 ];
 
 export default {
-  title: 'Scan receipt',
+  title: 'Receipts & scan',
   design: 'A5',
   states: {
-    reading: { label: 'Reading', kind: 'loading', variants: ['compact-light', 'medium-light'] },
+    reading: { label: 'Receipts + active OCR reading', kind: 'loading', variants: ['compact-light', 'medium-light'] },
     error: { label: 'Could not read', kind: 'error', variants: ['compact-light'] },
     offline: { label: 'Offline', kind: 'offline', variants: ['compact-light'] },
   },
@@ -45,10 +46,24 @@ export default {
       offline: {
         kind: 'offline',
         title: 'Reading needs a connection',
-        text: 'The photo is kept on this device and read when you are back online. You will get a notice to review it.',
+        text: 'The photo is kept on this device and read when you are back online.',
         actions: [{ label: 'OK', action: 'cancel' }],
       },
     }[kind];
+
+    const savedReceipts = kind === 'loading'
+      ? c.section({
+          title: 'Recent receipts',
+          count: '1',
+          trailing: c.button({ kind: 'text', label: 'Review 2 items', action: 'review' }),
+          children: c.actionRow({
+            icon: 'receipt_long',
+            title: 'REMA 1000 · 11 items',
+            text: 'Dec 20, 2026',
+            action: 'review',
+          }),
+        })
+      : null;
 
     return c.adaptiveShell({
       mode: 'dashboard',
@@ -57,9 +72,9 @@ export default {
       showFab: false,
       actionSettings: 'open-settings',
       title: 'Scan receipt',
-      subtitle: 'Rema 1000 Lade',
-      crumbs: [{ label: 'Dashboard', action: 'cancel' }, { label: 'Scan receipt' }],
-      children: [c.statePanel(panel)],
+      omitTitle: true,
+      crumbs: [{ label: 'Dashboard', action: 'cancel' }, { label: 'Receipts' }],
+      children: [c.statePanel(panel), savedReceipts].filter(Boolean),
     });
   },
 };

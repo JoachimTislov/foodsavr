@@ -57,6 +57,9 @@ flowchart LR
 
 ```mermaid
 flowchart TB
+  %% Entry & Auth
+  ENTRY["F1 · Landing & Sign-in\n/landing · Guest or account"]
+
   %% Core Modes
   DASH["A12 · Dashboard (Root)\n/ · mode: dashboard\n6 ADR 0008 states"]
   INV["A11 · Inventory Mode\n/inventory · mode: inventory"]
@@ -67,12 +70,15 @@ flowchart TB
 
   %% Products & Global Registry
   PPROD["C7 · Personal Product\n/inventory/product/:id\nPrivate stock, batches, expiry"]
+  CAT["C8 · Global Catalog Hub\n/catalog · mode: catalog\nProducts"]
   GPROD["C9 · Global Catalog Product\n/catalog/product/:gtin\nRead-only GTIN facts & shelf life"]
   MEALS["G1 · Meals Calendar\n/meals · Future Global Registry"]
   RECIPES["G3 · Recipes List\n/meals/recipes · Future Global Registry"]
   RECIPE["G4 · Recipe Detail & Plan\n/meals/recipes/:id · Future Global Registry"]
 
   %% Ingestion
+  ADD["A3 · Add Product & Scan\n/add · Barcode / Catalog / Manual"]
+  BEXP["A9 · Register & Batch Expiry\n/expiry/batch · Quick-date + Batch review"]
   RSCAN["A5 · Scan Receipt\n/receipt/scan · loading/error/offline"]
   RREV["A5 · Review Receipt\n/receipt/review/:id · Fix sheet"]
 
@@ -81,20 +87,30 @@ flowchart TB
   MSW["F13 · Mode Switcher Config\n/settings#mode-switcher · v1 + v2 custom"]
   LIC["F12 · Open-Source Licenses\n/settings/licenses · SPDX + split reader"]
 
+  ENTRY -->|"Guest / Sign in"| DASH
   DASH -->|"ModeFab / Rail"| INV
   DASH -->|"ModeFab / Rail"| EXP
   DASH -->|"ModeFab / Rail"| SHOP
   DASH -->|"More / Rail"| ACT
+  DASH -->|"More / Rail"| CAT
+  DASH -->|"+ Add item"| ADD
   DASH -->|"Scan receipt CTA"| RSCAN
   DASH -->|"Settings icon / Rail"| SET
   DASH -.->|"Future Registry"| MEALS
 
   SHOP -->|"autoShoppingList"| SUG
   INV -->|"Tap item"| PPROD
+  INV -->|"+ Add item"| ADD
   EXP -->|"Tap expiring item"| PPROD
+  EXP -->|"Register expiry"| BEXP
   PPROD <-->|"GTIN link / Household bridge"| GPROD
+  CAT -->|"Open GTIN item"| GPROD
+  CAT -->|"Scan GTIN"| ADD
   GPROD -->|"+ Shopping list"| SHOP
 
+  ADD -->|"Scan / Create"| INV
+  ADD -->|"Set expiry"| BEXP
+  BEXP -->|"Save batches"| EXP
   RSCAN -->|"Review lines"| RREV
   RREV -->|"Add 11 items (Undo)"| INV
 
@@ -112,6 +128,7 @@ flowchart TB
 
 | ID | Screen | Route | Global `mode` | ADR 0008 Gate | Layout | Declared Content Blocks | PNG Folder |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `F1` | **Landing & Sign-in** | `/landing`, `/signin` | `dashboard` | Always reachable (signed-out) | Centered column (`680–760px`) | Guest zero-friction entry CTA, value highlights, email/Google sign-in, legal links | `renders/pages/auth/entry/` |
 | `A12` | **Dashboard (Root)** | `/` | `dashboard` | Root (`>= 2` modes); collapses to `Inventory` (`1`) or `My data` (`0`) | Single col (`760`/`960`) | Contextual header, dynamic `StatTile` insights, expiring/shopping/activity previews, kickstarters or read-only `My data` + JSON export | `renders/pages/dashboard/` |
 | `A11` | **Inventory Mode** | `/inventory` | `inventory` | `inventoryData` (writes: `inventory`) | Single col (`760`/`960`) | Location chips & sort above search, 60px household `ProductRow` list | `renders/pages/modes/inventory/` |
 | `A11` | **Expiry Mode** | `/expiry` | `expiry` | `expiryTracking` | Single col (`760`/`960`) | Urgency filter chips above search, Expired/Today/Soon buckets, empty state | `renders/pages/modes/expiry*/` |
@@ -119,7 +136,10 @@ flowchart TB
 | `B1` | **Suggested Shopping** | `/shopping/suggestions` | `shopping` | `autoShoppingList` | Split `To buy` + `Suggested` (expanded) | Explainable suggestion rows, `Why` fact-list sheet, Approve/Approve all + Undo | `renders/pages/shopping/suggestions/` |
 | `A11` | **Activity Feed** | `/activity` | `activity` | `activity` | Single col (`760`/`960`) | Chronological `ActivityTile` history with inline Revert/Undo | `renders/pages/modes/activity/` |
 | `C7` | **Personal Product** | `/inventory/product/:id` | `inventory` | `inventoryData` (writes: `inventory`) | Split Batches + Actions/Facts (expanded) | Private stock count, location, expiry batches, `Mark 1 used`, read-only floor, GTIN link to Global Catalog | `renders/pages/products/personal/` |
-| `C9` | **Global Catalog Product** | `/catalog/product/:gtin` | `catalog` | `sharedCatalog` (`beta`) | Split Facts + Household bridge (expanded) | Read-only shared GTIN facts, observed shelf life, household stock bridge, future Global Registry scope chips | `renders/pages/products/catalog/` |
+| `C8` | **Global Catalog (Registry Hub)** | `/catalog` | `catalog` | `sharedCatalog` (`beta`) | Single col (`760`/`960`) | Category filters + sort above search, read-only GTIN list with household ownership badges | `renders/pages/products/catalog-browse/` |
+| `C9` | **Global Catalog Product** | `/catalog/product/:gtin` | `catalog` | `sharedCatalog` (`beta`) | Split Facts + Household bridge (expanded) | Read-only shared GTIN facts, observed shelf life, household stock bridge | `renders/pages/products/catalog/` |
+| `A3` | **Add Product & Scan** | `/add` | `inventory` | `inventory` (`barcodeScan`) | Single col / split session (expanded) | Scan-first viewfinder + session history, Global Catalog search with filters/sort, manual private item form, camera permission fallback | `renders/pages/intake/add-product/` |
+| `A9` | **Register & Batch Expiry** | `/expiry/batch` | `expiry` | `expiryTracking` | Single col + sticky `ActionBar` | One-step quick-date chips (`Today`, `+3d`, `+7d`, `+14d`), quantity stepper, batch OCR scanner & review list | `renders/pages/intake/batch-expiry/` |
 | `A5` | **Scan & Review Receipt** | `/receipt/scan`, `/receipt/review/:id` | `dashboard` | `receiptScan` | Single col + sticky `ActionBar`; split summary (expanded) | Loading/error/offline panels, uncertain lines first + `Fix` catalog search sheet, ready/skipped groups, Add N items | `renders/pages/receipt/` |
 | `F3` | **Settings (Single Page)** | `/settings` | `settings` | Always reachable | Fixed centered `680–760px` column | Account, merged Appearance (Theme+Language), inline Mode switcher, Functionality, Data & connections, merged About | `renders/pages/settings/settings/` |
 | `F13` | **Mode Switcher Config** | `/settings#mode-switcher` | `settings` | Inline in Settings | Centered col + `AdaptiveSheet`/dialog (v2) | `Dashboard` Root lock, drag/arrow reorder, `Sole mode` lock, `Module off` link, FAB side, start mode, v2 state-constrained custom modes | `renders/pages/settings/mode-switcher/` |

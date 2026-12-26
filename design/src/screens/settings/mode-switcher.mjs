@@ -278,10 +278,10 @@ export default {
         : '4 active · drag or use arrows to reorder';
 
     const notice = isSingle
-      ? c.banner({
-          icon: 'info_outline',
-          title: 'Floating mode switcher hidden',
-          text: 'Only Inventory is active, so it opens directly as home. Turn on another mode to restore Dashboard and the floating switcher.',
+      ? c.text({
+          kind: 'caption',
+          muted: true,
+          text: 'Only Inventory is active, so it opens directly as home and the floating switcher hides. Turn on another mode to restore Dashboard.',
         })
       : '';
 

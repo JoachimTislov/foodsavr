@@ -1,0 +1,45 @@
+{
+  "id": "intake",
+  "order": 9,
+  "title": "Add Product, Barcode Scan & Batch Expiry (A3, A9)",
+  "description": "Scan-first product intake (barcode, Global Catalog search, manual create, camera fallback) and batch expiry capture & review.",
+  "design": "A3",
+  "start": "scan",
+  "steps": [
+    {
+      "id": "scan",
+      "screen": "intake/add-product",
+      "state": "scan",
+      "note": "Default scan-first intake with session history.",
+      "on": { "tab-catalog": "catalog-search", "tab-manual": "manual", "scan-match": "expiry-capture" }
+    },
+    {
+      "id": "catalog-search",
+      "screen": "intake/add-product",
+      "state": "catalog-search",
+      "note": "Search Global Catalog by product name or GTIN.",
+      "on": { "tab-scan": "scan", "tab-manual": "manual" }
+    },
+    {
+      "id": "manual",
+      "screen": "intake/add-product",
+      "state": "manual",
+      "note": "Private household item creation when not in Global Catalog.",
+      "on": { "tab-scan": "scan", "save-manual": "expiry-capture" }
+    },
+    {
+      "id": "expiry-capture",
+      "screen": "intake/batch-expiry",
+      "state": "capture",
+      "note": "One-step quick-date chips (+3d, +7d) or batch date scanner.",
+      "on": { "go-review": "expiry-review" }
+    },
+    {
+      "id": "expiry-review",
+      "screen": "intake/batch-expiry",
+      "state": "review",
+      "note": "Batch review confirming 3 storage expiry dates in one step.",
+      "on": { "go-capture": "expiry-capture" }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 Architecture for a `widgetbook` catalog that renders **live `WIDGETS` (`lib/widgets/...`) side-by-side with target `PAGES` (`design/renders/...`)** so every PR can be visually verified across themes, locales, breakpoints, and ADR 0008 module combinations.
 
-> **Status:** Plan only—not wired into `pubspec.yaml` until PR 1 (after the owner approves `design/`).
+> **Status:** PR 1 landed. Widgetbook lives in `tool/widgetbook/` and is hosted at `/widgetbook/` on channel sites. Remaining stories land with PR 2–PR 11.
 
 ## 1. Package & Entrypoint Layout
 
@@ -68,7 +68,12 @@ Every story declares its target render path from `design/renders/pages/...` (aut
 - Widgetbook provides pure in-memory fakes/fixtures (`KitchenFixtures`) mirroring `design/src/fixtures/kitchen.mjs` (same Norwegian grocery items, Mon 30 Nov 2026 anchor date, 24 tracked items, 42 `pubspec.yaml` packages).
 - Where a current `lib/views/` widget reads `watchIt<Controller>()`, PR 1 introduces thin constructor-injection or test-fake overrides only where needed (zero production behavior change).
 
-## 5. Verification & CI Integration
+## 5. Verification, Map Sync & CI Integration
 
 - **Local developer loop:** `make widgetbook` runs `flutter run -t tool/widgetbook/main.dart -d chrome`.
+- **Shared manifest (`design/map.json`) → Live map sync (`make map-sync`):**
+  - Every Widgetbook story registers under the matching `(pageId, stateId)` key from `design/map.json` (e.g. `dashboard/full`, `personal-product/in-stock`).
+  - A headless Flutter capture test (`test/widgetbook/capture_map_renders_test.dart`) renders every registered story at `compact (390)`, `medium (768)`, and `expanded (1280)` × `light`/`dark` into `design/renders/live/<pageId>/<stateId>/screen*.png`.
+  - Running `node design/src/build.mjs --no-render` automatically discovers `design/renders/live/**` and enables the **`Target | Live | Compare`** toggle inside `design/map.html`.
+  - Running `node design/src/tools/check-map.mjs` verifies manifest integrity, PNG existence, and `map.html` freshness.
 - **Headless smoke test (`test/widgetbook/widgetbook_smoke_test.dart`):** Pumps every registered Widgetbook use case at `compact (390)`, `medium (768)`, and `expanded (1280)` in `en` and `nb` to assert zero layout overflows (`RenderFlex overflowed`) and zero uncaught exceptions in `make check`.

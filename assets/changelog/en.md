@@ -1,5 +1,6 @@
 ## 2026-12-26
 
+- The channel design page now shows the refreshed target screens, including landing, add product, batch expiry, and the products catalog hub.
 - Grocery store connections are now visible in Settings → Functionality and Import whenever Loyalty Cards is enabled, so you can link stores without enabling cloud purchase sync.
 
 ## 2026-12-24

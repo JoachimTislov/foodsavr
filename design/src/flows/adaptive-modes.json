@@ -14,10 +14,8 @@
       "note": "Root breadcrumb (Dashboard) + concrete data status and module-gated previews. Tap any section link or the floating FAB to enter a mode.",
       "on": {
         "toggle-modes": "switcher",
-        "mode-shopping": "shopping",
         "mode-expiry": "expiry",
-        "mode-inventory": "inventory",
-        "mode-activity": "activity"
+        "mode-inventory": "inventory"
       }
     },
     {

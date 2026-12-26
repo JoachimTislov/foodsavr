@@ -57,21 +57,17 @@ export default {
     const t = fx.taco;
 
     const status = planned
-      ? c.banner({
-          kind: 'info',
+      ? c.actionRow({
           icon: 'event',
           title: 'Planned for Fri 4 Dec, dinner',
-          text: 'Tortilla and Tacokrydder are on Helg.',
-          actionLabel: 'Open calendar',
+          text: 'Tortilla and Tacokrydder are on Helg · Open calendar',
+          tone: 'primary',
           action: 'open-calendar',
-          actionDismiss: 'dismiss-banner',
         })
-      : c.banner({
-          kind: 'info',
-          icon: 'schedule',
-          title: 'Uses 2 items that expire soon',
-          text: 'Kjøttdeig tomorrow, Isbergsalat in 3 days.',
-          actionDismiss: 'dismiss-banner',
+      : c.text({
+          kind: 'caption',
+          muted: true,
+          text: 'Uses 2 expiring items: Kjøttdeig tomorrow, Isbergsalat in 3 days.',
         });
 
     const ingredientSection = c.section({

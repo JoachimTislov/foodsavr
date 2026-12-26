@@ -1,0 +1,38 @@
+{
+  "id": "auth-entry",
+  "order": 10,
+  "title": "Landing, Sign-In & Global Catalog Entry (F1, C8)",
+  "description": "Signed-out landing with guest entry, email/social sign-in, and the Global Catalog Registry hub.",
+  "design": "F1",
+  "start": "landing",
+  "steps": [
+    {
+      "id": "landing",
+      "screen": "auth/entry",
+      "state": "landing",
+      "note": "Signed-out entry with zero-friction guest start and core value highlights.",
+      "on": { "open-signin": "signin", "continue-guest": "catalog-browse" }
+    },
+    {
+      "id": "signin",
+      "screen": "auth/entry",
+      "state": "signin",
+      "note": "Email/Google sign-in with legal links and guest fallback.",
+      "on": { "back-landing": "landing", "submit-signin": "catalog-browse" }
+    },
+    {
+      "id": "catalog-browse",
+      "screen": "products/catalog-browse",
+      "state": "products",
+      "note": "Global Catalog hub listing shared GTIN products.",
+      "on": { "open-linked": "catalog-linked" }
+    },
+    {
+      "id": "catalog-linked",
+      "screen": "products/catalog-product",
+      "state": "linked",
+      "note": "Global Catalog Product detail with household stock bridge.",
+      "on": { "mode-catalog": "catalog-browse" }
+    }
+  ]
+}
