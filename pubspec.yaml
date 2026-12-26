@@ -120,12 +120,23 @@ flutter:
       transformers:
         - package: vector_graphics_compiler
     # Target design renders used by Widgetbook DesignComparisonFrame on Web.
+    - design/renders/pages/auth/entry/landing/
+    - design/renders/pages/auth/entry/signin/
     - design/renders/pages/dashboard/all-off-readonly/
     - design/renders/pages/dashboard/empty-all-off/
     - design/renders/pages/dashboard/empty-first-run/
     - design/renders/pages/dashboard/full/
     - design/renders/pages/dashboard/partial-no-expiry/
     - design/renders/pages/dashboard/single-mode-inventory/
+    - design/renders/pages/dashboard/suggestion-action-hub/
+    - design/renders/pages/dashboard/suggestion-focus-today/
+    - design/renders/pages/dashboard/suggestion-glance-first/
+    - design/renders/pages/intake/add-product/camera-denied/
+    - design/renders/pages/intake/add-product/catalog-search/
+    - design/renders/pages/intake/add-product/manual/
+    - design/renders/pages/intake/add-product/scan/
+    - design/renders/pages/intake/batch-expiry/capture/
+    - design/renders/pages/intake/batch-expiry/review/
     - design/renders/pages/meals/calendar/month/
     - design/renders/pages/meals/calendar/planned/
     - design/renders/pages/meals/calendar/week/
@@ -138,8 +149,12 @@ flutter:
     - design/renders/pages/modes/expiry/
     - design/renders/pages/modes/expiry-empty/
     - design/renders/pages/modes/inventory/
+    - design/renders/pages/modes/inventory-compact-app/
     - design/renders/pages/modes/shopping/
+    - design/renders/pages/modes/shopping-inline-suggest/
     - design/renders/pages/modes/switcher-open/
+    - design/renders/pages/products/catalog-browse/empty/
+    - design/renders/pages/products/catalog-browse/products/
     - design/renders/pages/products/catalog/linked/
     - design/renders/pages/products/catalog/not-owned/
     - design/renders/pages/products/personal/in-stock/
@@ -158,6 +173,7 @@ flutter:
     - design/renders/pages/settings/mode-switcher/default/
     - design/renders/pages/settings/mode-switcher/single-mode/
     - design/renders/pages/settings/settings/default/
+    - design/renders/pages/settings/settings/suggestion-compact-tiles/
     - design/renders/pages/shopping/suggestions/all/
     - design/renders/pages/shopping/suggestions/approved/
     - design/renders/pages/shopping/suggestions/from-meal/
