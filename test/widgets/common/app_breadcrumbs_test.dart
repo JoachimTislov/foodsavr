@@ -4,7 +4,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodsavr/app/routes.dart';
 import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/utils/app_theme.dart';
 import 'package:foodsavr/utils/platform_capabilities.dart';
@@ -441,64 +440,61 @@ void main() {
     expect(trail.routes.last.settings.name, 'Pantry');
   });
 
-  testWidgets('settings root redirect shows breadcrumbs on split windows', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1200, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'wide /settings stays on the single page without a nested crumb',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    final router = GoRouter(
-      initialLocation: '/settings',
-      routes: [
-        StatefulShellRoute.indexedStack(
-          builder: (context, state, shell) =>
-              Scaffold(body: AppBreadcrumbs(child: shell)),
-          branches: [
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: '/settings',
-                  redirect: settingsRootRedirect,
-                  builder: (context, state) => const Text('Settings hub'),
-                  routes: [
-                    GoRoute(
-                      path: 'functionality',
-                      builder: (context, state) =>
-                          const Text('Functionality detail'),
-                    ),
-                    GoRoute(
-                      path: 'profile',
-                      builder: (context, state) => const Text('Profile detail'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
+      final router = GoRouter(
+        initialLocation: '/settings',
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, shell) =>
+                Scaffold(body: AppBreadcrumbs(child: shell)),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/settings',
+                    builder: (context, state) => const Text('Settings page'),
+                    routes: [
+                      GoRoute(
+                        path: 'profile',
+                        builder: (context, state) =>
+                            const Text('Settings page'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
 
-    await pumpRouter(tester, router);
-    expect(router.state.uri.path, '/settings/functionality');
-    expect(find.text('Dashboard'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Functionality'), findsOneWidget);
+      await pumpRouter(tester, router);
+      expect(router.state.uri.path, '/settings');
+      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Settings page'), findsOneWidget);
+      expect(find.text('Functionality'), findsNothing);
 
-    router.go('/settings/profile');
-    await tester.pumpAndSettle();
-    final semantics = tester.ensureSemantics();
-    expect(find.bySemanticsLabel('Back to Settings'), findsOneWidget);
+      router.go('/settings/profile');
+      await tester.pumpAndSettle();
+      final semantics = tester.ensureSemantics();
+      expect(find.bySemanticsLabel('Back to Settings'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Back to Settings'));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.path, '/settings/functionality');
-    semantics.dispose();
-  });
+      await tester.tap(find.bySemanticsLabel('Back to Settings'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/settings');
+      semantics.dispose();
+    },
+  );
 
-  testWidgets('compact windows keep /settings until navigation crosses split', (
+  testWidgets('compact and medium windows keep /settings as the page path', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(700, 800);
@@ -516,15 +512,7 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/settings',
-                  redirect: settingsRootRedirect,
-                  builder: (context, state) => const Text('Settings hub'),
-                  routes: [
-                    GoRoute(
-                      path: 'functionality',
-                      builder: (context, state) =>
-                          const Text('Functionality detail'),
-                    ),
-                  ],
+                  builder: (context, state) => const Text('Settings page'),
                 ),
               ],
             ),
@@ -538,13 +526,14 @@ void main() {
     expect(router.state.uri.path, '/settings');
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Settings page'), findsOneWidget);
     expect(find.text('Functionality'), findsNothing);
 
     tester.view.physicalSize = const Size(1200, 800);
     router.go('/settings');
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, '/settings/functionality');
-    expect(find.text('Functionality'), findsOneWidget);
+    expect(router.state.uri.path, '/settings');
+    expect(find.text('Settings page'), findsOneWidget);
   });
 
   Future<void> pumpPath(

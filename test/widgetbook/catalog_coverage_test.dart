@@ -66,7 +66,6 @@ const _requiredCatalogTypes = <String, String>{
   'lib/views/settings_view.dart': 'SettingsView',
   'lib/views/open_source_licenses_view.dart': 'OpenSourceLicensesView',
   'lib/views/profile_view.dart': 'ProfileView',
-  'lib/widgets/settings/settings_hub.dart': 'SettingsHub',
   'lib/widgets/settings/appearance_section.dart': 'AppearanceSection',
   'lib/widgets/settings/shorthand_toggles.dart': 'LanguageTogglePill',
   'lib/widgets/settings/shorthand_toggles.dart#theme': 'ThemeTogglePill',

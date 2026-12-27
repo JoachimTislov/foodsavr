@@ -99,7 +99,9 @@ export async function goToSettings(page: Page) {
 
 export async function goToProfile(page: Page) {
   await goToSettings(page);
-  await page.getByRole('button', { name: 'Profile', exact: true }).click();
+  await expect(page.getByText('Log Out', { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 // Signs the development user out through the profile section of Settings.

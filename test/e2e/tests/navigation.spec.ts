@@ -30,7 +30,6 @@ test('shows all main destinations and supports navigation between them', async (
   await expect(page.getByRole('tab', { name: 'Shopping List' })).toHaveAttribute('aria-selected', 'true');
 
   await goToSettings(page);
-  await page.getByRole('button', { name: 'Import and export', exact: true }).click();
   await expect(page.getByText('DATA EXPORT', { exact: true })).toBeVisible({ timeout: 15_000 });
 
   await goToProfile(page);

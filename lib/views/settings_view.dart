@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -18,23 +17,23 @@ import '../services/collection_service.dart';
 import '../services/data_export_service.dart';
 import '../services/feature_module_resolver.dart';
 import '../utils/theme_notifier.dart';
-import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
-import '../widgets/common/master_detail_layout.dart';
 import '../widgets/settings/about_section.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/catalog_review_section.dart';
 import '../widgets/settings/data_export_section.dart';
 import '../widgets/settings/functionality_section.dart';
-import '../widgets/settings/settings_hub.dart';
 import '../widgets/settings/settings_section.dart';
 import '../widgets/settings/settings_section_id.dart';
 import '../widgets/settings/social_connections_section.dart';
 import 'profile_view.dart';
 
-/// The single settings entry point. Profile, functionality, import/export
-/// and the other preferences are sub-sections of this view.
+/// The single settings page: one calm centered column with every section
+/// (F3) — account, appearance, functionality, data and connections, and
+/// about — on all window sizes.
 class SettingsView extends StatefulWidget {
+  /// The sub-section deep-linked to. The page shows the whole column; the
+  /// value only keeps old sub-route URLs rendering instead of a 404.
   final SettingsSectionId? section;
 
   const SettingsView({super.key, this.section});
@@ -49,13 +48,11 @@ class _SettingsViewState extends State<SettingsView> {
   late final Stream<User?> _authChanges;
   PwaInstallController? _pwaInstallController;
   String? _version;
-  SettingsSectionId? _selected;
   bool _canReviewCatalog = false;
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.section;
     _themeNotifier = getIt<ThemeNotifier>();
     _loadVersion();
     _authService = getIt<IAuthService>();
@@ -64,12 +61,6 @@ class _SettingsViewState extends State<SettingsView> {
       _pwaInstallController = getIt<PwaInstallController>();
     }
     _probeCatalogReviewAccess();
-  }
-
-  @override
-  void didUpdateWidget(covariant SettingsView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.section != oldWidget.section) _selected = widget.section;
   }
 
   Future<void> _probeCatalogReviewAccess() async {
@@ -84,7 +75,7 @@ class _SettingsViewState extends State<SettingsView> {
         setState(() => _canReviewCatalog = allowed);
       }
     } catch (_) {
-      // Non-admins and offline probes stay hidden rather than showing a blank pane.
+      // Non-admins and offline probes just leave the section out.
     }
   }
 
@@ -99,160 +90,93 @@ class _SettingsViewState extends State<SettingsView> {
     }
   }
 
-  List<SettingsSectionId> _visibleSections(BuildContext context) {
-    return [
-      for (final section in SettingsSectionId.values)
-        if (section != SettingsSectionId.integrations &&
-            (section != SettingsSectionId.catalog || _canReviewCatalog))
-          section,
-    ];
-  }
-
-  /// The open sub-section. A wide window shows functionality until one is
-  /// chosen, so the detail pane is never an empty column.
-  SettingsSectionId? _shown(bool split, List<SettingsSectionId> sections) {
-    if (_selected != null && sections.contains(_selected)) return _selected;
-    if (split) return SettingsSectionId.functionality;
-    return null;
-  }
-
-  void _open(SettingsSectionId section) {
-    final router = GoRouter.maybeOf(context);
-    if (router != null) {
-      router.go('/settings/${section.path}');
-      return;
-    }
-    setState(() => _selected = section);
-  }
-
-  void _closeSection() {
-    final router = GoRouter.maybeOf(context);
-    if (router != null) {
-      router.go('/settings');
-      return;
-    }
-    setState(() => _selected = null);
-  }
-
   @override
   Widget build(BuildContext context) {
     // A language change rebuilds this view and, through it, every section
     // that is not const.
     context.locale;
-    final split = MasterDetailLayout.isSplit(context);
-    if (split && widget.section == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final router = GoRouter.maybeOf(context);
-        if (router != null && router.state.uri.path == '/settings') {
-          router.go('/settings/${SettingsSectionId.functionality.path}');
-        }
-      });
-    }
-    final sections = _visibleSections(context);
-    final shown = _shown(split, sections);
-    final drilledIn = shown != null && !split;
-    final hub = SettingsHub(
-      sections: sections,
-      selected: shown,
-      onSelect: _open,
-    );
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          drilledIn ? shown.label : 'settings.title'.tr(),
-          textAlign: TextAlign.center,
-        ),
+        title: Text('settings.title'.tr(), textAlign: TextAlign.center),
         centerTitle: true,
-        leading: drilledIn && !AppBreadcrumbs.handlesBack(context)
-            ? BackButton(onPressed: _closeSection)
-            : null,
-        automaticallyImplyLeading: false,
       ),
       body: StreamBuilder<User?>(
         stream: _authChanges,
         initialData: _authService.currentUser,
         builder: (context, snapshot) {
-          final detail = shown == null ? null : _section(shown);
-          if (split) {
-            return MasterDetailLayout(master: hub, detail: detail);
-          }
-          return shown == null ? hub : detail!;
+          return SingleChildScrollView(
+            child: ContentConstraint(
+              maxWidth: SettingsSection.maxContentWidth,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SettingsSectionLabel(title: 'profile.title'.tr()),
+                    const ProfileView(embedded: true),
+                    const SizedBox(height: 24),
+                    AppearanceSection(themeNotifier: _themeNotifier),
+                    const SizedBox(height: 24),
+                    // Mode switcher card lands here in a later Settings PR.
+                    _functionality(),
+                    const SizedBox(height: 24),
+                    DataExportSection(
+                      key: ValueKey(_authService.getUserId()),
+                      service: getIt<DataExportService>(),
+                      authService: _authService,
+                      logger: getIt<Logger>(),
+                    ),
+                    const SizedBox(height: 24),
+                    SocialConnectionsSection(
+                      authService: getIt<IAuthService>(),
+                      logger: getIt<Logger>(),
+                    ),
+                    const SizedBox(height: 24),
+                    if (_canReviewCatalog &&
+                        getIt.isRegistered<CatalogApi>()) ...[
+                      CatalogReviewSection(
+                        catalog: getIt<CatalogApi>(),
+                        viewer: OwnerId(_authService.getUserId() ?? ''),
+                      ),
+                    ],
+                    AboutSection(
+                      pwaInstallController: _pwaInstallController,
+                      version: _version,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
         },
       ),
     );
   }
 
-  Widget _section(SettingsSectionId section) {
-    final child = switch (section) {
-      SettingsSectionId.profile => const ProfileView(embedded: true),
-      SettingsSectionId.functionality => FunctionalitySection(
-        camera: getIt<CameraPreferenceService>(),
-        logger: getIt<Logger>(),
-        collections: getIt<CollectionService>(),
-        auth: _authService,
-        modules: getIt.isRegistered<FeatureModuleResolver>()
-            ? getIt<FeatureModuleResolver>()
-            : null,
-        appModes: getIt.isRegistered<AppModeService>()
-            ? getIt<AppModeService>()
-            : null,
-        lifecycle: getIt.isRegistered<DomainLifecycle>()
-            ? getIt<DomainLifecycle>()
-            : null,
-        connections: getIt.isRegistered<OAuthController>()
-            ? getIt<OAuthController>()
-            : null,
-      ),
-      SettingsSectionId.importExport => DataExportSection(
-        key: ValueKey(_authService.getUserId()),
-        service: getIt<DataExportService>(),
-        authService: _authService,
-        logger: getIt<Logger>(),
-      ),
-      SettingsSectionId.social => SocialConnectionsSection(
-        authService: getIt<IAuthService>(),
-        logger: getIt<Logger>(),
-        onChanged: () {
-          if (mounted) setState(() {});
-        },
-      ),
-      SettingsSectionId.appearance => AppearanceSection(
-        themeNotifier: _themeNotifier,
-      ),
-      SettingsSectionId.integrations => FunctionalitySection(
-        camera: getIt<CameraPreferenceService>(),
-        logger: getIt<Logger>(),
-        collections: getIt<CollectionService>(),
-        auth: _authService,
-        modules: getIt.isRegistered<FeatureModuleResolver>()
-            ? getIt<FeatureModuleResolver>()
-            : null,
-        appModes: getIt.isRegistered<AppModeService>()
-            ? getIt<AppModeService>()
-            : null,
-        lifecycle: getIt.isRegistered<DomainLifecycle>()
-            ? getIt<DomainLifecycle>()
-            : null,
-        connections: getIt.isRegistered<OAuthController>()
-            ? getIt<OAuthController>()
-            : null,
-      ),
-      SettingsSectionId.catalog => CatalogReviewSection(
-        catalog: getIt<CatalogApi>(),
-        viewer: OwnerId(_authService.getUserId() ?? ''),
-      ),
-      SettingsSectionId.about => AboutSection(
-        pwaInstallController: _pwaInstallController,
-        version: _version,
-      ),
-    };
-    if (section == SettingsSectionId.profile) return child;
-    return SingleChildScrollView(
-      child: ContentConstraint(
-        maxWidth: SettingsSection.maxContentWidth,
-        child: Padding(padding: const EdgeInsets.all(16), child: child),
-      ),
+  Widget _functionality() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsSectionLabel(title: 'settings.sections.functionality'.tr()),
+        FunctionalitySection(
+          camera: getIt<CameraPreferenceService>(),
+          logger: getIt<Logger>(),
+          collections: getIt<CollectionService>(),
+          auth: _authService,
+          modules: getIt.isRegistered<FeatureModuleResolver>()
+              ? getIt<FeatureModuleResolver>()
+              : null,
+          appModes: getIt.isRegistered<AppModeService>()
+              ? getIt<AppModeService>()
+              : null,
+          lifecycle: getIt.isRegistered<DomainLifecycle>()
+              ? getIt<DomainLifecycle>()
+              : null,
+          connections: getIt.isRegistered<OAuthController>()
+              ? getIt<OAuthController>()
+              : null,
+        ),
+      ],
     );
   }
 }

@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Settings is now a single page: every section (account, appearance, functionality, data and connections, and about) lives in one centered column on all window sizes.
 - List filter chips and the sort selector now sit above the search field, rows use consistent 60–64 px spacing with 48 px tap targets, and filtered empty states show how many items exist.
 - The dashboard now adapts to the modules you have on: first run hides empty insight tiles, copy names items, dates, and counts, and turning editing modules off keeps stored items, delete, JSON export, and a Settings link.
 - A guest who continues with Google now keeps the same account and data. If that Google account already belongs to someone else, the guest session stays and the error is shown.
