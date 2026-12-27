@@ -148,6 +148,13 @@
     "tagline": "Less waste, easier meals.",
     "loading": "Preparing your dashboard…"
   },
+  "breadcrumbs": {
+    "catalog": "Catalog",
+    "inventory": "Inventory",
+    "modeSwitcher": "Mode switcher",
+    "myData": "My data",
+    "shopping": "Shopping"
+  },
   "camera": {
     "allow": "Allow camera",
     "enable": "Enable camera",

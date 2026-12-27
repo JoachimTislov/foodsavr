@@ -48,10 +48,12 @@ void main() {
         '/settings/web-view',
       );
       expect(integrations.map((e) => e.path), [
+        '/dashboard',
         '/settings',
         '/settings/web-view',
       ]);
       expect(integrations.map((e) => e.translationKey), [
+        'dashboard.title',
         'settings.title',
         'settings.integrations.title',
       ]);
@@ -59,7 +61,7 @@ void main() {
       final dashboardPages = AppBreadcrumbs.resolveBreadcrumbs(
         '/dashboard/registry',
       );
-      expect(dashboardPages.last.translationKey, 'dashboard.globalProducts');
+      expect(dashboardPages.last.translationKey, 'breadcrumbs.catalog');
       expect(
         AppBreadcrumbs.resolveBreadcrumbs(
           '/dashboard/my-products',
@@ -91,11 +93,57 @@ void main() {
       expect(custom.last.translationKey, isNull);
       expect(custom.last.fallbackLabel, 'Custom View');
 
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs('/dashboard').single.translationKey,
+        'dashboard.title',
+      );
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs(
+          '/my-inventory',
+        ).map((e) => e.translationKey),
+        ['dashboard.title', 'breadcrumbs.inventory'],
+      );
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs(
+          '/catalog',
+        ).map((e) => e.translationKey),
+        ['dashboard.title', 'breadcrumbs.catalog'],
+      );
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs(
+          '/dashboard/catalog',
+        ).last.translationKey,
+        'breadcrumbs.catalog',
+      );
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs('/my-data').single.translationKey,
+        'breadcrumbs.myData',
+      );
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs(
+          '/settings/licenses',
+        ).map((e) => e.translationKey),
+        ['dashboard.title', 'settings.title', 'settings.licenses.title'],
+      );
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs(
+          '/settings/mode-switcher',
+        ).last.translationKey,
+        'breadcrumbs.modeSwitcher',
+      );
+      expect(
+        AppBreadcrumbs.resolveBreadcrumbs(
+          '/settings/catalog',
+        ).last.translationKey,
+        'settings.catalogReview.section',
+      );
+
       for (final section in SettingsSectionId.values) {
         final crumbs = AppBreadcrumbs.resolveBreadcrumbs(
           '/settings/${section.path}',
         );
-        expect(crumbs.first.translationKey, 'settings.title');
+        expect(crumbs.first.translationKey, 'dashboard.title');
+        expect(crumbs[1].translationKey, 'settings.title');
         expect(
           crumbs.last.translationKey,
           isNotNull,
@@ -239,8 +287,9 @@ void main() {
       addTearDown(router.dispose);
       await pumpRouter(tester, router);
 
-      // A root page has a title of its own, so no single-crumb bar.
-      expect(find.text('Settings'), findsNothing);
+      // Settings is a Dashboard child, so the root trail is Dashboard › Settings.
+      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
 
       if (navigation == 'go') {
         router.go('/settings/web-view');
@@ -250,6 +299,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Integrations Page'), findsOneWidget);
+      expect(find.text('Dashboard'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
       expect(find.text('Grocery integrations'), findsOneWidget);
 
@@ -267,28 +317,33 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Settings Root'), findsOneWidget);
-      expect(find.text('Settings'), findsNothing);
+      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
       expect(router.state.uri.path, '/settings');
     });
   }
 
-  testWidgets('narrow viewport renders no bar and no second back button', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final router = shellRouter();
-    addTearDown(router.dispose);
-    await pumpRouter(tester, router);
+  testWidgets(
+    'compact nested viewport shows an inline trail and no back button',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = shellRouter();
+      addTearDown(router.dispose);
+      await pumpRouter(tester, router);
 
-    router.go('/settings/web-view');
-    await tester.pumpAndSettle();
+      router.go('/settings/web-view');
+      await tester.pumpAndSettle();
 
-    expect(find.text('Integrations Page'), findsOneWidget);
-    expect(find.text('Settings'), findsNothing);
-    expect(find.byType(IconButton), findsNothing);
-  });
+      expect(find.text('Integrations Page'), findsOneWidget);
+      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Grocery integrations'), findsOneWidget);
+      expect(find.byType(Divider), findsNothing);
+      expect(find.byType(IconButton), findsNothing);
+    },
+  );
 
   testWidgets('the bar consumes the top inset of the content below', (
     tester,
@@ -313,9 +368,9 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(build('/settings'));
+    await tester.pumpWidget(build('/dashboard'));
     await tester.pumpAndSettle();
-    expect(childTopInset, 24);
+    expect(childTopInset, 0);
 
     await tester.pumpWidget(build('/settings/web-view'));
     await tester.pumpAndSettle();
@@ -352,7 +407,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Inventory'), findsNothing);
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Inventory'), findsOneWidget);
 
     final context = navigatorKey.currentContext!;
     unawaited(
@@ -372,6 +428,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Inventory'), findsOneWidget);
     expect(find.text('Pantry'), findsOneWidget);
     expect(find.text('Milk'), findsOneWidget);
     expect(find.text('Milk Page'), findsOneWidget);
@@ -426,6 +483,7 @@ void main() {
 
     await pumpRouter(tester, router);
     expect(router.state.uri.path, '/settings/functionality');
+    expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Functionality'), findsOneWidget);
 
@@ -478,6 +536,8 @@ void main() {
 
     await pumpRouter(tester, router);
     expect(router.state.uri.path, '/settings');
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Functionality'), findsNothing);
 
     tester.view.physicalSize = const Size(1200, 800);
@@ -485,5 +545,122 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/settings/functionality');
     expect(find.text('Functionality'), findsOneWidget);
+  });
+
+  Future<void> pumpPath(
+    WidgetTester tester,
+    String path, {
+    required Size size,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      wrapWithLocalization(
+        Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: AppBreadcrumbs(
+                pathOverride: path,
+                onNavigate: (_) {},
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  for (final size in [const Size(768, 1024), const Size(1280, 800)]) {
+    testWidgets(
+      'medium and expanded ${size.width.toInt()}px show a full-width bar',
+      (tester) async {
+        await pumpPath(tester, '/my-inventory', size: size);
+
+        expect(find.text('Dashboard'), findsOneWidget);
+        expect(find.text('Inventory'), findsOneWidget);
+        expect(find.byType(Divider), findsOneWidget);
+
+        final divider = tester.widget<Divider>(find.byType(Divider));
+        expect(divider.height, 1);
+        expect(tester.getSize(find.byType(Divider)).width, size.width);
+
+        final barTop = tester.getTopLeft(find.byType(AppBreadcrumbs)).dy;
+        final barBottom = tester.getRect(find.byType(Divider)).bottom;
+        expect(barBottom - barTop, greaterThanOrEqualTo(40));
+
+        final ancestorText = tester.widget<Text>(find.text('Dashboard'));
+        expect(ancestorText.style?.decoration, TextDecoration.none);
+
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.addPointer(location: Offset.zero);
+        addTearDown(gesture.removePointer);
+        await gesture.moveTo(tester.getCenter(find.text('Dashboard')));
+        await tester.pumpAndSettle();
+
+        final hoveredText = tester.widget<Text>(find.text('Dashboard'));
+        expect(hoveredText.style?.decoration, TextDecoration.underline);
+
+        await gesture.moveTo(Offset.zero);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(find.text('Dashboard')).style?.decoration,
+          TextDecoration.none,
+        );
+
+        final inkWell = tester.widget<InkWell>(
+          find.ancestor(
+            of: find.text('Dashboard'),
+            matching: find.byType(InkWell),
+          ),
+        );
+        inkWell.onFocusChange?.call(true);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(find.text('Dashboard')).style?.decoration,
+          TextDecoration.underline,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'compact root hides the trail and nested paths stay on one line',
+    (tester) async {
+      await pumpPath(tester, '/dashboard', size: const Size(390, 844));
+      expect(find.text('Dashboard'), findsNothing);
+      expect(find.byType(Divider), findsNothing);
+
+      await pumpPath(tester, '/settings/licenses', size: const Size(390, 844));
+      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Open-source licenses'), findsOneWidget);
+      expect(find.byType(Divider), findsNothing);
+
+      final dashboardY = tester.getTopLeft(find.text('Dashboard')).dy;
+      final settingsY = tester.getTopLeft(find.text('Settings')).dy;
+      final licensesY = tester.getTopLeft(find.text('Open-source licenses')).dy;
+      expect(settingsY, closeTo(dashboardY, 1));
+      expect(licensesY, closeTo(dashboardY, 1));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('root labels resolve for Catalog and My data', (tester) async {
+    await pumpPath(tester, '/catalog', size: const Size(768, 1024));
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Catalog'), findsOneWidget);
+
+    await pumpPath(tester, '/my-data', size: const Size(1280, 800));
+    expect(find.text('My data'), findsOneWidget);
+    expect(find.text('Dashboard'), findsNothing);
   });
 }

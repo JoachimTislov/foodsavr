@@ -21,13 +21,26 @@ class BreadcrumbItem {
 
   /// Returns the localized label when a translation key is mapped, otherwise
   /// falls back to the human-readable segment label.
-  String resolveLabel() => translationKey?.tr() ?? fallbackLabel;
+  String resolveLabel() {
+    final key = translationKey;
+    if (key == null) return fallbackLabel;
+    return _translate(key);
+  }
+
+  static String _translate(String key) => switch (key) {
+    'breadcrumbs.inventory' => 'breadcrumbs.inventory'.tr(),
+    'breadcrumbs.catalog' => 'breadcrumbs.catalog'.tr(),
+    'breadcrumbs.myData' => 'breadcrumbs.myData'.tr(),
+    'breadcrumbs.shopping' => 'breadcrumbs.shopping'.tr(),
+    'breadcrumbs.modeSwitcher' => 'breadcrumbs.modeSwitcher'.tr(),
+    _ => key.tr(),
+  };
 }
 
-/// Shows a breadcrumb bar above [child] on windows wider than compact when
-/// the current page is nested, including pages pushed on the branch's
-/// [trail]. There the breadcrumbs replace the back button
-/// ([AppBreadcrumbs.handlesBack]); compact windows show no bar.
+/// Shows breadcrumbs above [child]. Medium and expanded windows use a
+/// full-width bar; compact windows show an inline trail when the path is
+/// nested, including pages pushed on the branch's [trail]. There the
+/// breadcrumbs replace the back button ([AppBreadcrumbs.handlesBack]).
 class AppBreadcrumbs extends StatelessWidget {
   final Widget child;
   final String? pathOverride;
@@ -44,8 +57,7 @@ class AppBreadcrumbs extends StatelessWidget {
     this.trail,
   });
 
-  /// Whether a breadcrumb bar above [context] takes the place of its back
-  /// button.
+  /// Whether breadcrumbs above [context] take the place of its back button.
   static bool handlesBack(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_BreadcrumbScope>()?.active ??
       false;
@@ -54,11 +66,11 @@ class AppBreadcrumbs extends StatelessWidget {
   /// `assets/translations/en.json` and `nb.json`.
   static const Map<String, String> segmentTranslationKeys = {
     'dashboard': 'dashboard.title',
-    'my-inventory': 'dashboard.myInventory',
-    'shopping-lists': 'dashboard.shoppingList',
+    'my-inventory': 'breadcrumbs.inventory',
+    'shopping-lists': 'breadcrumbs.shopping',
     'my-products': 'product.all_products',
     'products': 'product.all_products',
-    'registry': 'dashboard.globalProducts',
+    'registry': 'breadcrumbs.catalog',
     'receipts': 'receipt.listTitle',
     'waste': 'waste.title',
     'activity': 'activity.title',
@@ -75,7 +87,7 @@ class AppBreadcrumbs extends StatelessWidget {
     'theme': 'settings.theme_mode',
     'changelog': 'changelog.title',
     'integrations': 'settings.integrations.title',
-    'catalog': 'settings.catalogReview.section',
+    'catalog': 'breadcrumbs.catalog',
     'about': 'settings.about',
     'licenses': 'settings.licenses.title',
     'web-view': 'settings.integrations.title',
@@ -86,6 +98,17 @@ class AppBreadcrumbs extends StatelessWidget {
     'privacy': 'settings.privacy_policy',
     'terms': 'settings.terms_of_service',
     'delete-account': 'profile.delete_account',
+    'mode-switcher': 'breadcrumbs.modeSwitcher',
+    'my-data': 'breadcrumbs.myData',
+  };
+
+  /// Sibling shell roots that sit under Dashboard in the mode path.
+  static const Set<String> _dashboardChildRoots = {
+    'my-inventory',
+    'shopping-lists',
+    'settings',
+    'catalog',
+    'registry',
   };
 
   /// Parses [rawPath] into ordered [BreadcrumbItem] entries with cumulative
@@ -98,23 +121,41 @@ class AppBreadcrumbs extends StatelessWidget {
     if (segments.isEmpty) return const [];
 
     final items = <BreadcrumbItem>[];
+    final first = segments.first.toLowerCase();
+    if (_dashboardChildRoots.contains(first)) {
+      items.add(
+        const BreadcrumbItem(
+          path: '/dashboard',
+          translationKey: 'dashboard.title',
+          fallbackLabel: 'Dashboard',
+        ),
+      );
+    }
+
     final buffer = StringBuffer();
-    String? previous;
+    String? parent;
     for (final segment in segments) {
       buffer.write('/$segment');
       final normalized = segment.toLowerCase();
       items.add(
         BreadcrumbItem(
           path: buffer.toString(),
-          translationKey: segmentTranslationKeys[normalized],
-          fallbackLabel: previous == 'licenses'
+          translationKey: _translationKeyFor(normalized, parent: parent),
+          fallbackLabel: parent == 'licenses'
               ? segment
               : _formatFallback(segment),
         ),
       );
-      previous = normalized;
+      parent = normalized;
     }
     return items;
+  }
+
+  static String? _translationKeyFor(String segment, {String? parent}) {
+    if (segment == 'catalog' && parent == 'settings') {
+      return 'settings.catalogReview.section';
+    }
+    return segmentTranslationKeys[segment];
   }
 
   static String _formatFallback(String segment) {
@@ -161,7 +202,7 @@ class AppBreadcrumbs extends StatelessWidget {
   }
 
   Widget _buildWithPath(BuildContext context, String path) {
-    final active = !WindowSize.of(context).isCompact;
+    final compact = WindowSize.of(context).isCompact;
     final navigate = onNavigate ?? (target) => context.go(target);
     final pages = trail?.routes ?? const [];
     final crumbs = [
@@ -179,23 +220,23 @@ class AppBreadcrumbs extends StatelessWidget {
           onTap: () => trail?.popTo(route),
         ),
     ];
-    final showBar = active && crumbs.length > 1;
+    final showTrail = crumbs.isNotEmpty && (!compact || crumbs.length > 1);
     final mediaQuery = MediaQuery.of(context);
 
     // The tree shape never changes, so [child] keeps its state.
     return Column(
       children: [
-        if (showBar)
-          _BreadcrumbBar(crumbs: crumbs)
+        if (showTrail)
+          _BreadcrumbBar(crumbs: crumbs, compact: compact)
         else
           const SizedBox.shrink(),
         Expanded(
           child: MediaQuery(
             // The bar already consumes the top inset.
-            data: showBar
+            data: showTrail
                 ? mediaQuery.removePadding(removeTop: true)
                 : mediaQuery,
-            child: _BreadcrumbScope(active: active, child: child),
+            child: _BreadcrumbScope(active: showTrail, child: child),
           ),
         ),
       ],
@@ -222,8 +263,9 @@ class _Crumb {
 
 class _BreadcrumbBar extends StatelessWidget {
   final List<_Crumb> crumbs;
+  final bool compact;
 
-  const _BreadcrumbBar({required this.crumbs});
+  const _BreadcrumbBar({required this.crumbs, required this.compact});
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +288,7 @@ class _BreadcrumbBar extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: AppSizes.control),
                 padding: EdgeInsets.symmetric(
                   horizontal: horizontalPadding,
-                  vertical: Material3Config.spacing6,
+                  vertical: compact ? 0 : Material3Config.spacing6,
                 ),
                 alignment: Alignment.centerLeft,
                 child: SingleChildScrollView(
@@ -287,7 +329,12 @@ class _BreadcrumbBar extends StatelessWidget {
                 ),
               ),
             ),
-            const Divider(height: 1),
+            if (!compact)
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: colorScheme.outlineVariant,
+              ),
           ],
         ),
       ),

@@ -7,6 +7,7 @@
 - Buttons, chips, and input fields no longer change border thickness on hover or keyboard focus; only the color changes, so nothing shifts while you interact.
 - Selection mode actions and the dashboard section headers (My Inventory, Shopping lists) now follow your "action edge" preference from Settings, docking their actions to the side you chose.
 - Expiry review and catalog review no longer show a duplicate back arrow when breadcrumbs already give a way back.
+- Breadcrumbs now follow the mode path on every window size: compact nested pages show an inline trail, and medium and expanded windows keep a full-width bar with Dashboard, Inventory, Catalog, and My data labels.
 
 ## 2026-12-26
 
