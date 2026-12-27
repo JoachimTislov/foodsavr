@@ -60,6 +60,10 @@ abstract class UserPreferences with _$UserPreferences {
     /// including an empty one, replaces that default. Ids this client does
     /// not know are kept so a newer client's choices survive a round trip.
     Set<String>? shownDashboardActions,
+
+    /// Whether compact and medium windows show the mode switcher button.
+    /// Default on. Turning it off hides the button and its clearance.
+    @Default(true) bool showModeButton,
   }) = _UserPreferences;
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>

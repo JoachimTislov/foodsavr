@@ -2,7 +2,7 @@
 
 **`WIDGETS` = the real Flutter components currently shipped in `lib/widgets/` and `lib/views/`.** [PAGES.md](PAGES.md) remains the approved target end state. This inventory lists every current surface, then records only real gaps against `PAGES`. Live Widgetbook stories sit beside those target renders; target PNGs are not regenerated to copy today's UI.
 
-Unshipped target pieces (`ModeFab`, Mode switcher configuration, scan-first add, batch expiry capture) stay listed as gaps. They are not current `lib/` surfaces.
+Unshipped target pieces (Mode switcher configuration, scan-first add, batch expiry capture) stay listed as gaps. They are not current `lib/` surfaces.
 
 ## Current views (`lib/views/`)
 
@@ -33,7 +33,7 @@ Unshipped target pieces (`ModeFab`, Mode switcher configuration, scan-first add,
 | `LandingPageView` | `lib/views/landing_page_view.dart` | Signed-out entry with Get started and guest access. | — |
 | `LegalDocumentView` | `lib/views/legal_document_view.dart` | Terms or privacy document modal. | F3 About |
 | `LoyaltyCardsView` | `lib/views/loyalty_cards_view.dart` | Checkout cards with offline EAN-13 barcodes, rotating QR codes, and store connections. | — |
-| `MainNavigationView` | `lib/views/main_navigation_view.dart` | Compact NavigationBar; medium/expanded AppNavigationRail plus breadcrumbs. | A11 |
+| `MainNavigationView` | `lib/views/main_navigation_view.dart` | ModeFab on compact and medium; AppNavigationRail from expanded (`>= 840`) plus breadcrumbs. | A11 |
 | `NotFoundView` | `lib/views/not_found_view.dart` | Shown when a path matches no route. | — |
 | `OpenSourceLicensesView` | `lib/views/open_source_licenses_view.dart` | Searchable bundled-package license list with SPDX chips and a verbatim notice reader. | F12 |
 | `PendingItemsView` | `lib/views/pending_items_view.dart` | Keep, discard, match, or edit uncertain receipt lines. | A5 |
@@ -115,6 +115,7 @@ Unshipped target pieces (`ModeFab`, Mode switcher configuration, scan-first add,
 | `InlineSubmitField` | `lib/widgets/common/inline_submit_field.dart` | A text field with its submit button inside | A11 chrome |
 | `KickstartCard` | `lib/widgets/common/kickstart_card.dart` | An actionable empty state: explains what is missing and offers the ways to start | A11 chrome |
 | `LettMatLogo` | `lib/widgets/common/lettmat_logo.dart` | Displays the LettMat leaf mark on a transparent background. | A11 chrome |
+| `ModeFab` | `lib/widgets/common/mode_fab.dart` | Floating mode switcher pill with popover, scroll-tuck peek, and collapse when one or fewer modes remain. | A11 |
 | `MasterDetailLayout` | `lib/widgets/common/master_detail_layout.dart` | Shows master beside detail on expanded windows and master alone otherwise (also while enabled is false, e.g | A11 chrome |
 | `NavigationCard` | `lib/widgets/common/navigation_card.dart` | Reusable navigation card widget with responsive radii and desktop hover/focus interaction affordances. | A11 chrome |
 | `PendingSyncBanner` | `lib/widgets/common/pending_sync_banner.dart` | A slim dismissible banner with the number of local changes waiting to sync: writes the server has not acknowledged and barcode lookups qu... | A11 chrome |
@@ -246,6 +247,7 @@ Unshipped target pieces (`ModeFab`, Mode switcher configuration, scan-first add,
 | --- | --- | --- | --- |
 | `AboutSection` | `lib/widgets/settings/about_section.dart` | App installation, legal documents, the changelog, open-source licenses and the app version | F3 / F12 |
 | `ActionEdgeSettings` | `lib/widgets/settings/action_edge_section.dart` | The functionality preference for which edge action groups dock to (#804). | F3 |
+| `ShowModeButtonSettings` | `lib/widgets/settings/show_mode_button_settings.dart` | Functionality switch that hides the compact and medium mode button. | A11 / F3 |
 | `AddPasswordForm` | `lib/widgets/settings/add_password_form.dart` | Sets a password and links it to the signed-in account. | F3 |
 | `AppearanceSection` | `lib/widgets/settings/appearance_section.dart` | Theme and language, each switched with a shorthand toggle | F3 |
 | `CameraAccessTile` | `lib/widgets/settings/camera_access_tile.dart` | The camera preference with its current status and what to do next. | F3 |

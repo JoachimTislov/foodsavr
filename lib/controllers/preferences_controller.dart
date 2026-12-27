@@ -52,6 +52,12 @@ class PreferencesController extends ChangeNotifier {
   Future<void> setActionEdge(ActionEdge edge) =>
       update((current) => current.copyWith(actionEdge: edge));
 
+  /// Whether compact and medium windows show the mode switcher button.
+  bool get showModeButton => _preferences.showModeButton;
+
+  Future<void> setShowModeButton(bool shown) =>
+      update((current) => current.copyWith(showModeButton: shown));
+
   /// Whether [action] belongs in Quick Actions. An unset preference uses
   /// [DashboardEntryAction.shownByDefault]; a stored set is taken as written.
   bool showsDashboardAction(DashboardEntryAction action) {

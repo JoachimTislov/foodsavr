@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Compact and medium windows now switch modes with a floating mode button instead of the bottom bar or rail, and the rail starts on expanded windows. Scrolling down tucks the button to an icon peek, and Settings → Functionality can hide it.
 - Settings is now a single page: every section (account, appearance, functionality, data and connections, and about) lives in one centered column on all window sizes.
 - List filter chips and the sort selector now sit above the search field, rows use consistent 60–64 px spacing with 48 px tap targets, and filtered empty states show how many items exist.
 - The dashboard now adapts to the modules you have on: first run hides empty insight tiles, copy names items, dates, and counts, and turning editing modules off keeps stored items, delete, JSON export, and a Settings link.

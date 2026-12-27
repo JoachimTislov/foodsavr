@@ -14,6 +14,7 @@ void main() {
       expect(prefs.defaultInventoryId, isNull);
       expect(prefs.actionEdge, ActionEdge.trailing);
       expect(prefs.shownDashboardActions, isNull);
+      expect(prefs.showModeButton, isTrue);
     });
 
     test('JSON round trip preserves every field', () {
@@ -24,6 +25,7 @@ void main() {
         hiddenModules: {'barcodeScan'},
         actionEdge: ActionEdge.leading,
         shownDashboardActions: {'addProduct', 'activity'},
+        showModeButton: false,
       );
       expect(UserPreferences.fromJson(prefs.toJson()), prefs);
     });

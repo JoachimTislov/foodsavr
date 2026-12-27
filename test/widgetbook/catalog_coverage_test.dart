@@ -12,6 +12,7 @@ const _requiredCatalogTypes = <String, String>{
   'lib/views/main_navigation_view.dart': 'MainNavigationView',
   'lib/widgets/common/app_navigation_rail.dart': 'AppNavigationRail',
   'lib/widgets/common/app_breadcrumbs.dart': 'AppBreadcrumbs',
+  'lib/widgets/common/mode_fab.dart': 'ModeFab',
   'lib/widgets/common/lettmat_logo.dart': 'LettMatLogo',
   'lib/widgets/settings/settings_task_bar.dart': 'SettingsTaskBar',
   'lib/views/dashboard_view.dart': 'DashboardView',
@@ -84,7 +85,7 @@ const _requiredCatalogTypes = <String, String>{
       'DashboardActionSettings',
 };
 
-const _unshippedCatalogNames = <String>['ModeFab', 'ModeSwitcherSection'];
+const _unshippedCatalogNames = <String>['ModeSwitcherSection'];
 
 final _tableRow = RegExp(r'^\| `([^`]+)` \| `([^`]+)` \|', multiLine: true);
 

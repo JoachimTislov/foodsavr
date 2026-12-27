@@ -21,21 +21,26 @@ class AppNavigationRailItem {
 }
 
 /// Material 3 navigation rail. With [extended] the labels sit beside the icons
-/// and the brand mark heads the rail. [footerItems] are slim icon buttons at
-/// the bottom, such as settings; their indices follow [items]. [bottom] sits
+/// and the brand mark heads the rail. [moreItems] sit under a More heading
+/// after [items]. [footerItems] are slim icon buttons at the bottom, such as
+/// settings; their indices follow [items] and [moreItems]. [bottom] sits
 /// just above them, for the wide-window task bar.
 ///
 /// Unlike [NavigationRail], each destination is exposed to assistive
-/// technology as a tab, matching the bottom [NavigationBar] on compact windows.
+/// technology as a tab.
 class AppNavigationRail extends StatelessWidget {
   static const double collapsedWidth = AppSizes.railWidth;
   static const double extendedWidth = AppSizes.railExtendedWidth;
 
   final List<AppNavigationRailItem> items;
+  final List<AppNavigationRailItem> moreItems;
   final List<AppNavigationRailItem> footerItems;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final bool extended;
+
+  /// Heading above [moreItems] when that list is not empty.
+  final String? moreLabel;
 
   /// Controls at the bottom of the rail, above [footerItems].
   final Widget? bottom;
@@ -45,6 +50,8 @@ class AppNavigationRail extends StatelessWidget {
     required this.items,
     required this.selectedIndex,
     required this.onDestinationSelected,
+    this.moreItems = const [],
+    this.moreLabel,
     this.footerItems = const [],
     this.extended = false,
     this.bottom,
@@ -62,35 +69,58 @@ class AppNavigationRail extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (extended) const _RailBrand(),
-              Semantics(
-                role: SemanticsRole.tabBar,
-                explicitChildNodes: true,
-                container: true,
-                child: Padding(
-                  padding: const EdgeInsets.all(Material3Config.spacing12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < items.length; i++)
+              Padding(
+                padding: const EdgeInsets.all(Material3Config.spacing12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      role: SemanticsRole.tabBar,
+                      explicitChildNodes: true,
+                      container: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < items.length; i++)
+                            _railTab(i, items[i]),
+                        ],
+                      ),
+                    ),
+                    if (moreItems.isNotEmpty) ...[
+                      const Divider(height: Material3Config.spacing16),
+                      if (extended && moreLabel != null)
                         Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: Material3Config.spacing12,
+                          padding: const EdgeInsets.fromLTRB(
+                            Material3Config.spacing12,
+                            Material3Config.spacing4,
+                            Material3Config.spacing12,
+                            Material3Config.spacing8,
                           ),
-                          child: MergeSemantics(
-                            child: Semantics(
-                              role: SemanticsRole.tab,
-                              selected: i == selectedIndex,
-                              child: _RailDestination(
-                                item: items[i],
-                                selected: i == selectedIndex,
-                                extended: extended,
-                                onTap: () => onDestinationSelected(i),
-                              ),
-                            ),
+                          child: Text(
+                            moreLabel!.toUpperCase(),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  letterSpacing: 0.8,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                           ),
                         ),
+                      Semantics(
+                        role: SemanticsRole.tabBar,
+                        explicitChildNodes: true,
+                        container: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < moreItems.length; i++)
+                              _railTab(items.length + i, moreItems[i]),
+                          ],
+                        ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
               const Spacer(),
@@ -112,13 +142,35 @@ class AppNavigationRail extends StatelessWidget {
                       for (var i = 0; i < footerItems.length; i++)
                         _RailFooterButton(
                           item: footerItems[i],
-                          selected: items.length + i == selectedIndex,
-                          onTap: () => onDestinationSelected(items.length + i),
+                          selected:
+                              items.length + moreItems.length + i ==
+                              selectedIndex,
+                          onTap: () => onDestinationSelected(
+                            items.length + moreItems.length + i,
+                          ),
                         ),
                     ],
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _railTab(int index, AppNavigationRailItem item) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Material3Config.spacing12),
+      child: MergeSemantics(
+        child: Semantics(
+          role: SemanticsRole.tab,
+          selected: index == selectedIndex,
+          child: _RailDestination(
+            item: item,
+            selected: index == selectedIndex,
+            extended: extended,
+            onTap: () => onDestinationSelected(index),
           ),
         ),
       ),

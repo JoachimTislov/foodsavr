@@ -16,6 +16,7 @@ import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
 import 'package:foodsavr/views/dynamic_collection_view.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
+import 'package:foodsavr/widgets/common/mode_fab.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -142,8 +143,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  int selectedTab(WidgetTester tester) =>
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+  Future<void> openMode(WidgetTester tester, IconData icon) async {
+    await tester.tap(find.byKey(ModeFab.fabKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(icon).hitTestable().last);
+    await tester.pumpAndSettle();
+  }
 
   String openedId(WidgetTester tester) => tester
       .widget<CollectionDetailView>(find.byType(CollectionDetailView))
@@ -164,12 +169,11 @@ void main() {
         await tester.tap(find.text('open weekend'));
         await tester.pumpAndSettle();
 
-        expect(selectedTab(tester), 2);
         expect(openedId(tester), 'weekend');
+        expect(find.byIcon(Icons.shopping_cart), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.home_outlined));
-        await tester.pumpAndSettle();
-        expect(selectedTab(tester), 0);
+        await openMode(tester, Icons.home_outlined);
+        expect(find.byIcon(Icons.home), findsOneWidget);
       }
     });
   }

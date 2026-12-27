@@ -6,6 +6,7 @@ import {
   getDevUserUid,
   openApp,
   seedCollection,
+  goToMode,
   waitForDashboard,
 } from './helpers';
 
@@ -90,7 +91,7 @@ test('quick imports a pasted shopping list into an empty shopping list', async (
   await openApp(page);
   await waitForDashboard(page);
 
-  await page.getByRole('tab', { name: 'Shopping List' }).click();
+  await goToMode(page, 'Shopping List');
   await expect(page.getByText('E2E Groceries').first()).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole('button', { name: 'Quick import' }).first().click();
@@ -133,7 +134,7 @@ test('browses and adds global essentials into a shopping list', async ({ page })
   await openApp(page);
   await waitForDashboard(page);
 
-  await page.getByRole('tab', { name: 'Shopping List' }).click();
+  await goToMode(page, 'Shopping List');
   await expect(page.getByText('E2E Essentials List').first()).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole('button', { name: 'Select Products' }).click();

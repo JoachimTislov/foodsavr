@@ -10,6 +10,7 @@ import {
   openApp,
   renameNewCollection,
   seedCollection,
+  goToMode,
   waitForDashboard,
 } from './helpers';
 
@@ -48,10 +49,10 @@ test('provisions nothing for a new user and shows the kickstarts', async ({ page
   await waitForDashboard(page);
   await expect(page.getByText("Let's get you started")).toBeVisible();
 
-  await page.getByRole('tab', { name: 'My Inventory' }).click();
+  await goToMode(page, 'My Inventory');
   await expect(page.getByText(NO_INVENTORY)).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Shopping List' }).click();
+  await goToMode(page, 'Shopping List');
   await expect(page.getByText(NO_SHOPPING_LIST)).toBeVisible();
 
   const uid = await getDevUserUid();
@@ -64,7 +65,7 @@ test('creates the first inventory and deletes it again', async ({ page, browser 
   await openApp(page);
   await waitForDashboard(page);
 
-  await page.getByRole('tab', { name: 'My Inventory' }).click();
+  await goToMode(page, 'My Inventory');
   await createFromKickstart(page, 'Create Inventory', 'E2E Cellar', 'My Inventory');
   const card = page.getByRole('button', { name: /^E2E Cellar / });
   await expect(card).toBeVisible({ timeout: 15_000 });
@@ -85,7 +86,7 @@ test('creates the first inventory and deletes it again', async ({ page, browser 
   const nextPage = await nextSession.newPage();
   await openApp(nextPage);
   await waitForDashboard(nextPage);
-  await nextPage.getByRole('tab', { name: 'My Inventory' }).click();
+  await goToMode(nextPage, 'My Inventory');
   await expect(nextPage.getByText(NO_INVENTORY)).toBeVisible();
   await nextSession.close();
   expect(await getCollectionNames(uid, 'inventory')).toEqual([]);
@@ -96,7 +97,7 @@ test('creates a shopping list from the empty state', async ({ page }) => {
   await openApp(page);
   await waitForDashboard(page);
 
-  await page.getByRole('tab', { name: 'Shopping List' }).click();
+  await goToMode(page, 'Shopping List');
   await createFromKickstart(page, 'Create Shopping List', 'E2E Weekend', 'Shopping List');
 
   await expect(page.getByRole('button', { name: /^E2E Weekend / })).toBeVisible({
@@ -117,7 +118,7 @@ test('adds an inventory from the list of several', async ({ page }) => {
   await openApp(page);
   await waitForDashboard(page);
 
-  await page.getByRole('tab', { name: 'My Inventory' }).click();
+  await goToMode(page, 'My Inventory');
   await expect(page.getByRole('button', { name: /^E2E Fridge / })).toBeVisible();
 
   await createInventoryViaButton(page, 'E2E Pantry');
@@ -133,6 +134,6 @@ test('creates a shopping list from the dashboard quick action', async ({ page })
   await page.getByRole('button', { name: /New Shopping List/ }).first().click();
   await renameNewCollection(page, 'E2E Groceries');
 
-  await page.getByRole('tab', { name: 'Shopping List' }).click();
+  await goToMode(page, 'Shopping List');
   await expect(page.getByText('E2E Groceries').first()).toBeVisible({ timeout: 15_000 });
 });

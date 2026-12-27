@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Kompakte og mellomstore vinduer bytter nå modus med en flytende modusknapp i stedet for bunnlinjen eller skinnen, og skinnen starter på utvidede vinduer. Rulling ned trekker knappen inn til et ikon, og Innstillinger → Funksjonalitet kan skjule den.
 - Innstillinger er nå én side: alle delene (konto, utseende, funksjonalitet, data og tilkoblinger, og Om) ligger i én sentrert kolonne på alle vindusstørrelser.
 - Listefiltre og sortering ligger nå over søkefeltet, rader har jevn 60–64 px høyde med 48 px trykkflater, og tomme filtrerte lister viser hvor mange varer som finnes.
 - Dashbordet tilpasser seg modulene du har slått på: første gangs bruk skjuler tomme innsiktsfliser, teksten nevner varer, datoer og antall, og når redigeringsmoduler er av vises lagrede varer, sletting, JSON-eksport og en lenke til Innstillinger.

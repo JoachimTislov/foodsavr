@@ -70,9 +70,13 @@ export async function expectAppAlive(page: Page) {
 }
 
 export async function waitForDashboard(page: Page) {
-  await expect(page.getByRole('tab', { name: 'Dashboard' })).toBeVisible({ timeout: 30_000 });
-  // The tab is shell chrome. Quick Actions is on the dashboard body and is the
-  // signal that RetryScaffold finished its first load (#757).
+  await expect(
+    page
+      .getByRole('tab', { name: 'Dashboard' })
+      .or(page.getByRole('button', { name: /Switch mode|Bytt modus/ })),
+  ).toBeVisible({ timeout: 30_000 });
+  // Quick Actions is on the dashboard body and is the signal that
+  // RetryScaffold finished its first load (#757).
   await expect(
     page
       .getByText('Quick Actions', { exact: true })
@@ -80,21 +84,18 @@ export async function waitForDashboard(page: Page) {
   ).toBeVisible({ timeout: 30_000 });
 }
 
-// Compact windows (below 600 px) navigate with a bottom bar that exposes every
-// destination as a tab; wider ones keep Settings as an icon button at the
-// bottom of the navigation rail. Profile is a section inside Settings.
-const COMPACT_WIDTH = 600;
-
-function isCompact(page: Page): boolean {
-  return (page.viewportSize()?.width ?? 0) < COMPACT_WIDTH;
+export async function goToMode(page: Page, name: string) {
+  const tab = page.getByRole('tab', { name, exact: true });
+  if (await tab.count()) {
+    await tab.click();
+    return;
+  }
+  await page.getByRole('button', { name: /Switch mode|Bytt modus/ }).click();
+  await page.getByRole('button', { name, exact: true }).click();
 }
 
 export async function goToSettings(page: Page) {
-  if (isCompact(page)) {
-    await page.getByRole('tab', { name: 'Settings' }).click();
-  } else {
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  }
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
 }
 
 export async function goToProfile(page: Page) {
@@ -296,7 +297,7 @@ export async function renameNewCollection(page: Page, name: string): Promise<voi
 
 // Tapping the active navigation tab pops the pages pushed on its branch.
 export async function backToTab(page: Page, tab: string): Promise<void> {
-  await page.getByRole('tab', { name: tab }).click();
+  await goToMode(page, tab);
 }
 
 // Adds an inventory through the "Add Inventory" button of a non-empty

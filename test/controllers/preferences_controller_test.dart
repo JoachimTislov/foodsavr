@@ -135,6 +135,17 @@ void main() {
       expect(repository.remote['user-1']!.actionEdge, ActionEdge.leading);
     });
 
+    test('show mode button defaults to on and is saved', () async {
+      controller = create();
+      await settle();
+      expect(preferences.showModeButton, isTrue);
+
+      await preferences.setShowModeButton(false);
+
+      expect(preferences.showModeButton, isFalse);
+      expect(repository.remote['user-1']!.showModeButton, isFalse);
+    });
+
     test('dashboard actions stay shown until the user hides one', () async {
       controller = create();
       await settle();
