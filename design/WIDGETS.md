@@ -45,7 +45,7 @@ Unshipped target pieces (`ModeFab`, Mode switcher configuration, scan-first add,
 | `ReceiptListView` | `lib/views/receipt_list_view.dart` | Registered receipts, newest first. | A5 |
 | `ReceiptScanView` | `lib/views/receipt_scan_view.dart` | Camera receipt scan and ingest into a chosen inventory. | A5 |
 | `SelectProductsView` | `lib/views/select_products_view.dart` | Picks products to add to a collection. | — |
-| `SettingsView` | `lib/views/settings_view.dart` | Master-detail settings hub with 8 sub-sections, including merged Appearance and About. | F3 |
+| `SettingsView` | `lib/views/settings_view.dart` | Single-page Settings column: account, appearance, functionality, data and connections, and about. | F3 |
 | `ShoppingListDetailView` | `lib/views/shopping_list_detail_view.dart` | Items to buy, check-off, quick import, and purchase history. | A11 Shopping / B1 |
 | `SplashView` | `lib/views/splash_view.dart` | Startup splash matching the pre-boot HTML loader. | — |
 | `TransferManagementView` | `lib/views/transfer_management_view.dart` | Moves stock between storage locations. | — |
@@ -268,7 +268,6 @@ Unshipped target pieces (`ModeFab`, Mode switcher configuration, scan-first add,
 | `PasswordSheetBody` | `lib/widgets/settings/password_sheet_body.dart` | Layout of the small password modals: title, fields, error and actions. | F3 |
 | `SegmentedPill` | `lib/widgets/settings/segmented_pill.dart` | One choice of a SegmentedPill: visible as label or icon, and named semanticLabel for assistive technology and tooltips. | F3 |
 | `SettingsActionRow` | `lib/widgets/settings/settings_action_row.dart` | A settings row whose action is its own control | F3 |
-| `SettingsHub` | `lib/widgets/settings/settings_hub.dart` | The list of settings sub-sections | F3 |
 | `SettingsIcon` | `lib/widgets/settings/settings_icon.dart` | The circular leading icon of a settings row. | F3 |
 | `SettingsRowSubtitle` | `lib/widgets/settings/settings_row_subtitle.dart` | Context or status under a settings row title | F3 |
 | `SettingsRowTitle` | `lib/widgets/settings/settings_row_title.dart` | The title of a settings row | F3 |
@@ -340,11 +339,11 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 
 | Current widget / view | Path | Current behavior | Gap vs `PAGES` (`F3`, `F12`, `F13`) | Target PR |
 | --- | --- | --- | --- | --- |
-| `SettingsView` / `SettingsHub` / `SettingsSectionId` / `ProfileView` | `lib/views/settings_view.dart`, `lib/widgets/settings/settings_hub.dart`, `settings_section_id.dart`, `lib/views/profile_view.dart` | 8-entry master-detail hub: profile, functionality, import/export, connections, appearance, integrations, catalog, about | Single-page centered column (`Account`, merged `Appearance`, inline `Mode switcher`, `Functionality`, `Data & connections`, merged `About`) | PR 7 |
-| `AppearanceSection` / `LanguageTogglePill` / `ThemeTogglePill` | `lib/widgets/settings/appearance_section.dart`, `shorthand_toggles.dart` | Combined Appearance hub entry with theme and language shorthand toggles | Unified **Appearance** card with `Theme` (`System | Light | Dark`) and `Language` (`English | Norsk`) segmented pills | PR 7 |
-| `FunctionalitySection` / `FeatureModulesSection` / `DomainLifecycleSection` / `ActionEdgeSettings` / `DashboardActionSettings` | `lib/widgets/settings/functionality_section.dart`, `feature_modules_section.dart`, `domain_lifecycle_section.dart`, `action_edge_section.dart`, `dashboard_action_section.dart` | Functionality hub pane: modules, domains, action edge, dashboard actions, camera, and store connections | Same controls on the single-page Settings column | PR 7 |
-| `DataExportSection` / `SocialConnectionsSection` | `lib/widgets/settings/data_export_section.dart`, `social_connections_section.dart` | Separate Import/Export and Connections hub entries | Fold into **Data & connections** on the single-page layout | PR 7 |
-| `AboutSection` | `lib/widgets/settings/about_section.dart` | Combined About hub entry with install, What's new, Terms, Privacy, Open-source licenses, and the app version | Unified **About** card on the single-page Settings column | PR 7 |
+| `SettingsView` / `SettingsSectionId` / `ProfileView` | `lib/views/settings_view.dart`, `settings_section_id.dart`, `lib/views/profile_view.dart` | Single-page centered column: profile, merged appearance, functionality, data export, connections, and merged about | Inline `Mode switcher` card on the same column | PR 9 |
+| `AppearanceSection` / `LanguageTogglePill` / `ThemeTogglePill` | `lib/widgets/settings/appearance_section.dart`, `shorthand_toggles.dart` | Unified Appearance card with theme and language toggle pills | Theme (`System | Light | Dark`) and Language (`English | Norsk`) segmented pills | — |
+| `FunctionalitySection` / `FeatureModulesSection` / `DomainLifecycleSection` / `ActionEdgeSettings` / `DashboardActionSettings` | `lib/widgets/settings/functionality_section.dart`, `feature_modules_section.dart`, `domain_lifecycle_section.dart`, `action_edge_section.dart`, `dashboard_action_section.dart` | Functionality controls on the single-page Settings column | Same controls; Functionality `Show mode button` hides `ModeFab` | PR 9 |
+| `DataExportSection` / `SocialConnectionsSection` | `lib/widgets/settings/data_export_section.dart`, `social_connections_section.dart` | Data export and social connections on the single-page column | Fold into one **Data & connections** group | — |
+| `AboutSection` | `lib/widgets/settings/about_section.dart` | Unified About card (`What's new`, `Terms of service`, `Privacy policy`, `Open-source licenses`, `App version`) on the single-page column | Matches `F3` / `F12` | — |
 | `OpenSourceLicensesView` / `LicenseRow` / `LicenseTextViewer` | `lib/views/open_source_licenses_view.dart`, `lib/widgets/settings/license_*.dart` | Dedicated `/settings/licenses` route backed lazily by `LicenseRegistry.licenses`, SPDX filter chips, expanded split master-detail | Matches `F12` | — |
 | `ModeSwitcherSection` / `ModeConfigRow` *(missing)* | `lib/widgets/settings/mode_switcher_section.dart`, `mode_config_row.dart` *(new)* | Does not exist yet | Inline Settings card for global `mode` config: predefined enable/disable, drag + arrow reorder, `Root` & `Sole mode` locks, `Module off` link, FAB edge, start mode (v1) + state-constrained custom modes (v2); Functionality `Show mode button` permanently hides `ModeFab` | PR 9 / PR 10 |
 

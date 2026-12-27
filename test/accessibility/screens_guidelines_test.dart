@@ -10,6 +10,7 @@ import 'package:foodsavr/features/third_party_integration/models/provider_model.
 import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/controllers/user_controller.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
@@ -149,6 +150,7 @@ void main() {
       ..registerSingleton<SharedPreferencesWithCache>(prefs)
       ..registerSingleton<ThemeNotifier>(ThemeNotifier(prefs))
       ..registerSingleton<IAuthService>(auth)
+      ..registerSingleton<UserController>(UserController(auth, logger))
       ..registerSingleton<ProductService>(products)
       ..registerSingleton<CollectionService>(collections)
       ..registerSingleton<PreferencesController>(preferences)
@@ -193,7 +195,7 @@ void main() {
     _Screen.dashboard => find.text('Product soon'),
     _Screen.productDetail => find.byTooltip('Delete product'),
     _Screen.productForm => find.byTooltip('Increase quantity'),
-    _Screen.settings => find.text('Functionality'),
+    _Screen.settings => find.text('FUNCTIONALITY'),
   };
 
   for (final brightness in Brightness.values) {

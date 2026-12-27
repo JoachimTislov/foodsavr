@@ -9,11 +9,10 @@ const CSV_HEADER =
 // Tall viewports keep every settings row on screen, so none is scrolled out of
 // the semantics tree. The width decides the platform-adaptive layout.
 async function openSettings(page: Page, width: number) {
-  await page.setViewportSize({ width, height: 2600 });
+  await page.setViewportSize({ width, height: 5000 });
   await openApp(page);
   await waitForDashboard(page);
   await goToSettings(page);
-  await page.getByRole('button', { name: 'Import and export', exact: true }).click();
   await expect(page.getByText('DATA EXPORT', { exact: true })).toBeVisible({
     timeout: 15_000,
   });
@@ -36,26 +35,24 @@ test.describe('Settings rework', () => {
   test('wide windows keep a centered column of preferences', async ({ page }) => {
     await openSettings(page, 1280);
 
-    await page.getByRole('button', { name: 'Functionality', exact: true }).click();
     await expect(page.getByText('PERMISSIONS', { exact: true })).toBeVisible();
     const header = await page.getByText('PERMISSIONS', { exact: true }).boundingBox();
     expect(header, 'section header should have a bounding box').not.toBeNull();
-    // The section sits in the detail pane, past the hub.
+    // The column is centered; it does not sit in a detail pane past a hub.
     expect(header!.x).toBeGreaterThan(250);
 
     await expect(
       page.getByRole('switch', { name: /Camera access/ }),
     ).toBeChecked();
 
-    await expect(page.getByText('Delete Account')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Profile', exact: true }).click();
+    await expect(page.getByText('Delete Account')).toBeVisible();
     await expect(page.getByText('bob@example.com')).toBeVisible();
   });
 
   test('the profile page holds the account, connections and removal', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 2600 });
+    await page.setViewportSize({ width: 1280, height: 5000 });
     await openApp(page);
     await waitForDashboard(page);
     await goToProfile(page);
@@ -71,7 +68,7 @@ test.describe('Settings rework', () => {
     await expect(page.getByText('Change Email', { exact: true })).toBeVisible();
     await expect(page.getByText('Log Out', { exact: true })).toBeVisible();
     await expect(page.getByText('Delete Account')).toBeVisible();
-    await page.getByRole('button', { name: 'Social connections', exact: true }).click();
+    await expect(page.getByText('CONNECTIONS', { exact: true })).toBeVisible();
     for (const provider of ['Google', 'Facebook']) {
       await expect(
         page.getByRole('button', { name: `Connect ${provider}` }),
@@ -82,17 +79,16 @@ test.describe('Settings rework', () => {
   test('the language pill switches the language in place', async ({ page }) => {
     await openSettings(page, 1280);
 
-    await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page
       .getByRole('button', { name: 'Norwegian', exact: true })
       .dispatchEvent('click');
-    await expect(page.getByRole('button', { name: 'Funksjonalitet', exact: true })).toBeVisible();
+    await expect(page.getByText('FUNKSJONALITET', { exact: true })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await page
       .getByRole('button', { name: 'Engelsk', exact: true })
       .dispatchEvent('click');
-    await expect(page.getByRole('button', { name: 'Functionality', exact: true })).toBeVisible();
+    await expect(page.getByText('FUNCTIONALITY', { exact: true })).toBeVisible();
   });
 
   test('wide export downloads CSV by default and JSON on request', async ({

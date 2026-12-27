@@ -22,7 +22,6 @@ import 'package:foodsavr/widgets/settings/data_export_section.dart';
 import 'package:foodsavr/widgets/settings/domain_lifecycle_section.dart';
 import 'package:foodsavr/widgets/settings/feature_modules_section.dart';
 import 'package:foodsavr/widgets/settings/functionality_section.dart';
-import 'package:foodsavr/widgets/settings/settings_hub.dart';
 import 'package:foodsavr/widgets/settings/settings_section_id.dart';
 import 'package:foodsavr/widgets/settings/shorthand_toggles.dart';
 import 'package:foodsavr/widgets/settings/social_connections_section.dart';
@@ -41,7 +40,7 @@ WidgetbookCategory buildSettingsStories() {
         name: 'SettingsView',
         useCases: [
           WidgetbookUseCase(
-            name: 'Default (Hub / Split)',
+            name: 'Single-page column',
             builder: (context) {
               ensureWidgetbookDependencies();
               return WidgetbookScenarioHost(
@@ -55,7 +54,7 @@ WidgetbookCategory buildSettingsStories() {
             },
           ),
           WidgetbookUseCase(
-            name: 'Functionality Section',
+            name: 'Deep-linked functionality',
             builder: (context) {
               ensureWidgetbookDependencies();
               return WidgetbookScenarioHost(
@@ -199,27 +198,6 @@ WidgetbookCategory buildSettingsStories() {
                       ],
                       spdx: 'BSD-3-Clause',
                     ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      WidgetbookComponent(
-        name: 'SettingsHub',
-        useCases: [
-          WidgetbookUseCase(
-            name: 'Section Index',
-            builder: (context) {
-              return DesignComparisonFrame(
-                widgetPath: 'lib/widgets/settings/settings_hub.dart',
-                targetSubdir: 'settings/settings/default',
-                child: Scaffold(
-                  body: SettingsHub(
-                    sections: SettingsSectionId.values,
-                    selected: SettingsSectionId.functionality,
-                    onSelect: (_) {},
                   ),
                 ),
               );

@@ -118,7 +118,7 @@ class _TestWrapper extends StatelessWidget {
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
       locale: context.locale,
-      home: Center(child: SizedBox(width: 1200, height: 2800, child: child)),
+      home: Center(child: SizedBox(width: 1200, height: 4000, child: child)),
     );
   }
 }
@@ -134,7 +134,7 @@ void main() async {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
     binding.platformDispatcher.views.first.physicalSize = const Size(
       1200,
-      2800,
+      4000,
     );
     binding.platformDispatcher.views.first.devicePixelRatio = 1.0;
   });
@@ -331,12 +331,12 @@ void main() async {
         await tester.pumpAndSettle();
 
         for (final label in [
-          'Profile',
-          'Functionality',
-          'Import and export',
-          'Social connections',
-          'Appearance',
-          'About',
+          'PROFILE',
+          'FUNCTIONALITY',
+          'DATA EXPORT',
+          'CONNECTIONS',
+          'APPEARANCE',
+          'ABOUT',
         ]) {
           expect(find.text(label), findsOneWidget, reason: label);
         }
@@ -344,9 +344,10 @@ void main() async {
           'Language',
           'Theme Mode',
           "What's new",
-          'Legal',
+          'Terms of Service',
+          'Privacy Notice',
         ]) {
-          expect(find.text(splitLabel), findsNothing, reason: splitLabel);
+          expect(find.text(splitLabel), findsOneWidget, reason: splitLabel);
         }
         // Non-admins must not see the Catalog review section (no blank pane).
         expect(find.text('Catalog'), findsNothing);
@@ -387,24 +388,22 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Appearance'));
-        await tester.pumpAndSettle();
         expect(find.byType(LanguageTogglePill), findsOneWidget);
         expect(find.text('English'), findsOneWidget);
 
         await tester.tap(find.text('NO'));
         await tester.pumpAndSettle();
 
-        // No selector opens; the hub and the open section follow.
+        // No selector opens; the whole column follows the language.
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.byType(Dialog), findsNothing);
-        expect(find.text('Funksjonalitet'), findsOneWidget);
+        expect(find.text('FUNKSJONALITET'), findsOneWidget);
         expect(find.text('UTSEENDE'), findsOneWidget);
         expect(find.text('Norsk'), findsOneWidget);
 
         await tester.tap(find.text('EN'));
         await tester.pumpAndSettle();
-        expect(find.text('Functionality'), findsOneWidget);
+        expect(find.text('FUNCTIONALITY'), findsOneWidget);
       });
     });
 
@@ -421,8 +420,6 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Appearance'));
-        await tester.pumpAndSettle();
         expect(find.byType(ThemeTogglePill), findsOneWidget);
         expect(find.text('System'), findsWidgets);
 
@@ -435,7 +432,7 @@ void main() async {
       });
     });
 
-    testWidgets('wide windows show the section beside the hub', (tester) async {
+    testWidgets('wide windows show one centered column', (tester) async {
       await tester.runAsync(() async {
         await tester.pumpWidget(
           EasyLocalization(
@@ -449,9 +446,9 @@ void main() async {
         await tester.pumpAndSettle();
 
         final section = tester.getRect(find.byType(SettingsSection).first);
-        final hub = tester.getCenter(find.text('Profile'));
         expect(section.width, SettingsSection.maxContentWidth - 32);
-        expect(section.left, greaterThan(hub.dx));
+        final center = tester.getCenter(find.text('Settings'));
+        expect(center.dx, closeTo(600, 1));
       });
     });
 
@@ -459,8 +456,8 @@ void main() async {
       testWidgets('fills a narrow window without overflow in $locale', (
         tester,
       ) async {
-        tester.view.physicalSize = const Size(360, 3200);
-        addTearDown(() => tester.view.physicalSize = const Size(1200, 2800));
+        tester.view.physicalSize = const Size(360, 4000);
+        addTearDown(() => tester.view.physicalSize = const Size(1200, 4000));
         final user = _MockUser();
         when(() => user.displayName).thenReturn('Kari Nordmann');
         when(
@@ -470,6 +467,11 @@ void main() async {
         when(() => user.photoURL).thenReturn(null);
         when(() => user.providerData).thenReturn(const []);
         when(() => mockAuthService.currentUser).thenReturn(user);
+        final account = getIt<UserController>() as _MockAuthController;
+        when(() => account.displayName).thenReturn('Kari Nordmann');
+        when(
+          () => account.email,
+        ).thenReturn('kari.nordmann.lang.adresse@example.com');
 
         await tester.runAsync(() async {
           await tester.pumpWidget(
@@ -490,29 +492,19 @@ void main() async {
             ),
           );
           await tester.pumpAndSettle();
-          final account = getIt<UserController>() as _MockAuthController;
-          when(() => account.displayName).thenReturn('Kari Nordmann');
-          when(
-            () => account.email,
-          ).thenReturn('kari.nordmann.lang.adresse@example.com');
 
           final functionality = locale.languageCode == 'nb'
-              ? 'Funksjonalitet'
-              : 'Functionality';
-          final profile = locale.languageCode == 'nb' ? 'Profil' : 'Profile';
-          await tester.tap(find.text(functionality));
-          await tester.pumpAndSettle();
+              ? 'FUNKSJONALITET'
+              : 'FUNCTIONALITY';
+          expect(find.text(functionality), findsOneWidget);
           expect(tester.takeException(), isNull);
           expect(
             tester.getSize(find.byType(SettingsSection).first).width,
             360 - 32,
           );
 
-          await tester.tap(find.byType(BackButton));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text(profile));
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
+          final profile = locale.languageCode == 'nb' ? 'PROFIL' : 'PROFILE';
+          expect(find.text(profile), findsOneWidget);
           expect(
             find.text('kari.nordmann.lang.adresse@example.com'),
             findsOneWidget,
@@ -563,6 +555,12 @@ void main() async {
           ('Terms of Service', 'Terms of Service'),
           ('Privacy Notice', 'Privacy Notice'),
         ]) {
+          await tester.scrollUntilVisible(
+            find.text(label),
+            400,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
           await tester.tap(find.text(label));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
@@ -571,6 +569,15 @@ void main() async {
           router.pop();
           await tester.pumpAndSettle();
         }
+        await tester.scrollUntilVisible(
+          find.descendant(
+            of: find.byType(AboutSection),
+            matching: find.text("What's new"),
+          ),
+          400,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(
             of: find.byType(AboutSection),
@@ -604,14 +611,9 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Delete Account'), findsNothing);
-        await tester.tap(find.text('Profile'));
-        await tester.pumpAndSettle();
-
+        expect(find.byType(CircleAvatar), findsOneWidget);
         expect(find.text('Delete Account'), findsOneWidget);
         expect(find.text('Log Out'), findsOneWidget);
-        expect(find.byType(CircleAvatar), findsOneWidget);
-        expect(find.text('CONNECTIONS'), findsNothing);
         expect(find.textContaining('Two-factor'), findsNothing);
       });
     });
@@ -627,8 +629,6 @@ void main() async {
             child: const _TestWrapper(child: SettingsView()),
           ),
         );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('About'));
         await tester.pumpAndSettle();
 
         expect(find.text('App Version'), findsOneWidget);
@@ -648,12 +648,11 @@ void main() async {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('About'));
-        await tester.pumpAndSettle();
 
         expect(find.text('App Version'), findsOneWidget);
 
         // Tapping it should do nothing (no modal/dialog should appear)
+        await tester.ensureVisible(find.text('App Version'));
         await tester.tap(find.text('App Version'));
         await tester.pumpAndSettle();
 
@@ -676,14 +675,9 @@ void main() async {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.palette_outlined), findsOneWidget);
         expect(find.byIcon(Icons.info_outline), findsOneWidget);
-        await tester.tap(find.text('Appearance'));
-        await tester.pumpAndSettle();
         expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
         expect(find.byIcon(Icons.language_outlined), findsOneWidget);
-        await tester.tap(find.text('About'));
-        await tester.pumpAndSettle();
         expect(find.byIcon(Icons.description_outlined), findsOneWidget);
         expect(find.byIcon(Icons.privacy_tip_outlined), findsOneWidget);
         expect(find.byIcon(Icons.new_releases_outlined), findsOneWidget);
@@ -709,8 +703,6 @@ void main() async {
             child: const _TestWrapper(child: SettingsView()),
           ),
         );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('About'));
         await tester.pumpAndSettle();
 
         expect(find.text('Install App'), findsOneWidget);
@@ -740,8 +732,6 @@ void main() async {
             child: const _TestWrapper(child: SettingsView()),
           ),
         );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('About'));
         await tester.pumpAndSettle();
 
         expect(find.text('App Installed'), findsOneWidget);
@@ -912,7 +902,7 @@ void main() async {
           );
           await tester.pumpAndSettle();
 
-          expect(find.text('Catalog'), findsOneWidget);
+          expect(find.text('CATALOG'), findsOneWidget);
           expect(find.text('Grocery integrations'), findsNothing);
           expect(find.text('GROCERY INTEGRATIONS'), findsOneWidget);
         });
@@ -1057,41 +1047,6 @@ void main() async {
         expect(find.byType(BackButton), findsNothing);
       },
     );
-
-    testWidgets('split /settings resolves to the functionality section', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1200, 2800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-
-      final router = GoRouter(
-        initialLocation: '/settings',
-        routes: [
-          GoRoute(
-            path: '/settings',
-            redirect: settingsRootRedirect,
-            builder: (_, _) => const Text('settings root'),
-            routes: [
-              GoRoute(
-                path: SettingsSectionId.functionality.path,
-                builder: (_, _) => const Text('functionality pane'),
-              ),
-            ],
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-
-      expect(
-        router.routeInformationProvider.value.uri.path,
-        '/settings/functionality',
-      );
-      expect(find.text('functionality pane'), findsOneWidget);
-    });
 
     testWidgets('legacy settings sub-routes redirect to appearance and about', (
       tester,

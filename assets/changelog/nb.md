@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Innstillinger er nå én side: alle delene (konto, utseende, funksjonalitet, data og tilkoblinger, og Om) ligger i én sentrert kolonne på alle vindusstørrelser.
 - Listefiltre og sortering ligger nå over søkefeltet, rader har jevn 60–64 px høyde med 48 px trykkflater, og tomme filtrerte lister viser hvor mange varer som finnes.
 - Dashbordet tilpasser seg modulene du har slått på: første gangs bruk skjuler tomme innsiktsfliser, teksten nevner varer, datoer og antall, og når redigeringsmoduler er av vises lagrede varer, sletting, JSON-eksport og en lenke til Innstillinger.
 - En gjest som fortsetter med Google beholder nå samme konto og data. Hvis den Google-kontoen allerede tilhører noen andre, blir gjesteøkten stående og feilen vises.
