@@ -3,6 +3,12 @@ import 'package:flutter/material.dart';
 import 'adaptive_layout.dart';
 import 'material3_config.dart';
 
+/// A border whose width never changes with hover or focus: color carries the
+/// state, so state changes never shift layout. A transparent side keeps the
+/// same geometry as a visible ring.
+BorderSide _steadyBorder(Color color) =>
+    BorderSide(color: color, width: Material3Config.focusRingWidth);
+
 /// Standard widget sizes. A card, box or panel takes its fixed dimensions from
 /// this set; see the UI guidelines in `specs/user-stories.md`.
 abstract final class AppSizes {
@@ -233,13 +239,8 @@ class AppTheme {
         );
       }),
       side: WidgetStateProperty.resolveWith<BorderSide>((states) {
-        if (states.contains(WidgetState.focused)) {
-          return BorderSide(
-            color: focusColor,
-            width: Material3Config.focusRingWidth,
-          );
-        }
-        return BorderSide.none;
+        final focused = states.contains(WidgetState.focused);
+        return _steadyBorder(focused ? focusColor : Colors.transparent);
       }),
     );
   }
@@ -321,12 +322,9 @@ class AppTheme {
               }),
               side: WidgetStateProperty.resolveWith<BorderSide>((states) {
                 if (states.contains(WidgetState.focused)) {
-                  return BorderSide(
-                    color: focusColor,
-                    width: Material3Config.focusRingWidth,
-                  );
+                  return _steadyBorder(focusColor);
                 }
-                return BorderSide.none;
+                return _steadyBorder(Colors.transparent);
               }),
             ),
       ),
@@ -348,13 +346,10 @@ class AppTheme {
                 return null;
               }),
               side: WidgetStateProperty.resolveWith<BorderSide>((states) {
-                if (states.contains(WidgetState.focused)) {
-                  return BorderSide(
-                    color: colorScheme.onSurface,
-                    width: Material3Config.focusRingWidth,
-                  );
-                }
-                return BorderSide.none;
+                final focused = states.contains(WidgetState.focused);
+                return _steadyBorder(
+                  focused ? colorScheme.onSurface : Colors.transparent,
+                );
               }),
             ),
       ),
@@ -378,20 +373,15 @@ class AppTheme {
               }),
               side: WidgetStateProperty.resolveWith<BorderSide>((states) {
                 if (states.contains(WidgetState.disabled)) {
-                  return BorderSide(
-                    color: colorScheme.outline.withValues(alpha: 0.38),
+                  return _steadyBorder(
+                    colorScheme.outline.withValues(alpha: 0.38),
                   );
                 }
-                if (states.contains(WidgetState.focused)) {
-                  return BorderSide(
-                    color: focusColor,
-                    width: Material3Config.focusRingWidth,
-                  );
+                if (states.contains(WidgetState.focused) ||
+                    states.contains(WidgetState.hovered)) {
+                  return _steadyBorder(focusColor);
                 }
-                if (states.contains(WidgetState.hovered)) {
-                  return BorderSide(color: focusColor, width: 1.5);
-                }
-                return BorderSide(color: colorScheme.outline);
+                return _steadyBorder(colorScheme.outline);
               }),
             ),
       ),
@@ -416,12 +406,9 @@ class AppTheme {
           }),
           side: WidgetStateProperty.resolveWith<BorderSide>((states) {
             if (states.contains(WidgetState.focused)) {
-              return BorderSide(
-                color: focusColor,
-                width: Material3Config.focusRingWidth,
-              );
+              return _steadyBorder(focusColor);
             }
-            return BorderSide.none;
+            return _steadyBorder(Colors.transparent);
           }),
         ),
       ),
@@ -440,18 +427,15 @@ class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(tokens.controlRadius),
-          borderSide: BorderSide(color: colorScheme.outlineVariant),
+          borderSide: _steadyBorder(colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(tokens.controlRadius),
-          borderSide: BorderSide(
-            color: focusColor,
-            width: Material3Config.focusRingWidth,
-          ),
+          borderSide: _steadyBorder(focusColor),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(tokens.controlRadius),
-          borderSide: BorderSide(color: colorScheme.error),
+          borderSide: _steadyBorder(colorScheme.error),
         ),
         contentPadding: const EdgeInsets.all(Material3Config.spacing16),
         labelStyle: base.textTheme.bodyLarge,
@@ -494,15 +478,12 @@ class AppTheme {
         ),
         side: WidgetStateBorderSide.resolveWith((states) {
           if (states.contains(WidgetState.focused)) {
-            return BorderSide(
-              color: focusColor,
-              width: Material3Config.focusRingWidth,
-            );
+            return _steadyBorder(focusColor);
           }
           if (states.contains(WidgetState.hovered)) {
-            return BorderSide(color: colorScheme.outline);
+            return _steadyBorder(colorScheme.outline);
           }
-          return BorderSide.none;
+          return _steadyBorder(Colors.transparent);
         }),
       ),
       dividerTheme: DividerThemeData(

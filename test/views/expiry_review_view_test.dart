@@ -13,6 +13,7 @@ import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/views/expiry_review_view.dart';
+import 'package:foodsavr/widgets/common/app_breadcrumbs.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:intl/intl.dart';
 import 'package:logger/logger.dart';
@@ -325,4 +326,45 @@ void main() {
       expect(confirmed.expiryDate, entry.expiryDate);
     },
   );
+
+  testWidgets('hides the AppBar back button when breadcrumbs handle back', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final harness = AddProductHarness();
+    await harness.register();
+    addTearDown(getIt.reset);
+
+    await pumpLocalized(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => AppBreadcrumbs(
+                  pathOverride: '/dashboard',
+                  child: ExpiryReviewView(
+                    products: const [],
+                    service: getIt(),
+                    capture: getIt(),
+                  ),
+                ),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsNothing);
+
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsOneWidget);
+  });
 }

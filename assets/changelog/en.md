@@ -1,3 +1,9 @@
+## 2026-12-27
+
+- Buttons, chips, and input fields no longer change border thickness on hover or keyboard focus; only the color changes, so nothing shifts while you interact.
+- Selection mode actions and the dashboard section headers (My Inventory, Shopping lists) now follow your "action edge" preference from Settings, docking their actions to the side you chose.
+- Expiry review and catalog review no longer show a duplicate back arrow when breadcrumbs already give a way back.
+
 ## 2026-12-26
 
 - Settings now groups Language and Theme under Appearance and combines What's new and Legal under About, while expiring-soon window steps apply immediately.

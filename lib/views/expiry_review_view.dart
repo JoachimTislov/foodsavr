@@ -11,6 +11,7 @@ import '../services/feature_module_registry.dart';
 import '../services/owned_stock.dart';
 import '../services/product_service.dart';
 import '../utils/expiry_capture.dart';
+import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/expiry/expiry_date_input.dart';
 
 class ExpiryReviewView extends StatefulWidget {
@@ -103,7 +104,10 @@ class _ExpiryReviewViewState extends State<ExpiryReviewView> {
   Widget build(BuildContext context) {
     final queue = expiryReviewQueue(_products.values, includeLongLife: _all);
     return Scaffold(
-      appBar: AppBar(title: Text('batchExpiry.title'.tr())),
+      appBar: AppBar(
+        automaticallyImplyLeading: !AppBreadcrumbs.handlesBack(context),
+        title: Text('batchExpiry.title'.tr()),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

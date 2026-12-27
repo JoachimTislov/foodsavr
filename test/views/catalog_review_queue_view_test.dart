@@ -5,6 +5,7 @@ import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
 import 'package:foodsavr/domains/catalog/testing.dart';
 import 'package:foodsavr/views/catalog_review_queue_view.dart';
+import 'package:foodsavr/widgets/common/app_breadcrumbs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_translation_loader.dart';
@@ -112,6 +113,56 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No products are waiting for review.'), findsOneWidget);
+  });
+
+  testWidgets('hides the AppBar back button when breadcrumbs handle back', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('en')],
+        startLocale: const Locale('en'),
+        saveLocale: false,
+        path: 'assets/translations',
+        assetLoader: translations,
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AppBreadcrumbs(
+                        pathOverride: '/settings',
+                        child: CatalogReviewQueueView(
+                          catalog: catalog,
+                          viewer: reviewer,
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsNothing);
+
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsOneWidget);
   });
 }
 

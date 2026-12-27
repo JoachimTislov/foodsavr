@@ -675,6 +675,7 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
           ? () => changeSelected(shown, move: true)
           : null,
       onDelete: () => changeSelected(shown, move: false),
+      actionEdge: actionEdge,
     );
   }
 
