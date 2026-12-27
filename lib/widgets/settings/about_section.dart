@@ -8,7 +8,7 @@ import '../common/pwa_install_banner.dart';
 import 'settings_section.dart';
 import 'settings_tile.dart';
 
-/// App installation, legal documents, the changelog and the app version.
+/// App installation, legal documents, the changelog, licenses and the app version.
 ///
 /// Each group is its own settings sub-section; pass only the flags that
 /// belong in the section being shown.
@@ -19,6 +19,7 @@ class AboutSection extends StatelessWidget {
   final bool showInstall;
   final bool showLegal;
   final bool showChangelog;
+  final bool showLicenses;
   final bool showVersion;
 
   const AboutSection({
@@ -29,6 +30,7 @@ class AboutSection extends StatelessWidget {
     this.showInstall = true,
     this.showLegal = true,
     this.showChangelog = true,
+    this.showLicenses = true,
     this.showVersion = true,
   });
 
@@ -70,6 +72,12 @@ class AboutSection extends StatelessWidget {
                 icon: Icons.new_releases_outlined,
                 title: 'changelog.title'.tr(),
                 onTap: () => context.push(PublicRoutes.changelog),
+              ),
+            if (showLicenses)
+              SettingsTile(
+                icon: Icons.policy_outlined,
+                title: 'settings.licenses.title'.tr(),
+                onTap: () => context.go('/settings/licenses'),
               ),
             if (showVersion)
               SettingsTile(

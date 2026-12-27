@@ -1003,6 +1003,24 @@
     },
     "taskBar": {
       "switchLanguage": "Bytt språk"
+    },
+    "licenses": {
+      "title": "Lisenser for åpen kildekode",
+      "searchHint": "Søk etter pakker eller lisens",
+      "all": "Alle",
+      "subtitle": "{count} Flutter- og Dart-pakker som følger med LettMat",
+      "subtitleVersion": "{count} Flutter- og Dart-pakker som følger med LettMat v{version}",
+      "notice": "Lisenstekst",
+      "copy": "Kopier tekst",
+      "copied": "Lisensteksten er kopiert",
+      "loadError": "Kunne ikke laste lisenser. Prøv igjen.",
+      "empty": "Ingen pakker matcher dette søket.",
+      "select": "Velg en pakke for å lese lisensteksten.",
+      "noticeCount": {
+        "zero": "{count} lisenser",
+        "one": "{count} lisens",
+        "other": "{count} lisenser"
+      }
     }
   },
   "shopping": {

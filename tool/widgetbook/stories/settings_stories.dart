@@ -8,9 +8,13 @@ import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/data_export_service.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
+import 'package:foodsavr/views/open_source_licenses_view.dart';
 import 'package:foodsavr/views/profile_view.dart';
 import 'package:foodsavr/views/settings_view.dart';
 import 'package:foodsavr/widgets/settings/about_section.dart';
+import 'package:foodsavr/widgets/settings/license_row.dart';
+import 'package:foodsavr/widgets/settings/license_text_viewer.dart';
+import 'package:foodsavr/services/license_catalog.dart';
 import 'package:foodsavr/widgets/settings/action_edge_section.dart';
 import 'package:foodsavr/widgets/settings/appearance_section.dart';
 import 'package:foodsavr/widgets/settings/dashboard_action_section.dart';
@@ -128,6 +132,72 @@ WidgetbookCategory buildSettingsStories() {
                     child: AboutSection(
                       pwaInstallController: null,
                       version: '1.0.0 (1)',
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'OpenSourceLicensesView',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Package list',
+            builder: (context) {
+              return DesignComparisonFrame(
+                widgetPath: 'lib/views/open_source_licenses_view.dart',
+                targetSubdir: 'settings/licenses/list',
+                child: OpenSourceLicensesView(
+                  loadLicenses: () => Stream.fromIterable(const []),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'LicenseRow',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'BSD package',
+            builder: (context) {
+              return DesignComparisonFrame(
+                widgetPath: 'lib/widgets/settings/license_row.dart',
+                targetSubdir: 'settings/licenses/list',
+                child: Scaffold(
+                  body: LicenseRow(
+                    license: const PackageLicense(
+                      name: 'go_router',
+                      notices: ['BSD 3-Clause License'],
+                      spdx: 'BSD-3-Clause',
+                    ),
+                    onTap: () {},
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'LicenseTextViewer',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Verbatim notice',
+            builder: (context) {
+              return DesignComparisonFrame(
+                widgetPath: 'lib/widgets/settings/license_text_viewer.dart',
+                targetSubdir: 'settings/licenses/detail',
+                child: const Scaffold(
+                  body: LicenseTextViewer(
+                    license: PackageLicense(
+                      name: 'go_router',
+                      notices: [
+                        'Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:',
+                      ],
+                      spdx: 'BSD-3-Clause',
                     ),
                   ),
                 ),

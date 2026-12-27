@@ -26,6 +26,7 @@ import 'package:foodsavr/views/barcode_scan_view.dart';
 import 'package:foodsavr/views/catalog_jobs_view.dart';
 import 'package:foodsavr/views/catalog_review_queue_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
+import 'package:foodsavr/views/open_source_licenses_view.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/views/import_view.dart';
 import 'package:foodsavr/views/dynamic_collection_view.dart';
@@ -428,6 +429,18 @@ final List<StatefulShellBranch> shellBranches = [
               },
               builder: (context, state) => SettingsView(section: section),
             ),
+          GoRoute(
+            path: 'licenses',
+            builder: (context, state) => const OpenSourceLicensesView(),
+            routes: [
+              GoRoute(
+                path: ':package',
+                builder: (context, state) => OpenSourceLicensesView(
+                  packageName: state.pathParameters['package'],
+                ),
+              ),
+            ],
+          ),
           GoRoute(
             path: 'catalog-review',
             redirect: catalogReviewRedirect,

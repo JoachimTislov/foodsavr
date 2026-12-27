@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Om i innstillinger åpner nå Lisenser for åpen kildekode, en søkbar liste over lisensene til pakkene som følger med appen, med filter for lisenstype.
 - Knapper, chips og inputfelt endrer ikke lenger kanttykkelse ved peker eller tastaturfokus; bare fargen endres, så ingenting flytter seg mens du bruker dem.
 - Handlinger i valgmodus og overskriftene på dashbordet (Min inventar, Handlelister) følger nå innstillingen din for handlingskant fra Innstillinger.
 - Utløpsgjennomgang og kataloggjennomgang viser ikke lenger en ekstra tilbake-pil når brødsmulene allerede gir en vei tilbake.

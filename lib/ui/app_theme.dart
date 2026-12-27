@@ -42,6 +42,9 @@ abstract final class AppSizes {
   /// Settings column.
   static const double settingsWidth = 680;
 
+  /// Readable width of a verbatim license notice (`68ch`).
+  static const double licenseNoticeMaxWidth = 544;
+
   /// Navigation rail with icons only, and with labels.
   static const double railWidth = 80;
   static const double railExtendedWidth = 256;

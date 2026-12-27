@@ -77,6 +77,7 @@ class AppBreadcrumbs extends StatelessWidget {
     'integrations': 'settings.integrations.title',
     'catalog': 'settings.catalogReview.section',
     'about': 'settings.about',
+    'licenses': 'settings.licenses.title',
     'web-view': 'settings.integrations.title',
     'barcode-scan': 'product.scanBarcode',
     'import': 'importView.title',
@@ -98,6 +99,7 @@ class AppBreadcrumbs extends StatelessWidget {
 
     final items = <BreadcrumbItem>[];
     final buffer = StringBuffer();
+    String? previous;
     for (final segment in segments) {
       buffer.write('/$segment');
       final normalized = segment.toLowerCase();
@@ -105,9 +107,12 @@ class AppBreadcrumbs extends StatelessWidget {
         BreadcrumbItem(
           path: buffer.toString(),
           translationKey: segmentTranslationKeys[normalized],
-          fallbackLabel: _formatFallback(segment),
+          fallbackLabel: previous == 'licenses'
+              ? segment
+              : _formatFallback(segment),
         ),
       );
+      previous = normalized;
     }
     return items;
   }

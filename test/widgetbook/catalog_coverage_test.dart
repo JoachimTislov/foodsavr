@@ -62,12 +62,15 @@ const _requiredCatalogTypes = <String, String>{
   'lib/widgets/product/product_lookup_panel.dart': 'ProductLookupPanel',
   'lib/views/catalog_review_queue_view.dart': 'CatalogReviewQueueView',
   'lib/views/settings_view.dart': 'SettingsView',
+  'lib/views/open_source_licenses_view.dart': 'OpenSourceLicensesView',
   'lib/views/profile_view.dart': 'ProfileView',
   'lib/widgets/settings/settings_hub.dart': 'SettingsHub',
   'lib/widgets/settings/appearance_section.dart': 'AppearanceSection',
   'lib/widgets/settings/shorthand_toggles.dart': 'LanguageTogglePill',
   'lib/widgets/settings/shorthand_toggles.dart#theme': 'ThemeTogglePill',
   'lib/widgets/settings/about_section.dart': 'AboutSection',
+  'lib/widgets/settings/license_row.dart': 'LicenseRow',
+  'lib/widgets/settings/license_text_viewer.dart': 'LicenseTextViewer',
   'lib/widgets/settings/functionality_section.dart': 'FunctionalitySection',
   'lib/widgets/settings/feature_modules_section.dart': 'FeatureModulesSection',
   'lib/widgets/settings/data_export_section.dart': 'DataExportSection',
@@ -82,7 +85,6 @@ const _requiredCatalogTypes = <String, String>{
 
 const _unshippedCatalogNames = <String>[
   'ModeFab',
-  'OpenSourceLicensesView',
   'CatalogProductDetailView',
   'ModeSwitcherSection',
 ];
