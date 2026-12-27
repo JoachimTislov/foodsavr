@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../domains/insights/api.dart';
 import '../../models/activity_entry.dart';
 import '../../models/inventory_command.dart';
+import '../../utils/app_theme.dart';
 
 /// One feed row: what happened, who did it and when, with its revert action.
 class ActivityTile extends StatelessWidget {
@@ -44,22 +45,33 @@ class ActivityTile extends StatelessWidget {
     final time = DateFormat.yMMMd(
       context.locale.toString(),
     ).add_Hm().format(entry.time);
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text('${'activity.actorYou'.tr()} · $time'),
-      trailing: entry.reverted
-          ? Text('activity.reverted'.tr())
-          // Nothing to remove, or nothing left to put units back on.
-          : switch (entry) {
-              ImportEntry(:final productIds) => productIds.isEmpty,
-              CommandEntry(:final productRemoved) => productRemoved,
-            }
-          ? null
-          : TextButton(
-              onPressed: onRevert,
-              child: Text('activity.revert'.tr()),
-            ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSizes.iconBoxLarge),
+      child: ListTile(
+        minTileHeight: AppSizes.iconBoxLarge,
+        visualDensity: VisualDensity.standard,
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text('${'activity.actorYou'.tr()} · $time'),
+        trailing: entry.reverted
+            ? Text('activity.reverted'.tr())
+            // Nothing to remove, or nothing left to put units back on.
+            : switch (entry) {
+                ImportEntry(:final productIds) => productIds.isEmpty,
+                CommandEntry(:final productRemoved) => productRemoved,
+              }
+            ? null
+            : TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(
+                    kMinInteractiveDimension,
+                    kMinInteractiveDimension,
+                  ),
+                ),
+                onPressed: onRevert,
+                child: Text('activity.revert'.tr()),
+              ),
+      ),
     );
   }
 }
@@ -112,18 +124,29 @@ class DomainActivityTile extends StatelessWidget {
     final time = DateFormat.yMMMd(
       context.locale.toString(),
     ).add_Hm().format(entry.occurredAt);
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text('${'activity.actorYou'.tr()} · $time'),
-      trailing: reverted
-          ? Text('activity.reverted'.tr())
-          : onRevert == null
-          ? null
-          : TextButton(
-              onPressed: onRevert,
-              child: Text('activity.revert'.tr()),
-            ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSizes.iconBoxLarge),
+      child: ListTile(
+        minTileHeight: AppSizes.iconBoxLarge,
+        visualDensity: VisualDensity.standard,
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text('${'activity.actorYou'.tr()} · $time'),
+        trailing: reverted
+            ? Text('activity.reverted'.tr())
+            : onRevert == null
+            ? null
+            : TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(
+                    kMinInteractiveDimension,
+                    kMinInteractiveDimension,
+                  ),
+                ),
+                onPressed: onRevert,
+                child: Text('activity.revert'.tr()),
+              ),
+      ),
     );
   }
 }

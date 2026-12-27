@@ -70,31 +70,28 @@ void main() {
 
   final android = TargetPlatformVariant.only(TargetPlatform.android);
 
-  testWidgets('docks sort and view mode on the preferred edge', (tester) async {
+  testWidgets('docks view mode on the preferred edge', (tester) async {
     await pump(tester, without('none'));
 
-    void expectCluster(ActionEdge edge) {
+    void expectEdge(ActionEdge edge) {
       final title = tester.getRect(find.text('My products'));
-      final sort = tester.getRect(find.byType(ListSortMenu));
       final mode = tester.getRect(find.byType(ViewModeToggle));
-      expect(mode.left, greaterThanOrEqualTo(sort.right - 1));
-      expect(mode.left - sort.right, lessThan(24));
       if (edge == ActionEdge.trailing) {
-        expect(sort.left, greaterThan(title.right - 1));
+        expect(mode.left, greaterThan(title.right - 1));
       } else {
         expect(title.left, greaterThan(mode.right - 1));
       }
     }
 
-    expectCluster(ActionEdge.trailing);
+    expectEdge(ActionEdge.trailing);
 
     await getIt<PreferencesController>().setActionEdge(ActionEdge.leading);
     await tester.pumpAndSettle();
 
-    expectCluster(ActionEdge.leading);
+    expectEdge(ActionEdge.leading);
   });
 
-  testWidgets('the products header is a compact band on phone and desktop', (
+  testWidgets('the products header is a compact band with sort above search', (
     tester,
   ) async {
     for (final size in [const Size(360, 800), const Size(1200, 900)]) {
@@ -104,15 +101,18 @@ void main() {
 
       final title = find.text('My products');
       expect(title, findsOneWidget);
-      expect(find.byType(ListSortMenu), findsOneWidget);
       expect(find.byType(ViewModeToggle), findsOneWidget);
+      expect(find.byType(ListSortMenu), findsOneWidget);
       expect(decorativeBanners(tester, title), isEmpty);
       expect(
         (tester.getRect(title).center.dy -
-                tester.getRect(find.byType(ListSortMenu)).center.dy)
+                tester.getRect(find.byType(ViewModeToggle)).center.dy)
             .abs(),
         lessThan(12),
       );
+      final sort = tester.getRect(find.byType(ListSortMenu));
+      final search = tester.getRect(find.byType(TextFormField));
+      expect(sort.bottom, lessThanOrEqualTo(search.top));
       expect(tester.takeException(), isNull);
     }
   });

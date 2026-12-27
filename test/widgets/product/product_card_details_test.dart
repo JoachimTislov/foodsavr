@@ -256,4 +256,23 @@ void main() {
 
     expect(find.byIcon(Icons.auto_awesome_outlined), findsOneWidget);
   });
+
+  testWidgets('keeps edit and delete buttons at 48px touch targets', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      ProductCardDetails(
+        product: product('Milk'),
+        onEdit: () {},
+        onDelete: () {},
+      ),
+    );
+
+    for (final tooltip in ['Edit product', 'Delete product']) {
+      final size = tester.getSize(find.byTooltip(tooltip));
+      expect(size.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+      expect(size.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+    }
+  });
 }

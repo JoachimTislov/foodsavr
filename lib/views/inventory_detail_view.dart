@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../contracts/contracts.dart';
-import '../constants/material3_config.dart';
 import '../domains/inventory/api.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
@@ -15,7 +14,6 @@ import '../widgets/collection/quick_import_shopping_dialog.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/empty_state_widget.dart';
 import '../widgets/inventory/list_query_controls.dart';
-import '../widgets/inventory/list_sort_menu.dart';
 import '../widgets/inventory/selectable_item.dart';
 import '../widgets/product/add_product_quick_actions.dart';
 import '../widgets/product/product_card_compact.dart';
@@ -185,26 +183,10 @@ class _InventoryDetailViewState
             SliverToBoxAdapter(
               child: buildHeader(
                 shown,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Bound the sort label so it can ellipsize; otherwise a
-                    // long locale + large text pushes the view-mode toggle
-                    // out of hit-test range (#812 review).
-                    Flexible(
-                      child: ListSortMenu(
-                        state: query,
-                        showExpiry: expiryOn,
-                        color: Theme.of(context).colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(width: Material3Config.spacing8),
-                    ViewModeToggle(
-                      viewMode: query.viewMode,
-                      onModeChanged: (mode) =>
-                          query.update(() => query.viewMode = mode),
-                    ),
-                  ],
+                trailing: ViewModeToggle(
+                  viewMode: query.viewMode,
+                  onModeChanged: (mode) =>
+                      query.update(() => query.viewMode = mode),
                 ),
               ),
             ),
@@ -350,6 +332,11 @@ class _InventoryDetailViewState
                   title: items.isEmpty
                       ? 'collection.noProducts'.tr()
                       : 'listQuery.noMatches'.tr(),
+                  subtitle: items.isEmpty
+                      ? 'product.addFirst'.tr()
+                      : 'listQuery.noMatchesSubtitle'.tr(
+                          namedArgs: {'count': '${items.length}'},
+                        ),
                 ),
               ),
           ],

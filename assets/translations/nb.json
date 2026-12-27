@@ -551,7 +551,8 @@
     "original": "Standardrekkefølge",
     "expiry": "Tidligste utløp",
     "name": "Navn",
-    "noMatches": "Ingen produkter samsvarer"
+    "noMatches": "Ingen produkter samsvarer",
+    "noMatchesSubtitle": "Ingen av de {count} varene samsvarer med søket eller filtrene."
   },
   "loyaltyCards": {
     "addToAppleWallet": "Legg til i Apple Wallet",

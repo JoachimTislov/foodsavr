@@ -148,4 +148,12 @@ void main() {
 
     expect(find.text('Exp'), findsOneWidget);
   });
+
+  testWidgets('uses 60px minimum row height even with minimal content', (
+    tester,
+  ) async {
+    await pump(tester, ProductCardCompact(product: product('Milk')));
+
+    expect(tester.getSize(find.byType(Card)).height, greaterThanOrEqualTo(60));
+  });
 }

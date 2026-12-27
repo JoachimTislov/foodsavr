@@ -253,4 +253,20 @@ void main() {
     expect(find.byType(ActivityTile), findsNWidgets(2));
     expect(find.text('Show more'), findsNothing);
   });
+
+  testWidgets('uses 64px row rhythm and 48px revert target', (tester) async {
+    await pump(tester, [
+      [_receipt()],
+    ]);
+
+    expect(
+      tester.getSize(find.byType(ActivityTile)).height,
+      greaterThanOrEqualTo(64),
+    );
+    final revertSize = tester.getSize(
+      find.widgetWithText(TextButton, 'Revert'),
+    );
+    expect(revertSize.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+    expect(revertSize.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+  });
 }
