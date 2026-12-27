@@ -22,7 +22,9 @@ import '../models/stocked_product.dart';
 import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
+import '../models/custom_mode.dart';
 import '../services/collection_service.dart';
+import '../services/mode_switcher_preferences.dart';
 import '../services/feature_module_registry.dart';
 import '../services/owned_stock.dart';
 import '../services/product_service.dart';
@@ -116,6 +118,13 @@ class _ProductListViewState extends State<ProductListView> {
       _controller.load(forceRefresh: forceRefresh),
     ]);
     if (!mounted) return;
+    if (!widget.showGlobalProducts &&
+        getIt.isRegistered<ModeSwitcherService>()) {
+      getIt<ModeSwitcherService>().applyProjection(
+        _query,
+        CustomModeBaseView.inventory,
+      );
+    }
     _controller.setViewMode(_query.viewMode);
     _syncSelection();
     if (_controller.inventoryLoadError != null && mounted) {

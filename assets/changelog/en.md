@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Settings Mode switcher now lets you save up to three custom modes, such as Freezer stock, that open Inventory, Shopping, or Expiry with a saved filter. Deleting a custom mode offers Undo.
 - Settings Functionality now lets you choose, reorder, and turn modes on or off and choose the floating mode button edge and start mode. The navigation rail and floating mode button follow that order immediately.
 - Compact and medium windows now switch modes with a floating mode button instead of the bottom bar or rail, and the rail starts on expanded windows. Scrolling down tucks the button to an icon peek, and Settings → Functionality can hide it.
 - Settings is now a single page: every section (account, appearance, functionality, data and connections, and about) lives in one centered column on all window sizes.

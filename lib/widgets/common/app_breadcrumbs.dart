@@ -49,12 +49,16 @@ class AppBreadcrumbs extends StatelessWidget {
   /// Pages pushed on the current branch, appended after the path segments.
   final PageTrail? trail;
 
+  /// When a custom mode is active, the trail is `Dashboard › <name>`.
+  final String? currentModeLabel;
+
   const AppBreadcrumbs({
     super.key,
     required this.child,
     this.pathOverride,
     this.onNavigate,
     this.trail,
+    this.currentModeLabel,
   });
 
   /// Whether breadcrumbs above [context] take the place of its back button.
@@ -205,15 +209,26 @@ class AppBreadcrumbs extends StatelessWidget {
     final compact = WindowSize.of(context).isCompact;
     final navigate = onNavigate ?? (target) => context.go(target);
     final pages = trail?.routes ?? const [];
+    final modeLabel = currentModeLabel;
     final crumbs = [
-      for (final crumb in resolveBreadcrumbs(path))
+      if (modeLabel != null) ...[
         _Crumb(
-          label: crumb.resolveLabel(),
+          label: 'dashboard.title'.tr(),
           onTap: () {
             trail?.popTo(null);
-            navigate(crumb.path);
+            navigate('/dashboard');
           },
         ),
+        _Crumb(label: modeLabel, onTap: () {}),
+      ] else
+        for (final crumb in resolveBreadcrumbs(path))
+          _Crumb(
+            label: crumb.resolveLabel(),
+            onTap: () {
+              trail?.popTo(null);
+              navigate(crumb.path);
+            },
+          ),
       for (final route in pages)
         _Crumb(
           label: route.settings.name ?? '',

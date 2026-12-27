@@ -124,6 +124,13 @@ class _SettingsViewState extends State<SettingsView> {
                         modules: getIt.isRegistered<FeatureModuleResolver>()
                             ? getIt<FeatureModuleResolver>()
                             : null,
+                        collections: getIt.isRegistered<CollectionService>()
+                            ? getIt<CollectionService>()
+                            : null,
+                        auth: _authService,
+                        logger: getIt.isRegistered<Logger>()
+                            ? getIt<Logger>()
+                            : null,
                       ),
                       const SizedBox(height: 24),
                     ],

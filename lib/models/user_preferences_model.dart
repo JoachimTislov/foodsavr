@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../constants/preferences_config.dart';
 import 'action_edge.dart';
 import 'collection_model.dart';
+import 'custom_mode.dart';
 import 'dashboard_entry_action.dart';
 import 'mode_switcher_preferences.dart';
 
@@ -71,6 +72,17 @@ abstract class UserPreferences with _$UserPreferences {
     @ModeSwitcherPreferencesConverter()
     @Default(ModeSwitcherPreferences.defaults)
     ModeSwitcherPreferences modeSwitcher,
+
+    /// State-constrained custom modes (#1127). Capped at
+    /// [CustomMode.maxCustomModes]. Unknown extra entries from a newer
+    /// client are kept until this client writes.
+    @CustomModeListConverter()
+    @Default(<CustomMode>[])
+    List<CustomMode> customModes,
+
+    /// Active global switcher mode: a [ShellModeIds] value or a
+    /// [CustomMode.id]. Defaults to dashboard.
+    @Default(ShellModeIds.dashboard) String currentModeId,
   }) = _UserPreferences;
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>

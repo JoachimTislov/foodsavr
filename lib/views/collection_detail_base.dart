@@ -23,6 +23,8 @@ import '../service_locator.dart';
 import '../services/bulk_items_service.dart';
 import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
+import '../services/mode_switcher_preferences.dart';
+import '../models/custom_mode.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../services/feature_module_registry.dart';
 import '../services/owned_stock.dart';
@@ -174,6 +176,14 @@ abstract class CollectionDetailState<T extends CollectionDetailScaffold>
 
   Future<void> refreshCollectionAndProducts() async {
     await query.restore();
+    if (getIt.isRegistered<ModeSwitcherService>()) {
+      getIt<ModeSwitcherService>().applyProjection(
+        query,
+        currentCollection.type == CollectionType.shoppingList
+            ? CustomModeBaseView.shopping
+            : CustomModeBaseView.inventory,
+      );
+    }
     final stock = _stock;
     if (stock != null) {
       final updated = await collectionService.getCollection(

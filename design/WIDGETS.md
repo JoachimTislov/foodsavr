@@ -2,7 +2,7 @@
 
 **`WIDGETS` = the real Flutter components currently shipped in `lib/widgets/` and `lib/views/`.** [PAGES.md](PAGES.md) remains the approved target end state. This inventory lists every current surface, then records only real gaps against `PAGES`. Live Widgetbook stories sit beside those target renders; target PNGs are not regenerated to copy today's UI.
 
-Unshipped target pieces (custom saved-view modes, scan-first add, batch expiry capture) stay listed as gaps. They are not current `lib/` surfaces.
+Unshipped target pieces (scan-first add, batch expiry capture) stay listed as gaps. They are not current `lib/` surfaces.
 
 ## Current views (`lib/views/`)
 
@@ -115,7 +115,7 @@ Unshipped target pieces (custom saved-view modes, scan-first add, batch expiry c
 | `InlineSubmitField` | `lib/widgets/common/inline_submit_field.dart` | A text field with its submit button inside | A11 chrome |
 | `KickstartCard` | `lib/widgets/common/kickstart_card.dart` | An actionable empty state: explains what is missing and offers the ways to start | A11 chrome |
 | `LettMatLogo` | `lib/widgets/common/lettmat_logo.dart` | Displays the LettMat leaf mark on a transparent background. | A11 chrome |
-| `ModeFab` | `lib/widgets/common/mode_fab.dart` | Floating mode switcher pill with popover, scroll-tuck peek, and collapse when one or fewer modes remain. | A11 |
+| `ModeFab` | `lib/widgets/common/mode_fab.dart` | Floating mode switcher pill with popover, scroll-tuck peek, collapse when one or fewer modes remain, and custom mode entries. | A11 |
 | `MasterDetailLayout` | `lib/widgets/common/master_detail_layout.dart` | Shows master beside detail on expanded windows and master alone otherwise (also while enabled is false, e.g | A11 chrome |
 | `NavigationCard` | `lib/widgets/common/navigation_card.dart` | Reusable navigation card widget with responsive radii and desktop hover/focus interaction affordances. | A11 chrome |
 | `PendingSyncBanner` | `lib/widgets/common/pending_sync_banner.dart` | A slim dismissible banner with the number of local changes waiting to sync: writes the server has not acknowledged and barcode lookups qu... | A11 chrome |
@@ -253,6 +253,7 @@ Unshipped target pieces (custom saved-view modes, scan-first add, batch expiry c
 | `CameraAccessTile` | `lib/widgets/settings/camera_access_tile.dart` | The camera preference with its current status and what to do next. | F3 |
 | `CatalogReviewSection` | `lib/widgets/settings/catalog_review_section.dart` | Settings entry to the global-registry review queue, visible to admins. | F3 |
 | `ConnectedBadge` | `lib/widgets/settings/connected_badge.dart` | Status badge of a linked sign-in provider. | F3 |
+| `CustomModeSheet` | `lib/widgets/settings/custom_mode_sheet.dart` | Adaptive sheet for adding or editing a state-constrained custom mode. | F13 |
 | `DashboardActionSettings` | `lib/widgets/settings/dashboard_action_section.dart` | Lets the user choose which optional dashboard actions appear under Quick Actions (#810) | F3 |
 | `DataExportSection` | `lib/widgets/settings/data_export_section.dart` | Exports the user's data: one tap on compact windows, granular selection on wider ones. | F3 |
 | `DomainLifecycleSection` | `lib/widgets/settings/domain_lifecycle_section.dart` | Lets the user pause and resume the domains they control (ADR 0013) | F3 |
@@ -263,8 +264,8 @@ Unshipped target pieces (custom saved-view modes, scan-first add, batch expiry c
 | `AppModeSection` | `lib/widgets/settings/app_mode_section.dart` | Bundled app-mode picker for module UI visibility only (#952) | F3 |
 | `FeatureModulesSection` | `lib/widgets/settings/feature_modules_section.dart` | Lets the user hide the feature modules they do not use (ADR 0008) | F3 |
 | `FunctionalitySection` | `lib/widgets/settings/functionality_section.dart` | How the app behaves: windows, action placement, modules, domains, camera access, store connections, and Show mode button. | F3 |
-| `ModeConfigRow` | `lib/widgets/settings/mode_config_row.dart` | Settings row for one predefined mode: enable, Root or Sole mode lock, and reorder. | F13 |
-| `ModeSwitcherSection` | `lib/widgets/settings/mode_switcher_section.dart` | Mode switcher card: predefined modes, FAB edge, and start mode. | F13 |
+| `ModeConfigRow` | `lib/widgets/settings/mode_config_row.dart` | Settings row for one predefined mode (enable, Root or Sole mode lock, reorder), plus `CustomModeConfigRow` for custom modes with edit and delete. | F13 |
+| `ModeSwitcherSection` | `lib/widgets/settings/mode_switcher_section.dart` | Inline Mode switcher card: predefined modes, up to three custom modes with Undo, FAB edge, and start mode. | F13 |
 | `BehaviorSettings` | `lib/widgets/settings/functionality_section.dart` | Account-synced behavior preferences. | F3 |
 | `PasswordActionTile` | `lib/widgets/settings/password_action_tile.dart` | "Add password" for accounts that only sign in through a social provider, and "Forgot password" for accounts that have one | F3 |
 | `passwordErrorMessage` | `lib/widgets/settings/password_error_message.dart` | Explains why adding or resetting a password failed. | F3 |
@@ -308,7 +309,7 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 | `AppNavigationRail` | `lib/widgets/common/app_navigation_rail.dart` | Fixed Dashboard / Inventory / Shopping items, Settings footer, `LettMatLogo` when extended, and `SettingsTaskBar` language/theme/sign-out | Dynamic ordered mode list, count badges, *More* divider, Settings footer without the duplicate theme/language task bar | PR 3 |
 | `AppBreadcrumbs` | `lib/widgets/common/app_breadcrumbs.dart` | Full-width bar on medium/expanded when `crumbs.length > 1`; hidden on compact. Segment keys cover current routes (`dashboard`, `my-inventory`, `shopping-lists`, `import`, `registry`, `activity`, `settings`, `licenses`, …) | Root mode path (`Dashboard`, `Inventory`, `My data`), compact inline trail when nested, and a segment key for `mode-switcher` | PR 2 |
 | `SettingsTaskBar` | `lib/widgets/settings/settings_task_bar.dart` | Language, theme, and sign-out on the wide-window rail | PAGES Settings lives in the single-page column; rail chrome should not duplicate theme/language | PR 3 |
-| `ModeFab` *(missing)* | `lib/widgets/common/mode_fab.dart` *(new)* | Does not exist yet | New floating extended FAB + popover (`Dashboard`, active modes with counts, *More views*, left/right edge pref, `<= 1` collapse, scroll-tuck peek, Functionality permanent hide) | PR 3 |
+| `ModeFab` | `lib/widgets/common/mode_fab.dart` | Floating mode switcher pill with popover, More views, edge pref, collapse, scroll-tuck peek, Functionality permanent hide, and custom modes | Live count badges per mode | PR 3 |
 
 ### 2. Dashboard Cards & Adaptive Variants
 
@@ -349,5 +350,5 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 | `DataExportSection` / `SocialConnectionsSection` | `lib/widgets/settings/data_export_section.dart`, `social_connections_section.dart` | Data export and social connections on the single-page column | Fold into one **Data & connections** group | — |
 | `AboutSection` | `lib/widgets/settings/about_section.dart` | Unified About card (`What's new`, `Terms of service`, `Privacy policy`, `Open-source licenses`, `App version`) on the single-page column | Matches `F3` / `F12` | — |
 | `OpenSourceLicensesView` / `LicenseRow` / `LicenseTextViewer` | `lib/views/open_source_licenses_view.dart`, `lib/widgets/settings/license_*.dart` | Dedicated `/settings/licenses` route backed lazily by `LicenseRegistry.licenses`, SPDX filter chips, expanded split master-detail | Matches `F12` | — |
-| `ModeSwitcherSection` / `ModeConfigRow` | `lib/widgets/settings/mode_switcher_section.dart`, `mode_config_row.dart` | Inline Settings card for predefined mode enable/disable, drag + arrow reorder, `Root` & `Sole mode` locks, `Module off` link, FAB edge, and start mode; `ModeFab` and `AppNavigationRail` follow stored order and edge | Custom saved-view modes | PR 10 |
+| `ModeSwitcherSection` / `ModeConfigRow` / `CustomModeConfigRow` / `CustomModeSheet` | `lib/widgets/settings/mode_switcher_section.dart`, `mode_config_row.dart`, `custom_mode_sheet.dart` | Inline Settings card for predefined mode enable/disable, drag + arrow reorder, `Root` & `Sole mode` locks, `Module off` link, FAB edge, start mode, and up to three custom modes with Undo; `ModeFab` and `AppNavigationRail` follow stored order, edge, and custom modes | Matches `F13` | — |
 

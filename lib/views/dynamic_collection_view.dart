@@ -5,7 +5,9 @@ import '../models/collection_model.dart';
 import '../routes/collection_navigation.dart';
 import '../service_locator.dart';
 import '../services/collection_service.dart';
+import '../services/mode_switcher_preferences.dart';
 import '../interfaces/i_auth_service.dart';
+import '../models/custom_mode.dart';
 import '../utils/collection_types.dart';
 import '../utils/startup_loader.dart';
 import 'collection_detail_view.dart';
@@ -95,6 +97,16 @@ class _DynamicCollectionViewState extends State<DynamicCollectionView> {
 
   @override
   Widget build(BuildContext context) {
+    if (getIt.isRegistered<ModeSwitcherService>()) {
+      return ListenableBuilder(
+        listenable: getIt<ModeSwitcherService>(),
+        builder: (context, _) => _buildCollections(),
+      );
+    }
+    return _buildCollections();
+  }
+
+  Widget _buildCollections() {
     return FutureBuilder<List<Collection>>(
       future: _collectionsFuture,
       builder: (context, snapshot) {
@@ -108,6 +120,28 @@ class _DynamicCollectionViewState extends State<DynamicCollectionView> {
           );
         } else {
           final collections = snapshot.data ?? [];
+          final custom = getIt.isRegistered<ModeSwitcherService>()
+              ? getIt<ModeSwitcherService>().currentCustomMode
+              : null;
+          final projectedId = custom?.collectionId;
+          if (projectedId != null) {
+            final match = collections
+                .where((collection) => collection.id == projectedId)
+                .firstOrNull;
+            final wantsInventory =
+                widget.type == CollectionType.inventory &&
+                (custom!.baseView == CustomModeBaseView.inventory ||
+                    custom.baseView == CustomModeBaseView.expiry);
+            final wantsShopping =
+                widget.type == CollectionType.shoppingList &&
+                custom!.baseView == CustomModeBaseView.shopping;
+            if (match != null && (wantsInventory || wantsShopping)) {
+              return CollectionDetailView(
+                key: ValueKey('custom-${custom.id}-${match.id}'),
+                collection: match,
+              );
+            }
+          }
           if (collections.length == 1) {
             return CollectionDetailView(
               key: ValueKey(collections.first.id),

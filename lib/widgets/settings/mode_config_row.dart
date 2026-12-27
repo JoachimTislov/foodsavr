@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/mode_switcher_preferences.dart';
+import '../../utils/custom_mode_icons.dart';
 import 'settings_icon.dart';
 import 'settings_row_subtitle.dart';
 import 'settings_row_title.dart';
@@ -158,6 +159,63 @@ class ModeConfigRow extends StatelessWidget {
               value: enabled && !moduleOff,
               onChanged: locked ? null : onToggle,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One custom mode row: name, Custom badge, edit and delete (#1127).
+class CustomModeConfigRow extends StatelessWidget {
+  final String name;
+  final String subtitle;
+  final String icon;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final VoidCallback onOpen;
+
+  const CustomModeConfigRow({
+    super.key,
+    required this.name,
+    required this.subtitle,
+    required this.icon,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onOpen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    context.locale;
+    return ListTile(
+      onTap: onOpen,
+      leading: SettingsIcon(customModeIcon(icon)),
+      title: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          SettingsRowTitle(name),
+          Chip(
+            visualDensity: VisualDensity.compact,
+            label: Text('settings.modeSwitcher.customBadge'.tr()),
+          ),
+        ],
+      ),
+      subtitle: SettingsRowSubtitle(subtitle),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'settings.modeSwitcher.edit'.tr(),
+            onPressed: onEdit,
+            icon: const Icon(Icons.edit_outlined),
+          ),
+          IconButton(
+            tooltip: 'settings.modeSwitcher.delete'.tr(),
+            onPressed: onDelete,
+            icon: const Icon(Icons.delete_outline),
+          ),
         ],
       ),
     );

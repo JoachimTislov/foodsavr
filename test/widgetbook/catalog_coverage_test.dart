@@ -85,6 +85,7 @@ const _requiredCatalogTypes = <String, String>{
       'DashboardActionSettings',
   'lib/widgets/settings/mode_switcher_section.dart': 'ModeSwitcherSection',
   'lib/widgets/settings/mode_config_row.dart': 'ModeConfigRow',
+  'lib/widgets/settings/custom_mode_sheet.dart': 'CustomModeSheet',
 };
 
 const _unshippedCatalogNames = <String>[];

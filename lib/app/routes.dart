@@ -13,6 +13,7 @@ import 'package:foodsavr/routes/feature_module_routes.dart';
 import 'package:foodsavr/routes/page_trail.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
 import 'package:foodsavr/services/app_mode_service.dart';
+import 'package:foodsavr/services/mode_switcher_preferences.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/sync_status.dart';
@@ -298,6 +299,9 @@ Widget _shellBuilder(
       syncStatus: getIt<SyncStatus>(),
       lookupQueue: getIt<BarcodeLookupQueue>(),
     ),
+    modes: getIt.isRegistered<ModeSwitcherService>()
+        ? getIt<ModeSwitcherService>()
+        : null,
   );
   if (!getIt.isRegistered<FeatureModuleResolver>()) return shell;
   return FeatureModuleResolverScope(

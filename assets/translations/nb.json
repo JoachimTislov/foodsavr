@@ -1155,7 +1155,42 @@
       "startDashboard": "Dashbord",
       "startLastUsed": "Sist brukt",
       "moveUp": "Flytt {mode} opp",
-      "moveDown": "Flytt {mode} ned"
+      "moveDown": "Flytt {mode} ned",
+      "addCustom": "Legg til egendefinert modus",
+      "addCustomCount": "Legg til egendefinert modus ({count} av {max})",
+      "capReached": "Du kan lagre opptil 3 egendefinerte modi.",
+      "addTitle": "Legg til egendefinert modus",
+      "editTitle": "Rediger egendefinert modus",
+      "addSubtitle": "Lagrer en filtrert visning av lager, handleliste eller holdbarhet (opptil 3 egendefinerte modi).",
+      "name": "Modusnavn",
+      "baseView": "Grunnvisning",
+      "locationFilter": "Stedsfilter",
+      "listFilter": "Listefilter",
+      "allLocations": "Alle steder",
+      "allLists": "Alle lister",
+      "windowFilter": "Holdbarhetsvindu",
+      "anyWindow": "Alle vinduer",
+      "sort": "Sortering",
+      "sorts": {
+        "original": "Opprinnelig",
+        "expiry": "Holdbarhet",
+        "name": "Navn"
+      },
+      "icon": "Ikon",
+      "icons": {
+        "ac_unit": "Snøfnugg",
+        "kitchen": "Kjøleskap",
+        "shopping_cart": "Handlekurv",
+        "star_outline": "Stjerne"
+      },
+      "cancel": "Avbryt",
+      "add": "Legg til modus",
+      "save": "Lagre",
+      "edit": "Rediger",
+      "delete": "Slett",
+      "customBadge": "Egendefinert",
+      "deleted": "{name} er slettet",
+      "undo": "Angre"
     }
   },
   "shopping": {
