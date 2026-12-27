@@ -125,16 +125,35 @@ class AuthService implements IAuthService {
   @override
   /// Signs in a user with Google.
   ///
+  /// An anonymous guest is linked in place so the same account and data stay.
   /// Web uses the Firebase popup flow; native platforms use `google_sign_in`,
   /// which must be initialized once before [GoogleSignIn.authenticate].
   Future<UserCredential> signInWithGoogle() =>
       _reportingFailures('Google sign-in', () async {
+        final guest = _anonymousGuest();
+        if (guest != null) {
+          return _linkGoogleGuest(guest);
+        }
         if (_isWeb) {
           return _signInWithPopup(GoogleAuthProvider());
         }
         final credential = await _googleCredential();
         return _firebaseAuth.signInWithCredential(credential);
       });
+
+  User? _anonymousGuest() {
+    final user = _firebaseAuth.currentUser;
+    return user?.isAnonymous == true ? user : null;
+  }
+
+  /// Links Google to [guest]. Already-in-use failures propagate; the guest
+  /// session is left unchanged.
+  Future<UserCredential> _linkGoogleGuest(User guest) async {
+    if (_isWeb) {
+      return _runWebPopup(() => guest.linkWithPopup(GoogleAuthProvider()));
+    }
+    return guest.linkWithCredential(await _googleCredential());
+  }
 
   /// Throws [FirebaseAuthException] with `google-sdk-unavailable` when the
   /// native SDK is missing or has no usable client ID.
@@ -471,7 +490,7 @@ class AuthService implements IAuthService {
   }
 
   /// The signed-in account that another sign-in method can be added to. A
-  /// guest upgrades through [signUp] instead.
+  /// guest upgrades through [signUp] or [signInWithGoogle] instead.
   User _linkableUser() {
     final user = _firebaseAuth.currentUser;
     if (user == null || user.isAnonymous) {
