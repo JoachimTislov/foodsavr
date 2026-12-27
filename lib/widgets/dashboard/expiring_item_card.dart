@@ -75,14 +75,29 @@ class ExpiringItemCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 flex: 3,
-                child: Text(
-                  product.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    if (_location(product) case final location?)
+                      Text(
+                        location,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(width: 12),
@@ -118,4 +133,10 @@ class ExpiringItemCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _location(StockedProduct product) {
+  if (product.description.trim().isNotEmpty) return product.description.trim();
+  if (product.tags.isNotEmpty) return product.tags.first;
+  return product.product.store?.name;
 }

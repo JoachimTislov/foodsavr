@@ -37,6 +37,9 @@ class DashboardEntryPoints extends WatchingStatefulWidget {
   /// Whether more than one inventory exists, so items can move between them.
   final bool canTransfer;
 
+  /// Read-only `My data` floor: write actions drop out and JSON export stays.
+  final bool readOnly;
+
   final DashboardActions actions;
   final CollectionCreateFlow createFlow;
   final CameraCapability camera;
@@ -60,6 +63,7 @@ class DashboardEntryPoints extends WatchingStatefulWidget {
     required this.onChanged,
     this.hidden = const {},
     this.canTransfer = false,
+    this.readOnly = false,
   });
 
   @override
@@ -151,6 +155,29 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
           // Both create buttons share the guard, so either create disables
           // both.
           final creating = widget.createFlow.guard.busy.value;
+          if (widget.readOnly) {
+            return Wrap(
+              spacing: Material3Config.spacing12,
+              runSpacing: Material3Config.spacing12,
+              children: [
+                DashboardActionButton(
+                  icon: Icons.download,
+                  label: 'dashboard.exportStoredJson'.tr(),
+                  onTap: () => DashboardExportDialog.show(
+                    context,
+                    service: widget.exportService,
+                    authService: widget.authService,
+                    logger: widget.logger,
+                  ),
+                ),
+                DashboardActionButton(
+                  icon: Icons.delete_forever_outlined,
+                  label: 'dashboard.deleteAccountData'.tr(),
+                  onTap: () => GoRouter.maybeOf(context)?.go('/settings'),
+                ),
+              ],
+            );
+          }
           return Wrap(
             spacing: Material3Config.spacing12,
             runSpacing: Material3Config.spacing12,

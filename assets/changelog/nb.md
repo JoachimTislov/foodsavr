@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Dashbordet tilpasser seg modulene du har slått på: første gangs bruk skjuler tomme innsiktsfliser, teksten nevner varer, datoer og antall, og når redigeringsmoduler er av vises lagrede varer, sletting, JSON-eksport og en lenke til Innstillinger.
 - En gjest som fortsetter med Google beholder nå samme konto og data. Hvis den Google-kontoen allerede tilhører noen andre, blir gjesteøkten stående og feilen vises.
 - Angrede forbruk og kast teller ikke lenger enheter som er lagt tilbake i innsikt for matsvinn; bare enheter som ikke kunne legges tilbake, inngår i summene.
 - Personlige produktsider viser nå husholdningens lagerpartier, historikk og en kataloglenke når strekkoden matcher et delt produkt. Katalogen lister delte produkter med husholdningens eierskap, og et katalogprodukt viser skrivebeskyttede fakta med Legg til på lager og Handleliste.

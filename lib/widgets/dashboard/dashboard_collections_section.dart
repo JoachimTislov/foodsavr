@@ -42,6 +42,12 @@ class DashboardCollectionsSection extends StatelessWidget {
   /// leading.
   final ActionEdge actionEdge;
 
+  /// Optional item-name preview under a shopping list card.
+  final String? preview;
+
+  /// Suggested shopping count when auto shopping is on.
+  final int suggestedCount;
+
   const DashboardCollectionsSection({
     super.key,
     required this.createFlow,
@@ -54,6 +60,8 @@ class DashboardCollectionsSection extends StatelessWidget {
     required this.onChanged,
     this.offerRegistration = true,
     this.actionEdge = ActionEdge.trailing,
+    this.preview,
+    this.suggestedCount = 0,
   });
 
   Future<void> _create(BuildContext context) async {
@@ -130,6 +138,18 @@ class DashboardCollectionsSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Material3Config.spacing8),
+        if (isShoppingList && suggestedCount > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Material3Config.spacing8),
+            child: Text(
+              'dashboard.suggestedCount'.tr(
+                namedArgs: {'count': '$suggestedCount'},
+              ),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
         if (collections.isEmpty)
           CollectionKickstartCard(
             type: type,
@@ -140,7 +160,7 @@ class DashboardCollectionsSection extends StatelessWidget {
             offerRegistration: offerRegistration,
           )
         else
-          for (final collection in collections)
+          for (final collection in collections) ...[
             CollectionQuickActions(
               key: ValueKey(collection.id),
               collection: collection,
@@ -159,7 +179,30 @@ class DashboardCollectionsSection extends StatelessWidget {
                     routes.open<void>(context, CollectionIntent(collection.id)),
               ),
             ),
+            if (isShoppingList &&
+                (preview ?? _shoppingPreview(collection)).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: Material3Config.spacing8,
+                  bottom: Material3Config.spacing8,
+                ),
+                child: Text(
+                  preview ?? _shoppingPreview(collection),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
       ],
     );
   }
+}
+
+String _shoppingPreview(Collection collection) {
+  final names = [
+    for (final item in collection.textItems.values)
+      if (item.name.trim().isNotEmpty) item.name.trim(),
+  ];
+  return names.take(3).join(' · ');
 }

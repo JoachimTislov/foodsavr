@@ -135,7 +135,10 @@ Unshipped target pieces (`ModeFab`, Mode switcher configuration, scan-first add,
 | `DashboardEntryPoints` | `lib/widgets/dashboard/dashboard_entry_points.dart` | The dashboard quick actions: the ways to add, import and export data that the user has turned on, plus Import, which always stays | A12 |
 | `DashboardExportDialog` | `lib/widgets/dashboard/dashboard_export_dialog.dart` | Exports data from a modal, so the user stays on the dashboard. | A12 |
 | `DashboardInsightsSection` | `lib/widgets/dashboard/dashboard_insights_section.dart` | Compact statistics about the user's products, expiries, shopping lists and receipts | A12 |
+| `DashboardReadOnlyEmpty` | `lib/widgets/dashboard/dashboard_readonly_empty.dart` | Empty `My data` floor when editing modules are off | A12 |
 | `DashboardSectionGrid` | `lib/widgets/dashboard/dashboard_section_grid.dart` | Dashboard sections in rows | A12 |
+| `DashboardStoredItemsSection` | `lib/widgets/dashboard/dashboard_stored_items_section.dart` | Read-only stored items with delete and a Settings link | A12 |
+| `dashboardSummary` | `lib/widgets/dashboard/dashboard_summary.dart` | Concrete dashboard subtitle citing items, dates, stores, and counts | A12 |
 | `EstimatedCountBanner` | `lib/widgets/dashboard/estimated_count_banner.dart` | How many items have an estimated expiry date | A12 |
 | `ExpiredItemsSection` | `lib/widgets/dashboard/expired_items_section.dart` | Expired products, oldest first, shown above "Expiring Soon" | A12 |
 | `ExpiringItemCard` | `lib/widgets/dashboard/expiring_item_card.dart` | Dashboard row for a product that is expiring soon or already expired | A12 |
