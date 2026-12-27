@@ -5,10 +5,15 @@ import 'package:foodsavr/constants/legal_docs.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/test_translation_loader.dart';
+
+final _translations = MultiLocaleTestTranslationLoader();
+
 Widget _app(Widget child, {Locale locale = const Locale('en')}) {
   return EasyLocalization(
     supportedLocales: const [Locale('en'), Locale('nb')],
     path: 'assets/translations',
+    assetLoader: _translations,
     fallbackLocale: const Locale('en'),
     startLocale: locale,
     saveLocale: false,

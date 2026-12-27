@@ -59,6 +59,9 @@ List<String>? requiredFeatureModulesForRoute(
   if (anyOf != null) return anyOf;
   final module = featureModuleRoutes[path];
   if (module != null) return [module];
+  if (path.startsWith('/dashboard/registry/')) {
+    return const [FeatureModuleIds.sharedCatalog];
+  }
   return null;
 }
 

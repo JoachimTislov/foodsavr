@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Personal product pages now show household stock batches, history, and a catalog link when the barcode matches a shared product. The catalog lists shared products with household ownership, and a catalog product shows read-only facts with Add to inventory and Shopping list.
 - Settings About now opens Open-source licenses, a searchable list of bundled package notices with license-type filters.
 - Buttons, chips, and input fields no longer change border thickness on hover or keyboard focus; only the color changes, so nothing shifts while you interact.
 - Selection mode actions and the dashboard section headers (My Inventory, Shopping lists) now follow your "action edge" preference from Settings, docking their actions to the side you chose.

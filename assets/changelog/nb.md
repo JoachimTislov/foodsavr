@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Personlige produktsider viser nå husholdningens lagerpartier, historikk og en kataloglenke når strekkoden matcher et delt produkt. Katalogen lister delte produkter med husholdningens eierskap, og et katalogprodukt viser skrivebeskyttede fakta med Legg til på lager og Handleliste.
 - Om i innstillinger åpner nå Lisenser for åpen kildekode, en søkbar liste over lisensene til pakkene som følger med appen, med filter for lisenstype.
 - Knapper, chips og inputfelt endrer ikke lenger kanttykkelse ved peker eller tastaturfokus; bare fargen endres, så ingenting flytter seg mens du bruker dem.
 - Handlinger i valgmodus og overskriftene på dashbordet (Min inventar, Handlelister) følger nå innstillingen din for handlingskant fra Innstillinger.

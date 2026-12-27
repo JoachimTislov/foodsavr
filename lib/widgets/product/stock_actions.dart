@@ -108,16 +108,19 @@ class StockActions {
     StockedProduct product,
     InventoryCommandType type, {
     void Function(Product product)? onChanged,
+    int? quantity,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
-    var quantity = 1;
-    if (product.quantity > 1) {
+    var take = quantity ?? 1;
+    if (quantity == null && product.quantity > 1) {
       final picked = await AdaptiveSheet.show<int>(
         context,
         builder: (_) => _QuantityPicker(type: type, max: product.quantity),
       );
       if (picked == null) return;
-      quantity = picked;
+      take = picked;
+    } else if (quantity != null) {
+      take = quantity.clamp(1, product.quantity);
     }
     if (!context.mounted) return;
     if (!FeatureModuleScope.isEnabled(context, FeatureModuleIds.inventory)) {
@@ -141,7 +144,7 @@ class StockActions {
         messenger: messenger,
         product: product,
         type: type,
-        quantity: quantity,
+        quantity: take,
         showError: showError,
         onChanged: onChanged,
       );
@@ -162,7 +165,7 @@ class StockActions {
       final result = await service.takeStock(
         product.id,
         type: type,
-        quantity: quantity,
+        quantity: take,
       );
       final taken = result.commands.isEmpty
           ? result.units

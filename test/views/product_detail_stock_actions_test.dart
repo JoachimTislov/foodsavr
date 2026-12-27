@@ -111,11 +111,7 @@ void main() {
     );
     await pumpLocalized(tester, ProductDetailView(product: product));
 
-    await tester.tap(find.text('Used'));
-    await tester.pumpAndSettle();
-    expect(find.text('How many?'), findsOneWidget);
-    // Default stepper value is 1: consumes from the soonest-expiring batch.
-    await tester.tap(find.widgetWithText(FilledButton, 'Used').last);
+    await tester.tap(find.text('Mark 1 used'));
     await tester.pumpAndSettle();
 
     final afterTake = await harness.inventory.listEntries(
@@ -270,9 +266,7 @@ void main() {
       );
 
       // Consume 1 unit directly via InventoryApi and verify UI + Undo.
-      await tester.tap(find.text('Used'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Used').last);
+      await tester.tap(find.text('Mark 1 used'));
       await tester.pumpAndSettle();
 
       expect(await units(), 1);
@@ -287,7 +281,7 @@ void main() {
       expect(changedCalls, 2);
 
       // Add a new expiry entry via InventoryEntryApi without touching legacy products.
-      await tester.tap(find.text('Add a stock date'));
+      await tester.tap(find.text('Add expiry'));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.event));
       await tester.pumpAndSettle();
@@ -317,7 +311,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Add a stock date'), findsNothing);
+    expect(find.text('Add expiry'), findsNothing);
   });
 
   testWidgets('hides expired status while expiry tracking is off', (
@@ -363,9 +357,9 @@ void main() {
     );
 
     expect(find.text('Milk'), findsWidgets);
-    expect(find.text('Used'), findsNothing);
+    expect(find.text('Mark 1 used'), findsNothing);
     expect(find.text('Thrown away'), findsNothing);
-    expect(find.text('Add a stock date'), findsNothing);
+    expect(find.text('Add expiry'), findsNothing);
     expect(find.byTooltip('Edit product'), findsNothing);
     expect(find.byTooltip('Delete product'), findsOneWidget);
   });
@@ -415,7 +409,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Add a stock date'));
+      await tester.tap(find.text('Add expiry'));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.event));
       await tester.pumpAndSettle();
