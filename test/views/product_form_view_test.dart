@@ -32,9 +32,12 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/feature_modules.dart';
+import '../helpers/test_translation_loader.dart';
 import '../support/fake_product_repository.dart';
 import '../support/recording_error_reporter.dart';
 import '../support/app_flows.dart';
+
+final _translationLoader = MultiLocaleTestTranslationLoader();
 
 class _MockAuthService extends Mock implements IAuthService {}
 
@@ -145,6 +148,7 @@ void main() {
         EasyLocalization(
           supportedLocales: const [Locale('en')],
           path: 'assets/translations',
+          assetLoader: _translationLoader,
           fallbackLocale: const Locale('en'),
           child: Builder(
             builder: (context) => MaterialApp(
@@ -318,6 +322,7 @@ void main() {
         EasyLocalization(
           supportedLocales: const [Locale('en')],
           path: 'assets/translations',
+          assetLoader: _translationLoader,
           fallbackLocale: const Locale('en'),
           child: Builder(
             builder: (context) => MaterialApp(
@@ -368,6 +373,7 @@ void main() {
         EasyLocalization(
           supportedLocales: const [Locale('en')],
           path: 'assets/translations',
+          assetLoader: _translationLoader,
           fallbackLocale: const Locale('en'),
           child: Builder(
             builder: (context) => MaterialApp(

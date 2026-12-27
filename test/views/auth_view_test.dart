@@ -18,6 +18,10 @@ import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/test_translation_loader.dart';
+
+final _translationLoader = MultiLocaleTestTranslationLoader();
+
 class _MockAuthService extends Mock implements IAuthService {}
 
 class _MockUser extends Mock implements User {}
@@ -89,6 +93,7 @@ void main() {
       EasyLocalization(
         supportedLocales: const [Locale('en')],
         path: 'assets/translations',
+        assetLoader: _translationLoader,
         saveLocale: false,
         child: Builder(
           builder: (context) => MaterialApp.router(

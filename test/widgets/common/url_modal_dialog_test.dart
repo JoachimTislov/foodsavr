@@ -11,12 +11,17 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/test_translation_loader.dart';
+
+final _translationLoader = MultiLocaleTestTranslationLoader();
+
 class _MockUserController extends Mock implements UserController {}
 
 Widget _localizedApp(GoRouter router) {
   return EasyLocalization(
     supportedLocales: const [Locale('en'), Locale('nb')],
     path: 'assets/translations',
+    assetLoader: _translationLoader,
     fallbackLocale: const Locale('en'),
     child: Builder(
       builder: (context) => MaterialApp.router(
