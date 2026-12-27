@@ -551,7 +551,8 @@
     "original": "Default order",
     "expiry": "Soonest expiry",
     "name": "Name",
-    "noMatches": "No matching products"
+    "noMatches": "No matching products",
+    "noMatchesSubtitle": "None of your {count} items match the current search or filters."
   },
   "loyaltyCards": {
     "addToAppleWallet": "Add to Apple Wallet",

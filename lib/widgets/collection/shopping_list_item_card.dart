@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/stocked_product.dart';
+import '../../utils/app_theme.dart';
 import '../common/quick_actions.dart';
 
 /// A shopping-list row that keeps the bought toggle visible at all times and
@@ -89,86 +90,102 @@ class ShoppingListItemCard extends StatelessWidget {
         color: bought
             ? colorScheme.surfaceContainerHighest
             : colorScheme.surface,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: [
-              if (showBoughtToggle)
-                Checkbox(
-                  value: bought,
-                  onChanged: busy ? null : onBoughtChanged,
-                ),
-              Expanded(
-                child: InkWell(
-                  onTap: onTap,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        product.name,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          decoration: bought
-                              ? TextDecoration.lineThrough
-                              : null,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.listRow),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(
+              children: [
+                if (showBoughtToggle)
+                  Checkbox(
+                    value: bought,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onChanged: busy ? null : onBoughtChanged,
+                  ),
+                Expanded(
+                  child: InkWell(
+                    onTap: onTap,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: kMinInteractiveDimension,
                       ),
-                      if (product.description.isNotEmpty)
-                        Text(
-                          product.description,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            product.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              decoration: bought
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
+                          if (product.description.isNotEmpty)
+                            Text(
+                              product.description,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Decreasing to zero removes the item.
-                  IconButton(
-                    icon: Icon(
-                      product.quantity <= 1
-                          ? Icons.delete_outline
-                          : Icons.remove,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Decreasing to zero removes the item.
+                    IconButton(
+                      icon: Icon(
+                        product.quantity <= 1
+                            ? Icons.delete_outline
+                            : Icons.remove,
+                      ),
+                      tooltip: product.quantity <= 1
+                          ? 'collection.removeItem'.tr()
+                          : 'a11y.decreaseQuantity'.tr(),
+                      onPressed: busy ? null : onDecrease,
+                      constraints: const BoxConstraints(
+                        minWidth: kMinInteractiveDimension,
+                        minHeight: kMinInteractiveDimension,
+                      ),
                     ),
-                    tooltip: product.quantity <= 1
-                        ? 'collection.removeItem'.tr()
-                        : 'a11y.decreaseQuantity'.tr(),
-                    onPressed: busy ? null : onDecrease,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  // A fixed minimum keeps the buttons still while counting.
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 24),
-                    child: Text(
-                      '${product.quantity}',
-                      textAlign: TextAlign.center,
+                    // A fixed minimum keeps the buttons still while counting.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 24),
+                      child: Text(
+                        '${product.quantity}',
+                        textAlign: TextAlign.center,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add),
-                    tooltip: 'a11y.increaseQuantity'.tr(),
-                    onPressed: busy ? null : onIncrease,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-              PopupMenuButton<QuickAction>(
-                enabled: !busy,
-                onSelected: (action) => action.onSelected(),
-                itemBuilder: (context) => [
-                  for (final action in actions)
-                    PopupMenuItem(value: action, child: Text(action.label)),
-                ],
-              ),
-            ],
+                    IconButton(
+                      icon: const Icon(Icons.add),
+                      tooltip: 'a11y.increaseQuantity'.tr(),
+                      onPressed: busy ? null : onIncrease,
+                      constraints: const BoxConstraints(
+                        minWidth: kMinInteractiveDimension,
+                        minHeight: kMinInteractiveDimension,
+                      ),
+                    ),
+                  ],
+                ),
+                PopupMenuButton<QuickAction>(
+                  enabled: !busy,
+                  onSelected: (action) => action.onSelected(),
+                  itemBuilder: (context) => [
+                    for (final action in actions)
+                      PopupMenuItem(value: action, child: Text(action.label)),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

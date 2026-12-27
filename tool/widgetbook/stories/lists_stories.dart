@@ -133,6 +133,16 @@ WidgetbookCategory buildListsStories() {
               );
             },
           ),
+          WidgetbookUseCase(
+            name: 'Sort Menu',
+            builder: (context) {
+              return const DesignComparisonFrame(
+                widgetPath: 'lib/widgets/inventory/list_sort_menu.dart',
+                targetSubdir: 'modes/expiry',
+                child: _ListSortMenuPreview(),
+              );
+            },
+          ),
         ],
       ),
       WidgetbookComponent(
@@ -373,7 +383,6 @@ class _ListQueryPreviewState extends State<_ListQueryPreview> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ListSortMenu(state: _queryState),
               ListQueryControls(
                 state: _queryState,
                 products: products,
@@ -385,6 +394,30 @@ class _ListQueryPreviewState extends State<_ListQueryPreview> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ListSortMenuPreview extends StatefulWidget {
+  const _ListSortMenuPreview();
+
+  @override
+  State<_ListSortMenuPreview> createState() => _ListSortMenuPreviewState();
+}
+
+class _ListSortMenuPreviewState extends State<_ListSortMenuPreview> {
+  final _queryState = ListQueryState('widgetbook_sort');
+
+  @override
+  void dispose() {
+    _queryState.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(child: ListSortMenu(state: _queryState)),
     );
   }
 }

@@ -13,12 +13,17 @@ class ProductListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: ListTile(
-        leading: ProductIcon.fromProduct(product, size: AppSizes.control),
-        title: Text(product.name),
-        subtitle: product.description.isNotEmpty
-            ? Text(product.description)
-            : null,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSizes.listRow),
+        child: ListTile(
+          minTileHeight: AppSizes.listRow,
+          visualDensity: VisualDensity.standard,
+          leading: ProductIcon.fromProduct(product, size: AppSizes.control),
+          title: Text(product.name),
+          subtitle: product.description.isNotEmpty
+              ? Text(product.description)
+              : null,
+        ),
       ),
     );
   }

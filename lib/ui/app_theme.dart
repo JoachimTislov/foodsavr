@@ -18,8 +18,14 @@ abstract final class AppSizes {
   /// Icon box beside a card or row title.
   static const double iconBox = 48;
 
+  /// Standard search and text input minimum height.
+  static const double input = 52;
+
   /// Full-width button and navigation item.
   static const double controlLarge = 56;
+
+  /// Standard list row minimum height.
+  static const double listRow = 60;
 
   /// Icon box of a large navigation card.
   static const double iconBoxLarge = 64;

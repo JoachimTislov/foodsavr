@@ -99,7 +99,10 @@ class ProductCardDetails extends WatchingWidget {
                             icon: const Icon(Icons.edit_outlined, size: 20),
                             tooltip: 'a11y.editProduct'.tr(),
                             onPressed: onEdit,
-                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: kMinInteractiveDimension,
+                              minHeight: kMinInteractiveDimension,
+                            ),
                           ),
                         if (onDelete != null)
                           IconButton(
@@ -107,7 +110,10 @@ class ProductCardDetails extends WatchingWidget {
                             tooltip: 'a11y.deleteProduct'.tr(),
                             onPressed: onDelete,
                             color: colorScheme.error,
-                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: kMinInteractiveDimension,
+                              minHeight: kMinInteractiveDimension,
+                            ),
                           ),
                       ],
                     ),

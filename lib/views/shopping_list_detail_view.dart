@@ -32,7 +32,6 @@ import '../widgets/collection/swipe_to_remove.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/empty_state_widget.dart';
 import '../widgets/inventory/list_query_controls.dart';
-import '../widgets/inventory/list_sort_menu.dart';
 import '../widgets/inventory/selectable_item.dart';
 import '../widgets/product/add_product_quick_actions.dart';
 import 'add_product_to_collection_view.dart';
@@ -872,16 +871,7 @@ class _ShoppingListDetailViewState
           PinnedHeaderSliver(child: buildSelectionBar(shown)),
         SliverContentConstraint(
           slivers: [
-            SliverToBoxAdapter(
-              child: buildHeader(
-                shown,
-                trailing: ListSortMenu(
-                  state: query,
-                  showExpiry: false,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
+            SliverToBoxAdapter(child: buildHeader(shown)),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
@@ -1071,6 +1061,9 @@ class _ShoppingListDetailViewState
                 child: EmptyStateWidget(
                   icon: Icons.inventory_2_outlined,
                   title: 'listQuery.noMatches'.tr(),
+                  subtitle: 'listQuery.noMatchesSubtitle'.tr(
+                    namedArgs: {'count': '${items.length}'},
+                  ),
                 ),
               ),
           ],

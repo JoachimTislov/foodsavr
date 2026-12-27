@@ -16,7 +16,6 @@ import '../domains/intake/api.dart';
 import '../domains/inventory/api.dart';
 import '../widgets/inventory/bulk_actions.dart';
 import '../widgets/inventory/list_query_controls.dart';
-import '../widgets/inventory/list_sort_menu.dart';
 import '../widgets/inventory/selectable_item.dart';
 import '../widgets/inventory/selection_bar.dart';
 import '../models/stocked_product.dart';
@@ -344,7 +343,6 @@ class _ProductListViewState extends State<ProductListView> {
                           onPressed: () =>
                               context.push('/dashboard/catalog-jobs'),
                         ),
-                      ListSortMenu(state: _query, showExpiry: expiryOn),
                       ViewModeToggle(
                         viewMode: viewMode,
                         onModeChanged: (mode) {
@@ -377,7 +375,9 @@ class _ProductListViewState extends State<ProductListView> {
                   : 'listQuery.noMatches'.tr(),
               subtitle: _controller.products.isEmpty
                   ? 'product.addFirst'.tr()
-                  : null,
+                  : 'listQuery.noMatchesSubtitle'.tr(
+                      namedArgs: {'count': '${_controller.products.length}'},
+                    ),
             ),
           )
         else
