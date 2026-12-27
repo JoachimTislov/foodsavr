@@ -23,3 +23,6 @@ If applicable, add screenshots to help explain your problem.
  - Device: [e.g. Pixel 7, iPhone 14]
  - OS: [e.g. Android 14, iOS 17.4]
  - App Version: [e.g. 1.0.2]
+
+### Agent Session (agents only)
+`Agent-Session: <harness>:<id>` — leave empty for human-authored reports.

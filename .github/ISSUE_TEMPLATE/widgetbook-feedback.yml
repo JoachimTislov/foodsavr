@@ -42,6 +42,13 @@ body:
       description: Page URL where the finding was seen
     validations:
       required: false
+  - type: input
+    id: agent_session
+    attributes:
+      label: Agent Session (agents only)
+      description: 'Agent-Session: <harness>:<id>; leave empty for human-authored feedback'
+    validations:
+      required: false
   - type: textarea
     id: finding
     attributes:

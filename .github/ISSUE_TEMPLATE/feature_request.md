@@ -15,3 +15,6 @@ A clear and concise description of any alternative solutions or features you've 
 
 ### Additional Context
 Add any other context or screenshots about the feature request here.
+
+### Agent Session (agents only)
+`Agent-Session: <harness>:<id>` — leave empty for human-authored requests.
