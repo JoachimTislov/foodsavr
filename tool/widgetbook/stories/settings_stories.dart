@@ -7,6 +7,7 @@ import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/data_export_service.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/widgets/settings/custom_mode_sheet.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:foodsavr/views/open_source_licenses_view.dart';
 import 'package:foodsavr/views/profile_view.dart';
@@ -219,7 +220,7 @@ WidgetbookCategory buildSettingsStories() {
                 emptyAccount: false,
                 child: DesignComparisonFrame(
                   widgetPath: 'lib/widgets/settings/functionality_section.dart',
-                  targetSubdir: 'settings/mode-switcher/default',
+                  targetSubdir: 'settings/settings/default',
                   child: Scaffold(
                     body: SingleChildScrollView(
                       padding: const EdgeInsets.all(16),
@@ -361,13 +362,18 @@ WidgetbookCategory buildSettingsStories() {
                 child: DesignComparisonFrame(
                   widgetPath: 'lib/widgets/settings/mode_switcher_section.dart',
                   targetSubdir: 'settings/mode-switcher/default',
-                  child: const Scaffold(
+                  child: Scaffold(
                     body: SingleChildScrollView(
-                      padding: EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(16),
                       child: Column(
                         children: [
-                          ModeSwitcherSection(),
-                          ShowModeButtonSettings(),
+                          ModeSwitcherSection(
+                            modules: getIt<FeatureModuleResolver>(),
+                            collections: getIt<CollectionService>(),
+                            auth: getIt<IAuthService>(),
+                            logger: getIt<Logger>(),
+                          ),
+                          const ShowModeButtonSettings(),
                         ],
                       ),
                     ),
@@ -389,6 +395,38 @@ WidgetbookCategory buildSettingsStories() {
                   modeId: 'dashboard',
                   enabled: true,
                   pinned: true,
+                ),
+              );
+            },
+          ),
+          WidgetbookUseCase(
+            name: 'Custom mode row',
+            builder: (context) {
+              return Scaffold(
+                body: CustomModeConfigRow(
+                  name: 'Freezer stock',
+                  subtitle: 'Inventory · Freezer · Expiry',
+                  icon: 'ac_unit',
+                  onEdit: () {},
+                  onDelete: () {},
+                  onOpen: () {},
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'CustomModeSheet',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Add custom mode',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return const WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: Scaffold(
+                  body: CustomModeSheet(inventories: [], shoppingLists: []),
                 ),
               );
             },

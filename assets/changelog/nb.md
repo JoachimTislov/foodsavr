@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Innstillinger → Modusbytte lar deg lagre opptil tre egendefinerte modi, for eksempel Fryselager, som åpner lager, handleliste eller holdbarhet med et lagret filter. Sletting av en egendefinert modus kan angres.
 - Innstillinger lar deg nå velge, sortere og slå modi av eller på og velge side for den flytende modusknappen og startmodus. Sidemenyen og den flytende modusknappen følger den rekkefølgen med en gang.
 - Kompakte og mellomstore vinduer bytter nå modus med en flytende modusknapp i stedet for bunnlinjen eller skinnen, og skinnen starter på utvidede vinduer. Rulling ned trekker knappen inn til et ikon, og Innstillinger → Funksjonalitet kan skjule den.
 - Innstillinger er nå én side: alle delene (konto, utseende, funksjonalitet, data og tilkoblinger, og Om) ligger i én sentrert kolonne på alle vindusstørrelser.

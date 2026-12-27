@@ -1155,7 +1155,42 @@
       "startDashboard": "Dashboard",
       "startLastUsed": "Last used",
       "moveUp": "Move {mode} up",
-      "moveDown": "Move {mode} down"
+      "moveDown": "Move {mode} down",
+      "addCustom": "Add custom mode",
+      "addCustomCount": "Add custom mode ({count} of {max})",
+      "capReached": "You can save up to 3 custom modes.",
+      "addTitle": "Add custom mode",
+      "editTitle": "Edit custom mode",
+      "addSubtitle": "Saves a filtered view of Inventory, Shopping or Expiry (up to 3 custom modes).",
+      "name": "Mode name",
+      "baseView": "Base view",
+      "locationFilter": "Location filter",
+      "listFilter": "List filter",
+      "allLocations": "All locations",
+      "allLists": "All lists",
+      "windowFilter": "Expiry window",
+      "anyWindow": "Any window",
+      "sort": "Sort",
+      "sorts": {
+        "original": "Original",
+        "expiry": "Expiry",
+        "name": "Name"
+      },
+      "icon": "Icon",
+      "icons": {
+        "ac_unit": "Snowflake",
+        "kitchen": "Fridge",
+        "shopping_cart": "Cart",
+        "star_outline": "Star"
+      },
+      "cancel": "Cancel",
+      "add": "Add mode",
+      "save": "Save",
+      "edit": "Edit",
+      "delete": "Delete",
+      "customBadge": "Custom",
+      "deleted": "{name} deleted",
+      "undo": "Undo"
     }
   },
   "shopping": {

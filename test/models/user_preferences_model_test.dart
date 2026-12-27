@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/models/custom_mode.dart';
 import 'package:foodsavr/models/user_preferences_model.dart';
 
 Collection _inventory(String id) =>
@@ -15,6 +16,8 @@ void main() {
       expect(prefs.actionEdge, ActionEdge.trailing);
       expect(prefs.shownDashboardActions, isNull);
       expect(prefs.showModeButton, isTrue);
+      expect(prefs.customModes, isEmpty);
+      expect(prefs.currentModeId, 'dashboard');
     });
 
     test('JSON round trip preserves every field', () {
@@ -26,6 +29,17 @@ void main() {
         actionEdge: ActionEdge.leading,
         shownDashboardActions: {'addProduct', 'activity'},
         showModeButton: false,
+        customModes: [
+          CustomMode(
+            id: 'custom-1',
+            name: 'Freezer stock',
+            baseView: CustomModeBaseView.inventory,
+            collectionId: 'inv-freezer',
+            sort: 'expiry',
+            icon: 'ac_unit',
+          ),
+        ],
+        currentModeId: 'custom-1',
       );
       expect(UserPreferences.fromJson(prefs.toJson()), prefs);
     });

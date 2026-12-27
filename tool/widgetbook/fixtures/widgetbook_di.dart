@@ -82,6 +82,7 @@ void ensureWidgetbookDependencies() {
   final themeNotifier = _WidgetbookThemeNotifier();
   final prefsRepo = _InMemoryPreferencesRepository();
   final prefsController = PreferencesController(auth, prefsRepo, logger);
+  final modeSwitcher = ModeSwitcherService(prefsController);
 
   final collectionRepo = _InMemoryCollectionRepository(_store);
   final productRepo = _InMemoryProductRepository(_store);
@@ -183,9 +184,7 @@ void ensureWidgetbookDependencies() {
     ..registerSingleton<ThemeNotifier>(themeNotifier)
     ..registerSingleton<IPreferencesRepository>(prefsRepo)
     ..registerSingleton<PreferencesController>(prefsController)
-    ..registerSingleton<ModeSwitcherService>(
-      ModeSwitcherService(prefsController),
-    )
+    ..registerSingleton<ModeSwitcherService>(modeSwitcher)
     ..registerSingleton<ICollectionRepository>(collectionRepo)
     ..registerSingleton<IProductRepository>(productRepo)
     ..registerSingleton<InventoryApi>(inventoryApi)

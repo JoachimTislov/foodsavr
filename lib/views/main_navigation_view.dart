@@ -7,6 +7,7 @@ import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 import '../controllers/preferences_controller.dart';
 import '../models/action_edge.dart';
+import '../models/custom_mode.dart';
 import '../models/mode_switcher_preferences.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../routes/page_trail.dart';
@@ -14,6 +15,7 @@ import '../service_locator.dart';
 import '../services/feature_module_registry.dart';
 import '../services/mode_switcher_preferences.dart';
 import '../ui/app_mode.dart';
+import '../utils/custom_mode_icons.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/app_navigation_rail.dart';
 import '../widgets/common/mode_fab.dart';
@@ -31,11 +33,15 @@ class MainNavigationView extends StatefulWidget {
   /// keep those controls inside Settings.
   final Widget? taskBar;
 
+  /// Custom modes and the active global mode. Falls back to `getIt` when null.
+  final ModeSwitcherService? modes;
+
   const MainNavigationView({
     super.key,
     required this.navigationShell,
     this.statusBanner,
     this.taskBar,
+    this.modes,
   });
 
   @override
@@ -53,6 +59,12 @@ class _MainNavigationViewState extends State<MainNavigationView> {
       getIt.isRegistered<PreferencesController>()
       ? getIt<PreferencesController>()
       : null;
+
+  ModeSwitcherService? get _switcher =>
+      widget.modes ??
+      (getIt.isRegistered<ModeSwitcherService>()
+          ? getIt<ModeSwitcherService>()
+          : null);
 
   @override
   void initState() {
@@ -83,8 +95,10 @@ class _MainNavigationViewState extends State<MainNavigationView> {
   void _selectMode(_ShellDestination destination) {
     final mode = destination.mode;
     _modes.select(mode ?? ShellModeId.dashboard);
-    if (mode != null && getIt.isRegistered<ModeSwitcherService>()) {
-      getIt<ModeSwitcherService>().rememberMode(mode.name);
+    final switcher = _switcher;
+    if (mode != null && switcher != null) {
+      switcher.activate(mode.name);
+      switcher.rememberMode(mode.name);
     }
     setState(() {
       _fabOpen = false;
@@ -97,6 +111,20 @@ class _MainNavigationViewState extends State<MainNavigationView> {
       return;
     }
     _goBranch(destination.branch);
+  }
+
+  void _openCustomMode(CustomMode mode) {
+    _switcher?.activate(mode.id);
+    setState(() {
+      _fabOpen = false;
+      _peek = false;
+    });
+    final branch = mode.baseView == CustomModeBaseView.shopping ? 2 : 1;
+    PageTrail.branches[branch].popTo(null);
+    widget.navigationShell.goBranch(branch, initialLocation: true);
+    if (mode.baseView == CustomModeBaseView.expiry) {
+      GoRouter.of(context).go('/dashboard/my-products');
+    }
   }
 
   bool _handleScroll(ScrollNotification notification) {
@@ -115,9 +143,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
   Widget build(BuildContext context) {
     // `tr()` alone does not rebuild the labels on a language change.
     EasyLocalization.of(context);
-    final switcher = getIt.isRegistered<ModeSwitcherService>()
-        ? getIt<ModeSwitcherService>()
-        : null;
+    final switcher = _switcher;
     if (switcher != null) {
       return ListenableBuilder(
         listenable: switcher,
@@ -146,9 +172,14 @@ class _MainNavigationViewState extends State<MainNavigationView> {
       for (final destination in destinations)
         if (destination.mode != null) destination,
     ];
+    final custom = switcher?.customModes ?? const <CustomMode>[];
+    final currentCustom = switcher?.currentCustomMode;
     final settings = destinations.where((d) => d.mode == null).firstOrNull;
     final showModeButton = _preferences?.showModeButton ?? true;
-    final showFab = !size.isExpanded && modes.length > 1 && showModeButton;
+    final showFab =
+        !size.isExpanded &&
+        (modes.length + custom.length > 1) &&
+        showModeButton;
     final dockLeft = switcher != null
         ? switcher.fabEdge == ModeFabEdge.left
         : _preferences?.actionEdge == ActionEdge.leading;
@@ -156,6 +187,15 @@ class _MainNavigationViewState extends State<MainNavigationView> {
       onNotification: _handleScroll,
       child: AppBreadcrumbs(
         trail: PageTrail.branches[selectedIndex],
+        currentModeLabel: currentCustom?.name,
+        onNavigate: currentCustom != null
+            ? (target) {
+                if (target == '/dashboard') {
+                  switcher?.activate(ShellModeIds.dashboard);
+                }
+                context.go(target);
+              }
+            : null,
         child: banner == null
             ? shell
             : Column(
@@ -170,6 +210,8 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     if (size.isExpanded) {
       return _expandedShell(
         destinations: destinations,
+        custom: custom,
+        currentCustom: currentCustom,
         selectedIndex: selectedIndex,
         uri: uri,
         body: body,
@@ -238,8 +280,15 @@ class _MainNavigationViewState extends State<MainNavigationView> {
                       label: destination.label,
                       secondary: destination.secondary,
                     ),
+                  for (final mode in custom)
+                    ModeFabItem(
+                      id: mode.id,
+                      icon: customModeIcon(mode.icon),
+                      selectedIcon: customModeIcon(mode.icon),
+                      label: mode.name,
+                    ),
                 ],
-                selectedId: (nextMode ?? _modes.mode).name,
+                selectedId: currentCustom?.id ?? (nextMode ?? _modes.mode).name,
                 peek: _peek,
                 open: _fabOpen,
                 dockLeft: dockLeft,
@@ -249,6 +298,13 @@ class _MainNavigationViewState extends State<MainNavigationView> {
                   if (open) _peek = false;
                 }),
                 onSelected: (id) {
+                  final customMode = custom
+                      .where((item) => item.id == id)
+                      .firstOrNull;
+                  if (customMode != null) {
+                    _openCustomMode(customMode);
+                    return;
+                  }
                   final destination = modes
                       .where((item) => item.mode?.name == id)
                       .firstOrNull;
@@ -263,6 +319,8 @@ class _MainNavigationViewState extends State<MainNavigationView> {
 
   Widget _expandedShell({
     required List<_ShellDestination> destinations,
+    required List<CustomMode> custom,
+    required CustomMode? currentCustom,
     required int selectedIndex,
     required Uri? uri,
     required Widget body,
@@ -280,9 +338,17 @@ class _MainNavigationViewState extends State<MainNavigationView> {
       for (final destination in destinations)
         if (destination.mode == null) destination,
     ];
-    final all = [...primary, ...more, ...footer];
+    final allPredefined = [...primary, ...more, ...footer];
     final current = _currentDestination(destinations, selectedIndex, uri);
-    final position = current == null ? -1 : all.indexOf(current);
+    var position = current == null ? -1 : allPredefined.indexOf(current);
+    if (currentCustom != null) {
+      final customIndex = custom.indexWhere(
+        (mode) => mode.id == currentCustom.id,
+      );
+      if (customIndex >= 0) position = primary.length + customIndex;
+    } else if (position >= primary.length) {
+      position += custom.length;
+    }
 
     AppNavigationRailItem railItem(_ShellDestination item) =>
         AppNavigationRailItem(
@@ -291,17 +357,42 @@ class _MainNavigationViewState extends State<MainNavigationView> {
           label: item.label,
         );
 
+    final railItems = [
+      for (final item in primary) railItem(item),
+      for (final mode in custom)
+        AppNavigationRailItem(
+          icon: customModeIcon(mode.icon),
+          selectedIcon: customModeIcon(mode.icon),
+          label: mode.name,
+        ),
+    ];
+
+    void onRailSelected(int index) {
+      if (index < 0) return;
+      if (index < primary.length) {
+        _selectMode(primary[index]);
+        return;
+      }
+      final customIndex = index - primary.length;
+      if (customIndex < custom.length) {
+        _openCustomMode(custom[customIndex]);
+        return;
+      }
+      final rest = [...more, ...footer];
+      final restIndex = index - primary.length - custom.length;
+      if (restIndex >= 0 && restIndex < rest.length) {
+        _selectMode(rest[restIndex]);
+      }
+    }
+
     return Scaffold(
       body: Row(
         children: [
           AppNavigationRail(
             selectedIndex: position,
-            onDestinationSelected: (index) {
-              if (index < 0 || index >= all.length) return;
-              _selectMode(all[index]);
-            },
+            onDestinationSelected: onRailSelected,
             extended: extended,
-            items: [for (final item in primary) railItem(item)],
+            items: railItems,
             moreItems: [for (final item in more) railItem(item)],
             moreLabel: more.isEmpty ? null : 'modeFab.more'.tr(),
             footerItems: [for (final item in footer) railItem(item)],
