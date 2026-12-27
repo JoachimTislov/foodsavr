@@ -21,8 +21,11 @@ import 'package:foodsavr/widgets/settings/dashboard_action_section.dart';
 import 'package:foodsavr/widgets/settings/data_export_section.dart';
 import 'package:foodsavr/widgets/settings/domain_lifecycle_section.dart';
 import 'package:foodsavr/widgets/settings/feature_modules_section.dart';
+import 'package:foodsavr/widgets/settings/mode_config_row.dart';
+import 'package:foodsavr/widgets/settings/mode_switcher_section.dart';
 import 'package:foodsavr/widgets/settings/functionality_section.dart';
 import 'package:foodsavr/widgets/settings/settings_section_id.dart';
+import 'package:foodsavr/widgets/settings/show_mode_button_settings.dart';
 import 'package:foodsavr/widgets/settings/shorthand_toggles.dart';
 import 'package:foodsavr/widgets/settings/social_connections_section.dart';
 import 'package:logger/logger.dart';
@@ -340,6 +343,52 @@ WidgetbookCategory buildSettingsStories() {
                       ),
                     ),
                   ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'ModeSwitcherSection',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Predefined modes',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/widgets/settings/mode_switcher_section.dart',
+                  targetSubdir: 'settings/mode-switcher/default',
+                  child: const Scaffold(
+                    body: SingleChildScrollView(
+                      padding: EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          ModeSwitcherSection(),
+                          ShowModeButtonSettings(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'ModeConfigRow',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Pinned Dashboard',
+            builder: (context) {
+              return const Scaffold(
+                body: ModeConfigRow(
+                  modeId: 'dashboard',
+                  enabled: true,
+                  pinned: true,
                 ),
               );
             },

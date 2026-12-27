@@ -4,6 +4,7 @@ import '../constants/preferences_config.dart';
 import 'action_edge.dart';
 import 'collection_model.dart';
 import 'dashboard_entry_action.dart';
+import 'mode_switcher_preferences.dart';
 
 part 'user_preferences_model.freezed.dart';
 part 'user_preferences_model.g.dart';
@@ -64,6 +65,12 @@ abstract class UserPreferences with _$UserPreferences {
     /// Whether compact and medium windows show the mode switcher button.
     /// Default on. Turning it off hides the button and its clearance.
     @Default(true) bool showModeButton,
+
+    /// Mode switcher order, enabled modes, FAB edge, and start mode (#1126).
+    /// Distinct from [appMode] and [showModeButton].
+    @ModeSwitcherPreferencesConverter()
+    @Default(ModeSwitcherPreferences.defaults)
+    ModeSwitcherPreferences modeSwitcher,
   }) = _UserPreferences;
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>

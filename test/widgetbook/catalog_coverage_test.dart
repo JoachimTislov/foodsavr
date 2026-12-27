@@ -83,9 +83,11 @@ const _requiredCatalogTypes = <String, String>{
   'lib/widgets/settings/action_edge_section.dart': 'ActionEdgeSettings',
   'lib/widgets/settings/dashboard_action_section.dart':
       'DashboardActionSettings',
+  'lib/widgets/settings/mode_switcher_section.dart': 'ModeSwitcherSection',
+  'lib/widgets/settings/mode_config_row.dart': 'ModeConfigRow',
 };
 
-const _unshippedCatalogNames = <String>['ModeSwitcherSection'];
+const _unshippedCatalogNames = <String>[];
 
 final _tableRow = RegExp(r'^\| `([^`]+)` \| `([^`]+)` \|', multiLine: true);
 

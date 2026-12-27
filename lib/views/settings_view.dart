@@ -16,6 +16,7 @@ import '../services/camera_preference_service.dart';
 import '../services/collection_service.dart';
 import '../services/data_export_service.dart';
 import '../services/feature_module_resolver.dart';
+import '../services/mode_switcher_preferences.dart';
 import '../utils/theme_notifier.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/settings/about_section.dart';
@@ -23,6 +24,7 @@ import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/catalog_review_section.dart';
 import '../widgets/settings/data_export_section.dart';
 import '../widgets/settings/functionality_section.dart';
+import '../widgets/settings/mode_switcher_section.dart';
 import '../widgets/settings/settings_section.dart';
 import '../widgets/settings/settings_section_id.dart';
 import '../widgets/settings/social_connections_section.dart';
@@ -117,7 +119,14 @@ class _SettingsViewState extends State<SettingsView> {
                     const SizedBox(height: 24),
                     AppearanceSection(themeNotifier: _themeNotifier),
                     const SizedBox(height: 24),
-                    // Mode switcher card lands here in a later Settings PR.
+                    if (getIt.isRegistered<ModeSwitcherService>()) ...[
+                      ModeSwitcherSection(
+                        modules: getIt.isRegistered<FeatureModuleResolver>()
+                            ? getIt<FeatureModuleResolver>()
+                            : null,
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                     _functionality(),
                     const SizedBox(height: 24),
                     DataExportSection(

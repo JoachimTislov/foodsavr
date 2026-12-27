@@ -15,6 +15,7 @@ import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/services/mode_switcher_preferences.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/constants/public_routes.dart';
@@ -216,6 +217,9 @@ void main() async {
         getIt<Logger>(),
       );
       getIt.registerSingleton<PreferencesController>(preferencesController);
+      getIt.registerSingleton<ModeSwitcherService>(
+        ModeSwitcherService(preferencesController),
+      );
       collectionPreferencesController = CollectionPreferencesController(
         preferencesController,
         mockCollectionService,
@@ -350,8 +354,10 @@ void main() async {
           expect(find.text(splitLabel), findsOneWidget, reason: splitLabel);
         }
         // Non-admins must not see the Catalog review section (no blank pane).
-        expect(find.text('Catalog'), findsNothing);
+        expect(find.byIcon(Icons.fact_check_outlined), findsNothing);
         expect(find.text('BEHAVIOR'), findsOneWidget);
+        expect(find.text('MODE SWITCHER'), findsOneWidget);
+        expect(find.text('Show mode button'), findsOneWidget);
         expect(find.text('FEATURES'), findsOneWidget);
         expect(find.text('Barcode scanning'), findsOneWidget);
         expect(find.text('PERMISSIONS'), findsOneWidget);

@@ -2,7 +2,7 @@
 
 **`WIDGETS` = the real Flutter components currently shipped in `lib/widgets/` and `lib/views/`.** [PAGES.md](PAGES.md) remains the approved target end state. This inventory lists every current surface, then records only real gaps against `PAGES`. Live Widgetbook stories sit beside those target renders; target PNGs are not regenerated to copy today's UI.
 
-Unshipped target pieces (Mode switcher configuration, scan-first add, batch expiry capture) stay listed as gaps. They are not current `lib/` surfaces.
+Unshipped target pieces (custom saved-view modes, scan-first add, batch expiry capture) stay listed as gaps. They are not current `lib/` surfaces.
 
 ## Current views (`lib/views/`)
 
@@ -262,7 +262,9 @@ Unshipped target pieces (Mode switcher configuration, scan-first add, batch expi
 | `ExportSelectionPanel` | `lib/widgets/settings/export_selection_panel.dart` | Granular export for wide windows: everything, some, or one. | F3 |
 | `AppModeSection` | `lib/widgets/settings/app_mode_section.dart` | Bundled app-mode picker for module UI visibility only (#952) | F3 |
 | `FeatureModulesSection` | `lib/widgets/settings/feature_modules_section.dart` | Lets the user hide the feature modules they do not use (ADR 0008) | F3 |
-| `FunctionalitySection` | `lib/widgets/settings/functionality_section.dart` | How the app behaves: windows, action placement, modules, domains, camera access, and store connections. | F3 |
+| `FunctionalitySection` | `lib/widgets/settings/functionality_section.dart` | How the app behaves: windows, action placement, modules, domains, camera access, store connections, and Show mode button. | F3 |
+| `ModeConfigRow` | `lib/widgets/settings/mode_config_row.dart` | Settings row for one predefined mode: enable, Root or Sole mode lock, and reorder. | F13 |
+| `ModeSwitcherSection` | `lib/widgets/settings/mode_switcher_section.dart` | Mode switcher card: predefined modes, FAB edge, and start mode. | F13 |
 | `BehaviorSettings` | `lib/widgets/settings/functionality_section.dart` | Account-synced behavior preferences. | F3 |
 | `PasswordActionTile` | `lib/widgets/settings/password_action_tile.dart` | "Add password" for accounts that only sign in through a social provider, and "Forgot password" for accounts that have one | F3 |
 | `passwordErrorMessage` | `lib/widgets/settings/password_error_message.dart` | Explains why adding or resetting a password failed. | F3 |
@@ -341,11 +343,11 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 
 | Current widget / view | Path | Current behavior | Gap vs `PAGES` (`F3`, `F12`, `F13`) | Target PR |
 | --- | --- | --- | --- | --- |
-| `SettingsView` / `SettingsSectionId` / `ProfileView` | `lib/views/settings_view.dart`, `settings_section_id.dart`, `lib/views/profile_view.dart` | Single-page centered column: profile, merged appearance, functionality, data export, connections, and merged about | Inline `Mode switcher` card on the same column | PR 9 |
+| `SettingsView` / `SettingsSectionId` / `ProfileView` | `lib/views/settings_view.dart`, `settings_section_id.dart`, `lib/views/profile_view.dart` | Single-page centered column: profile, merged appearance, inline mode switcher, functionality, data export, connections, and merged about | Matches `F3` / `F13` | — |
 | `AppearanceSection` / `LanguageTogglePill` / `ThemeTogglePill` | `lib/widgets/settings/appearance_section.dart`, `shorthand_toggles.dart` | Unified Appearance card with theme and language toggle pills | Theme (`System | Light | Dark`) and Language (`English | Norsk`) segmented pills | — |
-| `FunctionalitySection` / `FeatureModulesSection` / `DomainLifecycleSection` / `ActionEdgeSettings` / `DashboardActionSettings` | `lib/widgets/settings/functionality_section.dart`, `feature_modules_section.dart`, `domain_lifecycle_section.dart`, `action_edge_section.dart`, `dashboard_action_section.dart` | Functionality controls on the single-page Settings column | Same controls; Functionality `Show mode button` hides `ModeFab` | PR 9 |
+| `FunctionalitySection` / `FeatureModulesSection` / `DomainLifecycleSection` / `ActionEdgeSettings` / `DashboardActionSettings` / `ShowModeButtonSettings` | `lib/widgets/settings/functionality_section.dart`, `feature_modules_section.dart`, `domain_lifecycle_section.dart`, `action_edge_section.dart`, `dashboard_action_section.dart`, `show_mode_button_settings.dart` | Functionality controls on the single-page Settings column including `Show mode button` | Matches `F3` | — |
 | `DataExportSection` / `SocialConnectionsSection` | `lib/widgets/settings/data_export_section.dart`, `social_connections_section.dart` | Data export and social connections on the single-page column | Fold into one **Data & connections** group | — |
 | `AboutSection` | `lib/widgets/settings/about_section.dart` | Unified About card (`What's new`, `Terms of service`, `Privacy policy`, `Open-source licenses`, `App version`) on the single-page column | Matches `F3` / `F12` | — |
 | `OpenSourceLicensesView` / `LicenseRow` / `LicenseTextViewer` | `lib/views/open_source_licenses_view.dart`, `lib/widgets/settings/license_*.dart` | Dedicated `/settings/licenses` route backed lazily by `LicenseRegistry.licenses`, SPDX filter chips, expanded split master-detail | Matches `F12` | — |
-| `ModeSwitcherSection` / `ModeConfigRow` *(missing)* | `lib/widgets/settings/mode_switcher_section.dart`, `mode_config_row.dart` *(new)* | Does not exist yet | Inline Settings card for global `mode` config: predefined enable/disable, drag + arrow reorder, `Root` & `Sole mode` locks, `Module off` link, FAB edge, start mode (v1) + state-constrained custom modes (v2); Functionality `Show mode button` permanently hides `ModeFab` | PR 9 / PR 10 |
+| `ModeSwitcherSection` / `ModeConfigRow` | `lib/widgets/settings/mode_switcher_section.dart`, `mode_config_row.dart` | Inline Settings card for predefined mode enable/disable, drag + arrow reorder, `Root` & `Sole mode` locks, `Module off` link, FAB edge, and start mode; `ModeFab` and `AppNavigationRail` follow stored order and edge | Custom saved-view modes | PR 10 |
 
