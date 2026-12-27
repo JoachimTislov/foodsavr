@@ -2,7 +2,7 @@
 
 **`WIDGETS` = the real Flutter components currently shipped in `lib/widgets/` and `lib/views/`.** [PAGES.md](PAGES.md) remains the approved target end state. This inventory lists every current surface, then records only real gaps against `PAGES`. Live Widgetbook stories sit beside those target renders; target PNGs are not regenerated to copy today's UI.
 
-Unshipped target pieces (`ModeFab`, consumer Global Catalog hub and product detail, Mode switcher configuration, scan-first add, batch expiry capture) stay listed as gaps. They are not current `lib/` surfaces.
+Unshipped target pieces (`ModeFab`, Mode switcher configuration, scan-first add, batch expiry capture) stay listed as gaps. They are not current `lib/` surfaces.
 
 ## Current views (`lib/views/`)
 
@@ -14,8 +14,10 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog hub and product deta
 | `BarcodeScanView` | `lib/views/barcode_scan_view.dart` | Camera barcode scan that resolves a catalog or local product. | — |
 | `BatchExpiryView` | `lib/views/batch_expiry_view.dart` | Registers expiry dates for many products in one session. | — |
 | `BetaRedeemView` | `lib/views/beta_redeem_view.dart` | Redeems a single-use beta invite. | — |
+| `CatalogHubView` | `lib/views/catalog_hub_view.dart` | Consumer catalog hub of shared GTIN products with household ownership. | C8 |
 | `CatalogJobsView` | `lib/views/catalog_jobs_view.dart` | Debug surface for shared-catalog enrichment jobs. | — |
-| `CatalogReviewQueueView` | `lib/views/catalog_review_queue_view.dart` | Admin queue of unpublished global-registry candidates. | C9 admin review; no consumer catalog detail |
+| `CatalogProductDetailView` | `lib/views/catalog_product_detail_view.dart` | Read-only shared catalog product with household stock bridge and add actions. | C9 |
+| `CatalogReviewQueueView` | `lib/views/catalog_review_queue_view.dart` | Admin queue of unpublished global-registry candidates. | C9 admin review |
 | `ChangelogView` | `lib/views/changelog_view.dart` | User-facing changelog grouped by date, shown as a modal. | F3 About |
 | `CollectionDetailScaffold` | `lib/views/collection_detail_base.dart` | Shared load, rename, delete, and selection state for collection detail screens. | A11 |
 | `CollectionDetailView` | `lib/views/collection_detail_view.dart` | Opens inventory or shopping-list detail for a collection. | A11 |
@@ -35,7 +37,7 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog hub and product deta
 | `NotFoundView` | `lib/views/not_found_view.dart` | Shown when a path matches no route. | — |
 | `OpenSourceLicensesView` | `lib/views/open_source_licenses_view.dart` | Searchable bundled-package license list with SPDX chips and a verbatim notice reader. | F12 |
 | `PendingItemsView` | `lib/views/pending_items_view.dart` | Keep, discard, match, or edit uncertain receipt lines. | A5 |
-| `ProductDetailView` | `lib/views/product_detail_view.dart` | Personal product card mixing stock summary, expiry, and stock actions. | C7 |
+| `ProductDetailView` | `lib/views/product_detail_view.dart` | Personal product with household batches, history, read-only floor, and catalog link. | C7 |
 | `ProductFormView` | `lib/views/product_form_view.dart` | Create or edit a product, including lookup and expiry drafts. | — |
 | `ProductListView` | `lib/views/product_list_view.dart` | All-products list with query, sort, view mode, and selection. | A11 Inventory / Expiry |
 | `ProfileView` | `lib/views/profile_view.dart` | Signed-in account, sign-in methods, sign out, and removal; embedded in Settings. | F3 Account |
@@ -206,6 +208,11 @@ Unshipped target pieces (`ModeFab`, consumer Global Catalog hub and product deta
 | `OcrScannerOverlay` | `lib/widgets/product/ocr_scanner_overlay.dart` | Decorative viewfinder overlay framing printed expiry dates in `ExpiryScanView`. | C7 / lists |
 | `ProductCardCompact` | `lib/widgets/product/product_card_compact.dart` | ProductCardCompact | C7 / lists |
 | `ProductCardDetails` | `lib/widgets/product/product_card_details.dart` | ProductCardDetails | C7 / lists |
+| `CatalogFactsList` | `lib/widgets/product/catalog_facts_list.dart` | Read-only shared GTIN facts for a catalog product. | C9 |
+| `CatalogProductRow` | `lib/widgets/product/catalog_product_row.dart` | One shared-catalog product on the catalog hub. | C8 |
+| `HouseholdStockBridge` | `lib/widgets/product/household_stock_bridge.dart` | Household stock status on a catalog product. | C9 |
+| `ProductHistorySection` | `lib/widgets/product/product_history_section.dart` | History events that mention one personal product. | C7 |
+| `StockBatchRow` | `lib/widgets/product/stock_batch_row.dart` | One household stock batch on the personal product screen. | C7 |
 | `ProductCardNormal` | `lib/widgets/product/product_card_normal.dart` | ProductCardNormal | C7 / lists |
 | `ProductDetailItem` | `lib/widgets/product/product_detail_item.dart` | Reusable widget for displaying a single detail item with icon, label and value | C7 / lists |
 | `ProductDetailsCard` | `lib/widgets/product/product_details_card.dart` | Card widget displaying detailed product information | C7 / lists |
@@ -323,9 +330,8 @@ Only surfaces that still differ from the approved target are listed here. Surfac
 
 | Current widget / view | Path | Current behavior | Gap vs `PAGES` (`C7`, `C9`) | Target PR |
 | --- | --- | --- | --- | --- |
-| `ProductDetailView` / `EntryDetailView` / `ProductDetailsCard` | `lib/views/product_detail_view.dart`, `entry_detail_view.dart`, `lib/widgets/product/product_details_card.dart` | Personal product and inventory-entry detail mix stock summary, quantity, and expiry | Separate personal stock batches, purchase/shelf-life history, read-only `inventoryData` floor, and explicit link to the Global Catalog entry (`C7`) | PR 6 |
-| `ExpiriesSection` / `StockActions` / `QuantitySection` | `lib/widgets/product/expiries_section.dart`, `stock_actions.dart`, `quantity_section.dart` | Draft batch list, used/thrown-away swipe and buttons, quantity steppers | Unified batch rows with expiry chips, `Mark 1 used` primary header CTA, `Move location` / `Add to Shopping` / `Thrown away` with Undo (`C7`) | PR 6 |
-| `ProductLookupPanel` / `CatalogReviewQueueView` *(no consumer catalog hub or detail)* | `lib/widgets/product/product_lookup_panel.dart`, `lib/views/catalog_review_queue_view.dart` | Lookup panel for adding items plus admin review queue; no user-facing Global Catalog hub or product detail view | Consumer **Global Catalog hub** (`C8`) and **product detail** (`C9`): shared read-only GTIN facts, observed shelf life, household stock bridge, `+ Add to inventory` / `+ Shopping list` | PR 6 |
+| `EntryDetailView` / `ProductDetailsCard` | `lib/views/entry_detail_view.dart`, `lib/widgets/product/product_details_card.dart` | Inventory-entry detail still mixes stock summary, quantity, and expiry | Align entry detail with personal product batches (`C7`) | PR 6 |
+| `ExpiriesSection` / `StockActions` / `QuantitySection` | `lib/widgets/product/expiries_section.dart`, `stock_actions.dart`, `quantity_section.dart` | Draft batch list, used/thrown-away swipe and buttons, quantity steppers | List swipe still uses Used / Thrown away; personal product uses `Mark 1 used` | PR 6 |
 
 ### 5. Settings, Licenses & Mode Switcher Configuration
 

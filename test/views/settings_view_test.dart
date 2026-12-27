@@ -52,7 +52,10 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import '../helpers/feature_modules.dart';
 import '../helpers/in_memory_preferences_repository.dart';
+import '../helpers/test_translation_loader.dart';
 import '../support/app_flows.dart';
+
+final _translations = MultiLocaleTestTranslationLoader();
 
 class _MockUser extends Mock implements User {}
 
@@ -302,6 +305,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -319,6 +323,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -368,6 +373,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: Builder(
               builder: (context) => MaterialApp(
@@ -408,6 +414,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -434,6 +441,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -468,6 +476,7 @@ void main() async {
             EasyLocalization(
               supportedLocales: const [Locale('en'), Locale('nb')],
               path: 'assets/translations',
+              assetLoader: _translations,
               fallbackLocale: const Locale('en'),
               startLocale: locale,
               child: Builder(
@@ -541,6 +550,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: Builder(
               builder: (context) => _TestWrapper.withRouter(context, router),
@@ -587,6 +597,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -611,6 +622,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -630,6 +642,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -656,6 +669,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -690,6 +704,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -720,6 +735,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -740,6 +756,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -777,6 +794,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: const _TestWrapper(child: SettingsView()),
           ),
@@ -807,6 +825,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             startLocale: const Locale('nb'),
             child: const _TestWrapper(child: SettingsView()),
@@ -826,6 +845,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: _TestWrapper(
               child: SettingsTaskBar(
@@ -882,6 +902,7 @@ void main() async {
             EasyLocalization(
               supportedLocales: const [Locale('en'), Locale('nb')],
               path: 'assets/translations',
+              assetLoader: _translations,
               fallbackLocale: const Locale('en'),
               child: FeatureModuleScope(
                 modules: modules,
@@ -910,6 +931,7 @@ void main() async {
             EasyLocalization(
               supportedLocales: const [Locale('en'), Locale('nb')],
               path: 'assets/translations',
+              assetLoader: _translations,
               fallbackLocale: const Locale('en'),
               child: FeatureModuleScope(
                 modules: modules,
@@ -936,6 +958,7 @@ void main() async {
             EasyLocalization(
               supportedLocales: const [Locale('en'), Locale('nb')],
               path: 'assets/translations',
+              assetLoader: _translations,
               fallbackLocale: const Locale('en'),
               child: FeatureModuleScope(
                 modules: modules,
@@ -972,6 +995,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: _TestWrapper(
               child: Scaffold(
@@ -1003,6 +1027,7 @@ void main() async {
             EasyLocalization(
               supportedLocales: const [Locale('en'), Locale('nb')],
               path: 'assets/translations',
+              assetLoader: _translations,
               fallbackLocale: const Locale('en'),
               child: Builder(
                 builder: (context) => MaterialApp(
@@ -1082,6 +1107,7 @@ void main() async {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translations,
             fallbackLocale: const Locale('en'),
             child: Builder(
               builder: (context) => _TestWrapper.withRouter(context, router),

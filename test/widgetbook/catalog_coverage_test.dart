@@ -51,6 +51,8 @@ const _requiredCatalogTypes = <String, String>{
   'lib/widgets/activity/activity_tile.dart#domain': 'DomainActivityTile',
   'lib/widgets/common/adaptive_sheet.dart': 'AdaptiveSheet',
   'lib/views/product_detail_view.dart': 'ProductDetailView',
+  'lib/views/catalog_hub_view.dart': 'CatalogHubView',
+  'lib/views/catalog_product_detail_view.dart': 'CatalogProductDetailView',
   'lib/views/entry_detail_view.dart': 'EntryDetailView',
   'lib/widgets/product/product_details_card.dart': 'ProductDetailsCard',
   'lib/widgets/product/expiries_section.dart': 'ExpiriesSection',
@@ -83,11 +85,7 @@ const _requiredCatalogTypes = <String, String>{
       'DashboardActionSettings',
 };
 
-const _unshippedCatalogNames = <String>[
-  'ModeFab',
-  'CatalogProductDetailView',
-  'ModeSwitcherSection',
-];
+const _unshippedCatalogNames = <String>['ModeFab', 'ModeSwitcherSection'];
 
 final _tableRow = RegExp(r'^\| `([^`]+)` \| `([^`]+)` \|', multiLine: true);
 

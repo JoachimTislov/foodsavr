@@ -21,3 +21,24 @@ class TestTranslationLoader extends AssetLoader {
   Future<Map<String, dynamic>> load(String path, Locale locale) async =>
       _translations;
 }
+
+/// Loads real translations for each requested locale without hitting
+/// `rootBundle.loadString`'s 50 KB isolate threshold in widget tests.
+class MultiLocaleTestTranslationLoader extends AssetLoader {
+  final Map<String, Map<String, dynamic>> _byLanguage;
+
+  MultiLocaleTestTranslationLoader([
+    Iterable<String> languages = const ['en', 'nb'],
+  ]) : _byLanguage = {
+         for (final code in languages)
+           code:
+               jsonDecode(
+                     File('assets/translations/$code.json').readAsStringSync(),
+                   )
+                   as Map<String, dynamic>,
+       };
+
+  @override
+  Future<Map<String, dynamic>> load(String path, Locale locale) async =>
+      _byLanguage[locale.languageCode] ?? _byLanguage['en']!;
+}

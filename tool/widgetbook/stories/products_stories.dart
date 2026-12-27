@@ -4,6 +4,8 @@ import 'package:foodsavr/domains/inventory/api.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/utils/user_error.dart';
+import 'package:foodsavr/views/catalog_hub_view.dart';
+import 'package:foodsavr/views/catalog_product_detail_view.dart';
 import 'package:foodsavr/views/catalog_review_queue_view.dart';
 import 'package:foodsavr/views/entry_detail_view.dart';
 import 'package:foodsavr/views/product_detail_view.dart';
@@ -183,6 +185,46 @@ WidgetbookCategory buildProductsStories() {
                         keepBarcodeLabel: 'Use barcode',
                       ),
                     ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'CatalogHubView',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Products directory',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/views/catalog_hub_view.dart',
+                  targetSubdir: 'products/catalog-browse/products',
+                  child: const CatalogHubView(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'CatalogProductDetailView',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Owned catalog product',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/views/catalog_product_detail_view.dart',
+                  targetSubdir: 'products/catalog/linked',
+                  child: CatalogProductDetailView(
+                    entry: KitchenFixtures.globalCatalogEntries().first,
                   ),
                 ),
               );

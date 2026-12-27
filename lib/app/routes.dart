@@ -23,7 +23,9 @@ import 'package:foodsavr/views/activity_view.dart';
 import 'package:foodsavr/views/auth_view.dart';
 import 'package:foodsavr/views/beta_redeem_view.dart';
 import 'package:foodsavr/views/barcode_scan_view.dart';
+import 'package:foodsavr/views/catalog_hub_view.dart';
 import 'package:foodsavr/views/catalog_jobs_view.dart';
+import 'package:foodsavr/views/catalog_product_detail_view.dart';
 import 'package:foodsavr/views/catalog_review_queue_view.dart';
 import 'package:foodsavr/views/changelog_view.dart';
 import 'package:foodsavr/views/open_source_licenses_view.dart';
@@ -343,8 +345,16 @@ final List<StatefulShellBranch> shellBranches = [
           GoRoute(
             path: 'registry',
             redirect: sharedCatalogRegistryRedirect,
-            builder: (context, state) =>
-                const ProductListView(showGlobalProducts: true),
+            builder: (context, state) => const CatalogHubView(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                redirect: sharedCatalogRegistryRedirect,
+                builder: (context, state) => CatalogProductDetailView(
+                  entryId: state.pathParameters['id'],
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: 'catalog-jobs',
