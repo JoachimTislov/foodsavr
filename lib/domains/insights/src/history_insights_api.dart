@@ -228,24 +228,69 @@ class HistoryInsightsApi implements InsightsApi {
     var consumedUnits = 0;
     var discardedUnits = 0;
     var revertedShortfallUnits = 0;
+    final revertedShortfalls = <(StockEffectKind, OperationId), int>{};
+    for (final event in events) {
+      if (event is StockEffectReverted) {
+        revertedShortfallUnits += event.shortfall;
+        final key = (event.effect, event.operationId);
+        final existing = revertedShortfalls[key];
+        if (existing == null || event.shortfall < existing) {
+          revertedShortfalls[key] = event.shortfall;
+        }
+      }
+    }
+
     final perProduct = <ProductId, _ProductUse>{};
+    void applyLines({
+      required List<StockLine> lines,
+      required StockEffectKind effect,
+      required OperationId operationId,
+      required bool isDiscard,
+    }) {
+      final lineUnits = [for (final line in lines) line.quantity.round()];
+      final totalUnits = lineUnits.fold<int>(0, (sum, units) => sum + units);
+      final shortfall = revertedShortfalls[(effect, operationId)];
+      var remaining = shortfall?.clamp(0, totalUnits < 0 ? 0 : totalUnits);
+      for (var i = 0; i < lines.length; i++) {
+        final rawUnits = lineUnits[i];
+        final units = switch (remaining) {
+          null => rawUnits,
+          final left when left <= 0 => 0,
+          final left => rawUnits <= left ? rawUnits : left,
+        };
+        if (remaining != null) {
+          remaining -= units;
+        }
+        if (units == 0) continue;
+        final product = lines[i].product;
+        if (isDiscard) {
+          discardedUnits += units;
+          _useOf(perProduct, product).discardedUnits += units;
+        } else {
+          consumedUnits += units;
+          _useOf(perProduct, product).consumedUnits += units;
+        }
+      }
+    }
+
     for (final event in events) {
       switch (event) {
-        case StockConsumed(:final lines):
-          for (final line in lines) {
-            final units = line.quantity.round();
-            consumedUnits += units;
-            _useOf(perProduct, line.product).consumedUnits += units;
-          }
-        case StockDiscarded(:final lines):
-          for (final line in lines) {
-            final units = line.quantity.round();
-            discardedUnits += units;
-            _useOf(perProduct, line.product).discardedUnits += units;
-          }
-        case StockEffectReverted(:final shortfall):
-          revertedShortfallUnits += shortfall;
-        case StockAdded() ||
+        case StockConsumed(:final operationId, :final lines):
+          applyLines(
+            lines: lines,
+            effect: StockEffectKind.consume,
+            operationId: operationId,
+            isDiscard: false,
+          );
+        case StockDiscarded(:final operationId, :final lines):
+          applyLines(
+            lines: lines,
+            effect: StockEffectKind.discard,
+            operationId: operationId,
+            isDiscard: true,
+          );
+        case StockEffectReverted() ||
+            StockAdded() ||
             ItemBought() ||
             ItemBuyRejected() ||
             PurchaseRecorded():

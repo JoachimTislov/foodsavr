@@ -86,12 +86,14 @@ StockEffectReverted stockEffectReverted(
   OwnerId ownerId,
   DateTime at, {
   int shortfall = 0,
+  StockEffectKind effect = StockEffectKind.add,
+  String? operationId,
 }) => StockEffectReverted(
   eventId: eventId,
   ownerId: ownerId,
   occurredAt: at,
-  operationId: OperationId(eventId),
-  effect: StockEffectKind.add,
+  operationId: OperationId(operationId ?? eventId),
+  effect: effect,
   shortfall: shortfall,
 );
 

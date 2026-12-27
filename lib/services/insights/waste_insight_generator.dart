@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../constants/product_categories.dart';
+import '../../contracts/domain_event.dart';
 import '../../contracts/ids.dart';
 import '../../domains/insights/api.dart';
 import '../../interfaces/i_inventory_event_repository.dart';
@@ -59,7 +60,11 @@ class WasteInsightGenerator implements InsightGenerator<WasteInsight> {
       final usage = await api.getActivityFeed(
         owner,
         since: previousStart,
-        kinds: const {ActivityKind.consumed, ActivityKind.discarded},
+        kinds: const {
+          ActivityKind.consumed,
+          ActivityKind.discarded,
+          ActivityKind.reverted,
+        },
       );
       // The current period and the top discarded products come from the
       // domain's own waste projection, which knows each product's category.
@@ -68,6 +73,37 @@ class WasteInsightGenerator implements InsightGenerator<WasteInsight> {
         since: now.subtract(_period),
       );
 
+      final revertedShortfalls = <(StockEffectKind, OperationId), int>{};
+      for (final entry in usage) {
+        final source = entry.sourceEvent;
+        if (source is StockEffectReverted) {
+          final key = (source.effect, source.operationId);
+          final existing = revertedShortfalls[key];
+          if (existing == null || source.shortfall < existing) {
+            revertedShortfalls[key] = source.shortfall;
+          }
+        }
+      }
+
+      int effectiveQuantityOf(ActivityFeedEntry entry) {
+        final key = switch (entry.sourceEvent) {
+          StockConsumed(:final operationId) => (
+            StockEffectKind.consume,
+            operationId,
+          ),
+          StockDiscarded(:final operationId) => (
+            StockEffectKind.discard,
+            operationId,
+          ),
+          _ => null,
+        };
+        if (key == null) return entry.quantity;
+        final shortfall = revertedShortfalls[key];
+        if (shortfall == null) return entry.quantity;
+        if (entry.quantity <= 0) return 0;
+        return shortfall.clamp(0, entry.quantity);
+      }
+
       final currentStart = now.subtract(_period);
       UsageTotals totalsOf(bool Function(DateTime at) inPeriod) {
         var used = 0;
@@ -75,9 +111,9 @@ class WasteInsightGenerator implements InsightGenerator<WasteInsight> {
         for (final entry in usage) {
           if (!inPeriod(entry.occurredAt)) continue;
           if (entry.kind == ActivityKind.consumed) {
-            used += entry.quantity;
-          } else {
-            discarded += entry.quantity;
+            used += effectiveQuantityOf(entry);
+          } else if (entry.kind == ActivityKind.discarded) {
+            discarded += effectiveQuantityOf(entry);
           }
         }
         return UsageTotals(used: used, discarded: discarded);
