@@ -6,6 +6,8 @@ Owner decision, in the owner's words: "Encode sessions into the repo natively, t
 
 ## Decision
 
+The named development convention of the new model, in the owner's words: the **ephemeral agent session** and **real-time repo state, development convention**. An agent session is disposable by design: it holds no durable identity in the repository, it encodes its intent, decisions and reasoning into the repo (commit messages, trailers, PR bodies, specs, issues) as it works, and then it is gone; nothing treats a session as a queryable long-lived record. The repository at any moment is the complete, current state: history questions are answered from the repo and GitHub as they are now, never from session-local or drifted snapshots.
+
 A session's intent, decisions and reasoning live in the repository itself: the enforced `Agent-Session` commit trailer, decision-bearing commit messages, PR bodies, issues, and ADRs. History questions are answered from Git, GitHub and Repowise, not from agent session records. `agentctl context`/`trace` and `pr_review.py investigate` derive history from Git and GitHub (trailers, PRs, issues) and from the bounded buffer below; they no longer use the projection/catalog machinery over the old records.
 
 ## Bounded audit buffer
