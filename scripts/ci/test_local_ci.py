@@ -231,6 +231,7 @@ class LocalCiTest(unittest.TestCase):
         self.assertTrue(ci.ci_filters(["packages/core/pubspec.yaml"])["deps"])
         self.assertFalse(any(ci.ci_filters(["scripts/github/merge_gate.py"])[k] for k in ("dart", "web", "deps")))
         self.assertTrue(ci.ci_filters(["specs/registries/feature-modules.yaml"])["dart"])
+        self.assertTrue(ci.ci_filters(["design/WIDGETS.md"])["dart"])
 
     def test_design_files_redeploy_hosting_without_docs_publish(self):
         files = [".gitignore", "design/README.md", "design/MAP.md", "design/map.json",
@@ -254,7 +255,8 @@ class LocalCiTest(unittest.TestCase):
         block = text.split("check_and_test() {", 1)[1].split("if grep -q", 1)[0]
         invocation = block.replace("\\\n", " ").split()
         scope = invocation[invocation.index("pull-request.yml") + 1:]
-        for area in ("lib", "packages", "test", "assets", "pubspec.yaml", "pubspec.lock",
+        for area in ("lib", "packages", "test", "assets", "design/WIDGETS.md",
+                     "pubspec.yaml", "pubspec.lock",
                      "analysis_options.yaml", "integration_test", "test_driver", ci.DART_WORKFLOW):
             self.assertIn(area, scope)
         self.assertNotIn("assets/translations", scope)
@@ -540,7 +542,7 @@ class LocalCiTest(unittest.TestCase):
         self.assertIsNotNone(re.search(r'\[ -z "\$\$SELECTED" \][\s\S]*?exit 1', recipe), recipe)
         for path in ("packages/core/pubspec.lock", "pubspec.lock", "assets/translations/en-US.json",
                      "assets/logo.png", "lib/main.dart", "integration_test/auth_test.dart",
-                     "scripts/ci/select_tests.dart"):
+                     "scripts/ci/select_tests.dart", "design/WIDGETS.md"):
             self.assertTrue(ci.ci_filters([path])["dart"], path)
         self.assertFalse(ci.ci_filters(["README.md"])["dart"])
         self.assertFalse(ci.ci_filters(["firestore.rules"])["dart"])

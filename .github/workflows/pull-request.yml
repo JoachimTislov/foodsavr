@@ -194,6 +194,7 @@ jobs:
               --require-job '^Check & Test$' --substantive-job '^Check & Test$' \
               --pr-reuse-jobs '^(Decide whether to run CI|Check & Test)$' \
               pull-request.yml ':(glob)**/*.dart' lib packages test assets \
+              design/WIDGETS.md \
               pubspec.yaml pubspec.lock analysis_options.yaml integration_test test_driver \
               .github/workflows/_reusable-dart-checks.yml
             if grep -q '^skip=true$' "$tmp"; then echo false; else echo true; fi

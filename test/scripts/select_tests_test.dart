@@ -109,5 +109,22 @@ void main() {
     test('an unrelated Dart file selects no fixture test', () {
       expect(fixtureTests({'lib/main.dart'}, testFiles), isEmpty);
     });
+
+    test('translation JSON selects the Widgetbook suite', () {
+      expect(
+        fixtureTests({'assets/translations/nb.json'}, testFiles),
+        containsAll([
+          'test/widgetbook/widgetbook_smoke_test.dart',
+          'test/widgetbook/catalog_coverage_test.dart',
+        ]),
+      );
+    });
+
+    test('WIDGETS.md selects the catalog inventory test', () {
+      expect(
+        fixtureTests({'design/WIDGETS.md'}, testFiles),
+        contains('test/widgetbook/catalog_coverage_test.dart'),
+      );
+    });
   });
 }
