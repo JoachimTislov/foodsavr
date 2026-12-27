@@ -118,6 +118,8 @@ void main() {
   testWidgets('hides the AppBar back button when breadcrumbs handle back', (
     tester,
   ) async {
+    final path = ValueNotifier<String>('/dashboard');
+    addTearDown(path.dispose);
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -138,8 +140,10 @@ void main() {
                 builder: (context) => TextButton(
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
-                      builder: (_) => AppBreadcrumbs(
-                        pathOverride: '/settings',
+                      builder: (_) => ValueListenableBuilder<String>(
+                        valueListenable: path,
+                        builder: (_, value, child) =>
+                            AppBreadcrumbs(pathOverride: value, child: child!),
                         child: CatalogReviewQueueView(
                           catalog: catalog,
                           viewer: reviewer,
@@ -160,9 +164,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BackButton), findsNothing);
 
+    // Compact single-segment root hides the bar so BackButton reappears.
     tester.view.physicalSize = const Size(400, 800);
     await tester.pumpAndSettle();
     expect(find.byType(BackButton), findsOneWidget);
+
+    // Compact nested route keeps the inline trail, hiding BackButton.
+    path.value = '/settings/catalog-review';
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsNothing);
   });
 }
 

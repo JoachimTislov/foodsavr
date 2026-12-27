@@ -148,6 +148,13 @@
     "tagline": "Mindre matsvinn, enklere måltider.",
     "loading": "Klargjør dashbordet…"
   },
+  "breadcrumbs": {
+    "catalog": "Katalog",
+    "inventory": "Lager",
+    "modeSwitcher": "Modusvelger",
+    "myData": "Mine data",
+    "shopping": "Handleliste"
+  },
   "camera": {
     "allow": "Tillat kamera",
     "enable": "Slå på kamera",

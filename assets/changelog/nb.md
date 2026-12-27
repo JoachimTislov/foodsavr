@@ -7,6 +7,7 @@
 - Knapper, chips og inputfelt endrer ikke lenger kanttykkelse ved peker eller tastaturfokus; bare fargen endres, så ingenting flytter seg mens du bruker dem.
 - Handlinger i valgmodus og overskriftene på dashbordet (Min inventar, Handlelister) følger nå innstillingen din for handlingskant fra Innstillinger.
 - Utløpsgjennomgang og kataloggjennomgang viser ikke lenger en ekstra tilbake-pil når brødsmulene allerede gir en vei tilbake.
+- Brødsmuler følger nå modus-stien på alle vindusstørrelser: nestede sider på kompakt bredde viser en innebygd sti, og medium og utvidede vinduer beholder en fullbredde-linje med etikettene Dashbord, Lager, Katalog og Mine data.
 
 ## 2026-12-26
 

@@ -125,13 +125,13 @@ WidgetbookCategory buildShellStories() {
             builder: (context) {
               final mode = appModeKnob(context);
               final samplePath = switch (mode) {
-                WidgetbookAppMode.inventory => '/my-inventory/col-fridge',
-                WidgetbookAppMode.expiry => '/my-inventory/expiry',
-                WidgetbookAppMode.shopping => '/shopping-lists/col-helg',
-                WidgetbookAppMode.activity => '/activity',
-                WidgetbookAppMode.catalog => '/registry',
+                WidgetbookAppMode.inventory => '/my-inventory',
+                WidgetbookAppMode.expiry => '/my-inventory',
+                WidgetbookAppMode.shopping => '/shopping-lists',
+                WidgetbookAppMode.activity => '/dashboard/activity',
+                WidgetbookAppMode.catalog => '/catalog',
                 WidgetbookAppMode.freezerStock => '/my-inventory',
-                WidgetbookAppMode.dashboard => '/settings/functionality',
+                WidgetbookAppMode.dashboard => '/settings/licenses',
               };
               return DesignComparisonFrame(
                 widgetPath: 'lib/widgets/common/app_breadcrumbs.dart',
@@ -156,8 +156,8 @@ WidgetbookCategory buildShellStories() {
                                 const SizedBox(height: 8),
                                 Text(
                                   WindowSize.of(context).isCompact
-                                      ? 'Compact viewport hides the desktop breadcrumb bar in current lib/.'
-                                      : 'Medium & Expanded viewports render the breadcrumb bar above content.',
+                                      ? 'Compact windows show an inline trail when the path is nested.'
+                                      : 'Medium and expanded windows show a full-width breadcrumb bar.',
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
