@@ -150,8 +150,9 @@ List<String> resolveSpec(String spec, String dir) {
 ///
 /// Dart changes are selected by their import closure; these edits are data
 /// files, so they are mapped explicitly (goldens to their suite, the domain
-/// registry and schemas to the validating tests, other fixtures to the tests
-/// that mention them).
+/// registry and schemas to the validating tests, translations to the
+/// Widgetbook suite, `design/WIDGETS.md` to the catalog inventory test, and
+/// other fixtures to the tests that mention them).
 Set<String> fixtureTests(Set<String> changed, List<String> testFiles) {
   final selected = <String>{};
 
@@ -169,6 +170,12 @@ Set<String> fixtureTests(Set<String> changed, List<String> testFiles) {
         file.startsWith('specs/schemas/')) {
       selected.add('test/scripts/domains_registry_test.dart');
       selected.add('test/constants/legal_docs_test.dart');
+    }
+    if (file.startsWith('assets/translations/') && file.endsWith('.json')) {
+      addUnder('test/widgetbook');
+    }
+    if (file == 'design/WIDGETS.md') {
+      selected.add('test/widgetbook/catalog_coverage_test.dart');
     }
   }
 

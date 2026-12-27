@@ -121,6 +121,7 @@ GROUPS: dict[str, Group] = {
     ),
     "dart": Group(
         paths=["**.dart", "lib/**", "packages/**", "test/**", "assets/**",
+               "design/WIDGETS.md",
                "specs/registries/feature-modules.yaml",
                "deploy/remote-config/**",
                "scripts/ci/*.dart", "scripts/infra/*.dart", "scripts/ci/di_roots_baseline.txt",

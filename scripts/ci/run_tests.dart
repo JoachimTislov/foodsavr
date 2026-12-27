@@ -2,6 +2,7 @@
 // runs the selected slice (SELECTED_FILES or ALL when FORCE_ALL), skipping
 // any test whose per-test input hash matches a previously green run.
 // Hash = test file + transitive imports (via select_tests.dart closure) +
+// fixture inputs that select the test (Widgetbook translations, WIDGETS.md) +
 // flutter/dart SDK version, stored in .test-hashes/<sanitized>.json.
 import 'dart:convert';
 import 'dart:io';
@@ -85,8 +86,28 @@ Set<String> transitiveDeps(String entry) {
   return seen;
 }
 
+/// Non-Dart files that select a test and must therefore invalidate its hash.
+List<String> fixtureHashInputs(String test) {
+  final inputs = <String>[];
+  if (test.startsWith('test/widgetbook/')) {
+    final translations = Directory('assets/translations');
+    if (translations.existsSync()) {
+      for (final file in translations.listSync()) {
+        if (file is File && file.path.endsWith('.json')) {
+          inputs.add('assets/translations/${file.uri.pathSegments.last}');
+        }
+      }
+    }
+  }
+  if (test == 'test/widgetbook/catalog_coverage_test.dart' &&
+      File('design/WIDGETS.md').existsSync()) {
+    inputs.add('design/WIDGETS.md');
+  }
+  return inputs;
+}
+
 Future<String> hashOf(String test) async {
-  final deps = transitiveDeps(test).toList()..sort();
+  final deps = transitiveDeps(test).toList();
   // Package tests also depend on the package manifest and lints, which select
   // them (select_tests.dart) and must therefore invalidate cached-green runs.
   if (test.startsWith('$corePackageDir/')) {
@@ -99,6 +120,8 @@ Future<String> hashOf(String test) async {
       if (File(input).existsSync()) deps.add(input);
     }
   }
+  deps.addAll(fixtureHashInputs(test));
+  deps.sort();
   final sink = StringBuffer();
   for (final dep in deps) {
     sink.write(dep);
