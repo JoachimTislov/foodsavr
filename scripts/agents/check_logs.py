@@ -13,6 +13,35 @@ import event_log as el  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# ADR 0015: the ledger and session index form a bounded audit buffer of at most
+# 50 records in total (aim for the tens, not the cap); per-event files are deleted.
+BUFFER_CAP = 50
+
+
+def buffer_count(root: Path) -> tuple[int, str]:
+    """Total records held by the audit buffer, with a per-part breakdown."""
+    parts: list[str] = []
+    total = 0
+    for rel in (el.LEGACY_LEDGER_REL, el.LEGACY_SESSIONS_REL):
+        path = root / rel
+        if path.is_file():
+            count = sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+            total += count
+            parts.append(f"{rel.as_posix()}: {count}")
+    events = root / el.EVENTS_REL
+    if events.is_dir():
+        count = len(el.event_files(events))
+        total += count
+        parts.append(f"{el.EVENTS_REL.as_posix()}: {count}")
+    return total, "; ".join(parts) or "empty"
+
+
+def check_buffer(root: Path) -> list[str]:
+    total, parts = buffer_count(root)
+    if total > BUFFER_CAP:
+        return [f"agent audit buffer exceeds {BUFFER_CAP} records ({total}: {parts}); prune it to the cap (ADR 0015)"]
+    return []
+
 
 def reject_constant(value: str) -> None:
     raise ValueError(f"non-JSON number: {value}")
@@ -60,7 +89,7 @@ def main() -> int:
     paths = subprocess.check_output(
         ["git", "ls-files", "-z"], cwd=ROOT,
     ).decode().rstrip("\0").split("\0")
-    errors = check(ROOT, paths)
+    errors = check(ROOT, paths) + check_buffer(ROOT)
     for error in errors:
         print(error)
     if not errors:

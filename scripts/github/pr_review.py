@@ -26,12 +26,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/agents"))
-import event_log  # noqa: E402
 
-DEFAULT_EVENTS = ROOT / ".agents/events"
 DEFAULT_HISTORY = ROOT / ".agents/reviews/history.jsonl"
-DEFAULT_SESSIONS = ROOT / ".agents/sessions/index.jsonl"
-DEFAULT_LEDGER = ROOT / ".agents/ledger.jsonl"
 DEFAULT_ROUTER = ROOT / ".agents/runners/router.json"
 DEFAULT_WORKFLOW = ROOT / ".agents/workflows/integrate-pr.json"
 DEFAULT_OWNER_MERGE = ROOT / ".agents/reviews/owner-merge.json"
@@ -414,16 +410,6 @@ def load_history(path: Path = DEFAULT_HISTORY) -> list[dict[str, Any]]:
             raise ValueError(f"{path}:{number}: record must be a JSON object")
         records.append(item)
     return records
-
-
-def load_log(path: Path, stream: str, events_dir: Path | None = None) -> list[dict[str, Any]]:
-    """Legacy log file plus the per-event files of `stream` (#397); events apply to the repository logs only."""
-    rows = load_history(path) if path.exists() else []
-    if events_dir is None and path in (DEFAULT_SESSIONS, DEFAULT_LEDGER):
-        events_dir = DEFAULT_EVENTS
-    if events_dir is not None:
-        rows += [{k: v for k, v in row.items() if k != "stream"} for row in event_log.read_events(events_dir, stream)]
-    return rows
 
 
 def validate_history_record(record: dict[str, Any]) -> None:
@@ -1906,13 +1892,9 @@ def investigate(
     until: str | None = None,
     max_count: int = 30,
     history_path: Path = DEFAULT_HISTORY,
-    sessions_path: Path = DEFAULT_SESSIONS,
-    ledger_path: Path = DEFAULT_LEDGER,
 ) -> dict[str, Any]:
-    """Correlate git commits/merges with review history, agent sessions, and ledger events."""
+    """Correlate git commits/merges with review history and Agent-Session trailers (ADR 0015)."""
     history = load_history(history_path) if history_path.exists() else []
-    sessions = load_log(sessions_path, "sessions")
-    ledger = load_log(ledger_path, "ledger")
 
     log_args = ["log", f"--max-count={max_count}", "--format=%H"]
     if since:
@@ -1964,27 +1946,8 @@ def investigate(
         if filter_paths and not overlap:
             continue
 
-        # Map sessions from index.jsonl by commit SHA prefix or PR reference
-        matched_sessions: list[dict[str, Any]] = []
-        for sess in sessions:
-            sess_commits = [str(c) for c in sess.get("commits", [])]
-            sess_prs = [str(p) for p in sess.get("prs", [])]
-            sha_hit = any(sha.startswith(c) or c.startswith(sha[:7]) for c in sess_commits if c)
-            pr_hit = any(f"#{p}" in sess_prs for p in info["prs"])
-            id_hit = sess.get("session_id") in info["session_ids"]
-            if sha_hit or pr_hit or id_hit:
-                matched_sessions.append({
-                    "session_id": sess.get("session_id"),
-                    "provider": sess.get("provider"),
-                    "harness": sess.get("harness"),
-                    "prs": sess_prs,
-                    "summary": sess.get("summary"),
-                })
-                for p_ref in sess_prs:
-                    if p_ref.startswith("#") and p_ref[1:].isdigit():
-                        p_int = int(p_ref[1:])
-                        if p_int not in info["prs"]:
-                            info["prs"].append(p_int)
+        # Sessions come from the commits' Agent-Session trailers; the audit buffer is not a history source (ADR 0015)
+        matched_sessions = [{"session_id": session_id} for session_id in info["session_ids"]]
 
         # Also check if commit SHA matches a review's head_sha
         matched_reviews: list[dict[str, Any]] = list(reviews_by_sha.get(sha, []))
@@ -2005,17 +1968,9 @@ def investigate(
         if pr_filter is not None and pr_filter not in info["prs"]:
             continue
 
-        # Match ledger events mentioning the commit or PR
-        matched_ledger: list[dict[str, Any]] = []
-        for entry in ledger:
-            text = json.dumps(entry)
-            if sha[:7] in text or any(f"#{p}" in text or f"PR {p}" in text for p in info["prs"]):
-                matched_ledger.append(entry)
-
         info["overlapping_files"] = overlap
         info["reviews"] = matched_reviews
         info["sessions"] = matched_sessions
-        info["ledger_events"] = matched_ledger[:5]
         commit_reports.append(info)
 
         for p_num in info["prs"]:
@@ -2125,7 +2080,6 @@ def bisect_learn(
     failure_signature: str = "",
     record: bool = True,
     history_path: Path = DEFAULT_HISTORY,
-    sessions_path: Path = DEFAULT_SESSIONS,
     deeper_review_caught: bool | None = None,
 ) -> dict[str, Any]:
     """Run dual-level git bisect (merge-level then branch-level) and record an escalating incident."""
@@ -2166,27 +2120,14 @@ def bisect_learn(
     candidate_prs = list(dict.fromkeys([*merge_info["prs"], *culprit_info["prs"]]))
 
     history = load_history(history_path) if history_path.exists() else []
-    sessions = load_log(sessions_path, "sessions")
 
-    # Map culprit commit to PR via review history or sessions index if not in commit message
+    # Map culprit commit to PR via review history if not in commit message (ADR 0015: no session records)
     for rec in history:
         if rec.get("type") == "review":
             r_sha = str(rec.get("head_sha") or "")
             if _same_commit(r_sha, introducing_culprit) or _same_commit(r_sha, merge_culprit):
                 if isinstance(rec.get("pr"), int) and rec["pr"] not in candidate_prs:
                     candidate_prs.append(rec["pr"])
-
-    for sess in sessions:
-        sess_commits = [str(c) for c in sess.get("commits", [])]
-        if any(
-            _same_commit(c, introducing_culprit) or _same_commit(c, merge_culprit)
-            for c in sess_commits
-        ):
-            for p_ref in sess.get("prs", []):
-                if isinstance(p_ref, str) and p_ref.startswith("#") and p_ref[1:].isdigit():
-                    p_int = int(p_ref[1:])
-                    if p_int not in candidate_prs:
-                        candidate_prs.append(p_int)
 
     culprit_pr = candidate_prs[0] if candidate_prs else None
     original_review: dict[str, Any] | None = None
@@ -3365,8 +3306,6 @@ def cmd_investigate(args: argparse.Namespace) -> int:
         until=args.until,
         max_count=args.max_count,
         history_path=Path(args.history),
-        sessions_path=Path(args.sessions),
-        ledger_path=Path(args.ledger),
     )
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
@@ -3383,7 +3322,6 @@ def cmd_bisect_learn(args: argparse.Namespace) -> int:
         failure_signature=args.failure_signature or "",
         record=not args.no_record,
         history_path=Path(args.history),
-        sessions_path=Path(args.sessions),
         deeper_review_caught={"yes": True, "no": False}.get(args.deeper_review_caught or ""),
     )
     print(json.dumps(report, indent=2, sort_keys=True))
@@ -3479,8 +3417,6 @@ def build_parser() -> argparse.ArgumentParser:
     inv_p.add_argument("--max-count", type=int, default=30)
     inv_p.add_argument("--repo-root", default=str(ROOT))
     inv_p.add_argument("--history", default=str(DEFAULT_HISTORY))
-    inv_p.add_argument("--sessions", default=str(DEFAULT_SESSIONS))
-    inv_p.add_argument("--ledger", default=str(DEFAULT_LEDGER))
 
     bisect_p = sub.add_parser("bisect-learn", help="Run dual-level git bisect and record an escalating incident")
     bisect_p.add_argument("--good", required=True, help="Known good commit/ref")
@@ -3494,7 +3430,6 @@ def build_parser() -> argparse.ArgumentParser:
     bisect_p.add_argument("--deeper-review-caught", choices=["yes", "no"], help="Evidence from a retrospective deeper review; omitted means unknown")
     bisect_p.add_argument("--repo-root", default=str(ROOT))
     bisect_p.add_argument("--history", default=str(DEFAULT_HISTORY))
-    bisect_p.add_argument("--sessions", default=str(DEFAULT_SESSIONS))
 
     inc_p = sub.add_parser("record-incident", help="Record a post-merge regression incident directly")
     inc_p.add_argument("--deeper-review-caught", choices=["yes", "no"], help="Evidence from a retrospective deeper review; omitted means unknown")

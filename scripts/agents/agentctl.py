@@ -503,12 +503,12 @@ def commit_rationale(connection: sqlite3.Connection, database: Path, term: str, 
     hits = tf.search_commits(connection, term, min(limit, 5))
     if not hits:
         return []
+    # Bounded audit buffer (ADR 0015): recent records only, never the authoritative history.
     sessions, ledger = records(INDEX), ledger_rows()
     direct = tf.DirectFacts(ROOT, sessions, ledger, equivalence_cache(database))
-    facts = tf.ProjectionFacts.from_connection(connection, ROOT, INDEX, ledger_path(), direct, log_events_dir(INDEX)) or direct
     result = []
     for hit in hits:
-        traced = tr.trace(ROOT, hit["sha"], sessions, ledger, False, facts)
+        traced = tr.trace(ROOT, hit["sha"], sessions, ledger, False, direct)
         result.append({**hit, "sessions": [{"session_id": s["session_id"], "summary": s["summary"], "via": s["via"]} for s in traced["sessions"]],
                        "equivalents": [eq for c in traced["commits"] for eq in c["equivalents"]]})
     return result
@@ -549,16 +549,17 @@ def context(args: argparse.Namespace) -> int:
         "FROM document_search WHERE document_search MATCH ? ORDER BY bm25(document_search) LIMIT ?",
         (search_phrase(args.term), args.limit),
     ).fetchall()
-    session_rows = connection.execute(
-        "SELECT session_id, provider, harness, status, summary FROM sessions ORDER BY started_at DESC"
-    ).fetchall()
+    # Bounded audit buffer (ADR 0015): scan the recent records directly, not the catalog projection.
     terms = [term.casefold() for term in args.term.split() if term]
     sessions = []
-    for row in session_rows:
-        session_references = session_reference_map(connection, row["session_id"])
-        searchable = f"{row['session_id']} {row['summary']} {json.dumps(session_references)}".casefold()
+    for record in records(INDEX):
+        references = {f"{field[:-1]}": [str(value) for value in record.get(field, [])]
+                      for field in ("issues", "prs", "sources")}
+        searchable = f"{record.get('session_id')} {record.get('summary')} {json.dumps(references)}".casefold()
         if any(term in searchable for term in terms):
-            sessions.append({**dict(row), "references": session_references})
+            sessions.append({"session_id": record.get("session_id"), "provider": record.get("provider"),
+                             "harness": record.get("harness"), "status": record.get("status"),
+                             "summary": record.get("summary"), "references": references})
         if len(sessions) >= args.limit:
             break
     runs = connection.execute(
@@ -578,8 +579,10 @@ def context(args: argparse.Namespace) -> int:
     except ValueError:
         pass  # Free-text queries use the local catalog.
     else:
-        result["trace"] = tr.trace(ROOT, args.term, history, ledger_rows(),
-                                   getattr(args, "online", False) or os.environ.get("AGENTCTL_ONLINE") == "1")
+        ledger = ledger_rows()
+        result["trace"] = tr.trace(ROOT, args.term, history, ledger,
+                                   getattr(args, "online", False) or os.environ.get("AGENTCTL_ONLINE") == "1",
+                                   tf.DirectFacts(ROOT, history, ledger, equivalence_cache(Path(args.database).expanduser())))
     print(json.dumps(result, indent=2))
     return 0
 
@@ -1283,10 +1286,9 @@ def trace_command(args: argparse.Namespace) -> int:
     root = Path(args.root).expanduser()
     online = getattr(args, "online", False) or os.environ.get("AGENTCTL_ONLINE") == "1"
     index = Path(args.index).expanduser()
-    sessions, ledger = records(index), ledger_rows()
-    direct = tf.DirectFacts(root, sessions, ledger, equivalence_cache(Path(args.database).expanduser()))
-    facts = None if args.no_projection else tf.ProjectionFacts.open(Path(args.database).expanduser(), root, index, ledger_path(), direct, log_events_dir(index))
-    result = tr.trace(root, args.ref, sessions, ledger, online, facts or direct, args.infer)
+    sessions, ledger = records(index), ledger_rows()  # bounded audit buffer (ADR 0015)
+    facts = tf.DirectFacts(root, sessions, ledger, equivalence_cache(Path(args.database).expanduser()))
+    result = tr.trace(root, args.ref, sessions, ledger, online, facts, args.infer)
     print(json.dumps(result, indent=2, sort_keys=True) if args.json else tr.render_trace(result))
     return 0
 
@@ -5301,7 +5303,7 @@ def build_parser() -> argparse.ArgumentParser:
     trace.add_argument("--json", action="store_true")
     trace.add_argument("--online", action="store_true", help="enrich via gh (10s timeout per call)")
     trace.add_argument("--infer", action="store_true", help="also guess sessions from time windows (labeled inferred; never counted as coverage)")
-    trace.add_argument("--no-projection", action="store_true", help="compute from git directly instead of the SQLite projection")
+    trace.add_argument("--no-projection", action="store_true", help="accepted for compatibility; trace always computes from git (ADR 0015)")
     trace.add_argument("--index", default=str(INDEX))
     trace.add_argument("--root", default=str(ROOT))
     hook = commands.add_parser("hook", help="internal git hook entry point")

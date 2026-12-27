@@ -13,10 +13,12 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 - Do not stop for a question you can answer: with a strong recommendation and a low-risk, reversible change, make it and report it.
 - A question that must be asked blocks only the work that depends on its answer; start or continue everything else before ending the turn.
 - Use UTF-8 JSONL for repository-maintained logs, one object per line, with a final newline and no blank lines.
-- Keep [.agents/events/](.agents/events/), [.agents/ledger.jsonl](.agents/ledger.jsonl) and [.agents/sessions/index.jsonl](.agents/sessions/index.jsonl) frozen.
+- [`.agents/ledger.jsonl`](.agents/ledger.jsonl) and [`.agents/sessions/index.jsonl`](.agents/sessions/index.jsonl) are a bounded audit buffer of at most 50 records in total (ADR 0015); `.agents/events/` is deleted. Nothing writes to them.
 
 ## Sessions
 
+- Encode a session's intent, decisions and reasoning in the repository itself (ADR 0015): the `Agent-Session` trailer, decision-bearing commit messages, PR bodies, issues and specs/decisions ADRs. Answer why-questions with Repowise, Git and GitHub, never with agent session records.
+- When settling a session, encode anything of value into commits, PRs, issues or specs, then prune the audit buffer to the cap. `scripts/agents/check_logs.py` fails above 50 records.
 - Every agent commit carries an `Agent-Session: <harness>:<id>` trailer. Install hooks with `make hooks` (the commit fails, including amend, when an agent session cannot be stamped). A clone without hooks must pass `scripts/agents/agentctl check-push` before push. Set `AGENT_SESSION_ID=<harness>:<id>` if detection is unavailable. CI runs the base branch's `agentctl check-pr`; it enforces the trailer and the PR template (a non-empty `Model-Used`, `Door`, `Blast Radius` and `Closes: #N`) on agent PRs, whatever the harness. The body carries only `Model-Used`: the commits' `Agent-Session` trailer already identifies the session and harness, so the body must not repeat `Agent-Session`, `Harness` or an author field.
 - Use [knowledge](.agents/skills/knowledge/SKILL.md) for code rationale, delivery history and resuming earlier work.
 - Check health with `scripts/agents/agentctl status` or `make agent-status`. Use `--offline` in CI. Inspect combined harness + API/CI token and cost usage with `scripts/agents/agentctl usage --overview [--format table|json|markdown]`.

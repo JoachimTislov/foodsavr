@@ -1309,8 +1309,6 @@ class InvestigateAndBisectLearnTest(unittest.TestCase):
             repo = tmp_path / "repo"
             repo.mkdir()
             history_path = tmp_path / "history.jsonl"
-            sessions_path = tmp_path / "sessions.jsonl"
-            ledger_path = tmp_path / "ledger.jsonl"
 
             _git(repo, "init", "-b", "main")
             _git(repo, "config", "user.name", "Test Owner")
@@ -1369,34 +1367,6 @@ class InvestigateAndBisectLearnTest(unittest.TestCase):
                 },
                 history_path,
             )
-            sessions_path.write_text(
-                json.dumps(
-                    {
-                        "session_id": "sess-pr2",
-                        "provider": "gemini",
-                        "harness": "gemini",
-                        "prs": ["#2"],
-                        "commits": [culprit_branch_sha[:7]],
-                        "summary": "Updated calc status",
-                    },
-                    sort_keys=True,
-                )
-                + "\n",
-                encoding="utf-8",
-            )
-            ledger_path.write_text(
-                json.dumps(
-                    {
-                        "event": "pr_merged",
-                        "pr": "#2",
-                        "commit": merge_sha[:7],
-                    },
-                    sort_keys=True,
-                )
-                + "\n",
-                encoding="utf-8",
-            )
-
             # Run dual-level bisect_learn: should identify merge_sha on first-parent and culprit_branch_sha on branch!
             test_cmd = "grep -q 'status=ok' docs/calc.txt"
             report = pr_review.bisect_learn(
@@ -1409,7 +1379,6 @@ class InvestigateAndBisectLearnTest(unittest.TestCase):
                 failure_signature="docs/calc.txt status corrupted",
                 record=True,
                 history_path=history_path,
-                sessions_path=sessions_path,
             )
 
             self.assertEqual(report["merge_commit"], merge_sha)
@@ -1436,15 +1405,13 @@ class InvestigateAndBisectLearnTest(unittest.TestCase):
             self.assertTrue(follow_up.escalated)
             self.assertIn(test_cmd, follow_up.recommended_static_checks)
 
-            # Verify investigate correlates git commits, PR #2, session sess-pr2, review history, and incident
+            # Verify investigate correlates git commits, PR #2, the trailer session, review history, and incident
             inv = pr_review.investigate(
                 repo_root=repo,
                 rev_range=f"{good_sha}..{bad_sha}",
                 paths=["docs/calc.txt"],
                 pr_filter=2,
                 history_path=history_path,
-                sessions_path=sessions_path,
-                ledger_path=ledger_path,
             )
             self.assertEqual(len(inv["merged_prs"]), 1)
             self.assertEqual(inv["merged_prs"][0]["pr"], 2)

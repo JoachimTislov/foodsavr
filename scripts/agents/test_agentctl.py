@@ -1672,13 +1672,15 @@ class AgentctlTest(unittest.TestCase):
 
     def test_session_commits_follow_agent_session_trailer(self) -> None:
         module = load_agentctl_module()
-        args = argparse.Namespace(session_id="t3-code:a6d43689-90da-4199-95ca-abbb173cdecb", index=str(ROOT / ".agents/sessions/index.jsonl"))
+        index = ROOT / ".agents/sessions/index.jsonl"  # bounded audit buffer (ADR 0015)
+        session_id = json.loads(index.read_text(encoding="utf-8").splitlines()[-1])["session_id"]
+        args = argparse.Namespace(session_id=session_id, index=str(index))
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             code = module.session_commits(args)
         result = json.loads(output.getvalue())
         self.assertEqual(0, code)
-        self.assertEqual(args.session_id, result["session"]["session_id"])
+        self.assertEqual(session_id, result["session"]["session_id"])
 
     def test_route_dataclasses_validate_and_roundtrip(self) -> None:
         module = load_agentctl_module()
