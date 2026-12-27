@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Innstillinger lar deg nå velge, sortere og slå modi av eller på og velge side for den flytende modusknappen og startmodus. Sidemenyen og den flytende modusknappen følger den rekkefølgen med en gang.
 - Kompakte og mellomstore vinduer bytter nå modus med en flytende modusknapp i stedet for bunnlinjen eller skinnen, og skinnen starter på utvidede vinduer. Rulling ned trekker knappen inn til et ikon, og Innstillinger → Funksjonalitet kan skjule den.
 - Innstillinger er nå én side: alle delene (konto, utseende, funksjonalitet, data og tilkoblinger, og Om) ligger i én sentrert kolonne på alle vindusstørrelser.
 - Listefiltre og sortering ligger nå over søkefeltet, rader har jevn 60–64 px høyde med 48 px trykkflater, og tomme filtrerte lister viser hvor mange varer som finnes.

@@ -7,10 +7,12 @@ import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 import '../controllers/preferences_controller.dart';
 import '../models/action_edge.dart';
+import '../models/mode_switcher_preferences.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../routes/page_trail.dart';
 import '../service_locator.dart';
 import '../services/feature_module_registry.dart';
+import '../services/mode_switcher_preferences.dart';
 import '../ui/app_mode.dart';
 import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/app_navigation_rail.dart';
@@ -79,7 +81,11 @@ class _MainNavigationViewState extends State<MainNavigationView> {
   }
 
   void _selectMode(_ShellDestination destination) {
-    _modes.select(destination.mode ?? ShellModeId.dashboard);
+    final mode = destination.mode;
+    _modes.select(mode ?? ShellModeId.dashboard);
+    if (mode != null && getIt.isRegistered<ModeSwitcherService>()) {
+      getIt<ModeSwitcherService>().rememberMode(mode.name);
+    }
     setState(() {
       _fabOpen = false;
       _peek = false;
@@ -109,6 +115,19 @@ class _MainNavigationViewState extends State<MainNavigationView> {
   Widget build(BuildContext context) {
     // `tr()` alone does not rebuild the labels on a language change.
     EasyLocalization.of(context);
+    final switcher = getIt.isRegistered<ModeSwitcherService>()
+        ? getIt<ModeSwitcherService>()
+        : null;
+    if (switcher != null) {
+      return ListenableBuilder(
+        listenable: switcher,
+        builder: (context, _) => _buildShell(context, switcher),
+      );
+    }
+    return _buildShell(context, null);
+  }
+
+  Widget _buildShell(BuildContext context, ModeSwitcherService? switcher) {
     final width = MediaQuery.sizeOf(context).width;
     final size = WindowSize.fromWidth(width);
     final selectedIndex = widget.navigationShell.currentIndex;
@@ -122,7 +141,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
 
     final shell = KeyedSubtree(key: _bodyKey, child: widget.navigationShell);
     final banner = widget.statusBanner;
-    final destinations = _visibleDestinations(context, uri);
+    final destinations = _visibleDestinations(context, uri, switcher);
     final modes = [
       for (final destination in destinations)
         if (destination.mode != null) destination,
@@ -130,7 +149,9 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     final settings = destinations.where((d) => d.mode == null).firstOrNull;
     final showModeButton = _preferences?.showModeButton ?? true;
     final showFab = !size.isExpanded && modes.length > 1 && showModeButton;
-    final dockLeft = _preferences?.actionEdge == ActionEdge.leading;
+    final dockLeft = switcher != null
+        ? switcher.fabEdge == ModeFabEdge.left
+        : _preferences?.actionEdge == ActionEdge.leading;
     final body = NotificationListener<ScrollNotification>(
       onNotification: _handleScroll,
       child: AppBreadcrumbs(
@@ -321,17 +342,34 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     return destinations.where((d) => d.mode == mode).firstOrNull;
   }
 
-  List<_ShellDestination> _visibleDestinations(BuildContext context, Uri? uri) {
+  List<_ShellDestination> _visibleDestinations(
+    BuildContext context,
+    Uri? uri,
+    ModeSwitcherService? switcher,
+  ) {
     bool offered(String? module) {
       if (module == null) return true;
       return _moduleOffered(context, module);
     }
 
     final extra = _usesProductionRoutes(uri);
-    return [
+    final available = [
       for (final destination in _destinations)
         if (offered(destination.module) && (extra || destination.path == null))
           destination,
+    ];
+    if (switcher == null) return available;
+    final byMode = <String, _ShellDestination>{
+      for (final destination in available)
+        if (destination.mode case final mode?) mode.name: destination,
+    };
+    final visibleIds = switcher.visibleModes(
+      offersUi: (module) => _moduleOffered(context, module),
+    );
+    return [
+      for (final id in visibleIds) ?byMode[id],
+      for (final destination in available)
+        if (destination.mode == null) destination,
     ];
   }
 }

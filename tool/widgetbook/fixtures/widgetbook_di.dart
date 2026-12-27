@@ -42,6 +42,7 @@ import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/data_export_service.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/services/mode_switcher_preferences.dart';
 import 'package:foodsavr/services/insights/insight_generator.dart';
 import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -182,6 +183,9 @@ void ensureWidgetbookDependencies() {
     ..registerSingleton<ThemeNotifier>(themeNotifier)
     ..registerSingleton<IPreferencesRepository>(prefsRepo)
     ..registerSingleton<PreferencesController>(prefsController)
+    ..registerSingleton<ModeSwitcherService>(
+      ModeSwitcherService(prefsController),
+    )
     ..registerSingleton<ICollectionRepository>(collectionRepo)
     ..registerSingleton<IProductRepository>(productRepo)
     ..registerSingleton<InventoryApi>(inventoryApi)

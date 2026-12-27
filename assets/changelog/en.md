@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- Settings Functionality now lets you choose, reorder, and turn modes on or off and choose the floating mode button edge and start mode. The navigation rail and floating mode button follow that order immediately.
 - Compact and medium windows now switch modes with a floating mode button instead of the bottom bar or rail, and the rail starts on expanded windows. Scrolling down tucks the button to an icon peek, and Settings → Functionality can hide it.
 - Settings is now a single page: every section (account, appearance, functionality, data and connections, and about) lives in one centered column on all window sizes.
 - List filter chips and the sort selector now sit above the search field, rows use consistent 60–64 px spacing with 48 px tap targets, and filtered empty states show how many items exist.

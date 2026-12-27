@@ -7,14 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'dart:io';
 
 import 'package:foodsavr/routes/page_trail.dart';
+import 'package:foodsavr/models/mode_switcher_preferences.dart';
+import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/app_mode_catalog.dart';
 import 'package:foodsavr/services/app_mode_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/services/mode_switcher_preferences.dart';
 
 import '../helpers/feature_modules.dart';
 import '../helpers/in_memory_preferences_repository.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
-import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/widgets/common/app_navigation_rail.dart';
 import 'package:foodsavr/widgets/common/mode_fab.dart';
@@ -551,5 +553,71 @@ void main() {
     await tester.tap(find.byKey(ModeFab.fabKey));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byKey(ModeFab.fabKey)).width, greaterThan(48));
+  });
+
+  testWidgets('mode switcher order, toggles, and FAB edge update ModeFab', (
+    tester,
+  ) async {
+    await getIt.reset();
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    final switcher = ModeSwitcherService(preferences);
+    getIt.registerSingleton<PreferencesController>(preferences);
+    getIt.registerSingleton<ModeSwitcherService>(switcher);
+    addTearDown(() async {
+      switcher.dispose();
+      preferences.dispose();
+      await getIt.reset();
+    });
+
+    await pump(tester, 400, buildRouter());
+    expect(
+      tester.widget<ModeFab>(find.byType(ModeFab)).items.map((i) => i.id),
+      [ShellModeIds.dashboard, ShellModeIds.shopping, ShellModeIds.inventory],
+    );
+    expect(tester.widget<ModeFab>(find.byType(ModeFab)).dockLeft, isFalse);
+
+    await switcher.setEnabled(ShellModeIds.shopping, false);
+    await switcher.setFabEdge(ModeFabEdge.left);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<ModeFab>(find.byType(ModeFab)).items.map((i) => i.id),
+      [ShellModeIds.dashboard, ShellModeIds.inventory],
+    );
+    expect(tester.widget<ModeFab>(find.byType(ModeFab)).dockLeft, isTrue);
+
+    await switcher.setEnabled(ShellModeIds.shopping, true);
+    await switcher.move(ShellModeIds.inventory, -1);
+    await switcher.move(ShellModeIds.inventory, -1);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<ModeFab>(find.byType(ModeFab)).items.map((i) => i.id),
+      [ShellModeIds.dashboard, ShellModeIds.inventory, ShellModeIds.shopping],
+    );
+  });
+
+  testWidgets('one remaining mode hides Dashboard on the rail', (tester) async {
+    await getIt.reset();
+    final preferences = signedInPreferences(InMemoryPreferencesRepository());
+    final switcher = ModeSwitcherService(preferences);
+    getIt.registerSingleton<PreferencesController>(preferences);
+    getIt.registerSingleton<ModeSwitcherService>(switcher);
+    addTearDown(() async {
+      switcher.dispose();
+      preferences.dispose();
+      await getIt.reset();
+    });
+
+    await switcher.setEnabled(ShellModeIds.shopping, false);
+    await switcher.setEnabled(ShellModeIds.expiry, false);
+    await pump(tester, 1400, buildRouter());
+
+    expect(find.byIcon(Icons.home), findsNothing);
+    expect(find.byIcon(Icons.home_outlined), findsNothing);
+    expect(
+      find.byIcon(Icons.inventory_2).evaluate().isNotEmpty ||
+          find.byIcon(Icons.inventory_2_outlined).evaluate().isNotEmpty,
+      isTrue,
+    );
+    expect(switcher.preferences.activeModes, [ShellModeIds.inventory]);
   });
 }
