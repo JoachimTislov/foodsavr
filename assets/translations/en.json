@@ -1003,6 +1003,24 @@
     },
     "taskBar": {
       "switchLanguage": "Switch language"
+    },
+    "licenses": {
+      "title": "Open-source licenses",
+      "searchHint": "Search packages or license",
+      "all": "All",
+      "subtitle": "{count} Flutter and Dart packages bundled in LettMat",
+      "subtitleVersion": "{count} Flutter and Dart packages bundled in LettMat v{version}",
+      "notice": "License notice",
+      "copy": "Copy text",
+      "copied": "License text copied",
+      "loadError": "Could not load licenses. Try again.",
+      "empty": "No packages match this search.",
+      "select": "Select a package to read its notice.",
+      "noticeCount": {
+        "zero": "{count} licenses",
+        "one": "{count} license",
+        "other": "{count} licenses"
+      }
     }
   },
   "shopping": {
