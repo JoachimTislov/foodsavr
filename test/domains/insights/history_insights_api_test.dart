@@ -408,6 +408,236 @@ void main() {
       });
     });
 
+    test('a fully reverted consume contributes 0 to consumed units', () async {
+      final h = InsightsHarness();
+      await h.rawHistory.record(
+        stockConsumed('c1', ownerA, now.subtract(const Duration(days: 2)), [
+          line(milk, 3),
+        ]),
+      );
+      await h.rawHistory.record(
+        stockEffectReverted(
+          'r1',
+          ownerA,
+          now.subtract(const Duration(days: 1)),
+          effect: StockEffectKind.consume,
+          operationId: 'c1',
+        ),
+      );
+
+      final waste = await h.api.getWasteProjection(
+        ownerA,
+        since: now.subtract(const Duration(days: 30)),
+        until: now,
+      );
+
+      expect(waste.consumedUnits, 0);
+      expect(waste.discardedUnits, 0);
+    });
+
+    test(
+      'a fully reverted discard contributes 0 and drops from top discarded',
+      () async {
+        final h = InsightsHarness();
+        await h.rawHistory.record(
+          stockDiscarded('d1', ownerA, now.subtract(const Duration(days: 2)), [
+            line(bread, 3),
+          ]),
+        );
+        await h.rawHistory.record(
+          stockEffectReverted(
+            'r1',
+            ownerA,
+            now.subtract(const Duration(days: 1)),
+            effect: StockEffectKind.discard,
+            operationId: 'd1',
+          ),
+        );
+
+        final waste = await h.api.getWasteProjection(
+          ownerA,
+          since: now.subtract(const Duration(days: 30)),
+          until: now,
+        );
+
+        expect(waste.consumedUnits, 0);
+        expect(waste.discardedUnits, 0);
+        expect(waste.wasteRatio, 0.0);
+        expect(waste.topDiscardedProducts, isEmpty);
+      },
+    );
+
+    test(
+      'a partial revert leaves only the unrestored shortfall in totals',
+      () async {
+        final h = InsightsHarness();
+        await h.rawHistory.record(
+          stockConsumed('c1', ownerA, now.subtract(const Duration(days: 4)), [
+            line(milk, 5),
+          ]),
+        );
+        await h.rawHistory.record(
+          stockEffectReverted(
+            'rc1',
+            ownerA,
+            now.subtract(const Duration(days: 3)),
+            effect: StockEffectKind.consume,
+            operationId: 'c1',
+            shortfall: 2,
+          ),
+        );
+        await h.rawHistory.record(
+          stockDiscarded('d1', ownerA, now.subtract(const Duration(days: 2)), [
+            line(bread, 4),
+          ]),
+        );
+        await h.rawHistory.record(
+          stockEffectReverted(
+            'rd1',
+            ownerA,
+            now.subtract(const Duration(days: 1)),
+            effect: StockEffectKind.discard,
+            operationId: 'd1',
+            shortfall: 1,
+          ),
+        );
+
+        final waste = await h.api.getWasteProjection(
+          ownerA,
+          since: now.subtract(const Duration(days: 30)),
+          until: now,
+        );
+
+        expect(waste.consumedUnits, 2);
+        expect(waste.discardedUnits, 1);
+        expect(waste.revertedShortfallUnits, 3);
+        expect(waste.wasteRatio, closeTo(1 / 3, 1e-9));
+        expect(waste.topDiscardedProducts, hasLength(1));
+        expect(
+          waste.topDiscardedProducts.single.product.productId,
+          bread.productId,
+        );
+        expect(waste.topDiscardedProducts.single.discardedUnits, 1);
+      },
+    );
+
+    test(
+      'multi-line partial revert keeps per-product counts equal to shortfall',
+      () async {
+        final h = InsightsHarness();
+        await h.rawHistory.record(
+          stockDiscarded('d1', ownerA, now.subtract(const Duration(days: 2)), [
+            line(milk, 3),
+            line(bread, 2),
+          ]),
+        );
+        await h.rawHistory.record(
+          stockEffectReverted(
+            'rd1',
+            ownerA,
+            now.subtract(const Duration(days: 1)),
+            effect: StockEffectKind.discard,
+            operationId: 'd1',
+            shortfall: 2,
+          ),
+        );
+
+        final waste = await h.api.getWasteProjection(
+          ownerA,
+          since: now.subtract(const Duration(days: 30)),
+          until: now,
+        );
+
+        expect(waste.discardedUnits, 2);
+        final perProductTotal = waste.topDiscardedProducts.fold<int>(
+          0,
+          (sum, item) => sum + item.discardedUnits,
+        );
+        expect(perProductTotal, 2);
+      },
+    );
+
+    test(
+      'unrelated revert ids and mismatched effects leave totals unchanged',
+      () async {
+        final h = InsightsHarness();
+        await h.rawHistory.record(
+          stockConsumed('c1', ownerA, now.subtract(const Duration(days: 4)), [
+            line(milk, 4),
+          ]),
+        );
+        await h.rawHistory.record(
+          stockDiscarded('d1', ownerA, now.subtract(const Duration(days: 3)), [
+            line(bread, 3),
+          ]),
+        );
+        await h.rawHistory.record(
+          stockEffectReverted(
+            'r-unrelated',
+            ownerA,
+            now.subtract(const Duration(days: 2)),
+            effect: StockEffectKind.consume,
+            operationId: 'other-op',
+          ),
+        );
+        await h.rawHistory.record(
+          stockEffectReverted(
+            'r-wrong-effect-consume',
+            ownerA,
+            now.subtract(const Duration(days: 2)),
+            effect: StockEffectKind.discard,
+            operationId: 'c1',
+          ),
+        );
+        await h.rawHistory.record(
+          stockEffectReverted(
+            'r-wrong-effect-add',
+            ownerA,
+            now.subtract(const Duration(days: 1)),
+            effect: StockEffectKind.add,
+            operationId: 'd1',
+          ),
+        );
+
+        final waste = await h.api.getWasteProjection(
+          ownerA,
+          since: now.subtract(const Duration(days: 30)),
+          until: now,
+        );
+
+        expect(waste.consumedUnits, 4);
+        expect(waste.discardedUnits, 3);
+      },
+    );
+
+    test('shortfall larger than operation units is clamped', () async {
+      final h = InsightsHarness();
+      await h.rawHistory.record(
+        stockConsumed('c1', ownerA, now.subtract(const Duration(days: 2)), [
+          line(milk, 2),
+        ]),
+      );
+      await h.rawHistory.record(
+        stockEffectReverted(
+          'rc1',
+          ownerA,
+          now.subtract(const Duration(days: 1)),
+          effect: StockEffectKind.consume,
+          operationId: 'c1',
+          shortfall: 5,
+        ),
+      );
+
+      final waste = await h.api.getWasteProjection(
+        ownerA,
+        since: now.subtract(const Duration(days: 30)),
+        until: now,
+      );
+
+      expect(waste.consumedUnits, 2);
+      expect(waste.discardedUnits, 0);
+    });
+
     test('until defaults to now', () async {
       final h = InsightsHarness();
       await h.rawHistory.record(

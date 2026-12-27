@@ -79,6 +79,9 @@ ActivityFeedEntry _entry(
   Duration age = const Duration(days: 1),
   int quantity = 1,
   ProductSnapshot product = _milk,
+  StockEffectKind effect = StockEffectKind.add,
+  String? operationId,
+  int shortfall = 0,
 }) => ActivityFeedEntry(
   eventId: eventId,
   ownerId: const OwnerId('user'),
@@ -86,35 +89,36 @@ ActivityFeedEntry _entry(
   kind: kind,
   summaryName: product.name,
   quantity: quantity,
+  shortfall: kind == ActivityKind.reverted ? shortfall : null,
   sourceEvent: switch (kind) {
     ActivityKind.consumed => StockConsumed(
       eventId: eventId,
       ownerId: const OwnerId('user'),
       occurredAt: _now.subtract(age),
-      operationId: OperationId(eventId),
+      operationId: OperationId(operationId ?? eventId),
       lines: [StockLine(product: product, quantity: quantity.toDouble())],
     ),
     ActivityKind.discarded => StockDiscarded(
       eventId: eventId,
       ownerId: const OwnerId('user'),
       occurredAt: _now.subtract(age),
-      operationId: OperationId(eventId),
+      operationId: OperationId(operationId ?? eventId),
       lines: [StockLine(product: product, quantity: quantity.toDouble())],
     ),
     ActivityKind.added => StockAdded(
       eventId: eventId,
       ownerId: const OwnerId('user'),
       occurredAt: _now.subtract(age),
-      operationId: OperationId(eventId),
+      operationId: OperationId(operationId ?? eventId),
       lines: [StockLine(product: product, quantity: quantity.toDouble())],
     ),
     _ => StockEffectReverted(
       eventId: eventId,
       ownerId: const OwnerId('user'),
       occurredAt: _now.subtract(age),
-      operationId: OperationId(eventId),
-      effect: StockEffectKind.add,
-      shortfall: 0,
+      operationId: OperationId(operationId ?? eventId),
+      effect: effect,
+      shortfall: shortfall,
     ),
   },
 );
@@ -244,6 +248,115 @@ void main() {
       });
       expect(events.requestedSince, _now.subtract(const Duration(days: 60)));
       expect(insight.current.used, 4);
+    },
+  );
+
+  test(
+    'excludes reverted consume and discard units from weeks and previous period',
+    () async {
+      final api = _FilteringFakeInsightsApi()
+        ..feedByOwner['user'] = [
+          // Fully reverted consume in newest week.
+          _entry(
+            'c-full',
+            ActivityKind.consumed,
+            age: const Duration(days: 2),
+            quantity: 4,
+          ),
+          _entry(
+            'r-c-full',
+            ActivityKind.reverted,
+            age: const Duration(days: 1),
+            quantity: 0,
+            effect: StockEffectKind.consume,
+            operationId: 'c-full',
+          ),
+          // Partially reverted discard in newest week: shortfall 2 remains.
+          _entry(
+            'd-partial',
+            ActivityKind.discarded,
+            age: const Duration(days: 3),
+            quantity: 5,
+            product: _bread,
+          ),
+          _entry(
+            'r-d-partial',
+            ActivityKind.reverted,
+            age: const Duration(days: 2),
+            quantity: 0,
+            effect: StockEffectKind.discard,
+            operationId: 'd-partial',
+            shortfall: 2,
+          ),
+          // Unrelated and mismatched reverts leave this consume untouched.
+          _entry(
+            'c-keep',
+            ActivityKind.consumed,
+            age: const Duration(days: 4),
+            quantity: 3,
+          ),
+          _entry(
+            'r-unrelated',
+            ActivityKind.reverted,
+            age: const Duration(days: 1),
+            quantity: 0,
+            effect: StockEffectKind.consume,
+            operationId: 'other-op',
+          ),
+          _entry(
+            'r-wrong-effect',
+            ActivityKind.reverted,
+            age: const Duration(days: 1),
+            quantity: 0,
+            effect: StockEffectKind.discard,
+            operationId: 'c-keep',
+          ),
+          // Previous period: fully reverted discard and partially reverted consume.
+          _entry(
+            'prev-d-full',
+            ActivityKind.discarded,
+            age: const Duration(days: 40),
+            quantity: 6,
+            product: _bread,
+          ),
+          _entry(
+            'r-prev-d-full',
+            ActivityKind.reverted,
+            age: const Duration(days: 39),
+            quantity: 0,
+            effect: StockEffectKind.discard,
+            operationId: 'prev-d-full',
+          ),
+          _entry(
+            'prev-c-partial',
+            ActivityKind.consumed,
+            age: const Duration(days: 42),
+            quantity: 7,
+          ),
+          _entry(
+            'r-prev-c-partial',
+            ActivityKind.reverted,
+            age: const Duration(days: 41),
+            quantity: 0,
+            effect: StockEffectKind.consume,
+            operationId: 'prev-c-partial',
+            shortfall: 2,
+          ),
+        ];
+      final events = _Events(const []);
+      final generator = WasteInsightGenerator(events, api)..clock = () => _now;
+
+      final insight = await generator.generate('user');
+
+      expect(api.feedCalls[1].$4, const {
+        ActivityKind.consumed,
+        ActivityKind.discarded,
+        ActivityKind.reverted,
+      });
+      expect(insight.weeks.last.totals.used, 3);
+      expect(insight.weeks.last.totals.discarded, 2);
+      expect(insight.previous.used, 2);
+      expect(insight.previous.discarded, 0);
     },
   );
 }
