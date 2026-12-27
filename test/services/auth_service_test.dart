@@ -49,6 +49,7 @@ void main() {
           errorReporter.recordError(any(), any(), reason: any(named: 'reason')),
     ).thenAnswer((_) async {});
     when(() => mockGoogleSignIn.initialize()).thenAnswer((_) async {});
+    when(() => mockFirebaseAuth.currentUser).thenReturn(null);
     authService = AuthService(
       mockFirebaseAuth,
       googleSignIn: mockGoogleSignIn,
@@ -166,6 +167,44 @@ void main() {
       verifyNever(() => mockGoogleSignIn.initialize());
       verifyNever(() => mockGoogleSignIn.authenticate());
     });
+
+    test('guest Google upgrade links through the web popup', () async {
+      final guest = MockUser();
+      when(() => guest.isAnonymous).thenReturn(true);
+      when(() => mockFirebaseAuth.currentUser).thenReturn(guest);
+      when(
+        () => guest.linkWithPopup(any()),
+      ).thenAnswer((_) async => mockUserCredential);
+
+      final result = await webAuthService.signInWithGoogle();
+
+      expect(result, mockUserCredential);
+      final provider =
+          verify(() => guest.linkWithPopup(captureAny())).captured.single
+              as AuthProvider;
+      expect(provider.providerId, GoogleAuthProvider.PROVIDER_ID);
+      verifyNever(() => mockFirebaseAuth.signInWithPopup(any()));
+      verifyNever(() => mockGoogleSignIn.authenticate());
+    });
+
+    test(
+      'web guest Google upgrade surfaces already-in-use without replacing the session',
+      () async {
+        final guest = MockUser();
+        when(() => guest.isAnonymous).thenReturn(true);
+        when(() => mockFirebaseAuth.currentUser).thenReturn(guest);
+        when(
+          () => guest.linkWithPopup(any()),
+        ).thenThrow(FirebaseAuthException(code: 'credential-already-in-use'));
+
+        await expectLater(
+          webAuthService.signInWithGoogle(),
+          throwsAuthCode('credential-already-in-use'),
+        );
+        verifyNever(() => mockFirebaseAuth.signInWithPopup(any()));
+        expect(mockFirebaseAuth.currentUser, same(guest));
+      },
+    );
 
     test('signInWithFacebook uses the Firebase popup', () async {
       final result = await webAuthService.signInWithFacebook();
@@ -557,6 +596,7 @@ void main() {
       final mockAccount = MockGoogleSignInAccount();
       final mockAuth = MockGoogleSignInAuthentication();
 
+      when(() => mockFirebaseAuth.currentUser).thenReturn(null);
       when(
         () => mockGoogleSignIn.authenticate(),
       ).thenAnswer((_) async => mockAccount);
@@ -574,6 +614,60 @@ void main() {
       ]);
       verify(() => mockFirebaseAuth.signInWithCredential(any())).called(1);
     });
+
+    test('guest Google upgrade links the credential in place', () async {
+      final guest = MockUser();
+      final account = MockGoogleSignInAccount();
+      when(() => guest.isAnonymous).thenReturn(true);
+      when(() => mockFirebaseAuth.currentUser).thenReturn(guest);
+      when(
+        () => mockGoogleSignIn.authenticate(),
+      ).thenAnswer((_) async => account);
+      when(
+        () => account.authentication,
+      ).thenReturn(MockGoogleSignInAuthentication());
+      when(
+        () => guest.linkWithCredential(any()),
+      ).thenAnswer((_) async => mockUserCredential);
+
+      final result = await authService.signInWithGoogle();
+
+      expect(result, mockUserCredential);
+      expect(
+        (verify(() => guest.linkWithCredential(captureAny())).captured.single
+                as AuthCredential)
+            .providerId,
+        GoogleAuthProvider.PROVIDER_ID,
+      );
+      verifyNever(() => mockFirebaseAuth.signInWithCredential(any()));
+    });
+
+    test(
+      'guest Google upgrade surfaces already-in-use without replacing the session',
+      () async {
+        final guest = MockUser();
+        final account = MockGoogleSignInAccount();
+        when(() => guest.isAnonymous).thenReturn(true);
+        when(() => mockFirebaseAuth.currentUser).thenReturn(guest);
+        when(
+          () => mockGoogleSignIn.authenticate(),
+        ).thenAnswer((_) async => account);
+        when(
+          () => account.authentication,
+        ).thenReturn(MockGoogleSignInAuthentication());
+        when(
+          () => guest.linkWithCredential(any()),
+        ).thenThrow(FirebaseAuthException(code: 'credential-already-in-use'));
+
+        await expectLater(
+          authService.signInWithGoogle(),
+          throwsAuthCode('credential-already-in-use'),
+        );
+        verifyNever(() => mockFirebaseAuth.signInWithCredential(any()));
+        verifyNever(() => mockFirebaseAuth.signInWithPopup(any()));
+        expect(mockFirebaseAuth.currentUser, same(guest));
+      },
+    );
 
     test('signInWithGoogle retries initialization after a failure', () async {
       final mockAccount = MockGoogleSignInAccount();

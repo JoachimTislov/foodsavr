@@ -183,9 +183,23 @@ class UserController extends ChangeNotifier {
     if (_isLoading) return false;
     final attempt = ++_socialSignInAttempt;
     _isSocialSignInLoading = provider != SignInProvider.guest;
+    final upgradingGuest =
+        provider != SignInProvider.guest && (_user?.isAnonymous ?? false);
     _setLoading(true);
     try {
       await signIn();
+      // Linking a guest does not emit authStateChanges (the uid is unchanged),
+      // so read the session Firebase now reports. A 200 that leaves the guest
+      // anonymous is a failed upgrade, not a silent success.
+      final signedIn = _authService.currentUser;
+      if (upgradingGuest && (signedIn == null || signedIn.isAnonymous)) {
+        _logger.e('Guest provider upgrade did not leave a registered session');
+        _errorMessage = _tr('auth.error.guest_upgrade_incomplete');
+        return false;
+      }
+      if (signedIn != null) {
+        _user = signedIn;
+      }
       return attempt == _socialSignInAttempt;
     } catch (error) {
       if (attempt != _socialSignInAttempt) return false;

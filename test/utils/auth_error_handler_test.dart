@@ -105,6 +105,23 @@ void main() {
       }
     });
 
+    test('maps already-in-use Google credentials to a dedicated message', () {
+      for (final code in [
+        'credential-already-in-use',
+        'email-already-in-use',
+      ]) {
+        expect(
+          AuthErrorHandler.getProviderErrorMessage(
+            SignInProvider.google,
+            FirebaseAuthException(code: code),
+            identity,
+          ),
+          'auth.error.credential_already_in_use',
+          reason: code,
+        );
+      }
+    });
+
     test('maps too-many-requests to the rate-limit message', () {
       expect(
         AuthErrorHandler.getProviderErrorMessage(

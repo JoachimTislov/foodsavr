@@ -47,6 +47,7 @@ const _unreportedCodes = {
   'invalid-credential',
   'invalid-email',
   'email-already-in-use',
+  'credential-already-in-use',
   'weak-password',
   'invalid-login-credentials',
   'too-many-requests',
@@ -108,6 +109,8 @@ class AuthErrorHandler {
       'network-request-failed' => tr('auth.error.network'),
       'too-many-requests' => tr('auth.error.too_many_requests'),
       _accountExistsCode => tr('auth.error.account_exists'),
+      'credential-already-in-use' ||
+      'email-already-in-use' => tr('auth.error.credential_already_in_use'),
       'user-disabled' => tr('auth.error.user_disabled'),
       _ => switch (provider) {
         SignInProvider.google => tr('auth.error.google_failed'),

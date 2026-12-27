@@ -365,6 +365,96 @@ void main() {
       },
     );
 
+    test('guest Google upgrade leaves a registered session', () async {
+      final guest = MockUser();
+      when(() => guest.uid).thenReturn('guest-uid');
+      when(() => guest.isAnonymous).thenReturn(true);
+      final registered = MockUser();
+      when(() => registered.uid).thenReturn('guest-uid');
+      when(() => registered.isAnonymous).thenReturn(false);
+      when(() => registered.email).thenReturn('guest@example.com');
+      when(() => registered.displayName).thenReturn('Guest User');
+
+      when(() => mockAuthService.currentUser).thenReturn(guest);
+      when(
+        () => mockAuthService.authStateChanges,
+      ).thenAnswer((_) => Stream<User?>.value(guest));
+
+      final controller = UserController(
+        mockAuthService,
+        mockLogger,
+        translate: (String key) => key,
+      );
+      addTearDown(controller.dispose);
+
+      when(() => mockAuthService.signInWithGoogle()).thenAnswer((_) async {
+        when(() => mockAuthService.currentUser).thenReturn(registered);
+        return mockUserCredential;
+      });
+
+      expect(await controller.signInWithGoogle(), isTrue);
+      expect(controller.errorMessage, isNull);
+      expect(controller.isAnonymous, isFalse);
+      expect(controller.email, 'guest@example.com');
+    });
+
+    test(
+      'guest Google upgrade that stays anonymous surfaces an error',
+      () async {
+        final guest = MockUser();
+        when(() => guest.uid).thenReturn('guest-uid');
+        when(() => guest.isAnonymous).thenReturn(true);
+
+        when(() => mockAuthService.currentUser).thenReturn(guest);
+        when(
+          () => mockAuthService.authStateChanges,
+        ).thenAnswer((_) => Stream<User?>.value(guest));
+
+        final controller = UserController(
+          mockAuthService,
+          mockLogger,
+          translate: (String key) => key,
+        );
+        addTearDown(controller.dispose);
+
+        when(
+          () => mockAuthService.signInWithGoogle(),
+        ).thenAnswer((_) async => mockUserCredential);
+
+        expect(await controller.signInWithGoogle(), isFalse);
+        expect(controller.isAnonymous, isTrue);
+        expect(controller.errorMessage, 'auth.error.guest_upgrade_incomplete');
+      },
+    );
+
+    test('guest Google already-in-use keeps the guest session', () async {
+      final guest = MockUser();
+      when(() => guest.uid).thenReturn('guest-uid');
+      when(() => guest.isAnonymous).thenReturn(true);
+
+      when(() => mockAuthService.currentUser).thenReturn(guest);
+      when(
+        () => mockAuthService.authStateChanges,
+      ).thenAnswer((_) => Stream<User?>.value(guest));
+
+      final controller = UserController(
+        mockAuthService,
+        mockLogger,
+        translate: (String key) => key,
+      );
+      addTearDown(controller.dispose);
+
+      when(() => mockAuthService.signInWithGoogle()).thenAnswer(
+        (_) => Future.error(
+          FirebaseAuthException(code: 'credential-already-in-use'),
+        ),
+      );
+
+      expect(await controller.signInWithGoogle(), isFalse);
+      expect(controller.isAnonymous, isTrue);
+      expect(controller.errorMessage, 'auth.error.credential_already_in_use');
+    });
+
     test('signInAsGuest calls auth service guest sign-in', () async {
       when(
         () => mockAuthService.signInAsGuest(),
