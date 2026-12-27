@@ -17,6 +17,10 @@ Use Repowise first for repository structure, code history, and decisions. Use it
 | Which session delivered a commit or PR? | Git `Agent-Session` trailers and `gh pr view <N> --json body,commits,closingIssuesReferences` |
 | Which PR resolved an issue? | `gh issue view <N> --json body,closedByPullRequestsReferences` |
 | What ran, and what checks passed? | `gh run view <run-id>` and `gh pr checks <N>`, plus result artifacts when available |
-| How can I reopen a session? | Harness history using the session ID, or a frozen archive pointer |
+| How can I reopen a session? | Harness history using the session ID, or a buffer archive pointer (scheduled for removal, ADR 0015) |
 
-Repowise indexes repository evidence. GitHub supplies live PR, issue and Actions links. Harness history supplies liveness, end times and sessions with no commits. Report missing evidence as unavailable. The deprecated `agentctl context` and `agentctl trace` still surface frozen records for historical work.
+Repowise indexes repository evidence. GitHub supplies live PR, issue and Actions links. Harness history supplies liveness, end times and sessions with no commits. Report missing evidence as unavailable. The deprecated `agentctl context` and `agentctl trace` read only the bounded audit buffer (at most 50 records, ADR 0015); they are not a history source.
+
+## Settling a session
+
+When finishing a session, encode anything of value into commits (decision-bearing messages), PR bodies, issues or specs, then prune the audit buffer so the ledger and session index together stay at or below 50 records (ADR 0015). `python3 scripts/agents/check_logs.py` reports the current count and fails above the cap.

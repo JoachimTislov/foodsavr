@@ -52,5 +52,46 @@ class LogFormatTests(unittest.TestCase):
             self.assertEqual(logs.check(root, ['docs/README.md']), [])
 
 
+class BufferCapTests(unittest.TestCase):
+    """ADR 0015: the ledger and session index form a bounded audit buffer of at most 50 records."""
+
+    def _buffer(self, ledger_rows: int, session_rows: int, event_files: int = 0):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ledger = root / '.agents/ledger.jsonl'
+            ledger.parent.mkdir(parents=True)
+            ledger.write_text(''.join(f'{{"n": {n}}}\n' for n in range(ledger_rows)), encoding='utf-8')
+            index = root / '.agents/sessions/index.jsonl'
+            index.parent.mkdir(parents=True, exist_ok=True)
+            index.write_text(''.join(f'{{"n": {n}}}\n' for n in range(session_rows)), encoding='utf-8')
+            if event_files:
+                events = root / '.agents/events/sub'
+                events.mkdir(parents=True)
+                for n in range(event_files):
+                    (events / f'2026-12-27T00-00-{n:02d}.jsonl').write_text('{}\n', encoding='utf-8')
+            yield root
+
+    def test_buffer_at_or_below_the_cap_passes(self):
+        for root in self._buffer(20, 20):
+            self.assertEqual(logs.buffer_count(root)[0], 40)
+            self.assertEqual(logs.check_buffer(root), [])
+
+    def test_buffer_above_the_cap_fails_with_the_counts(self):
+        for root in self._buffer(30, 20, 1):
+            self.assertEqual(logs.buffer_count(root)[0], 51)
+            errors = logs.check_buffer(root)
+            self.assertEqual(len(errors), 1)
+            self.assertIn('exceeds 50 records (51', errors[0])
+            self.assertIn('prune it to the cap (ADR 0015)', errors[0])
+
+    def test_empty_buffer_passes(self):
+        for root in self._buffer(0, 0):
+            self.assertEqual(logs.buffer_count(root)[0], 0)
+            self.assertEqual(logs.check_buffer(root), [])
+            for rel in (logs.el.LEGACY_LEDGER_REL, logs.el.LEGACY_SESSIONS_REL):
+                (root / rel).unlink()
+            self.assertEqual(logs.buffer_count(root)[1], 'empty')
+
+
 if __name__ == '__main__':
     unittest.main()
