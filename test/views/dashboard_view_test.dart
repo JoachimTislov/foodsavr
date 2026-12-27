@@ -40,6 +40,7 @@ import 'package:foodsavr/widgets/dashboard/dashboard_insights_section.dart';
 import 'package:foodsavr/widgets/dashboard/expired_items_section.dart';
 import 'package:foodsavr/widgets/dashboard/expiring_item_card.dart';
 import 'package:foodsavr/widgets/dashboard/expiring_soon_section.dart';
+import 'package:foodsavr/widgets/dashboard/insight_tile.dart';
 import 'package:foodsavr/domains/intake/api.dart';
 import 'package:foodsavr/domains/intake/src/session_receipt_line_tracker.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -447,7 +448,7 @@ void main() {
     await pump(tester);
 
     expect(find.byType(ExpiringSoonSection), findsNothing);
-    expect(find.text('Use these soon'), findsNothing);
+    expect(find.text('Expiring soon'), findsNothing);
     expect(find.textContaining('nothing expiring'), findsNothing);
     expect(find.textContaining('go shop'), findsNothing);
   });
@@ -472,7 +473,7 @@ void main() {
       );
       await pump(tester);
 
-      expect(find.text('Use these soon'), findsOneWidget);
+      expect(find.text('Expiring soon'), findsOneWidget);
       expect(find.text('Suggested for your shopping list'), findsNothing);
       expect(find.text('Rice ×1'), findsNothing);
       final soonCards = find.descendant(
@@ -663,34 +664,12 @@ void main() {
       ),
     );
 
-    expect(find.text('Fridge'), findsOneWidget);
+    expect(find.text('My data'), findsOneWidget);
+    expect(find.text('Rice'), findsOneWidget);
     expect(find.byTooltip('Add Inventory'), findsNothing);
     expect(find.text('Add Product'), findsNothing);
-    await tester.longPress(find.text('Fridge'));
-    await tester.pumpAndSettle();
-    expect(find.text('Open'), findsOneWidget);
-    expect(find.text('Add Product'), findsNothing);
-    when(() => collections.resolveContents(any())).thenAnswer(
-      (call) async => (
-        call.positionalArguments.single as Collection,
-        <Product>[],
-        authoritative: true,
-      ),
-    );
-    when(() => collections.loadContents(any())).thenAnswer(
-      (call) async =>
-          (call.positionalArguments.single as Collection, <Product>[]),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CollectionDetailView), findsOneWidget);
-    expect(
-      tester
-          .widget<CollectionDetailView>(find.byType(CollectionDetailView))
-          .collection
-          .id,
-      'fridge',
-    );
+    expect(find.text('Export stored data (JSON)'), findsOneWidget);
+    expect(find.text('Settings'), findsWidgets);
   });
 
   testWidgets('expiry tracking off hides expiry lists and registration', (
@@ -806,4 +785,168 @@ void main() {
       );
     },
   );
+
+  FeatureModuleRegistry modulesOff(Set<String> remoteKeys) {
+    final catalog = File(featureModuleCatalogAsset).readAsStringSync();
+    return FeatureModuleRegistry.parse(
+      catalog,
+      remoteEnabled: (key) => !remoteKeys.contains(key),
+    );
+  }
+
+  const moduleIds = [
+    'inventoryData',
+    'dataPortability',
+    'inventory',
+    'shoppingLists',
+    'expiryTracking',
+    'receiptScan',
+    'basicInsights',
+  ];
+
+  testWidgets('zero-data first run hides insight tiles', (tester) async {
+    showStock(const []);
+    await pump(tester);
+
+    expect(find.byType(AccountKickstartCard), findsOneWidget);
+    expect(find.byType(DashboardInsightsSection), findsNothing);
+    expect(find.byType(InsightTile), findsNothing);
+    expect(find.text('0 items tracked · pick where to start'), findsOneWidget);
+  });
+
+  testWidgets(
+    'all-off read-only shows stored items, delete, JSON export, and Settings',
+    (tester) async {
+      stubCollections();
+      when(
+        () => products.deleteProduct(any(), userId: any(named: 'userId')),
+      ).thenAnswer((_) async {});
+      await pump(
+        tester,
+        modules: modulesOff({
+          'module_inventory',
+          'module_shopping_lists',
+          'module_expiry_tracking',
+          'module_receipt_scan',
+          'module_activity',
+          'module_basic_insights',
+          'module_auto_shopping_list',
+          'module_shared_catalog',
+          'module_barcode_scan',
+          'module_transfers',
+          'module_purchase_history',
+          'module_store_purchase_sync',
+          'module_loyalty_cards',
+        }),
+      );
+
+      expect(find.text('My data'), findsOneWidget);
+      expect(find.text('Rice'), findsOneWidget);
+      expect(find.text('Settings'), findsWidgets);
+      expect(find.text('Export stored data (JSON)'), findsOneWidget);
+      expect(find.byTooltip('Delete Product'), findsOneWidget);
+      expect(find.text('Add Product'), findsNothing);
+      expect(find.byType(DashboardInsightsSection), findsNothing);
+      for (final id in moduleIds) {
+        expect(find.textContaining(id), findsNothing);
+      }
+
+      await tester.tap(find.byTooltip('Delete Product'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete Product').last);
+      await tester.pumpAndSettle();
+      verify(() => products.deleteProduct('p', userId: 'user')).called(1);
+    },
+  );
+
+  testWidgets('empty all-off offers Settings and hides kickstarters', (
+    tester,
+  ) async {
+    showStock(const []);
+    await pump(
+      tester,
+      modules: modulesOff({
+        'module_inventory',
+        'module_shopping_lists',
+        'module_expiry_tracking',
+        'module_receipt_scan',
+        'module_activity',
+        'module_basic_insights',
+      }),
+    );
+
+    expect(find.text('My data'), findsOneWidget);
+    expect(find.text('0 stored items'), findsWidgets);
+    expect(find.text('Open Settings'), findsOneWidget);
+    expect(find.byType(AccountKickstartCard), findsNothing);
+    expect(find.byType(DashboardInsightsSection), findsNothing);
+  });
+
+  testWidgets('partial modules cite product and shopping counts', (
+    tester,
+  ) async {
+    stubCollections();
+    await pump(
+      tester,
+      modules: modulesOff({'module_expiry_tracking', 'module_receipt_scan'}),
+    );
+
+    expect(find.textContaining('3 to buy'), findsOneWidget);
+    expect(find.text('Fridge'), findsOneWidget);
+    expect(find.text('Weekend'), findsOneWidget);
+    expect(find.byType(ExpiredItemsSection), findsNothing);
+    expect(find.text('Scan Receipt'), findsNothing);
+  });
+
+  testWidgets('subtitle cites an expiring item and its date', (tester) async {
+    showStock([_expiringIn('milk', 0)]);
+    await pump(tester);
+
+    expect(find.textContaining('Product milk today'), findsOneWidget);
+  });
+
+  for (final width in [390.0, 768.0, 1280.0]) {
+    testWidgets('A12 states render without overflow at $width px', (
+      tester,
+    ) async {
+      stubCollections();
+      for (final modules in [
+        null,
+        modulesOff({'module_expiry_tracking', 'module_receipt_scan'}),
+        modulesOff({
+          'module_shopping_lists',
+          'module_expiry_tracking',
+          'module_receipt_scan',
+          'module_activity',
+          'module_basic_insights',
+        }),
+        modulesOff({
+          'module_inventory',
+          'module_shopping_lists',
+          'module_expiry_tracking',
+          'module_receipt_scan',
+          'module_basic_insights',
+        }),
+      ]) {
+        await pump(tester, width: width, modules: modules);
+        expect(tester.takeException(), isNull);
+      }
+
+      showStock(const []);
+      await pump(tester, width: width);
+      expect(tester.takeException(), isNull);
+      await pump(
+        tester,
+        width: width,
+        modules: modulesOff({
+          'module_inventory',
+          'module_shopping_lists',
+          'module_expiry_tracking',
+          'module_receipt_scan',
+          'module_basic_insights',
+        }),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

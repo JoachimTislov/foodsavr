@@ -1,5 +1,6 @@
 ## 2026-12-27
 
+- The dashboard now adapts to the modules you have on: first run hides empty insight tiles, copy names items, dates, and counts, and turning editing modules off keeps stored items, delete, JSON export, and a Settings link.
 - A guest who continues with Google now keeps the same account and data. If that Google account already belongs to someone else, the guest session stays and the error is shown.
 - Undone consume and discard actions no longer count restored units in waste insights; only units that could not be restored remain in the totals.
 - Personal product pages now show household stock batches, history, and a catalog link when the barcode matches a shared product. The catalog lists shared products with household ownership, and a catalog product shows read-only facts with Add to inventory and Shopping list.

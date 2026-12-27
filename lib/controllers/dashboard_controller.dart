@@ -44,6 +44,7 @@ class DashboardController extends ChangeNotifier {
   }
 
   List<StockedProduct> estimatedProducts = const [];
+  List<StockedProduct> _stocked = const [];
   List<StockedProduct> _expired = const [];
   List<StockedProduct> _expiringSoon = const [];
   List<Collection> _inventories = const [];
@@ -55,6 +56,9 @@ class DashboardController extends ChangeNotifier {
   List<ReceiptRecord> _receiptRecords = const [];
   int _loadGeneration = 0;
   int? _loadedExpiringSoonDays;
+
+  /// Every stored product currently on the dashboard.
+  List<StockedProduct> get stocked => _stocked;
 
   /// Products with an expired quantity, oldest first.
   List<StockedProduct> get expired => _expired;
@@ -86,6 +90,7 @@ class DashboardController extends ChangeNotifier {
     final userId = _authService.getUserId();
     if (userId == null) {
       estimatedProducts = const [];
+      _stocked = const [];
       _expired = const [];
       _expiringSoon = const [];
       _inventories = const [];
@@ -116,6 +121,7 @@ class DashboardController extends ChangeNotifier {
     estimatedProducts = products
         .where((p) => p.expiries.any((entry) => entry.estimated))
         .toList();
+    _stocked = products;
     _expired = expired;
     _expiringSoon = expiringSoon;
     _inventories = _ofType(collections, CollectionType.inventory);
@@ -235,6 +241,7 @@ class DashboardController extends ChangeNotifier {
     estimatedProducts = products
         .where((p) => p.expiries.any((entry) => entry.estimated))
         .toList();
+    _stocked = products;
     _expired = _visibleExpired(products);
     _expiringSoon = OwnedStock.soonOf(
       products,

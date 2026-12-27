@@ -39,7 +39,7 @@ void main() {
     );
 
     expect(find.text('Expiring Soon'), findsNothing);
-    expect(find.text('Use these soon'), findsNothing);
+    expect(find.text('Expiring soon'), findsNothing);
     expect(find.textContaining('nothing expiring'), findsNothing);
     expect(find.textContaining('go shop'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
@@ -77,9 +77,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Use these soon'), findsOneWidget);
+    expect(find.text('Expiring soon'), findsOneWidget);
     expect(find.byType(ExpiringItemCard), findsOneWidget);
-    expect(find.byType(TextButton), findsNothing);
+    expect(find.text('Open Expiry'), findsOneWidget);
     expect(find.textContaining('View'), findsNothing);
     expect(find.text('Suggested for your shopping list'), findsNothing);
   });
@@ -127,6 +127,6 @@ void main() {
     expect(find.text('Suggested for your shopping list'), findsNothing);
     expect(find.text('New Shopping List'), findsNothing);
     expect(find.byIcon(Icons.shopping_basket_outlined), findsNothing);
-    expect(find.byType(TextButton), findsNothing);
+    expect(find.text('Open Expiry'), findsOneWidget);
   });
 }

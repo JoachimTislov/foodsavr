@@ -46,49 +46,34 @@ WidgetbookCategory buildDashboardStories() {
       WidgetbookComponent(
         name: 'DashboardView',
         useCases: [
-          WidgetbookUseCase(
-            name: 'Full (Active ADR 0008 Preset)',
-            builder: (context) {
-              ensureWidgetbookDependencies();
-              final presetOverride = adr0008PresetOverrideKnob(context);
-              final effectivePreset =
-                  presetOverride ?? WidgetbookFeaturePresetScope.of(context);
-              final targetSubdir = switch (effectivePreset) {
-                Adr0008Preset.full => 'dashboard/full',
-                Adr0008Preset.partialNoExpiry => 'dashboard/partial-no-expiry',
-                Adr0008Preset.singleModeInventory =>
-                  'dashboard/single-mode-inventory',
-                Adr0008Preset.allOffReadOnly => 'dashboard/all-off-readonly',
-                Adr0008Preset.emptyFirstRun => 'dashboard/empty-first-run',
-                Adr0008Preset.emptyAllOff => 'dashboard/empty-all-off',
-              };
-              return WidgetbookScenarioHost(
-                emptyAccount: effectivePreset.isEmptyAccount,
-                child: FeatureModuleScopeOverrideIfNeeded(
-                  preset: presetOverride,
-                  child: DesignComparisonFrame(
-                    widgetPath: 'lib/views/dashboard_view.dart',
-                    targetSubdir: targetSubdir,
-                    child: const DashboardView(),
+          for (final preset in Adr0008Preset.values)
+            WidgetbookUseCase(
+              name: preset.label,
+              builder: (context) {
+                ensureWidgetbookDependencies();
+                final targetSubdir = switch (preset) {
+                  Adr0008Preset.full => 'dashboard/full',
+                  Adr0008Preset.partialNoExpiry =>
+                    'dashboard/partial-no-expiry',
+                  Adr0008Preset.singleModeInventory =>
+                    'dashboard/single-mode-inventory',
+                  Adr0008Preset.allOffReadOnly => 'dashboard/all-off-readonly',
+                  Adr0008Preset.emptyFirstRun => 'dashboard/empty-first-run',
+                  Adr0008Preset.emptyAllOff => 'dashboard/empty-all-off',
+                };
+                return WidgetbookScenarioHost(
+                  emptyAccount: preset.isEmptyAccount,
+                  child: FeatureModuleScopeOverrideIfNeeded(
+                    preset: preset,
+                    child: DesignComparisonFrame(
+                      widgetPath: 'lib/views/dashboard_view.dart',
+                      targetSubdir: targetSubdir,
+                      child: const DashboardView(),
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
-          WidgetbookUseCase(
-            name: 'Empty First Run',
-            builder: (context) {
-              ensureWidgetbookDependencies();
-              return WidgetbookScenarioHost(
-                emptyAccount: true,
-                child: DesignComparisonFrame(
-                  widgetPath: 'lib/views/dashboard_view.dart',
-                  targetSubdir: 'dashboard/empty-first-run',
-                  child: const DashboardView(),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
         ],
       ),
       WidgetbookComponent(

@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../models/stocked_product.dart';
 import '../../app/route_intents.dart';
@@ -38,9 +39,24 @@ class ExpiringSoonSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'dashboard.useSoonTitle'.tr(),
-          style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'dashboard.expiringSoonTitle'.tr(),
+                style: textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            Text('${ordered.length}', style: textTheme.labelLarge),
+            TextButton(
+              onPressed: () => GoRouter.maybeOf(
+                context,
+              )?.go('/dashboard/my-products?status=expiring&sort=expiry'),
+              child: Text('dashboard.openExpiry'.tr()),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         for (int i = 0; i < ordered.length; i++) ...[

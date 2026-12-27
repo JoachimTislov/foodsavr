@@ -10,10 +10,23 @@ class AccountKickstartCard extends StatelessWidget {
   /// When false, the register-owned action is omitted.
   final bool offerRegistration;
 
+  final VoidCallback? onScanReceipt;
+  final VoidCallback? onAddProduct;
+  final VoidCallback? onPasteList;
+  final bool offerScan;
+  final bool offerAddProduct;
+  final bool offerPasteList;
+
   const AccountKickstartCard({
     super.key,
     required this.onRegisterOwned,
     this.offerRegistration = true,
+    this.onScanReceipt,
+    this.onAddProduct,
+    this.onPasteList,
+    this.offerScan = false,
+    this.offerAddProduct = false,
+    this.offerPasteList = false,
   });
 
   @override
@@ -62,6 +75,27 @@ class AccountKickstartCard extends StatelessWidget {
                       onPressed: onRegisterOwned,
                       child: Text('batchExpiry.registerOwned'.tr()),
                     ),
+                  Wrap(
+                    spacing: Material3Config.spacing8,
+                    runSpacing: Material3Config.spacing4,
+                    children: [
+                      if (offerScan)
+                        TextButton(
+                          onPressed: onScanReceipt,
+                          child: Text('dashboard.kickstartScan'.tr()),
+                        ),
+                      if (offerAddProduct)
+                        TextButton(
+                          onPressed: onAddProduct,
+                          child: Text('dashboard.kickstartAddProduct'.tr()),
+                        ),
+                      if (offerPasteList)
+                        TextButton(
+                          onPressed: onPasteList,
+                          child: Text('dashboard.kickstartPasteList'.tr()),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),

@@ -9,6 +9,7 @@ import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 import '../controllers/dashboard_controller.dart';
 import '../controllers/preferences_controller.dart';
+import '../models/dashboard_insights.dart';
 import '../app/route_intents.dart';
 import '../domains/intake/api.dart';
 import '../domains/inventory/api.dart';
@@ -27,7 +28,10 @@ import '../widgets/common/retry_scaffold.dart';
 import '../widgets/dashboard/dashboard_collections_section.dart';
 import '../widgets/dashboard/dashboard_entry_points.dart';
 import '../widgets/dashboard/dashboard_insights_section.dart';
+import '../widgets/dashboard/dashboard_readonly_empty.dart';
 import '../widgets/dashboard/dashboard_section_grid.dart';
+import '../widgets/dashboard/dashboard_stored_items_section.dart';
+import '../widgets/dashboard/dashboard_summary.dart';
 import '../widgets/dashboard/estimated_count_banner.dart';
 import '../widgets/dashboard/expired_items_section.dart';
 import '../widgets/dashboard/expiring_soon_section.dart';
@@ -76,6 +80,9 @@ class DashboardView extends WatchingWidget {
     final today = DateFormat.yMMMMEEEEd(
       context.locale.toString(),
     ).format(DateTime.now());
+    final inventoryWritesOn = _offersUi(context, FeatureModuleIds.inventory);
+    final readOnly = !inventoryWritesOn;
+    void openSettings() => GoRouter.maybeOf(context)?.go('/settings');
 
     Future<void> reload() async {
       if (!context.mounted) return;
@@ -219,7 +226,20 @@ class DashboardView extends WatchingWidget {
     );
     final shoppingListsOn = _offersUi(context, FeatureModuleIds.shoppingLists);
     final inventoryOn = _offersUi(context, FeatureModuleIds.inventoryData);
-    final insightsOn = _offersUi(context, FeatureModuleIds.basicInsights);
+    final insightsOn =
+        _offersUi(context, FeatureModuleIds.basicInsights) &&
+        !controller.isEmptyAccount &&
+        insights.productCount > 0;
+    final summary = dashboardSummary(
+      readOnly: readOnly,
+      emptyAccount: controller.isEmptyAccount,
+      expired: controller.expired,
+      expiringSoon: controller.expiringSoon,
+      stocked: controller.stocked,
+      productCount: insights.productCount,
+      shoppingItemCount: insights.shoppingListItemCount,
+      shoppingOn: shoppingListsOn,
+    );
     final shoppingLists = DashboardCollectionsSection(
       createFlow: getIt<CollectionCreateFlow>(),
       productAdd: getIt<ProductAddHelper>(),
@@ -249,18 +269,25 @@ class DashboardView extends WatchingWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'dashboard.title'.tr(),
+                readOnly ? 'dashboard.myData'.tr() : 'dashboard.title'.tr(),
                 style: textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: colorScheme.onSurface,
                 ),
               ),
               Text(
-                today,
+                summary,
                 style: textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (!readOnly)
+                Text(
+                  today,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
               gap,
               Semantics(
                 header: true,
@@ -284,10 +311,14 @@ class DashboardView extends WatchingWidget {
                 exportService: getIt<DataExportService>(),
                 authService: getIt<IAuthService>(),
                 onChanged: reload,
-                hidden: insights.emptyActions,
+                hidden: controller.isEmptyAccount
+                    ? const {}
+                    : insights.emptyActions,
                 canTransfer: inventories.length > 1,
+                readOnly: readOnly,
               ),
-              if (window.isCompact &&
+              if (!readOnly &&
+                  window.isCompact &&
                   _offersUi(context, FeatureModuleIds.loyaltyCards) &&
                   getIt.isRegistered<OAuthController>())
                 ListenableBuilder(
@@ -316,54 +347,123 @@ class DashboardView extends WatchingWidget {
                   },
                 ),
               gap,
-              if (controller.isEmptyAccount) ...[
-                AccountKickstartCard(
-                  onRegisterOwned: registerOwned,
-                  offerRegistration: expiryOn,
+              if (readOnly) ...[
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.settings_outlined),
+                    title: Text('dashboard.readOnlyBanner'.tr()),
+                    trailing: TextButton(
+                      onPressed: openSettings,
+                      child: Text('settings.title'.tr()),
+                    ),
+                    onTap: openSettings,
+                  ),
                 ),
                 gap,
-              ],
-              if (useFirst) ...[
-                if (window.isCompact) ...[
-                  if (expiredSection != null) ...[expiredSection, gap],
-                  if (expiringSection != null) ...[expiringSection, gap],
-                ] else if (expiredSection != null ||
-                    expiringSection != null) ...[
-                  DashboardSectionGrid(
-                    rows: [
-                      [?expiredSection, ?expiringSection],
-                    ],
+                if (controller.stocked.isEmpty)
+                  DashboardReadOnlyEmpty(onOpenSettings: openSettings)
+                else
+                  DashboardStoredItemsSection(
+                    products: controller.stocked,
+                    routes: getIt<IntentRoutes>(),
+                    onOpenSettings: openSettings,
+                    onChanged: reload,
+                    onDelete: (product) async {
+                      try {
+                        await getIt<ProductService>().deleteProduct(
+                          product.id,
+                          userId: getIt<IAuthService>().getUserId(),
+                        );
+                        await reload();
+                      } catch (e, stack) {
+                        getIt<Logger>().w(
+                          'Dashboard delete failed',
+                          error: e,
+                          stackTrace: stack,
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                          SnackBar(
+                            content: Text('common.error_loading_data'.tr()),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+              ] else ...[
+                if (controller.isEmptyAccount) ...[
+                  AccountKickstartCard(
+                    onRegisterOwned: registerOwned,
+                    offerRegistration: expiryOn,
+                    offerScan: _offersUi(context, FeatureModuleIds.receiptScan),
+                    offerAddProduct: inventoryWritesOn,
+                    offerPasteList: shoppingListsOn,
+                    onScanReceipt: () async {
+                      if (await getIt<DashboardActions>().run(
+                        context,
+                        DashboardAction.scanReceipt,
+                      )) {
+                        await reload();
+                      }
+                    },
+                    onAddProduct: () async {
+                      if (await getIt<DashboardActions>().run(
+                        context,
+                        DashboardAction.addProduct,
+                      )) {
+                        await reload();
+                      }
+                    },
+                    onPasteList: () async {
+                      await context.push('/import');
+                      await reload();
+                    },
                   ),
                   gap,
                 ],
-              ],
-              if (insightsOn) ...[insightsSection, gap],
-              if (registerOwnedCard != null) ...[registerOwnedCard, gap],
-              if (window.isCompact) ...[
-                if (!useFirst) ...[
-                  if (expiredSection != null) ...[expiredSection, gap],
-                  if (expiringSection != null) ...[expiringSection, gap],
-                ],
-                if (inventoryOn) inventorySection,
-                if (shoppingListsOn) ...[gap, shoppingLists],
-              ] else
-                DashboardSectionGrid(
-                  rows: [
-                    if (!useFirst &&
-                        (expiredSection != null || expiringSection != null))
-                      [?expiredSection, ?expiringSection],
-                    [
-                      if (inventoryOn) inventorySection,
-                      if (shoppingListsOn) shoppingLists,
-                    ],
+                if (useFirst) ...[
+                  if (window.isCompact) ...[
+                    if (expiredSection != null) ...[expiredSection, gap],
+                    if (expiringSection != null) ...[expiringSection, gap],
+                  ] else if (expiredSection != null ||
+                      expiringSection != null) ...[
+                    DashboardSectionGrid(
+                      rows: [
+                        [?expiredSection, ?expiringSection],
+                      ],
+                    ),
+                    gap,
                   ],
+                ],
+                if (insightsOn) ...[insightsSection, gap],
+                if (registerOwnedCard != null) ...[registerOwnedCard, gap],
+                if (window.isCompact) ...[
+                  if (!useFirst) ...[
+                    if (expiredSection != null) ...[expiredSection, gap],
+                    if (expiringSection != null) ...[expiringSection, gap],
+                  ],
+                  if (inventoryOn) inventorySection,
+                  if (shoppingListsOn) ...[gap, shoppingLists],
+                ] else
+                  DashboardSectionGrid(
+                    rows: [
+                      if (!useFirst &&
+                          (expiredSection != null || expiringSection != null))
+                        [?expiredSection, ?expiringSection],
+                      [
+                        if (inventoryOn) inventorySection,
+                        if (shoppingListsOn) shoppingLists,
+                      ],
+                    ],
+                  ),
+                PwaInstallBanner(
+                  controller: getIt.isRegistered<PwaInstallController>()
+                      ? getIt<PwaInstallController>()
+                      : null,
+                  margin: const EdgeInsets.only(top: 24),
                 ),
-              PwaInstallBanner(
-                controller: getIt.isRegistered<PwaInstallController>()
-                    ? getIt<PwaInstallController>()
-                    : null,
-                margin: const EdgeInsets.only(top: 24),
-              ),
+              ],
             ],
           ),
         ),
