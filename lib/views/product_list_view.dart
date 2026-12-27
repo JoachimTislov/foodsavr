@@ -299,6 +299,7 @@ class _ProductListViewState extends State<ProductListView> {
                   ? () => _changeSelected(products, move: true)
                   : null,
               onDelete: () => _changeSelected(products, move: false),
+              actionEdge: _layoutPreferences?.actionEdge ?? ActionEdge.trailing,
             ),
           ),
         SliverToBoxAdapter(

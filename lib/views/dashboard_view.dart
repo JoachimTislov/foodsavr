@@ -8,6 +8,7 @@ import 'expiry_review_view.dart';
 import '../constants/adaptive_layout.dart';
 import '../constants/material3_config.dart';
 import '../controllers/dashboard_controller.dart';
+import '../controllers/preferences_controller.dart';
 import '../app/route_intents.dart';
 import '../domains/intake/api.dart';
 import '../domains/inventory/api.dart';
@@ -66,6 +67,7 @@ class DashboardView extends WatchingWidget {
   @override
   Widget build(BuildContext context) {
     final controller = watchIt<DashboardController>();
+    final actionEdge = watchIt<PreferencesController>().actionEdge;
     final insights = controller.insights;
     final inventories = controller.inventories;
     final theme = Theme.of(context);
@@ -213,6 +215,7 @@ class DashboardView extends WatchingWidget {
       collections: controller.inventories,
       productCounts: controller.productCounts,
       onChanged: reload,
+      actionEdge: actionEdge,
     );
     final shoppingListsOn = _offersUi(context, FeatureModuleIds.shoppingLists);
     final inventoryOn = _offersUi(context, FeatureModuleIds.inventoryData);
@@ -226,6 +229,7 @@ class DashboardView extends WatchingWidget {
       collections: controller.shoppingLists,
       productCounts: controller.productCounts,
       onChanged: reload,
+      actionEdge: actionEdge,
     );
     final scaffold = RetryScaffold(
       fetchOnInit: true,

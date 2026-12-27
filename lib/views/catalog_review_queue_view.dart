@@ -6,6 +6,7 @@ import '../domains/catalog/api.dart';
 import '../interfaces/i_auth_service.dart';
 import '../service_locator.dart';
 import '../utils/in_flight_guard.dart';
+import '../widgets/common/app_breadcrumbs.dart';
 import '../widgets/common/content_constraint.dart';
 
 /// Admin queue of unpublished global-registry candidates (#758).
@@ -106,7 +107,10 @@ class _CatalogReviewQueueViewState extends State<CatalogReviewQueueView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('catalog.review.title'.tr())),
+      appBar: AppBar(
+        automaticallyImplyLeading: !AppBreadcrumbs.handlesBack(context),
+        title: Text('catalog.review.title'.tr()),
+      ),
       body: ContentConstraint(
         child: _loading
             ? const Center(child: CircularProgressIndicator())

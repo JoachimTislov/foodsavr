@@ -5,6 +5,47 @@ import 'package:foodsavr/constants/material3_config.dart';
 import 'package:foodsavr/utils/app_theme.dart';
 
 void main() {
+  group('AppTheme steady focus borders (#1131)', () {
+    test('input borders keep the same width enabled and focused', () {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.themeFor(Brightness.light, WindowSize.expanded),
+      ]) {
+        final input = theme.inputDecorationTheme;
+        final enabled = input.enabledBorder!.borderSide.width;
+        expect(input.focusedBorder!.borderSide.width, enabled);
+        expect(input.errorBorder!.borderSide.width, enabled);
+      }
+    });
+
+    test('button and chip sides keep their width across states', () {
+      final theme = AppTheme.lightTheme;
+      for (final style in [
+        theme.elevatedButtonTheme.style!,
+        theme.filledButtonTheme.style!,
+        theme.outlinedButtonTheme.style!,
+        theme.textButtonTheme.style!,
+        theme.iconButtonTheme.style!,
+      ]) {
+        final rest = style.side!.resolve({})?.width;
+        final focused = style.side!.resolve({WidgetState.focused})?.width;
+        final hovered = style.side!.resolve({WidgetState.hovered})?.width;
+        expect(focused, rest, reason: 'focus must not change border width');
+        expect(hovered, rest, reason: 'hover must not change border width');
+      }
+      final chipSide = theme.chipTheme.side! as WidgetStateBorderSide;
+      expect(
+        chipSide.resolve({WidgetState.focused})?.width,
+        chipSide.resolve({})?.width,
+      );
+      expect(
+        chipSide.resolve({WidgetState.hovered})?.width,
+        chipSide.resolve({})?.width,
+      );
+    });
+  });
+
   group('AppTheme link styling (#16)', () {
     test(
       'text buttons drop filled hover overlay and use darker link colors',

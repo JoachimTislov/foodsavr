@@ -1,3 +1,9 @@
+## 2026-12-27
+
+- Knapper, chips og inputfelt endrer ikke lenger kanttykkelse ved peker eller tastaturfokus; bare fargen endres, så ingenting flytter seg mens du bruker dem.
+- Handlinger i valgmodus og overskriftene på dashbordet (Min inventar, Handlelister) følger nå innstillingen din for handlingskant fra Innstillinger.
+- Utløpsgjennomgang og kataloggjennomgang viser ikke lenger en ekstra tilbake-pil når brødsmulene allerede gir en vei tilbake.
+
 ## 2026-12-26
 
 - Innstillinger samler nå Språk og Temamodus under Utseende og kombinerer Nyheter og Juridisk under Om, mens stegene for vinduet for utløper snart gjelder umiddelbart.

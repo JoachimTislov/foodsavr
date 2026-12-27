@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/app/route_intents.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/services/error_reporting_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
@@ -111,4 +112,57 @@ void main() {
       );
     },
   );
+
+  testWidgets('header actions dock to the preferred action edge', (
+    tester,
+  ) async {
+    final auth = _Auth();
+    when(() => auth.getUserId()).thenReturn('user');
+    final flow = CollectionCreateFlow(
+      auth,
+      _Collections(),
+      UserErrors(Logger(level: Level.off), const NoopErrorReporter()),
+      _Routes(),
+    );
+
+    Future<void> pump(ActionEdge edge) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpLocalized(
+        tester,
+        Scaffold(
+          body: DashboardCollectionsSection(
+            type: CollectionType.inventory,
+            collections: const [
+              Collection(
+                id: 'inv-1',
+                name: 'Fridge',
+                productIds: [],
+                userId: 'user',
+                type: CollectionType.inventory,
+              ),
+            ],
+            productCounts: const {},
+            onChanged: () async {},
+            productAdd: _ProductAdd(),
+            createFlow: flow,
+            quickImport: _QuickImport(),
+            routes: _Routes(),
+            actionEdge: edge,
+          ),
+        ),
+      );
+    }
+
+    await pump(ActionEdge.trailing);
+    final trailingTitle = tester.getRect(find.text('My Inventory'));
+    final trailingAdd = tester.getRect(find.byTooltip('Add Inventory'));
+    expect(trailingAdd.left, greaterThan(trailingTitle.right));
+
+    await pump(ActionEdge.leading);
+    final leadingTitle = tester.getRect(find.text('My Inventory'));
+    final leadingAdd = tester.getRect(find.byTooltip('Add Inventory'));
+    expect(leadingTitle.left, greaterThan(leadingAdd.right));
+  });
 }

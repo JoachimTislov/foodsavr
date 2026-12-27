@@ -5,6 +5,7 @@ import '../../app/route_intents.dart';
 import '../../contracts/contracts.dart';
 import '../../constants/adaptive_layout.dart';
 import '../../constants/material3_config.dart';
+import '../../models/action_edge.dart';
 import '../../models/collection_model.dart';
 import '../../platform/feature_modules/feature_module_scope.dart';
 import '../../services/feature_module_registry.dart';
@@ -15,6 +16,7 @@ import '../collection/collection_card.dart';
 import '../collection/collection_kickstart_card.dart';
 import '../collection/collection_quick_actions.dart';
 import '../collection/quick_import_shopping_dialog.dart';
+import '../common/action_dock.dart';
 
 /// The user's inventories or shopping lists as a dashboard section, with the
 /// kickstart for creating the first one.
@@ -36,6 +38,10 @@ class DashboardCollectionsSection extends StatelessWidget {
   final IntentRoutes routes;
   final bool offerRegistration;
 
+  /// Which edge the header actions dock to. Trailing unless the user prefers
+  /// leading.
+  final ActionEdge actionEdge;
+
   const DashboardCollectionsSection({
     super.key,
     required this.createFlow,
@@ -47,6 +53,7 @@ class DashboardCollectionsSection extends StatelessWidget {
     required this.productCounts,
     required this.onChanged,
     this.offerRegistration = true,
+    this.actionEdge = ActionEdge.trailing,
   });
 
   Future<void> _create(BuildContext context) async {
@@ -77,36 +84,32 @@ class DashboardCollectionsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Flexible(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  isShoppingList
-                      ? 'dashboard.shoppingList'.tr()
-                      : 'dashboard.myInventory'.tr(),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+        ActionDock(
+          edge: actionEdge,
+          content: Semantics(
+            header: true,
+            child: Text(
+              isShoppingList
+                  ? 'dashboard.shoppingList'.tr()
+                  : 'dashboard.myInventory'.tr(),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          actions: [
+            if (contentAdd)
+              TextButton.icon(
+                onPressed: () => _addProduct(context),
+                icon: const Icon(Icons.add),
+                label: Text(
+                  'dashboard.createProduct'.tr(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
-            if (contentAdd)
-              Flexible(
-                child: TextButton.icon(
-                  onPressed: () => _addProduct(context),
-                  icon: const Icon(Icons.add),
-                  label: Text(
-                    'dashboard.createProduct'.tr(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            const SizedBox(width: Material3Config.spacing4),
             // The kickstart offers the first one.
             if (collections.isNotEmpty && writesOn)
               ValueListenableBuilder<bool>(
