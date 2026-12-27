@@ -9,6 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../helpers/test_translation_loader.dart';
+
+final _translationLoader = MultiLocaleTestTranslationLoader();
+
 class _FakePwaBridge implements PwaBridge {
   _FakePwaBridge({
     this.isSupported = true,
@@ -64,6 +68,7 @@ Widget _wrapWithLocalization(Widget child) {
   return EasyLocalization(
     supportedLocales: const [Locale('en'), Locale('nb')],
     path: 'assets/translations',
+    assetLoader: _translationLoader,
     fallbackLocale: const Locale('en'),
     child: Builder(
       builder: (context) => MaterialApp(

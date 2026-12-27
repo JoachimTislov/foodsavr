@@ -20,6 +20,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 
+import 'helpers/test_translation_loader.dart';
+
+final _translationLoader = MultiLocaleTestTranslationLoader();
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -321,6 +325,7 @@ void main() {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translationLoader,
             fallbackLocale: const Locale('en'),
             child: Center(
               child: SizedBox(
@@ -352,6 +357,7 @@ void main() {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translationLoader,
             fallbackLocale: const Locale('en'),
             child: Center(
               child: SizedBox(
@@ -380,6 +386,7 @@ void main() {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translationLoader,
             fallbackLocale: const Locale('en'),
             child: Center(
               child: SizedBox(
@@ -409,6 +416,7 @@ void main() {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translationLoader,
             fallbackLocale: const Locale('en'),
             child: Center(
               child: SizedBox(
@@ -443,6 +451,7 @@ void main() {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translationLoader,
             fallbackLocale: const Locale('en'),
             child: MyApp(router: app),
           ),
@@ -481,6 +490,7 @@ void main() {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translationLoader,
             fallbackLocale: const Locale('en'),
             child: Center(
               child: SizedBox(
@@ -570,6 +580,7 @@ void main() {
           EasyLocalization(
             supportedLocales: const [Locale('en')],
             path: 'assets/translations',
+            assetLoader: _translationLoader,
             fallbackLocale: const Locale('en'),
             child: MyApp(router: router),
           ),
@@ -608,6 +619,7 @@ void main() {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translationLoader,
             fallbackLocale: const Locale('en'),
             child: Center(
               child: SizedBox(
@@ -650,6 +662,7 @@ void main() {
           EasyLocalization(
             supportedLocales: const [Locale('en'), Locale('nb')],
             path: 'assets/translations',
+            assetLoader: _translationLoader,
             fallbackLocale: const Locale('en'),
             child: Center(
               child: SizedBox(
