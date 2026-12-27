@@ -3,6 +3,7 @@ import {
   deleteUserCollections,
   getDevUserUid,
   openApp,
+  goToMode,
   waitForDashboard,
 } from './helpers';
 
@@ -64,7 +65,7 @@ test.describe('Responsive design system and platform affordances (#532)', () => 
       await openApp(page);
       await waitForDashboard(page);
 
-      await page.getByRole('tab', { name: 'My Inventory' }).click();
+      await goToMode(page, 'My Inventory');
       const title = page.getByText("You don't have an inventory yet");
       await expect(title).toBeVisible({ timeout: 15_000 });
 

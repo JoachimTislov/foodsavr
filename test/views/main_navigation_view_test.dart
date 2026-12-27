@@ -13,8 +13,11 @@ import 'package:foodsavr/services/feature_module_registry.dart';
 
 import '../helpers/feature_modules.dart';
 import '../helpers/in_memory_preferences_repository.dart';
+import 'package:foodsavr/controllers/preferences_controller.dart';
+import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/widgets/common/app_navigation_rail.dart';
+import 'package:foodsavr/widgets/common/mode_fab.dart';
 import 'package:foodsavr/widgets/common/lettmat_logo.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/widgets/settings/shorthand_toggles.dart';
@@ -79,28 +82,41 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('compact width uses the bottom navigation bar', (tester) async {
+  Future<void> openMode(WidgetTester tester, IconData icon) async {
+    if (find.byType(AppNavigationRail).evaluate().isEmpty) {
+      await tester.tap(find.byKey(ModeFab.fabKey));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byIcon(icon).hitTestable().last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('compact width uses ModeFab and no bottom bar or rail', (
+    tester,
+  ) async {
     await pump(tester, 400, buildRouter());
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(ModeFab), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
     expect(find.byType(AppNavigationRail), findsNothing);
+    expect(find.byKey(const Key('mode-fab-clearance')), findsOneWidget);
   });
 
-  testWidgets('medium width uses a collapsed navigation rail', (tester) async {
+  testWidgets('medium width uses ModeFab and no rail', (tester) async {
     await pump(tester, 700, buildRouter());
+    expect(find.byType(ModeFab), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
-    expect(
-      tester.widget<AppNavigationRail>(find.byType(AppNavigationRail)).extended,
-      isFalse,
-    );
+    expect(find.byType(AppNavigationRail), findsNothing);
+    expect(find.byKey(const Key('mode-fab-clearance')), findsOneWidget);
   });
 
   testWidgets('expanded width keeps a rail beside the content', (tester) async {
     await pump(tester, 1000, buildRouter());
     expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(ModeFab), findsNothing);
     final rail = tester.widget<AppNavigationRail>(
       find.byType(AppNavigationRail),
     );
-    expect(rail.extended, isFalse);
+    expect(rail.extended, isTrue);
   });
 
   testWidgets('wide expanded width extends the rail', (tester) async {
@@ -109,6 +125,7 @@ void main() {
       tester.widget<AppNavigationRail>(find.byType(AppNavigationRail)).extended,
       isTrue,
     );
+    expect(find.byType(ModeFab), findsNothing);
   });
 
   for (final width in [400.0, 700.0, 1400.0]) {
@@ -119,8 +136,7 @@ void main() {
       await pump(tester, width, router);
       expect(find.text('page a'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.shopping_cart_outlined));
-      await tester.pumpAndSettle();
+      await openMode(tester, Icons.shopping_cart_outlined);
 
       expect(router.routeInformationProvider.value.uri.path, '/c');
     });
@@ -129,8 +145,7 @@ void main() {
   testWidgets('branch state survives crossing a breakpoint', (tester) async {
     final router = buildRouter();
     await pump(tester, 400, router);
-    await tester.tap(find.byIcon(Icons.inventory_2_outlined));
-    await tester.pumpAndSettle();
+    await openMode(tester, Icons.inventory_2_outlined);
     final page = tester.state(find.byType(Navigator).last);
 
     tester.view.physicalSize = const Size(1400, 900);
@@ -155,12 +170,13 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('compact bar has four destinations and no task bar', (
+  testWidgets('compact shell has ModeFab, settings, and no task bar', (
     tester,
   ) async {
     await pump(tester, 400, buildRouter());
 
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(ModeFab), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNothing);
     expect(find.byIcon(Icons.person_outline), findsNothing);
     expect(find.byIcon(Icons.settings), findsNothing);
     expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
@@ -175,11 +191,15 @@ void main() {
 
     tester.view.physicalSize = const Size(900, 900);
     await tester.pumpAndSettle();
+    expect(find.byType(LettMatLogo), findsOneWidget);
+
+    tester.view.physicalSize = const Size(700, 900);
+    await tester.pumpAndSettle();
     expect(find.byType(LettMatLogo), findsNothing);
   });
 
-  for (final width in [700.0, 1400.0]) {
-    testWidgets('the rail footer opens settings at $width', (tester) async {
+  for (final width in [400.0, 700.0, 1400.0]) {
+    testWidgets('settings opens from the shell at $width', (tester) async {
       final router = buildRouter();
       await pump(tester, width, router);
       expect(find.byType(NavigationDestination), findsNothing);
@@ -242,7 +262,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('detail page'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.home));
+    await openMode(tester, Icons.home);
     await tester.pumpAndSettle();
 
     expect(find.text('detail page'), findsNothing);
@@ -271,7 +291,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/e');
 
-    await tester.tap(find.byIcon(Icons.home_outlined));
+    await openMode(tester, Icons.home);
     await tester.pumpAndSettle();
 
     expect(router.routeInformationProvider.value.uri.path, '/a');
@@ -369,9 +389,12 @@ void main() {
         final router = buildRouter(modules: withoutInventory);
         await pump(tester, width, router);
 
+        if (width < 840) {
+          await tester.tap(find.byKey(ModeFab.fabKey));
+          await tester.pumpAndSettle();
+        }
         expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
         expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
-        expect(find.byIcon(Icons.home), findsOneWidget);
         await tester.tap(find.byIcon(Icons.inventory_2_outlined).hitTestable());
         await tester.pumpAndSettle();
         expect(router.routeInformationProvider.value.uri.path, '/b');
@@ -388,9 +411,7 @@ void main() {
         await pump(tester, width, router);
 
         expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
-        expect(find.byIcon(Icons.home), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.inventory_2_outlined));
-        await tester.pumpAndSettle();
+        await openMode(tester, Icons.inventory_2_outlined);
         expect(router.routeInformationProvider.value.uri.path, '/b');
         expect(find.byIcon(Icons.inventory_2), findsOneWidget);
 
@@ -402,20 +423,26 @@ void main() {
   }
 
   testWidgets(
-    'the compact bar keeps inventory viewing and drops its dependent shopping list',
+    'the compact FAB keeps inventory viewing and drops its dependent shopping list',
     (tester) async {
       await pump(tester, 400, buildRouter(modules: withoutInventory));
 
-      expect(find.byType(NavigationDestination), findsNWidgets(3));
+      expect(find.byType(ModeFab), findsOneWidget);
+      await tester.tap(find.byKey(ModeFab.fabKey));
+      await tester.pumpAndSettle();
       expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
       expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
     },
   );
 
-  testWidgets('the compact bar drops a disabled shopping list', (tester) async {
+  testWidgets('the compact FAB drops a disabled shopping list', (tester) async {
     await pump(tester, 400, buildRouter(modules: withoutShoppingLists));
 
-    expect(find.byType(NavigationDestination), findsNWidgets(3));
+    expect(find.byType(ModeFab), findsOneWidget);
+    await tester.tap(find.byKey(ModeFab.fabKey));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+    expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
   });
 
   testWidgets('expiry mode hides shopping and inventory destinations', (
@@ -433,11 +460,32 @@ void main() {
 
     await pump(tester, 400, buildRouter(modules: registry, appModes: modes));
 
-    expect(find.byType(NavigationDestination), findsNWidgets(2));
+    expect(find.byType(ModeFab), findsNothing);
+    expect(find.byKey(const Key('mode-fab-clearance')), findsNothing);
     expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
     expect(find.byIcon(Icons.inventory_2_outlined), findsNothing);
     expect(registry.isEnabled(FeatureModuleIds.shoppingLists), isTrue);
     expect(registry.isEnabled(FeatureModuleIds.inventoryData), isTrue);
+  });
+
+  testWidgets('Show mode button off hides ModeFab and its clearance', (
+    tester,
+  ) async {
+    await getIt.reset();
+    final repository = InMemoryPreferencesRepository();
+    final preferences = signedInPreferences(repository);
+    addTearDown(() async {
+      preferences.dispose();
+      await getIt.reset();
+    });
+    getIt.registerSingleton<PreferencesController>(preferences);
+    await preferences.setShowModeButton(false);
+
+    await pump(tester, 400, buildRouter());
+
+    expect(find.byType(ModeFab), findsNothing);
+    expect(find.byKey(const Key('mode-fab-clearance')), findsNothing);
+    expect(find.byTooltip('settings.title'), findsOneWidget);
   });
 
   testWidgets(
@@ -458,4 +506,50 @@ void main() {
       );
     },
   );
+
+  testWidgets('scrolling down tucks ModeFab to a peek without shifting rows', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      initialLocation: '/a',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) =>
+              MainNavigationView(navigationShell: shell),
+          branches: [
+            for (final (i, name) in ['a', 'b', 'c', 'd', 'e'].indexed)
+              StatefulShellBranch(
+                observers: [PageTrail.branches[i]],
+                routes: [
+                  GoRoute(
+                    path: '/$name',
+                    builder: (context, state) => ListView(
+                      children: [
+                        for (var row = 0; row < 40; row++)
+                          SizedBox(height: 56, child: Text('row $row')),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await pump(tester, 400, router);
+
+    final row = tester.getTopLeft(find.text('row 8'));
+    expect(tester.getSize(find.byKey(ModeFab.fabKey)).width, greaterThan(48));
+
+    await tester.drag(find.byType(ListView), const Offset(0, -240));
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(find.byKey(ModeFab.fabKey)).width, ModeFab.peekSize);
+    expect(tester.getTopLeft(find.text('row 8')).dx, row.dx);
+
+    await tester.tap(find.byKey(ModeFab.fabKey));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(ModeFab.fabKey)).width, greaterThan(48));
+  });
 }

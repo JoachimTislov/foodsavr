@@ -8,6 +8,7 @@ import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/utils/theme_notifier.dart';
 import 'package:foodsavr/widgets/common/app_breadcrumbs.dart';
 import 'package:foodsavr/widgets/common/app_navigation_rail.dart';
+import 'package:foodsavr/widgets/common/mode_fab.dart';
 import 'package:foodsavr/widgets/common/lettmat_logo.dart';
 import 'package:foodsavr/widgets/settings/settings_task_bar.dart';
 import 'package:go_router/go_router.dart';
@@ -118,6 +119,52 @@ WidgetbookCategory buildShellStories() {
         ],
       ),
       WidgetbookComponent(
+        name: 'ModeFab',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Collapsed pill',
+            builder: (context) {
+              return const DesignComparisonFrame(
+                widgetPath: 'lib/widgets/common/mode_fab.dart',
+                targetSubdir: 'modes/switcher-open',
+                child: Scaffold(
+                  body: Align(
+                    alignment: Alignment.bottomRight,
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: ModeFab(
+                        items: [
+                          ModeFabItem(
+                            id: 'dashboard',
+                            icon: Icons.home_outlined,
+                            selectedIcon: Icons.home,
+                            label: 'Dashboard',
+                          ),
+                          ModeFabItem(
+                            id: 'shopping',
+                            icon: Icons.shopping_cart_outlined,
+                            selectedIcon: Icons.shopping_cart,
+                            label: 'Shopping',
+                          ),
+                          ModeFabItem(
+                            id: 'inventory',
+                            icon: Icons.inventory_2_outlined,
+                            selectedIcon: Icons.inventory_2,
+                            label: 'Inventory',
+                          ),
+                        ],
+                        selectedId: 'shopping',
+                        onSelected: _ignoreMode,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
         name: 'AppBreadcrumbs',
         useCases: [
           WidgetbookUseCase(
@@ -215,6 +262,8 @@ WidgetbookCategory buildShellStories() {
     ],
   );
 }
+
+void _ignoreMode(String _) {}
 
 class _ShellTaskBarPreview extends StatelessWidget {
   const _ShellTaskBarPreview();

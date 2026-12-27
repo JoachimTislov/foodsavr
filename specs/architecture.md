@@ -9,7 +9,7 @@ Flutter/Firebase app with bounded domains and four non-domain layers (see [domai
 - **Platform** (`lib/platform/`) — authentication, owner resolution, `FeatureModuleScope`, `DomainEventBus`, local storage, and export/erasure runners.
 - **Design system** (`lib/ui/`) — Material 3 configuration, theme, and adaptive layout.
 - **Composition shell** (`lib/app/`) — router, dashboard, navigation, and settings.
-- **Adaptive layout** (`lib/ui/adaptive_layout.dart`, re-exported from `lib/constants/adaptive_layout.dart`) — Material 3 window size classes: compact (<600 dp) uses the bottom navigation bar; medium (600-839) and expanded (>=840) use a navigation rail (labels beside icons from 1200); expanded windows show list and detail side by side (`MasterDetailLayout`) and cap page content at a readable width.
+- **Adaptive layout** (`lib/ui/adaptive_layout.dart`, re-exported from `lib/constants/adaptive_layout.dart`) — Material 3 window size classes: compact (<600 dp) and medium (600-839) use the floating `ModeFab`; expanded (>=840) uses a navigation rail with labels beside icons; expanded windows show list and detail side by side (`MasterDetailLayout`) and cap page content at a readable width.
 - **Shared core** (`packages/core/`) — pure Dart package: `line_item.dart`, `normalizer.dart`, `matcher.dart`, `shelf_life.dart`, `confidence_gate.dart`, `pipeline.dart`. Wired into receipt OCR and Rema/loyalty import through `lib/services/ingestion_pipeline.dart` (#192); live barcode scans resolve exact codes directly via `CatalogApi.lookupBarcode` and estimate expiry with `ObservedShelfLife`.
 - Legacy screens and models still live in `lib/views/`, `lib/widgets/`, `lib/services/`, and `lib/models/`. `lib/models/` holds plain data classes; it is not the domain layer.
 

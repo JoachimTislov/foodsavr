@@ -28,6 +28,7 @@ import 'domain_lifecycle_section.dart';
 import 'feature_modules_section.dart';
 import 'settings_section.dart';
 import 'settings_tile.dart';
+import 'show_mode_button_settings.dart';
 
 /// How the app behaves: windows, action placement, modules, domains and
 /// camera access.
@@ -97,6 +98,8 @@ class FunctionalitySection extends StatelessWidget {
         const ActionEdgeSettings(),
         gap,
         const DashboardActionSettings(),
+        gap,
+        const ShowModeButtonSettings(),
         gap,
         if (appModes != null) ...[AppModeSection(modes: appModes), gap],
         if (modules != null) ...[FeatureModulesSection(resolver: modules), gap],

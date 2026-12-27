@@ -141,10 +141,19 @@ test.describe('Dashboard as the home of the app (#532)', () => {
     await goToSettings(page);
 
     await button(page, 'Norwegian').dispatchEvent('click');
-    await expect(page.getByRole('tab', { name: 'Mitt lager' })).toBeVisible();
+    if (isMobile) {
+      await page.getByRole('button', { name: /Bytt modus/ }).click();
+      await expect(page.getByRole('button', { name: 'Mitt lager', exact: true })).toBeVisible();
+    } else {
+      await expect(page.getByRole('tab', { name: 'Mitt lager' })).toBeVisible();
+    }
 
     await button(page, 'Engelsk').dispatchEvent('click');
-    await expect(page.getByRole('tab', { name: 'My Inventory' })).toBeVisible();
+    if (isMobile) {
+      await expect(page.getByRole('button', { name: 'My Inventory', exact: true })).toBeVisible();
+    } else {
+      await expect(page.getByRole('tab', { name: 'My Inventory' })).toBeVisible();
+    }
   });
 
   test('wide windows put language, theme and sign-out on the task bar', async ({

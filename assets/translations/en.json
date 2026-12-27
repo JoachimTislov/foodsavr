@@ -462,7 +462,9 @@
     "kickstartScan": "Scan a receipt",
     "kickstartAddProduct": "Add one product",
     "kickstartPasteList": "Paste a shopping list",
-    "suggestedCount": "{count} suggested"
+    "suggestedCount": "{count} suggested",
+    "expiry": "Expiry",
+    "catalog": "Catalog"
   },
   "importView": {
     "title": "Import",
@@ -579,6 +581,13 @@
     "title": "Loyalty Cards",
     "unavailableWithFallback": "Rotating QR code is temporarily unavailable. Showing your cached offline barcode instead.",
     "walletPassCopied": "Wallet pass link copied: {url}"
+  },
+  "modeFab": {
+    "switchMode": "Switch mode",
+    "close": "Close",
+    "moreViews": "More views",
+    "more": "More",
+    "switchModeCurrent": "Switch mode, current: {mode}"
   },
   "not_found": {
     "title": "Page not found",
@@ -1033,7 +1042,10 @@
       "actionEdgeTrailing": "Trailing",
       "actionEdgeLeading": "Leading",
       "dashboardActions": "Dashboard actions",
-      "dashboardActionsHelp": "Choose which optional actions appear under Quick Actions. Import always stays."
+      "dashboardActionsHelp": "Choose which optional actions appear under Quick Actions. Import always stays.",
+      "modeButtonTitle": "Mode button",
+      "showModeButton": "Show mode button",
+      "showModeButtonHelp": "When off, compact and medium windows hide the floating mode button. Modes stay available from Settings, the dashboard, and the wide rail."
     },
     "catalogReview": {
       "section": "Catalog",

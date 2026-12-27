@@ -5,6 +5,7 @@
 library;
 
 export 'adaptive_layout.dart';
+export 'app_mode.dart';
 export 'app_theme.dart';
 export 'content_constraint.dart';
 export 'material3_config.dart';

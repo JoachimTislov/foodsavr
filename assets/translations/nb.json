@@ -462,7 +462,9 @@
     "kickstartScan": "Skann en kvittering",
     "kickstartAddProduct": "Legg til ett produkt",
     "kickstartPasteList": "Lim inn en handleliste",
-    "suggestedCount": "{count} foreslått"
+    "suggestedCount": "{count} foreslått",
+    "expiry": "Utløp",
+    "catalog": "Katalog"
   },
   "importView": {
     "title": "Import",
@@ -579,6 +581,13 @@
     "title": "Medlemskort",
     "unavailableWithFallback": "Roterende QR-kode er midlertidig utilgjengelig. Viser din mellomlagrede strekkode i stedet.",
     "walletPassCopied": "Lenke til lommebokkort kopiert: {url}"
+  },
+  "modeFab": {
+    "switchMode": "Bytt modus",
+    "close": "Lukk",
+    "moreViews": "Flere visninger",
+    "more": "Mer",
+    "switchModeCurrent": "Bytt modus, gjeldende: {mode}"
   },
   "not_found": {
     "title": "Fant ikke siden",
@@ -1033,7 +1042,10 @@
       "actionEdgeTrailing": "Etter innholdet",
       "actionEdgeLeading": "Før innholdet",
       "dashboardActions": "Dashbordhandlinger",
-      "dashboardActionsHelp": "Velg hvilke valgfrie handlinger som vises under Hurtighandlinger. Importer vises alltid."
+      "dashboardActionsHelp": "Velg hvilke valgfrie handlinger som vises under Hurtighandlinger. Importer vises alltid.",
+      "modeButtonTitle": "Modusknapp",
+      "showModeButton": "Vis modusknapp",
+      "showModeButtonHelp": "Når den er av, skjuler kompakte og mellomstore vinduer den flytende modusknappen. Moduser forblir tilgjengelige fra Innstillinger, dashbordet og den brede skinnen."
     },
     "catalogReview": {
       "section": "Katalog",
