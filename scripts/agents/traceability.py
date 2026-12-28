@@ -27,7 +27,6 @@ MODEL_USED = "Model-Used"
 HARNESS = "Harness"
 # Records stamped before this instant predate traceability enforcement.
 CUTOFF = "2026-11-21T17:00:00+00:00"
-REGISTRY_REL = Path(".agents/state/sessions.jsonl")
 
 # Table-driven harness detection: add a harness by adding one row.
 # (environment variable, harness, provider). Order is priority.
@@ -172,34 +171,6 @@ def detect_session(env: Mapping[str, str] | None = None) -> Identity | None:
     if provider == "unknown":  # a wrapper such as T3 Code runs some provider's agent
         provider = next((item[2] for item in found[1:] if item[2] not in {"unknown", "github"}), "unknown")
     return Identity(primary[0], primary[1], provider, related, primary[3], detect_model(env))
-
-
-def registry_path(root: Path, env: Mapping[str, str] | None = None) -> Path:
-    env = os.environ if env is None else env
-    override = (env.get("AGENT_SESSION_REGISTRY") or "").strip()
-    return Path(override).expanduser() if override else root / REGISTRY_REL
-
-
-def register_session(root: Path, identity: Identity, env: Mapping[str, str] | None = None,
-                     now: datetime | None = None) -> dict[str, Any]:
-    """Record the live session (including model) in disposable state, not the frozen index."""
-    path = registry_path(root, env)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    stamp = (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat()
-    existing = read_jsonl(path)
-    rows = [row for row in existing if row.get("session_id") != identity.session_id]
-    previous = next((row for row in existing if row.get("session_id") == identity.session_id), {})
-    row = {
-        "session_id": identity.session_id,
-        "harness": identity.harness,
-        "provider": identity.provider,
-        "model": identity.model or previous.get("model"),
-        "related": identity.related,
-        "registered_at": stamp,
-    }
-    rows.append(row)
-    path.write_text("".join(json.dumps(item, sort_keys=True) + "\n" for item in rows), encoding="utf-8")
-    return row
 
 
 def declared_model(body: str) -> str | None:
@@ -630,10 +601,6 @@ def prepare_commit_msg(root: Path, message_file: str, source: str = "", env: Map
     identity = detect_session(env)
     if identity is None or source in {"merge", "squash"}:
         return False
-    try:
-        register_session(root, identity, env)
-    except OSError:
-        pass
     path = Path(message_file)
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -1095,17 +1062,15 @@ class Tracer:
     def result(self, ref: str, kind: str) -> dict[str, Any]:
         self.finish()
         sessions = []
-        registry = read_jsonl(registry_path(self.root))
         for session_id, via in self.session_via.items():
             record = find_record(self.sessions, session_id) or {}
-            live = find_record(registry, session_id) or {}
             sessions.append({
                 "session_id": record.get("session_id", session_id), "harness": record.get("harness"),
                 "provider": record.get("provider"), "status": record.get("status"),
                 "started_at": record.get("started_at"), "summary": record.get("summary"),
-                "model": live.get("model") or record.get("model"),
+                "model": record.get("model"),
                 "issues": record.get("issues", []), "prs": record.get("prs", []),
-                "related": record.get("related", []), "registered": bool(record or live), "via": sorted(via),
+                "related": record.get("related", []), "registered": bool(record), "via": sorted(via),
                 "inferred": all(v.startswith("inferred") for v in via),
                 "archive": ({"transcript": record["transcript"], "sha256": record.get("transcript_sha256"),
                              "archived_at": record.get("archived_at"),

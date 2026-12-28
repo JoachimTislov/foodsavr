@@ -23,7 +23,6 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import traceability as tr  # noqa: E402
-from event_log import directory_digest  # noqa: E402
 
 LOG_FORMAT = "%H%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%B%x1e"
 EQUIVALENCE_TARGET_LIMIT = 300
@@ -154,11 +153,10 @@ def file_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
 
 
-def source_digests(root: Path, index: Path, ledger: Path, events: Path | None = None) -> dict[str, str]:
+def source_digests(root: Path, index: Path, ledger: Path) -> dict[str, str]:
     refs = _git(root, "for-each-ref", "--format=%(objectname)", "refs/heads", "refs/remotes", "refs/tags") or ""
     return {"root": str(root.resolve()), "refs": hashlib.sha256(refs.encode()).hexdigest(),
-            "index": file_digest(index), "ledger": file_digest(ledger),
-            "events": directory_digest(events) if events else ""}
+            "index": file_digest(index), "ledger": file_digest(ledger)}
 
 
 def parse_log(output: str) -> list[dict[str, Any]]:
@@ -172,8 +170,7 @@ def parse_log(output: str) -> list[dict[str, Any]]:
 
 
 def build_projection(connection: sqlite3.Connection, root: Path, sessions: list[dict[str, Any]], ledger: list[dict[str, Any]],
-                     index: Path, ledger_path: Path, cache_path: Path | None, budget_seconds: float = 25.0,
-                     events: Path | None = None) -> int:
+                     index: Path, ledger_path: Path, cache_path: Path | None, budget_seconds: float = 25.0) -> int:
     """Write commits and trace edges (commit/session/PR/issue/run/equivalence). Returns commit count."""
     for table in ("trace_edges", "git_commits", "trace_meta"):
         connection.execute(f"DELETE FROM {table}")
@@ -221,88 +218,13 @@ def build_projection(connection: sqlite3.Connection, root: Path, sessions: list[
         if entry.get("run_id"):
             edge("session", sid, "run", str(entry["run_id"]), "ledger")
     connection.executemany("INSERT OR IGNORE INTO trace_edges(src_type, src_id, dst_type, dst_id, kind, via) VALUES (?,?,?,?,?,?)", sorted(edges))
-    for key, value in source_digests(root, index, ledger_path, events).items():
+    for key, value in source_digests(root, index, ledger_path).items():
         connection.execute("INSERT OR REPLACE INTO trace_meta(key, value) VALUES (?, ?)", (key, value))
     return len(commits)
 
 
 def unique_numbers(message: str) -> list[str]:
     return tr.unique(re.findall(r"(?<![\w#])#(\d+)(?!\d)", message))
-
-
-class ProjectionFacts:
-    """Facts served from the SQLite projection; only used while it is fresh."""
-
-    engine = "projection"
-
-    def __init__(self, connection: sqlite3.Connection, direct: DirectFacts) -> None:
-        self.connection, self.direct = connection, direct
-
-    @classmethod
-    def open(cls, database: Path, root: Path, index: Path, ledger_path: Path, direct: DirectFacts,
-             events: Path | None = None) -> "ProjectionFacts | None":
-        if not database.is_file():
-            return None
-        try:
-            connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
-            connection.row_factory = sqlite3.Row
-            facts = cls.from_connection(connection, root, index, ledger_path, direct, events)
-            if facts is None:
-                connection.close()
-            return facts
-        except sqlite3.Error:
-            return None
-
-    @classmethod
-    def from_connection(cls, connection: sqlite3.Connection, root: Path, index: Path, ledger_path: Path,
-                        direct: DirectFacts, events: Path | None = None) -> "ProjectionFacts | None":
-        """Use the projection only when its recorded source digests match the working tree."""
-        try:
-            meta = {row[0]: row[1] for row in connection.execute("SELECT key, value FROM trace_meta")}
-        except sqlite3.Error:
-            return None
-        return cls(connection, direct) if meta and meta == source_digests(root, index, ledger_path, events) else None
-
-    def info(self, rev: str) -> dict[str, Any] | None:
-        sha = rev if re.fullmatch(r"[0-9a-f]{40}", rev) else None
-        if sha is None:
-            resolved = (_git(self.direct.root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}") or "").strip()
-            sha = resolved or None
-        row = self.connection.execute("SELECT * FROM git_commits WHERE sha = ?", (sha,)).fetchone() if sha else None
-        if row is None:
-            return self.direct.info(rev)
-        return {"sha": row["sha"], "author": row["author"], "email": row["email"], "date": row["authored_at"],
-                "subject": row["subject"], "message": row["message"]}
-
-    def _commits(self, dst_type: str, dst_id: str, kind: str) -> list[str]:
-        rows = self.connection.execute(
-            "SELECT e.src_id FROM trace_edges e JOIN git_commits c ON c.sha = e.src_id "
-            "WHERE e.src_type='commit' AND e.dst_type=? AND e.dst_id=? AND e.kind=? ORDER BY c.authored_at DESC",
-            (dst_type, dst_id, kind)).fetchall()
-        return [row[0] for row in rows]
-
-    def for_pr(self, number: str) -> list[str]:
-        return self._commits("pr", f"#{number.lstrip('#')}", "subject")
-
-    def mentioning(self, number: str) -> list[str]:
-        return self._commits("ref", f"#{number.lstrip('#')}", "mentions")
-
-    def for_session(self, session_id: str) -> list[str]:
-        native = tr.native_part(session_id)
-        rows = self.connection.execute(
-            "SELECT src_id, dst_id FROM trace_edges WHERE src_type='commit' AND dst_type='session' AND kind='trailer' AND dst_id LIKE ?",
-            (f"%{native}",)).fetchall()
-        return [row[0] for row in rows if tr.same_session(session_id, row[1])]
-
-    def equivalents(self, info: dict[str, Any]) -> list[dict[str, Any]]:
-        rows = self.connection.execute(
-            "SELECT dst_id, via FROM trace_edges WHERE src_type='commit' AND src_id=? AND dst_type='commit' AND kind='equivalent'",
-            (info["sha"],)).fetchall()
-        return [{"recorded": row[0], "sha": row[0], "kind": row[1]} for row in rows]
-
-    def commit_sessions(self, sha: str) -> list[str]:
-        return [row[0] for row in self.connection.execute(
-            "SELECT dst_id FROM trace_edges WHERE src_type='commit' AND src_id=? AND dst_type='session' AND kind='trailer'", (sha,))]
 
 
 def search_commits(connection: sqlite3.Connection, term: str, limit: int) -> list[dict[str, Any]]:

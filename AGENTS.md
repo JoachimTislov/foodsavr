@@ -40,6 +40,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 - Commit and push after each completed task or tight batch.
 - A change users can notice adds a line under today's date in `assets/changelog/en.md` and `nb.md`.
 - Never merge to update a branch: no `git merge` of base into a feature branch, no merge commits. Always `git rebase` onto the base and push with `--force-with-lease`.
+- Non-production code and config (agent tooling, scripts, harness config, specs — anything not shipped to users or external consumers) gets no deprecation path: when something is superseded, remove it outright in the same change. No deprecation notices, compatibility shims or dual-read legacy paths (ADR 0015).
 
 ## Specs and sync
 

@@ -89,20 +89,6 @@ def now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def events_dir_for(legacy: Path, relative: Path) -> Path | None:
-    """Frozen event directory paired with the historical aggregate file.
-
-    An explicit `AGENT_EVENTS_DIR` can supply a separate historical snapshot.
-    A custom aggregate file alone is read without the repository event directory.
-    """
-    override = os.environ.get("AGENT_EVENTS_DIR")
-    if override:
-        return Path(override).expanduser()
-    if legacy in {ROOT / relative, REPO_ROOT / relative}:
-        return ROOT / el.EVENTS_REL
-    return None
-
-
 def chronological(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Stable sort by record time; rows without a time keep their place after the preceding row."""
     floor = datetime.min.replace(tzinfo=timezone.utc)
@@ -114,14 +100,8 @@ def chronological(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def ledger_rows() -> list[dict[str, Any]]:
-    """Ledger events: the frozen legacy file followed by the per-event files, ordered by timestamp."""
-    legacy = tr.read_jsonl(ledger_path())
-    directory = events_dir_for(ledger_path(), el.LEGACY_LEDGER_REL)
-    return chronological([*legacy, *el.read_events(directory, "ledger")]) if directory else legacy
-
-
-def log_events_dir(index: Path = INDEX) -> Path | None:
-    return events_dir_for(index, el.LEGACY_SESSIONS_REL) or events_dir_for(ledger_path(), el.LEGACY_LEDGER_REL)
+    """Ledger records of the bounded audit buffer (ADR 0015), ordered by timestamp."""
+    return chronological(tr.read_jsonl(ledger_path()))
 
 
 def records(index: Path = INDEX, fold: bool = True) -> list[dict[str, Any]]:
@@ -137,9 +117,6 @@ def records(index: Path = INDEX, fold: bool = True) -> list[dict[str, Any]]:
             if not isinstance(value, dict):
                 raise ValueError(f"{index}:{number}: record must be an object")
             result.append(value)
-    directory = events_dir_for(index, el.LEGACY_SESSIONS_REL)
-    if directory:  # session registrations are events too; the latest record per session wins
-        result.extend({k: v for k, v in row.items() if k != "stream"} for row in el.read_events(directory, "sessions"))
     return tr.fold_records(result) if fold else result
 
 
@@ -296,7 +273,7 @@ def rebuild(args: argparse.Namespace, emit: bool = True) -> int:
         telemetry = project_telemetry(connection, telemetry_cache(database))
         try:
             tf.build_projection(connection, Path(getattr(args, "root", None) or ROOT), session_records, ledger_rows(),
-                                INDEX, ledger_path(), equivalence_cache(database), events=log_events_dir(INDEX))
+                                INDEX, ledger_path(), equivalence_cache(database))
         except (OSError, ValueError, sqlite3.Error):
             connection.execute("DELETE FROM trace_meta")  # trace falls back to direct git computation
         connection.execute("INSERT INTO document_search(document_search) VALUES ('rebuild')")
@@ -542,7 +519,6 @@ def session_reference_map(connection: sqlite3.Connection, session_id: str) -> di
 
 
 def context(args: argparse.Namespace) -> int:
-    print("Deprecated: use Repowise for code and decisions, Git trailers and GitHub for delivery, and harness history for sessions.", file=sys.stderr)
     connection = fresh_catalog(Path(args.database).expanduser())
     docs = connection.execute(
         "SELECT title, path, snippet(document_search, 1, '[', ']', '…', 20) AS snippet "
@@ -698,7 +674,6 @@ def resolve_workflow_context(workflow: dict[str, Any], database: Path, limit: in
 # Sessions recorded by the prepare-commit-msg hook before anyone passed --summary.
 AUTO_SUMMARY = "(auto-registered; no summary yet)"
 STALE_AFTER = timedelta(hours=48)
-_EVENT_STAMP = re.compile(r"^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})")
 LIST_ACTION = "scripts/agents/agentctl sessions list"
 CLOSE_ACTION = "scripts/agents/agentctl sessions maintain --close-stale"
 
@@ -803,38 +778,6 @@ def save_hygiene(root: Path, rows: Mapping[str, Mapping[str, Any]]) -> None:
     path.write_text("".join(lines), encoding="utf-8")
 
 
-def event_file_time(name: str) -> datetime | None:
-    match = _EVENT_STAMP.match(name)
-    if not match:
-        return None
-    try:
-        return datetime(*(int(part) for part in match.groups()), tzinfo=timezone.utc)
-    except ValueError:
-        return None
-
-
-def session_event_times(index: Path) -> dict[str, datetime]:
-    """Latest session-event file stamp per session. The file name is the write time."""
-    directory = events_dir_for(index, el.LEGACY_SESSIONS_REL)
-    latest: dict[str, datetime] = {}
-    if directory is None:
-        return latest
-    for path in el.event_files(directory):
-        stamp = event_file_time(path.name)
-        if stamp is None:
-            continue
-        try:
-            value = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
-        except (OSError, ValueError, IndexError):
-            continue
-        if not isinstance(value, dict) or value.get("stream") not in {None, "sessions"}:
-            continue
-        session_id = value.get("session_id")
-        if isinstance(session_id, str) and (session_id not in latest or stamp > latest[session_id]):
-            latest[session_id] = stamp
-    return latest
-
-
 def ledger_activity() -> dict[str, datetime]:
     latest: dict[str, datetime] = {}
     for row in ledger_rows():
@@ -854,8 +797,7 @@ def _activity_matches(session_id: str, key: str) -> bool:
     return tr.same_session(key, session_id)
 
 
-def session_activity(record: Mapping[str, Any], event_times: Mapping[str, datetime],
-                     ledger_times: Mapping[str, datetime]) -> datetime | None:
+def session_activity(record: Mapping[str, Any], ledger_times: Mapping[str, datetime]) -> datetime | None:
     moments: list[datetime] = []
     for key in ("started_at", "ended_at", "updated_at", "completed_at"):
         if parsed := tr.parse_time(record.get(key)):
@@ -866,10 +808,9 @@ def session_activity(record: Mapping[str, Any], event_times: Mapping[str, dateti
                 if parsed := tr.parse_time(attempt.get(key)):
                     moments.append(parsed)
     session_id = str(record.get("session_id") or "")
-    for table in (event_times, ledger_times):
-        for key, moment in table.items():
-            if session_id and _activity_matches(session_id, key):
-                moments.append(moment)
+    for key, moment in ledger_times.items():
+        if session_id and _activity_matches(session_id, key):
+            moments.append(moment)
     return max(moments) if moments else None
 
 
@@ -920,13 +861,11 @@ def _hygiene_message(summary_less: int, stale: int) -> str:
 
 
 def session_hygiene_component(rows: list[dict[str, Any]], *, index: Path, moment: datetime,
-                              event_times: Mapping[str, datetime] | None = None,
                               ledger_times: Mapping[str, datetime] | None = None) -> dict[str, Any]:
     """One status row: sessions that still have no summary, and active sessions idle for 48 hours."""
-    events = session_event_times(index) if event_times is None else event_times
     ledger = ledger_activity() if ledger_times is None else ledger_times
     summary_less = sum(1 for row in rows if summary_missing(row.get("summary")))
-    stale = sum(1 for row in rows if row.get("status") == "active" and is_stale(session_activity(row, events, ledger), moment))
+    stale = sum(1 for row in rows if row.get("status") == "active" and is_stale(session_activity(row, ledger), moment))
     if summary_less or stale:
         items = []
         if summary_less:
@@ -1009,7 +948,6 @@ def session_maintain(args: argparse.Namespace) -> int:
     root = Path(args.root).expanduser()
     raw = records(index)
     moment = datetime.now(timezone.utc)
-    events = session_event_times(index)
     ledger = ledger_activity()
     hygiene = load_hygiene(root)
     derived: list[str] = []
@@ -1035,7 +973,7 @@ def session_maintain(args: argparse.Namespace) -> int:
             overlay = hygiene.get(session_id) or {}
             if not session_id or row.get("status") != "active" or overlay.get("status") == "completed":
                 continue
-            if not is_stale(session_activity(row, events, ledger), moment):
+            if not is_stale(session_activity(row, ledger), moment):
                 continue
             hygiene.setdefault(session_id, {"session_id": session_id}).update(
                 status="completed", ended_at=moment.replace(microsecond=0).isoformat(), closed_reason="stale",
@@ -1050,7 +988,7 @@ def session_maintain(args: argparse.Namespace) -> int:
         save_hygiene(root, hygiene)
     presented = present_sessions(raw, root=root, online=session_reads_online(args), hygiene=hygiene)
     still = [str(row.get("session_id")) for row in presented
-             if row.get("status") == "active" and is_stale(session_activity(row, events, ledger), moment)]
+             if row.get("status") == "active" and is_stale(session_activity(row, ledger), moment)]
     print(json.dumps({
         "closed": closed, "explicit": derived, "archived": archived, "still_active_stale": still,
     }, indent=2, sort_keys=True))
@@ -1081,9 +1019,7 @@ def session_find(args: argparse.Namespace) -> int:
 def session_current(args: argparse.Namespace) -> int:
     """Show the auto-detected session, how to reopen it, and hook status."""
     identity = tr.detect_session()
-    registered = tr.register_session(Path(args.root).expanduser(), identity) if identity else None
     print(json.dumps({"session": identity.as_dict() if identity else None,
-                      "registered": registered,
                       "locators": [tr.locate(i) for i in ([identity.session_id, *identity.related] if identity else [])],
                       "hooks": tr.hooks_status(Path(args.root).expanduser())}, indent=2, sort_keys=True))
     return 0 if identity else 1
@@ -1282,7 +1218,6 @@ def provision_archive_command(args: argparse.Namespace) -> int:
 
 
 def trace_command(args: argparse.Namespace) -> int:
-    print("Deprecated: use Repowise for code and decisions, Git trailers and GitHub for delivery, and harness history for sessions.", file=sys.stderr)
     root = Path(args.root).expanduser()
     online = getattr(args, "online", False) or os.environ.get("AGENTCTL_ONLINE") == "1"
     index = Path(args.index).expanduser()
@@ -5303,7 +5238,6 @@ def build_parser() -> argparse.ArgumentParser:
     trace.add_argument("--json", action="store_true")
     trace.add_argument("--online", action="store_true", help="enrich via gh (10s timeout per call)")
     trace.add_argument("--infer", action="store_true", help="also guess sessions from time windows (labeled inferred; never counted as coverage)")
-    trace.add_argument("--no-projection", action="store_true", help="accepted for compatibility; trace always computes from git (ADR 0015)")
     trace.add_argument("--index", default=str(INDEX))
     trace.add_argument("--root", default=str(ROOT))
     hook = commands.add_parser("hook", help="internal git hook entry point")

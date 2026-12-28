@@ -10,6 +10,8 @@ The named development convention of the new model, in the owner's words: the **e
 
 A session's intent, decisions and reasoning live in the repository itself: the enforced `Agent-Session` commit trailer, decision-bearing commit messages, PR bodies, issues, and ADRs. History questions are answered from Git, GitHub and Repowise, not from agent session records. `agentctl context`/`trace` and `pr_review.py investigate` derive history from Git and GitHub (trailers, PRs, issues) and from the bounded buffer below; they no longer use the projection/catalog machinery over the old records.
 
+Non-production code and config — agent tooling, scripts, harness config, specs, anything not shipped to users or external consumers — gets no deprecation path and no backwards compatibility, in the owner's words: "Dont deprecate or support backwards compatibility for non-prod code/config". When something is superseded it is removed outright in the same change: no deprecation notices, no compatibility shims, no dual-read legacy paths. This supersedes the deprecation wording of #665's requirement 3 ("Legacy commands print a deprecation notice before removal").
+
 ## Bounded audit buffer
 
 `.agents/events/` is deleted. `.agents/ledger.jsonl` and `.agents/sessions/index.jsonl` are pruned to their most recent records and serve as a bounded audit buffer: at most 50 records total across both files (aim for the tens, not the cap). `scripts/agents/check_logs.py` fails when the buffer exceeds 50 records. Nothing writes to the buffer; agents prune it when settling a session.

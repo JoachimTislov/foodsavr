@@ -229,8 +229,6 @@ class AgentctlTest(unittest.TestCase):
             root = Path(directory)
             database = root / "knowledge.sqlite3"
             index = root / "index.jsonl"
-            events = root / "events"
-            events.mkdir()
             index.write_text("".join(json.dumps(row) + "\n" for row in (
                 {"session_id": "t3-code:idle", "status": "active", "summary": placeholder, "started_at": old, "commits": [], "prs": []},
                 {"session_id": "t3-code:fresh", "status": "active", "summary": placeholder, "started_at": fresh, "commits": [], "prs": []},
@@ -239,7 +237,7 @@ class AgentctlTest(unittest.TestCase):
             )))
             report = {"metadata": {"name": "test"}, "status": {"offline": True, "components": [], "conditions": [], "reconcile": {"owner": [], "agent": []}}}
             output = io.StringIO()
-            env = {"AGENTCTL_ONLINE": "0", "AGENT_EVENTS_DIR": str(events), "AGENT_LEDGER_FILE": str(root / "ledger.jsonl"),
+            env = {"AGENTCTL_ONLINE": "0", "AGENT_LEDGER_FILE": str(root / "ledger.jsonl"),
                    "AGENT_SESSION_HYGIENE": str(root / "hygiene.jsonl")}
             with patch.object(module.ss, "validate_system_manifest", return_value=[]), \
                     patch.object(module, "_local_system_snapshot", return_value=None), \
@@ -2764,7 +2762,7 @@ class TraceabilityTest(unittest.TestCase):
         human = self.commit("fix: human work", name="b")
         self.assertEqual(self.tr.declared_sessions(self.git("log", "-1", "--format=%B", second)), ["claude-code:s1"])
         self.assertFalse((self.repo / ".agents/sessions/index.jsonl").exists())
-        self.assertTrue((self.repo / ".agents/state/sessions.jsonl").is_file())
+        self.assertFalse((self.repo / ".agents/state/sessions.jsonl").exists())
         self.assertFalse(self.index.exists())
         self.assertFalse(self.ledger.exists())
         self.assertEqual(self.tr.declared_sessions(self.git("log", "-1", "--format=%B", agent)), ["claude-code:s1"])
@@ -3203,34 +3201,13 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 3)
         self.assertEqual(proc.stdout.strip(), "BASE")
 
-    def test_register_session_records_model_outside_the_frozen_index(self) -> None:
-        identity = self.tr.detect_session({"CLAUDE_CODE_SESSION_ID": "abc-1", "AGENT_MODEL": "grok-4.6"})
-        registry = self.dir / "sessions.jsonl"
-        env = {"AGENT_SESSION_REGISTRY": str(registry)}
-        row = self.tr.register_session(self.repo, identity, env, now=datetime(2026, 12, 10, tzinfo=timezone.utc))
-        self.assertEqual(row["model"], "grok-4.6")
-        self.assertEqual(row["session_id"], "claude-code:abc-1")
-        self.assertTrue(registry.is_file())
-        self.assertFalse((self.repo / ".agents/sessions/index.jsonl").exists())
-        live_path = self.repo / ".agents/state/sessions.jsonl"
-        live_path.parent.mkdir(parents=True, exist_ok=True)
-        live_path.write_text(registry.read_text(encoding="utf-8"), encoding="utf-8")
-        self.commit("feat: tagged\n\nAgent-Session: claude-code:abc-1", name="m.txt")
-        self.write_jsonl(self.index, [{"session_id": "claude-code:abc-1", "started_at": "2026-12-10T00:00:00+00:00",
-                                       "summary": "Work", "issues": [], "prs": [], "commits": [], "sources": []}])
-        traced = self.tr.trace(self.repo, "claude-code:abc-1", self.tr.read_jsonl(self.index), [], online=False)
-        self.assertEqual(traced["sessions"][0]["model"], "grok-4.6")
-        self.assertIn("model grok-4.6", self.tr.render_trace(traced))
-
-    def test_sessions_current_registers_detected_model(self) -> None:
-        registry = self.dir / "live.jsonl"
-        env = {"CLAUDE_CODE_SESSION_ID": "abc-1", "AGENT_MODEL": "grok-4.6",
-               "AGENT_SESSION_REGISTRY": str(registry)}
+    def test_sessions_current_reports_detected_model_without_writing_state(self) -> None:
+        env = {"CLAUDE_CODE_SESSION_ID": "abc-1", "AGENT_MODEL": "grok-4.6"}
         proc = self.cli("sessions", "--root", str(self.repo), "current", env=env)
         payload = json.loads(proc.stdout)
         self.assertEqual(payload["session"]["model"], "grok-4.6")
-        self.assertEqual(payload["registered"]["model"], "grok-4.6")
-        self.assertIn("grok-4.6", registry.read_text())
+        self.assertNotIn("registered", payload)
+        self.assertFalse((self.repo / ".agents/state/sessions.jsonl").exists())
 
     # -- round 2: rebase equivalence, locators, projection, union-fold, coverage
     def rebased_fixture(self, amend: str) -> tuple[str, str]:
@@ -3348,7 +3325,7 @@ class TraceabilityTest(unittest.TestCase):
             self.assertIn(f"{log} merge=union", attributes)
 
     # projection
-    def test_projection_serves_trace_when_fresh_and_goes_stale_on_change(self) -> None:
+    def test_projection_records_equivalence_edges_and_commits(self) -> None:
         module = load_agentctl_module()
         facts_module = load_trace_facts_module()
         old, new = self.rebased_fixture("subject")
@@ -3358,23 +3335,15 @@ class TraceabilityTest(unittest.TestCase):
             module.rebuild(argparse.Namespace(database=str(database), root=str(self.repo)), emit=False)
         sessions, ledger = self.tr.read_jsonl(self.index), []
         direct = facts_module.DirectFacts(self.repo, sessions, ledger)
-        facts = facts_module.ProjectionFacts.open(database, self.repo, self.index, self.ledger, direct)
-        self.assertIsNotNone(facts)
         connection = sqlite3.connect(database)
         edges = connection.execute("SELECT dst_id, kind, via FROM trace_edges WHERE src_type='commit' AND src_id=? AND kind='equivalent'", (new,)).fetchall()
         self.assertEqual(edges, [(old[:7], "equivalent", "patch-id")])
         self.assertEqual(connection.execute("SELECT subject FROM git_commits WHERE sha=?", (new,)).fetchone()[0], "feat: add a (reworded)")
         self.assertEqual([c["sha"] for c in facts_module.search_commits(connection, "reworded", 5)], [new])
         connection.close()
-        via_projection = self.tr.trace(self.repo, new, sessions, ledger, facts=facts)
         via_direct = self.tr.trace(self.repo, new, sessions, ledger, facts=direct)
-        self.assertEqual(via_projection["engine"], "projection")
         self.assertEqual(via_direct["engine"], "direct")
-        for key in ("commits", "sessions", "prs", "issues", "why"):
-            self.assertEqual(via_projection[key], via_direct[key], key)
-        self.write_jsonl(self.index, [*sessions, {"session_id": "codex:later", "started_at": "2026-11-22T00:00:00+00:00"}])
-        self.assertIsNone(facts_module.ProjectionFacts.open(database, self.repo, self.index, self.ledger, direct))
-        facts.connection.close()
+        self.assertEqual([c["sha"] for c in via_direct["commits"]], [new])
 
     # doctor
     def test_doctor_reports_equivalence_coverage(self) -> None:
@@ -3474,18 +3443,10 @@ class TraceabilityTest(unittest.TestCase):
             {"session_id": "t3-code:stale", "status": "active", "summary": placeholder, "started_at": old, "commits": [], "prs": []},
             {"session_id": "t3-code:fresh", "status": "active", "summary": placeholder, "started_at": fresh, "commits": [], "prs": []},
             {"session_id": "t3-code:ledger", "status": "active", "summary": placeholder, "started_at": old, "commits": [], "prs": []},
-            {"session_id": "t3-code:event", "status": "active", "summary": placeholder, "started_at": old, "commits": [], "prs": []},
         ])
         self.write_jsonl(self.ledger, [{"timestamp": fresh, "session_id": "t3-code:ledger", "event": "still working"}])
-        events = self.dir / "events"
-        events.mkdir()
-        event_name = now.strftime("%Y%m%dT%H%M%S") + "000000Z-t3-code-event-aaaaaa.jsonl"
-        event_path = events / event_name
-        event_path.write_text(json.dumps({
-            "stream": "sessions", "session_id": "t3-code:event", "status": "active", "summary": placeholder, "started_at": old,
-        }) + "\n")
-        before_index, before_event = self.index.read_bytes(), event_path.read_bytes()
-        env = self._session_env(AGENT_EVENTS_DIR=str(events))
+        before_index = self.index.read_bytes()
+        env = self._session_env()
         result = json.loads(self.cli("sessions", "--root", str(self.repo), "maintain", "--close-stale", env=env).stdout)
         listed = {row["session_id"]: row for row in json.loads(self.cli("sessions", "--root", str(self.repo), "list", env=env).stdout)}
         self.assertEqual(result["still_active_stale"], [])
@@ -3493,9 +3454,7 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(listed["t3-code:stale"]["closed_reason"], "stale")
         self.assertEqual(listed["t3-code:fresh"]["status"], "active")
         self.assertEqual(listed["t3-code:ledger"]["status"], "active")
-        self.assertEqual(listed["t3-code:event"]["status"], "active")
         self.assertEqual(self.index.read_bytes(), before_index)
-        self.assertEqual(event_path.read_bytes(), before_event)
 
     def test_close_stale_archives_archivable_sessions_and_still_closes_when_archive_fails(self) -> None:
         module = load_agentctl_module()
@@ -3505,7 +3464,7 @@ class TraceabilityTest(unittest.TestCase):
             {"session_id": "t3-code:old", "harness": "t3-code", "status": "active", "summary": "done", "started_at": old, "commits": [], "prs": []},
         ])
         args = argparse.Namespace(index=str(self.index), root=str(self.repo), close_stale=True, summary=None, session=None, offline=True)
-        env = {"AGENT_LEDGER_FILE": str(self.ledger), "AGENT_EVENTS_DIR": str(self.dir / "no-events"),
+        env = {"AGENT_LEDGER_FILE": str(self.ledger),
                "AGENT_SESSION_HYGIENE": str(self.dir / "hygiene.jsonl"), "AGENTCTL_ONLINE": "0"}
         calls: list[str] = []
 
@@ -3540,9 +3499,7 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(failed["still_active_stale"], [])
 
     def _session_env(self, **extra: str) -> dict[str, str]:
-        events = self.dir / "empty-events"
-        events.mkdir(exist_ok=True)
-        env = {"AGENTCTL_ONLINE": "0", "AGENT_EVENTS_DIR": str(events), "AGENT_SESSION_HYGIENE": str(self.dir / "hygiene.jsonl")}
+        env = {"AGENTCTL_ONLINE": "0", "AGENT_SESSION_HYGIENE": str(self.dir / "hygiene.jsonl")}
         env.update(extra)
         return env
 
