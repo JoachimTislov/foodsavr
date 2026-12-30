@@ -126,3 +126,13 @@ jobs:
           # variables, so pass it here instead of `gh variable get`.
           RISK_BYPASS: ${{ secrets.RISK_BYPASS || vars.RISK_BYPASS }}
         run: python3 scripts/github/merge_gate.py --repo "${{ github.repository }}" --apply
+
+      - name: Notify T3 Code wakeup webhook (optional)
+        # Opt-in live wakeup for T3 Code sessions (#1179, #256). Fork-safe: when
+        # T3_WAKEUP_WEBHOOK_URL is unset (forks, secret-less Dependabot runs) the
+        # script exits 0 without any network call, and --soft-fail keeps relay errors
+        # from failing the gate. Runs only when the trusted checkout above happened.
+        if: always() && steps.app-config.outputs.ready == 'true'
+        env:
+          T3_WAKEUP_WEBHOOK_URL: ${{ secrets.T3_WAKEUP_WEBHOOK_URL }}
+        run: python3 scripts/github/t3_wakeup.py --event merge-gate --repo "${{ github.repository }}" --status "${{ job.status }}" --soft-fail
