@@ -482,6 +482,16 @@ jobs:
             > "$RUNNER_TEMP/comment.md"
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
 
+      - name: Notify T3 Code wakeup webhook (optional)
+        # Opt-in live wakeup for T3 Code sessions (#1179, #256). Fork-safe: when
+        # T3_WAKEUP_WEBHOOK_URL is unset (forks, secret-less runs) the script exits 0
+        # without any network call, and --soft-fail keeps relay errors from failing the
+        # job. Runs only when the checkout above happened (a patch was produced).
+        if: always() && needs.implement.outputs.changed == 'true'
+        env:
+          T3_WAKEUP_WEBHOOK_URL: ${{ secrets.T3_WAKEUP_WEBHOOK_URL }}
+        run: python3 scripts/github/t3_wakeup.py --event agent-implement --repo "${{ github.repository }}" --pr "$ISSUE" --status "${{ needs.implement.outputs.status || job.status }}" --soft-fail
+
   # --- review -------------------------------------------------------------------
 
   review:
@@ -867,6 +877,16 @@ jobs:
         env:
           HISTORY_TOKEN: ${{ github.token }}
         run: scripts/github/review_history.sh push "$HISTORY_TOKEN"
+
+      - name: Notify T3 Code wakeup webhook (optional)
+        # Opt-in live wakeup for T3 Code sessions (#1179, #256). Fork-safe: when
+        # T3_WAKEUP_WEBHOOK_URL is unset (forks, secret-less runs) the script exits 0
+        # without any network call, and --soft-fail keeps relay errors from failing the
+        # job. The trusted checkout above always ran in this job.
+        if: always()
+        env:
+          T3_WAKEUP_WEBHOOK_URL: ${{ secrets.T3_WAKEUP_WEBHOOK_URL }}
+        run: python3 scripts/github/t3_wakeup.py --event agent-review --repo "${{ github.repository }}" --pr "$PR_NUMBER" --head-sha "${{ needs.review.outputs.head_sha }}" --status "${{ job.status }}" --soft-fail
 
   # Wakes the merge gate once the attestation is posted, so a ready PR whose review
   # finishes after its checks is reconciled now instead of on the next schedule. A
