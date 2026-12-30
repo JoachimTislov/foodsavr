@@ -30,7 +30,7 @@ You state the input and the outcome you want; the agent picks the path from `AGE
 ## Ad hoc (yours to invoke)
 
 - **Planning**: `/wayfinder` (a huge, foggy effort, charted as decision tickets), `/to-tickets` (a plan into tracer-bullet issues), `/improve-codebase-architecture` (deepening opportunities).
-- **Session**: `/retro` (improve the agent environment), `/check-loop` (`make check` until green), `/wait-what` (re-pitch the last message), `/compress-memory`, `/to-questionnaire` (questions for someone who holds the answer).
+- **Session**: `/retro` (improve the agent environment), `/check-loop` (`./foodsavr check` until green), `/wait-what` (re-pitch the last message), `/compress-memory`, `/to-questionnaire` (questions for someone who holds the answer).
 - **Local**: `/pr-sync` (local and remote in step), `/nvim` (open the context in Neovim).
 
 At a phase boundary, [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md) has the continue, clear, onboard, subagent, or compact tree.

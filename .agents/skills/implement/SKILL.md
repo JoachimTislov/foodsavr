@@ -21,9 +21,9 @@ Pick the mode from the work:
 
 The path from issue to merged PR; each step names the skill that owns it.
 
-1. Create the worktree with `make worktree name=<n>` and run `align` against the issue.
+1. Create the worktree with `./foodsavr work worktree <n>` and run `align` against the issue.
 2. Load `flutter-standards` for Dart work. Build with `tdd` at the seams the ticket names; when it names none, pick the highest existing seam and state it.
-3. Run single test files while working and `make check` at the end; add user-facing strings with `localization`.
+3. Run single test files while working and `./foodsavr check` at the end; add user-facing strings with `localization`.
 4. Review with `pr-quality` against the branch base; fix its findings.
 5. Commit with `commit`, then open the PR with `pr` against `develop`.
 6. Link the PR per the host’s rules.

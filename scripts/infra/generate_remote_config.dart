@@ -3,7 +3,7 @@
 // Usage: dart run scripts/infra/generate_remote_config.dart
 //
 // The templates are the bundled defaults the app uses. Publishing them to a
-// Firebase project is an owner step (`make publish-remote-config`).
+// Firebase project is an owner step (`./foodsavr deploy remote-config publish --apply`).
 import 'dart:convert';
 import 'dart:io';
 

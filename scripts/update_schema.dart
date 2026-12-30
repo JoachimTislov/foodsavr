@@ -117,7 +117,7 @@ Future<void> runMigrationPhase(
     if (!isRemote && !await checkEmulator(client, host, port)) {
       print('Error: Firebase Firestore Emulator is not running.');
       print(
-        '   Please run "make start-firebase-emulators" first or set FIRESTORE_REMOTE=true.',
+        '   Please run "./foodsavr run emulators start" first or set FIRESTORE_REMOTE=true.',
       );
       exit(1);
     }

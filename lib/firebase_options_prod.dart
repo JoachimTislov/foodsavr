@@ -1,7 +1,7 @@
 // Production Firebase project options, selected by
 // `--dart-define=DEPLOY_ENVIRONMENT=production` (lib/main.dart).
 //
-// Placeholder until `make setup` provisions the production project. Hosting
+// Placeholder until `./foodsavr setup` provisions the production project. Hosting
 // deploys regenerate this file from that project at build time
 // (scripts/web/write_web_config.py), so only a build outside that path can
 // reach the placeholder, and it then fails at startup instead of silently
@@ -14,7 +14,7 @@ class ProdFirebaseOptions {
 
   static FirebaseOptions get currentPlatform => throw StateError(
     'Production Firebase options are not configured. Provision the '
-    'production project with `make setup`, then deploy with '
-    '`make deploy-web ENV=production`.',
+    'production project with `./foodsavr setup`, then deploy with '
+    '`./foodsavr deploy web --env production --apply`.',
   );
 }

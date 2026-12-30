@@ -20,7 +20,7 @@ The best contributions are small, focused, and solve one problem at a time.
 
 ## Local web
 
-Run the app in Chrome against the emulators with `make dev-chrome`. You need the CI-pinned Flutter SDK, the Firebase CLI, and Chrome. See [doc/local-web.md](doc/local-web.md).
+Run the app in Chrome against the emulators with `./foodsavr run chrome`. You need the CI-pinned Flutter SDK, the Firebase CLI, and Chrome. See [doc/local-web.md](doc/local-web.md).
 
 ## A Note on AI-Assisted Contributions
 
@@ -28,7 +28,7 @@ It's 2026, we know a lot of code is written with help from AI. That's awesome! W
 
 *   **Model-Used:** exact model ID (e.g. `claude-opus-5-5`, `grok-4.6`) on agent PRs
 
-Agent commits carry the `Agent-Session: <harness>:<id>` git trailer themselves (`make hooks`), which identifies the session and harness, so the PR body repeats none of it. Human-only PRs declare `Agent-Session: none (human)` in the body.
+Agent commits carry the `Agent-Session: <harness>:<id>` git trailer themselves (`./foodsavr setup hooks`), which identifies the session and harness, so the PR body repeats none of it. Human-only PRs declare `Agent-Session: none (human)` in the body.
 
 The Summary and Evidence sections then say what changed and why it works.
 

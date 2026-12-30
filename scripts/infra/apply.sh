@@ -47,7 +47,7 @@ fi
 values="$(levels env --format dotenv)"
 eval "$values"
 if [ "$PROVISIONED" = false ]; then
-  echo "Environment $env_name is not provisioned; use make setup to provision it first." >&2
+  echo "Environment $env_name is not provisioned; use ./foodsavr setup to provision it first." >&2
   exit 1
 fi
 if [ -n "$target_repo" ] && [ "$target_repo" != "$GITHUB_REPOSITORY" ]; then
@@ -150,7 +150,7 @@ if [ "$env_name" != production ] && [ ! -f "$state_path" ]; then
   renamed_state_path="$(python3 "$root/scripts/infra/bootstrap_support.py" state-path "$repo_slug" "gcp-$PROJECT_ID-production")"
   if [ -f "$renamed_state_path" ]; then
     echo "Terraform state of $PROJECT_ID is still stored under its production name: $renamed_state_path." >&2
-    echo "Move it to the $env_name name first (make setup does this), so the apply does not start from empty state:" >&2
+    echo "Move it to the $env_name name first (./foodsavr setup does this), so the apply does not start from empty state:" >&2
     echo "  mkdir -p \"$state_dir\" && mv \"$renamed_state_path\" \"$state_path\"" >&2
     exit 1
   fi

@@ -158,7 +158,7 @@
       "properties": {
         "currentLevel": { "type": "string" },
         "emulator": { "type": "boolean", "default": false, "description": "Local emulators; no cloud identity, not polled." },
-        "provisioned": { "type": "boolean", "default": true, "description": "False until the cloud project exists (make setup provisions it): identity may be absent; deploys and polls skip the environment." },
+        "provisioned": { "type": "boolean", "default": true, "description": "False until the cloud project exists (./foodsavr setup provisions it): identity may be absent; deploys and polls skip the environment." },
         "githubEnvironment": { "type": "string" },
         "firebase": { "$ref": "#/$defs/firebase" },
         "supabase": {

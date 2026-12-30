@@ -6,7 +6,7 @@
 # Secrets: GOOGLE_WEB_CLIENT_SECRET
 # Why human: the OAuth client secret is only shown in the Google Cloud console
 #   (Google login, often 2FA); no API returns it.
-# After it: make setup (Social sign-in step) enables Google sign-in in Firebase.
+# After it: ./foodsavr setup (Social sign-in step) enables Google sign-in in Firebase.
 #
 #
 # A wizard walks a human through a manual procedure, step by step.
@@ -219,7 +219,7 @@ run_wizard() {
 
 TOTAL_STAGES=1
 PROJECT="${FIREBASE_PROJECT:-$(python3 "$(git rev-parse --show-toplevel)/scripts/instance_local.py" firebase-project)}"
-[[ -n "$PROJECT" ]] || { echo "No Firebase project: set FIREBASE_PROJECT or run make setup first" >&2; exit 2; }
+[[ -n "$PROJECT" ]] || { echo "No Firebase project: set FIREBASE_PROJECT or run ./foodsavr setup first" >&2; exit 2; }
 
 banner "Google web client secret"
 
@@ -230,7 +230,7 @@ step "Under Client secrets, copy the enabled secret."
 note "To replace a leaked secret, use scripts/human/google/rotate-web-client-secret.sh."
 ask_secret GOOGLE_WEB_CLIENT_SECRET "Paste the client secret:"
 set_secret GOOGLE_WEB_CLIENT_SECRET "$GOOGLE_WEB_CLIENT_SECRET"
-note "Next: make infra-gcp-apply ENV=<environment> (enables Google sign-in in Firebase)"
+note "Next: ./foodsavr setup infra gcp --env <environment> --apply (enables Google sign-in in Firebase)"
 
 finish
 }

@@ -2724,7 +2724,7 @@ class TraceabilityTest(unittest.TestCase):
         hook = shutil_hooks / "prepare-commit-msg"
         hook.write_text((ROOT / ".githooks/prepare-commit-msg").read_text())
         hook.chmod(0o755)
-        self.git("config", "core.hooksPath", ".githooks")  # what `make hooks` does
+        self.git("config", "core.hooksPath", ".githooks")  # what `./foodsavr setup hooks` does
         status = self.tr.hooks_status(self.repo)
         self.assertTrue(status["installed"])
         agent = self.commit("feat: agent work", env=clean_env(CLAUDE_CODE_SESSION_ID="s1"), name="a")
@@ -3145,8 +3145,8 @@ class TraceabilityTest(unittest.TestCase):
         self.assertLess(hook.index("check-push"), hook.index("local_ci.py"))
         prepare = (ROOT / ".githooks/prepare-commit-msg").read_text(encoding="utf-8")
         self.assertNotIn("|| true", prepare)
-        push = (ROOT / "make/repo.mk").read_text(encoding="utf-8")
-        self.assertIn("agentctl check-push", push)
+        push = (ROOT / "scripts/cli/handlers.py").read_text(encoding="utf-8")
+        self.assertIn('"scripts/agents/agentctl", "check-push"', push)
 
     def test_base_archive_checker_ignores_a_weakened_worktree(self) -> None:
         repo = self.dir / "trusted-repo"

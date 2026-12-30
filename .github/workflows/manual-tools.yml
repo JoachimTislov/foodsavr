@@ -4,7 +4,7 @@ name: Manual Tools
 # only for its own tool.
 #
 # - android-drive-test: builds the installable test APK for a ref and uploads it to
-#   Google Drive (scripts/release/android_drive.sh; `make android-apk`).
+#   Google Drive (scripts/release/android_drive.sh; `./foodsavr deploy android-apk`).
 
 on:
   workflow_dispatch:

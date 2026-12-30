@@ -41,7 +41,7 @@ SPEC_KEYWORDS = {
 DART_GLOBAL = ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml")
 PACKAGE_INPUTS = ("pubspec.yaml", "analysis_options.yaml")
 # Roots whose non-Python files Python tests assert on (workflows, hooks, shell scripts).
-PYTHON_SCOPES = ("scripts/", ".github/", ".githooks/", ".agents/", "make/")
+PYTHON_SCOPES = ("scripts/", ".github/", ".githooks/", ".agents/", "foodsavr")
 # Basenames too common to identify a file without its directory.
 GENERIC_NAMES = {"__init__.py", "action.yml", "README.md", "SKILL.md", "config.json"}
 DIRECTIVE = re.compile(r"^\s*(?:import|export|part)\s+[^;]*;", re.MULTILINE)
@@ -240,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"cannot diff against {args.base}; fetch it or pass file paths")
     if any(f in DART_GLOBAL for f in files):
         print("# pubspec or analysis options changed: every Dart test can be affected "
-              "(make check, or rely on PR CI)", file=sys.stderr)
+              "(./foodsavr check, or rely on PR CI)", file=sys.stderr)
     commands = commands_for(files)
     if not commands:
         print("# no affected tests", file=sys.stderr)

@@ -1,5 +1,5 @@
 interface:
   display_name: "Check Loop"
-  short_description: "Run make check, fix what fails, commit, and repeat until..."
+  short_description: "Run ./foodsavr check, fix what fails, commit, and repeat..."
 policy:
   allow_implicit_invocation: false

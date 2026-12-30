@@ -93,7 +93,7 @@ class ParseAndScaffoldTest(unittest.TestCase):
         original_run = setupctl._run
 
         def run_without_install(argv, **kwargs):
-            if argv == ["make", "-s", "knowledge-setup"]:
+            if argv == ["python3", "scripts/setup/repowise_tool.py", "install"]:
                 return subprocess.CompletedProcess(argv, 0, "", "")
             return original_run(argv, **kwargs)
 
@@ -117,7 +117,7 @@ class ParseAndScaffoldTest(unittest.TestCase):
             self.assertEqual(second["created"], [])
             self.assertEqual(len(second["skipped"]), 2)
             self.assertEqual((root / "assets/.env").read_text(encoding="utf-8"), "CUSTOM_KEY=1\n")
-            self.assertEqual(sum(call.args[0] == ["make", "-s", "knowledge-setup"] for call in run.call_args_list), 2)
+            self.assertEqual(sum(call.args[0] == ["python3", "scripts/setup/repowise_tool.py", "install"] for call in run.call_args_list), 2)
 
 
 class PlanAndVerifyTest(unittest.TestCase):
@@ -469,7 +469,7 @@ class EventPolicyTest(unittest.TestCase):
                 checks = {c["name"]: c for c in setupctl.verify_profile(probe, profile="fork-agents")["checks"]}
                 self.assertEqual(checks["actions-event-policy"]["ok"], ok)
                 if not ok:
-                    self.assertIn("make setup-event-policy REPO=alice/foodsavr", checks["actions-event-policy"]["remediation"])
+                    self.assertIn("./foodsavr setup event-policy --repo alice/foodsavr", checks["actions-event-policy"]["remediation"])
 
     def test_verify_fails_when_policy_was_not_probed(self):
         probe = _sample_probe(repo="alice/foodsavr", login="alice", is_admin=False, local_ok=True)
@@ -483,7 +483,7 @@ class EventPolicyTest(unittest.TestCase):
         probe["github"]["event_policy"] = {"state": "missing"}
         plan = setupctl.build_plan(probe, profile="fork-agents", topology="single")
         action = next(a for a in plan["human_actions"] if a["id"] == "apply-event-policy")
-        self.assertEqual(action["command"], "make setup-event-policy REPO=alice/foodsavr")
+        self.assertEqual(action["command"], "./foodsavr setup event-policy --repo alice/foodsavr")
         probe["github"]["event_policy"] = {"state": "match"}
         plan = setupctl.build_plan(probe, profile="fork-agents", topology="single")
         self.assertNotIn("apply-event-policy", [a["id"] for a in plan["human_actions"]])

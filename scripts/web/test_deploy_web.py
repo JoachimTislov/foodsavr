@@ -475,10 +475,10 @@ class DotenvTest(unittest.TestCase):
         self.assertIn("foodsavr-pwa-", first)
         self.assertIn("foodsavr-pwa-", second)
 
-    def test_make_build_web_stamps_the_service_worker(self):
-        makefile = (ROOT / "make/app.mk").read_text()
-        recipe = makefile.split("\nbuild-web:", 1)[1].split("\n\n", 1)[0]
-        self.assertIn("scripts/web/deploy_web.py stamp", recipe)
+    def test_cli_build_web_stamps_the_service_worker(self):
+        handlers = (ROOT / "scripts/cli/handlers.py").read_text()
+        self.assertIn("scripts/web/deploy_web.py", handlers)
+        self.assertIn('"stamp"', handlers)
 
     def test_write_landing_config_follows_the_environment(self):
         about_dir = dw.ROOT / "build/web/about"
@@ -699,7 +699,7 @@ class DeployTest(unittest.TestCase):
     def test_unprovisioned_environment_is_refused(self):
         done = subprocess.CompletedProcess([], 0, "PROVISIONED='false'\nFLAVOR='production'\n", "")
         with patch.object(dw.subprocess, "run", return_value=done):
-            with self.assertRaisesRegex(SystemExit, "not provisioned yet; run make setup"):
+            with self.assertRaisesRegex(SystemExit, "not provisioned yet; run ./foodsavr setup"):
                 dw.manifest_env("production", "stable")
 
     def test_web_config_writes_the_selected_environment_options(self):
@@ -818,7 +818,7 @@ class FirestoreRulesDeployTest(unittest.TestCase):
             dw.cmd_deploy()
         printed = output.getvalue()
         self.assertIn("datastore.indexes.create", printed)
-        self.assertIn("make infra-gcp-apply", str(error.exception))
+        self.assertIn("./foodsavr setup infra gcp", str(error.exception))
         self.assertNotIn("Live (test):", printed)
 
     def test_api_rules_deploy_releases_the_tracked_file(self):
@@ -851,7 +851,7 @@ class FirestoreRulesDeployTest(unittest.TestCase):
             dw.rules_request("POST", "https://firebaserules.googleapis.com/v1/projects/proj/rulesets", "token", "proj", {})
         self.assertIn("PERMISSION_DENIED", output.getvalue())
         self.assertIn("HTTP 403", str(error.exception))
-        self.assertIn("make infra-gcp-apply", str(error.exception))
+        self.assertIn("./foodsavr setup infra gcp", str(error.exception))
 
 
 class WorkflowContractTest(unittest.TestCase):
@@ -876,8 +876,8 @@ class WorkflowContractTest(unittest.TestCase):
         # #531: an enabled Hosting deployment with invalid configuration fails the
         # job instead of skipping green; the bypass and fix stay in the diagnostic.
         text = hosting_jobs()
-        self.assertIn("make deploy-web ENV=$FLAVOR${RELEASE_CHANNEL:+ CHANNEL=$RELEASE_CHANNEL}", text)
-        self.assertIn("make setup", text)
+        self.assertIn("./foodsavr deploy web --env $FLAVOR${RELEASE_CHANNEL:+ --channel $RELEASE_CHANNEL}", text)
+        self.assertIn("./foodsavr setup", text)
         self.assertIn('>> "$GITHUB_STEP_SUMMARY"', text)
         config = text[text.index("- name: Check deploy configuration"):text.index("- name: Checkout code", text.index("Check deploy configuration"))]
         self.assertIn("exit 1", config)

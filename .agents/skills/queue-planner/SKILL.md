@@ -80,4 +80,4 @@ When the batch's lanes are merged or carried over, comment a retro on the queue 
 
 ## 9. Preempt an active batch
 
-When urgent work must land ahead of the batch, ask the owner to pause gate merges with `make auto-merge MODE=off` and wait for the command to confirm that active gate runs are canceled and drained before relying on direct merges. The gate then makes no writes, and the owner merges the urgent PR directly after checks pass. Leave other PRs ready and the `queue:batch` issue intact; record the pause on that issue and restore `AUTO_MERGE` (`make auto-merge MODE=on`) once the urgent work lands.
+When urgent work must land ahead of the batch, ask the owner to pause gate merges with `./foodsavr pr auto-merge off` and wait for the command to confirm that active gate runs are canceled and drained before relying on direct merges. The gate then makes no writes, and the owner merges the urgent PR directly after checks pass. Leave other PRs ready and the `queue:batch` issue intact; record the pause on that issue and restore `AUTO_MERGE` (`./foodsavr pr auto-merge on`) once the urgent work lands.

@@ -12,7 +12,7 @@ Keep local checks fast and targeted, path-gate every check so a PR runs only wha
 
 ## 1. Local-first preflight
 
-Run targeted checks while working; PR CI is the verification. Install `.githooks/` once per clone with `make hooks`: the pre-push hook runs `check_pr_base.py` and `local_ci.py --pre-push` (clean tree and fast change-scoped static checks; no build_runner, full analyze, docs build or test suites).
+Run targeted checks while working; PR CI is the verification. Install `.githooks/` once per clone with `./foodsavr setup hooks`: the pre-push hook runs `check_pr_base.py` and `local_ci.py --pre-push` (clean tree and fast change-scoped static checks; no build_runner, full analyze, docs build or test suites).
 
 1. Verify the branch is current on `origin/develop`:
    ```sh
@@ -22,14 +22,14 @@ Run targeted checks while working; PR CI is the verification. Install `.githooks
    ```sh
    python3 scripts/ci/relevant_tests.py --run
    ```
-   Dart tests need generated code (`make build`); Playwright needs a served web build and the Firebase Emulators.
+   Dart tests need generated code (`./foodsavr run build code`); Playwright needs a served web build and the Firebase Emulators.
 3. For a broad change, or to reproduce a red CI suite, run the changed-area CI mirror, `python3 scripts/ci/local_ci.py` (groups `agents`, `docs`, `dart`, `release`, `infra`, `workflows`; one with `--group <name>`). Run separately what neither covers:
    - **`firestore.rules` or `firestore-rules/**`**: start the Firestore emulator and run `npm --prefix firestore-rules test`.
    - **Traceability**: confirm every commit carries an `Agent-Session:` trailer (`scripts/agents/agentctl check-pr --base origin/develop --head HEAD`).
    - **Runner environment**: CI sets `GITHUB_REPOSITORY`; when a suite reads it, run it once with `GITHUB_REPOSITORY=example/test-repo` so local settings do not mask a failure.
 4. Before setting a secret from a local file via `scripts/secrets/rotate.py`, validate the source locally (for example, a valid PEM header and structure for GitHub App private keys). `lib/firebase_options.dart` is tracked in git, not synced to a secret.
 
-Done when the pre-push checks and the affected tests exit 0 on a clean tree. `make check` before a Dart commit still applies (project instructions).
+Done when the pre-push checks and the affected tests exit 0 on a clean tree. `./foodsavr check` before a Dart commit still applies (project instructions).
 
 ## 2. Circuit-break repo-wide outages
 

@@ -19,7 +19,7 @@ Mutating GitHub subcommands (human-executed only; refuse unattended agent envs):
                        ``gh repo set-default``.
   - ``ensure-branches`` Create missing channel branches via GitHub Refs API
                        (never deletes branches on topology downgrade).
-  - ``wizard``         Interactive terminal menu (used by ``make setup``).
+  - ``wizard``         Interactive terminal menu (used by ``./foodsavr setup``).
 """
 
 from __future__ import annotations
@@ -513,7 +513,7 @@ def build_plan(
         human_actions.append({
             "id": "apply-event-policy",
             "title": "Record the Actions event policy allowing pull_request_target for the three trusted workflows",
-            "command": f"make setup-event-policy REPO={effective_repo}",
+            "command": f"./foodsavr setup event-policy --repo {effective_repo}",
             "reason": "GitHub blocks pull_request_target in public repositories from 2026-12-02 without an explicit policy.",
         })
 
@@ -590,10 +590,10 @@ def scaffold_local(
     hooks_updated = hooks_proc.returncode == 0
 
     if profile == "local-dev":
-        repowise = _run(["make", "-s", "knowledge-setup"], cwd=root, timeout=900)
+        repowise = _run(["python3", "scripts/setup/repowise_tool.py", "install"], cwd=root, timeout=900)
         if repowise.returncode:
             detail = (repowise.stdout + repowise.stderr).strip().splitlines()
-            raise RuntimeError("Repowise setup failed. Run make knowledge-setup for details.\n" + "\n".join(detail[-8:]))
+            raise RuntimeError("Repowise setup failed. Run ./foodsavr setup knowledge setup for details.\n" + "\n".join(detail[-8:]))
 
     instance_payload: dict[str, Any] = {
         "schema_version": 1,
@@ -1070,7 +1070,7 @@ def main(argv: list[str] | None = None) -> int:
     p_topology = sub.add_parser("topology", help="Print ordered release branches as JSON")
     p_topology.add_argument("name", choices=TOPOLOGIES)
 
-    p_wizard = sub.add_parser("wizard", help="Interactive human terminal setup menu (make setup)")
+    p_wizard = sub.add_parser("wizard", help="Interactive human terminal setup menu (./foodsavr setup)")
     p_wizard.add_argument("--repo", default=None)
     p_wizard.add_argument("--profile", choices=PROFILES)
     p_wizard.add_argument("--list", action="store_true", help="List incomplete steps without changing setup")

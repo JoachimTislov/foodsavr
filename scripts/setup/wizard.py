@@ -78,7 +78,7 @@ def process(step, listing, verify=None):
     if step.action is not None and step.action() and (verify is None or verify()):
         print(f"{step.title} ready.", flush=True)
         return True
-    print(f"{step.title} pending. {step.next_action or 'Run make setup to resume.'}", file=sys.stderr)
+    print(f"{step.title} pending. {step.next_action or 'Run ./foodsavr setup to resume.'}", file=sys.stderr)
     return False
 
 
@@ -323,29 +323,29 @@ def run_bypass(menu, entries, topology, repo):
         return None
     entry = by_number[choice]
     channels = tuple(TOPOLOGY_BRANCHES[topology][1:])
-    if any(variable.name == "CHANNEL" for variable in entry.vars):
+    if any(variable.flag == "--channel" for variable in entry.vars):
         if not channels:
             print("This topology has no promotion channels.")
             return 1
         entry = replace(entry, vars=tuple(
-            replace(variable, choices=channels) if variable.name == "CHANNEL" else variable
+            replace(variable, choices=channels) if variable.flag == "--channel" else variable
             for variable in entry.vars
         ))
     values = menu.collect(entry)
     if values is None:
         return 1
-    if not all(re.fullmatch(r"[-A-Za-z0-9 ./:@_+=%,~]*", value) for value in values.values()):
+    if not all(re.fullmatch(r"[-A-Za-z0-9 ./:@_+=%,~]*", value) for _, value in values):
         print("Use plain input without shell syntax.")
         return 1
-    if not confirm(f"{entry.title}. {'Preview now?' if entry.apply_assign else 'Run now?'}"):
+    if not confirm(f"{entry.title}. {'Preview now?' if entry.apply_args else 'Run now?'}"):
         return 0
-    preview = entry.dry_assign or (entry.apply_assign.partition("=")[0] + "=" if entry.apply_assign else "")
+    preview = tuple(entry.dry_args.split()) if entry.dry_args else ()
     env = {**os.environ, "RELEASE_TOPOLOGY": topology}
     if repo:
         env.update(GH_REPO=repo, GITHUB_REPOSITORY=repo)
-    result = run(*menu.command(entry, values, tuple(preview.split())), env=env)
-    if result == 0 and entry.apply_assign and confirm("Apply the operation?"):
-        result = run(*menu.command(entry, values, tuple(entry.apply_assign.split())), env=env)
+    result = run(*menu.command(entry, values, preview), env=env)
+    if result == 0 and entry.apply_args and confirm("Apply the operation?"):
+        result = run(*menu.command(entry, values, tuple(entry.apply_args.split())), env=env)
     return result
 
 
@@ -354,12 +354,12 @@ def run_wizard(args):
     if not listing and (
         is_unattended_agent_env() or not sys.stdin.isatty() or not sys.stdout.isatty()
     ):
-        print("Open a terminal to run make setup. Use make setup LIST=1 to see remaining steps.")
+        print("Open a terminal to run ./foodsavr setup. Use ./foodsavr setup --list to see remaining steps.")
         return 2
     try:
         menu, registry = load_menu()
         if not listing and registry:
-            entries = [item for item in menu.all_entries(registry) if item.target not in {"setup", "human"}]
+            entries = [item for item in menu.all_entries(registry) if item.target not in {"setup", "doctor menu"}]
             if entries and choose("FoodSavr", ("setup", "operations"), "setup") == "operations":
                 state = probe_environment(repo=args.repo)
                 github = state["github"]
@@ -371,7 +371,7 @@ def run_wizard(args):
                     return result
         return setup(args, listing, getattr(registry, "setup_steps", ()))
     except (EOFError, KeyboardInterrupt):
-        print("\nSetup paused. Run make setup to resume.", file=sys.stderr)
+        print("\nSetup paused. Run ./foodsavr setup to resume.", file=sys.stderr)
         return 1
 
 
@@ -523,7 +523,7 @@ class Setup:
             and self.config.get("repo") == self.repo
         )
         if not self.cloud:
-            ready = ready and run("make", "-s", "knowledge-check", quiet=True) == 0
+            ready = ready and run("python3", "scripts/setup/repowise_tool.py", "check", quiet=True) == 0
         title = "Local development files" if self.cloud else "Local development files and Repowise"
         return self.step(title, ready, scaffold)
 
@@ -659,7 +659,7 @@ class Setup:
 
         return self.step(
             "Firebase project", bool(self.project and self.web_app), record,
-            next_action="Record the Firebase project of this environment (make setup).",
+            next_action="Record the Firebase project of this environment (./foodsavr setup).",
         ) and self.production_project()
 
     def declared(self, name):
@@ -709,9 +709,9 @@ class Setup:
                             (self.declared("production") or {}).get("channels") or ())
             self.production_created = True
             print(f"Created production project {project} (recorded in the local instance overlay). Next steps:")
-            print("  1. Run make setup again: the GitHub configuration step publishes the overlay as DEPLOY_INSTANCE.")
+            print("  1. Run ./foodsavr setup again: the GitHub configuration step publishes the overlay as DEPLOY_INSTANCE.")
             print("  2. After the PR is merged, verify the legal texts and account deletion.")
-            print("  3. Run make setup again to apply the production configuration (Firestore, rules, sign-in).")
+            print("  3. Run ./foodsavr setup again to apply the production configuration (Firestore, rules, sign-in).")
             return True
 
         def verify():
@@ -744,14 +744,14 @@ class Setup:
             return False
         if self.production_created:
             print("Skipping the production configuration: this run created the production project. "
-                  "Verify the legal texts and account deletion, then run make setup again.")
+                  "Verify the legal texts and account deletion, then run ./foodsavr setup again.")
             return False
         published = published_project(self.github["variables"], "production")
         local = firebase_identity({**self.env, "ENV": "production"})[0]
         if not published or published != local:
             print(f"Skipping the production configuration: production project {local or '(none)'} is not "
                   "published in DEPLOY_INSTANCE. Run the GitHub configuration step, verify the legal texts "
-                  "and account deletion, then run make setup again.")
+                  "and account deletion, then run ./foodsavr setup again.")
             return False
         return True
 
@@ -895,7 +895,7 @@ class Setup:
                     return False
             if not ready():
                 return False
-            print(f"Wrote {path}; make run-* and make build-* pass it to Flutter.")
+            print(f"Wrote {path}; ./foodsavr run and ./foodsavr run build pass it to Flutter.")
             return True
 
         return self.step("Firebase app configuration", ready(), repair, f"Check registered apps at {url}.", ready)
@@ -916,7 +916,7 @@ class Setup:
             lambda: run(script, env={**os.environ, "FIREBASE_PROJECT": self.project}) in (0, 1)
             and self.firebase_infrastructure() and ready(),
             "Run scripts/human/meta/create-app-credentials.sh and "
-            "scripts/human/google/create-web-client-secret.sh, then make setup.",
+            "scripts/human/google/create-web-client-secret.sh, then ./foodsavr setup.",
         )
 
     def web_monitoring(self):
@@ -935,13 +935,13 @@ class Setup:
 
         return self.optional_step(
             "web-monitoring", "Web monitoring", "Configure web monitoring and the healing loop now?", ready,
-            lambda: run(script) == 0, "Run make setup again.",
+            lambda: run(script) == 0, "Run ./foodsavr setup again.",
         )
 
     def optional_step(self, key, title, question, ready, action, next_action):
         """A step the owner may decline: the choice is recorded so it never blocks later steps.
 
-        Resume a declined step with its own target (make social-auth-setup, make monitoring)
+        Resume a declined step with its own command (./foodsavr setup social-auth, ./foodsavr setup monitoring)
         or by removing it from `declinedSteps` in .agents/instance.local.json.
         """
         declined = list(load_instance_local().get("declinedSteps") or [])
@@ -961,7 +961,7 @@ class Setup:
         return self.step(title, ready(), act, next_action, lambda: skipped or ready())
 
     def health(self):
-        """Last step: the declared end state (scripts/setup/health.toml), the same report as make setup-verify."""
+        """Last step: the declared end state (scripts/setup/health.toml), the same report as ./foodsavr setup verify."""
         if not self.cloud:
             return True
         report = verify_profile(probe_environment(repo=self.repo), profile=self.profile, live=True)
@@ -971,7 +971,7 @@ class Setup:
                 print(f"  {check['name']}: {check['detail']}\n    Fix: {check['remediation']}")
             for note in report["notes"]:
                 print(f"  Note: {note}")
-        return self.step("Platform health", not missing, None, "Run the fixes above, then make setup again.")
+        return self.step("Platform health", not missing, None, "Run the fixes above, then ./foodsavr setup again.")
 
     def fork_actions(self):
         if not self.cloud or not self.github["is_fork"]:
@@ -988,3 +988,10 @@ class Setup:
             ) == 0,
             f"Open https://github.com/{self.repo}/settings/actions.", ready,
         )
+
+
+if __name__ == "__main__":
+    import setupctl as _setupctl
+
+    raise SystemExit(_setupctl.main(["wizard", *sys.argv[1:]]))
+

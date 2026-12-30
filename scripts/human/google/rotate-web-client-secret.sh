@@ -6,7 +6,7 @@
 # Secrets: GOOGLE_WEB_CLIENT_SECRET
 # Why human: adding and disabling OAuth client secrets is console-only behind
 #   Google login/2FA; disabling the old secret breaks anything still using it.
-# After it: make infra-gcp-apply ENV=<env> (Terraform updates Firebase Auth), then disable the old secret.
+# After it: ./foodsavr setup infra gcp --env <env> --apply (Terraform updates Firebase Auth), then disable the old secret.
 #
 #
 # A wizard walks a human through a manual procedure, step by step.
@@ -219,7 +219,7 @@ run_wizard() {
 
 TOTAL_STAGES=3
 PROJECT="${FIREBASE_PROJECT:-$(python3 "$(git rev-parse --show-toplevel)/scripts/instance_local.py" firebase-project)}"
-[[ -n "$PROJECT" ]] || { echo "No Firebase project: set FIREBASE_PROJECT or run make setup first" >&2; exit 2; }
+[[ -n "$PROJECT" ]] || { echo "No Firebase project: set FIREBASE_PROJECT or run ./foodsavr setup first" >&2; exit 2; }
 
 banner "Google web client secret rotation"
 
@@ -232,7 +232,7 @@ set_secret GOOGLE_WEB_CLIENT_SECRET "$GOOGLE_WEB_CLIENT_SECRET"
 
 stage "Firebase: apply the new secret"
 say "Run this so Firebase Auth uses the new secret:"
-note "    make infra-gcp-apply ENV=<environment>   (once per environment)"
+note "    ./foodsavr setup infra gcp --env <environment> --apply   (once per environment)"
 pause "Press Enter when Firebase has the new secret"
 
 stage "Google Cloud: disable the old secret"

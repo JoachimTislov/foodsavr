@@ -3,7 +3,7 @@
 The repository is stateless: project ids, buckets and billing accounts live
 here (local tools), in GitHub Actions variables (CI) or in environment
 variables, never in tracked files. Every worktree reads the main checkout's
-file, so `make setup` writes it once per clone.
+file, so `./foodsavr setup` writes it once per clone.
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ def deploy_overlay(root: Path, environ: Mapping[str, str] | None = None) -> dict
         except ValueError:
             data = None
         if not isinstance(data, dict):
-            raise ValueError("DEPLOY_INSTANCE must be a JSON object (make setup publishes it)")
+            raise ValueError("DEPLOY_INSTANCE must be a JSON object (./foodsavr setup publishes it)")
         return data
     found = load(root).get("deployInstance")
     return found if isinstance(found, dict) else {}

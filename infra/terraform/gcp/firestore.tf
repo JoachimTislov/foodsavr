@@ -55,7 +55,7 @@ resource "google_firebaserules_ruleset" "firestore" {
 # has create_before_destroy = true and this release references its .name,
 # Terraform's graph creates the replacement ruleset before destroying the
 # existing release (if ruleset creation fails, the live release stays intact).
-# `make deploy-firestore-rules` remains the manual bypass; the next apply
+# `./foodsavr deploy rules --env <env> --apply` remains the manual bypass; the next apply
 # releases the tracked file again.
 resource "google_firebaserules_release" "firestore" {
   provider = google-beta

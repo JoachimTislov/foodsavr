@@ -47,13 +47,13 @@ The brief each implementing agent receives. Fill every angle bracket; keep the r
 Implement lane L<k> of <queue issue URL>: issue #<n> "<title>" (<Closes or Part of> #<n>).
 Load the `implement` skill and follow its one-ticket steps.
 
-Worktree and branch: `make worktree name=issue-<n>-<slug>`, base `<base>`.
+Worktree and branch: `./foodsavr work worktree issue-<n>-<slug>`, base `<base>`.
 Footprint you own: <paths and symbols>.
 Seam slots: <translation namespace and anchor, or none>.
 Leave every other file alone. If the issue needs a change outside the footprint, stop that part and report it in the PR body.
 <Stacked lanes only: Stacked on #<pr>; rebase onto it when it moves, retarget to develop after it merges.>
 
-Before every push: `make check` green with CI's pinned Flutter on PATH; pre-push hook green.
+Before every push: `./foodsavr check` green with CI's pinned Flutter on PATH; pre-push hook green.
 Never `--no-verify`, never merge a base into the branch: rebase and `--force-with-lease`.
 Commit with the `commit` skill; open a draft PR against `<base>` with the `pr` skill.
 Do not add triage labels; the owner does. Leave the PR a draft until it is finalized. Mark it ready when its planned integration turn arrives; keep later lanes draft so the gate cannot merge them out of order.

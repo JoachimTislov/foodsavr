@@ -5,7 +5,7 @@ set -euo pipefail
 # In bisect mode, include untracked paths at older commits and emit created paths
 # on stdout so the caller can remove the links before the next checkout.
 # Symlinks ignored, local-only files (env, Firebase config) from the main checkout into a worktree.
-# Shared by scripts/create_worktree.sh, scripts/git_bisect.py, and make start-firebase-emulators.
+# Shared by scripts/create_worktree.sh, scripts/git_bisect.py, and ./foodsavr run emulators start.
 # --quiet suppresses "Skipped" lines for files the main checkout does not have.
 
 QUIET=0
@@ -38,7 +38,7 @@ LINK_MAP=(
     "ios/Runner/GoogleService-Info.plist:$MAIN_DIR/ios/Runner/GoogleService-Info.plist"
     "macos/Runner/GoogleService-Info.plist:$MAIN_DIR/macos/Runner/GoogleService-Info.plist"
     # Share the pinned Repowise CLI/venv from the main clone; each worktree still
-    # builds its own .repowise/ index via make knowledge-setup.
+    # builds its own .repowise/ index via ./foodsavr setup knowledge setup.
     ".agents/state/repowise:$MAIN_DIR/.agents/state/repowise"
 )
 

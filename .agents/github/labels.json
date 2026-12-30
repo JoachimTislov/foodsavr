@@ -58,7 +58,7 @@
   "ignored_paths": [".agents/events/", ".agents/ledger.jsonl", ".agents/sessions/index.jsonl"],
   "path_rules": [
     {"label": "area/agents", "patterns": [".agents/", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "scripts/agents/"]},
-    {"label": "area/ci", "patterns": [".github/", "Makefile", "scripts/ci/"]},
+    {"label": "area/ci", "patterns": [".github/", "foodsavr", "scripts/cli/", "scripts/ci/"]},
     {"label": "area/firestore", "patterns": ["firestore.rules", "firestore-rules/", "firebase.json"]},
     {"label": "area/android", "patterns": ["android/", "build-android"]},
     {"label": "area/web", "patterns": ["web/", "build-web"]},

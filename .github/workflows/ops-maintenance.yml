@@ -202,12 +202,12 @@ jobs:
           dart pub get
           out="$RUNNER_TEMP/telemetry.env"
           if ! dart run bin/levels.dart env --env "$TELEMETRY_ENV" --format github > "$out"; then
-            echo "::error::Could not resolve environment $TELEMETRY_ENV from deploy/instance.yaml and DEPLOY_INSTANCE. Fix: make setup."
+            echo "::error::Could not resolve environment $TELEMETRY_ENV from deploy/instance.yaml and DEPLOY_INSTANCE. Fix: ./foodsavr setup."
             exit 1
           fi
           project="$(sed -n 's/^PROJECT_ID=//p' "$out")"
           if [ -z "$project" ]; then
-            echo "::error::Environment $TELEMETRY_ENV has no Firebase project in DEPLOY_INSTANCE. Fix: make setup."
+            echo "::error::Environment $TELEMETRY_ENV has no Firebase project in DEPLOY_INSTANCE. Fix: ./foodsavr setup."
             exit 1
           fi
           echo "project=$project" >> "$GITHUB_OUTPUT"
@@ -221,7 +221,7 @@ jobs:
           WIF_PROVIDER: ${{ secrets[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] || vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] }}
           TELEMETRY_SA: ${{ secrets[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] || vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] }}
         run: |
-          fix="Fix: make infra-gcp-apply ENV=$TELEMETRY_ENV, or set TELEMETRY_POLL_ENABLED=false."
+          fix="Fix: ./foodsavr setup infra gcp --env $TELEMETRY_ENV --apply, or set TELEMETRY_POLL_ENABLED=false."
           if [ -z "$WIF_PROVIDER" ] || [ -z "$TELEMETRY_SA" ]; then
             echo "::error::GCP_WORKLOAD_IDENTITY_PROVIDER$SUFFIX and GCP_TELEMETRY_SERVICE_ACCOUNT$SUFFIX are required to poll $TELEMETRY_ENV telemetry. $fix"
             exit 1
@@ -357,7 +357,7 @@ jobs:
         if: ${{ env.WIF_PROVIDER == '' || env.TELEMETRY_SA == '' }}
         working-directory: .
         run: |
-          echo "::warning::Workload Identity variables missing for $ENV_NAME; run make infra-gcp-apply ENV=$ENV_NAME; poll by hand with make deployment-poll ENV=$ENV_NAME. Skipping poll."
+          echo "::warning::Workload Identity variables missing for $ENV_NAME; run ./foodsavr setup infra gcp --env $ENV_NAME --apply; poll by hand with ./foodsavr deploy poll --env $ENV_NAME. Skipping poll."
           echo "Poll skipped for $ENV_NAME: no Workload Identity variables." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@v6

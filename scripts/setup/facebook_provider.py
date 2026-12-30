@@ -76,13 +76,13 @@ def sync_facebook_provider(
     """Check the Firebase Auth Facebook provider (read-only).
 
     Terraform owns the provider (infra/terraform/gcp/auth.tf, applied by
-    `make infra-gcp-apply`). The client secret in the API response is
+    `./foodsavr setup infra gcp --apply`). The client secret in the API response is
     discarded unread; only `enabled` and the public app ID are compared.
     `app_secret` and `check` are kept for callers and ignored.
     """
     token_fn = identity_toolkit_token if get_token is None else get_token
     url_fn = urlopen if open_url is None else open_url
-    fix = "store FACEBOOK_APP_ID/FACEBOOK_APP_SECRET (scripts/human/meta/create-app-credentials.sh), then run make infra-gcp-apply"
+    fix = "store FACEBOOK_APP_ID/FACEBOOK_APP_SECRET (scripts/human/meta/create-app-credentials.sh), then run ./foodsavr setup infra gcp --apply"
 
     console_url = providers_console_url(project)
     if not project:
@@ -111,7 +111,7 @@ def sync_facebook_provider(
     if current.get("enabled") is not True:
         return False, f"{PROVIDER_ID} is disabled; {fix}"
     if app_id and current.get("clientId") != app_id:
-        return False, f"{PROVIDER_ID} uses a different app ID than FACEBOOK_APP_ID; run make infra-gcp-apply"
+        return False, f"{PROVIDER_ID} uses a different app ID than FACEBOOK_APP_ID; run ./foodsavr setup infra gcp --apply"
     return True, f"{PROVIDER_ID} is enabled"
 
 

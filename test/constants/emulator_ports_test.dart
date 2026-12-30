@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/utils/config.dart';
 
-/// The app, the `make` target that writes `firebase.json`, and the CI action
-/// must name the same emulator ports. They drifted silently before, which is
-/// why the app once connected to 8080 while a server already held it.
+/// The app, the `./foodsavr run emulators` module that writes `firebase.json`, and
+/// the CI action must name the same emulator ports. They drifted silently before,
+/// which is why the app once connected to 8080 while a server already held it.
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
@@ -23,15 +23,15 @@ void main() {
     }
   });
 
-  test('make start-firebase-emulators writes the app ports', () {
-    final make = read('make/firebase.mk');
-    expect(make, contains('"auth": { "port": ${Config.emulatorAuthPort} }'));
+  test('foodsavr run emulators start writes the app ports', () {
+    final cli = read('scripts/cli/emulators.py');
+    expect(cli, contains('"auth": { "port": ${Config.emulatorAuthPort} }'));
     expect(
-      make,
+      cli,
       contains('"firestore": { "port": ${Config.emulatorFirestorePort} }'),
     );
     expect(
-      make,
+      cli,
       contains('"ui": { "enabled": true, "port": ${Config.emulatorUiPort} }'),
     );
   });

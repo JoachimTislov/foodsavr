@@ -15,7 +15,7 @@ Per-user values are read from `process.env`. Copy the collection's `.env.example
 
 ## foodsavr-firebase
 
-1. **Emulator**: run `make start-firebase-emulators` (Auth 4337, Firestore 8737), select `emulator`, run `Auth / Sign in with password` (the seeded user is `bob@example.com`).
+1. **Emulator**: run `./foodsavr run emulators start` (Auth 4337, Firestore 8737), select `emulator`, run `Auth / Sign in with password` (the seeded user is `bob@example.com`).
 2. **Test project**: mint an App Check debug token from the CLI instead of the console, then put it and the project values in `.env`, select `test`, and run `App Check / Exchange debug token` followed by `Auth / Sign in with password`. The App Check token lasts about an hour; a 403 means run the exchange again.
 
    ```sh

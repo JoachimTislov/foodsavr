@@ -13,7 +13,7 @@ if [ -n "${FIREBASE_DEFINES:-}" ]; then
   printf '%s\n' "$FIREBASE_DEFINES" > "$defines"
 fi
 if ! python3 scripts/firebase_options.py validate "$defines"; then
-  echo '::error::Firebase defines for the test project are missing (set FIREBASE_DEFINES_TEST, or run make setup).'
+  echo '::error::Firebase defines for the test project are missing (set FIREBASE_DEFINES_TEST, or run ./foodsavr setup).'
   exit 1
 fi
 

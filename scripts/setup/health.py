@@ -1,7 +1,7 @@
 """Evaluate scripts/setup/health.toml: the setup and platform health checks.
 
 The checks are declarative; this module only holds one evaluator per `kind`.
-`setupctl verify` and the final `make setup` step call `evaluate`. Live kinds
+`./foodsavr setup verify` and the final `./foodsavr setup` step call `evaluate`. Live kinds
 (network, GitHub runs, scripts) run through a `Live` object; without one they
 report "not probed" so an offline verify never reads as healthy.
 """
@@ -285,7 +285,7 @@ def evaluate(ctx: Context, config: dict[str, Any] | None = None) -> dict[str, An
         for name, values in _items(check, ctx):
             text = {**base, **values}
             if declined:
-                notes.append(f"{name}: declined in make setup (resume: {check['fix'].format(**text)})")
+                notes.append(f"{name}: declined in ./foodsavr setup (resume: {check['fix'].format(**text)})")
                 continue
             ok, extra = _per_item(check, ctx, values) if values else _single(check, ctx, config)
             detail = check["detail"].format(**text) + (f": {extra}" if extra else "")

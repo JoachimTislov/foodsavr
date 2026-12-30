@@ -12,7 +12,7 @@ name: Pull Request
 # Stage 2: `Check & Test` (required), release scripts, agent system, documentation
 #   build and the deployment-levels CLI, each only for the paths it covers. The
 #   decisions come from scripts/ci/local_ci.py --ci-filters, the same paths
-#   `make check` uses locally.
+#   `./foodsavr check` uses locally.
 # Stage 3: Validation (Playwright, Firestore rules), started on every non-draft PR
 #   (#625: no label is read), and always on pushes; the review mode never changes
 #   it (#594). Develop PRs and merge-train refs run the relational Dart
@@ -20,7 +20,7 @@ name: Pull Request
 #   with coverage and the full Playwright suite (desktop and mobile); `weekly` and
 #   `stable` reuse that evidence for the same SHA, else run it themselves. The suites
 #   live in _reusable-dart-checks.yml and _reusable-web-playwright.yml. Android smoke
-#   + integration run on manual dispatch (`make validate`) and on PRs whenever the
+#   + integration run on manual dispatch (`./foodsavr pr validate`) and on PRs whenever the
 #   Dart job runs, so the selected integration_test/ suites execute on PRs;
 #   `Validation result` fails on their failure and succeeds when they are skipped.
 #   `Validation result`
@@ -563,7 +563,7 @@ jobs:
   android-smoke:
     name: Android smoke test
     needs: [gate, changes]
-    # Manual dispatch (`make validate`) always runs it. On a PR it runs whenever
+    # Manual dispatch (`./foodsavr pr validate`) always runs it. On a PR it runs whenever
     # the Dart job runs: the integration_test/ suites it executes need the
     # emulators and an emulator, which only this job provides (run_tests.dart
     # skips them where no emulators answer).

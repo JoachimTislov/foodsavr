@@ -32,7 +32,7 @@ BLOCKED_PREFIXES = (
     "scripts/",
     "specs/",
     ".githooks/",
-    "Makefile",
+    "foodsavr",
     "deploy/",
     "pubspec.yaml",
     "pubspec.lock",
