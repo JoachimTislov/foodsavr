@@ -28,6 +28,7 @@ const coreWorkflows = <String>[
 const testRoots = <String>[
   'test',
   'packages/core/test',
+  'packages/domain/test',
   'integration_test',
   'packages/foodsavr_deploy/test',
 ];
@@ -37,6 +38,13 @@ const corePackageInputs = <String>[
   'packages/core/pubspec.yaml',
   'packages/core/analysis_options.yaml',
   'packages/core/pubspec.lock',
+];
+
+/// Package inputs for the shared pure-Dart domain package.
+const domainPackageInputs = <String>[
+  'packages/domain/pubspec.yaml',
+  'packages/domain/analysis_options.yaml',
+  'packages/domain/pubspec.lock',
 ];
 
 /// The same inputs of the deployment-levels CLI package.
@@ -227,6 +235,7 @@ void main(List<String> args) async {
 
   final changedDart = changed.where((c) => c.endsWith('.dart')).toSet();
   final corePackageChanged = changed.any(corePackageInputs.contains);
+  final domainPackageChanged = changed.any(domainPackageInputs.contains);
   final deployPackageChanged = changed.any(deployPackageInputs.contains);
 
   // Relational selection: every test whose transitive import closure
@@ -246,6 +255,7 @@ void main(List<String> args) async {
   final fixtureAffected = fixtureTests(changed, testFiles);
   if (changedDart.isEmpty &&
       !corePackageChanged &&
+      !domainPackageChanged &&
       !deployPackageChanged &&
       fixtureAffected.isEmpty) {
     // Nothing code-related changed; still pin core workflows (cheap, vital).
@@ -267,6 +277,8 @@ void main(List<String> args) async {
     final norm = test.startsWith('./') ? test.substring(2) : test;
     if (coreWorkflows.contains(norm)) continue;
     if (corePackageChanged && norm.startsWith('packages/core/')) {
+      affected.add(norm);
+    } else if (domainPackageChanged && norm.startsWith('packages/domain/')) {
       affected.add(norm);
     } else if (deployPackageChanged &&
         norm.startsWith('packages/foodsavr_deploy/')) {

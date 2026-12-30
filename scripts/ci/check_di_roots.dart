@@ -88,6 +88,23 @@ List<File> libFiles() {
     ..sort((a, b) => a.path.compareTo(b.path));
 }
 
+List<File> packageLibFiles() {
+  final dir = Directory('packages');
+  if (!dir.existsSync()) return const [];
+  final out = <File>[];
+  for (final pkg in dir.listSync().whereType<Directory>()) {
+    final lib = Directory('${pkg.path}/lib');
+    if (!lib.existsSync()) continue;
+    for (final entity in lib.listSync(recursive: true)) {
+      if (entity is File && entity.path.endsWith('.dart')) {
+        out.add(entity);
+      }
+    }
+  }
+  out.sort((a, b) => a.path.compareTo(b.path));
+  return out;
+}
+
 Map<String, int> scan(List<File> files) {
   final found = <String, int>{};
   for (final file in files) {
@@ -242,7 +259,8 @@ Set<String> reachableFromRoots(
     for (final directive in _directive.allMatches(file.readAsStringSync())) {
       for (final uri in _uri.allMatches(directive.group(0)!)) {
         for (final resolved in resolveSpec(uri.group(1)!, dir)) {
-          if (resolved.startsWith('lib/') &&
+          if ((resolved.startsWith('lib/') ||
+                  resolved.startsWith('packages/')) &&
               !resolved.contains('/.dart_tool/') &&
               !isGenerated(resolved)) {
             queue.add(resolved);
@@ -383,13 +401,14 @@ void writeBaseline(Map<String, int> found, Map<String, String> unwired) {
 
 void main(List<String> args) {
   final files = libFiles();
+  final allFiles = [...files, ...packageLibFiles()];
   final found = scan(files);
   final sources = <String, String>{
-    for (final f in files)
+    for (final f in allFiles)
       f.path.replaceAll(r'\', '/'): stripComments(f.readAsStringSync()),
   };
   final registrations = scanRegistrations(files);
-  final reachable = reachableFromRoots(files, registrations);
+  final reachable = reachableFromRoots(allFiles, registrations);
   final unwired = unwiredRegistrations(registrations, reachable, sources);
   final baseline = readBaseline();
 
