@@ -82,6 +82,11 @@ def build_payload(args: argparse.Namespace, now: datetime | None = None) -> dict
         pr = pr.strip()
     if pr not in (None, ""):
         payload["pr"] = int(pr) if isinstance(pr, str) and pr.isdigit() else pr
+    issue = getattr(args, "issue", None)
+    if isinstance(issue, str):
+        issue = issue.strip()
+    if issue not in (None, ""):
+        payload["issue"] = int(issue) if isinstance(issue, str) and issue.isdigit() else issue
     head_sha = (args.head_sha or "").strip() if isinstance(args.head_sha, str) else args.head_sha
     if head_sha:
         payload["head_sha"] = head_sha
@@ -116,7 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--event", required=True, help="Lifecycle event name (e.g. merge-gate, agent-review, agent-implement)")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""), help="owner/repo (default: $GITHUB_REPOSITORY)")
-    parser.add_argument("--pr", default=None, help="Optional pull request or issue number")
+    parser.add_argument("--pr", default=None, help="Optional pull request number")
+    parser.add_argument("--issue", default=None, help="Optional issue number")
     parser.add_argument("--head-sha", dest="head_sha", default=None, help="Optional head commit SHA")
     parser.add_argument("--status", default=None, help="Optional outcome status (e.g. success, failure)")
     parser.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID", ""), help="Workflow run id (default: $GITHUB_RUN_ID)")
