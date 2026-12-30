@@ -29,6 +29,7 @@ const testRoots = <String>[
   'test',
   'packages/core/test',
   'packages/domain/test',
+  'packages/foodsavr_cli/test',
   'integration_test',
   'packages/foodsavr_deploy/test',
 ];
@@ -45,6 +46,13 @@ const domainPackageInputs = <String>[
   'packages/domain/pubspec.yaml',
   'packages/domain/analysis_options.yaml',
   'packages/domain/pubspec.lock',
+];
+
+/// Package inputs for the text-mode FoodSavr CLI package.
+const cliPackageInputs = <String>[
+  'packages/foodsavr_cli/pubspec.yaml',
+  'packages/foodsavr_cli/analysis_options.yaml',
+  'packages/foodsavr_cli/pubspec.lock',
 ];
 
 /// The same inputs of the deployment-levels CLI package.
@@ -236,6 +244,7 @@ void main(List<String> args) async {
   final changedDart = changed.where((c) => c.endsWith('.dart')).toSet();
   final corePackageChanged = changed.any(corePackageInputs.contains);
   final domainPackageChanged = changed.any(domainPackageInputs.contains);
+  final cliPackageChanged = changed.any(cliPackageInputs.contains);
   final deployPackageChanged = changed.any(deployPackageInputs.contains);
 
   // Relational selection: every test whose transitive import closure
@@ -256,6 +265,7 @@ void main(List<String> args) async {
   if (changedDart.isEmpty &&
       !corePackageChanged &&
       !domainPackageChanged &&
+      !cliPackageChanged &&
       !deployPackageChanged &&
       fixtureAffected.isEmpty) {
     // Nothing code-related changed; still pin core workflows (cheap, vital).
@@ -279,6 +289,8 @@ void main(List<String> args) async {
     if (corePackageChanged && norm.startsWith('packages/core/')) {
       affected.add(norm);
     } else if (domainPackageChanged && norm.startsWith('packages/domain/')) {
+      affected.add(norm);
+    } else if (cliPackageChanged && norm.startsWith('packages/foodsavr_cli/')) {
       affected.add(norm);
     } else if (deployPackageChanged &&
         norm.startsWith('packages/foodsavr_deploy/')) {

@@ -1,0 +1,3 @@
+# Keep local tool/lock artifacts untracked (mirrors packages/foodsavr_deploy)
+pubspec.lock
+.dart_tool/
