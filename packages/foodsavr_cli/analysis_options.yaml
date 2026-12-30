@@ -1,0 +1,7 @@
+# Package-level analysis options. Pure Dart package using Dart's recommended
+# lints ruleset with single quotes.
+include: package:lints/recommended.yaml
+
+linter:
+  rules:
+    prefer_single_quotes: true

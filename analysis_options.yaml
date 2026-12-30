@@ -13,7 +13,8 @@ analyzer:
     - android/**
     # Standalone pure Dart packages (not app dependencies); analyze after
     # their own `dart pub get` (foodsavr_deploy via deploy-levels-check;
-    # jobs via `cd packages/jobs && dart analyze` / dart test).
+    # jobs / foodsavr_cli via `cd packages/<pkg> && dart analyze` / dart test).
+    - packages/foodsavr_cli/**
     - packages/foodsavr_deploy/**
     - packages/jobs/**
     # Benchmark fixtures are analyzed after the runner copies them into test/.
