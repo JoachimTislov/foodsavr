@@ -83,7 +83,7 @@ GROUPS: dict[str, Group] = {
         commands=[
             ["python3", "-m", "py_compile", "scripts/agents/agentctl.py", "scripts/agents/agent_skills.py",
              "scripts/agents/traceability.py", "scripts/agents/trace_facts.py", "scripts/agents/session_archive.py",
-             "scripts/agents/session_query.py", "scripts/agents/check_logs.py", "scripts/agents/system_status.py",
+             "scripts/agents/check_logs.py", "scripts/agents/system_status.py",
              "scripts/agents/harness_usage.py", "scripts/agents/usage_overview.py", "scripts/setup/setupctl.py",
              "scripts/seed_global_catalog.py", "scripts/monitoring/fault_schema.py", "scripts/monitoring/fault_intake.py",
              "scripts/monitoring/verify_and_close.py", "scripts/monitoring/check_healing_patch.py",

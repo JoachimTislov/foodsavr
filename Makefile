@@ -6,7 +6,6 @@ include make/setup.mk
 include make/firebase.mk
 include make/quality.mk
 include make/repo.mk
-include make/ai.mk
 include make/knowledge.mk
 include make/bypass.mk
 include make/human.mk
