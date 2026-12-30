@@ -11,10 +11,12 @@ String get selected => Platform.environment['SELECTED_FILES'] ?? 'ALL';
 bool get forceAll => Platform.environment['FORCE_ALL'] == 'true';
 const hashDir = '.test-hashes';
 const corePackageDir = 'packages/core';
+const domainPackageDir = 'packages/domain';
 const deployPackageDir = 'packages/foodsavr_deploy';
 const testRoots = <String>[
   'test',
   '$corePackageDir/test',
+  '$domainPackageDir/test',
   'integration_test',
   '$deployPackageDir/test',
 ];
@@ -22,6 +24,11 @@ const corePackageInputs = <String>[
   '$corePackageDir/pubspec.yaml',
   '$corePackageDir/analysis_options.yaml',
   '$corePackageDir/pubspec.lock',
+];
+const domainPackageInputs = <String>[
+  '$domainPackageDir/pubspec.yaml',
+  '$domainPackageDir/analysis_options.yaml',
+  '$domainPackageDir/pubspec.lock',
 ];
 const deployPackageInputs = <String>[
   '$deployPackageDir/pubspec.yaml',
@@ -115,6 +122,11 @@ Future<String> hashOf(String test) async {
       if (File(input).existsSync()) deps.add(input);
     }
   }
+  if (test.startsWith('$domainPackageDir/')) {
+    for (final input in domainPackageInputs) {
+      if (File(input).existsSync()) deps.add(input);
+    }
+  }
   if (test.startsWith('$deployPackageDir/')) {
     for (final input in deployPackageInputs) {
       if (File(input).existsSync()) deps.add(input);
@@ -191,11 +203,16 @@ Future<void> main() async {
   }
 
   final core = toRun.where((t) => t.startsWith('$corePackageDir/')).toList();
+  final domain = toRun
+      .where((t) => t.startsWith('$domainPackageDir/'))
+      .toList();
   final deploy = toRun
       .where((t) => t.startsWith('$deployPackageDir/'))
       .toList();
   final rest = toRun
-      .where((t) => !core.contains(t) && !deploy.contains(t))
+      .where(
+        (t) => !core.contains(t) && !domain.contains(t) && !deploy.contains(t),
+      )
       .toList();
   final unit = rest.where((t) => !t.startsWith('integration_test')).toList();
   final integration = rest
@@ -205,6 +222,10 @@ Future<void> main() async {
   if (core.isNotEmpty) {
     exitCode = await _runPackage(corePackageDir, core);
     ran.addAll(core);
+  }
+  if (exitCode == 0 && domain.isNotEmpty) {
+    exitCode = await _runPackage(domainPackageDir, domain);
+    ran.addAll(domain);
   }
   if (exitCode == 0 && deploy.isNotEmpty) {
     exitCode = await _runPackage(deployPackageDir, deploy);

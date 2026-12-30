@@ -8,8 +8,10 @@ import 'package:foodsavr/contracts/contracts.dart';
 /// wording that a later rename would have to chase through data.
 void main() {
   final files =
-      Directory('lib/contracts')
-          .listSync(recursive: true)
+      [
+            ...Directory('packages/contracts/lib').listSync(recursive: true),
+            ...Directory('lib/contracts').listSync(recursive: true),
+          ]
           .whereType<File>()
           .where((file) => file.path.endsWith('.dart'))
           .toList()
@@ -18,7 +20,10 @@ void main() {
   test('the contracts library has sources to check', () {
     expect(
       files.map((file) => file.path),
-      contains('lib/contracts/contracts.dart'),
+      containsAll([
+        'packages/contracts/lib/contracts.dart',
+        'lib/contracts/contracts.dart',
+      ]),
     );
     expect(files, isNotEmpty);
   });
@@ -92,7 +97,7 @@ void main() {
       multiLine: true,
     );
     final allowed = RegExp(
-      r'^(dart:|package:foodsavr/contracts/|src/|[a-z_]+\.dart$)',
+      r'^(dart:|package:contracts/|package:foodsavr/contracts/|src/|[a-z_]+\.dart$)',
     );
 
     for (final file in files) {

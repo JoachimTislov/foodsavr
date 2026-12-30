@@ -1,0 +1,14 @@
+name: contracts
+description: >-
+  Pure-Dart domain contracts: typed IDs, value snapshots, commands, outcomes,
+  events, lifecycle modes, route intents, and portability interfaces. No
+  Flutter, Firebase, or storage SDK dependencies (ADR 0013).
+version: 0.1.0
+publish_to: "none"
+
+environment:
+  sdk: ^3.10.7
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0
