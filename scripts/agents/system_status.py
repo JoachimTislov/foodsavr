@@ -53,11 +53,7 @@ ACTION_CLASS_OWNER = {
     "one-way": "owner",
     "protected-write": "owner",
 }
-# Must match session_archive.provision_steps order. billing is the only owner-class step.
-ARCHIVE_PROVISION_ORDER = ("project", "billing", "storage-api", "bucket")
 DISABLE_ORPHANED_COMMAND = "scripts/agents/agentctl workflow disable-orphaned --apply"
-ARCHIVE_BILLING_COMMAND = "make session-archive"
-ARCHIVE_PROVISION_COMMAND = "scripts/agents/agentctl sessions provision-archive --apply"
 
 
 def owner_for(action_class: str) -> str:
@@ -246,7 +242,6 @@ class LocalSnapshot:
     providers_read_only: dict[str, dict[str, Any]]
     providers_write: dict[str, dict[str, Any]]
     router_status: dict[str, Any]
-    archive_report: dict[str, Any] | None = None
     shell_hooks: dict[str, Any] | None = None
 
 
@@ -651,55 +646,6 @@ def _extract_repo_remote_state(
     return {"raw": results, "ruleset_details": ruleset_details}
 
 
-def _transcript_archive_component(arch: dict[str, Any]) -> dict[str, Any]:
-    """observability/transcript-archive: next agent provision step, or owner billing."""
-    ns, name, ctype = "observability", "transcript-archive", "ArchiveStorageReady"
-    unarchived = int(arch.get("sessions_without_archive") or 0)
-    if not arch.get("configured"):
-        return _component(
-            ns, name, "0/1", "NotReady", "Unconfigured",
-            "Archive project/bucket is not configured.",
-            condition_type=ctype, action_class="billing",
-            remediation=f"Run `{ARCHIVE_BILLING_COMMAND}`.",
-        )
-    if arch.get("check_error"):
-        return _component(
-            ns, name, "0/1", "Unknown", "GCloudCheckFailed",
-            str(arch["check_error"]),
-            condition_type=ctype, action_class="secret",
-            remediation="Run `gcloud auth login` and verify access to the archive project.",
-        )
-    missing = [step for step in ARCHIVE_PROVISION_ORDER if step in set(arch.get("missing_steps") or ())]
-    if missing:
-        next_step = missing[0]
-        if next_step == "billing":
-            return _component(
-                ns, name, "0/1", "NotReady", "BillingNotLinked",
-                f"Billing is not linked to {arch.get('project') or 'the archive project'} ({unarchived} session(s) unarchived).",
-                condition_type=ctype, action_class="billing",
-                remediation=f"Run `{ARCHIVE_BILLING_COMMAND}`.",
-            )
-        reason = "BucketNotFound" if next_step == "bucket" else "ArchiveProvisionIncomplete"
-        return _component(
-            ns, name, "0/1", "NotReady", reason,
-            f"Archive {next_step} is missing ({unarchived} session(s) unarchived).",
-            condition_type=ctype,
-            remediation=f"Run `{ARCHIVE_PROVISION_COMMAND}`.",
-        )
-    if unarchived:
-        return _component(
-            ns, name, "1/1", "Degraded", "UnarchivedSessions",
-            f"Bucket reachable; {unarchived} session(s) without archive.",
-            condition_type=ctype,
-            remediation="Run `scripts/agents/agentctl sessions archive` for pending sessions.",
-        )
-    return _component(
-        ns, name, "1/1", "Ready", "Healthy",
-        f"Bucket {arch.get('bucket')} reachable; all archivable sessions archived.",
-        condition_type=ctype,
-    )
-
-
 def observe_agent_system(
     root: Path,
     manifest: dict[str, Any],
@@ -810,7 +756,6 @@ def observe_agent_system(
             ("observability", "web-monitor", "WebMonitorHealthy"),
             ("observability", "fault-intake", "FaultIntakeReady"),
             ("observability", "audit", "AuditFresh"),
-            ("observability", "transcript-archive", "ArchiveStorageReady"),
             ("delivery", "promote-channels", "ReleasePipelineReady"),
             ("delivery", "workflows", "WorkflowsClean"),
             ("delivery", "branch-ci", "BranchCIGreen"),
@@ -1162,10 +1107,7 @@ def observe_agent_system(
                         condition_type="AuditFresh",
                     ))
 
-        # 9. observability/transcript-archive
-        components.append(_transcript_archive_component(local.archive_report or {}))
-
-        # 10. delivery/promote-channels
+        # 9. delivery/promote-channels
         topology = (variables or {}).get("RELEASE_TOPOLOGY")
         if variables is not None and not topology and ok_repo and isinstance(repo_payload, dict):
             repo_name = repo_payload.get("full_name", "")

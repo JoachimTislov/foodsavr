@@ -18,4 +18,4 @@ A session's intent, decisions and reasoning live in the repository itself: the e
 
 - Existing records beyond the buffer are deleted as drifted history; their durable content was expected to be encoded in commits, PRs, issues and ADRs.
 - When settling a session, agents encode anything of value into commits, PRs, issues or specs, then prune the buffer to the cap (AGENTS.md records the guidance).
-- The agent-session transcript backup/archive (the archive bucket named by the transcript-archive pointers, plus the `agentctl sessions archive`/`fetch` machinery) is scheduled for removal, not deleted here: the bucket lives outside Git. Audit deadline 2027-01-24; removal date 2027-01-31. The tracking issue records the schedule for the owner to execute the final deletion.
+- The in-repo agent-session transcript archive machinery (`scripts/agents/session_archive.py`, `.agents/sessions/archive.json`, `agentctl sessions archive`/`fetch`/`provision-archive`, `make session-archive`, setup/health/status checks) has been removed per explicit owner direction (Refs #1172); any external GCS bucket provisioned out of band remains an owner-only GCP cleanup step.

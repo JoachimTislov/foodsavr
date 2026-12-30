@@ -9,8 +9,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from . import ROOT, storage
-from .storage import StorageError, sa
+from . import ROOT, Redactor, storage
+from .storage import Gcloud, StorageError
 
 SECRET = "sk-ant-testsyntheticsecret"
 PREFIX = "telemetry/v1/"
@@ -30,7 +30,7 @@ def record(native="one", **fields):
     return base
 
 
-class FakeGcloud(sa.Gcloud):
+class FakeGcloud(Gcloud):
     """`gcloud storage` against a local directory standing in for the bucket."""
 
     def __init__(self, bucket: Path):
@@ -62,7 +62,7 @@ class StorageTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.tmp = Path(directory.name)
         self.cache = self.tmp / "cache"
-        self.redactor = sa.Redactor()
+        self.redactor = Redactor()
         self.gcs = {"backend": "gcs", "prefix": PREFIX, "bucket": "bucket"}
 
     def database(self):
@@ -79,14 +79,12 @@ class ConfigTests(StorageTest):
         (self.tmp / storage.CONFIG).write_text(json.dumps({**tracked, "backend": backend}), encoding="utf-8")
         return self.tmp
 
-    def test_gcs_bucket_prefers_environment_then_local_then_archive(self):
+    def test_gcs_bucket_prefers_environment_then_local(self):
         root = self.config_root("gcs")
-        archive = {"bucket": "archive-sessions", "project": "archive"}
-        self.assertEqual(storage.load_config(root, archive=archive)["bucket"], "archive-sessions")
-        self.assertEqual(storage.load_config(root, local={"bucket": "local"}, archive=archive)["bucket"], "local")
+        self.assertEqual(storage.load_config(root, local={"bucket": "local", "project": "local-proj"})["bucket"], "local")
         env = {"AGENT_TELEMETRY_BUCKET": "gs://env/"}
-        config = storage.load_config(root, environ=env, local={"bucket": "local"}, archive=archive)
-        self.assertEqual((config["bucket"], config["project"]), ("env", "archive"))
+        config = storage.load_config(root, environ=env, local={"bucket": "local", "project": "local-proj"})
+        self.assertEqual((config["bucket"], config["project"]), ("env", "local-proj"))
         with self.assertRaisesRegex(StorageError, "AGENT_TELEMETRY_BUCKET"):
             storage.load_config(root)
 
@@ -120,7 +118,7 @@ class CollectTests(StorageTest):
         self.assertFalse(self.cache.exists())
 
     def test_registry_secret_and_invalid_record_abort(self):
-        redactor = sa.Redactor({"API_TOKEN": "registry-value-123"})
+        redactor = Redactor({"API_TOKEN": "registry-value-123"})
         with self.assertRaisesRegex(StorageError, "registry:API_TOKEN"):
             storage.collect([record(model="registry-value-123")], cache=self.cache, config=self.gcs, redactor=redactor)
         with self.assertRaisesRegex(StorageError, "invalid: .*prompt is not supported"):

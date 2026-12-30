@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
+import os
 import re
 import shutil
 import sqlite3
@@ -21,12 +22,7 @@ import tempfile
 from typing import Any, Protocol
 import urllib.parse
 
-from . import Record, time as parse_time, validate_telemetry_record
-
-if "." in __package__:
-    from .. import session_archive as sa
-else:
-    import session_archive as sa
+from . import Record, Redactor, time as parse_time, validate_telemetry_record
 
 CONFIG = Path(".agents/telemetry/storage.json")
 BACKENDS = ("branch", "local", "gcs")
@@ -38,6 +34,7 @@ WINDOW = re.compile(r"(\d+)([hdw])")
 UNITS = {"h": "hours", "d": "days", "w": "weeks"}
 MAX_NAME = 200
 SOURCE_NAMES = ("t3-code", "claude-code", "codex", "antigravity", "agentctl", "github-actions")
+AUTH_HINTS = ("not logged in", "reauthentication", "gcloud auth login", "401", "anonymous caller", "credentials", "permission", "403")
 
 
 class StorageError(ValueError):
@@ -46,13 +43,12 @@ class StorageError(ValueError):
 
 # ------------------------------------------------------------------ config
 
-def load_config(root: Path, *, environ: Mapping[str, str] | None = None, local: Mapping[str, Any] | None = None,
-                archive: Mapping[str, Any] | None = None) -> dict[str, Any]:
+def load_config(root: Path, *, environ: Mapping[str, str] | None = None, local: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Resolve the sink from the tracked defaults and the instance identity.
 
     `local` is the `telemetry` section of .agents/instance.local.json
     (backend, bucket, project). For gcs the bucket comes from
-    AGENT_TELEMETRY_BUCKET, then `local`, then the session archive bucket.
+    AGENT_TELEMETRY_BUCKET, then `local`, then the tracked gcs section.
     """
     environ = environ or {}
     try:
@@ -77,14 +73,12 @@ def load_config(root: Path, *, environ: Mapping[str, str] | None = None, local: 
         resolved["directory"] = (root / section["directory"]).resolve()
     else:
         variable = section.get("bucket_override_env", "AGENT_TELEMETRY_BUCKET")
-        archive = archive or {}
-        bucket = ((environ.get(variable) or "").strip() or overrides.get("bucket") or section.get("bucket")
-                  or archive.get("bucket"))
+        bucket = (environ.get(variable) or "").strip() or overrides.get("bucket") or section.get("bucket")
         if not bucket:
             raise StorageError(f"telemetry bucket is not configured: set {variable} or telemetry.bucket in "
                                ".agents/instance.local.json (make setup)")
         resolved["bucket"] = str(bucket).removeprefix("gs://").strip("/")
-        resolved["project"] = overrides.get("project") or section.get("project") or archive.get("project")
+        resolved["project"] = overrides.get("project") or section.get("project")
     return resolved
 
 
@@ -130,7 +124,7 @@ def newer(record: Mapping[str, Any], other: Mapping[str, Any] | None) -> bool:
     return (parse_time(record.get("recorded_at")) or epoch) >= (parse_time(other.get("recorded_at")) or epoch)
 
 
-def check(record: Any, redactor: sa.Redactor) -> str | None:
+def check(record: Any, redactor: Redactor) -> str | None:
     """Why the record cannot be stored (rule or field names only), or None."""
     if not isinstance(record, dict):
         return "not a JSON object"
@@ -145,7 +139,7 @@ def check(record: Any, redactor: sa.Redactor) -> str | None:
     return None
 
 
-def serialize(records: Iterable[Record], redactor: sa.Redactor, prefix: str) -> dict[str, bytes]:
+def serialize(records: Iterable[Record], redactor: Redactor, prefix: str) -> dict[str, bytes]:
     """Object key -> JSONL bytes. Aborts the whole batch when any record fails."""
     latest: dict[str, Record] = {}
     problems: list[str] = []
@@ -222,12 +216,66 @@ def in_window(name: str, since: str | None) -> bool:
     return bool(match) and (since is None or match[1] >= since)
 
 
+class Gcloud:
+    """Thin `gcloud storage` wrapper: timeouts, no prompts, actionable errors."""
+
+    def __init__(self, project: str | None = None, executable: str | None = None) -> None:
+        self.project = project
+        self.executable = executable or shutil.which("gcloud")
+
+    def available(self) -> bool:
+        return bool(self.executable)
+
+    def run(self, args: list[str], timeout: int = 60) -> subprocess.CompletedProcess[str]:
+        if not self.executable:
+            raise StorageError("gcloud not found on PATH; install the Google Cloud CLI (https://cloud.google.com/sdk/docs/install) then run `gcloud auth login`")
+        command = [self.executable, *args]
+        if self.project and args[:1] == ["storage"]:
+            command += ["--project", self.project]
+        try:
+            return subprocess.run(command, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, check=False,
+                                  env={**os.environ, "CLOUDSDK_CORE_DISABLE_PROMPTS": "1"})
+        except subprocess.TimeoutExpired as error:
+            raise StorageError(f"gcloud timed out after {timeout}s ({' '.join(args[:3])}); check the network") from error
+        except OSError as error:
+            raise StorageError(f"cannot run gcloud: {error}") from error
+
+    def check(self, result: subprocess.CompletedProcess[str], action: str) -> subprocess.CompletedProcess[str]:
+        if result.returncode == 0:
+            return result
+        detail = " ".join((result.stderr or "").split())[:300]
+        lowered = detail.lower()
+        if any(hint in lowered for hint in AUTH_HINTS):
+            raise StorageError(f"{action} failed: not authenticated or not permitted; run `gcloud auth login` (an account with storage access to the project). {detail}")
+        raise StorageError(f"{action} failed: {detail or 'gcloud exited ' + str(result.returncode)}")
+
+    def authenticated(self) -> bool:
+        try:
+            result = self.run(["auth", "list", "--filter=status:ACTIVE", "--format=value(account)"], timeout=10)
+        except StorageError:
+            return False
+        return result.returncode == 0 and bool(result.stdout.strip())
+
+    def list(self, uri: str) -> list[str]:
+        result = self.run(["storage", "ls", uri], timeout=30)
+        if result.returncode != 0 and "matched no objects" in (result.stderr or "").lower():
+            return []
+        return [line.strip() for line in self.check(result, "list").stdout.splitlines() if line.strip()]
+
+
+def ensure_auth(gcloud: Gcloud) -> None:
+    if not gcloud.available():
+        gcloud.run(["version"])  # raises the actionable "not found" error
+    if not gcloud.authenticated():
+        raise StorageError("gcloud has no active account; run `gcloud auth login` (or `gcloud auth application-default login` for tooling)")
+
+
 class GcsTransport:
     """`gcloud storage rsync` per day partition; only adds or updates objects."""
 
-    def __init__(self, config: Mapping[str, Any], gcloud: sa.Gcloud | None = None) -> None:
+    def __init__(self, config: Mapping[str, Any], gcloud: Gcloud | None = None) -> None:
         self.bucket = config["bucket"]
-        self.gcloud = gcloud or sa.Gcloud(config.get("project"))
+        self.gcloud = gcloud or Gcloud(config.get("project"))
         self.target = f"gcs:{self.bucket}"
 
     def rsync(self, source: str, destination: str, action: str) -> None:
@@ -235,12 +283,12 @@ class GcsTransport:
                                           timeout=600), action)
 
     def push(self, cache: Path, prefix: str, keys: list[str]) -> None:
-        sa.ensure_auth(self.gcloud)
+        ensure_auth(self.gcloud)
         for name in partitions_of(keys, prefix):
             self.rsync(str(cache / prefix / name), f"gs://{self.bucket}/{prefix}{name}", "telemetry upload")
 
     def pull(self, cache: Path, prefix: str, since: str | None) -> list[str]:
-        sa.ensure_auth(self.gcloud)
+        ensure_auth(self.gcloud)
         names = sorted({match[0] for line in self.gcloud.list(f"gs://{self.bucket}/{prefix}")
                         if (match := PARTITION.search(line.rstrip("/").rsplit("/", 1)[-1]))})
         selected = [name for name in names if in_window(name, since)]
@@ -403,7 +451,7 @@ class LocalTransport:
         return sorted({key[len(prefix):].split("/", 1)[0] for key in copied})
 
 
-def transport(config: Mapping[str, Any], root: Path, gcloud: sa.Gcloud | None = None,
+def transport(config: Mapping[str, Any], root: Path, gcloud: Gcloud | None = None,
               runner: Runner = run_git) -> Transport:
     if config["backend"] == "gcs":
         return GcsTransport(config, gcloud)
@@ -414,7 +462,7 @@ def transport(config: Mapping[str, Any], root: Path, gcloud: sa.Gcloud | None = 
 
 # ------------------------------------------------------------- operations
 
-def collect(records: list[Record], *, cache: Path, config: Mapping[str, Any], redactor: sa.Redactor,
+def collect(records: list[Record], *, cache: Path, config: Mapping[str, Any], redactor: Redactor,
             sink: Transport | None = None, upload: bool = False, dry_run: bool = False) -> dict[str, Any]:
     """Validate, scan, spool, and optionally upload. A dry run writes nothing and calls no transport."""
     prefix = config["prefix"]
@@ -444,7 +492,7 @@ def collect(records: list[Record], *, cache: Path, config: Mapping[str, Any], re
     return result
 
 
-def load_cache(cache: Path, prefix: str, redactor: sa.Redactor) -> tuple[list[Record], dict[str, int]]:
+def load_cache(cache: Path, prefix: str, redactor: Redactor) -> tuple[list[Record], dict[str, int]]:
     """Valid, secret-free records from the cache (newest per record_id) and rejection counts by reason."""
     latest: dict[str, Record] = {}
     rejected: Counter[str] = Counter()

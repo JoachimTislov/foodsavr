@@ -35,7 +35,7 @@ import check_logs  # noqa: E402
 import traceability as tr  # noqa: E402
 import event_log as el  # noqa: E402
 import trace_facts as tf  # noqa: E402
-import session_archive as sa  # noqa: E402
+import redaction  # noqa: E402
 import system_status as ss  # noqa: E402
 import harness_usage as hu  # noqa: E402
 import usage_overview as uo  # noqa: E402
@@ -330,8 +330,7 @@ def telemetry_stats() -> Any:
 
 def telemetry_config() -> dict[str, Any]:
     local = instance_local.load(ROOT).get("telemetry")
-    return telemetry_storage().load_config(ROOT, environ=os.environ, local=local if isinstance(local, dict) else None,
-                                           archive=archive_config() or {})
+    return telemetry_storage().load_config(ROOT, environ=os.environ, local=local if isinstance(local, dict) else None)
 
 
 def project_telemetry(connection: sqlite3.Connection, cache: Path) -> dict[str, Any]:
@@ -1002,7 +1001,7 @@ def session_list(args: argparse.Namespace) -> int:
 
 
 def session_maintain(args: argparse.Namespace) -> int:
-    """Derive nothing into the frozen index. Close idle sessions in disposable state and archive when configured."""
+    """Derive nothing into the frozen index. Close idle sessions in disposable state."""
     if not args.close_stale and not (args.summary or "").strip():
         raise ValueError("usage: agentctl sessions maintain --close-stale | --summary TEXT [--session ID]")
     index = Path(args.index).expanduser()
@@ -1027,9 +1026,7 @@ def session_maintain(args: argparse.Namespace) -> int:
         )
         derived.append(session_id)
     closed: list[str] = []
-    archived: list[dict[str, Any]] = []
     if args.close_stale:
-        config = archive_config()
         for row in raw:
             session_id = str(row.get("session_id") or "")
             overlay = hygiene.get(session_id) or {}
@@ -1041,18 +1038,13 @@ def session_maintain(args: argparse.Namespace) -> int:
                 status="completed", ended_at=moment.replace(microsecond=0).isoformat(), closed_reason="stale",
             )
             closed.append(session_id)
-            if config is not None and session_harness(row) in sa.ARCHIVABLE:
-                try:
-                    archived.append(sa.archive(session_id, config, make_redactor()))
-                except sa.ArchiveError as error:
-                    archived.append({"session_id": session_id, "status": "skipped", "reason": str(error)})
     if derived or closed:
         save_hygiene(root, hygiene)
     presented = present_sessions(raw, root=root, online=session_reads_online(args), hygiene=hygiene)
     still = [str(row.get("session_id")) for row in presented
              if row.get("status") == "active" and is_stale(session_activity(row, events, ledger), moment)]
     print(json.dumps({
-        "closed": closed, "explicit": derived, "archived": archived, "still_active_stale": still,
+        "closed": closed, "explicit": derived, "still_active_stale": still,
     }, indent=2, sort_keys=True))
     return 0
 
@@ -1125,160 +1117,8 @@ def equivalence_cache(database: Path = DATABASE) -> Path:
     return configured_path("AGENT_EQUIVALENCE_CACHE", database.parent / "equivalence.json")
 
 
-# ---- session transcript archive (#278)
-
-def archive_config() -> dict[str, Any] | None:
-    local = instance_local.load(ROOT).get("sessionArchive")
-    return sa.load_config(configured_path("AGENT_ARCHIVE_CONFIG", ROOT / ".agents/sessions/archive.json"),
-                          local=local if isinstance(local, dict) else None)
-
-
-def archive_report(sessions: list[dict[str, Any]], *, probe: bool = False) -> dict[str, Any]:
-    """Transcript archive health for `agentctl status` (config, missing provision steps, unarchived sessions)."""
-    config = archive_config()
-
-    def harness(session_id: str) -> str:
-        prefix = session_id.split(":", 1)[0]
-        return tr.HARNESS_ALIASES.get(prefix, prefix)
-
-    archivable = [row for row in sessions if harness(str(row.get("session_id", ""))) in sa.ARCHIVABLE]
-    missing_sessions = [row["session_id"] for row in archivable if not row.get("transcript")]
-    report: dict[str, Any] = {
-        "configured": config is not None,
-        "bucket": f"gs://{sa.bucket_name(config)}/{config['prefix']}" if config else None,
-        "project": (config or {}).get("project"),
-        "sessions_without_archive": len(missing_sessions),
-    }
-    if probe and config is not None:
-        try:
-            report["missing_steps"] = sa.missing_provision_steps(config)
-        except sa.ArchiveError as error:
-            report["check_error"] = str(error)
-    return report
-
-
 def make_redactor() -> Any:
-    return sa.Redactor(sa.registry_secrets(ROOT / "scripts/secrets/registry.toml", os.environ, sa.env_files(ROOT)))
-
-
-def session_archive_command(args: argparse.Namespace, index: Path) -> int:
-    config = archive_config()
-    if config is None:
-        raise ValueError("archiving is not configured: set AGENT_SESSION_PROJECT (or sessionArchive.project in .agents/instance.local.json; make setup)")
-    if getattr(args, "all", False):
-        return backfill_archive(args, index, config)
-    if args.session:
-        session_id = tr.normalize_session_id(args.session)
-    elif identity := tr.detect_session():
-        session_id = identity.session_id
-    else:
-        raise ValueError("no agent session detected (pass --session or set AGENT_SESSION_ID=<harness>:<id>)")
-    result = sa.archive(session_id, config, make_redactor(), dry_run=args.dry_run)
-    if args.json:
-        print(json.dumps(result, indent=2, sort_keys=True))
-    else:
-        print(f"{result['status']}: {result.get('uri', result.get('reason'))}")
-        if "sha256" in result:
-            print(f"sha256: {result['sha256']}  bytes: {result['bytes']}  files: {len(result['manifest']['files'])}")
-            print("redactions: " + (", ".join(f"{k}={v}" for k, v in result["redactions"].items()) or "none"))
-    return 0
-
-
-def backfill_archive(args: argparse.Namespace, index: Path, config: Mapping[str, Any]) -> int:
-    """Archive every archivable session that has no transcript yet; one failure does not stop the rest."""
-    def harness(session_id: str) -> str:
-        prefix = session_id.split(":", 1)[0]
-        return tr.HARNESS_ALIASES.get(prefix, prefix)
-
-    # The session index is frozen, so completed backfills are remembered in disposable state.
-    done_file = Path(args.database).expanduser().parent / "archived-sessions.jsonl"
-    done = {row.get("session_id") for row in tr.read_jsonl(done_file)}
-    pending = [r for r in records(index) if harness(str(r.get("session_id", ""))) in sa.ARCHIVABLE
-               and not r.get("transcript") and r["session_id"] not in done]
-    redactor, gcloud = make_redactor(), sa.Gcloud(config.get("project"))
-    counts: Counter[str] = Counter()
-    results = []
-    for record in pending:
-        session_id = record["session_id"]
-        redactor.counts.clear()  # the counts are part of each bundle's hashed manifest
-        try:
-            result = sa.archive(session_id, config, redactor, gcloud=gcloud, dry_run=args.dry_run)
-        except (sa.ArchiveError, OSError) as error:
-            result = {"status": "failed", "session_id": session_id, "reason": str(error)}
-        if result["status"] == "archived":
-            append_event(done_file, {"session_id": session_id, "uri": result["uri"]})
-        counts[result["status"]] += 1
-        results.append({k: v for k, v in result.items() if k in ("status", "session_id", "uri", "reason")})
-    summary = {"pending": len(pending), **dict(counts), "results": results}
-    if args.json:
-        print(json.dumps(summary, indent=2, sort_keys=True))
-    else:
-        for item in results:
-            print(f"{item['status']}: {item['session_id']} {item.get('uri') or item.get('reason', '')}".rstrip())
-        print(f"backfill: {len(pending)} pending, " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
-    return 1 if counts["failed"] else 0
-
-
-def session_fetch(args: argparse.Namespace, index: Path) -> int:
-    if not args.target:
-        raise ValueError("usage: agentctl sessions fetch <session-id> [--out DIR]")
-    config = archive_config()
-    session_id = tr.normalize_session_id(args.target) if tr.PREFIX_RE.match(args.target) else args.target
-    record = tr.find_record(records(index), session_id)
-    uri = (record or {}).get("transcript")
-    gcloud = sa.Gcloud((config or {}).get("project"))
-    if not uri:
-        if config is None:
-            raise ValueError("no archived transcript recorded and archiving is not configured")
-        harness, native = sa.split_session_id((record or {}).get("session_id") or session_id)
-        prefix = f"gs://{sa.bucket_name(config)}/{sa.object_name(config, harness, native, '')[:-len('.tar.gz')]}"
-        found = [item for item in gcloud.list(prefix) if item.endswith(".tar.gz")]
-        if args.sha:
-            found = [item for item in found if args.sha in item]
-        if len(found) != 1:
-            raise ValueError(f"{len(found)} archived bundles for {session_id}; pass --sha <sha256>" if found else f"no archived transcript for {session_id}")
-        uri = found[0]
-    path = sa.fetch(uri, gcloud, Path(args.out).expanduser() if args.out else None)
-    print(json.dumps({"session_id": session_id, "uri": uri, "path": str(path), "files": sorted(p.name for p in path.iterdir())}, indent=2) if args.json else str(path))
-    return 0
-
-
-def provision_archive_command(args: argparse.Namespace) -> int:
-    config = archive_config()
-    if config is None:
-        raise ValueError("archiving is not configured: set AGENT_SESSION_PROJECT (or sessionArchive.project in .agents/instance.local.json; make setup)")
-    steps = sa.provision_steps(config)
-    printable = {step.name: " ".join(shlex.quote(part) for part in step.command) for step in steps}
-    if args.check:
-        gcloud = sa.Gcloud()
-        missing = [step.name for step in steps
-                   if not ((checked := gcloud.run(step.check[1:], timeout=60)).returncode == 0 and step.done(checked.stdout or ""))]
-        print(f"missing: {', '.join(missing)}" if missing else f"ready: gs://{sa.bucket_name(config)}")
-        return 1 if missing else 0
-    if not args.apply:
-        print("# Owner-only step (ADR 0003): review, then run `make setup` (or `make session-archive`, `agentctl sessions provision-archive --apply --link-billing`).")
-        print("# Each step is skipped when its check shows it is already done.")
-        print("\n".join(printable.values()))
-        return 0
-    gcloud = sa.Gcloud()  # the commands carry --project themselves
-    if not gcloud.available():
-        gcloud.run(["version"])
-    for step in steps:
-        checked = gcloud.run(step.check[1:], timeout=60)
-        if checked.returncode == 0 and step.done(checked.stdout or ""):
-            print(f"exists: {step.name}")
-            continue
-        if step.owner and not (args.link_billing and config.get("billingAccount")):
-            reason = "set AGENT_SESSION_BILLING_ACCOUNT or sessionArchive.billingAccount in .agents/instance.local.json (make setup)" if not config.get("billingAccount") else "run `make setup`"
-            print(f"blocked: {step.name}: billing is not linked to {config['project']}; owner: {reason}")
-            return 3
-        result = gcloud.run(step.command[1:], timeout=180)
-        already = "already exists" in (result.stderr or "").lower() or "409" in (result.stderr or "")
-        status = "exists" if already else ("created" if result.returncode == 0 else "failed")
-        print(f"{status}: {printable[step.name]}")
-        if status == "failed":
-            gcloud.check(result, f"provision {step.name}")
-    return 0
+    return redaction.Redactor(redaction.registry_secrets(ROOT / "scripts/secrets/registry.toml", os.environ, redaction.env_files(ROOT)))
 
 
 def trace_command(args: argparse.Namespace) -> int:
@@ -2632,7 +2472,7 @@ def doctor(args: argparse.Namespace) -> int:
     return 0
 
 
-def _local_system_snapshot(*, probe_archive: bool = False) -> ss.LocalSnapshot:
+def _local_system_snapshot() -> ss.LocalSnapshot:
     manifest_errors = validate_declarative_manifests()
     catalog = agent_skills.discover(ROOT)
     skills_errors = agent_skills.validation_errors(ROOT, catalog) + agent_skills.context_errors(ROOT) + agent_skills.drift(ROOT, catalog)
@@ -2659,7 +2499,6 @@ def _local_system_snapshot(*, probe_archive: bool = False) -> ss.LocalSnapshot:
         providers_read_only=providers_ro,
         providers_write=providers_rw,
         router_status=_router_status_payload(),
-        archive_report=archive_report(records(INDEX), probe=probe_archive),
         shell_hooks=shell_hooks_mod.probe(live=False),
     )
 
@@ -2708,7 +2547,7 @@ def status_command(args: argparse.Namespace) -> int:
         print(json.dumps({"valid": False, "errors": errors}, indent=2))
         return 1
     report = ss.observe_agent_system(
-        ROOT, manifest, _local_system_snapshot(probe_archive=not args.offline), offline=bool(args.offline),
+        ROOT, manifest, _local_system_snapshot(), offline=bool(args.offline),
     )
     ns = getattr(args, "namespace", None)
     ref = hu.utc_now()
@@ -5309,24 +5148,10 @@ def build_parser() -> argparse.ArgumentParser:
     finding.add_argument("--provider")
     sessions.add_argument("--root", default=str(ROOT))
     session_commands.add_parser("current", help="show the auto-detected session and how to reopen it")
-    archive_parser = session_commands.add_parser("archive", help="redact, bundle and upload a session transcript (default: the current session)")
-    archive_parser.add_argument("--session", help="session id (default: detected)")
-    archive_parser.add_argument("--all", action="store_true", help="backfill every archivable session without an archived transcript")
-    archive_parser.add_argument("--dry-run", action="store_true", help="build and report the bundle; no upload, no gcloud call")
-    archive_parser.add_argument("--json", action="store_true")
-    fetch_parser = session_commands.add_parser("fetch", help="download, verify and extract an archived transcript")
-    fetch_parser.add_argument("target", help="session id")
-    fetch_parser.add_argument("--out", help="extract into this directory instead of the cache")
-    fetch_parser.add_argument("--sha", help="pick this bundle sha256 when several exist")
-    fetch_parser.add_argument("--json", action="store_true")
-    provision_parser = session_commands.add_parser("provision-archive", help="OWNER ONLY (ADR 0003): print or run the gcloud commands that create the archive bucket")
-    provision_parser.add_argument("--apply", action="store_true", help="run the missing steps (default: print them)")
-    provision_parser.add_argument("--check", action="store_true", help="exit 1 while a step is missing; changes nothing")
-    provision_parser.add_argument("--link-billing", action="store_true", help="OWNER ONLY: link the configured billing account to the archive project")
     session_commit_parser = session_commands.add_parser("commits", help="list commits linked by the Agent-Session trailer")
     session_commit_parser.add_argument("session_id")
     maintaining = session_commands.add_parser("maintain", help="record an explicit summary, or close sessions idle for 48 hours")
-    maintaining.add_argument("--close-stale", action="store_true", help="mark active sessions with no event for 48 hours completed, and archive transcripts when an archive is configured")
+    maintaining.add_argument("--close-stale", action="store_true", help="mark active sessions with no event for 48 hours completed")
     maintaining.add_argument("--summary", help="explicit summary for one session; wins over a derived PR title or commit subject")
     maintaining.add_argument("--session", help="session id for --summary (default: the detected session)")
     telemetry = commands.add_parser("telemetry", help="collect, upload, and sync redacted agent telemetry (#450)")
@@ -5415,12 +5240,6 @@ def main(argv: list[str] | None = None) -> int:
         return session_list(args)
     if args.command == "sessions" and args.session_command == "find":
         return session_find(args)
-    if args.command == "sessions" and args.session_command == "archive":
-        return session_archive_command(args, Path(args.index).expanduser())
-    if args.command == "sessions" and args.session_command == "fetch":
-        return session_fetch(args, Path(args.index).expanduser())
-    if args.command == "sessions" and args.session_command == "provision-archive":
-        return provision_archive_command(args)
     if args.command == "sessions" and args.session_command == "current":
         return session_current(args)
     if args.command == "sessions" and args.session_command == "commits":

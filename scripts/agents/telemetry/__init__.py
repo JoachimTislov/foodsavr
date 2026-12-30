@@ -13,11 +13,11 @@ from typing import Any
 if "." in __package__:
     from ..agentctl import (OPERATION_TYPES, QUOTA_EVENT_TYPES, WORKFLOW_USAGE_ALIASES,
                             validate_telemetry_record)
-    from ..session_archive import Redactor, env_files, registry_secrets
+    from ..redaction import Redactor, env_files, registry_secrets
 else:
     from agentctl import (OPERATION_TYPES, QUOTA_EVENT_TYPES, WORKFLOW_USAGE_ALIASES,
                           validate_telemetry_record)
-    from session_archive import Redactor, env_files, registry_secrets
+    from redaction import Redactor, env_files, registry_secrets
 
 Record = dict[str, Any]
 ROOT = Path(__file__).resolve().parents[3]

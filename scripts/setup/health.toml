@@ -216,12 +216,3 @@ argv = ["scripts/setup/social_auth.sh", "--check"]
 declined_step = "social-sign-in"
 detail = "Google and Facebook sign-in configured"
 fix = "make social-auth-setup"
-
-[[check]]
-id = "session-archive"
-profiles = ["full-cloud"]
-kind = "script"
-argv = ["scripts/agents/agentctl", "sessions", "provision-archive", "--check"]
-skip_when = { path = "local_config.sessionArchive.enabled", equals = false }
-detail = "agent session archive provisioned"
-fix = "make setup"
