@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for scripts/setup/monitoring.sh and the single `make monitoring` entry-point."""
+"""Tests for scripts/setup/monitoring.sh and the `./foodsavr setup monitoring` entry-point."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/setup/monitoring.sh"
-MAKEFILE = ROOT / "make" / "setup.mk"
+CLI_HANDLERS = ROOT / "scripts/cli/handlers.py"
 
 AGENT_ENV_KEYS = (
     "CI",
@@ -297,19 +297,15 @@ class TestMonitoringEntrypoint(unittest.TestCase):
             self.assertEqual(saved["MONITOR_TARGET_URL"], "https://example-project.web.app")
             self.assertEqual(saved["ERROR_REPORTER"], "none")
 
-    def test_makefile_has_single_monitoring_target(self) -> None:
-        content = MAKEFILE.read_text(encoding="utf-8")
-        monitoring_targets = re.findall(r"^(monitoring[a-z0-9_-]*):", content, flags=re.MULTILINE)
-        self.assertEqual(monitoring_targets, ["monitoring"])
+    def test_cli_has_single_monitoring_entry_point(self) -> None:
+        import sys
+        sys.path.insert(0, str(ROOT / "scripts/cli"))
+        import foodsavr as cli
 
-        res = subprocess.run(
-            ["make", "--no-print-directory", "-n", "monitoring"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        self.assertEqual(res.stdout.strip(), "scripts/setup/monitoring.sh")
+        registered = cli.registered_command_paths()
+        self.assertIn("setup monitoring", registered)
+        content = CLI_HANDLERS.read_text(encoding="utf-8")
+        self.assertIn('"scripts/setup/monitoring.sh"', content)
 
 
 if __name__ == "__main__":

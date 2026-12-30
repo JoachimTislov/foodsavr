@@ -7,7 +7,7 @@
 # Why human: an App Check debug token for the Android app is created in the
 #   Firebase Console and the UUID is shown only once; only the owner can
 #   register it for the test project.
-# After it: make android-apk (the manual-tools test APK build uses the secret).
+# After it: ./foodsavr deploy android-apk (the manual-tools test APK build uses the secret).
 #
 #
 # A wizard walks a human through a manual procedure, step by step.
@@ -220,7 +220,7 @@ run_wizard() {
 
 TOTAL_STAGES=2
 PROJECT="${FIREBASE_PROJECT:-$(python3 "$(git rev-parse --show-toplevel)/scripts/instance_local.py" firebase-project)}"
-[[ -n "$PROJECT" ]] || { echo "No Firebase project: set FIREBASE_PROJECT or run make setup first" >&2; exit 2; }
+[[ -n "$PROJECT" ]] || { echo "No Firebase project: set FIREBASE_PROJECT or run ./foodsavr setup first" >&2; exit 2; }
 
 banner "Android App Check debug token (ANDROID_APP_CHECK_DEBUG_TOKEN)"
 
@@ -238,7 +238,7 @@ ask_secret ANDROID_APP_CHECK_DEBUG_TOKEN "Paste the Android App Check debug toke
 confirm "Replace the ANDROID_APP_CHECK_DEBUG_TOKEN GitHub secret?" || exit 1
 set_secret ANDROID_APP_CHECK_DEBUG_TOKEN "$ANDROID_APP_CHECK_DEBUG_TOKEN"
 unset ANDROID_APP_CHECK_DEBUG_TOKEN
-note "For LOCAL=1 builds, export the same token as ANDROID_APP_CHECK_DEBUG_TOKEN before running make android-apk."
+note "For local builds, export the same token as ANDROID_APP_CHECK_DEBUG_TOKEN before running ./foodsavr deploy android-apk --local."
 finish
 }
 

@@ -1,8 +1,8 @@
 #!/bin/sh
-# Ensure Repowise CLI+index exist when a worktree is created (T3, make worktree,
+# Ensure Repowise CLI+index exist when a worktree is created (T3, ./foodsavr work worktree,
 # git worktree add). Branch switches are a no-op when the index is already present.
 # Skips CI, detached HEADs (bisect), and FOODSAVR_SKIP_REPOWISE=1.
-# Install: make hooks
+# Install: ./foodsavr setup hooks
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
 prev=$1
 flag=$3

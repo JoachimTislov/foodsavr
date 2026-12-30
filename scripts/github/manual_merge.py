@@ -210,7 +210,7 @@ def decide(pr: PullRequest, required: list[str], override_review: bool = False) 
         if state == "failure":
             blockers.append(f"required check failed: {name}")
         elif name == VALIDATION_CONTEXT:
-            blockers.append(f"{name} is not green on {pr.head[:7]} (run `make validate REF={pr.branch or '<branch>'}`)")
+            blockers.append(f"{name} is not green on {pr.head[:7]} (run `./foodsavr pr validate --ref {pr.branch or '<branch>'}`)")
         else:
             reason = "pending" if state == "pending" else "never reported"
             blockers.append(f"required check {reason}: {name}")

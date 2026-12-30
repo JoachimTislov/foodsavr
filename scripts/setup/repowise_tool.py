@@ -105,7 +105,7 @@ def install(root):
 
 
 def ensure(root, *, soft=False):
-    """Idempotent CLI+index for worktree creation (post-checkout / make worktree).
+    """Idempotent CLI+index for worktree creation (post-checkout / ./foodsavr work worktree).
 
     Shares the main checkout's CLI when possible, then installs or rebuilds the
     local index. With soft=True (git hooks), failures warn and return instead of
@@ -120,20 +120,20 @@ def ensure(root, *, soft=False):
         elif not healthy(root):
             refresh(root, initialize=True)
         if not healthy(root):
-            raise RuntimeError("Repowise ensure left an unusable index. Run make knowledge-setup.")
+            raise RuntimeError("Repowise ensure left an unusable index. Run ./foodsavr setup knowledge setup.")
         if not soft:
             check(root)
     except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError) as exc:
         if soft:
             print(f"repowise ensure (soft): {exc}", file=sys.stderr)
-            print("Worktree checkout continues; run make knowledge-setup to repair.", file=sys.stderr)
+            print("Worktree checkout continues; run ./foodsavr setup knowledge setup to repair.", file=sys.stderr)
             return
         raise
 
 
 def refresh(root, *, initialize=False):
     if not installed(root):
-        raise RuntimeError(f"Repowise {VERSION} is required. Run make knowledge-setup.")
+        raise RuntimeError(f"Repowise {VERSION} is required. Run ./foodsavr setup knowledge setup.")
     with (root / TOOL_DIR / "index.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if (root / STATE).is_file() and (root / ".repowise/wiki.db").is_file():
@@ -144,7 +144,7 @@ def refresh(root, *, initialize=False):
                 "--no-workspace", "--no-seed",
             ]
         else:
-            raise RuntimeError("Repowise index missing. Run make knowledge-setup.")
+            raise RuntimeError("Repowise index missing. Run ./foodsavr setup knowledge setup.")
         # Repowise 0.61 exits 2 with "Finished with gaps" after a usable index when
         # non-fatal indexing warnings occur (e.g. truncated embeddings). Accept that
         # only when the index artifacts exist afterward.
@@ -159,12 +159,12 @@ def refresh(root, *, initialize=False):
 
 def check(root):
     if not installed(root):
-        raise RuntimeError(f"Repowise {VERSION} is required. Run make knowledge-setup.")
+        raise RuntimeError(f"Repowise {VERSION} is required. Run ./foodsavr setup knowledge setup.")
     if not (root / STATE).is_file() or not (root / ".repowise/wiki.db").is_file():
-        raise RuntimeError("Repowise index missing. Run make knowledge-setup.")
+        raise RuntimeError("Repowise index missing. Run ./foodsavr setup knowledge setup.")
     with sqlite3.connect(f"{(root / '.repowise/wiki.db').as_uri()}?mode=ro", uri=True) as db:
         if db.execute("SELECT 1 FROM repositories LIMIT 1").fetchone() is None:
-            raise RuntimeError("Repowise index is empty. Run make knowledge-setup.")
+            raise RuntimeError("Repowise index is empty. Run ./foodsavr setup knowledge setup.")
     subprocess.run(
         [root / TOOL_DIR / "bin/python", __file__, "smoke"], cwd=root, env=ENV,
         timeout=150, check=True,
@@ -177,7 +177,7 @@ async def smoke():
     from repowise.cli.platform.store import load
 
     if load().get("telemetry_enabled") is not False:
-        raise RuntimeError("Repowise telemetry is enabled. Run make knowledge-setup.")
+        raise RuntimeError("Repowise telemetry is enabled. Run ./foodsavr setup knowledge setup.")
 
     config = json.loads((ROOT / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["repowise"]
     gemini = json.loads((ROOT / ".gemini/settings.json").read_text(encoding="utf-8"))

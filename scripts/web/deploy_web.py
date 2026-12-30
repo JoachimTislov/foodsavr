@@ -2,7 +2,7 @@
 """Build the web app and deploy it to Firebase Hosting.
 
 One implementation for the hosting jobs of `.github/workflows/release.yml` and for
-`make deploy-web` (the manual bypass), so the two cannot drift.
+`./foodsavr deploy web` (the manual bypass), so the two cannot drift.
 
 Workflow steps (configuration comes from the environment the workflow sets):
   build        write web config, build web (with the bundled web env) into build/web,
@@ -18,7 +18,7 @@ Manual bypass:
         manifest in deploy/instance.yaml; the channel picks the environment's
         Hosting site (the first release site for live and the default site
         for previews when omitted). CHANNEL in the environment also works,
-        e.g. `make deploy-web ENV=test CHANNEL=daily`. An explicit channel
+        e.g. `./foodsavr deploy web --env test --channel daily --apply`. An explicit channel
         must belong to the selected environment. Actions
         variables are read with `gh variable get` when not set in the
         environment.
@@ -349,8 +349,8 @@ def append_summary(line: str) -> None:
 RULES_API = "https://firebaserules.googleapis.com/v1"
 RULES_REMEDIATION = (
     "Grant roles/firebaserules.admin to the deploy service account with "
-    "`make infra-gcp-apply ENV=<env>`, or deploy manually with "
-    "`make deploy-firestore-rules ENV=<env>`."
+    "`./foodsavr setup infra gcp --env <env> --apply`, or deploy manually with "
+    "`./foodsavr deploy rules --env <env> --apply`."
 )
 
 
@@ -495,7 +495,7 @@ def manifest_env(env_name: str, channel: str = "") -> dict[str, str]:
         fail(f"cannot resolve environment '{env_name}' from deploy/instance.yaml: {out.stderr.strip()}")
     values = parse_dotenv(out.stdout)
     if values.get("PROVISIONED") == "false":
-        fail(f"environment '{env_name}' is not provisioned yet; run make setup to create its Firebase project")
+        fail(f"environment '{env_name}' is not provisioned yet; run ./foodsavr setup to create its Firebase project")
     if not values.get("PROJECT_ID"):
         fail(f"environment '{env_name}' has no Firebase project in deploy/instance.yaml")
     return values

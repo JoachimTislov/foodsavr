@@ -66,11 +66,11 @@ class DecideTest(unittest.TestCase):
         contexts = partial_green()[:-1] + [status(mm.VALIDATION_CONTEXT, "FAILURE")]
         self.assertFalse(mm.decide(pr(contexts), []).ok)
 
-    def test_pending_validation_points_at_make_validate(self):
+    def test_pending_validation_points_at_validate_command(self):
         contexts = partial_green()[:-1] + [status(mm.VALIDATION_CONTEXT, "PENDING")]
         verdict = mm.decide(pr(contexts), [])
         self.assertFalse(verdict.ok)
-        self.assertTrue(any("make validate REF=feat/x" in b for b in verdict.blockers))
+        self.assertTrue(any("./foodsavr pr validate --ref feat/x" in b for b in verdict.blockers))
 
     def test_pending_check_run_refuses(self):
         contexts = [run("Decide whether to run CI"), run("Check & Test", status="IN_PROGRESS", conclusion=None),

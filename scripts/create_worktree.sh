@@ -86,7 +86,7 @@ DART_BIN="$(dirname "$(readlink -f "$FLUTTER_BIN")")/dart"
 # Re-ensure here so clones without hooksPath still get a usable index.
 echo "Ensuring Repowise index for this worktree..."
 python3 "$TARGET_DIR/scripts/setup/repowise_tool.py" ensure --soft || {
-    echo "repowise ensure failed; worktree exists at $TARGET_DIR. Rerun 'make knowledge-setup' there." >&2
+    echo "repowise ensure failed; worktree exists at $TARGET_DIR. Rerun './foodsavr setup knowledge setup' there." >&2
 }
 
 echo "Worktree ready at $TARGET_DIR"

@@ -262,7 +262,7 @@ Future<void> main() async {
       ran.addAll(integration);
     } else {
       // Not a pass and not cached green: the suites need the emulators, which
-      // only the Android smoke job (and a local `make start-firebase-emulators`)
+      // only the Android smoke job (and a local `./foodsavr run emulators start`)
       // provides. They run there, on PRs too.
       stdout.writeln(
         'Skipping ${integration.length} integration test(s), no Firebase '

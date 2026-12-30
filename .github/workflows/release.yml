@@ -12,7 +12,7 @@ name: Release
 #                     -> stable (1st & 15th 06:00 UTC)
 #   The script fetches only the branches each step needs; a missing channel branch is
 #   reported and skipped on schedule and fails a manual run. A missing gate token fails
-#   both (no silent green); `make promote` is the manual bypass. Never creates merge
+#   both (no silent green); `./foodsavr deploy promote --apply` is the manual bypass. Never creates merge
 #   commits and never force-pushes. Pushing with the Release-Gate GitHub App token (or
 #   legacy MERGE_GATE_TOKEN) triggers this workflow on the advanced channel.
 # - build-web (daily, weekly, stable pushes touching web paths, or dispatch): the
@@ -38,11 +38,11 @@ name: Release
 #   manifest declares. A post-deploy web probe follows: of the site a live deploy
 #   replaced (with its resolved environment), else of MONITOR_TARGET_URL (production).
 #   Build and deploy logic lives in scripts/web/deploy_web.py, shared with the manual
-#   bypass `make deploy-web ENV=<env> [CHANNEL=<channel>] [TARGET=live|preview]`,
+#   bypass `./foodsavr deploy web --env <env> [--channel <channel>] [--target live|preview] --apply`,
 #   which runs the same steps with your own firebase login. When an environment is
 #   not provisioned, or its deploy configuration is missing or belongs to another
 #   project, the run skips that deploy with a step summary naming the bypass and the
-#   fix (`make setup`); it never fails the pipeline and never deploys to a different
+#   fix (`./foodsavr setup`); it never fails the pipeline and never deploys to a different
 #   project. Storage budget (scripts/web/hosting_storage_guard.py, before each
 #   deploy): previews are deleted oldest-first above 8 GB and skipped if they would
 #   not fit; live deploys may also delete live versions older than the 3 latest to
@@ -251,7 +251,7 @@ jobs:
               for candidate in staging test; do
                 if printf '%s\n' "$cloud" | grep -q "^$candidate "; then env_name="$candidate"; break; fi
               done
-              [ "$env_name" = auto ] && skip "No provisioned staging or test environment for previews. Deploy now: make deploy-web ENV=<env> TARGET=preview."
+              [ "$env_name" = auto ] && skip "No provisioned staging or test environment for previews. Deploy now: ./foodsavr deploy web --env <env> --target preview --apply."
             fi
             dart run bin/levels.dart env --env "$env_name" --format github > "$out"
           elif [ "$env_name" = auto ]; then
@@ -274,7 +274,7 @@ jobs:
           env_name="$(sed -n 's/^FLAVOR=//p' "$out")"
           channel="$(sed -n 's/^CHANNEL=//p' "$out")"
           if grep -q '^PROVISIONED=false$' "$out"; then
-            skip "Environment $env_name is not provisioned yet, so nothing was deployed. Fix: run make setup to create its Firebase project, then merge the manifest update."
+            skip "Environment $env_name is not provisioned yet, so nothing was deployed. Fix: run ./foodsavr setup to create its Firebase project, then merge the manifest update."
           fi
           grep -q '^PROJECT_ID=' "$out" || skip "Environment $env_name has no cloud (Firebase) identity in deploy/instance.yaml."
           cat "$out" >> "$GITHUB_OUTPUT"
@@ -356,7 +356,7 @@ jobs:
         with:
           sha: ${{ github.sha }}
 
-  # Manual only (`make build-remote PLATFORM=android`).
+  # Manual only (`./foodsavr deploy build-remote --platform android`).
   build-android:
     name: Build Android APK (debug)
     needs: plan
@@ -509,8 +509,8 @@ jobs:
         env:
           SUFFIX: ${{ needs.plan.outputs.suffix }}
         run: |
-          bypass="Deploy now: make deploy-web ENV=$FLAVOR${RELEASE_CHANNEL:+ CHANNEL=$RELEASE_CHANNEL}."
-          fix="Fix the pipeline: make setup (or make infra-gcp-apply ENV=$FLAVOR)."
+          bypass="Deploy now: ./foodsavr deploy web --env $FLAVOR${RELEASE_CHANNEL:+ --channel $RELEASE_CHANNEL} --apply."
+          fix="Fix the pipeline: ./foodsavr setup (or ./foodsavr setup infra gcp --env $FLAVOR --apply)."
           if [ -z "$WIF_PROVIDER" ] || [ -z "$DEPLOY_SA" ]; then
             msg="GCP_WORKLOAD_IDENTITY_PROVIDER$SUFFIX/GCP_DEPLOY_SERVICE_ACCOUNT$SUFFIX are missing, so nothing was deployed to $PROJECT_ID. $bypass $fix"
           elif [ "${DEPLOY_SA##*@}" != "$PROJECT_ID.iam.gserviceaccount.com" ]; then
@@ -763,7 +763,7 @@ jobs:
           if [ "$DRY_RUN" != "true" ]; then
             if [ -z "$GATE_TOKEN" ]; then
               # Enabled (topology is not single) but unable to publish: fail instead of a silent green.
-              echo "::error::Configure RELEASE_GATE_APP_ID/RELEASE_GATE_APP_PRIVATE_KEY (or legacy MERGE_GATE_TOKEN). Nothing was promoted. Promote now: make promote CHANNEL=<channel> APPLY=1."
+              echo "::error::Configure RELEASE_GATE_APP_ID/RELEASE_GATE_APP_PRIVATE_KEY (or legacy MERGE_GATE_TOKEN). Nothing was promoted. Promote now: ./foodsavr deploy promote --channel <channel> --apply."
               exit 1
             fi
             export GH_TOKEN="$GATE_TOKEN"

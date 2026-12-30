@@ -15,7 +15,7 @@ Why and how a FoodSavr instance moves between hosting levels, per environment. D
 
 - **Instance** = identity (name, GitHub repo, region) + capabilities the app needs + a shared **ladder** of levels + **triggers** + **behavior** + **environments**.
 - **Level** = provider + plan + limits + capability **bindings** (`capability → provider/service`). Changing bindings is how a level becomes hybrid (Firebase Auth + Supabase data) or standalone (self-hosted). `status: spec-ahead` levels are contracts the repository cannot run yet.
-- **Environment** = one app flavor (`development`, `test`, `staging`, `production`) at one level, with its own identity. Production may sit on Blaze while development stays on Spark. `emulator: true` environments need no cloud identity and are not polled. Shared projects need `sharedWith`. `provisioned: false` declares an environment whose project does not exist yet: it may omit its identity, and deploys and polls skip it until `make setup` creates the project and records its identity in the instance overlay.
+- **Environment** = one app flavor (`development`, `test`, `staging`, `production`) at one level, with its own identity. Production may sit on Blaze while development stays on Spark. `emulator: true` environments need no cloud identity and are not polled. Shared projects need `sharedWith`. `provisioned: false` declares an environment whose project does not exist yet: it may omit its identity, and deploys and polls skip it until `./foodsavr setup` creates the project and records its identity in the instance overlay.
 - **Channels** = the release channels (branches, ADR 0007) an environment deploys, each mapped to a Hosting site (`channels: {<branch>: <site>}`; an empty site means `firebase.siteId`). A channel deploys to one environment; production serves `stable` when it declares none. The manifest declares two Firebase environments: `test` (`develop`, `daily` and `weekly`, each on its own site) and `production` (`stable`); their sites come from the overlay. Each channel site serves the app plus that commit's design page at `/design/` and static Widgetbook at `/widgetbook/`.
 - **Trigger** = scaler (metric source) + the current level's limit key + `warn`/`promote`/`demote` ratio bands. Scalers: `firebaseAuthUsers` (total users, a conservative proxy for active users), `firestoreDailyOps` (highest daily count over 7 days), `hostingStorage` (FINALIZED version bytes, as the guard measures), `deployGuard` (evaluated by the guard at deploy time, not polled), `file` (dry runs).
 
@@ -47,7 +47,7 @@ a ratio above 1 means paying. Budgets alert; they do not cap spend.
   from the pushed channel, builds for that environment's Firebase project and
   honors its configured GitHub Environment approval gates.
 - `.github/workflows/ops-maintenance.yml` (deployment-poll) — polls each provisioned cloud environment.
-- `scripts/setup/wizard.py` (`make setup`) — creates an unprovisioned production
+- `scripts/setup/wizard.py` (`./foodsavr setup`) — creates an unprovisioned production
   project and writes its identity into the manifest, then applies Terraform per
   environment. Production is applied only once its identity is merged on the
   integration branch (`origin/develop`), never in the run that created it.

@@ -2,7 +2,7 @@
 # Single entry-point for FoodSavr web monitoring and the autonomous healing loop.
 #
 # Usage:
-#   make monitoring
+#   ./foodsavr setup monitoring
 #   scripts/setup/monitoring.sh
 #
 # Behavior:
@@ -17,7 +17,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 gh_bin="${GH_BIN:-gh}"
-# The test site recorded by make setup; empty on an unset-up clone (nothing is baked in).
+# The test site recorded by ./foodsavr setup; empty on an unset-up clone (nothing is baked in).
 default_target_url="$(python3 scripts/instance_local.py site-url)"
 
 todo=()
@@ -144,7 +144,7 @@ run_audit() {
   if [ "$val_heal" = "true" ]; then
     ok "AUTO_HEAL_ENABLED=true"
   else
-    miss "AUTO_HEAL_ENABLED is '${val_heal:-unset}' (run 'make monitoring' in a terminal to enable)"
+    miss "AUTO_HEAL_ENABLED is '${val_heal:-unset}' (run './foodsavr setup monitoring' in a terminal to enable)"
   fi
 
   val_merge="$(get_var AUTO_HEAL_MERGE)"
@@ -157,7 +157,7 @@ run_audit() {
   note "MONITOR_TARGET_URL=${val_url:-$default_target_url (default)}"
   recorded_sites="$(python3 scripts/instance_local.py site-urls)"
   if [ -n "$val_url" ] && [ -n "$recorded_sites" ] && ! grep -qxF "${val_url%/}" <<<"$recorded_sites"; then
-    miss "MONITOR_TARGET_URL ($val_url) is not a Hosting site recorded by make setup"
+    miss "MONITOR_TARGET_URL ($val_url) is not a Hosting site recorded by ./foodsavr setup"
   fi
 
   val_reporter="$(get_var ERROR_REPORTER)"
@@ -181,7 +181,7 @@ run_audit() {
     if [ -n "$(get_var GCP_WORKLOAD_IDENTITY_PROVIDER_TEST)" ] && [ -n "$(get_var GCP_TELEMETRY_SERVICE_ACCOUNT_TEST)" ]; then
       ok "GCP WIF configured for scheduled telemetry polling (test)"
     else
-      miss "TELEMETRY_POLL_ENABLED=true requires GCP_WORKLOAD_IDENTITY_PROVIDER_TEST and GCP_TELEMETRY_SERVICE_ACCOUNT_TEST (make infra-gcp-apply ENV=test)"
+      miss "TELEMETRY_POLL_ENABLED=true requires GCP_WORKLOAD_IDENTITY_PROVIDER_TEST and GCP_TELEMETRY_SERVICE_ACCOUNT_TEST (./foodsavr setup infra gcp --env test --apply)"
     fi
   fi
 

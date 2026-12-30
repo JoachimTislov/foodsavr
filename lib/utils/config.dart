@@ -30,9 +30,9 @@ class Config {
   /// 9099, Firestore 8080, UI 4000) and off common dev ports, so a stray
   /// server on 8080 no longer blocks the emulators or the dev flow.
   ///
-  /// `make start-firebase-emulators` writes these into `firebase.json` and
-  /// `test/constants/emulator_ports_test.dart` fails when the app, the Make
-  /// target and the CI action disagree.
+  /// `./foodsavr run emulators start` writes these into `firebase.json` and
+  /// `test/constants/emulator_ports_test.dart` fails when the app, the CLI
+  /// helper, and the CI action disagree.
   static const int emulatorAuthPort = int.fromEnvironment(
     'EMULATOR_AUTH_PORT',
     defaultValue: 4337,

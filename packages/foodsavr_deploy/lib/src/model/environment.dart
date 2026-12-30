@@ -57,7 +57,7 @@ class Environment {
   /// Runs against local emulators; needs no cloud identity, is not polled.
   final bool emulator;
 
-  /// False until the cloud project exists (`make setup` provisions it):
+  /// False until the cloud project exists (`./foodsavr setup` provisions it):
   /// deploys and polls skip the environment, and its identity may be absent.
   final bool provisioned;
 

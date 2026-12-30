@@ -2,7 +2,7 @@
 # Build the Android test APK and upload it to Google Drive.
 #
 # One implementation for .github/workflows/manual-tools.yml (android-drive-test) and the
-# manual bypass `make android-apk LOCAL=1`, so the two cannot drift.
+# manual bypass `./foodsavr deploy android-apk --local`, so the two cannot drift.
 #
 #   android_drive.sh build    derive native Android config, build the APK
 #   android_drive.sh upload   upload it (GOOGLE_DRIVE_FOLDER_ID, GOOGLE_DRIVE_OAUTH_JSON)

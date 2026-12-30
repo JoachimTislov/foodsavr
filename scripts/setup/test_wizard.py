@@ -280,7 +280,7 @@ class WizardTest(TestCase):
         calls, output = self.run_infrastructure(instance, committed="foodsavr-prod", local="foodsavr-prod")
         self.assertEqual([env for _, env, _ in calls], ["test"])
         self.assertIn("this run created the production project", output)
-        self.assertIn("Verify the legal texts and account deletion, then run make setup again", output)
+        self.assertIn("Verify the legal texts and account deletion, then run ./foodsavr setup again", output)
 
     def test_production_is_applied_only_when_published_to_ci(self):
         for committed in ("", "other-prod"):
@@ -309,7 +309,7 @@ class WizardTest(TestCase):
                 redirect_stdout(out):
             self.assertTrue(instance.production_project())
         self.assertTrue(instance.production_created)
-        for step in ("DEPLOY_INSTANCE", "verify the legal texts and account deletion", "Run make setup again"):
+        for step in ("DEPLOY_INSTANCE", "verify the legal texts and account deletion", "Run ./foodsavr setup again"):
             self.assertIn(step, out.getvalue())
 
     def test_published_project_reads_the_ci_overlay(self):

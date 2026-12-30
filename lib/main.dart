@@ -185,8 +185,8 @@ Future<void> ensureEmulatorReachable(
   throw Exception(
     'Firebase Emulators are not running! No response from $uri after '
     '$attempts attempt(s) in ${elapsed.elapsed.inMilliseconds} ms; last error: '
-    '$lastError. Please run "make start-firebase-emulators" (see '
-    'kill-firebase-emulators in Makefile for port details).',
+    '$lastError. Please run "./foodsavr run emulators start" (see '
+    'scripts/cli/emulators.py for port details).',
   );
 }
 
@@ -208,7 +208,7 @@ void main() async {
 Future<void> _startApp() async {
   if (appFlavor == null && !kIsWeb) {
     throw Exception(
-      'No app flavor provided. Please run the app using `make run-dev` or specify a flavor using `--flavor development`. See doc/implementation/gradle-flavor-troubleshooting.md for more info.',
+      'No app flavor provided. Please run the app using `./foodsavr run dev` or specify a flavor using `--flavor development`. See doc/implementation/gradle-flavor-troubleshooting.md for more info.',
     );
   }
   if (!supportedFlavors.contains(Config.environment)) {

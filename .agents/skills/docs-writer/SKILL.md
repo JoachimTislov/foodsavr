@@ -25,4 +25,4 @@ Authority and sync rules: `spec`. Verify every claim against the code before wri
 ## Finish
 
 1. Check every new or changed link and the pages that link to what changed.
-2. Run `make check` when Dart or generated docs changed; `scripts/agents/agentctl heal` validates agent docs.
+2. Run `./foodsavr check` when Dart or generated docs changed; `scripts/agents/agentctl heal` validates agent docs.

@@ -3,7 +3,7 @@
 # Hosting sites come from the instance overlay, deep-merged over this file by
 # the levels CLI (DEPLOY_INSTANCE in CI, from the GitHub Actions variable of
 # that name; `deployInstance` in the gitignored .agents/instance.local.json
-# locally; both written by `make setup`). Without an overlay every cloud
+# locally; both written by `./foodsavr setup`). Without an overlay every cloud
 # environment is unprovisioned, so forks deploy nothing until set up.
 #
 # Shape: specs/schemas/deployment-instance.schema.json
@@ -272,7 +272,7 @@ environments:
       develop:
       daily:
       weekly:
-  # Production project, served from stable. `make setup` creates it and
+  # Production project, served from stable. `./foodsavr setup` creates it and
   # records its firebase identity in the overlay.
   production:
     currentLevel: firebase-spark

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""`make human`: one menu for every manual process and pipeline bypass.
+"""`./foodsavr doctor menu`: one menu for every manual process and pipeline bypass.
 
 The menu has two sources and nothing else, so it cannot go stale:
-  * scripts/human/menu.toml    make targets (setup, infra, secrets, every bypass)
+  * scripts/human/menu.toml      `./foodsavr` CLI commands (setup, infra, secrets, every bypass)
   * scripts/human/<domain>/*.sh  discovered from their headers
 
   humanctl.py --list    plain text menu (agents, docs; no terminal needed)
   humanctl.py           interactive menu (terminal only, like scripts/human/*.sh)
-  humanctl.py --check   verify that every entry resolves to a make target or script
+  humanctl.py --check   verify that every entry resolves to a foodsavr command or script
 """
 
 from __future__ import annotations
@@ -25,17 +25,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HUMAN = ROOT / "scripts/human"
 MENU = HUMAN / "menu.toml"
-BYPASS_MK = ROOT / "make/bypass.mk"
-GUARD_MESSAGE = "scripts/human: interactive only; run it yourself in a terminal (`make human LIST=1` prints the menu)"
+GUARD_MESSAGE = (
+    "scripts/human: interactive only; run it yourself in a terminal "
+    "(`./foodsavr doctor menu` prints the plain-text menu)"
+)
 
 
 @dataclass(frozen=True)
 class Var:
-    name: str
+    flag: str
     prompt: str
     required: bool = False
     default: str = ""
     choices: tuple[str, ...] = ()
+    positional: bool = False
+    bool_flag: bool = False
 
 
 @dataclass(frozen=True)
@@ -43,13 +47,13 @@ class Entry:
     id: str
     group: str
     title: str
-    kind: str  # make | script
-    target: str  # make target, or script path relative to the repository root
+    kind: str  # cli | script
+    target: str  # foodsavr command path (e.g. "pr merge"), or script path relative to root
     step: str = ""
     needs: str = ""
     vars: tuple[Var, ...] = ()
-    dry_assign: str = ""
-    apply_assign: str = ""
+    dry_args: str = ""
+    apply_args: str = ""
     args: str = ""
 
 
@@ -65,18 +69,32 @@ def load_registry(path: Path = MENU) -> Registry:
     groups = [(g["id"], g["title"]) for g in data.get("group", [])]
     entries = []
     for raw in data.get("entry", []):
+        kind = "script" if "script" in raw else "cli"
+        target = raw.get("script") or raw["command"]
         entries.append(
             Entry(
-                id=raw["id"], group=raw["group"], title=raw["title"],
-                kind="script" if "script" in raw else "make", target=raw.get("script") or raw["target"],
+                id=raw["id"],
+                group=raw["group"],
+                title=raw["title"],
+                kind=kind,
+                target=target,
                 args=raw.get("args", ""),
-                step=raw.get("step", ""), needs=raw.get("needs", ""),
+                step=raw.get("step", ""),
+                needs=raw.get("needs", ""),
                 vars=tuple(
-                    Var(v["name"], v.get("prompt", v["name"]), bool(v.get("required", False)),
-                        v.get("default", ""), tuple(v.get("choices", ())))
+                    Var(
+                        flag=v.get("flag", ""),
+                        prompt=v.get("prompt", v.get("flag", "")),
+                        required=bool(v.get("required", False)),
+                        default=v.get("default", ""),
+                        choices=tuple(v.get("choices", ())),
+                        positional=bool(v.get("positional", False)),
+                        bool_flag=bool(v.get("bool_flag", False)),
+                    )
                     for v in raw.get("vars", [])
                 ),
-                dry_assign=raw.get("dry_assign", ""), apply_assign=raw.get("apply_assign", ""),
+                dry_args=raw.get("dry_args", ""),
+                apply_args=raw.get("apply_args", ""),
             )
         )
     return Registry(groups, entries, list(data.get("excluded", [])))
@@ -112,7 +130,9 @@ def discover_scripts(human: Path = HUMAN, root: Path = ROOT) -> list[Entry]:
         area = header.get("Area") or name.split("-", 1)[-1]
         entries.append(
             Entry(
-                id=f"{domain}/{name}", group="scripts", kind="script",
+                id=f"{domain}/{name}",
+                group="scripts",
+                kind="script",
                 title=f"{intent.capitalize()} {domain} {area}".replace("-", " "),
                 target=script.relative_to(root).as_posix(),
                 needs=header.get("Why human", ""),
@@ -126,16 +146,36 @@ def all_entries(registry: Registry | None = None) -> list[Entry]:
     return [*registry.entries, *discover_scripts()]
 
 
-def command(entry: Entry, values: dict[str, str], extra: tuple[str, ...] = ()) -> list[str]:
-    """Argv that runs an entry: `make <target> VAR=value ...` or `bash <script>`."""
+def command(entry: Entry, values: list[tuple[Var, str]], extra: tuple[str, ...] = ()) -> list[str]:
+    """Argv that runs an entry: `./foodsavr <cmd> ...` or `bash <script>`."""
     if entry.kind == "script":
         return ["bash", entry.target, *shlex.split(entry.args)]
-    assignments = [f"{k}={v}" for k, v in values.items() if v != ""]
-    return ["make", entry.target, *assignments, *extra]
+    argv = ["./foodsavr", *shlex.split(entry.target), *shlex.split(entry.args)]
+    for var, value in values:
+        if not value:
+            continue
+        if var.bool_flag:
+            if value.lower() in {"1", "y", "yes", "true"}:
+                argv.append(var.flag)
+        elif var.positional:
+            argv.extend(shlex.split(value))
+        else:
+            argv.extend([var.flag, value])
+    argv.extend(extra)
+    return argv
+
+
+def _format_var_usage(var: Var) -> str:
+    placeholder = "|".join(var.choices) if var.choices else (var.flag.lstrip("-") or "value")
+    if var.bool_flag:
+        return f"[{var.flag}]"
+    if var.positional:
+        return f"<{placeholder}>" if var.required else f"[{placeholder}]"
+    return f"{var.flag} <{placeholder}>" if var.required else f"[{var.flag} <{placeholder}>]"
 
 
 def render_list(registry: Registry, entries: list[Entry]) -> str:
-    lines = ["Manual processes and pipeline bypasses (run `make human` for the interactive menu)", ""]
+    lines = ["Manual processes and pipeline bypasses (run `./foodsavr doctor menu --interactive` for the menu)", ""]
     width = max((len(e.id) for e in entries), default=0) + 2
     for group_id, title in registry.groups:
         members = [e for e in entries if e.group == group_id]
@@ -146,14 +186,15 @@ def render_list(registry: Registry, entries: list[Entry]) -> str:
             if entry.kind == "script":
                 usage = " ".join(["bash", entry.target, entry.args]).strip()
             else:
-                args = " ".join(
-                    f"{v.name}=<{'|'.join(v.choices) or v.name.lower()}>" if v.required else f"[{v.name}=...]"
-                    for v in entry.vars
-                )
-                usage = f"make {entry.target}{' ' + args if args else ''}"
-                flag = entry.apply_assign if entry.apply_assign.split("=", 1)[-1] else entry.dry_assign
+                parts = ["./foodsavr", entry.target]
+                if entry.args:
+                    parts.append(entry.args)
+                for var in entry.vars:
+                    parts.append(_format_var_usage(var))
+                flag = entry.apply_args or entry.dry_args
                 if flag:
-                    usage += f" [{flag}]"
+                    parts.append(f"[{flag}]")
+                usage = " ".join(parts)
             lines.append(f"  {entry.id:<{width}}{entry.title}")
             lines.append(f"  {'':<{width}}{usage}")
             label = "why you" if entry.kind == "script" else "needs"
@@ -166,25 +207,26 @@ def render_list(registry: Registry, entries: list[Entry]) -> str:
 # --- consistency checks (used by the tests and `--check`) --------------------
 
 
-def make_targets(root: Path = ROOT) -> set[str]:
-    """Explicit targets of the Makefile (the catch-all `%` rule in github.mk is not one)."""
-    out = subprocess.run(["make", "-qp", "-f", "Makefile", "--no-print-directory"], cwd=root, capture_output=True, text=True)
-    targets: set[str] = set()
-    previous = ""
-    for line in out.stdout.splitlines():
-        match = re.match(r"^([A-Za-z0-9][A-Za-z0-9_.+-]*)\s*:(?!=)", line)
-        if match and previous != "# Not a target:":
-            targets.add(match.group(1))
-        previous = line
-    return targets
+def _load_cli_module():
+    cli_dir = str(ROOT / "scripts/cli")
+    if cli_dir not in sys.path:
+        sys.path.insert(0, cli_dir)
+    import foodsavr  # type: ignore
+
+    return foodsavr
 
 
-def declared_bypass_targets(path: Path = BYPASS_MK) -> list[str]:
-    match = re.search(r"^\.PHONY:\s*(.+)$", path.read_text(encoding="utf-8"), re.MULTILINE)
-    return match.group(1).split() if match else []
+def cli_commands() -> set[str]:
+    """All registered command paths in `./foodsavr`."""
+    return _load_cli_module().registered_command_paths()
 
 
-def check_entries(registry: Registry, entries: list[Entry], targets: set[str], root: Path = ROOT) -> list[str]:
+def declared_bypass_commands() -> list[str]:
+    """All pipeline bypass commands declared by `./foodsavr`."""
+    return list(_load_cli_module().BYPASS_COMMANDS)
+
+
+def check_entries(registry: Registry, entries: list[Entry], commands: set[str], root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     group_ids = {g for g, _ in registry.groups}
     seen: set[str] = set()
@@ -194,18 +236,18 @@ def check_entries(registry: Registry, entries: list[Entry], targets: set[str], r
         seen.add(entry.id)
         if entry.group not in group_ids:
             errors.append(f"{entry.id}: unknown group {entry.group}")
-        if entry.kind == "make" and entry.target not in targets:
-            errors.append(f"{entry.id}: make target '{entry.target}' does not exist")
+        if entry.kind == "cli" and entry.target not in commands:
+            errors.append(f"{entry.id}: CLI command '{entry.target}' does not exist")
         if entry.kind == "script":
             script = root / entry.target
             if not script.is_file():
                 errors.append(f"{entry.id}: script {entry.target} does not exist")
             elif not script.stat().st_mode & 0o111:
                 errors.append(f"{entry.id}: script {entry.target} is not executable")
-    listed = {e.target for e in entries if e.kind == "make"}
-    for target in declared_bypass_targets():
-        if target not in listed and target not in registry.excluded:
-            errors.append(f"make/bypass.mk target '{target}' is not in scripts/human/menu.toml")
+    listed = {e.target for e in entries if e.kind == "cli"}
+    for bypass_cmd in declared_bypass_commands():
+        if bypass_cmd not in listed and bypass_cmd not in registry.excluded:
+            errors.append(f"bypass command '{bypass_cmd}' is not in scripts/human/menu.toml")
     return errors
 
 
@@ -247,8 +289,8 @@ def ask(prompt: str, default: str = "") -> str:
     return reply or default
 
 
-def collect(entry: Entry) -> dict[str, str] | None:
-    values: dict[str, str] = {}
+def collect(entry: Entry) -> list[tuple[Var, str]] | None:
+    values: list[tuple[Var, str]] = []
     for var in entry.vars:
         label = f"{var.prompt} ({'/'.join(var.choices)})" if var.choices else var.prompt
         while True:
@@ -260,7 +302,7 @@ def collect(entry: Entry) -> dict[str, str] | None:
                 if ask("Required. Cancel this entry? [y/N]").lower().startswith("y"):
                     return None
                 continue
-            values[var.name] = value
+            values.append((var, value))
             break
     return values
 
@@ -269,14 +311,14 @@ def run_entry(entry: Entry) -> None:
     values = collect(entry)
     if values is None:
         return
-    extra = tuple(entry.dry_assign.split()) if entry.dry_assign else ()
+    extra = tuple(shlex.split(entry.dry_args)) if entry.dry_args else ()
     cmd = command(entry, values, extra)
     print(f"\n  $ {shlex.join(cmd)}\n", flush=True)
     code = subprocess.run(cmd, cwd=ROOT).returncode
-    if code == 0 and entry.apply_assign:
+    if code == 0 and entry.apply_args:
         label = "Applied only after your yes"
-        if ask(f"{label}. Run it for real with {entry.apply_assign}? [y/N]").lower().startswith("y"):
-            cmd = command(entry, values, tuple(entry.apply_assign.split()))
+        if ask(f"{label}. Run it for real with {entry.apply_args}? [y/N]").lower().startswith("y"):
+            cmd = command(entry, values, tuple(shlex.split(entry.apply_args)))
             print(f"\n  $ {shlex.join(cmd)}\n", flush=True)
             code = subprocess.run(cmd, cwd=ROOT).returncode
     print(f"\n  exit {code}")
@@ -336,7 +378,7 @@ def main(argv: list[str] | None = None) -> int:
     registry = load_registry()
     entries = all_entries(registry)
     if args.check:
-        errors = check_entries(registry, entries, make_targets())
+        errors = check_entries(registry, entries, cli_commands())
         print("\n".join(errors) if errors else f"{len(entries)} menu entries resolve.")
         return 1 if errors else 0
     if args.list:

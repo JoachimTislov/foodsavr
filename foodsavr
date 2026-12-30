@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""FoodSavr unified developer CLI entrypoint (zero-install, symlink-safe)."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+CLI_DIR = Path(__file__).resolve().parent / "scripts" / "cli"
+if str(CLI_DIR) not in sys.path:
+    sys.path.insert(0, str(CLI_DIR))
+
+from foodsavr import main  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(main())

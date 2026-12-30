@@ -18,6 +18,6 @@ metadata:
 4. Reply on the thread with the commit SHA or the reason, then resolve it:
    `gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -F id=<thread-id>`.
    Resolve an outdated thread whose concern no longer applies with a one-line reply saying so.
-5. Push (`make push`).
+5. Push (`./foodsavr work push`).
 
 Done when every thread in scope is resolved, or open with a reply naming the decision it waits on.

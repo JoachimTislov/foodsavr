@@ -2,7 +2,7 @@
 # Idempotent setup for Google and Facebook sign-in (Firebase Auth, Android + Web).
 # Registers Android SHA fingerprints, writes google-services.json and syncs the
 # Meta app settings. The Firebase Auth providers and authorized domains belong
-# to `make infra-gcp-apply` (infra/terraform/gcp/auth.tf and
+# to `./foodsavr setup infra gcp --apply` (infra/terraform/gcp/auth.tf and
 # scripts/infra/firebase_config.py); this script only checks them.
 #
 # Usage: scripts/setup/social_auth.sh [--check]
@@ -13,7 +13,7 @@
 #   scripts/human/google/create-web-client-secret.sh (rotate: rotate-web-client-secret.sh)
 #
 # Inputs (environment or repo-root .env):
-#   FIREBASE_PROJECT          default: the test project recorded by make setup
+#   FIREBASE_PROJECT          default: the test project recorded by ./foodsavr setup
 #   FACEBOOK_APP_ID           Meta app ID
 #   FACEBOOK_APP_SECRET       Meta app secret (Firebase provider + Graph API)
 #   FACEBOOK_CLIENT_TOKEN     Meta client token (Android SDK)
@@ -43,7 +43,7 @@ fi
 
 project="${FIREBASE_PROJECT:-$(python3 scripts/instance_local.py firebase-project)}"
 if [ -z "$project" ]; then
-  echo "No Firebase project: set FIREBASE_PROJECT or run make setup (records the test project locally)." >&2
+  echo "No Firebase project: set FIREBASE_PROJECT or run ./foodsavr setup (records the test project locally)." >&2
   exit 2
 fi
 # The live Hosting site of the selected project: an explicit FIREBASE_PROJECT
@@ -193,11 +193,11 @@ provider() { # idp expectedClientId
   current_id="$(printf '%s' "$current" | json "print(d.get('clientId', ''))")"
   if [ "$enabled" != true ]; then
     case "$idp" in
-      google.com) miss "$idp is disabled; run scripts/human/google/create-web-client-secret.sh, then make infra-gcp-apply" ;;
-      *) miss "$idp is disabled; run scripts/human/meta/create-app-credentials.sh, then make infra-gcp-apply" ;;
+      google.com) miss "$idp is disabled; run scripts/human/google/create-web-client-secret.sh, then ./foodsavr setup infra gcp --apply" ;;
+      *) miss "$idp is disabled; run scripts/human/meta/create-app-credentials.sh, then ./foodsavr setup infra gcp --apply" ;;
     esac
   elif [ -n "$id" ] && [ "$current_id" != "$id" ]; then
-    miss "$idp uses a different client ID than configured; run make infra-gcp-apply"
+    miss "$idp uses a different client ID than configured; run ./foodsavr setup infra gcp --apply"
   else
     ok "$idp is enabled"
   fi
@@ -213,7 +213,7 @@ if [ -n "$auth_config" ]; then
     if grep -qx "$domain" <<<"$domains"; then
       ok "Authorized domain $domain"
     else
-      miss "Authorized domain $domain is missing; Hosting site domains come from make infra-gcp-apply, others at https://console.firebase.google.com/project/$project/authentication/settings"
+      miss "Authorized domain $domain is missing; Hosting site domains come from ./foodsavr setup infra gcp --apply, others at https://console.firebase.google.com/project/$project/authentication/settings"
     fi
   done
 fi

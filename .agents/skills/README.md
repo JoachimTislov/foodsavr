@@ -61,7 +61,7 @@ User-invoked only (`disable-model-invocation`; Codex/Vibe `allow_implicit_invoca
 
 | Invoke | Use | Chain |
 |---|---|---|
-| [`/check-loop`](check-loop/SKILL.md) | Run make check, fix what fails, commit, and repeat until green; then push. | ◇ |
+| [`/check-loop`](check-loop/SKILL.md) | Run ./foodsavr check, fix what fails, commit, and repeat until green; then push. | ◇ |
 | [`/compress-memory`](compress-memory/SKILL.md) | Compress a document or context while keeping what it must still convey. | ◇ |
 | [`/improve-codebase-architecture`](improve-codebase-architecture/SKILL.md) | Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick. |  |
 | [`/nvim`](nvim/SKILL.md) | Open the current context in the owner's Neovim: files, findings, the branch diff, a PR, or an issue. | ◇ |

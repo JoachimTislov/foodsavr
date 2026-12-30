@@ -59,7 +59,7 @@ class Group:
 
 
 # Python tests are discovered per directory (`test_*.py`) so new test files run without a list edit.
-PYTHON_TEST_DIRS = ("agents", "github", "secrets", "setup", "monitoring", "ci", "web", "human")
+PYTHON_TEST_DIRS = ("agents", "cli", "github", "secrets", "setup", "monitoring", "ci", "web", "human")
 
 GROUPS: dict[str, Group] = {
     "agents": Group(
@@ -69,7 +69,7 @@ GROUPS: dict[str, Group] = {
             ".agents/**", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "scripts/agents/**", "scripts/github/**",
             "scripts/secrets/**", "scripts/monitoring/**", "scripts/ci/*.py", "web/**", ".githooks/**", ".agents/github/**",
             ".github/workflows/ops-maintenance.yml", ".github/workflows/merge-gate.yml",
-            ".github/workflows/release.yml", "Makefile", "make/**", "scripts/web/**",
+            ".github/workflows/release.yml", "foodsavr", "scripts/cli/**", "scripts/web/**",
             "specs/**", "docs/**", "doc/**",
             ".github/workflows/pull-request.yml", ".claude/**", ".gemini/**", ".github/agents/**",
             ".github/instructions/**", ".github/copilot-instructions.md", ".github/workflows/agent-ops.yml",
@@ -81,7 +81,9 @@ GROUPS: dict[str, Group] = {
             "log/**", "logs/**", "**/*.jsonl", "**/*.log", "!.agents/events/**",
         ],
         commands=[
-            ["python3", "-m", "py_compile", "scripts/agents/agentctl.py", "scripts/agents/agent_skills.py",
+            ["python3", "-m", "py_compile", "foodsavr", "scripts/cli/foodsavr.py", "scripts/cli/common.py",
+             "scripts/cli/checks.py", "scripts/cli/emulators.py", "scripts/cli/handlers.py", "scripts/cli/interactive.py",
+             "scripts/agents/agentctl.py", "scripts/agents/agent_skills.py",
              "scripts/agents/traceability.py", "scripts/agents/trace_facts.py", "scripts/agents/redaction.py",
              "scripts/agents/check_logs.py", "scripts/agents/system_status.py",
              "scripts/agents/harness_usage.py", "scripts/agents/usage_overview.py", "scripts/setup/setupctl.py",
@@ -376,32 +378,6 @@ def dart_workspace():
                 path.write_bytes(data)
 
 
-def make_check(make: str) -> int:
-    reason = precheck("dart")
-    if reason:
-        print(f"make check: {reason}", file=sys.stderr)
-        return 1
-    env = dict(os.environ)
-    try:
-        dart_environment(env)
-        with dart_workspace() as snapshot:
-            result = run_commands(
-                [
-                    ["flutter", "pub", "get"],
-                    [make, "build"],
-                    [make, "-o", ".deps-stamp", "_run-checks"],
-                ],
-                env, True, time.monotonic(), "make check", snapshot,
-            )
-    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
-        print(f"make check: {error}", file=sys.stderr)
-        return 1
-    if result.status == "FAIL":
-        print(f"make check: {result.detail}", file=sys.stderr)
-        return 1
-    return 0
-
-
 def run_group(name: str, stream: bool) -> Result:
     start = time.monotonic()
     reason = precheck(name)
@@ -553,7 +529,6 @@ def main(argv: list[str] | None = None) -> int:
     global changed_workflows
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--group", action="append", choices=sorted(GROUPS), help="run these groups (CI uses this)")
-    parser.add_argument("--make-check", metavar="MAKE", help="run the Makefile checks with the Dart CI setup")
     parser.add_argument("--flutter-bin", action="store_true", help="print the Flutter executable matching CI")
     parser.add_argument("--all", action="store_true", help="run every group")
     parser.add_argument("--staged", action="store_true",
@@ -583,8 +558,6 @@ def main(argv: list[str] | None = None) -> int:
         for name, value in decisions.items():
             print(f"{name}={str(value).lower()}")
         return 0
-    if args.make_check:
-        return make_check(args.make_check)
     if args.flutter_bin:
         env = dict(os.environ)
         try:

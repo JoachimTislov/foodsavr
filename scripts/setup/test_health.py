@@ -110,7 +110,7 @@ class HealthTest(TestCase):
                         run={"id": 1, "conclusion": "success", "html_url": "u"})
         result = checks(evaluate(probe(), live))["site-demo-test-daily"]
         self.assertFalse(result["ok"])
-        self.assertEqual(result["remediation"], "make deploy-web ENV=test CHANNEL=daily YES=1")
+        self.assertEqual(result["remediation"], "./foodsavr deploy web --env test --channel daily --apply")
 
     def test_advisories_do_not_block(self):
         state = probe()

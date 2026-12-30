@@ -5,7 +5,7 @@ Absorbed from `doc/test-strategy.md` and CI (@ 103a70f):
 - Unit tests under `test/`, integration tests under `integration_test/`, driver under `test_driver/`.
 - CI runs analyze, localization check, unit tests, coverage, validation gates (`pull-request.yml`).
 - Validation/eval setup tracked by #158 (remaining: #166, #168).
-- `core` is pure Dart and unit-testable without Firebase emulators. Its suites live in `packages/core/test/` and run with `dart test` inside the package: in `Check & Test` and `scripts/ci/local_ci.py` through `scripts/ci/run_tests.dart`, and in `make check` through `make test`.
+- `core` is pure Dart and unit-testable without Firebase emulators. Its suites live in `packages/core/test/` and run with `dart test` inside the package: in `Check & Test` and `scripts/ci/local_ci.py` through `scripts/ci/run_tests.dart`, and in `./foodsavr check` through `./foodsavr check test`.
 
 ## Verification loop (per ADR 0002)
 

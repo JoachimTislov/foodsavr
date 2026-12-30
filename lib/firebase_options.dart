@@ -1,8 +1,8 @@
 // Firebase client options of the deployment environment, from compile-time
 // defines: no project ids are tracked (the repository is stateless).
 //
-// `make setup` writes the defines to the gitignored `.agents/state/firebase.defines.json`
-// (scripts/firebase_options.py) and `make run-*`/`make build-*` pass it with
+// `./foodsavr setup` writes the defines to the gitignored `.agents/state/firebase.defines.json`
+// (scripts/firebase_options.py) and `./foodsavr run` / `./foodsavr run build` pass it with
 // `--dart-define-from-file`. Hosting deploys regenerate this file from the
 // environment's project at build time (scripts/web/write_web_config.py).
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
@@ -16,8 +16,8 @@ class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (!configured) {
       throw StateError(
-        'Firebase options are not configured. Run `make setup` (writes '
-        '.agents/state/firebase.defines.json), or use the emulators (`make run-dev`).',
+        'Firebase options are not configured. Run `./foodsavr setup` (writes '
+        '.agents/state/firebase.defines.json), or use the emulators (`./foodsavr run dev`).',
       );
     }
     if (kIsWeb) return web;

@@ -32,10 +32,6 @@ def workflow_text(workflow: str) -> str:
     return (ROOT / ".github/workflows" / workflow).read_text()
 
 
-def make_file(name: str) -> str:
-    return (ROOT / "make" / name).read_text()
-
-
 def pathspecs(patterns: list[str]) -> set[str]:
     """Glob filter patterns as the git pathspecs already_tested.sh diffs."""
     return {p.removesuffix("/**") for p in patterns}
@@ -66,7 +62,8 @@ class LocalCiTest(unittest.TestCase):
         self.assertEqual(ci.groups_for([".agents/events/2026/11/x.jsonl", ".agents/skills/x/SKILL.md"]), ["agents"])
         self.assertEqual(ci.groups_for(["specs/status.md"]), ["agents", "docs"])
         self.assertEqual(ci.groups_for([".github/workflows/merge-gate.yml"]), ["agents", "workflows"])
-        self.assertEqual(ci.groups_for(["Makefile"]), ["agents"])
+        self.assertEqual(ci.groups_for(["foodsavr"]), ["agents"])
+        self.assertEqual(ci.groups_for(["scripts/cli/foodsavr.py"]), ["agents"])
         self.assertEqual(ci.groups_for(["README.md"]), ["docs"])
         self.assertEqual(ci.groups_for(["scripts/release/prepare_android.py"]), ["release"])
         self.assertEqual(ci.groups_for(["scripts/infra/bootstrap_support.py"]), ["infra"])
@@ -75,7 +72,7 @@ class LocalCiTest(unittest.TestCase):
         self.assertTrue(ci.ci_filters(["web/sw.js"])["agents"])
 
     def test_pull_request_workflow_decides_suites_with_local_ci(self):
-        # #496: suite path decisions come from this module, so CI and `make check` agree.
+        # #496: suite path decisions come from this module, so CI and `./foodsavr check` agree.
         text = workflow_text("pull-request.yml")
         self.assertIn("scripts/ci/local_ci.py --ci-filters", text)
         for group, output in (("dart", "DART"), ("release", "RELEASE"), ("agents", "AGENTS"),
@@ -350,35 +347,40 @@ class LocalCiTest(unittest.TestCase):
             self.assertIn(" ".join(command), dart)
         self.assertIsNotNone(ci.ci_flutter_version())
 
-    def test_make_check_bootstraps_and_cleans_up_after_failure(self):
+    def test_cli_check_bootstraps_and_cleans_up_after_failure(self):
+        sys.path.insert(0, str(ROOT / "scripts/cli"))
+        import checks as cli_checks
+
         with tempfile.TemporaryDirectory() as directory, patch.object(ci, "ROOT", Path(directory)):
+            root = Path(directory)
             for item in ("lib", "assets"):
-                (ci.ROOT / item).mkdir()
-            analysis = ci.ROOT / "analysis_options.yaml"
+                (root / item).mkdir()
+            analysis = root / "analysis_options.yaml"
             analysis.write_text("original")
             commands = []
 
             def run(command, **kwargs):
                 commands.append(command)
-                self.assertTrue((ci.ROOT / "assets/.env").is_file())
+                self.assertTrue((root / "assets/.env").is_file())
                 if command == ["flutter", "pub", "get"]:
                     analysis.write_text("rewritten")
                 else:
                     self.assertEqual(analysis.read_text(), "original")
-                code = int(command[-1] == "_run-checks")
+                code = int(command == ["dart", "fix", "--apply"])
                 return ci.subprocess.CompletedProcess(command, code, None)
 
-            with patch.object(ci, "precheck", return_value=None), \
+            with patch.object(cli_checks, "_load_local_ci", return_value=ci), \
+                    patch.object(ci, "precheck", return_value=None), \
                     patch.object(ci, "dart_environment"), \
                     patch.object(ci.subprocess, "run", side_effect=run):
-                self.assertEqual(ci.make_check("make"), 1)
+                self.assertEqual(cli_checks.run_check_pipeline(root, no_cache=True), 1)
             self.assertEqual(commands, [
                 ["flutter", "pub", "get"],
-                ["make", "build"],
-                ["make", "-o", ".deps-stamp", "_run-checks"],
+                ["dart", "run", "build_runner", "build", "--delete-conflicting-outputs"],
+                ["dart", "fix", "--apply"],
             ])
             for rel in ci.CI_FILES:
-                self.assertFalse((ci.ROOT / rel).exists())
+                self.assertFalse((root / rel).exists())
             self.assertEqual(analysis.read_text(), "original")
 
     def test_dart_workspace_preserves_existing_ci_files(self):
@@ -472,15 +474,14 @@ class LocalCiTest(unittest.TestCase):
         self.assertFalse(ci.pushes_only_deletions(f"refs/heads/x abc refs/heads/x {zero}\n"))
 
     def test_check_hash_covers_locks_assets_and_gate_inputs(self):
-        # #930 items 15/18: the make-level cache key must move with
-        # pubspec.lock and assets/**, so a lock-only or asset-only change
-        # cannot stay cached green.
-        cmd = re.search(r"^CHECK_HASH_CMD := (.*)$", make_file("app.mk"), re.M).group(1)
-        self.assertNotIn("-not -name pubspec.lock", cmd)
-        for root in ("assets", "pubspec.lock", "packages", "integration_test", "test_driver",
-                     "scripts/ci", "analysis_options.yaml", "web"):
-            self.assertIn(root, cmd)
-        import subprocess
+        # #930 items 15/18: the check cache key must move with pubspec.lock
+        # and assets/**, so a lock-only or asset-only change cannot stay cached green.
+        sys.path.insert(0, str(ROOT / "scripts/cli"))
+        import checks as cli_checks
+
+        for required in ("assets", "pubspec.lock", "packages", "integration_test", "test_driver",
+                         "scripts/ci", "analysis_options.yaml", "web"):
+            self.assertIn(required, cli_checks.CHECK_HASH_ROOTS)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for rel in ("lib/main.dart", "packages/core/pubspec.yaml", "packages/core/pubspec.lock",
@@ -489,57 +490,56 @@ class LocalCiTest(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("v1\n", encoding="utf-8")
             (root / "README.md").write_text("v1\n", encoding="utf-8")
-            shell = cmd.replace("$$", "$")
 
-            def digest() -> str:
-                out = subprocess.run(["bash", "-c", shell], cwd=root, capture_output=True,
-                                     text=True, check=True)
-                return out.stdout.strip()
-
-            base = digest()
+            base = cli_checks.compute_check_hash(root)
             (root / "packages/core/pubspec.lock").write_text("v2\n", encoding="utf-8")
-            after_lock = digest()
+            after_lock = cli_checks.compute_check_hash(root)
             self.assertNotEqual(after_lock, base, "a lock-only change must invalidate the cache")
             (root / "assets/translations/en-US.json").write_text("v2\n", encoding="utf-8")
-            after_asset = digest()
+            after_asset = cli_checks.compute_check_hash(root)
             self.assertNotEqual(after_asset, after_lock, "an asset-only change must invalidate the cache")
             (root / "README.md").write_text("v2\n", encoding="utf-8")
-            self.assertEqual(digest(), after_asset, "an unrelated file must not invalidate the cache")
+            self.assertEqual(cli_checks.compute_check_hash(root), after_asset, "an unrelated file must not invalidate the cache")
 
     def test_run_checks_rewrites_before_it_verifies(self):
         # #930 item 17: fix/fmt run before analyze/test, and `check` stores
         # the hash only after the checks ran, so the cached hash covers the
         # tree that was actually verified, not one rewritten afterwards.
-        quality = make_file("quality.mk")
-        prereqs = re.search(r"^_run-checks: (.*)$", quality, re.M).group(1).split()
+        sys.path.insert(0, str(ROOT / "scripts/cli"))
+        import checks as cli_checks
+
+        steps = [name for name, _ in cli_checks.CHECK_PIPELINE_STEPS]
         for rewrite in ("fix", "fmt"):
             for verify in ("analyze", "test"):
-                self.assertLess(prereqs.index(rewrite), prereqs.index(verify), prereqs)
-        self.assertLess(quality.index("local_ci.py --make-check"),
-                        quality.index("$(CHECK_HASH_CMD) > .check.sha256"))
+                self.assertLess(steps.index(rewrite), steps.index(verify), steps)
+        src = (ROOT / "scripts/cli/checks.py").read_text(encoding="utf-8")
+        self.assertLess(src.index("for step_name, cmd in CHECK_PIPELINE_STEPS"),
+                        src.index("cache_file.write_text(compute_check_hash(root)"))
 
     def test_run_checks_runs_the_ci_dart_checks(self):
-        # #930 item 22: `make check` must not omit checkers CI runs, so green
+        # #930 item 22: `./foodsavr check` must not omit checkers CI runs, so green
         # locally is green on the PR.
-        quality = make_file("quality.mk")
-        prereqs = re.search(r"^_run-checks: (.*)$", quality, re.M).group(1).split()
+        sys.path.insert(0, str(ROOT / "scripts/cli"))
+        import checks as cli_checks
+
+        steps = [name for name, _ in cli_checks.CHECK_PIPELINE_STEPS]
         for target in ("analyze", "test", "locale-check", "shape-sync", "di-roots", "domain-imports", "web-js"):
-            self.assertIn(target, prereqs)
+            self.assertIn(target, steps)
         self.assertIn(["python3", "scripts/ci/check_web_js.py"], ci.GROUPS["agents"].commands)
+        src = (ROOT / "scripts/cli/checks.py").read_text(encoding="utf-8")
         for command in ci.GROUPS["dart"].commands:
             if command[:2] == ["dart", "run"] and command[2].startswith("scripts/"):
-                self.assertIn(command[2], quality, command)
+                self.assertIn(command[2], src, command)
 
-    def test_make_test_uses_the_ci_dart_filter_and_fails_on_empty_selection(self):
-        # #930 items 16/18/22: `make test` decides with the same filter CI
+    def test_cli_test_uses_the_ci_dart_filter_and_fails_on_empty_selection(self):
+        # #930 items 16/18/22: `./foodsavr check test` decides with the same filter CI
         # uses, so lock-only and asset-only changes run tests, and an empty
         # selection exits non-zero instead of passing.
-        quality = make_file("quality.mk")
-        recipe = quality.split("\ntest:", 1)[1].split("\n\n", 1)[0]
-        self.assertIn("ci_filters", recipe)
-        self.assertIn("scripts/ci/select_tests.dart", recipe)
-        self.assertIn("scripts/ci/run_tests.dart", recipe)
-        self.assertIsNotNone(re.search(r'\[ -z "\$\$SELECTED" \][\s\S]*?exit 1', recipe), recipe)
+        src = (ROOT / "scripts/cli/checks.py").read_text(encoding="utf-8")
+        self.assertIn("ci_filters", src)
+        self.assertIn("scripts/ci/select_tests.dart", src)
+        self.assertIn("scripts/ci/run_tests.dart", src)
+        self.assertIn("the test selection is empty", src)
         for path in ("packages/core/pubspec.lock", "pubspec.lock", "assets/translations/en-US.json",
                      "assets/logo.png", "lib/main.dart", "integration_test/auth_test.dart",
                      "scripts/ci/select_tests.dart", "design/WIDGETS.md"):

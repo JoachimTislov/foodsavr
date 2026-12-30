@@ -8,7 +8,7 @@ metadata:
 
 # Commit
 
-Branch, `make check`, push, and rebase rules are in `AGENTS.md` (Workflow).
+Branch, `./foodsavr check`, push, and rebase rules are in `AGENTS.md` (Workflow).
 
 1. Review `git status` and `git diff`; stage only the task's files. Formatting and lint fixes go in the same commit as the change they follow.
 2. Write a Conventional Commit subject (`type(scope): summary`, for example `fix(router): handle auth redirect`) and a body giving the one- or two-line reason for the approach.

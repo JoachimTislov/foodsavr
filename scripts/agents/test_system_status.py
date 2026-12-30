@@ -378,9 +378,9 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertIn("Detect changed areas", by_name["governance"]["message"])
         self.assertEqual(by_name["web-monitor"]["reason"], "LiveProbeFailed,AutoHealDisabled")
         self.assertEqual(by_name["fault-intake"]["reason"], "MissingWIFVars")
-        # Fault intake reads the _TEST WIF variables, restored by the test environment's make step (#741).
+        # Fault intake reads the _TEST WIF variables, restored by the test environment's infra step (#741).
         self.assertEqual(by_name["fault-intake"]["remediation"],
-                         "Run `make infra-gcp-apply ENV=test` to restore the test environment's GCP WIF variables.")
+                         "Run `./foodsavr setup infra gcp --env test --apply` to restore the test environment's GCP WIF variables.")
         self.assertEqual(by_name["promote-channels"]["reason"], "MissingReleaseBranch")
         self.assertIn("Missing branch(es) on origin: weekly, stable (", by_name["promote-channels"]["message"])
         self.assertEqual(by_name["workflows"]["reason"], "OrphanedActiveWorkflows")

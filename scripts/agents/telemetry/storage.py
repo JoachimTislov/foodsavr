@@ -76,7 +76,7 @@ def load_config(root: Path, *, environ: Mapping[str, str] | None = None, local: 
         bucket = (environ.get(variable) or "").strip() or overrides.get("bucket") or section.get("bucket")
         if not bucket:
             raise StorageError(f"telemetry bucket is not configured: set {variable} or telemetry.bucket in "
-                               ".agents/instance.local.json (make setup)")
+                               ".agents/instance.local.json (./foodsavr setup)")
         resolved["bucket"] = str(bucket).removeprefix("gs://").strip("/")
         resolved["project"] = overrides.get("project") or section.get("project")
     return resolved

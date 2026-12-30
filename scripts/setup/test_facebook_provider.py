@@ -31,7 +31,7 @@ class FacebookProviderTest(unittest.TestCase):
         open_url = Mock(side_effect=[not_found])
         ok, message = self.check(open_url)
         self.assertFalse(ok)
-        self.assertIn("make infra-gcp-apply", message)
+        self.assertIn("./foodsavr setup infra gcp --apply", message)
         self.assertEqual(open_url.call_count, 1)
         request = open_url.call_args_list[0].args[0]
         self.assertEqual(request.get_method(), "GET")

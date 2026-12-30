@@ -50,4 +50,4 @@ A new feature follows that order: model → interface → repository → service
 - Unit tests for models, services, and controllers; widget tests for reusable components (`flutter_test`); integration tests for end-to-end flows (`integration_test`) against the Firebase emulators.
 - Prefer fakes and stubs; use `mocktail`/`mockito` only for complex external dependencies. Widget and helper tests pass fakes through constructors; view tests swap dependencies with `await getIt.reset()` in setUp and tearDown, then `registerSingleton`/`registerLazySingleton` the fakes (`unregister` to swap one); no scopes.
 - Test-first work follows `tdd`.
-- `make rules-test` covers Firestore rules.
+- `./foodsavr check rules` covers Firestore rules.

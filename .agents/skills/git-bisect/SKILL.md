@@ -8,7 +8,7 @@ metadata:
 
 # Git bisect
 
-`scripts/git_bisect.py` bisects in a temporary detached worktree, so the caller's branch and uncommitted work are untouched. Stdlib only; `make bisect ARGS='...'` wraps it. `--help` lists every flag.
+`scripts/git_bisect.py` bisects in a temporary detached worktree, so the caller's branch and uncommitted work are untouched. Stdlib only; `./foodsavr work bisect ...` wraps it. `--help` lists every flag.
 
 ## When
 

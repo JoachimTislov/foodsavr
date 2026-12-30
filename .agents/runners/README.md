@@ -73,12 +73,12 @@ network, policy, or validation error.
 
 Setup, diagnostics, and overrides:
 
-- `scripts/setup/agent_router.sh --check` (or `make router-check`): non-mutating
+- `scripts/setup/agent_router.sh --check` (or `./foodsavr agents router check`): non-mutating
   audit of `ROUTER_*` environment/`.env` state, active router manifest, policy
   `allow_hosts` alignment, `agentctl doctor`, and local `router decide`.
-- `scripts/setup/agent_router.sh --local-only` (or `make router-setup`):
+- `scripts/setup/agent_router.sh --local-only` (or `./foodsavr agents router setup`):
   configures/verifies deterministic local mode and checks `agentctl heal` +
-  `make router-matrix` (`scripts/agents/agentctl router matrix`).
+  `./foodsavr agents router matrix` (`scripts/agents/agentctl router matrix`).
 - `scripts/setup/agent_router.sh --enable-remote [--override-file <path> | --in-place] [--github] [--allow-host] [--probe]`:
   validates `ROUTER_BASE_URL`, `ROUTER_API_KEY`, and `ROUTER_MODEL`, persists them
   exclusively through `scripts/secrets/rotate.py`, writes an untracked override

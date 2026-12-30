@@ -677,7 +677,7 @@ def hooks_status(root: Path) -> dict[str, Any]:
     hook = root / ".githooks" / "prepare-commit-msg"
     installed = bool(configured) and (root / configured).resolve() == (root / ".githooks").resolve()
     return {"core.hooksPath": configured or None, "installed": installed and hook.exists(),
-            "hook_present": hook.exists(), "hint": None if installed else "run: make hooks"}
+            "hook_present": hook.exists(), "hint": None if installed else "run: ./foodsavr setup hooks"}
 
 
 # ------------------------------------------------------------------- trace
@@ -1244,7 +1244,7 @@ def _new_branch_commits(root: Path, local_sha: str) -> list[str]:
 
 
 def commits_on_push(root: Path, stdin: str) -> list[str]:
-    """Commits a pre-push hook or `make push` is about to publish."""
+    """Commits a pre-push hook or `./foodsavr work push` is about to publish."""
     lines = [line for line in (stdin or "").splitlines() if line.strip()]
     if lines:
         shas: list[str] = []
@@ -1295,7 +1295,7 @@ def check_push(root: Path, stdin: str = "", env: Mapping[str, str] | None = None
     if missing:
         errors.append(
             "Agent commits need a git trailer "
-            f"'{TRAILER}: <harness>:<id>' (`make hooks`, then amend). "
+            f"'{TRAILER}: <harness>:<id>' (`./foodsavr setup hooks`, then amend). "
             "A clone without hooks still fails this check before push.")
     return {"ok": not missing, "enforced": True, "errors": errors, "missing": missing}
 
@@ -1347,7 +1347,7 @@ def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "")
         errors.append(
             f"{len(missing)} commit(s) have no '{TRAILER}: <harness>:<id>' trailer: "
             + ", ".join(c["sha"][:9] for c in missing[:5])
-            + f". Agent commits get it from the hook (`make hooks`; amend/rebase to add it). "
+            + f". Agent commits get it from the hook (`./foodsavr setup hooks`; amend/rebase to add it). "
             f"Human-only PRs: put '{TRAILER}: none (human)' in the PR body.")
     if invalid_rows:
         detail = ", ".join(f"{c['sha'][:9]} ({'; '.join(c['invalid'])})" for c in invalid_rows[:5])

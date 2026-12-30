@@ -688,7 +688,7 @@ def observe_agent_system(
             "control-plane", "agentctl", "0/1", "Degraded", "LocalIntegrityFailed",
             "; ".join(cp_issues),
             condition_type="ControlPlaneReady",
-            remediation=shell_fix + "Run `make hooks`, `scripts/agents/agentctl skills sync`, and `scripts/agents/agentctl heal`.",
+            remediation=shell_fix + "Run `./foodsavr setup hooks`, `scripts/agents/agentctl skills sync`, and `scripts/agents/agentctl heal`.",
         ))
     else:
         components.append(_component(
@@ -850,7 +850,7 @@ def observe_agent_system(
                     "ci-runners", "merge-gate", "0/1", "NotReady", "MissingReleaseGateApp",
                     f"Missing Release-Gate App configuration: {', '.join(release_app_missing)}; {mode_note}.",
                     condition_type="MergeGateReady", action_class="secret",
-                    remediation="Use the Release-Gate GitHub App entry in `make human`.",
+                    remediation="Use the Release-Gate GitHub App entry in `./foodsavr doctor menu`.",
                 ))
             elif conclusion in {"failure", "timed_out", "startup_failure"}:
                 components.append(_component(
@@ -949,7 +949,7 @@ def observe_agent_system(
                     if auto_heal != "true":
                         reasons.append("AutoHealDisabled")
                         msgs.append(f"{obs['autoHealVar']}={auto_heal or 'unset'}")
-                        rem_items.append({"action_class": "deploy", "action": "Run `make monitoring` in a terminal to enable AUTO_HEAL_ENABLED"})
+                        rem_items.append({"action_class": "deploy", "action": "Run `./foodsavr setup monitoring` in a terminal to enable AUTO_HEAL_ENABLED"})
                     if reasons:
                         status = "Failing" if "LiveProbeFailed" in reasons else "Degraded"
                         components.append(_with_remediations(_component(
@@ -976,14 +976,14 @@ def observe_agent_system(
                     "observability", "fault-intake", "0/1", "NotReady", "MissingWIFVars",
                     f"Missing repo variable(s): {', '.join(missing_wif)} ({obs['telemetryPollVar']}={poll_enabled or 'unset'})",
                     condition_type="FaultIntakeReady", action_class="deploy",
-                    remediation="Run `make infra-gcp-apply ENV=test` to restore the test environment's GCP WIF variables.",
+                    remediation="Run `./foodsavr setup infra gcp --env test --apply` to restore the test environment's GCP WIF variables.",
                 ))
             elif poll_enabled != "true":
                 components.append(_component(
                     "observability", "fault-intake", "0/1", "Suspended", "TelemetryPollDisabled",
                     f"WIF configured, but {obs['telemetryPollVar']}={poll_enabled or 'unset'}.",
                     condition_type="FaultIntakeReady", action_class="deploy",
-                    remediation="Run `make monitoring` to enable TELEMETRY_POLL_ENABLED if pull polling is desired.",
+                    remediation="Run `./foodsavr setup monitoring` to enable TELEMETRY_POLL_ENABLED if pull polling is desired.",
                 ))
             elif fork:
                 components.append(_component(
@@ -1073,7 +1073,7 @@ def observe_agent_system(
                     "observability", "audit", "0/1", "Unknown", "Unknown",
                     f"No published snapshot on {obs.get('auditHistoryRef') or 'agent-audit-history'}:{obs.get('auditHistoryPath') or 'audits/history.jsonl'}.",
                     condition_type="AuditFresh",
-                    remediation="Wait for the nightly audit to publish, or dispatch `make agent-audit`.",
+                    remediation="Wait for the nightly audit to publish, or dispatch `./foodsavr agents audit`.",
                 ))
             else:
                 end = _parse_iso(snapshot.get("end") or snapshot.get("completed_at"))
@@ -1144,7 +1144,7 @@ def observe_agent_system(
                     "delivery", "promote-channels", "0/1", "Unknown", "NoPromoteRun",
                     f"No {delivery['promoteWorkflow']} run for '{delivery.get('promoteRunName', 'promotion')}' found within the search budget.",
                     condition_type="ReleasePipelineReady", action_class="deploy",
-                    remediation="Run `make promote` or wait for the scheduled promotion so a promotion run exists.",
+                    remediation="Run `./foodsavr deploy promote` or wait for the scheduled promotion so a promotion run exists.",
                 ))
             elif TOPOLOGY_CHANNELS[topology] and conclusion in {"failure", "timed_out", "startup_failure"}:
                 repair_pr = _find_open_channel_repair_pr(root, gh_api)

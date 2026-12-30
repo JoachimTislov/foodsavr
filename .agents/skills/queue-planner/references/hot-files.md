@@ -16,7 +16,7 @@ The count finds files; the conventions below are what the history does not show.
 
 | Seam | Convention |
 |---|---|
-| `assets/translations/en.json`, `nb.json` | Each lane owns one namespace slot: a new top-level namespace or a new sub-object inside an existing one, inserted at a named **anchor** (directly after a named block). Anchors sit at least 7 lines from every other lane's anchor and every locked hunk, so rebases never touch adjacent lines. Same anchor in every locale; `make check` runs the locale check. |
+| `assets/translations/en.json`, `nb.json` | Each lane owns one namespace slot: a new top-level namespace or a new sub-object inside an existing one, inserted at a named **anchor** (directly after a named block). Anchors sit at least 7 lines from every other lane's anchor and every locked hunk, so rebases never touch adjacent lines. Same anchor in every locale; `./foodsavr check` runs the locale check. |
 | `lib/register_module.dart`, `lib/main.dart` (DI and startup) | One owning lane per batch. Other lanes construct their objects where they are used, or wait. The generated DI file is `lib/injection.config.dart`; it is gitignored, so it is never a footprint path. |
 | `assets/changelog/en.md`, `nb.md` | Each user-visible lane appends one bullet at the end of the topmost date section, in both files. A rebase conflict keeps both bullets. |
 | `specs/status.md`, `data-model.md`, `schemas/*.json`, `contracts/*` | One owning lane per file per batch. A shape change ships in the PR that changes the code (ADR 0004), so two lanes that change one schema are serialized, never parallel. |
@@ -39,7 +39,7 @@ One lane per batch owns each file; a second lane needs a stack or the next batch
 | `lib/services/firebase_auth_service.dart` | Sign-in, sign-up, sign-out, deletion; #330, #334, #354 all change it. |
 | `lib/services/collection_service.dart` | Defaults, deletion, membership. |
 | `lib/services/receipt_ingestion_service.dart` | Receipt placement, expiry, metadata. |
-| `.github/workflows/pull-request.yml`, `scripts/ci/*`, `make/*.mk` | CI selection and test running; #305 and #366 both change them. |
+| `.github/workflows/pull-request.yml`, `scripts/ci/*`, `scripts/cli/*` | CI selection, test running, and developer CLI; #305 and #366 both change them. |
 | `scripts/agents/agentctl.py`, `scripts/agents/test_agentctl.py` | The most-changed files in the repository. |
 
 ## Environment gotchas for lane briefs
@@ -47,4 +47,4 @@ One lane per batch owns each file; a second lane needs a stack or the next batch
 - CI pins a Flutter version newer than the local default. Run checks with the pinned SDK (`~/flutter-3.47.6/bin` first on `PATH`) or results diverge from CI.
 - Firestore rules are tracked in `firestore.rules` and tested in the emulator (ADR 0010). A rule change ships in the PR of the lane that owns `firestore.rules` for the batch; it needs no owner action.
 - The label workflow derives `area/*`, `risk/*`, and `domain/*` labels on pull requests from the changed files and preserves curated labels on issues; lanes do not hand-edit them on pull requests.
-- A pre-push or `make push` failure in an unrelated area is a blocker to report with its output; push stays blocked rather than bypassed.
+- A pre-push or `./foodsavr work push` failure in an unrelated area is a blocker to report with its output; push stays blocked rather than bypassed.

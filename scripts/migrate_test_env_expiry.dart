@@ -190,7 +190,7 @@ Future<void> main() async {
 
   if (!await migration.checkEmulators()) {
     print('Error: Firebase Emulators are not running.');
-    print('   Please run "make start-firebase-emulators" first.');
+    print('   Please run "./foodsavr run emulators start" first.');
     exit(1);
   }
 

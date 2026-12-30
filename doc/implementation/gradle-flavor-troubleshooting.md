@@ -53,12 +53,12 @@ This fallback covers two cases where Gradle does not block execution:
 
 Always provide a flavor when running or building native targets.
 
-Use the `Makefile` targets, which pass the required `--flavor` and environment
+Use the `./foodsavr` CLI, which passes the required `--flavor` and environment
 flags automatically:
 
 ```bash
-make run-dev     # Runs the development flavor with local emulators
-make run-prod    # Runs the production flavor
+./foodsavr run dev    # Runs the development flavor with local emulators
+./foodsavr run prod   # Runs the production flavor
 ```
 
 If you invoke the Flutter CLI directly, append `--flavor`:

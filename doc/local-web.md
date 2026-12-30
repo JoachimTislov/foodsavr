@@ -4,7 +4,7 @@ Run the app in Chrome against the local Firebase emulators with one command.
 
 ## Prerequisites
 
-- Flutter **3.47.6**, the version CI pins in [`.github/workflows/_reusable-dart-checks.yml`](../.github/workflows/_reusable-dart-checks.yml). `make deps` checks `flutter` on `PATH` and stops when it does not match. `python3 scripts/ci/local_ci.py --flutter-bin` prints a matching binary when local-ci has installed one.
+- Flutter **3.47.6**, the version CI pins in [`.github/workflows/_reusable-dart-checks.yml`](../.github/workflows/_reusable-dart-checks.yml). `./foodsavr run deps` checks `flutter` on `PATH` and stops when it does not match. `python3 scripts/ci/local_ci.py --flutter-bin` prints a matching binary when local-ci has installed one.
 - The [Firebase CLI](https://firebase.google.com/docs/cli) (`firebase` on `PATH`). CI uses `firebase-tools@15`.
 - Google Chrome.
 - Node.js, which the Firebase CLI uses, and `lsof`, which the port check uses.
@@ -16,26 +16,26 @@ No manual `flutter pub get`, `dart run build_runner`, or `scripts/link_local_fil
 From a checkout or a fresh worktree:
 
 ```bash
-make dev-chrome
+./foodsavr run chrome
 ```
 
 What it does:
 
-1. `make deps` checks the Flutter pin, runs `flutter pub get`, and runs `dart run build_runner build` when a `part` file (`*.g.dart` or `*.freezed.dart`) is missing.
-2. `make start-firebase-emulators` links `firebase.json` from the main worktree when that file exists. Otherwise it writes the same emulator config CI uses: Auth **4337**, Firestore **8737**, UI **4077**, rules from `firestore.rules`.
+1. `./foodsavr run deps` checks the Flutter pin, runs `flutter pub get`, and runs `dart run build_runner build` when a `part` file (`*.g.dart` or `*.freezed.dart`) is missing.
+2. `./foodsavr run emulators start` links `firebase.json` from the main worktree when that file exists. Otherwise it writes the same emulator config CI uses: Auth **4337**, Firestore **8737**, UI **4077**, rules from `firestore.rules`.
 3. Starts the emulators when those ports are free, then runs `flutter run -d chrome`.
 
 The app uses Auth on 4337 and Firestore on 8737 (`lib/utils/config.dart`). The ports sit off the Firebase defaults on purpose, so a server already on 8080 cannot block the emulators. Both the host and the ports are overridable (`--dart-define=EMULATOR_HOST=...`, `EMULATOR_AUTH_PORT`, `EMULATOR_FIRESTORE_PORT`). Web defaults to `localhost`.
 
 ## Occupied ports
 
-If 8737, 4337, or the emulator UI port 4077 is already taken, startup names the port and stops. When this user can see the listener, it also names the process and pid. A listener in another network namespace (for example `docker-proxy` on 8737 while 4337 is free) is still reported, without a process name. Free the port, or stop a previous suite with `make kill-firebase-emulators`, and run `make dev-chrome` again.
+If 8737, 4337, or the emulator UI port 4077 is already taken, startup names the port and stops. When this user can see the listener, it also names the process and pid. A listener in another network namespace (for example `docker-proxy` on 8737 while 4337 is free) is still reported, without a process name. Free the port, or stop a previous suite with `./foodsavr run emulators stop`, and run `./foodsavr run chrome` again.
 
 When both 8737 and 4337 are already the Firebase emulators (Java or Node), startup leaves them running.
 
 ## Harness library path
 
-Some agent shells set `LD_LIBRARY_PATH` to a toolchain that makes the Firebase CLI's Node fail with a `GLIBCXX` error. `make start-firebase-emulators` clears `LD_LIBRARY_PATH` for the `firebase` process only. To start the CLI yourself:
+Some agent shells set `LD_LIBRARY_PATH` to a toolchain that makes the Firebase CLI's Node fail with a `GLIBCXX` error. `./foodsavr run emulators start` clears `LD_LIBRARY_PATH` for the `firebase` process only. To start the CLI yourself:
 
 ```bash
 env -u LD_LIBRARY_PATH firebase emulators:start --project demo-project

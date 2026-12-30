@@ -18,5 +18,5 @@ metadata:
 
 1. Find used keys: `scripts/locale/find_untranslated_keys.sh`.
 2. Add keys to all locales at once: `scripts/locale/add_locale_key.sh "key1" "val1" "key2" "val2"`.
-3. Generate stubs for missing keys: `make generate-locales`; remove unused keys: `make locale-clean`.
-4. Done when `make locale-check` passes (every used key present in every locale, no unused keys).
+3. Generate stubs for missing keys: `./foodsavr check locales generate`; remove unused keys: `./foodsavr check locales clean`.
+4. Done when `./foodsavr check locales check` passes (every used key present in every locale, no unused keys).

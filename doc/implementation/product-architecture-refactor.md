@@ -85,6 +85,6 @@ class ShoppingListItem {
 3.  **Product Form**: Split into "Edit Registry Info" and "Add to Collection" (with quantity/expiry prompt).
 
 ## Verification
-- `make check` (Expect many initial failures, resolved incrementally).
+- `./foodsavr check` (Expect many initial failures, resolved incrementally).
 - Unit tests for new JSON parsing.
 - Integration test for Shopping List -> Inventory conversion.

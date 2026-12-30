@@ -1401,7 +1401,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"agent-review=on ({AGENT_REVIEW_VAR} set): a head-bound review attestation is required.")
     else:
         print(f"agent-review=off ({AGENT_REVIEW_VAR} unset or false): merges need no agent-review attestation; "
-              f"request one with @foodsavr-agent review or make agent-review.")
+              f"request one with @foodsavr-agent review or ./foodsavr pr review.")
     if bypass and not auto_merge:
         print(f"warning: {BYPASS_PAUSE_WARNING}")
     if bypass:
