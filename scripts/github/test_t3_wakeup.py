@@ -171,9 +171,21 @@ class HappyPathTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         payload = json.loads(calls[0][0].data.decode("utf-8"))
         self.assertNotIn("pr", payload)
+        self.assertNotIn("issue", payload)
         self.assertNotIn("head_sha", payload)
         self.assertNotIn("status", payload)
         self.assertEqual(payload["event"], "merge-gate")
+
+    def test_issue_field_serialized_separately_from_pr(self):
+        rc, _, _, calls = run_main(
+            ["--event", "agent-implement", "--repo", "acme/foodsavr", "--issue", "456", "--status", "succeeded"],
+            {t3_wakeup.WEBHOOK_ENV: WEBHOOK},
+        )
+        self.assertEqual(rc, 0)
+        payload = json.loads(calls[0][0].data.decode("utf-8"))
+        self.assertEqual(payload["issue"], 456)
+        self.assertNotIn("pr", payload)
+        self.assertEqual(payload["status"], "succeeded")
 
     def test_custom_timeout_is_bounded(self):
         rc, _, _, calls = run_main(

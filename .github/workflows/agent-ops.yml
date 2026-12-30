@@ -490,7 +490,7 @@ jobs:
         if: always() && needs.implement.outputs.changed == 'true'
         env:
           T3_WAKEUP_WEBHOOK_URL: ${{ secrets.T3_WAKEUP_WEBHOOK_URL }}
-        run: python3 scripts/github/t3_wakeup.py --event agent-implement --repo "${{ github.repository }}" --pr "$ISSUE" --status "${{ needs.implement.outputs.status || job.status }}" --soft-fail
+        run: python3 scripts/github/t3_wakeup.py --event agent-implement --repo "${{ github.repository }}" --issue "$ISSUE" --status "${{ needs.implement.outputs.status || job.status }}" --soft-fail
 
   # --- review -------------------------------------------------------------------
 
