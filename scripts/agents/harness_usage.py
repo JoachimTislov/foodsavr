@@ -11,6 +11,10 @@ Probes installed harnesses directly (Claude CLI, Codex app-server, Antigravity
 Cloud Code quota API) with strict bounded timeouts and fail-open semantics so CI
 can skip exhausted subscriptions and pick the harness with the most remaining
 headroom without introducing a third-party model proxy.
+
+When running locally, the T3 Code CLI's cached usage limits (`t3 usage limits`)
+are consulted first; providers it covers skip the direct probe, and any T3
+failure falls back to the direct probes below.
 """
 
 from __future__ import annotations
@@ -47,6 +51,18 @@ ANTIGRAVITY_USER_AGENT_CL = "963137146"
 CLAUDE_OAUTH_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 CLAUDE_OAUTH_USER_AGENT = "claude-code/2.1.326"
 SUPPORTED_PROVIDERS = ("claude", "codex", "antigravity")
+T3_SOURCE = "t3-cli"
+T3_DISABLE_VALUES = frozenset({"1", "true", "yes"})
+T3_DRIVER_PROVIDERS = {
+    "claudeagent": "claude",
+    "claude-code": "claude",
+    "claude": "claude",
+    "codex": "codex",
+    "antigravity": "antigravity",
+    "cursor": "cursor",
+    "copilot": "copilot",
+    "grok": "grok",
+}
 
 
 def utc_now() -> datetime:
@@ -183,6 +199,7 @@ class UsageWindow:
     model_id: str | None = None
     disabled: bool = False
     is_extra_usage: bool = False
+    blocking: bool = True
 
     def is_reset(self, now: datetime) -> bool:
         reset_dt = parse_iso(self.resets_at)
@@ -223,6 +240,8 @@ class UsageWindow:
             payload["disabled"] = True
         if self.is_extra_usage:
             payload["is_extra_usage"] = True
+        if not self.blocking:
+            payload["blocking"] = False
         return payload
 
 
@@ -235,9 +254,10 @@ class HarnessUsageSnapshot:
     fetched_at: str = ""
     plan_type: str | None = None
     error: str | None = None
+    source: str | None = None  # e.g. "t3-cli" when read from the local T3 Code cache
 
     def blocking_windows(self) -> tuple[UsageWindow, ...]:
-        return tuple(w for w in self.windows if not w.is_extra_usage)
+        return tuple(w for w in self.windows if w.blocking and not w.is_extra_usage)
 
     def exhausted(self, now: datetime, threshold: float = DEFAULT_EXHAUSTION_THRESHOLD) -> bool:
         if self.status != "ok":
@@ -274,6 +294,8 @@ class HarnessUsageSnapshot:
             payload["plan_type"] = self.plan_type
         if self.error:
             payload["error"] = self.error
+        if self.source:
+            payload["source"] = self.source
         return payload
 
 
@@ -1089,6 +1111,152 @@ def earliest_quota_reset(
     return iso_utc(min(resets)) if resets else None
 
 
+# ---------------------------------------------------------------------------
+# T3 Code cached usage bridge (local-only, fail-open)
+# ---------------------------------------------------------------------------
+
+def _t3_provider_name(driver: Any) -> str | None:
+    if not isinstance(driver, str):
+        return None
+    return T3_DRIVER_PROVIDERS.get(driver.strip().lower())
+
+
+def _t3_reset_iso(value: Any) -> str | None:
+    if isinstance(value, str):
+        reset = parse_iso(value)
+        return iso_utc(reset) if reset is not None else None
+    return _epoch_to_iso(value)
+
+
+def _parse_t3_window(window: Mapping[str, Any], index: int) -> UsageWindow | None:
+    used_raw = window.get("usedPercent")
+    if isinstance(used_raw, (int, float)) and not isinstance(used_raw, bool):
+        used_percent = float(used_raw)
+    else:
+        remaining_raw = window.get("remainingPercent")
+        if not isinstance(remaining_raw, (int, float)) or isinstance(remaining_raw, bool):
+            return None
+        used_percent = 100.0 - float(remaining_raw)
+    win_id = str(window.get("id") or f"t3-window-{index}")
+    duration: int | None = None
+    duration_raw = window.get("windowDurationSeconds")
+    if isinstance(duration_raw, (int, float)) and not isinstance(duration_raw, bool) and duration_raw > 0:
+        duration = int(duration_raw // 60)
+    blocking_raw = window.get("blocking")
+    return UsageWindow(
+        id=win_id,
+        label=str(window.get("label") or window.get("kind") or win_id),
+        used_percent=round(_clamp(used_percent), 2),
+        window_duration_mins=duration,
+        resets_at=_t3_reset_iso(window.get("resetsAt")),
+        blocking=blocking_raw is None or bool(blocking_raw),
+    )
+
+
+def _parse_t3_limits_report(
+    payload: Mapping[str, Any],
+    *,
+    providers: list[str] | tuple[str, ...] | None,
+    now: datetime,
+) -> dict[str, HarnessUsageSnapshot]:
+    report = payload.get("limitsReport") if isinstance(payload.get("limitsReport"), Mapping) else payload
+    accounts = report.get("accounts")
+    if not isinstance(accounts, list):
+        return {}
+    requested = set(providers) if providers is not None else None
+    read_at = parse_iso(report.get("readAt")) or now
+    snapshots: dict[str, HarnessUsageSnapshot] = {}
+    for account in accounts:
+        if not isinstance(account, Mapping):
+            continue
+        provider = _t3_provider_name(account.get("driver"))
+        if provider is None or provider in snapshots:
+            continue
+        if requested is not None and provider not in requested:
+            continue
+        limits = account.get("limits") if isinstance(account.get("limits"), Mapping) else {}
+        raw_windows = limits.get("windows") if isinstance(limits.get("windows"), list) else []
+        windows = [
+            window
+            for index, item in enumerate(raw_windows)
+            if isinstance(item, Mapping) and (window := _parse_t3_window(item, index)) is not None
+        ]
+        if not windows:
+            continue
+        checked_at = parse_iso(limits.get("checkedAt")) or read_at
+        snapshots[provider] = HarnessUsageSnapshot(
+            provider=provider,
+            status="ok",
+            windows=tuple(windows),
+            auth_mode="subscription",
+            fetched_at=iso_utc(checked_at),
+            plan_type=str(account.get("plan") or "").strip() or None,
+            source=T3_SOURCE,
+        )
+    return snapshots
+
+
+def _t3_limits_runner(argv: list[str], environ: Mapping[str, str], timeout: float) -> str:
+    completed = subprocess.run(
+        argv,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=dict(environ),
+        timeout=timeout,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise subprocess.CalledProcessError(completed.returncode, argv)
+    return completed.stdout or ""
+
+
+def t3_usage_probe_enabled(environ: Mapping[str, str]) -> bool:
+    if environ.get("GITHUB_ACTIONS"):
+        return False
+    if environ.get("FOODSAVR_DISABLE_T3_USAGE", "").strip().lower() in T3_DISABLE_VALUES:
+        return False
+    return True
+
+
+def probe_t3_usage_limits(
+    providers: list[str] | tuple[str, ...] | None = None,
+    *,
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    command: str = "t3",
+    env: Mapping[str, str] | None = None,
+    now: datetime | None = None,
+    runner: Callable[[list[str], Mapping[str, str], float], str] | None = None,
+) -> dict[str, HarnessUsageSnapshot]:
+    """Read the local T3 Code CLI's cached usage limits; fail open to {}.
+
+    Runs `t3 usage limits` (bounded timeout, no stdin) and parses the
+    `limitsReport` JSON. Any skip condition (CI, opt-out, missing binary),
+    failure (non-zero exit such as ServerOwnsDatabaseError, timeout,
+    non-JSON output), or unparsable account is swallowed and {} returned so
+    callers fall back to the direct per-provider probes.
+    """
+    ref = now or utc_now()
+    environ = os.environ if env is None else env
+    if not t3_usage_probe_enabled(environ):
+        return {}
+    # An explicitly supplied env without PATH must not leak the real PATH.
+    search_path = environ.get("PATH")
+    binary = shutil.which(command, path=search_path) if search_path else None
+    if binary is None:
+        return {}
+    run = runner or _t3_limits_runner
+    try:
+        stdout = run([binary, "usage", "limits"], environ, timeout)
+        payload = json.loads(stdout)
+    except Exception:  # noqa: BLE001 - the T3 bridge always fails open
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    return _parse_t3_limits_report(payload, providers=providers, now=ref)
+
+
 def probe_all(
     providers: list[str] | tuple[str, ...] = SUPPORTED_PROVIDERS,
     *,
@@ -1131,8 +1299,16 @@ def probe_all(
         return result
 
     names = list(dict.fromkeys(providers))
-    with ThreadPoolExecutor(max_workers=len(SUPPORTED_PROVIDERS)) as executor:
-        return dict(zip(names, executor.map(probe, names)))
+    try:
+        t3_snapshots = probe_t3_usage_limits(names, timeout=timeout, env=environ, now=ref)
+    except Exception:  # noqa: BLE001 - the T3 bridge fails open to direct probes
+        t3_snapshots = {}
+    remaining = [name for name in names if name not in t3_snapshots]
+    probed: dict[str, HarnessUsageSnapshot] = {}
+    if remaining:
+        with ThreadPoolExecutor(max_workers=len(SUPPORTED_PROVIDERS)) as executor:
+            probed = dict(zip(remaining, executor.map(probe, remaining)))
+    return {name: t3_snapshots[name] if name in t3_snapshots else probed[name] for name in names}
 
 
 # ---------------------------------------------------------------------------
