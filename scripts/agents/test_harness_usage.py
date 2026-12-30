@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,6 +19,81 @@ sys.path.insert(0, str(ROOT / "scripts/agents"))
 import harness_usage as hu  # noqa: E402
 
 NOW = datetime(2026, 11, 22, 12, 0, 0, tzinfo=timezone.utc)
+T3_CODEX_RESET_EPOCH = int(datetime(2026, 12, 31, tzinfo=timezone.utc).timestamp())
+T3_LIMITS_REPORT = {
+    "readAt": "2026-12-30T20:00:00Z",
+    "cached": True,
+    "accounts": [
+        {
+            "id": "acc-claude",
+            "driver": "claudeAgent",
+            "displayName": "Claude Max",
+            "plan": "max5",
+            "limits": {
+                "checkedAt": "2026-12-30T19:59:00Z",
+                "windows": [
+                    {
+                        "id": "five_hour",
+                        "label": "5h",
+                        "kind": "session",
+                        "usedPercent": 42,
+                        "remainingPercent": 58,
+                        "resetsAt": "2026-12-30T23:00:00Z",
+                        "windowDurationSeconds": 18000,
+                        "blocking": True,
+                    }
+                ],
+            },
+        },
+        {
+            "id": "acc-codex",
+            "driver": "codex",
+            "displayName": "Codex Pro",
+            "plan": "pro",
+            "limits": {
+                "checkedAt": "2026-12-30T19:58:00Z",
+                "windows": [
+                    {
+                        "id": "weekly",
+                        "label": "7d",
+                        "kind": "weekly",
+                        "remainingPercent": 25,
+                        "resetsAt": T3_CODEX_RESET_EPOCH,
+                        "windowDurationSeconds": 604800,
+                    }
+                ],
+            },
+        },
+        {
+            "id": "acc-antigravity",
+            "driver": "antigravity",
+            "displayName": "Antigravity",
+            "plan": "free",
+            "limits": {
+                "checkedAt": "2026-12-30T19:57:00Z",
+                "windows": [
+                    {
+                        "id": "five_hour",
+                        "label": "5h",
+                        "kind": "session",
+                        "usedPercent": 10,
+                        "resetsAt": "2026-12-30T22:00:00Z",
+                        "windowDurationSeconds": 18000,
+                        "blocking": True,
+                    },
+                    {
+                        "id": "extra",
+                        "label": "extra",
+                        "kind": "session",
+                        "usedPercent": 99,
+                        "resetsAt": "2026-12-30T21:00:00Z",
+                        "blocking": False,
+                    },
+                ],
+            },
+        },
+    ],
+}
 
 
 def _write_exec(path: Path, body: str) -> Path:
@@ -373,6 +449,194 @@ class RankingTest(unittest.TestCase):
         self.assertEqual(eligible, [])
         self.assertTrue(meta["all_exhausted"])
         self.assertEqual(set(meta["skipped"]), {"claude", "codex"})
+
+
+class T3UsageBridgeTest(unittest.TestCase):
+    @staticmethod
+    def _fake_t3_env(tmp: str, stdout: str, exit_code: int = 0) -> dict[str, str]:
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        payload_file = Path(tmp) / "t3-stdout.txt"
+        payload_file.write_text(stdout, encoding="utf-8")
+        script = (
+            f"#!{sys.executable}\n"
+            "import sys\n"
+            f"sys.stdout.write(open({str(payload_file)!r}, encoding='utf-8').read())\n"
+            f"sys.exit({exit_code})\n"
+        )
+        _write_exec(bin_dir / "t3", script)
+        return {"PATH": str(bin_dir)}
+
+    def test_parses_limits_report_for_claude_codex_and_antigravity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._fake_t3_env(tmp, json.dumps(T3_LIMITS_REPORT))
+            snaps = hu.probe_t3_usage_limits(["claude", "codex", "antigravity"], env=env, now=NOW)
+        self.assertEqual(set(snaps), {"claude", "codex", "antigravity"})
+
+        claude = snaps["claude"]
+        self.assertEqual(
+            (claude.status, claude.source, claude.plan_type, claude.auth_mode),
+            ("ok", "t3-cli", "max5", "subscription"),
+        )
+        self.assertEqual(claude.fetched_at, "2026-12-30T19:59:00Z")
+        window = claude.windows[0]
+        self.assertEqual((window.id, window.label, window.used_percent), ("five_hour", "5h", 42.0))
+        self.assertEqual(window.window_duration_mins, 300)
+        self.assertEqual(window.resets_at, "2026-12-30T23:00:00Z")
+        self.assertTrue(window.blocking)
+        self.assertEqual(claude.min_remaining_percent(NOW), 58.0)
+
+        codex = snaps["codex"]
+        codex_window = codex.windows[0]
+        self.assertEqual(codex.plan_type, "pro")
+        self.assertEqual(codex.fetched_at, "2026-12-30T19:58:00Z")
+        self.assertEqual(codex_window.used_percent, 75.0)  # 100 - remainingPercent fallback
+        self.assertEqual(codex_window.window_duration_mins, 10080)
+        self.assertEqual(codex_window.resets_at, "2026-12-31T00:00:00Z")  # epoch resetsAt
+        self.assertTrue(codex_window.blocking)  # absent blocking flag defaults to blocking
+
+        antigravity = snaps["antigravity"]
+        self.assertEqual(len(antigravity.windows), 2)
+        self.assertEqual(antigravity.min_remaining_percent(NOW), 90.0)  # non-blocking 99% window excluded
+        self.assertFalse(antigravity.exhausted(NOW))
+
+    def test_normalizes_driver_aliases_and_skips_unknown_drivers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._fake_t3_env(tmp, "{}")
+            report = {
+                "readAt": "2026-12-30T20:00:00Z",
+                "accounts": [
+                    {"driver": "claude-code", "limits": {"windows": [{"id": "five_hour", "usedPercent": 30}]}},
+                    {"driver": "claude", "limits": {"windows": [{"id": "five_hour", "usedPercent": 10}]}},
+                    {"driver": "cursor", "limits": {"windows": [{"id": "monthly", "usedPercent": 5}]}},
+                    {"driver": "unknown-harness", "limits": {"windows": [{"id": "x", "usedPercent": 1}]}},
+                    {"driver": "codex", "limits": {"windows": []}},
+                ],
+            }
+            snaps = hu.probe_t3_usage_limits(
+                ["claude", "cursor"], env=env, now=NOW, runner=lambda argv, env, timeout: json.dumps(report),
+            )
+        self.assertEqual(set(snaps), {"claude", "cursor"})
+        self.assertEqual(snaps["claude"].windows[0].used_percent, 30.0)  # first account for a driver wins
+        self.assertEqual(snaps["cursor"].windows[0].used_percent, 5.0)
+
+    def test_probe_all_uses_t3_snapshot_and_probes_the_rest_directly(self):
+        from unittest.mock import patch
+
+        t3_snap = hu.HarnessUsageSnapshot(
+            "claude", "ok", (hu.UsageWindow("five_hour", "5h", 42.0, resets_at=hu.iso_utc(NOW + timedelta(hours=2))),),
+            fetched_at=hu.iso_utc(NOW), source="t3-cli",
+        )
+        direct_snap = hu.HarnessUsageSnapshot(
+            "codex", "ok", (hu.UsageWindow("codex-5h", "5h", 25.0),), fetched_at=hu.iso_utc(NOW),
+        )
+        with patch.object(hu, "probe_t3_usage_limits", return_value={"claude": t3_snap}) as t3_probe, \
+                patch.object(hu, "probe_provider", return_value=direct_snap) as direct:
+            snapshots = hu.probe_all(["claude", "codex"], env={}, now=NOW)
+        self.assertIs(snapshots["claude"], t3_snap)
+        self.assertIs(snapshots["codex"], direct_snap)
+        t3_probe.assert_called_once_with(
+            ["claude", "codex"], timeout=hu.DEFAULT_TIMEOUT_SECONDS, env={}, now=NOW,
+        )
+        direct.assert_called_once_with("codex", timeout=hu.DEFAULT_TIMEOUT_SECONDS, env={}, now=NOW)
+
+    def test_probe_all_end_to_end_uses_t3_for_covered_providers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = {"readAt": T3_LIMITS_REPORT["readAt"], "accounts": [T3_LIMITS_REPORT["accounts"][0]]}
+            env = self._fake_t3_env(tmp, json.dumps(report))
+            snapshots = hu.probe_all(["claude", "codex"], env=env, now=NOW)
+        self.assertEqual(snapshots["claude"].source, "t3-cli")
+        self.assertEqual(snapshots["claude"].min_remaining_percent(NOW), 58.0)
+        self.assertEqual(snapshots["codex"].status, "unavailable")  # no codex binary on the fake PATH
+
+    def test_t3_probe_failures_fail_open_to_direct_probes(self):
+        from unittest.mock import patch
+
+        direct_snap = hu.HarnessUsageSnapshot(
+            "claude", "ok", (hu.UsageWindow("claude-5h", "5h", 25.0),), fetched_at=hu.iso_utc(NOW),
+        )
+        for failure in (
+            subprocess.CalledProcessError(1, ["t3", "usage", "limits"]),  # e.g. ServerOwnsDatabaseError
+            subprocess.TimeoutExpired(cmd=["t3", "usage", "limits"], timeout=hu.DEFAULT_TIMEOUT_SECONDS),
+        ):
+            with self.subTest(failure=type(failure).__name__):
+                with patch.object(hu, "probe_t3_usage_limits", side_effect=failure), \
+                        patch.object(hu, "probe_provider", return_value=direct_snap) as direct:
+                    snapshots = hu.probe_all(["claude"], env={}, now=NOW)
+                self.assertIs(snapshots["claude"], direct_snap)
+                direct.assert_called_once_with("claude", timeout=hu.DEFAULT_TIMEOUT_SECONDS, env={}, now=NOW)
+        for stdout in ("ServerOwnsDatabaseError: another process owns the database", "not json", "[]", '"text"', '{"accounts": "nope"}'):
+            with self.subTest(stdout=stdout), tempfile.TemporaryDirectory() as tmp:
+                env = self._fake_t3_env(tmp, "{}")
+                self.assertEqual(hu.probe_t3_usage_limits(
+                    ["claude"], env=env, now=NOW, runner=lambda argv, env, timeout: stdout,
+                ), {})
+        # probe_all falls back to direct probes when T3 reports nothing at all
+        with patch.object(hu, "probe_t3_usage_limits", return_value={}) as t3_probe, \
+                patch.object(hu, "probe_provider", return_value=direct_snap) as direct:
+            snapshots = hu.probe_all(["claude", "codex"], env={}, now=NOW)
+        self.assertEqual(t3_probe.call_count, 1)
+        self.assertEqual({call.args[0] for call in direct.call_args_list}, {"claude", "codex"})
+        self.assertTrue(all(snap is direct_snap for snap in snapshots.values()))
+
+    def test_t3_nonzero_exit_fails_open_end_to_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._fake_t3_env(
+                tmp, "ServerOwnsDatabaseError: Another T3 Code process owns the database.", exit_code=1,
+            )
+            self.assertEqual(hu.probe_t3_usage_limits(["claude"], env=env, now=NOW), {})
+
+    def test_opt_out_flags_never_invoke_t3(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            marker = Path(tmp) / "invoked"
+            _write_exec(
+                bin_dir / "t3",
+                f"#!{sys.executable}\nfrom pathlib import Path\nPath({str(marker)!r}).write_text('x')\n",
+            )
+            for extra in (
+                {"GITHUB_ACTIONS": "true"},
+                {"FOODSAVR_DISABLE_T3_USAGE": "1"},
+                {"FOODSAVR_DISABLE_T3_USAGE": "true"},
+                {"FOODSAVR_DISABLE_T3_USAGE": "YES"},
+            ):
+                with self.subTest(extra=extra):
+                    env = {"PATH": str(bin_dir), **extra}
+                    self.assertEqual(hu.probe_t3_usage_limits(["claude"], env=env, now=NOW), {})
+                    self.assertFalse(marker.exists())
+
+    def test_missing_t3_binary_is_skipped_without_runner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "empty"
+            empty.mkdir()
+            self.assertEqual(hu.probe_t3_usage_limits(["claude"], env={"PATH": str(empty)}, now=NOW), {})
+            # An explicitly supplied env without PATH must not leak the real PATH.
+            self.assertEqual(hu.probe_t3_usage_limits(["claude"], env={"HOME": tmp}, now=NOW), {})
+
+    def test_t3_snapshots_exhaust_and_rank_like_direct_probes(self):
+        reset = hu.iso_utc(NOW + timedelta(hours=2))
+        report = {
+            "readAt": "2026-12-30T20:00:00Z",
+            "accounts": [
+                {"driver": "claudeAgent", "limits": {"checkedAt": "2026-12-30T19:59:00Z", "windows": [
+                    {"id": "five_hour", "label": "5h", "usedPercent": 97, "resetsAt": reset, "blocking": True},
+                ]}},
+                {"driver": "codex", "limits": {"checkedAt": "2026-12-30T19:58:00Z", "windows": [
+                    {"id": "weekly", "label": "7d", "usedPercent": 40, "resetsAt": reset, "blocking": True},
+                ]}},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._fake_t3_env(tmp, json.dumps(report))
+            snaps = hu.probe_t3_usage_limits(["claude", "codex"], env=env, now=NOW)
+        eligible, meta = hu.rank_providers_by_quota(["claude", "codex"], snaps, now=NOW)
+        self.assertEqual(eligible, ["codex"])
+        self.assertIn("claude", meta["skipped"])
+        self.assertEqual(meta["headroom"]["claude"], 0.0)
+        self.assertEqual(meta["headroom"]["codex"], 60.0)
+        self.assertTrue(meta["has_live_quota"])
+        self.assertEqual(hu.earliest_quota_reset(["claude"], snaps, now=NOW), reset)
 
 
 class QuotaCacheTest(unittest.TestCase):
