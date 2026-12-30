@@ -106,16 +106,7 @@
             "maxAuditAgeHours": { "type": "integer", "minimum": 1 },
             "faultIntakeWorkflow": { "type": "string", "minLength": 1 },
             "faultIntakeRunName": { "type": "string", "minLength": 1 },
-            "faultIntakeAuthJob": { "type": "string", "minLength": 1 },
-            "transcriptArchive": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["configFile", "verifyBucket"],
-              "properties": {
-                "configFile": { "type": "string", "minLength": 1 },
-                "verifyBucket": { "type": "boolean" }
-              }
-            }
+            "faultIntakeAuthJob": { "type": "string", "minLength": 1 }
           }
         },
         "delivery": {

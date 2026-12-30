@@ -446,7 +446,6 @@ class Setup:
             "facebook-sign-in": self.facebook_sign_in,
             "social-sign-in": self.social_sign_in,
             "web-monitoring": self.web_monitoring,
-            "session-archive": self.session_archive,
             "fork-actions": self.fork_actions,
             "health": self.health,
         }
@@ -960,51 +959,6 @@ class Setup:
             return action()
 
         return self.step(title, ready(), act, next_action, lambda: skipped or ready())
-
-    def session_archive(self):
-        """Agent session transcripts in Cloud Storage, in a dedicated billed project (optional)."""
-        if not self.firebase:
-            return True
-        section = load_instance_local().get("sessionArchive") or {}
-        if section.get("enabled") is False and not os.environ.get("AGENT_SESSION_PROJECT"):
-            return True
-        agentctl = "scripts/agents/agentctl"
-
-        def ready():
-            return bool(section.get("project") or os.environ.get("AGENT_SESSION_PROJECT")) and run(
-                agentctl, "sessions", "provision-archive", "--check", quiet=True,
-            ) == 0
-
-        def provision():
-            nonlocal section
-            if not (section.get("project") or os.environ.get("AGENT_SESSION_PROJECT")):
-                if not confirm("Archive agent session transcripts in Cloud Storage (needs a billed project)?"):
-                    section = {"enabled": False}
-                    save_instance_local({"sessionArchive": section})
-                    return True
-                project = input("Archive project ID (created when missing, e.g. <name>-agents): ").strip()
-                if not PROJECT_ID.fullmatch(project):
-                    print("Use 6-30 lowercase letters, digits and hyphens.")
-                    return False
-                run("gcloud", "billing", "accounts", "list")
-                billing = input("Billing account ID to link: ").strip()
-                if not billing:
-                    return False
-                section = {"project": project, "billingAccount": billing}
-                save_instance_local({"sessionArchive": section})
-            return run(agentctl, "sessions", "provision-archive", "--apply", "--link-billing") == 0
-
-        if not self.step("Session archive", ready(), provision, "Run make setup again.",
-                         lambda: section.get("enabled") is False or ready()):
-            return False
-        if self.listing or section.get("enabled") is False:
-            return True
-        # Idempotent: uploads only sessions without an archived transcript, so it
-        # also retries earlier failures; a failed upload keeps setup pending.
-        if run(agentctl, "sessions", "archive", "--all") != 0:
-            print("Session archive backfill pending. Run make setup to retry.", file=sys.stderr)
-            return False
-        return True
 
     def health(self):
         """Last step: the declared end state (scripts/setup/health.toml), the same report as make setup-verify."""

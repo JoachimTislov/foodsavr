@@ -112,13 +112,10 @@ class HealthTest(TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["remediation"], "make deploy-web ENV=test CHANNEL=daily YES=1")
 
-    def test_declined_archive_is_skipped_and_advisories_do_not_block(self):
+    def test_advisories_do_not_block(self):
         state = probe()
-        state["local_config"] = {"sessionArchive": {"enabled": False}}
-        live = FakeLive(run={"id": 1, "conclusion": "success", "html_url": "u"},
-                        scripts={"scripts/agents/agentctl": (False, "missing: bucket")})
+        live = FakeLive(run={"id": 1, "conclusion": "success", "html_url": "u"})
         report = evaluate(state, live)
-        self.assertNotIn("session-archive", checks(report))
         self.assertNotIn("workflow-secrets", checks(report))
         self.assertTrue(report["ready"])
 

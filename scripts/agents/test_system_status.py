@@ -50,13 +50,6 @@ def _healthy_local() -> ss.LocalSnapshot:
             "remote_ready": False,
             "remote_blockers": ["remote disabled"],
         },
-        archive_report={
-            "configured": True,
-            "bucket": "gs://foodsavr-agent-transcripts/sessions/",
-            "project": "foodsavr-agents",
-            "missing_steps": [],
-            "sessions_without_archive": 0,
-        },
     )
 
 
@@ -186,10 +179,10 @@ class TestObserveAgentSystem(unittest.TestCase):
             self.assertEqual(components["agent-implement"]["status"], "Ready")
             self.assertEqual(components["promote-channels"]["status"], "Ready")
             self.assertEqual(report["status"]["phase"], "Ready")
-            self.assertEqual(report["status"]["ready"], "13/13")
+            self.assertEqual(report["status"]["ready"], "12/12")
             self.assertEqual(report["status"]["reconcile"], {"owner": [], "agent": []})
             table = ss.render_table(report)
-            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=13/13", table)
+            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=12/12", table)
             self.assertNotIn("Conditions (not ready):", table)
             self.assertNotIn("Reconcile:", table)
 
@@ -201,7 +194,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             offline=True,
         )
         self.assertEqual(report["status"]["phase"], "Ready")
-        self.assertEqual(report["status"]["ready"], "3/13")
+        self.assertEqual(report["status"]["ready"], "3/12")
         self.assertTrue(report["status"]["offline"])
         remote_comps = [c for c in report["status"]["components"] if c["namespace"] != "control-plane"]
         self.assertTrue(all(c["status"] == "Unknown" and c["reason"] == "OfflineMode" for c in remote_comps))
@@ -376,7 +369,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             )
 
         self.assertEqual(report["status"]["phase"], "NotReady")
-        self.assertEqual(report["status"]["ready"], "6/13")
+        self.assertEqual(report["status"]["ready"], "5/12")
         by_name = {c["name"]: c for c in report["status"]["components"]}
         self.assertEqual(by_name["agent-implement"]["reason"], "MissingHarnessSecrets,MissingAgentApp")
         self.assertEqual(by_name["merge-gate"]["reason"], "MissingReleaseGateApp")
@@ -510,56 +503,6 @@ class TestObserveAgentSystem(unittest.TestCase):
                     self.assertNotIn("[owner] delivery/workflows:", table)
                 else:
                     self.assertEqual(agent_actions, [])
-
-    def test_archive_billing_only_is_owner_session_archive(self) -> None:
-        local = _healthy_local()
-        local.archive_report = {
-            "configured": True,
-            "bucket": "gs://foodsavr-agents-sessions/",
-            "project": "foodsavr-agents",
-            "missing_steps": ["billing"],
-            "sessions_without_archive": 78,
-        }
-        report = ss.observe_agent_system(
-            ROOT, _load_repo_manifest(), local, gh_api=_healthy_gh_api,
-        )
-        component = next(c for c in report["status"]["components"] if c["name"] == "transcript-archive")
-        self.assertEqual(component["reason"], "BillingNotLinked")
-        self.assertEqual(component["owner"], "owner")
-        self.assertEqual(component["actionClass"], "billing")
-        self.assertIn("make session-archive", component["remediation"])
-        owner_actions = [a for a in report["status"]["reconcile"]["owner"] if a["component"] == "observability/transcript-archive"]
-        self.assertEqual(owner_actions, [{
-            "component": "observability/transcript-archive",
-            "reason": "BillingNotLinked",
-            "action": "Run `make session-archive`.",
-        }])
-        table = ss.render_table(report)
-        self.assertIn("[owner] observability/transcript-archive:", table)
-        self.assertIn("make session-archive", table)
-        self.assertNotIn("[agent] observability/transcript-archive:", table)
-
-    def test_archive_missing_bucket_after_billing_is_agent(self) -> None:
-        local = _healthy_local()
-        local.archive_report = {
-            "configured": True,
-            "bucket": "gs://foodsavr-agents-sessions/",
-            "project": "foodsavr-agents",
-            "missing_steps": ["bucket"],
-            "sessions_without_archive": 78,
-        }
-        report = ss.observe_agent_system(
-            ROOT, _load_repo_manifest(), local, gh_api=_healthy_gh_api,
-        )
-        component = next(c for c in report["status"]["components"] if c["name"] == "transcript-archive")
-        self.assertEqual(component["reason"], "BucketNotFound")
-        self.assertEqual(component["owner"], "agent")
-        self.assertIn(ss.ARCHIVE_PROVISION_COMMAND, component["remediation"])
-        agent_actions = [a for a in report["status"]["reconcile"]["agent"] if a["component"] == "observability/transcript-archive"]
-        self.assertEqual(len(agent_actions), 1)
-        table = ss.render_table(report)
-        self.assertIn("[agent] observability/transcript-archive:", table)
-        self.assertNotIn("[owner] observability/transcript-archive:", table)
 
     def branch_ci(self, runs_by_branch, workflows=None):
         """Observe delivery/branch-ci with per-branch run lists."""
@@ -865,7 +808,7 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertEqual(payload["apiVersion"], ss.API_VERSION)
         self.assertEqual(payload["kind"], ss.KIND)
         self.assertTrue(payload["status"]["offline"])
-        self.assertEqual(len(payload["status"]["components"]), 14)
+        self.assertEqual(len(payload["status"]["components"]), 13)
 
         strict_bad = copy.deepcopy(_load_repo_manifest())
         strict_bad["spec"]["router"]["mode"] = "remote"
