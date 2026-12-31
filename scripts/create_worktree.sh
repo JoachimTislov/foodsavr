@@ -69,25 +69,15 @@ echo "Symlinking essential environment files..."
 SOURCE_DIR=$(git rev-parse --show-toplevel)
 bash "$SOURCE_DIR/scripts/link_local_files.sh" "$TARGET_DIR" "$SOURCE_DIR"
 
-echo "Fetching dependencies in new worktree..."
-FLUTTER_BIN=$(python3 "$SOURCE_DIR/scripts/ci/local_ci.py" --flutter-bin)
-cd "$TARGET_DIR" || exit 1
-"$FLUTTER_BIN" pub get
-git checkout -- analysis_options.yaml pubspec.lock 2>/dev/null || true
-
-echo "Generating code (build_runner) in new worktree..."
-DART_BIN="$(dirname "$(readlink -f "$FLUTTER_BIN")")/dart"
-"$DART_BIN" run build_runner build --delete-conflicting-outputs || {
-    echo "build_runner failed; worktree exists at $TARGET_DIR. Rerun 'dart run build_runner build --delete-conflicting-outputs' there." >&2
-    exit 1
-}
-
-# Repowise is normally installed by .githooks/post-checkout during `git worktree add`.
-# Re-ensure here so clones without hooksPath still get a usable index.
-echo "Ensuring Repowise index for this worktree..."
-python3 "$TARGET_DIR/scripts/setup/repowise_tool.py" ensure --soft || {
-    echo "repowise ensure failed; worktree exists at $TARGET_DIR. Rerun './foodsavr setup knowledge setup' there." >&2
-}
+# Slow setup (pub get, build_runner, Repowise) runs async so creation returns
+# in seconds; agents can rerun it ad-hoc with scripts/bootstrap_worktree.sh.
+BOOTSTRAP_LOG="$TARGET_DIR/.worktree-bootstrap.log"
+echo "Starting async bootstrap (pub get, build_runner, Repowise) in the background..."
+nohup bash "$SOURCE_DIR/scripts/bootstrap_worktree.sh" "$TARGET_DIR" "$SOURCE_DIR" \
+    >"$BOOTSTRAP_LOG" 2>&1 &
+disown || true
+echo "Bootstrap log: $BOOTSTRAP_LOG"
+echo "Ad-hoc rerun if needed: bash scripts/bootstrap_worktree.sh \"$TARGET_DIR\""
 
 echo "Worktree ready at $TARGET_DIR"
 
