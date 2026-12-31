@@ -25,6 +25,7 @@ You state the input and the outcome you want; the agent picks the path from `AGE
 | a bug to diagnose in place | `diagnosing-bugs` | a fix with a regression test |
 | a disagreement | `conflict` or `decision` | agreed terms, or one question to you |
 | a work handoff | `onboard` | a package another agent or person can start from |
+| a session to close out | `settle` | everything encoded, the session safe to delete |
 | "what is going on" | `introspect` | the instructions and state behind an action |
 
 ## Ad hoc (yours to invoke)

@@ -23,4 +23,4 @@ Sessions are ephemeral, stateless before deletion (their intent and context are 
 
 ## Settling a session
 
-When finishing a session, encode anything of value into commits (decision-bearing messages), PR bodies, issues or specs, then prune the audit buffer so the ledger and session index together stay at or below 50 records (ADR 0015). `python3 scripts/agents/check_logs.py` reports the current count and fails above the cap.
+`settle` owns the end-of-session wrap-up (ADR 0015): it encodes anything of value into commits, PR bodies, issues or specs, then prunes the audit buffer to the cap.

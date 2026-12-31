@@ -3,7 +3,7 @@ name: pr
 description: Open a pull request and write its body (summary, evidence, door, blast radius). Use when creating a PR or writing or updating a PR body.
 metadata:
   audience: agent
-  chain: "implement, pr-merge, feedback"
+  chain: "implement, pr-merge, feedback, settle"
 ---
 
 # PR
