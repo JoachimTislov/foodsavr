@@ -18,7 +18,10 @@
         "CODEX_AUTH_JSON_B64",
         "ANTIGRAVITY_OAUTH_TOKEN_B64",
         "GEMINI_API_KEY",
-        "CURSOR_AUTH_JSON_B64"
+        "CURSOR_AUTH_JSON_B64",
+        "OPENCODE_AUTH_JSON_B64",
+        "VIBE_API_KEY",
+        "COPILOT_GITHUB_TOKEN"
       ],
       "agentAppSecretsAllOf": [
         "AGENT_APP_ID",

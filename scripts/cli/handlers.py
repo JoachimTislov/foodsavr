@@ -971,7 +971,7 @@ def handle_deploy(args: Any, root: Path) -> int:
 # ---------------------------------------------------------------------------
 
 AGENTCTL_SUBCOMMANDS = (
-    "status", "usage", "sessions", "skills", "router", "workflow",
+    "status", "usage", "harness-usage", "sessions", "skills", "router", "workflow",
     "telemetry", "stats", "doctor", "heal", "trace", "knowledge",
     "policy", "runs", "context", "query", "maintain", "check-push",
     "check-pr", "provenance",

@@ -27,6 +27,7 @@ import re
 import select
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -1399,3 +1400,218 @@ def render_usage_table(
         prefix = "  ".join(row[i].ljust(widths[i]) for i in range(len(widths)))
         lines.append(f"{prefix}  {row[-1]}")
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Registered harnesses, AGENT_REVIEW pin parsing, and the one shared resolver
+# ---------------------------------------------------------------------------
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_PROVIDERS_FILE = ROOT / ".agents/runners/providers.json"
+AGENT_REVIEW_VAR = "AGENT_REVIEW"
+
+
+def registered_providers(path: Path | None = None) -> list[str]:
+    """Harness names declared in providers.json, in declaration order."""
+    try:
+        payload = json.loads((path or DEFAULT_PROVIDERS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    providers = payload.get("providers") if isinstance(payload, dict) else None
+    if not isinstance(providers, dict):
+        return []
+    return [str(name) for name in providers]
+
+
+def agent_review_pin(
+    value: str | None,
+    registered: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    """Interpret the ``AGENT_REVIEW`` variable as on/off plus an optional harness pin (#945).
+
+    Unset, empty or ``false`` (any case) is off. ``true`` (or any non-``false``
+    value that is not a registered harness name) is on with quota-aware auto
+    selection. A registered harness name pins the route to that harness. An
+    unknown name fails closed to auto with a warning (never skip reviews silently).
+    """
+    names = list(registered) if registered is not None else registered_providers()
+    text = (value or "").strip()
+    if text.lower() in {"", "false"}:
+        return {"state": "off", "pin": None, "pin_unknown": False, "warning": None}
+    pin = text.lower() if text.lower() in {name.lower() for name in names} else None
+    unknown = pin is None and text.lower() not in {"true"}
+    warning = None
+    if unknown:
+        warning = (f"{AGENT_REVIEW_VAR}={text!r} is not a registered harness "
+                   f"({', '.join(names)}); falling back to quota-aware auto selection.")
+    return {"state": "on", "pin": pin, "pin_unknown": unknown, "warning": warning}
+
+
+def resolve_route(
+    candidates: list[str],
+    snapshots: Mapping[str, HarnessUsageSnapshot],
+    *,
+    pin: str | None = None,
+    threshold: float = DEFAULT_EXHAUSTION_THRESHOLD,
+    now: datetime | None = None,
+    registered: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    """The one quota-aware harness decision shared by the router, the merge gate and the report (#945).
+
+    Consults every blocking window per harness (5h and weekly, via
+    ``HarnessUsageSnapshot.exhausted``), orders candidates by headroom, and never
+    selects a harness whose snapshot is unreadable (``error``) while a readable,
+    unexhausted harness exists. A registered ``pin`` is honored while it has
+    headroom in all blocking windows; on window exhaustion (or when the pinned
+    harness is not a candidate) the route falls back to the headroom order with
+    ``pin_bypassed`` set. An unknown pin fails closed to auto with a warning.
+    """
+    ref = now or utc_now()
+    names = list(registered) if registered is not None else registered_providers()
+    eligible, meta = rank_providers_by_quota(candidates, snapshots, threshold=threshold, now=ref)
+    decision: dict[str, Any] = {
+        "chosen": eligible[0] if eligible else None,
+        "eligible": eligible,
+        "skipped": meta["skipped"],
+        "headroom": meta["headroom"],
+        "has_live_quota": meta["has_live_quota"],
+        "all_exhausted": meta["all_exhausted"],
+        "threshold": threshold,
+        "pin": None,
+        "pin_bypassed": False,
+        "pin_warning": None,
+    }
+    if not pin:
+        return decision
+    pin_name = pin.strip().lower()
+    if pin_name not in {name.lower() for name in names}:
+        decision["pin_warning"] = (
+            f"pin {pin!r} is not a registered harness ({', '.join(names)}); "
+            "falling back to quota-aware auto selection."
+        )
+        return decision
+    decision["pin"] = pin_name
+    snap = snapshots.get(pin_name)
+    pinned_ok = (
+        pin_name in candidates
+        and pin_name not in meta["skipped"]
+        and (snap is None or snap.status in {"ok", "unmetered"})
+    )
+    if pinned_ok:
+        decision["chosen"] = pin_name
+        return decision
+    decision["pin_bypassed"] = True
+    if pin_name in meta["skipped"]:
+        decision["pin_bypass_reason"] = f"pinned harness {pin_name} exhausted: {meta['skipped'][pin_name]}"
+    elif pin_name not in candidates:
+        decision["pin_bypass_reason"] = f"pinned harness {pin_name} is not an available candidate"
+    elif snap is not None and snap.status not in {"ok", "unmetered"}:
+        decision["pin_bypass_reason"] = f"pinned harness {pin_name} snapshot is {snap.status}"
+    return decision
+
+
+def build_report(
+    snapshots: Mapping[str, HarnessUsageSnapshot],
+    *,
+    providers: list[str] | tuple[str, ...] | None = None,
+    pin: str | None = None,
+    threshold: float = DEFAULT_EXHAUSTION_THRESHOLD,
+    now: datetime | None = None,
+    registered: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    """Owner-facing report: per-harness blocking windows, snapshot errors, and the route decision."""
+    ref = now or utc_now()
+    names = list(providers) if providers is not None else list(dict.fromkeys(snapshots))
+    route = resolve_route(names, snapshots, pin=pin, threshold=threshold, now=ref, registered=registered)
+    return {
+        "fetched_at": iso_utc(ref),
+        "threshold": threshold,
+        "pin": route["pin"],
+        "pin_bypassed": route["pin_bypassed"],
+        "pin_bypass_reason": route.get("pin_bypass_reason"),
+        "pin_warning": route["pin_warning"],
+        "chosen": route["chosen"],
+        "eligible": route["eligible"],
+        "skipped": route["skipped"],
+        "all_exhausted": route["all_exhausted"],
+        "providers": {
+            name: {
+                **snap.to_dict(ref, threshold=threshold),
+                "blocking_windows": [w.to_dict(ref) for w in snap.blocking_windows()],
+            }
+            for name, snap in snapshots.items()
+        },
+    }
+
+
+def render_report(report: Mapping[str, Any]) -> str:
+    """Render ``build_report`` output: every blocking window's used percent and reset, plus the decision."""
+    lines = [f"Harness usage report (fetched {report['fetched_at']}, threshold {report['threshold']:g}%)"]
+    if report.get("pin"):
+        line = f"  pin: {report['pin']}"
+        if report.get("pin_bypassed"):
+            line += f" BYPASSED ({report.get('pin_bypass_reason') or 'no headroom'})"
+        lines.append(line)
+    if report.get("pin_warning"):
+        lines.append(f"  warning: {report['pin_warning']}")
+    for name, snap in report["providers"].items():
+        status = snap["status"]
+        headroom = snap["min_remaining_percent"]
+        head = f"headroom {headroom:g}%" if headroom is not None else "headroom unknown"
+        exhausted = " EXHAUSTED" if snap["exhausted"] else ""
+        lines.append(f"  {name} — {status}, {head}{exhausted}")
+        for window in snap["blocking_windows"]:
+            reset = f", resets {window['resets_at']}" if window.get("resets_at") else ""
+            lines.append(f"    {window['label']}: {window['used_percent']:g}% used ({window['remaining_percent']:g}% remaining{reset})")
+        if snap.get("error"):
+            lines.append(f"    error: {' '.join(snap['error'].split())}")
+    chosen = report["chosen"]
+    if chosen:
+        note = " (pin bypassed)" if report.get("pin_bypassed") else ""
+        lines.append(f"Route decision: {chosen}{note}")
+    elif report["all_exhausted"]:
+        lines.append("Route decision: none (all probed harnesses exhausted)")
+    else:
+        lines.append("Route decision: none (no candidates)")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry: ``python3 scripts/agents/harness_usage.py --report`` prints the shared route decision."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", action="store_true", help="print the per-harness quota report and route decision (default)")
+    parser.add_argument("--providers", help="comma-separated harness names (default: all registered harnesses)")
+    parser.add_argument("--pin", default=os.environ.get(AGENT_REVIEW_VAR, ""), help="harness pin (default: $AGENT_REVIEW when it names a harness)")
+    parser.add_argument("--threshold", type=float, default=DEFAULT_EXHAUSTION_THRESHOLD)
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS)
+    parser.add_argument("--cache-dir", default=None, help="quota probe cache directory (default: none)")
+    parser.add_argument("--no-probe", action="store_true", help="do not probe; resolve over an empty snapshot set (fail-open)")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+
+    ref = utc_now()
+    registered = registered_providers()
+    if args.providers:
+        providers = [name.strip() for name in args.providers.split(",") if name.strip()]
+    else:
+        providers = list(registered) or list(SUPPORTED_PROVIDERS)
+    pin_info = agent_review_pin(args.pin, registered)
+    pin = pin_info["pin"]
+    if pin_info["warning"]:
+        print(f"warning: {pin_info['warning']}", file=sys.stderr)
+    snapshots: dict[str, HarnessUsageSnapshot] = {}
+    if not args.no_probe:
+        cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
+        snapshots = probe_all(providers, timeout=args.timeout, now=ref, cache_dir=cache_dir)
+    report = build_report(snapshots, providers=providers, pin=pin, threshold=args.threshold, now=ref, registered=registered)
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print(render_report(report))
+    return 1 if report["all_exhausted"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

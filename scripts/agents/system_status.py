@@ -29,6 +29,7 @@ from merge_gate import (  # noqa: E402
     AGENT_REVIEW_VAR,
     AUTO_MERGE_VAR,
     RISK_BYPASS_VAR,
+    agent_review_pin,
     agent_review_state,
     auto_merge_state,
     parse_risk_bypass,
@@ -804,7 +805,8 @@ def observe_agent_system(
             if not auth_present:
                 reasons.append("MissingHarnessSecrets")
                 msgs.append(f"0/{len(ci['providerAuthSecretsAnyOf'])} provider auth secrets set")
-                rems.append("Run one of scripts/human/agents/{login-claude-runner,sync-codex-runner,sync-antigravity-runner}.sh")
+                rems.append("Run one of scripts/human/agents/{login-claude-runner,sync-codex-runner,sync-antigravity-runner,sync-cursor-runner}.sh, "
+                            "or scripts/secrets/rotate.py NAME for each registered harness secret in scripts/secrets/registry.toml")
             if app_missing:
                 reasons.append("MissingAgentApp")
                 msgs.append(f"missing {', '.join(app_missing)}")
@@ -838,8 +840,14 @@ def observe_agent_system(
                 bypass = parse_risk_bypass(variables.get(RISK_BYPASS_VAR))
                 merge_state = auto_merge_state(variables.get(ci.get("autoMergeVar", AUTO_MERGE_VAR)),
                                                bypass is not None)
-                mode_note = (f"auto-merge={merge_state}; "
-                             f"agent-review={agent_review_state(variables.get(ci.get('agentReviewVar', AGENT_REVIEW_VAR)))}")
+                review_value = variables.get(ci.get('agentReviewVar', AGENT_REVIEW_VAR))
+                review_note = agent_review_state(review_value)
+                review_pin = agent_review_pin(review_value)
+                if review_pin["pin"]:
+                    review_note += f" (pin: {review_pin['pin']})"
+                elif review_pin["warning"]:
+                    review_note += f" ({review_pin['warning']})"
+                mode_note = f"auto-merge={merge_state}; agent-review={review_note}"
                 if bypass is not None and merge_state == "off":
                     mode_note += (f"; {RISK_BYPASS_VAR}={bypass[0]};{bypass[1].isoformat()} active "
                                   f"while {AUTO_MERGE_VAR} is off")
@@ -1349,6 +1357,14 @@ def render_summary(report: dict[str, Any], *, namespace: str | None = None) -> s
         detail = " ".join(component["message"].split())
         state = {"NotReady": "unavailable"}.get(component["status"], component["status"].lower())
         lines.append(f"  {component['name']} — {state}. {detail}" + (f" {action}" if action else ""))
+    if review := status.get("agent_review"):
+        note = f"Agent review: {review['state']}"
+        if review.get("pin"):
+            note += f" (pin: {review['pin']}"
+            note += f" BYPASSED: {review.get('bypass_reason') or 'no headroom'})" if review.get("bypassed") else ")"
+        if review.get("warning"):
+            note += f" — warning: {' '.join(review['warning'].split())}"
+        lines.append(note)
     if "quotas" in status:
         quotas = status["quotas"]
         lines.append("Quota")

@@ -725,6 +725,242 @@ class ResolveStepRouteQuotaTest(unittest.TestCase):
         self.assertIsNone(decision)
         self.assertEqual(reason, "all-providers-quota-exhausted")
 
+    def test_resolve_step_route_honors_a_pin_and_flags_its_bypass(self):
+        import agentctl  # noqa: E402
+
+        workflow = {"id": "implement-issue", "permissions": {"filesystem": "workspace-write", "network": "none", "git": "branch-write", "github": "none"}}
+        step = {"id": "implement", "role": "engineer", "prompt": "implement feature"}
+        specs = agentctl.provider_specs()
+        router = agentctl.load_json(agentctl.ROUTER)
+        future = hu.iso_utc(hu.utc_now() + timedelta(hours=2))
+        snaps = {
+            "claude": hu.HarnessUsageSnapshot("claude", "ok", (hu.UsageWindow("c5", "5h", 20.0, resets_at=future),)),
+            "codex": hu.HarnessUsageSnapshot("codex", "ok", (hu.UsageWindow("x5", "5h", 45.0, resets_at=future),)),
+            "antigravity": hu.HarnessUsageSnapshot("antigravity", "ok", (
+                hu.UsageWindow("a5", "5h", 15.0, resets_at=future),
+                hu.UsageWindow("aw", "weekly", 99.0, window_duration_mins=10080, resets_at=future),
+            )),
+        }
+        # Pin wins over the headroom leader while it has headroom in every blocking window.
+        events: list[dict] = []
+        decision, _, _ = agentctl.resolve_step_route(
+            workflow, step, ["claude", "codex", "antigravity"], specs, router,
+            quota_snapshots=snaps, quota_events=events, pin="claude",
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.provider, "claude")
+        self.assertFalse(any(e.get("pin_bypassed") for e in events))
+        # Pin exhausted in the weekly window: fall back to the headroom order and flag the bypass.
+        events.clear()
+        decision, _, _ = agentctl.resolve_step_route(
+            workflow, step, ["claude", "codex", "antigravity"], specs, router,
+            quota_snapshots=snaps, quota_events=events, pin="antigravity",
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.provider, "claude")
+        self.assertTrue(any(e.get("pin_bypassed") for e in events))
+        # Unknown pin fails closed to auto with a warning event.
+        events.clear()
+        decision, _, _ = agentctl.resolve_step_route(
+            workflow, step, ["claude", "codex"], specs, router,
+            quota_snapshots=snaps, quota_events=events, pin="bogus",
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.provider, "claude")
+        self.assertTrue(any(e.get("type") == "quota_pin_unknown" for e in events))
+
+
+class ResolveRouteTest(unittest.TestCase):
+    """The one shared quota-aware decision point (#945)."""
+
+    @staticmethod
+    def _snap(provider: str, used: float | None = None, status: str = "ok", weekly: float | None = None) -> hu.HarnessUsageSnapshot:
+        future = hu.iso_utc(NOW + timedelta(hours=2))
+        windows = []
+        if used is not None:
+            windows.append(hu.UsageWindow(f"{provider}-5h", "5h", used, window_duration_mins=300, resets_at=future))
+        if weekly is not None:
+            windows.append(hu.UsageWindow(f"{provider}-weekly", "weekly", weekly, window_duration_mins=10080, resets_at=future))
+        return hu.HarnessUsageSnapshot(provider, status, tuple(windows), fetched_at=hu.iso_utc(NOW))
+
+    def _snaps(self) -> dict[str, hu.HarnessUsageSnapshot]:
+        # The 2026-12-19 failure mode: antigravity weekly at 99%, claude snapshot unreadable.
+        return {
+            "antigravity": self._snap("antigravity", used=10.0, weekly=99.0),
+            "claude": self._snap("claude", status="error"),
+            "codex": self._snap("codex", used=40.0),
+        }
+
+    def test_orders_by_headroom_and_never_selects_error_over_readable_unexhausted(self):
+        route = hu.resolve_route(["antigravity", "claude", "codex"], self._snaps(), now=NOW)
+        self.assertEqual(route["chosen"], "codex")
+        self.assertEqual(route["eligible"], ["codex", "claude"])
+        self.assertIn("antigravity", route["skipped"])
+        self.assertIn("weekly=99%", route["skipped"]["antigravity"])
+        self.assertFalse(route["all_exhausted"])
+
+    def test_consults_every_blocking_window_per_harness(self):
+        # 5h fine but weekly exhausted -> not eligible; weekly fine but 5h exhausted -> not eligible.
+        snaps = {
+            "claude": self._snap("claude", used=10.0, weekly=99.0),
+            "codex": self._snap("codex", used=99.0, weekly=10.0),
+            "antigravity": self._snap("antigravity", used=5.0, weekly=6.0),
+        }
+        route = hu.resolve_route(["claude", "codex", "antigravity"], snaps, now=NOW)
+        self.assertEqual(route["chosen"], "antigravity")
+        self.assertEqual(set(route["skipped"]), {"claude", "codex"})
+
+    def test_pin_honored_while_headroom_exists_in_all_windows(self):
+        route = hu.resolve_route(["antigravity", "claude", "codex"], self._snaps(), pin="codex", now=NOW)
+        self.assertEqual(route["chosen"], "codex")
+        self.assertEqual(route["pin"], "codex")
+        self.assertFalse(route["pin_bypassed"])
+
+    def test_pin_falls_back_on_window_exhaustion_and_flags_the_bypass(self):
+        route = hu.resolve_route(["antigravity", "claude", "codex"], self._snaps(), pin="antigravity", now=NOW)
+        self.assertEqual(route["chosen"], "codex")
+        self.assertTrue(route["pin_bypassed"])
+        self.assertIn("weekly", route["pin_bypass_reason"])
+
+    def test_pin_with_unreadable_snapshot_falls_back_to_readable_harness(self):
+        route = hu.resolve_route(["antigravity", "claude", "codex"], self._snaps(), pin="claude", now=NOW)
+        self.assertEqual(route["chosen"], "codex")
+        self.assertTrue(route["pin_bypassed"])
+        self.assertIn("error", route["pin_bypass_reason"])
+
+    def test_pin_outside_candidates_falls_back(self):
+        route = hu.resolve_route(["codex"], self._snaps(), pin="antigravity", now=NOW)
+        self.assertEqual(route["chosen"], "codex")
+        self.assertTrue(route["pin_bypassed"])
+        self.assertIn("not an available candidate", route["pin_bypass_reason"])
+
+    def test_unknown_pin_fails_closed_to_auto_with_warning(self):
+        route = hu.resolve_route(["codex"], self._snaps(), pin="bogus", now=NOW)
+        self.assertEqual(route["chosen"], "codex")
+        self.assertIsNone(route["pin"])
+        self.assertIn("bogus", route["pin_warning"])
+        self.assertIn("auto", route["pin_warning"])
+
+    def test_all_exhausted_reports_no_chosen(self):
+        snaps = {"claude": self._snap("claude", used=99.0), "codex": self._snap("codex", weekly=100.0)}
+        route = hu.resolve_route(["claude", "codex"], snaps, now=NOW)
+        self.assertIsNone(route["chosen"])
+        self.assertTrue(route["all_exhausted"])
+
+
+class AgentReviewPinTest(unittest.TestCase):
+    def test_off_values(self):
+        for value in (None, "", "false", "FALSE", " False "):
+            info = hu.agent_review_pin(value, registered=["claude", "codex"])
+            self.assertEqual(info["state"], "off", value)
+            self.assertIsNone(info["pin"])
+            self.assertFalse(info["pin_unknown"])
+
+    def test_true_is_auto_without_warning(self):
+        for value in ("true", "TRUE"):
+            info = hu.agent_review_pin(value, registered=["claude", "codex"])
+            self.assertEqual(info["state"], "on", value)
+            self.assertIsNone(info["pin"])
+            self.assertFalse(info["pin_unknown"])
+            self.assertIsNone(info["warning"])
+
+    def test_other_non_harness_values_are_auto_with_a_warning(self):
+        for value in ("yes", "1"):
+            info = hu.agent_review_pin(value, registered=["claude", "codex"])
+            self.assertEqual(info["state"], "on", value)
+            self.assertIsNone(info["pin"])
+            self.assertTrue(info["pin_unknown"])
+            self.assertIn(value, info["warning"])
+
+    def test_registered_harness_name_pins_case_insensitively(self):
+        info = hu.agent_review_pin("Claude", registered=["claude", "codex"])
+        self.assertEqual(info["state"], "on")
+        self.assertEqual(info["pin"], "claude")
+
+    def test_unknown_name_fails_closed_to_auto_with_warning(self):
+        info = hu.agent_review_pin("bogus", registered=["claude", "codex"])
+        self.assertEqual(info["state"], "on")
+        self.assertIsNone(info["pin"])
+        self.assertTrue(info["pin_unknown"])
+        self.assertIn("bogus", info["warning"])
+
+    def test_reads_the_real_providers_registry(self):
+        registered = hu.registered_providers()
+        self.assertIn("claude", registered)
+        self.assertIn("copilot", registered)
+        self.assertEqual(hu.agent_review_pin("vibe")["pin"], "vibe")
+
+
+class HarnessUsageReportTest(unittest.TestCase):
+    def test_report_lists_blocking_windows_errors_and_the_route_decision(self):
+        future = hu.iso_utc(NOW + timedelta(hours=2))
+        snaps = {
+            "antigravity": hu.HarnessUsageSnapshot("antigravity", "ok", (
+                hu.UsageWindow("a5", "5h", 10.0, window_duration_mins=300, resets_at=future),
+                hu.UsageWindow("aw", "weekly", 99.0, window_duration_mins=10080, resets_at=future),
+            )),
+            "claude": hu.HarnessUsageSnapshot("claude", "error", error="timed out"),
+            "codex": hu.HarnessUsageSnapshot("codex", "ok", (
+                hu.UsageWindow("x5", "5h", 40.0, window_duration_mins=300, resets_at=future),
+            )),
+        }
+        report = hu.build_report(snaps, providers=["antigravity", "claude", "codex"], pin="antigravity", now=NOW)
+        self.assertEqual(report["chosen"], "codex")
+        self.assertTrue(report["pin_bypassed"])
+        rendered = hu.render_report(report)
+        self.assertIn("weekly: 99% used", rendered)
+        self.assertIn("resets", rendered)
+        self.assertIn("error: timed out", rendered)
+        self.assertIn("Route decision: codex (pin bypassed)", rendered)
+        payload = json.dumps(report)
+        self.assertIn('"blocking_windows"', payload)
+
+    def test_main_report_no_probe_json(self):
+        import contextlib
+        import io
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = hu.main(["--report", "--no-probe", "--json", "--providers", "claude,codex"])
+        self.assertEqual(rc, 0)
+        payload = json.loads(out.getvalue())
+        self.assertIn("chosen", payload)
+        self.assertIn("providers", payload)
+
+    def test_main_warns_on_unknown_pin_from_env(self):
+        import contextlib
+        import io
+
+        out, err = io.StringIO(), io.StringIO()
+        with patch_env("AGENT_REVIEW", "bogus"), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            hu.main(["--report", "--no-probe", "--providers", "claude"])
+        self.assertIn("not a registered harness", err.getvalue())
+
+
+class _PatchEnv:
+    def __init__(self, key: str, value: str | None):
+        self.key, self.value = key, value
+
+    def __enter__(self):
+        self.old = os.environ.get(self.key)
+        if self.value is None:
+            os.environ.pop(self.key, None)
+        else:
+            os.environ[self.key] = self.value
+
+    def __exit__(self, *exc):
+        if self.old is None:
+            os.environ.pop(self.key, None)
+        else:
+            os.environ[self.key] = self.old
+
+
+def patch_env(key: str, value: str | None) -> _PatchEnv:
+    return _PatchEnv(key, value)
+
 
 if __name__ == "__main__":
     unittest.main()

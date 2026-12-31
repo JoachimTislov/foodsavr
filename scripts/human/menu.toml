@@ -111,6 +111,14 @@ step = ""
 needs = "gh login"
 
 [[entry]]
+id = "agent-harness-usage"
+group = "setup"
+title = "Harness quota headroom and the review route decision (#945)"
+command = "agents harness-usage"
+step = ""
+needs = "none; probes the locally installed harnesses (same resolver as the review route and merge gate)"
+
+[[entry]]
 id = "disable-orphaned-workflows"
 group = "setup"
 title = "Disable orphaned workflows (agentctl workflow disable-orphaned --apply)"

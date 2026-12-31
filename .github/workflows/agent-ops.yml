@@ -193,6 +193,9 @@ jobs:
           ANTIGRAVITY_OAUTH_TOKEN_B64: ${{ secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CURSOR_AUTH_JSON_B64: ${{ secrets.CURSOR_AUTH_JSON_B64 }}
+          OPENCODE_AUTH_JSON_B64: ${{ secrets.OPENCODE_AUTH_JSON_B64 }}
+          VIBE_API_KEY: ${{ secrets.VIBE_API_KEY }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
         run: bash scripts/agents/install-ci-providers.sh
 
       - name: Prepare issue context
@@ -258,7 +261,7 @@ jobs:
 
       - name: Remove provider credentials
         if: always()
-        run: rm -f "$HOME/.codex/auth.json" "$HOME/.gemini/antigravity-cli/antigravity-oauth-token" "$HOME/.config/cursor/auth.json"
+        run: rm -f "$HOME/.codex/auth.json" "$HOME/.gemini/antigravity-cli/antigravity-oauth-token" "$HOME/.config/cursor/auth.json" "$HOME/.local/share/opencode/auth.json"
 
       - name: Apply patch
         id: patch
@@ -607,7 +610,7 @@ jobs:
         id: credentials
         if: steps.classify.outputs.skip == 'false' && steps.classify.outputs.required_tier != 'exempt' && steps.classify.outputs.carryover != 'true'
         env:
-          HAS_PROVIDER: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.CODEX_AUTH_JSON_B64 != '' || secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 != '' || secrets.GEMINI_API_KEY != '' || secrets.CURSOR_AUTH_JSON_B64 != '' }}
+          HAS_PROVIDER: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.CODEX_AUTH_JSON_B64 != '' || secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 != '' || secrets.GEMINI_API_KEY != '' || secrets.CURSOR_AUTH_JSON_B64 != '' || secrets.OPENCODE_AUTH_JSON_B64 != '' || secrets.VIBE_API_KEY != '' || secrets.COPILOT_GITHUB_TOKEN != '' }}
         run: echo "configured=$HAS_PROVIDER" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -624,17 +627,24 @@ jobs:
           ANTIGRAVITY_OAUTH_TOKEN_B64: ${{ secrets.ANTIGRAVITY_OAUTH_TOKEN_B64 }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CURSOR_AUTH_JSON_B64: ${{ secrets.CURSOR_AUTH_JSON_B64 }}
+          OPENCODE_AUTH_JSON_B64: ${{ secrets.OPENCODE_AUTH_JSON_B64 }}
+          VIBE_API_KEY: ${{ secrets.VIBE_API_KEY }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
         run: bash scripts/agents/install-ci-providers.sh
 
-      # The only step that runs a model. The job token is read-only and GH_TOKEN is unset.
+      # The only step that runs a model. The job token is read-only and GH_TOKEN is unset
+      # except for the Copilot harness, whose credential arrives as COPILOT_GITHUB_TOKEN.
       - name: Select and execute the highest available review tier
         id: plan
         if: steps.credentials.outputs.configured != ''
         env:
           REQ_TIER: ${{ steps.classify.outputs.required_tier }}
           PROVIDERS: ${{ steps.providers.outputs.providers }}
+          AGENT_REVIEW: ${{ vars.AGENT_REVIEW }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.VIBE_API_KEY }}
+          GH_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
         run: |
           provider_args=()
           read -r -a providers <<< "$PROVIDERS"
@@ -662,7 +672,7 @@ jobs:
 
       - name: Remove provider credentials
         if: always()
-        run: rm -f "$HOME/.codex/auth.json" "$HOME/.gemini/antigravity-cli/antigravity-oauth-token" "$HOME/.config/cursor/auth.json"
+        run: rm -f "$HOME/.codex/auth.json" "$HOME/.gemini/antigravity-cli/antigravity-oauth-token" "$HOME/.config/cursor/auth.json" "$HOME/.local/share/opencode/auth.json"
 
       - name: Upload review state
         if: always() && steps.classify.outputs.skip == 'false'

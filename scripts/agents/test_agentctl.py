@@ -209,6 +209,23 @@ class AgentctlTest(unittest.TestCase):
             module.main(["--database", str(database), "status", "--offline", "-o", "json"])
         return json.loads(output.getvalue())["status"]
 
+    def test_status_reports_the_agent_review_pin_and_unknown_warning(self) -> None:
+        module = load_agentctl_module()
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "knowledge.sqlite3"
+            with patch.dict(os.environ, {"AGENT_REVIEW": "false"}):
+                self.assertEqual(self.status_payload(module, database)["agent_review"]["state"], "off")
+            with patch.dict(os.environ, {"AGENT_REVIEW": "claude"}):
+                review = self.status_payload(module, database)["agent_review"]
+            self.assertEqual((review["state"], review["pin"]), ("on", "claude"))
+            self.assertFalse(review.get("bypassed", False))
+            with patch.dict(os.environ, {"AGENT_REVIEW": "bogus"}):
+                review = self.status_payload(module, database)["agent_review"]
+            self.assertEqual(review["state"], "on")
+            self.assertIsNone(review["pin"])
+            self.assertTrue(review["pin_unknown"])
+            self.assertIn("bogus", review["warning"])
+
     def test_status_includes_last_24h_telemetry_only_when_present(self) -> None:
         module = load_agentctl_module()
         with tempfile.TemporaryDirectory() as directory:
