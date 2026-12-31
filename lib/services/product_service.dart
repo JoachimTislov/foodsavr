@@ -9,12 +9,14 @@ import 'package:foodsavr/validation/validation_error.dart';
 import '../contracts/ids.dart';
 import '../contracts/stock_command.dart';
 import '../contracts/stock_line.dart';
+import '../domains/catalog/api.dart';
 import '../domains/intake/api.dart';
 import '../domains/inventory/api.dart';
 import '../models/collection_model.dart';
 import '../models/inventory_command.dart';
 import '../contracts/product_snapshot.dart';
 import '../models/product_model.dart';
+import '../interfaces/i_auth_service.dart';
 import '../interfaces/i_product_repository.dart';
 import 'feature_module_registry.dart';
 import 'feature_module_resolver.dart';
@@ -38,6 +40,8 @@ class ProductService {
   final InventoryEntryApi? _entries;
   final OwnedStock? _stock;
   final FeatureModuleResolver? _modules;
+  final CatalogApi? _catalog;
+  final IAuthService? _auth;
 
   final Map<String, (DateTime, List<Product>)> _productsCache = {};
   final Map<String, int> _fetchSequence = {};
@@ -55,12 +59,16 @@ class ProductService {
     InventoryEntryApi? entries,
     OwnedStock? stock,
     FeatureModuleResolver? modules,
+    CatalogApi? catalog,
+    IAuthService? auth,
   }) : _clock = clock ?? const Clock(),
        _receiptLines = receiptLines,
        _inventory = inventory,
        _entries = entries,
        _stock = stock,
-       _modules = modules;
+       _modules = modules,
+       _catalog = catalog,
+       _auth = auth;
 
   /// Dating writes follow the expiry-tracking kill switch. Tests that omit
   /// the resolver keep the previous fail-open dating.
@@ -181,7 +189,30 @@ class ProductService {
   Future<Product?> getProductById(String id) async {
     _logger.i('Fetching product by ID: $id');
     try {
-      return await _productRepository.get(id);
+      final product = await _productRepository.get(id);
+      if (product != null) return product;
+      // #866 moved personal products into owners/{uid}/catalog, so a product
+      // referenced by an inventory entry may no longer exist in the shared
+      // products collection. Fall back to the caller's own registry (#1216).
+      final catalog = _catalog;
+      final userId = _auth?.getUserId();
+      if (catalog != null && userId != null) {
+        final entry = await catalog.getPersonal(OwnerId(userId), id);
+        if (entry != null) {
+          return Product(
+            id: entry.id,
+            name: entry.name,
+            description: entry.notes ?? '',
+            userId: entry.ownerId.value,
+            category: entry.category,
+            imageUrl: entry.imageUrl,
+            barcode: entry.barcode,
+            registryType: 'personal',
+            tags: entry.tags,
+          );
+        }
+      }
+      return null;
     } catch (e) {
       _logger.e('Error fetching product: $e');
       rethrow;
