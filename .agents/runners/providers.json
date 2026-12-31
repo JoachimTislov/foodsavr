@@ -185,7 +185,7 @@
       },
       "enforces_read_only": false,
       "enforced_permissions": {},
-      "capability_verification": {"mode": "version-and-flags", "verified_version_prefix": "opencode v2.3.", "required_flags": ["run", "--format", "json"]},
+      "capability_verification": {"mode": "version-and-flags", "verified_version_prefix": "opencode v2.", "required_flags": ["run", "--format", "json"]},
       "usage_fields": ["usage.input_tokens", "usage.output_tokens", "usage.total_tokens"],
       "version": ["--version"],
       "session_id_source": "JSON event sessionID"
@@ -262,7 +262,7 @@
       },
       "enforces_read_only": false,
       "enforced_permissions": {},
-      "capability_verification": {"mode": "version-and-flags", "verified_version_prefix": "vibe 3.1.", "required_flags": ["--output", "json", "--prompt"]},
+      "capability_verification": {"mode": "version-and-flags", "verified_version_prefix": "vibe 3.", "required_flags": ["--output", "json", "--prompt"]},
       "usage_fields": ["usage.input_tokens", "usage.output_tokens", "usage.total_tokens"],
       "version": ["--version"],
       "session_id_source": "export.json session_id"

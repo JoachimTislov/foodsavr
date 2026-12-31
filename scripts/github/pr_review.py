@@ -50,6 +50,10 @@ CI_REVIEW_CREDENTIALS = {
     "codex": "CODEX_AUTH_JSON_B64",
     "antigravity": "ANTIGRAVITY_OAUTH_TOKEN_B64 or GEMINI_API_KEY",
     "cursor": "CURSOR_AUTH_JSON_B64",
+    "opencode": "OPENCODE_AUTH_JSON_B64",
+    "gemini": "GEMINI_API_KEY",
+    "vibe": "VIBE_API_KEY (consumed as MISTRAL_API_KEY)",
+    "copilot": "COPILOT_GITHUB_TOKEN (consumed as GH_TOKEN)",
 }
 WORKFLOW_TIER_MAP: dict[str, str] = {
     "exempt": "fast",
@@ -2504,11 +2508,17 @@ def cmd_prepare_review(args: argparse.Namespace) -> int:
         and agentctl.provider_is_safe(name, workflow, specs)
     ]
     snapshots = agentctl.hu.probe_all(safe, cache_dir=agentctl.QUOTA_CACHE)
+    # AGENT_REVIEW may pin the route to one registered harness; exhaustion falls back (#945).
+    pin_info = agentctl.hu.agent_review_pin(os.environ.get("AGENT_REVIEW"))
+    pin = pin_info["pin"]
+    if pin_info["warning"]:
+        print(f"warning: {pin_info['warning']}", file=sys.stderr)
     failed: list[str] = []
     paused: list[str] = []
     resets: list[str] = []
+    pin_bypassed = False
     while safe:
-        plan = select_review_plan(workflow, args.required_tier, safe, specs, router, snapshots)
+        plan = select_review_plan(workflow, args.required_tier, safe, specs, router, snapshots, pin=pin)
         if not plan:
             break
         tier, provider, prepared, context_truncated = plan
@@ -2543,6 +2553,16 @@ def cmd_prepare_review(args: argparse.Namespace) -> int:
         if resets:
             quota_note += f" Earliest reset: {min(resets)}."
 
+    # The pin is never silent: when the route had to leave the pinned harness, say so (#945).
+    route = agentctl.hu.resolve_route(
+        list(agentctl.available_providers(args.provider, specs)), snapshots, pin=pin,
+    ) if pin else None
+    pin_bypassed = bool(route and route.get("pin_bypassed")) or (pin is not None and pin in paused)
+    pin_note = ""
+    if pin_bypassed:
+        detail = (route or {}).get("pin_bypass_reason") or "usage limit hit during the run"
+        pin_note = f" Pinned harness {pin} had no headroom ({detail}); rerouted."
+
     quota_fields: dict[str, str] = {}
     if not args.provider:
         credentials = ", ".join(CI_REVIEW_CREDENTIALS.values())
@@ -2558,7 +2578,13 @@ def cmd_prepare_review(args: argparse.Namespace) -> int:
         quota_fields = {"reason": QUOTA_REASON, **({"resets_at": min(resets)} if resets else {})}
     else:
         reason = "Model review skipped. The configured providers have no policy-safe CLI with available quota."
-    print(json.dumps({"tier": "fast", "run_model": False, "skip_reason": reason, **quota_fields}))
+    if pin_bypassed:
+        reason += pin_note
+    output = {"tier": "fast", "run_model": False, "skip_reason": reason, **quota_fields}
+    if pin:
+        output["pin"] = pin
+        output["pin_bypassed"] = pin_bypassed
+    print(json.dumps(output))
     return 0
 
 
@@ -2647,17 +2673,20 @@ def review_route_has_capacity(
         if not safe:
             return True, "review workflow will select a provider"
         snapshots = agentctl.hu.probe_all(safe, cache_dir=agentctl.QUOTA_CACHE)
-        eligible, meta = agentctl.hu.rank_providers_by_quota(safe, snapshots)
-        if meta.get("all_exhausted"):
+        # One shared resolver (#945): the gate, the router and the report agree.
+        pin = agentctl.hu.agent_review_pin(os.environ.get("AGENT_REVIEW"))["pin"]
+        route = agentctl.hu.resolve_route(safe, snapshots, pin=pin)
+        if route["all_exhausted"]:
             return False, "all review providers exhausted"
-        if not eligible:
+        if not route["eligible"]:
             return True, "review workflow will select a provider"
-        chosen = eligible[0]
+        chosen = route["chosen"]
         snap = snapshots.get(chosen)
-        rem = (meta.get("headroom") or {}).get(chosen)
+        rem = (route.get("headroom") or {}).get(chosen)
+        bypass = f" (pin {route['pin']} bypassed: {route.get('pin_bypass_reason')})" if route.get("pin_bypassed") else ""
         if snap is not None and snap.status == "ok" and rem is not None:
-            return True, f"headroom on {chosen}"
-        return True, f"fallback provider {chosen}"
+            return True, f"headroom on {chosen}{bypass}"
+        return True, f"fallback provider {chosen}{bypass}"
     except (OSError, KeyError, TypeError, ValueError, ImportError):
         return True, "usage probe failed; review workflow will retry"
 
@@ -2689,6 +2718,7 @@ def select_review_plan(
     specs: dict[str, dict[str, Any]],
     router: dict[str, Any],
     snapshots: dict[str, Any],
+    pin: str | None = None,
 ) -> tuple[str, str, dict[str, Any], bool] | None:
     """Return (tier, provider, prepared workflow, whether the provider's PR context was cut)."""
     import agentctl
@@ -2710,7 +2740,7 @@ def select_review_plan(
         catalog = {name: {**specs[name], "models": models[name]} for name in eligible}
         decision, _, _ = agentctl.resolve_step_route(
             workflow, {**verify, "tier": tier}, eligible, catalog,
-            router, quota_snapshots=snapshots,
+            router, quota_snapshots=snapshots, pin=pin,
         )
         if decision is None:
             continue

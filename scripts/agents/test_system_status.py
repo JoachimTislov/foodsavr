@@ -134,6 +134,19 @@ class TestSystemManifestValidation(unittest.TestCase):
         self.assertNotIn("MERGE_GATE_TOKEN", json.dumps(manifest))
         self.assertNotIn("requiredBranches", manifest["spec"]["delivery"])
 
+    def test_provider_auth_secrets_cover_every_review_credential(self) -> None:
+        # #945: every harness credential named in CI_REVIEW_CREDENTIALS is gated in the manifest.
+        import pr_review  # noqa: PLC0415
+
+        manifest = _load_repo_manifest()
+        gated = set(manifest["spec"]["ciRunners"]["providerAuthSecretsAnyOf"])
+        for harness, secret in pr_review.CI_REVIEW_CREDENTIALS.items():
+            primary = secret.split()[0].split(" or ")[0]
+            self.assertIn(primary, gated, harness)
+        self.assertIn("OPENCODE_AUTH_JSON_B64", gated)
+        self.assertIn("VIBE_API_KEY", gated)
+        self.assertIn("COPILOT_GITHUB_TOKEN", gated)
+
     def test_rejects_bad_api_version_kind_and_unknown_fields(self) -> None:
         bad = _load_repo_manifest()
         bad["apiVersion"] = "v1"

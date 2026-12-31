@@ -656,6 +656,20 @@ def agent_review_state(value: str | None) -> str:
     return "off" if (value or "").lower() in {"", "false"} else "on"
 
 
+def agent_review_pin(value: str | None) -> dict[str, Any]:
+    """Resolve the harness pin carried by ``AGENT_REVIEW`` (#945).
+
+    Delegates to the one shared parser in ``scripts/agents/harness_usage.py``:
+    a registered harness name pins the review route (with fallback on window
+    exhaustion), any other non-``false`` value is auto, and an unknown name
+    fails closed to auto with a warning.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agents"))
+    import harness_usage as hu  # noqa: E402
+
+    return hu.agent_review_pin(value)
+
+
 def plan(
     prs: list[PR],
     now: datetime,
@@ -1388,8 +1402,13 @@ def main(argv: list[str] | None = None) -> int:
     if merge_state == "off":
         merge_state = auto_merge_state(os.environ.get(AUTO_MERGE_VAR), bypass is not None)
     review_state = agent_review_state(os.environ.get(AGENT_REVIEW_VAR))
+    review_pin = agent_review_pin(os.environ.get(AGENT_REVIEW_VAR))
+    if review_pin["pin"]:
+        review_state = f"{review_state} (pin: {review_pin['pin']})"
+    elif review_pin["warning"]:
+        review_state = f"{review_state} ({review_pin['warning']})"
     auto_merge = merge_state != "off"
-    require_attestation = review_state == "on"
+    require_attestation = agent_review_state(os.environ.get(AGENT_REVIEW_VAR)) == "on"
     if merge_state == "defaulted-on":
         print(f"auto-merge=defaulted-on ({AUTO_MERGE_VAR} unset while {RISK_BYPASS_VAR} is active, ADR 0012): "
               f"the gate integrates eligible PRs without an {AUTO_MERGE_VAR} variable.")

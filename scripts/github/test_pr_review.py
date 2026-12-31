@@ -8,6 +8,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -796,6 +797,40 @@ class QuotaDegradationTest(unittest.TestCase):
                         self.assertEqual(recorded["record"]["reason"], "diff-truncated")
 
 
+    def test_prepare_review_flags_bypassed_pin_and_unknown_pin(self):
+        import agentctl
+
+        future = "2099-01-01T00:00:00Z"
+
+        def snap(name, weekly):
+            return agentctl.hu.HarnessUsageSnapshot(name, "ok", (
+                agentctl.hu.UsageWindow("5h", "5h", 10, resets_at=future),
+                agentctl.hu.UsageWindow("weekly", "weekly", weekly, window_duration_mins=10080, resets_at=future),
+            ))
+
+        snaps = {"claude": snap("claude", 99), "codex": snap("codex", 40)}
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, {"AGENT_REVIEW": "claude"}):
+            plan = self._prepare(Path(tmp), ["claude", "codex"], lambda *a: {"status": "succeeded"}, snaps)
+        self.assertEqual(plan, {"tier": "deep", "run_model": True})
+
+        def outcome(*_args):
+            return {"status": "unavailable", "reason": pr_review.QUOTA_REASON, "resets_at": future}
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, {"AGENT_REVIEW": "claude"}):
+            plan = self._prepare(Path(tmp), ["claude", "codex"], outcome, snaps)
+        self.assertFalse(plan["run_model"])
+        self.assertEqual(plan["pin"], "claude")
+        self.assertTrue(plan["pin_bypassed"])
+        self.assertIn("Pinned harness claude", plan["skip_reason"])
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, {"AGENT_REVIEW": "bogus"}):
+            plan = self._prepare(Path(tmp), ["codex"], lambda *a: {"status": "succeeded"}, {"codex": snap("codex", 40)})
+        self.assertEqual(plan, {"tier": "deep", "run_model": True})
+
+
 class AttestationAndHistoryStoreTest(unittest.TestCase):
     def test_native_review_anchors_only_current_added_lines_and_preserves_other_findings(self):
         diff = "diff --git a/a b/a\n+++ b/a\n@@ -5,2 +8,2 @@\n-old\n context\n+new"
@@ -1149,6 +1184,70 @@ class AttestationAndHistoryStoreTest(unittest.TestCase):
                 pr_review.review_route_has_capacity(providers=["claude"]),
                 (True, "review workflow will select a provider"),
             )
+
+    def test_review_route_never_reroutes_onto_an_error_snapshot(self):
+        # The 2026-12-19 failure: antigravity weekly at 99% rerouted onto claude, whose snapshot read error (#945).
+        import agentctl
+
+        workflow = json.loads(pr_review.DEFAULT_WORKFLOW.read_text())
+        future = "2099-01-01T00:00:00Z"
+
+        def snapshot(name, used, status="ok", weekly=None):
+            windows = [agentctl.hu.UsageWindow("5h", "5h", used, resets_at=future)]
+            if weekly is not None:
+                windows.append(agentctl.hu.UsageWindow("weekly", "weekly", weekly, window_duration_mins=10080, resets_at=future))
+            return agentctl.hu.HarnessUsageSnapshot(name, status, tuple(windows))
+
+        snaps = {
+            "antigravity": snapshot("antigravity", 10, weekly=99),
+            "claude": snapshot("claude", 0, status="error"),
+            "codex": snapshot("codex", 40),
+        }
+        with patch.object(agentctl, "available_providers", return_value=list(snaps)), \
+                patch.object(agentctl, "provider_is_safe", return_value=True), \
+                patch.object(agentctl, "load_json", return_value=workflow), \
+                patch.object(agentctl, "provider_specs", return_value={
+                    name: {"command": "true", "models": {"m": {"tier": "fast"}}} for name in snaps
+                }), \
+                patch.object(agentctl.hu, "probe_all", return_value=snaps), \
+                patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("AGENT_REVIEW", None)
+            ok, detail = pr_review.review_route_has_capacity(providers=list(snaps))
+        self.assertTrue(ok)
+        self.assertEqual(detail, "headroom on codex")
+
+    def test_review_route_flags_a_bypassed_pin_in_the_gate_message(self):
+        import agentctl
+
+        workflow = json.loads(pr_review.DEFAULT_WORKFLOW.read_text())
+        future = "2099-01-01T00:00:00Z"
+        snaps = {
+            "antigravity": agentctl.hu.HarnessUsageSnapshot("antigravity", "ok", (
+                agentctl.hu.UsageWindow("5h", "5h", 10, resets_at=future),
+                agentctl.hu.UsageWindow("weekly", "weekly", 99, window_duration_mins=10080, resets_at=future),
+            )),
+            "codex": agentctl.hu.HarnessUsageSnapshot("codex", "ok", (
+                agentctl.hu.UsageWindow("5h", "5h", 40, resets_at=future),
+            )),
+        }
+        with patch.object(agentctl, "available_providers", return_value=list(snaps)), \
+                patch.object(agentctl, "provider_is_safe", return_value=True), \
+                patch.object(agentctl, "load_json", return_value=workflow), \
+                patch.object(agentctl, "provider_specs", return_value={
+                    name: {"command": "true", "models": {"m": {"tier": "fast"}}} for name in snaps
+                }), \
+                patch.object(agentctl.hu, "probe_all", return_value=snaps), \
+                patch.dict(os.environ, {"AGENT_REVIEW": "antigravity"}):
+            ok, detail = pr_review.review_route_has_capacity(providers=list(snaps))
+        self.assertTrue(ok)
+        self.assertIn("headroom on codex", detail)
+        self.assertIn("pin antigravity bypassed", detail)
+
+    def test_ci_review_credentials_cover_every_registered_harness(self):
+        providers = json.loads((pr_review.ROOT / ".agents/runners/providers.json").read_text())["providers"]
+        self.assertEqual(set(providers), set(pr_review.CI_REVIEW_CREDENTIALS))
+        for name, secret in pr_review.CI_REVIEW_CREDENTIALS.items():
+            self.assertTrue(secret, name)
 
     def test_quota_skip_resets_at_reads_attested_reset(self):
         marker = pr_review.format_attestation_marker(

@@ -2573,6 +2573,13 @@ def status_command(args: argparse.Namespace) -> int:
         recommended, _ = hu.rank_providers_by_quota(list(quota), quota, now=ref)
         report["status"]["quotas"] = {name: snap.to_dict(ref) for name, snap in quota.items()}
         report["status"]["provider_order"] = recommended
+    # AGENT_REVIEW pin state (#945): flag an unknown name or a bypassed pin, never silently.
+    pin_info = hu.agent_review_pin(os.environ.get(hu.AGENT_REVIEW_VAR))
+    if not args.offline and pin_info["pin"]:
+        route = hu.resolve_route(list(quota), quota, pin=pin_info["pin"], now=ref)
+        pin_info = {**pin_info, "bypassed": bool(route.get("pin_bypassed")),
+                    "bypass_reason": route.get("pin_bypass_reason")}
+    report["status"]["agent_review"] = pin_info
     report["status"]["activity"] = agent_activity(Path(args.database).expanduser().parent / "runs", ref)
     if telemetry := telemetry_stats().summary(Path(args.database).expanduser(), now=ref):
         report["status"]["telemetry_24h"] = telemetry
@@ -2640,12 +2647,16 @@ def usage_command(args: argparse.Namespace) -> int:
         return 0
     providers = args.provider or list(hu.SUPPORTED_PROVIDERS)
     snapshots = hu.probe_all(providers, timeout=float(args.timeout), now=ref, cache_dir=QUOTA_CACHE)
-    ranked, meta = hu.rank_providers_by_quota(list(dict.fromkeys(providers)), snapshots, threshold=float(args.threshold), now=ref)
+    # The same shared resolver the router, merge gate and harness-usage report use (#945).
+    route = hu.resolve_route(list(dict.fromkeys(providers)), snapshots, threshold=float(args.threshold), now=ref)
+    ranked = route["eligible"]
+    meta = route
     if args.json:
         payload = {
             "fetched_at": hu.iso_utc(ref),
             "threshold": float(args.threshold),
             "ranked": ranked,
+            "chosen": route["chosen"],
             "skipped": meta["skipped"],
             "has_live_quota": meta["has_live_quota"],
             "all_exhausted": meta["all_exhausted"],
@@ -2721,6 +2732,7 @@ def resolve_step_route(
     explicit_model: str | None = None,
     quota_snapshots: dict[str, hu.HarnessUsageSnapshot] | None = None,
     quota_events: list[dict[str, Any]] | None = None,
+    pin: str | None = None,
 ) -> tuple[RouteDecision | None, WorkProfile, str]:
     """Resolve provider + model decision for one step using work-profile inference and policy-safe constraints.
 
@@ -2762,7 +2774,20 @@ def resolve_step_route(
     candidate_pool = list(safe)
     if quota_snapshots is not None and candidate_pool:
         pref_ordered = _preference_ordered_providers(profile, candidate_pool, router)
-        eligible, qmeta = hu.rank_providers_by_quota(pref_ordered, quota_snapshots)
+        # One shared resolver (#945): router, merge gate and report decide identically.
+        route = hu.resolve_route(pref_ordered, quota_snapshots, pin=pin)
+        eligible = list(route["eligible"])
+        qmeta = {"all_exhausted": route["all_exhausted"], "skipped": route["skipped"], "headroom": route["headroom"]}
+        if route.get("pin_bypassed"):
+            events.append({
+                "type": "quota_rerouted",
+                "from": route["pin"],
+                "to": route["chosen"],
+                "reason": route.get("pin_bypass_reason") or "pin-exhausted",
+                "pin_bypassed": True,
+            })
+        if route.get("pin_warning"):
+            events.append({"type": "quota_pin_unknown", "pin": pin, "warning": route["pin_warning"]})
         if qmeta["all_exhausted"]:
             return exhausted(pref_ordered, "all-providers-quota-exhausted")
         skipped = [name for name in pref_ordered if name in qmeta["skipped"]]
@@ -2776,8 +2801,10 @@ def resolve_step_route(
                     "requested-model-quota-exhausted",
                 )
             eligible = matches or eligible
+        # A honored pin wins over the headroom order; a bypassed pin already fell back in resolve_route.
+        pinned = route.get("pin") if not route.get("pin_bypassed") else None
         if eligible and qmeta["headroom"].get(eligible[0]) is not None:
-            chosen = eligible[0]
+            chosen = pinned or eligible[0]
             _, chosen_model, _, _ = select_local_model_route(
                 profile, [chosen], specs, router, step, explicit_model=explicit_model,
             )
@@ -2796,7 +2823,7 @@ def resolve_step_route(
                 source="quota-headroom",
             )
             return routed(decision, f"quota-headroom:{chosen}:{rem_label}")
-        candidate_pool = eligible
+        candidate_pool = ([pinned] if pinned else []) + [name for name in eligible if name != pinned]
 
     dp = router.get("decision_provider", {}) if isinstance(router.get("decision_provider"), dict) else {}
     fb = router.get("fallback", {}) if isinstance(router.get("fallback"), dict) else {}
@@ -5039,6 +5066,17 @@ def build_parser() -> argparse.ArgumentParser:
     usage_parser.add_argument("--provider", action="append", default=[], choices=list(hu.SUPPORTED_PROVIDERS))
     usage_parser.add_argument("--threshold", type=float, default=hu.DEFAULT_EXHAUSTION_THRESHOLD, help="used-percent threshold treated as exhausted")
     usage_parser.add_argument("--timeout", type=float, default=hu.DEFAULT_TIMEOUT_SECONDS, help="per-harness probe timeout in seconds")
+    harness_usage_parser = commands.add_parser(
+        "harness-usage",
+        help="owner report: per-harness blocking windows, snapshot errors, and the route decision (#945)",
+    )
+    harness_usage_parser.add_argument("--providers", help="comma-separated harness names (default: all registered harnesses)")
+    harness_usage_parser.add_argument("--pin", default=None, help="harness pin (default: $AGENT_REVIEW when it names a harness)")
+    harness_usage_parser.add_argument("--threshold", type=float, default=hu.DEFAULT_EXHAUSTION_THRESHOLD)
+    harness_usage_parser.add_argument("--timeout", type=float, default=hu.DEFAULT_TIMEOUT_SECONDS)
+    harness_usage_parser.add_argument("--cache-dir", default=str(QUOTA_CACHE))
+    harness_usage_parser.add_argument("--no-probe", action="store_true", help="do not probe; resolve over an empty snapshot set (fail-open)")
+    harness_usage_parser.add_argument("--json", action="store_true")
     usage_parser.add_argument("--json", action="store_true")
     usage_parser.add_argument("--overview", action="store_true", help="aggregate harness + API/CI token and cost usage overview")
     usage_parser.add_argument("--format", choices=list(uo.FORMATS), default="table", help="output format for --overview (default: table)")
@@ -5233,6 +5271,18 @@ def main(argv: list[str] | None = None) -> int:
         return status_command(args)
     if args.command == "usage":
         return usage_command(args)
+    if args.command == "harness-usage":
+        argv = ["--report", "--threshold", str(args.threshold), "--timeout", str(args.timeout),
+                "--cache-dir", args.cache_dir]
+        if args.providers:
+            argv += ["--providers", args.providers]
+        if args.pin is not None:
+            argv += ["--pin", args.pin]
+        if args.no_probe:
+            argv.append("--no-probe")
+        if args.json:
+            argv.append("--json")
+        return hu.main(argv)
     if args.command == "maintain":
         return maintain(args)
     if args.command == "heal":

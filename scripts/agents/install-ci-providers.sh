@@ -36,4 +36,23 @@ if [[ -n "${CURSOR_AUTH_JSON_B64:-}" ]]; then
     (umask 077; printf '%s' "$CURSOR_AUTH_JSON_B64" | base64 -d > "$HOME/.config/cursor/auth.json")
     providers+=(cursor)
 fi
+if [[ -n "${OPENCODE_AUTH_JSON_B64:-}" ]]; then
+    npm install --global opencode-ai@2.6.7
+    install -d -m 700 "$HOME/.local/share/opencode"
+    (umask 077; printf '%s' "$OPENCODE_AUTH_JSON_B64" | base64 -d > "$HOME/.local/share/opencode/auth.json")
+    providers+=(opencode)
+fi
+if [[ -n "${GEMINI_API_KEY:-}" ]]; then
+    npm install --global @google/gemini-cli@0.74.1
+    providers+=(gemini)
+fi
+if [[ -n "${VIBE_API_KEY:-}" ]]; then
+    python3 -m pip install --user --quiet "mistral-vibe==3.2.10"
+    echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    providers+=(vibe)
+fi
+if [[ -n "${COPILOT_GITHUB_TOKEN:-}" ]]; then
+    npm install --global @github/copilot@1.0.129
+    providers+=(copilot)
+fi
 echo "providers=${providers[*]}" >> "$GITHUB_OUTPUT"
