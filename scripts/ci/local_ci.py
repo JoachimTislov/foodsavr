@@ -34,7 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = ROOT / ".agents/state/local-ci"
-CI_ONLY = "Web smoke, E2E, Firestore rules, dependency review (Android checks: manual dispatch)"
+CI_ONLY = "Web smoke, E2E, Firestore rules, dependency review (Android checks: manual dispatch and PRs)"
 DART_WORKFLOW = ".github/workflows/_reusable-dart-checks.yml"
 WEB_WORKFLOW = ".github/workflows/_reusable-web-playwright.yml"
 
@@ -169,7 +169,8 @@ GROUPS: dict[str, Group] = {
 # Path filters of pull-request.yml that have no local group: the CI-only suites
 # (CI_ONLY) and dependency review. Validation targets mirror the `--target` scopes
 # that already_tested.sh reuses in the `Detect changed areas` job; Android smoke and
-# integration have none because they run only on manual dispatch.
+# integration have none because they run in the `Android smoke test` job of
+# pull-request.yml (manual dispatch, and PRs whenever the Dart job runs), not locally.
 CI_FILTERS: dict[str, list[str]] = {
     "web": ["lib/**", "packages/**", "web/**", "assets/**", "pubspec.yaml", "pubspec.lock", "test/e2e/**",
             WEB_WORKFLOW],

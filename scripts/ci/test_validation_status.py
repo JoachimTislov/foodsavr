@@ -57,6 +57,15 @@ class ValidationStatusTest(unittest.TestCase):
         )
         self.assertEqual(self.mod.decide_final(results)[0], "failure")
 
+    def test_android_smoke_failure_is_failure(self):
+        # #124: the Android smoke/integration job runs the emulator-backed
+        # flutter test suites on PRs; their failure must fail Validation.
+        results = self.mod.parse_results(
+            needs(changes="success", **{"web-smoke": "success"},
+                  **{"android-smoke": "failure"})
+        )
+        self.assertEqual(self.mod.decide_final(results)[0], "failure")
+
     def test_path_skipped_jobs_are_success(self):
         results = self.mod.parse_results(
             needs(changes="success", **{"web-smoke": "skipped"},
