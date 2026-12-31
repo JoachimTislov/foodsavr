@@ -1,3 +1,7 @@
+## 2026-12-31
+
+- The Expiry mode now opens a standalone expiry view with expiring-soon and expired items, estimated-date review, and expiry registration, without surfacing personal product management.
+
 ## 2026-12-27
 
 - Settings Mode switcher now lets you save up to three custom modes, such as Freezer stock, that open Inventory, Shopping, or Expiry with a saved filter. Deleting a custom mode offers Undo.

@@ -22,12 +22,17 @@ class ExpiringSoonSection extends StatelessWidget {
   /// Opens a product's detail from the composition shell.
   final IntentRoutes routes;
 
+  /// Whether the header's open-all button is shown. The standalone expiry
+  /// surface (#1158) hides it: it already lists every expiring item.
+  final bool showOpenAll;
+
   const ExpiringSoonSection({
     super.key,
     required this.products,
     required this.stockActions,
     required this.onChanged,
     required this.routes,
+    this.showOpenAll = true,
   });
 
   @override
@@ -50,12 +55,13 @@ class ExpiringSoonSection extends StatelessWidget {
               ),
             ),
             Text('${ordered.length}', style: textTheme.labelLarge),
-            TextButton(
-              onPressed: () => GoRouter.maybeOf(
-                context,
-              )?.go('/dashboard/my-products?status=expiring&sort=expiry'),
-              child: Text('dashboard.openExpiry'.tr()),
-            ),
+            if (showOpenAll)
+              TextButton(
+                onPressed: () => GoRouter.maybeOf(
+                  context,
+                )?.go('/dashboard/my-products?status=expiring&sort=expiry'),
+                child: Text('dashboard.openExpiry'.tr()),
+              ),
           ],
         ),
         const SizedBox(height: 8),

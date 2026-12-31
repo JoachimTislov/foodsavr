@@ -466,6 +466,10 @@
     "expiry": "Expiry",
     "catalog": "Catalog"
   },
+  "expiryView": {
+    "emptyTitle": "Nothing tracked yet",
+    "emptySubtitle": "Register an expiry date to start tracking what you have."
+  },
   "importView": {
     "title": "Import",
     "subtitle": "Choose how groceries enter the app.",

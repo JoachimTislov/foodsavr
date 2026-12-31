@@ -466,6 +466,10 @@
     "expiry": "Utløp",
     "catalog": "Katalog"
   },
+  "expiryView": {
+    "emptyTitle": "Ingenting sporet ennå",
+    "emptySubtitle": "Registrer en utløpsdato for å begynne å spore det du har."
+  },
   "importView": {
     "title": "Import",
     "subtitle": "Velg hvordan dagligvarer kommer inn i appen.",

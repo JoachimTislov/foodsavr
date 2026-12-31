@@ -21,6 +21,7 @@ class StartupLoaderGate {
   /// Routes that signal [ready] themselves once their first data renders.
   static const _dataRoutes = {
     '/dashboard',
+    '/dashboard/expiry',
     '/dashboard/my-products',
     '/dashboard/registry',
     '/dashboard/receipts',
