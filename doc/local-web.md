@@ -49,6 +49,13 @@ Development auto-login signs in `bob@example.com` / `password123`. On an empty A
 
 Reload the Chrome tab. The test user now exists, auto-login succeeds, and seeding is skipped. Inventory from that first attempt is not filled, because seeding stopped before it. Sign in by hand with `bob@example.com` / `password123` if a reload is not enough.
 
+## End-to-end tests against the local build
+
+`./foodsavr e2e` adds two fast entry points for E2E testing: `./foodsavr e2e app start`
+(emulators + web build + server on http://localhost:8738 in one command) and
+`./foodsavr e2e browser playwright` (runs any or all `test/e2e/` specs against it).
+See [local-e2e.md](local-e2e.md).
+
 ## Android emulator and physical devices
 
 On Linux, the Android emulator needs VM acceleration to run at a usable speed: [configure VM acceleration for Android (Linux)](https://developer.android.com/studio/run/emulator-acceleration#vm-linux), with [qemu setup details on the Arch Wiki](https://wiki.archlinux.org/title/QEMU). To run the app on a physical device against the same local emulators instead of an emulator, see [connecting physical devices to your Firebase emulator](https://medium.com/@Toglefritz/connecting-physical-devices-to-your-firebase-emulator-dae629c6d192).

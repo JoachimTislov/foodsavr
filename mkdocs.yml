@@ -68,6 +68,7 @@ nav:
   - Contributor guides:
       - For humans: doc/humans.md
       - Local web: doc/local-web.md
+      - Local E2E: doc/local-e2e.md
       - Test strategy: doc/test-strategy.md
       - Contributing: CONTRIBUTING.md
   - Project:
