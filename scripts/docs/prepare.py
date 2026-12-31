@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # The only `doc/` pages published on Pages.
-DOC_PAGES = ("humans.md", "local-web.md", "test-strategy.md")
+DOC_PAGES = ("humans.md", "local-web.md", "local-e2e.md", "test-strategy.md")
 
 
 def prepare():

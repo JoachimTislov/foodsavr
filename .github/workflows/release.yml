@@ -87,6 +87,7 @@ on:
       - "doc/pages-home.md"
       - "doc/humans.md"
       - "doc/local-web.md"
+      - "doc/local-e2e.md"
       - "doc/test-strategy.md"
       - "specs/**"
       - "assets/logos/**"
