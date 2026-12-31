@@ -61,14 +61,14 @@
         "value": "true"
       },
       "valueType": "BOOLEAN",
-      "description": "Facebook sign-in and account linking (off in production until the Meta app and Firebase facebook.com provider are verified)"
+      "description": "Facebook sign-in and account linking (visible in Beta per #1157)"
     },
     "module_activity": {
       "defaultValue": {
         "value": "true"
       },
       "valueType": "BOOLEAN",
-      "description": "Activity feed of inventory stock changes, with revert"
+      "description": "Activity feed of inventory stock changes, with revert (hidden in Beta until insights ships as a single surface, #1157)"
     },
     "module_reminders": {
       "defaultValue": {
@@ -82,7 +82,7 @@
         "value": "true"
       },
       "valueType": "BOOLEAN",
-      "description": "Expiring soon, monthly used vs thrown away"
+      "description": "Expiring soon, monthly used vs thrown away (hidden in Beta until insights ships as a single surface, #1157)"
     },
     "module_meal_suggestions": {
       "defaultValue": {
@@ -110,7 +110,7 @@
         "value": "true"
       },
       "valueType": "BOOLEAN",
-      "description": "Unified loyalty cards checkout view and offline static barcodes"
+      "description": "Unified loyalty cards checkout view and offline static barcodes (UI hidden in Beta per #1157; loyalty connections remain solely the auto-import source for the intake pipeline)"
     },
     "module_rules": {
       "defaultValue": {

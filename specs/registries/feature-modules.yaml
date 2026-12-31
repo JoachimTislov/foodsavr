@@ -113,24 +113,25 @@ modules:
     status: built
     anchor: lib/views/purchase_history_view.dart
   - id: facebookAuth
-    description: Facebook sign-in and account linking (off in production until the Meta app and Firebase facebook.com provider are verified)
+    description: "Facebook sign-in and account linking (visible in Beta per #1157)"
     dependencies: []
     costClass: onDevice
     entitlement: standard
     userHideable: false
     trialable: false
-    productionDefault: false
+    productionDefault: true
     remoteConfigKey: module_facebook_auth
     status: built
     anchor: lib/widgets/auth/social_auth_section.dart
     issues: ["#880", "#601"]
   - id: activity
-    description: Activity feed of inventory stock changes, with revert
+    description: "Activity feed of inventory stock changes, with revert (hidden in Beta until insights ships as a single surface, #1157)"
     dependencies: [inventory]
     costClass: onDevice
     entitlement: standard
     userHideable: true
     trialable: false
+    productionDefault: false
     remoteConfigKey: module_activity
     status: built
     anchor: lib/views/activity_view.dart
@@ -146,12 +147,13 @@ modules:
     status: spec-ahead
     issues: ["#198"]
   - id: basicInsights
-    description: Expiring soon, monthly used vs thrown away
+    description: "Expiring soon, monthly used vs thrown away (hidden in Beta until insights ships as a single surface, #1157)"
     dependencies: [inventory]
     costClass: onDevice
     entitlement: standard
     userHideable: true
     trialable: false
+    productionDefault: false
     remoteConfigKey: module_basic_insights
     status: built
     anchor: lib/views/waste_insight_view.dart
@@ -196,12 +198,13 @@ modules:
     status: spec-ahead
     issues: ["#197"]
   - id: loyaltyCards
-    description: Unified loyalty cards checkout view and offline static barcodes
+    description: "Unified loyalty cards checkout view and offline static barcodes (UI hidden in Beta per #1157; loyalty connections remain solely the auto-import source for the intake pipeline)"
     dependencies: []
     costClass: onDevice
     entitlement: standard
     userHideable: true
     trialable: false
+    productionDefault: false
     remoteConfigKey: module_loyalty_cards
     status: built
     anchor: lib/views/loyalty_cards_view.dart

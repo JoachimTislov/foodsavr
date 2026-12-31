@@ -9,24 +9,23 @@
 version: 1
 
 modes:
+  # Beta (#1157): no mode surfaces a module that is hidden in production;
+  # check_shape_sync.dart fails if one ever does.
   - id: all
     description: Every module UI surface that is otherwise available
-    uiSurfaces: [inventory, shoppingLists, barcodeScan, receiptScan, expiryTracking, sharedCatalog, activity, basicInsights]
+    uiSurfaces: [inventory, shoppingLists, barcodeScan, receiptScan, expiryTracking]
   - id: expiry
-    description: Expiry-tracking UI and expiring-soon insights
-    uiSurfaces: [expiryTracking, basicInsights]
+    description: Expiry-tracking UI
+    uiSurfaces: [expiryTracking]
   - id: shopping
     description: Shopping-list UI
     uiSurfaces: [shoppingLists]
   - id: scanning
     description: Barcode- and receipt-scanning UI
     uiSurfaces: [barcodeScan, receiptScan]
-  - id: insights
-    description: Activity and basic-insights UI
-    uiSurfaces: [activity, basicInsights]
   - id: storage
-    description: Keep stock and see what changed in it
-    uiSurfaces: [inventory, activity]
+    description: Keep stock
+    uiSurfaces: [inventory]
   - id: productManagement
-    description: Add products by barcode or receipt and manage the shared catalog
-    uiSurfaces: [barcodeScan, receiptScan, sharedCatalog]
+    description: Add products by barcode or receipt
+    uiSurfaces: [barcodeScan, receiptScan]
