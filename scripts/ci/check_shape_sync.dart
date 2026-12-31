@@ -239,15 +239,24 @@ List<String> appModeCatalogErrors(String catalog, String schema) {
     final featureCatalog = File(
       '$repo/$featureModuleCatalogAsset',
     ).readAsStringSync();
-    final moduleIds = {
-      for (final module in FeatureModuleRegistry.parse(featureCatalog).modules)
-        module.id,
+    final registry = FeatureModuleRegistry.parse(featureCatalog);
+    final moduleIds = {for (final module in registry.modules) module.id};
+    final hiddenInProduction = {
+      for (final module in registry.modules)
+        if (module.remoteConfigKey != null &&
+            !registry.remoteConfigDefaults(
+              production: true,
+            )[module.remoteConfigKey]!)
+          module.id,
     };
     return [
       for (final mode in parsed.modes)
         for (final surface in mode.uiSurfaces)
           if (!moduleIds.contains(surface))
-            '${mode.id}: uiSurface "$surface" is not a feature module id',
+            '${mode.id}: uiSurface "$surface" is not a feature module id'
+          else if (hiddenInProduction.contains(surface))
+            '${mode.id}: uiSurface "$surface" is hidden in production '
+                '(productionDefault false); no bundled mode may surface it',
     ];
   } on FormatException catch (e) {
     return [e.message];

@@ -31,7 +31,6 @@ void main() {
           'expiry',
           'shopping',
           'scanning',
-          'insights',
           'storage',
           'productManagement',
         ]),
@@ -43,13 +42,18 @@ void main() {
       // Dependencies do not implicitly reveal their UI.
       expect(catalog.mode('expiry').uiSurfaces, isNot(contains('inventory')));
       expect(catalog.mode('shopping').uiSurfaces, isNot(contains('inventory')));
+      // No bundled mode surfaces a module hidden in production (#1157).
       expect(
         catalog.mode('expiry').uiSurfaces,
-        contains(FeatureModuleIds.basicInsights),
+        isNot(contains(FeatureModuleIds.basicInsights)),
       );
       expect(
         catalog.mode('storage').uiSurfaces,
-        containsAll([FeatureModuleIds.inventory, FeatureModuleIds.activity]),
+        contains(FeatureModuleIds.inventory),
+      );
+      expect(
+        catalog.mode('storage').uiSurfaces,
+        isNot(contains(FeatureModuleIds.activity)),
       );
     },
   );
@@ -98,7 +102,7 @@ void main() {
     final service = serviceFor(preferences);
     addTearDown(service.dispose);
 
-    await service.applyMode('insights');
+    await service.applyMode('expiry');
     await service.applyMode('all');
 
     expect(preferences.preferences.appMode, 'all');

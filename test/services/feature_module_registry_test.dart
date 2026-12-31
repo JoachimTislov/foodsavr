@@ -447,17 +447,20 @@ void main() {
           'module_shared_catalog',
           'module_transfers',
           'module_purchase_history',
-          'module_facebook_auth',
+          'module_activity',
+          'module_basic_insights',
+          'module_loyalty_cards',
         ]) {
           expect(prodDefaults[key], isFalse, reason: '$key in prod');
           expect(devDefaults[key], isTrue, reason: '$key in dev');
         }
+        // Beta (#1157) ships these standard modules visible in production.
         expect(prodDefaults['module_inventory'], isTrue);
         expect(prodDefaults['module_barcode_scan'], isTrue);
         expect(prodDefaults['module_receipt_scan'], isTrue);
         expect(prodDefaults['module_shopping_lists'], isTrue);
-        expect(prodDefaults['module_activity'], isTrue);
-        expect(prodDefaults['module_basic_insights'], isTrue);
+        expect(prodDefaults['module_expiry_tracking'], isTrue);
+        expect(prodDefaults['module_facebook_auth'], isTrue);
       },
     );
 
@@ -468,19 +471,19 @@ void main() {
         'module_barcode_scan',
         'module_receipt_scan',
         'module_expiry_tracking',
-        'module_activity',
+        'module_facebook_auth',
         'module_reminders',
-        'module_basic_insights',
         'module_meal_suggestions',
         'module_bulk_actions',
         'module_sharing',
-        'module_loyalty_cards',
       };
       const productionOff = {
         'module_shared_catalog',
         'module_transfers',
         'module_purchase_history',
-        'module_facebook_auth',
+        'module_activity',
+        'module_basic_insights',
+        'module_loyalty_cards',
         'module_rules',
         'module_auto_shopping_list',
         'module_smart_expiry',
@@ -544,10 +547,7 @@ void main() {
         expect((parameters['module_shopping_lists'] as Map)['defaultValue'], {
           'value': 'true',
         });
-        expect((parameters['module_activity'] as Map)['defaultValue'], {
-          'value': 'true',
-        });
-        expect((parameters['module_basic_insights'] as Map)['defaultValue'], {
+        expect((parameters['module_facebook_auth'] as Map)['defaultValue'], {
           'value': 'true',
         });
         expect((parameters['module_barcode_scan'] as Map)['defaultValue'], {
@@ -568,14 +568,13 @@ void main() {
         expect((parameters['module_sharing'] as Map)['defaultValue'], {
           'value': 'true',
         });
-        expect((parameters['module_loyalty_cards'] as Map)['defaultValue'], {
-          'value': 'true',
-        });
         for (final key in [
           'module_shared_catalog',
           'module_transfers',
           'module_purchase_history',
-          'module_facebook_auth',
+          'module_activity',
+          'module_basic_insights',
+          'module_loyalty_cards',
           'module_rules',
           'module_auto_shopping_list',
           'module_smart_expiry',
