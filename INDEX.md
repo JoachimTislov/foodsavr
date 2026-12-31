@@ -101,12 +101,4 @@ Read the specific files and folders below to gather the appropriate context for 
 
 ## Implementation Pattern (New Features)
 
-When adding new features, follow this file creation and implementation sequence:
-
-1. **Model**: `lib/models/` (JSON logic + computed properties).
-2. **Interface**: `lib/interfaces/i_your_repository.dart`.
-3. **Repository**: `lib/repositories/your_repository.dart` (Firestore impl).
-4. **Service**: `lib/services/your_service.dart` (DI via constructor).
-5. **DI**: Register the service/repository in `lib/service_locator.dart`.
-6. **UI**: `lib/views/` & `lib/widgets/` (inject service via `getIt`).
-7. **Test**: Create corresponding tests in `test/` using Firebase emulators.
+This legacy sequence is superseded. Place new code in the business domain that owns it, as defined by [specs/domains.md](specs/domains.md), and follow the layering, DI, and testing rules in the [flutter-standards skill](.agents/skills/flutter-standards/SKILL.md): model → interface → repository → service → `injectable` registration → controller/view, with tests in `test/` against the Firebase emulators.

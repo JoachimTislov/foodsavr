@@ -65,6 +65,7 @@ When a capability is `quarantined` or `disabled` while the top-level Remote Conf
 ## Stubbed / researched (code status)
 
 - **Storebox** — researched only, no adapter.
+- **Tradesolution EPD** — researched only, no adapter ([catalog entry](../../doc/integrations/no/product-data/tradesolution-epd.md)).
 
 ## Spec-ahead
 

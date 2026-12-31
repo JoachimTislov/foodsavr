@@ -10,7 +10,7 @@ Spec-ahead: paid plans (Plus, Pro, Family), RevenueCat entitlements, trials, Plu
 
 ## Context
 
-FoodSavr runs on Firebase Spark at about zero cost to the owner (`deploy/instance.yaml`, [ADR 0005](0005-deployment-levels.md)). Automation runs on the device when the user interacts (#321). The owner wants a growth-oriented free app, paid automation, household plans, and the ability to switch any feature off remotely without a release. Research with sources and confidence markers: [doc/research/entitlements-and-flags-2026-11.md](../../../doc/research/entitlements-and-flags-2026-11.md) (non-authoritative).
+FoodSavr runs on Firebase Spark at about zero cost to the owner (`deploy/instance.yaml`, [ADR 0005](0005-deployment-levels.md)). Automation runs on the device when the user interacts (#321). The owner wants a growth-oriented free app, paid automation, household plans, and the ability to switch any feature off remotely without a release. Research with sources and confidence markers (non-authoritative) lives on Epic #381, with the Spark ceilings and Blaze triggers recorded in the [Provider research (2026-11)](../deployment-levels.md#provider-research-2026-11) section of [deployment-levels.md](../deployment-levels.md).
 
 ## Decision
 

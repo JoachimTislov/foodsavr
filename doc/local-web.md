@@ -48,3 +48,7 @@ The first launch can stay on the loading screen. That is not a hang.
 Development auto-login signs in `bob@example.com` / `password123`. On an empty Auth emulator that user does not exist yet (`user-not-found`). Seeding then creates the user and stops when `firestore.rules` denies the `roles/admins` write (the comment in `lib/service_locator.dart`). Inventory seeding and the sign-in of that new user run only after that write, so they do not run. Nothing is signed in, and the shell stays on the splash.
 
 Reload the Chrome tab. The test user now exists, auto-login succeeds, and seeding is skipped. Inventory from that first attempt is not filled, because seeding stopped before it. Sign in by hand with `bob@example.com` / `password123` if a reload is not enough.
+
+## Android emulator and physical devices
+
+On Linux, the Android emulator needs VM acceleration to run at a usable speed: [configure VM acceleration for Android (Linux)](https://developer.android.com/studio/run/emulator-acceleration#vm-linux), with [qemu setup details on the Arch Wiki](https://wiki.archlinux.org/title/QEMU). To run the app on a physical device against the same local emulators instead of an emulator, see [connecting physical devices to your Firebase emulator](https://medium.com/@Toglefritz/connecting-physical-devices-to-your-firebase-emulator-dae629c6d192).

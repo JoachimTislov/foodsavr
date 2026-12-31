@@ -35,7 +35,7 @@ Field-level truth lives in JSON Schemas validated against code by `scripts/ci/ch
 
 ## Spec-ahead (unimplemented)
 
-Per #212 and `doc/implementation/`:
+Per #212, the bullets below are this spec's own spec-ahead sections, not built behavior:
 
 - Meal plans, recipes, and groups/family collections as Firestore collections covered by owner/group rules (#195, #196, #197).
 - Offline sync beyond the Firestore cache: conflict handling and a Playwright offline-reload check (#348 acceptance), research in #115 and #116.
