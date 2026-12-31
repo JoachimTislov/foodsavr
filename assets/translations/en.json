@@ -510,6 +510,16 @@
       "quantity": "Quantity",
       "registeredAt": "Registered",
       "title": "Stock entry"
+    },
+    "lookup": {
+      "title": "Check stock",
+      "field": "Barcode or product name",
+      "search": "Check",
+      "inStock": "{quantity} in stock",
+      "soonestExpiry": "Soonest expiry: {date}",
+      "noExpiry": "No expiry date registered",
+      "notRegistered": "Not registered",
+      "add": "Add to inventory"
     }
   },
   "kickstart": {
