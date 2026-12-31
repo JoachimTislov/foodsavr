@@ -9,7 +9,7 @@ metadata:
 # PR
 
 1. Commit pending work with `commit`; run `python3 scripts/ci/check_pr_base.py` and rebase if it fails.
-2. A user-visible change bumps the version once: `./foodsavr run version-bump <major|minor|patch> --apply` (rules: [specs/ci-workflows.md](../../../specs/ci-workflows.md#versioning-and-release-tags)).
+2. A user-visible change adds changelog fragments `assets/changelog/fragments/<PR number>.en.md` / `.nb.md` instead of editing the shared changelogs, and never touches `version:` in `pubspec.yaml` (#1166, #1167): a post-merge step on `develop` compiles the fragments and applies the version bump at merge time, and `scripts/ci/check_no_version_bump.py` fails a PR that edits the version line. Version rules: [specs/ci-workflows.md](../../../specs/ci-workflows.md#versioning-and-release-tags).
 3. Push with `./foodsavr work push` (it uses `--force-with-lease`, so it also pushes a rebased branch). Every change reaches `develop` through a PR: direct pushes to `develop` are refused by the rulesets. Create the PR with `--base develop`.
 4. Write the body to a temporary file and create the PR ready for review (ADR 0003): `gh pr create --title "type(scope): summary" --body-file <file>`. Use `--draft` only for speculative work you will not finish this session.
 5. Link the PR per the host’s rules.

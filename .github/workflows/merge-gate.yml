@@ -127,6 +127,20 @@ jobs:
           RISK_BYPASS: ${{ secrets.RISK_BYPASS || vars.RISK_BYPASS }}
         run: python3 scripts/github/merge_gate.py --repo "${{ github.repository }}" --apply
 
+      # Post-merge maintenance on develop (#1166, #1167): compile the merged PRs'
+      # changelog fragments into assets/changelog/{en,nb}.md and apply the single
+      # merge-time patch bump of pubspec.yaml's `version:` line, pushed as a
+      # follow-up commit. A no-op when no fragments are pending, so the push this
+      # commit triggers re-runs it harmlessly.
+      - name: Post-merge maintenance (changelog fragments, version bump)
+        if: >-
+          steps.app-config.outputs.ready == 'true' &&
+          github.event_name == 'push' &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ steps.gate-app.outputs.token || secrets.MERGE_GATE_TOKEN }}
+        run: python3 scripts/github/post_merge.py --repo "${{ github.repository }}" --apply
+
       - name: Notify T3 Code wakeup webhook (optional)
         # Opt-in live wakeup for T3 Code sessions (#1179, #256). Fork-safe: when
         # T3_WAKEUP_WEBHOOK_URL is unset (forks, secret-less Dependabot runs) the

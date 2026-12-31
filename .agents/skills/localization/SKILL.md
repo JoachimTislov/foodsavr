@@ -14,6 +14,10 @@ metadata:
 - In code, use `.tr()`; pass parameters as `namedArgs`; use `.trWith(namedArgs: ..., when: ...)` from `lib/utils/localization.dart` when a message is omitted for missing data. Replace string concatenation with a parameterized key.
 - Plurals use `plural()` with `zero`/`one`/`other` keys.
 
+## Changelog
+
+- A user-visible change adds a fragment `assets/changelog/fragments/<PR number>.en.md` and `.nb.md` (one `- ` bullet per entry) instead of editing `assets/changelog/en.md` / `nb.md` (#1166). A post-merge step on `develop` compiles the day's fragments into both files; parallel PRs never conflict on the shared changelogs.
+
 ## Workflow
 
 1. Find used keys: `scripts/locale/find_untranslated_keys.sh`.

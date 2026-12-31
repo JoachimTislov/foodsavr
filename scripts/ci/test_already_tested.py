@@ -576,6 +576,84 @@ else:
             self.assertEqual(ci_ok_out["skip"], "true")
 
 
+    def _synchronize_repo(self, root: Path, second_commit: dict[str, str]) -> tuple[Path, Path, str, str]:
+        """A repo with a green-run base commit and one follow-up commit touching [second_commit]."""
+        _, work = self._init_repo(root)
+        (work / "lib").mkdir()
+        (work / "lib/app.dart").write_text("void main() {}\n", encoding="utf-8")
+        (work / "pubspec.yaml").write_text("name: app\nversion: 1.0.0+1\n", encoding="utf-8")
+        _git(work, "add", ".")
+        _git(work, "commit", "-m", "base")
+        before = _git(work, "rev-parse", "HEAD")
+        _git(work, "push", "origin", "develop")
+        for name, text in second_commit.items():
+            (work / name).write_text(text, encoding="utf-8")
+        _git(work, "add", ".")
+        _git(work, "commit", "-m", "change")
+        new = _git(work, "rev-parse", "HEAD")
+        _git(work, "push", "origin", "develop")
+        return work, root / "bin", before, new
+
+    def _run_synchronize(self, work: Path, bin_dir: Path, before: str, new: str) -> dict[str, str]:
+        bin_dir.mkdir(exist_ok=True)
+        self._install_fake_gh(
+            bin_dir,
+            runs_by_commit={before: [101]},
+            jobs_by_run={101: [
+                {"name": "Decide whether to run CI", "conclusion": "success"},
+                {"name": "Check & Test", "conclusion": "success"},
+            ]},
+        )
+        return self._run_script(
+            work,
+            bin_dir,
+            "pull_request",
+            {"action": "synchronize", "before": before,
+             "pull_request": {"number": 42, "head": {"sha": new, "repo": {"full_name": "owner/repo"}}}},
+            ["pull-request.yml", "lib", "pubspec.yaml", "pubspec.lock"],
+        )
+
+    def test_synchronize_with_version_only_pubspec_hunk_skips(self):
+        # #1167: a rebase whose only pubspec.yaml change is the `version:` line
+        # touches nothing in scope, so the green previous head is reused.
+        with tempfile.TemporaryDirectory() as tmp:
+            work, bin_dir, before, new = self._synchronize_repo(
+                Path(tmp), {"pubspec.yaml": "name: app\nversion: 1.0.1+2\n"})
+            outputs = self._run_synchronize(work, bin_dir, before, new)
+            self.assertEqual(outputs["skip"], "true")
+
+    def test_synchronize_with_real_pubspec_change_reruns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work, bin_dir, before, new = self._synchronize_repo(
+                Path(tmp), {"pubspec.yaml": "name: app\nversion: 1.0.0+1\ndependencies:\n  http: ^1.0.0\n"})
+            outputs = self._run_synchronize(work, bin_dir, before, new)
+            self.assertEqual(outputs["skip"], "false")
+
+    def test_per_target_synchronize_ignores_version_only_pubspec_hunk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work, bin_dir, before, new = self._synchronize_repo(
+                Path(tmp), {"pubspec.yaml": "name: app\nversion: 1.0.1+2\n"})
+            bin_dir.mkdir(exist_ok=True)
+            self._install_fake_gh(
+                bin_dir,
+                runs_by_commit={before: [101]},
+                jobs_by_run={101: [
+                    {"name": "Decide whether to run CI", "conclusion": "success"},
+                    {"name": "Check & Test", "conclusion": "success"},
+                ]},
+            )
+            outputs = self._run_script(
+                work,
+                bin_dir,
+                "pull_request",
+                {"action": "synchronize", "before": before,
+                 "pull_request": {"number": 42, "head": {"sha": new, "repo": {"full_name": "owner/repo"}}}},
+                ["--target", "dart:pubspec.yaml,pubspec.lock", "pull-request.yml"],
+            )
+            self.assertEqual(outputs["skip"], "false")
+            self.assertEqual(outputs["skip_dart"], "true")
+
+
 if __name__ == "__main__":
     unittest.main()
 
