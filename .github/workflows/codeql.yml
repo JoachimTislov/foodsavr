@@ -2,8 +2,10 @@ name: CodeQL
 
 # CodeQL has no Dart extractor, so Dart/Flutter code (lib/, packages/, test/) is
 # not scanned. This workflow covers the only CodeQL-supported code in the repo:
-# the native Kotlin under android/. Kotlin is analyzed with build-mode: none,
-# which needs no Gradle/Flutter SDK build.
+# the native Kotlin under android/. Kotlin cannot be extracted without a build
+# (build-mode: none only handles Java), so the job builds the development debug
+# APK with the repo's standard setup actions; CodeQL traces that build
+# (build-mode: manual).
 
 on:
   pull_request:
@@ -26,7 +28,7 @@ jobs:
   analyze:
     name: Analyze (java-kotlin)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       # Required to upload results to the Security tab.
       security-events: write
@@ -35,12 +37,34 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: ./.github/actions/setup-gradle
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+
+      - name: Set up Flutter app
+        uses: ./.github/actions/setup-flutter-app
+        with:
+          flutter-version: "3.47.6"
+          dotenv-content: "CI_TEST=1"
+          write-dummy-google-services: "true"
+          run-build-runner: "false"
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
           languages: java-kotlin
-          build-mode: none
+          build-mode: manual
           config-file: ./.github/codeql/codeql-config.yml
+
+      - name: Build Android app (traced by CodeQL)
+        run: flutter build apk --flavor development --debug --no-daemon
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
