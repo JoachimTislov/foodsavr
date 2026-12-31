@@ -30,7 +30,7 @@ Two GitHub constraints shape the design:
 
 - **PR-time (cheap)**: `pull-request.yml` runs relational Dart tests, Playwright smoke, agent-system, docs, and dependency review on every PR targeting `develop`.
 - **No duplicate `develop` push runs of those cheap checks as a merge-gate substitute**: Merging a PR into `develop` does not re-run the merge gate's PR-head cheap suite on `develop`; `merge-gate.yml` reconciles the next queued PR.
-- **Channel and expensive work**: `daily` pushes run the full Dart suite with coverage and desktop and mobile Playwright. `weekly` and `stable` reuse that evidence for the same SHA when present ([ci-workflows.md](../ci-workflows.md)). Android smoke, Android integration, and Android builds run only on manual dispatch. Every non-draft PR runs smoke Validation; no label starts it.
+- **Channel and expensive work**: `daily` pushes run the full Dart suite with coverage and desktop and mobile Playwright. `weekly` and `stable` reuse that evidence for the same SHA when present ([ci-workflows.md](../ci-workflows.md)). Android smoke, Android integration, and Android builds do not run on channel pushes; they run on manual dispatch and on PRs (the `integration_test/` suites whenever the Dart job runs). Every non-draft PR runs smoke Validation; no label starts it.
 - **`merge_gate.py`** targets `develop`, waits for green CI on the PR head, and integrates one PR at a time via rebase-merge.
 
 ### Periodic and manual fast-forward promotions (`develop -> daily -> weekly -> stable`)

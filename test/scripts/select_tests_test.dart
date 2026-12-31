@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../scripts/ci/run_tests.dart' as run_tests;
 import '../../scripts/ci/select_tests.dart';
 
 void main() {
@@ -70,6 +71,32 @@ void main() {
         }
       },
     );
+  });
+
+  group('integration_test selection', () {
+    // #123/#124: the emulator suites must be selectable. Both scripts enumerate
+    // integration_test/ as a test root, and any change under it selects the
+    // whole directory (the consolidated all_tests.dart entrypoint is not a
+    // _test.dart file, so the import closure alone would miss edits to it).
+    test('both selection scripts enumerate integration_test as a root', () {
+      expect(testRoots, contains('integration_test'));
+      expect(run_tests.testRoots, contains('integration_test'));
+    });
+
+    test('the integration root yields its suites and entrypoint', () {
+      final files = Directory(
+        'integration_test',
+      ).listSync(recursive: true).whereType<File>().map((f) => f.path).toList();
+      expect(
+        files.where((p) => p.endsWith('_test.dart')),
+        containsAll([
+          'integration_test/firestore_crud_test.dart',
+          'integration_test/auth_test.dart',
+          'integration_test/inventory_api_test.dart',
+        ]),
+      );
+      expect(files, contains('integration_test/all_tests.dart'));
+    });
   });
 
   group('fixture selection', () {
