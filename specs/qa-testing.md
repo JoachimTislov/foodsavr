@@ -7,6 +7,25 @@ Absorbed from `doc/test-strategy.md` and CI (@ 103a70f):
 - Validation/eval setup tracked by #158 (remaining: #166, #168).
 - `core` is pure Dart and unit-testable without Firebase emulators. Its suites live in `packages/core/test/` and run with `dart test` inside the package: in `Check & Test` and `scripts/ci/local_ci.py` through `scripts/ci/run_tests.dart`, and in `./foodsavr check` through `./foodsavr check test`.
 
+## Coverage matrix (#141)
+
+Beta-visible journeys (specs/registries/feature-modules.yaml) mapped to the suite that pins them and the CI job that verifies it. "Web validation" runs `Web smoke test` on PRs and `Web full E2E` on release channels; "Android smoke test" is the manual-dispatch emulator job running `integration_test/all_tests.dart`.
+
+| Journey | Target | Suite | Verification job |
+|---|---|---|---|
+| Auth sign-up/sign-in/sign-out, wrong password, account deletion | Android emulator | `integration_test/auth_test.dart` | Android smoke test |
+| Auth redirects, sign-out redirect, route guards | Widget (fake repos) | `test/router_auth_flow_test.dart` (#136) | Check & Test |
+| Auth session transitions (sign-out to landing, form sign-in, wrong password) and unsupported routes | Web, emulators | `test/e2e/tests/session_and_routes.spec.ts`, `test/e2e/tests/auth.spec.ts` | Web validation |
+| Product/inventory CRUD, reload persistence, stock events, offline sync | Android emulator | `integration_test/firestore_crud_test.dart`, `integration_test/inventory_api_test.dart` | Android smoke test |
+| Product create/update/delete in an inventory across reload | Web, emulators | `test/e2e/tests/inventory_products.spec.ts` | Web validation |
+| Shopping list create, quick import, essentials, check-off into inventory | Web, emulators | `test/e2e/tests/shopping_list_checkout.spec.ts`, `test/e2e/tests/collections.spec.ts`, `test/e2e/tests/essentials_and_quick_import.spec.ts` | Web validation |
+| Barcode scan, unknown barcode, camera denial, expiry batch entry | Web, emulators | `test/e2e/tests/camera_barcode_expiry.spec.ts`, `test/e2e/tests/web_camera_scan.spec.ts` | Web validation |
+| Collections list/create/rename/delete | Web, emulators | `test/e2e/tests/collections.spec.ts` | Web validation |
+| Dashboard, navigation, deep links, modal routes | Web | `test/e2e/tests/navigation.spec.ts`, `test/e2e/tests/dashboard_home.spec.ts`, `test/e2e/tests/legal_modals.spec.ts` | Web validation |
+| Settings, modes, export (CSV/JSON), theme/PWA startup | Web | `test/e2e/tests/settings_rework.spec.ts`, `test/e2e/tests/startup_and_pwa.spec.ts`, `test/e2e/tests/responsive_affordances.spec.ts` | Web validation |
+| Data export download | Web, emulators | `test/e2e/tests/settings_rework.spec.ts` | Web validation |
+| Transfers overview | Web | `test/e2e/tests/transfers.spec.ts` (stub module; real transfers tracked by #106) | Web validation |
+
 ## Verification loop (per ADR 0002)
 
 The system shall behave as the intended usage induces: tests apply against the main entry points and core parts of the system, minimizing suite runtime.
