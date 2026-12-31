@@ -64,7 +64,7 @@ jobs:
           config-file: ./.github/codeql/codeql-config.yml
 
       - name: Build Android app (traced by CodeQL)
-        run: flutter build apk --flavor development --debug --no-daemon
+        run: flutter build apk --flavor development --debug
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
