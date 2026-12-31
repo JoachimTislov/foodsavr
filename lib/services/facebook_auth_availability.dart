@@ -6,7 +6,7 @@ import 'feature_module_registry.dart';
 /// Whether Facebook sign-in and linking should be offered.
 ///
 /// [moduleEnabled] is the ADR 0008 resolution of `facebookAuth` (production
-/// defaults off; Remote Config can turn it on without a client release).
+/// defaults on; Remote Config can turn it off without a client release).
 /// [credentialsConfigured] overrides the Android build check; null reads the
 /// bundled environment.
 bool facebookAuthOffered({
@@ -23,10 +23,9 @@ bool facebookAppCredentialsConfigured({String? appId, String? clientToken}) {
   return RegExp(r'^[0-9]+$').hasMatch(id) && token.isNotEmpty;
 }
 
-/// Web and non-Android builds are configured for this check. Production hides
-/// them with the `facebookAuth` Remote Config default. An Android build whose
-/// bundled env lacks the Meta credentials is unconfigured. Tests that never
-/// load the env stay configured so existing Facebook flows still run.
+/// Web and non-Android builds are configured for this check. An Android build
+/// whose bundled env lacks the Meta credentials is unconfigured. Tests that
+/// never load the env stay configured so existing Facebook flows still run.
 bool facebookCredentialsConfigured() {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return true;
   if (!dotenv.isInitialized) return true;
@@ -37,7 +36,7 @@ bool facebookCredentialsConfigured() {
 }
 
 /// A registry that does not list [FeatureModuleIds.facebookAuth] leaves the
-/// entry points available. The bundled catalog lists it and defaults it off
+/// entry points available. The bundled catalog lists it and defaults it on
 /// in production.
 bool facebookModuleEnabled(FeatureModuleRegistry? modules) {
   if (modules == null) return true;

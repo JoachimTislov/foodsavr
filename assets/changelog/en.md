@@ -3,6 +3,7 @@
 - The Expiry mode now opens a standalone expiry view with expiring-soon and expired items, estimated-date review, and expiry registration, without surfacing personal product management.
 - The web update banner now appears only when the app code actually changed, not after every redeploy of docs or CI updates.
 - Settings now separates Modes, Modules, and Functionality into three distinct sections, each stating what it controls: a mode changes only which surfaces are visible, hiding a module turns off its interface and API access, and Functionality holds the individual toggles.
+- Sign in and account linking with Facebook are now enabled in the Beta production build.
 
 ## 2026-12-27
 
