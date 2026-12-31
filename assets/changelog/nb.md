@@ -5,6 +5,7 @@
 ## 2026-12-31
 
 - Handlelisterader viser ikke lenger en trepunktsmeny etter hver rad; handlingene ligger nå i hurtigmenyen ved langt trykk/høyreklikk, og en Velg-bryter i listens handlingsfelt går nå inn i valgmodus.
+- Sjekk beholdning (fra skanneskjermen) slår én vare opp etter strekkode eller navn, kun lesing: den viser antall og første utløpsdato du allerede har registrert, eller «Ikke registrert», og legger aldri til noe av seg selv.
 - Utløpsmodus åpner nå en frittstående utløpsvisning med varer som utløper snart og utløpte varer, gjennomgang av estimerte datoer og registrering av utløp, uten å vise administrasjon av personlige produkter.
 - Oppdateringsbanneret på nett vises nå bare når appkoden faktisk er endret, ikke etter hver ny utrulling av dokumentasjon eller CI-endringer.
 - Innstillinger skiller nå Moduser, Moduler og Funksjonalitet i tre tydelige deler, hver med en forklaring av hva den styrer: en modus endrer bare hvilke overflater som vises, å skjule en modul slår av grensesnittet og API-tilgangen, og Funksjonalitet inneholder de individuelle bryterne.

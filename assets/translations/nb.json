@@ -510,6 +510,16 @@
       "quantity": "Antall",
       "registeredAt": "Registrert",
       "title": "Lagerpost"
+    },
+    "lookup": {
+      "title": "Sjekk beholdning",
+      "field": "Strekkode eller produktnavn",
+      "search": "Sjekk",
+      "inStock": "{quantity} på lager",
+      "soonestExpiry": "Første utløpsdato: {date}",
+      "noExpiry": "Ingen utløpsdato registrert",
+      "notRegistered": "Ikke registrert",
+      "add": "Legg til i beholdningen"
     }
   },
   "kickstart": {

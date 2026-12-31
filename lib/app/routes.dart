@@ -45,6 +45,7 @@ import 'package:foodsavr/views/receipt_list_view.dart';
 import 'package:foodsavr/views/select_products_view.dart';
 import 'package:foodsavr/views/settings_view.dart';
 import 'package:foodsavr/views/splash_view.dart';
+import 'package:foodsavr/views/stock_lookup_view.dart';
 import 'package:foodsavr/views/transfer_management_view.dart';
 import 'package:foodsavr/views/waste_insight_view.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
@@ -235,6 +236,10 @@ final List<RouteBase> captureRoutes = [
       const view = PendingItemsView();
       return _captureScope(view);
     },
+  ),
+  GoRoute(
+    path: StockLookupView.path,
+    builder: (context, state) => _captureScope(const StockLookupView()),
   ),
   GoRoute(
     path: '/select-products',

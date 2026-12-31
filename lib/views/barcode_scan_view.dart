@@ -27,6 +27,7 @@ import '../widgets/product/barcode_scanner_overlay.dart';
 import '../widgets/product/camera_permission_card.dart';
 import '../widgets/product/product_lookup_panel.dart';
 import '../widgets/product/web_barcode_scanner.dart';
+import 'stock_lookup_view.dart';
 import '../controllers/pwa_install_controller.dart';
 import '../interfaces/i_auth_service.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
@@ -492,6 +493,11 @@ class _BarcodeScanViewState extends State<BarcodeScanView>
               },
               child: Text('product.scanSeveral'.tr()),
             ),
+          IconButton(
+            icon: const Icon(Icons.inventory_2_outlined),
+            tooltip: 'inventory.lookup.title'.tr(),
+            onPressed: () => context.go(StockLookupView.path),
+          ),
           if (camera != null)
             IconButton(
               icon: Icon(_isFlashOn ? Icons.flash_on : Icons.flash_off),
