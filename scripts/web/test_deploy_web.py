@@ -205,6 +205,41 @@ class PureTest(unittest.TestCase):
     def test_preview_url(self):
         self.assertEqual(dw.preview_url('{"result": {"site": {"url": "https://x"}}}'), "https://x")
 
+    def revision_tree(self, root):
+        (root / "lib").mkdir(parents=True)
+        (root / "lib/main.dart").write_text("void main() {}")
+        (root / "pubspec.yaml").write_text("name: app\n")
+        (root / "docs").mkdir()
+        (root / "docs/guide.md").write_text("docs only\n")
+
+    def test_build_revision_tracks_only_bundle_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.revision_tree(root)
+            with patch.object(dw, "ROOT", root):
+                before = dw.build_revision()
+                self.assertRegex(before, r"^[0-9a-f]{64}$")
+                # A docs-only change (the kind that moves HEAD) keeps the revision.
+                (root / "docs/guide.md").write_text("docs only, edited\n")
+                ci = root / ".github/workflows"
+                ci.mkdir(parents=True)
+                (ci / "ci.yml").write_text("ci: change\n")
+                self.assertEqual(dw.build_revision(), before)
+                # An app-code change moves it.
+                (root / "lib/main.dart").write_text("void main() => print('hi');")
+                self.assertNotEqual(dw.build_revision(), before)
+
+    def test_build_revision_empty_without_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(dw, "ROOT", Path(tmp)):
+                self.assertEqual(dw.build_revision(), "")
+
+    def test_revision_command_prints_the_revision(self):
+        output = StringIO()
+        with patch.object(dw, "build_revision", return_value="b" * 64), redirect_stdout(output):
+            self.assertEqual(dw.main(["revision"]), 0)
+        self.assertEqual(output.getvalue().strip(), "b" * 64)
+
 
 class DotenvTest(unittest.TestCase):
     def setUp(self):

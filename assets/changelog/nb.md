@@ -1,6 +1,7 @@
 ## 2026-12-31
 
 - Utløpsmodus åpner nå en frittstående utløpsvisning med varer som utløper snart og utløpte varer, gjennomgang av estimerte datoer og registrering av utløp, uten å vise administrasjon av personlige produkter.
+- Oppdateringsbanneret på nett vises nå bare når appkoden faktisk er endret, ikke etter hver ny utrulling av dokumentasjon eller CI-endringer.
 
 ## 2026-12-27
 

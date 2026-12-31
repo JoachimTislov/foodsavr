@@ -323,12 +323,15 @@ jobs:
           ERROR_COLLECTOR_ENDPOINT: ${{ secrets.ERROR_COLLECTOR_ENDPOINT || vars.ERROR_COLLECTOR_ENDPOINT }}
           ANDROID_APK_URL: ${{ secrets.ANDROID_APK_URL || vars.ANDROID_APK_URL }}
         run: |
+          # Same revision scheme as deploy_web.py stamp: the app-code digest, not HEAD,
+          # so the update banner only appears when the compiled bundle changed (#1046).
+          app_release="$(python3 scripts/web/deploy_web.py revision)"
           args=(
             --release
             "--dart-define=FLAVOR=production"
             "--dart-define=DEPLOY_ENVIRONMENT=$DEPLOY_ENVIRONMENT"
             "--dart-define=LEGAL_ENVIRONMENT=$DEPLOY_ENVIRONMENT"
-            "--dart-define=APP_RELEASE=$GITHUB_SHA"
+            "--dart-define=APP_RELEASE=$app_release"
           )
           [ -n "$RECAPTCHA_ENTERPRISE_SITE_KEY" ] && args+=("--dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY=$RECAPTCHA_ENTERPRISE_SITE_KEY")
           [ -n "$WEB_ACCESS_CODE" ] && args+=("--dart-define=WEB_ACCESS_CODE=$WEB_ACCESS_CODE")
