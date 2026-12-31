@@ -1057,7 +1057,6 @@
       "subtitle": "Publiser eller avvis produkter som er foreslått til det globale registeret."
     },
     "modules": {
-      "title": "Funksjoner",
       "inventory": "Beholdning",
       "barcodeScan": "Strekkodeskanning",
       "sharedCatalog": "Delt produktkatalog",
@@ -1068,7 +1067,6 @@
       "loyaltyCards": "Medlemskort",
       "modeHelp": "Valg av modus endrer hvilke funksjoner som vises i appen. Det slår ikke funksjoner av.",
       "modes": {
-        "title": "App-modus",
         "picker": "Modus",
         "all": "Alle",
         "expiry": "Holdbarhet",
@@ -1103,7 +1101,12 @@
     "sections": {
       "functionality": "Funksjonalitet",
       "importExport": "Import og eksport",
-      "social": "Sosiale tilkoblinger"
+      "social": "Sosiale tilkoblinger",
+      "modes": "Moduser",
+      "modesScope": "En forhåndsinnstilt visning av overflater. Den endrer hva du ser, aldri hva appen kan gjøre.",
+      "modules": "Moduler",
+      "modulesScope": "Skjul en moduls grensesnitt og API-tilgang for kontoen din.",
+      "functionalityScope": "Enkelte overflater og innstillinger. Dine egne valg overstyrer den aktive modusen."
     },
     "taskBar": {
       "switchLanguage": "Bytt språk"

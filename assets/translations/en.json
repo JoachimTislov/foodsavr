@@ -1057,7 +1057,6 @@
       "subtitle": "Publish or reject products suggested for the global registry."
     },
     "modules": {
-      "title": "Features",
       "inventory": "Inventory",
       "barcodeScan": "Barcode scanning",
       "sharedCatalog": "Shared product catalog",
@@ -1068,7 +1067,6 @@
       "loyaltyCards": "Loyalty cards",
       "modeHelp": "Choosing a mode changes which features appear in the app. It does not turn features off.",
       "modes": {
-        "title": "App mode",
         "picker": "Mode",
         "all": "All",
         "expiry": "Expiry",
@@ -1103,7 +1101,12 @@
     "sections": {
       "functionality": "Functionality",
       "importExport": "Import and export",
-      "social": "Social connections"
+      "social": "Social connections",
+      "modes": "Modes",
+      "modesScope": "A bundled preset of visible surfaces. It changes what you see, never what the app can do.",
+      "modules": "Modules",
+      "modulesScope": "Hide a module's interface and API access for your account.",
+      "functionalityScope": "Individual surfaces and behaviors. Your explicit choices win over the active mode."
     },
     "taskBar": {
       "switchLanguage": "Switch language"

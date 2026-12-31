@@ -21,8 +21,10 @@ import '../utils/theme_notifier.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/settings/about_section.dart';
 import '../widgets/settings/appearance_section.dart';
+import '../widgets/settings/app_mode_section.dart';
 import '../widgets/settings/catalog_review_section.dart';
 import '../widgets/settings/data_export_section.dart';
+import '../widgets/settings/feature_modules_section.dart';
 import '../widgets/settings/functionality_section.dart';
 import '../widgets/settings/mode_switcher_section.dart';
 import '../widgets/settings/settings_section.dart';
@@ -134,6 +136,16 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       const SizedBox(height: 24),
                     ],
+                    if (getIt.isRegistered<AppModeService>()) ...[
+                      AppModeSection(modes: getIt<AppModeService>()),
+                      const SizedBox(height: 24),
+                    ],
+                    if (getIt.isRegistered<FeatureModuleResolver>()) ...[
+                      FeatureModulesSection(
+                        resolver: getIt<FeatureModuleResolver>(),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                     _functionality(),
                     const SizedBox(height: 24),
                     DataExportSection(
@@ -174,17 +186,12 @@ class _SettingsViewState extends State<SettingsView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SettingsSectionLabel(title: 'settings.sections.functionality'.tr()),
+        SettingsSectionScope(text: 'settings.sections.functionalityScope'.tr()),
         FunctionalitySection(
           camera: getIt<CameraPreferenceService>(),
           logger: getIt<Logger>(),
           collections: getIt<CollectionService>(),
           auth: _authService,
-          modules: getIt.isRegistered<FeatureModuleResolver>()
-              ? getIt<FeatureModuleResolver>()
-              : null,
-          appModes: getIt.isRegistered<AppModeService>()
-              ? getIt<AppModeService>()
-              : null,
           lifecycle: getIt.isRegistered<DomainLifecycle>()
               ? getIt<DomainLifecycle>()
               : null,

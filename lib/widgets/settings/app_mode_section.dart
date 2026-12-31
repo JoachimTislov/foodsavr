@@ -8,7 +8,7 @@ import 'settings_row_title.dart';
 import 'settings_section.dart';
 import 'settings_tile.dart';
 
-/// The Settings > Functionality app-mode picker (#952). Offers the bundled
+/// The Settings > Modes app-mode picker (#952, #1161). Offers the bundled
 /// modes plus Custom when the stored UI-surface selection matches no bundled
 /// mode. Applying a mode changes presentation only; module APIs stay as the
 /// resolver left them (ADR 0008).
@@ -73,7 +73,8 @@ class AppModeSection extends StatelessWidget {
             ? labelOf(currentMode)
             : ('settings.modules.modes.custom'.tr(), Icons.tune_outlined);
         return SettingsSection(
-          title: 'settings.modules.modes.title'.tr(),
+          title: 'settings.sections.modes'.tr(),
+          help: 'settings.sections.modesScope'.tr(),
           children: [
             SettingsTile(
               icon: icon,

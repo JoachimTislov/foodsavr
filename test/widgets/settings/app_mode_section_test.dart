@@ -39,7 +39,7 @@ void main() {
 
   testWidgets('lists bundled modes and applies the chosen one', (tester) async {
     await pumpSection(tester);
-    expect(find.text('APP MODE'), findsOneWidget);
+    expect(find.text('MODES'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
 
     await tester.tap(find.text('Mode'));

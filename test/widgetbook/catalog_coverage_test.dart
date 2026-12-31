@@ -75,6 +75,7 @@ const _requiredCatalogTypes = <String, String>{
   'lib/widgets/settings/license_text_viewer.dart': 'LicenseTextViewer',
   'lib/widgets/settings/functionality_section.dart': 'FunctionalitySection',
   'lib/widgets/settings/feature_modules_section.dart': 'FeatureModulesSection',
+  'lib/widgets/settings/app_mode_section.dart': 'AppModeSection',
   'lib/widgets/settings/data_export_section.dart': 'DataExportSection',
   'lib/widgets/settings/social_connections_section.dart':
       'SocialConnectionsSection',

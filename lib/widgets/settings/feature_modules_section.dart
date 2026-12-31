@@ -69,7 +69,8 @@ class FeatureModulesSection extends StatelessWidget {
         ];
         if (offered.isEmpty) return const SizedBox.shrink();
         return SettingsSection(
-          title: 'settings.modules.title'.tr(),
+          title: 'settings.sections.modules'.tr(),
+          help: 'settings.sections.modulesScope'.tr(),
           children: [
             for (final (:id, :label, :icon) in offered)
               SwitchListTile(
