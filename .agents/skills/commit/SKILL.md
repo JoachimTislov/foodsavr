@@ -3,7 +3,7 @@ name: commit
 description: Commit repository changes with FoodSavr conventions. Use whenever you create a git commit.
 metadata:
   audience: agent
-  chain: "pr, pr-resolve, implement"
+  chain: "pr, pr-resolve, implement, settle"
 ---
 
 # Commit
