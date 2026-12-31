@@ -471,6 +471,8 @@ def pre_push_commands(files: list[str]) -> list[tuple[str, list[str]]]:
         checks.append(("shape-sync", ["dart", "run", "scripts/ci/check_shape_sync.dart"]))
     if deleted_dart or any(path_matches(DI_ROOT_PATHS, f) for f in files):
         checks.append(("di-roots", ["dart", "run", "scripts/ci/check_di_roots.dart"]))
+    if artifacts := [f for f in files if f.endswith((".apk", ".aab")) or f.startswith("artifacts/")]:
+        checks.append(("no-build-artifacts", ["python3", "scripts/ci/check_no_build_artifacts.py", *artifacts]))
     return checks
 
 
