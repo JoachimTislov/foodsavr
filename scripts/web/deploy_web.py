@@ -272,12 +272,40 @@ def write_landing_config(output: Path, environment: str) -> None:
     )
 
 
+# Inputs compiled into the web bundle or copied into it. The release revision hashes
+# these instead of HEAD, so docs/CI/agent-config commits do not move it and do not
+# trigger the update banner for users running the previous app build.
+BUNDLE_INPUTS = ("lib", "packages", "assets", "web", "pubspec.yaml", "pubspec.lock", "build.yaml")
+
+
 def build_revision() -> str:
-    revision = run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    if run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout:
-        warn("Checkout has local changes. Release metadata will omit the commit SHA.")
-        return ""
-    return revision
+    """Revision of the app code: a digest of the inputs the compiled bundle is built from.
+
+    Hashing the working tree (not a commit) keeps manual deploys honest about local
+    changes. Empty when no input exists, which disables the update check.
+    """
+    digest = hashlib.sha256()
+    seen = False
+    for entry in BUNDLE_INPUTS:
+        path = ROOT / entry
+        if path.is_file():
+            files = (path,)
+        elif path.is_dir():
+            files = tuple(sorted(p for p in path.rglob("*") if p.is_file()))
+        else:
+            continue
+        for file in files:
+            digest.update(file.relative_to(ROOT).as_posix().encode())
+            digest.update(b"\0")
+            with file.open("rb") as handle:
+                digest.update(hashlib.file_digest(handle, "sha256").digest())
+            seen = True
+    return digest.hexdigest() if seen else ""
+
+
+def cmd_revision() -> None:
+    """Print the release revision, for CI steps that embed it as APP_RELEASE."""
+    print(build_revision())
 
 
 def write_release_metadata(build_dir: Path, revision: str) -> None:
@@ -661,7 +689,7 @@ def cmd_local(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("build", "stamp", "sourcemaps", "guard", "deploy"):
+    for name in ("build", "stamp", "sourcemaps", "guard", "deploy", "revision"):
         sub.add_parser(name)
     local = sub.add_parser("local", help="manual bypass: build and deploy with your own logins")
     local.add_argument("--env", required=True, help="environment in deploy/instance.yaml")
@@ -680,7 +708,8 @@ def main(argv: list[str] | None = None) -> int:
         # Exit 3 (preview does not fit) is recorded in `fits`; the workflow skips the deploy step.
         code = cmd_guard()
         return 0 if code == 3 else code
-    {"build": cmd_build, "stamp": cmd_stamp, "sourcemaps": cmd_sourcemaps, "deploy": cmd_deploy}[args.command]()
+    {"build": cmd_build, "stamp": cmd_stamp, "sourcemaps": cmd_sourcemaps, "deploy": cmd_deploy,
+     "revision": cmd_revision}[args.command]()
     return 0
 
 

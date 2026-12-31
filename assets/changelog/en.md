@@ -1,6 +1,7 @@
 ## 2026-12-31
 
 - The Expiry mode now opens a standalone expiry view with expiring-soon and expired items, estimated-date review, and expiry registration, without surfacing personal product management.
+- The web update banner now appears only when the app code actually changed, not after every redeploy of docs or CI updates.
 
 ## 2026-12-27
 
