@@ -204,6 +204,30 @@ class MutationSafetyTest(unittest.TestCase):
         self.assertNotIn("--apply", calls[2])
         self.assertIn("--apply", calls[3])
 
+    def test_work_linkmap_validate_and_mutations_dry_run_by_default(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(foodsavr.main(["work", "linkmap", "validate"]), 0)
+        self.assertIn("ok:", out.getvalue())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            map_path = Path(tmp) / "lm.json"
+            map_path.write_text(
+                json.dumps({"sources": [{"id": "a", "kind": "fixture"}], "links": []}),
+                encoding="utf-8",
+            )
+            rel = map_path.relative_to(ROOT) if str(map_path).startswith(str(ROOT)) else None
+            args = ["work", "linkmap", "add-link", "l1", "a", "a", "k", "--map", str(map_path)]
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(foodsavr.main(args), 0)
+            self.assertIn("dry-run", out.getvalue())
+            self.assertEqual(json.loads(map_path.read_text(encoding="utf-8"))["links"], [])
+            with redirect_stdout(out):
+                self.assertEqual(foodsavr.main([*args, "--apply"]), 0)
+            self.assertEqual(len(json.loads(map_path.read_text(encoding="utf-8"))["links"]), 1)
+            assert rel is None  # map outside repo root used via absolute path
+
     def test_pr_risk_bypass_validates_inputs(self):
         err = io.StringIO()
         with redirect_stderr(err):

@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "description": "Semantic link map of FoodSavr data sources: what each source is, where it lives in code, and how sources join semantically. Managed via tool/linkmap/bin/linkmap.dart.",
+  "sources": [
+    {
+      "id": "open_food_facts",
+      "kind": "http_api",
+      "baseUrl": "https://world.openfoodfacts.org",
+      "license": "ODbL",
+      "auth": "none",
+      "rateLimitPerMinute": 10,
+      "code": ["lib/services/open_food_facts_client.dart", "lib/domains/catalog/src/off_lookup_provider.dart"],
+      "apiDocs": "bruno/open-food-facts",
+      "jobs": ["products"],
+      "keys": ["barcode/gtin"],
+      "notes": "Primary barcode lookup and bulk GTIN seed for Norway."
+    },
+    {
+      "id": "open_prices",
+      "kind": "http_api",
+      "license": "ODbL",
+      "auth": "none",
+      "rateLimitPerMinute": 30,
+      "code": ["packages/jobs/config/products.yaml", "packages/jobs/config/discounts.yaml"],
+      "jobs": ["products", "discounts"],
+      "keys": ["product_code/gtin", "location"],
+      "notes": "Crowd-sourced NOK price observations; live API plus parquet dump fallback."
+    },
+    {
+      "id": "open_prices_dump",
+      "kind": "dump",
+      "license": "ODbL",
+      "path": ".data/openprices_no_products.json",
+      "jobs": ["products", "discounts"],
+      "keys": ["product_code/gtin"],
+      "notes": "Offline dump extract preferred when the live API is unreachable."
+    },
+    {
+      "id": "serpapi",
+      "kind": "http_api",
+      "license": "serpapi-tos",
+      "auth": "api key SERPAPI_API_KEY",
+      "enabledByDefault": false,
+      "jobs": ["products", "discounts"],
+      "keys": ["gtin"],
+      "notes": "Optional paid Google Shopping (gl=no); only upserts rows that already carry a GTIN."
+    },
+    {
+      "id": "kassal_app",
+      "kind": "http_api",
+      "auth": "API token",
+      "apiDocs": "bruno/grocery-stores/kassal-app",
+      "keys": ["ean"],
+      "notes": "Norwegian grocery chain product/price API."
+    },
+    {
+      "id": "matvaretabellen",
+      "kind": "http_api",
+      "auth": "none",
+      "apiDocs": "bruno/grocery-stores/matvaretabellen",
+      "keys": ["name"],
+      "notes": "Norwegian food composition table; has no EAN — never invent GTINs from it."
+    },
+    {
+      "id": "oda",
+      "kind": "http_api",
+      "apiDocs": "bruno/grocery-stores/oda",
+      "keys": ["search term"],
+      "notes": "Oda online grocery catalog search."
+    },
+    {
+      "id": "firebase",
+      "kind": "backend",
+      "services": ["auth", "firestore", "app-check"],
+      "code": ["lib/services/firebase_auth_service.dart"],
+      "apiDocs": "bruno/foodsavr-firebase",
+      "keys": ["uid"],
+      "notes": "Identity (Firebase Auth) plus the app's server-side store (Firestore)."
+    },
+    {
+      "id": "firestore",
+      "kind": "database",
+      "collections": ["owners", "collections", "products", "inventory", "history", "catalog", "candidates", "effects", "pending", "shopping", "rawEvents", "runtime_errors"],
+      "code": ["lib/repositories/"],
+      "keys": ["uid", "document id"],
+      "notes": "Per-user and shared collections backing all repositories."
+    },
+    {
+      "id": "receipt_ingestion",
+      "kind": "local_pipeline",
+      "code": ["lib/services/receipt_ingestion_service.dart", "lib/services/receipt_barcode_mapping.dart", "lib/services/receipt_ocr/"],
+      "keys": ["barcode/gtin", "receipt id"],
+      "notes": "OCR-scanned receipts produce barcode hits that resolve to product facts."
+    },
+    {
+      "id": "fixture",
+      "kind": "fixture",
+      "license": "internal-fixture",
+      "path": "packages/jobs/fixtures/products_seed.json",
+      "code": ["lib/mock_data/"],
+      "jobs": ["products", "discounts"],
+      "notes": "Synthetic seed rows for CI/local runs; never market truth."
+    },
+    {
+      "id": "third_party_bff",
+      "kind": "http_api",
+      "code": ["lib/features/third_party_integration/clients/integration_bff_client.dart", "lib/features/third_party_integration/services/import_service.dart"],
+      "keys": ["provider", "oauth token"],
+      "notes": "Backend-for-frontend for importing from third-party shopping/receipt services via OAuth."
+    },
+    {
+      "id": "loyalty_cards",
+      "kind": "local_feature",
+      "code": ["lib/features/loyalty_cards/"],
+      "keys": ["card barcode"],
+      "notes": "Stored loyalty card barcodes linked to grocery chains."
+    }
+  ],
+  "links": [
+    {
+      "id": "barcode_join",
+      "from": "open_food_facts",
+      "to": "firestore.products",
+      "via": "barcode/gtin",
+      "semantics": "OFF barcode lookup enriches and seeds the shared Firestore product catalog; jobs upsert GTIN-keyed facts into shared_catalog_facts."
+    },
+    {
+      "id": "price_join",
+      "from": "open_prices",
+      "to": "firestore.products",
+      "via": "product_code/gtin",
+      "semantics": "Open Prices observations attach NOK prices/discounts to GTIN-keyed product rows."
+    },
+    {
+      "id": "dump_fallback",
+      "from": "open_prices_dump",
+      "to": "open_prices",
+      "via": "product_code/gtin",
+      "semantics": "Offline dump mirrors the live Open Prices API when it is unreachable."
+    },
+    {
+      "id": "user_identity",
+      "from": "firebase.auth",
+      "to": "firestore.owners",
+      "via": "uid",
+      "semantics": "Firebase Auth uid is the root key for every per-user collection (inventory, collections, history, shopping)."
+    },
+    {
+      "id": "receipt_to_product",
+      "from": "receipt_ingestion",
+      "to": "open_food_facts",
+      "via": "barcode/gtin",
+      "semantics": "Scanned receipt barcodes resolve to product facts via OFF (receipt_barcode_mapping)."
+    },
+    {
+      "id": "import_to_inventory",
+      "from": "third_party_bff",
+      "to": "firestore.inventory",
+      "via": "oauth token -> uid",
+      "semantics": "Third-party imports land in the user's inventory after OAuth through the BFF."
+    },
+    {
+      "id": "loyalty_to_chain",
+      "from": "loyalty_cards",
+      "to": "kassal_app",
+      "via": "chain + card barcode",
+      "semantics": "Stored loyalty cards pair a chain (e.g. Kassal.app-backed stores) with a user-held card barcode."
+    },
+    {
+      "id": "job_pipeline",
+      "from": "fixture",
+      "to": "open_food_facts",
+      "via": "job products/discounts (--sources)",
+      "semantics": "CLI jobs (packages/jobs) seed from fixtures offline and enrich live from the configured sources."
+    }
+  ]
+}
