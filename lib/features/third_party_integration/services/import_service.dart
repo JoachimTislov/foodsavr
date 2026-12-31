@@ -59,16 +59,6 @@ class ImportService implements IImportService {
   int get _sessionGeneration =>
       _credentials?.accountGeneration ?? _storage.accountGeneration;
 
-  @override
-  Future<void> getReceiptById(String id) {
-    throw UnimplementedError('getReceiptById is not implemented yet');
-  }
-
-  @override
-  Future<void> getReceipts() {
-    throw UnimplementedError('getReceipts is not implemented yet');
-  }
-
   /// The purchases of every connected source with purchase history, each
   /// transaction once, following each source's cursors to its last page.
   ///

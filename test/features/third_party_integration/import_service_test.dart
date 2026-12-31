@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/features/third_party_integration/interfaces/i_import_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
 import 'package:foodsavr/features/third_party_integration/services/import_service.dart';
@@ -597,6 +598,28 @@ void main() {
 
       final products = await service.getProducts(catalog: catalog);
       expect(products.map((p) => p.id), ['p1']);
+    });
+
+    test('the IImportService contract is getProducts only, callable through '
+        'the interface', () async {
+      TransactionPage page() => const TransactionPage([
+        RawTransaction(
+          externalId: 'tx-3',
+          chain: 'Rema 1000',
+          lines: [
+            RawTransactionLine(externalId: 'p1', name: 'Grovbrød'),
+            RawTransactionLine(externalId: 'p2', name: 'Helmelk'),
+          ],
+        ),
+      ]);
+
+      final IImportService service = createService([page()]);
+      final products = await service.getProducts(catalog: catalog);
+      expect(products.map((p) => p.id), ['p1']);
+
+      final IImportService unfilteredService = createService([page()]);
+      final unfiltered = await unfilteredService.getProducts();
+      expect(unfiltered.map((p) => p.id), ['p1', 'p2']);
     });
   });
 }
