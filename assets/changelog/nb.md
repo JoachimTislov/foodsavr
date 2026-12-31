@@ -2,6 +2,7 @@
 
 - Utløpsmodus åpner nå en frittstående utløpsvisning med varer som utløper snart og utløpte varer, gjennomgang av estimerte datoer og registrering av utløp, uten å vise administrasjon av personlige produkter.
 - Oppdateringsbanneret på nett vises nå bare når appkoden faktisk er endret, ikke etter hver ny utrulling av dokumentasjon eller CI-endringer.
+- Innstillinger skiller nå Moduser, Moduler og Funksjonalitet i tre tydelige deler, hver med en forklaring av hva den styrer: en modus endrer bare hvilke overflater som vises, å skjule en modul slår av grensesnittet og API-tilgangen, og Funksjonalitet inneholder de individuelle bryterne.
 
 ## 2026-12-27
 

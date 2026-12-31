@@ -13,32 +13,26 @@ import '../../interfaces/i_auth_service.dart';
 import '../../models/collection_model.dart';
 import '../../platform/feature_modules/feature_module_scope.dart';
 import '../../register_module.dart';
-import '../../services/app_mode_service.dart';
 import '../../services/camera_preference_service.dart';
 import '../../services/collection_service.dart';
 import '../../services/feature_module_registry.dart';
-import '../../services/feature_module_resolver.dart';
-import 'app_mode_section.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/config.dart';
 import 'action_edge_section.dart';
 import 'camera_access_tile.dart';
 import 'dashboard_action_section.dart';
 import 'domain_lifecycle_section.dart';
-import 'feature_modules_section.dart';
 import 'settings_section.dart';
 import 'settings_tile.dart';
 import 'show_mode_button_settings.dart';
 
-/// How the app behaves: windows, action placement, modules, domains and
-/// camera access.
+/// How the app behaves: windows, action placement, domains and camera
+/// access. Modes and module hiding are their own Settings sections (#1161).
 class FunctionalitySection extends StatelessWidget {
   final CameraPreferenceService camera;
   final Logger logger;
   final CollectionService collections;
   final IAuthService auth;
-  final FeatureModuleResolver? modules;
-  final AppModeService? appModes;
   final DomainLifecycle? lifecycle;
   final OAuthController? connections;
 
@@ -55,8 +49,6 @@ class FunctionalitySection extends StatelessWidget {
     required this.logger,
     required this.collections,
     required this.auth,
-    this.modules,
-    this.appModes,
     this.lifecycle,
     this.connections,
     this.isProduction,
@@ -70,8 +62,6 @@ class FunctionalitySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox(height: 24);
-    final modules = this.modules;
-    final appModes = this.appModes;
     final lifecycle = this.lifecycle;
     final connections = this.connections;
     final isWeb = isWebOverride ?? connections?.isWebPlatform ?? kIsWeb;
@@ -101,8 +91,6 @@ class FunctionalitySection extends StatelessWidget {
         gap,
         const ShowModeButtonSettings(),
         gap,
-        if (appModes != null) ...[AppModeSection(modes: appModes), gap],
-        if (modules != null) ...[FeatureModulesSection(resolver: modules), gap],
         if (showConnections) ...[
           OAuthConnectionsList(controller: connections),
           gap,

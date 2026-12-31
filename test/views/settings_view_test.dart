@@ -15,6 +15,8 @@ import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
+import 'package:foodsavr/services/app_mode_catalog.dart';
+import 'package:foodsavr/services/app_mode_service.dart';
 import 'package:foodsavr/services/mode_switcher_preferences.dart';
 import 'package:foodsavr/services/secure_storage_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
@@ -231,6 +233,12 @@ void main() async {
       getIt.registerSingleton<FeatureModuleResolver>(
         bundledResolver(preferencesController),
       );
+      getIt.registerSingleton<AppModeService>(
+        AppModeService(
+          AppModeCatalog.parse(File(appModeCatalogAsset).readAsStringSync()),
+          preferencesController,
+        ),
+      );
       final mockAuthController = _MockAuthController();
       when(() => mockAuthController.isLoading).thenReturn(false);
       when(() => mockAuthController.errorMessage).thenReturn(null);
@@ -336,6 +344,8 @@ void main() async {
 
         for (final label in [
           'PROFILE',
+          'MODES',
+          'MODULES',
           'FUNCTIONALITY',
           'DATA EXPORT',
           'CONNECTIONS',
@@ -344,6 +354,25 @@ void main() async {
         ]) {
           expect(find.text(label), findsOneWidget, reason: label);
         }
+        // Each of the three sections states its scope in one line (#1161).
+        expect(
+          find.text(
+            'A bundled preset of visible surfaces. It changes what you see, never what the app can do.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            "Hide a module's interface and API access for your account.",
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Individual surfaces and behaviors. Your explicit choices win over the active mode.',
+          ),
+          findsOneWidget,
+        );
         for (final splitLabel in [
           'Language',
           'Theme Mode',
@@ -358,7 +387,7 @@ void main() async {
         expect(find.text('BEHAVIOR'), findsOneWidget);
         expect(find.text('MODE SWITCHER'), findsOneWidget);
         expect(find.text('Show mode button'), findsOneWidget);
-        expect(find.text('FEATURES'), findsOneWidget);
+        expect(find.text('MODULES'), findsOneWidget);
         expect(find.text('Barcode scanning'), findsOneWidget);
         expect(find.text('PERMISSIONS'), findsOneWidget);
         expect(find.text('Camera access'), findsOneWidget);

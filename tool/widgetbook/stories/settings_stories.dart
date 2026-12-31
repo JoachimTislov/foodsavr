@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:foodsavr/contracts/domain_lifecycle.dart';
 import 'package:foodsavr/features/third_party_integration/oauth_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/app_mode_catalog.dart';
+import 'package:foodsavr/services/app_mode_service.dart';
+import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/services/data_export_service.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/widgets/settings/custom_mode_sheet.dart';
@@ -13,6 +17,7 @@ import 'package:foodsavr/views/open_source_licenses_view.dart';
 import 'package:foodsavr/views/profile_view.dart';
 import 'package:foodsavr/views/settings_view.dart';
 import 'package:foodsavr/widgets/settings/about_section.dart';
+import 'package:foodsavr/widgets/settings/app_mode_section.dart';
 import 'package:foodsavr/widgets/settings/license_row.dart';
 import 'package:foodsavr/widgets/settings/license_text_viewer.dart';
 import 'package:foodsavr/services/license_catalog.dart';
@@ -229,9 +234,55 @@ WidgetbookCategory buildSettingsStories() {
                         logger: getIt<Logger>(),
                         collections: getIt<CollectionService>(),
                         auth: getIt<IAuthService>(),
-                        modules: getIt<FeatureModuleResolver>(),
                         lifecycle: getIt<DomainLifecycle>(),
                         connections: getIt<OAuthController>(),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'AppModeSection',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Mode picker',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: DesignComparisonFrame(
+                  widgetPath: 'lib/widgets/settings/app_mode_section.dart',
+                  targetSubdir: 'settings/settings/default',
+                  child: Scaffold(
+                    body: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: FutureBuilder<AppModeService>(
+                        future: rootBundle
+                            .loadString(appModeCatalogAsset)
+                            .then(
+                              (yaml) => AppModeService(
+                                AppModeCatalog.parse(yaml),
+                                getIt<PreferencesController>(),
+                              ),
+                            ),
+                        builder: (context, snapshot) => AppModeSection(
+                          modes:
+                              snapshot.data ??
+                              AppModeService(
+                                AppModeCatalog(const [
+                                  AppMode(
+                                    id: appModeAll,
+                                    description: 'All',
+                                    uiSurfaces: [],
+                                  ),
+                                ]),
+                                getIt<PreferencesController>(),
+                              ),
+                        ),
                       ),
                     ),
                   ),

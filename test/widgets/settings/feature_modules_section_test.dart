@@ -47,7 +47,7 @@ void main() {
     addTearDown(resolver.dispose);
     await pumpSettingsWidget(tester, FeatureModulesSection(resolver: resolver));
 
-    expect(find.text('FEATURES'), findsOneWidget);
+    expect(find.text('MODULES'), findsOneWidget);
     expect(find.text('Inventory'), findsOneWidget);
     expect(find.text('Barcode scanning'), findsOneWidget);
     expect(find.text('Shared product catalog'), findsOneWidget);
@@ -175,7 +175,7 @@ void main() {
     addTearDown(resolver.dispose);
     await pumpSettingsWidget(tester, FeatureModulesSection(resolver: resolver));
 
-    expect(find.text('FEATURES'), findsNothing);
+    expect(find.text('MODULES'), findsNothing);
   });
 
   test('every built hideable module has a label in every locale', () {
