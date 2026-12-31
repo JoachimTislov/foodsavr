@@ -10,6 +10,12 @@ name: CodeQL
 on:
   pull_request:
     branches: [develop]
+    # Only PRs that can change the scanned Kotlin or this workflow; docs/Dart/Python
+    # PRs must not pay for a traced Android build.
+    paths:
+      - 'android/**'
+      - '.github/workflows/codeql.yml'
+      - '.github/codeql/**'
   push:
     branches: [develop]
   schedule:
@@ -63,7 +69,17 @@ jobs:
           config-file: ./.github/codeql/codeql-config.yml
 
       - name: Build Android app (traced by CodeQL)
-        run: flutter build apk --flavor development --debug
+        run: |
+          flutter build apk --flavor development --debug
+          # The APK build above can satisfy :app:compileDevelopmentDebugKotlin from
+          # the restored Gradle build cache (FROM-CACHE) or inside a Gradle daemon,
+          # so CodeQL never observes kotlinc/javac and extraction finds no sources.
+          # Re-run the Kotlin compile with no daemon, no build cache, and clean
+          # outputs so the compiler executes inside the traced process tree.
+          cd android
+          ./gradlew --no-daemon --no-build-cache \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            clean :app:compileDevelopmentDebugKotlin
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
