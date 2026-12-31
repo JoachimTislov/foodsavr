@@ -54,7 +54,6 @@ jobs:
           flutter-version: "3.47.6"
           dotenv-content: "CI_TEST=1"
           write-dummy-google-services: "true"
-          run-build-runner: "false"
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
