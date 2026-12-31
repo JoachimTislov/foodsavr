@@ -2,7 +2,7 @@ name: FoodSavr CodeQL config
 
 # Only the native Android Kotlin is scannable; Dart has no CodeQL extractor.
 paths:
-  - android
+  - 'android/**'
 
 paths-ignore:
   - '**/test/**'
