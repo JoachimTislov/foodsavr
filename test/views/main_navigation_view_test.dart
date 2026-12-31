@@ -654,4 +654,93 @@ void main() {
     );
     expect(switcher.preferences.activeModes, [ShellModeIds.inventory]);
   });
+
+  for (final width in [400.0, 700.0]) {
+    testWidgets(
+      'settings icon and ModeFab float over a full-window body at $width px',
+      (tester) async {
+        final router = GoRouter(
+          initialLocation: '/a',
+          routes: [
+            StatefulShellRoute.indexedStack(
+              builder: (context, state, shell) =>
+                  MainNavigationView(navigationShell: shell),
+              branches: [
+                for (final (i, name) in ['a', 'b', 'c', 'd', 'e'].indexed)
+                  StatefulShellBranch(
+                    observers: [PageTrail.branches[i]],
+                    routes: [
+                      GoRoute(
+                        path: '/$name',
+                        builder: (_, _) => const ColoredBox(
+                          color: Colors.red,
+                          key: Key('branch-body'),
+                          child: SizedBox.expand(),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await pump(tester, width, router);
+
+        // No blocking top or lower bar exists in the shell.
+        expect(find.byType(AppBar), findsNothing);
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.byType(BottomNavigationBar), findsNothing);
+
+        // Both controls are floating overlays inside the shell Stack.
+        expect(
+          find.descendant(
+            of: find.byType(Stack),
+            matching: find.byKey(ModeFab.fabKey),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(Stack),
+            matching: find.byKey(const Key('settings-fab')),
+          ),
+          findsOneWidget,
+        );
+
+        // The main view is not blocked by a top/lower bar: on compact the
+        // body starts at the very top (no top bar); on medium only the
+        // designed breadcrumb bar sits above it. Either way the body stays
+        // inside the window and is never obscured by an overlay bar.
+        final bodyRect = tester.getRect(find.byKey(const Key('branch-body')));
+        expect(bodyRect.top, greaterThanOrEqualTo(0));
+        expect(bodyRect.top, lessThan(48));
+        expect(bodyRect.bottom, lessThanOrEqualTo(900));
+        if (width < 600) {
+          // Compact has no top bar at all: the body starts at the top edge.
+          expect(bodyRect.top, 0);
+        }
+      },
+    );
+  }
+
+  testWidgets('the floating settings icon stays when the ModeFab is hidden', (
+    tester,
+  ) async {
+    await getIt.reset();
+    final repository = InMemoryPreferencesRepository();
+    final preferences = signedInPreferences(repository);
+    addTearDown(() async {
+      preferences.dispose();
+      await getIt.reset();
+    });
+    getIt.registerSingleton<PreferencesController>(preferences);
+    await preferences.setShowModeButton(false);
+
+    await pump(tester, 400, buildRouter());
+
+    expect(find.byType(ModeFab), findsNothing);
+    expect(find.byKey(const Key('settings-fab')), findsOneWidget);
+    expect(find.byTooltip('settings.title'), findsOneWidget);
+  });
 }

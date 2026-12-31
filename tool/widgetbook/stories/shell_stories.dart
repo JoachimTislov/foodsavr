@@ -163,7 +163,7 @@ WidgetbookCategory buildShellStories() {
             },
           ),
           WidgetbookUseCase(
-            name: 'Open menu with hide action',
+            name: 'Open switcher menu (with hide action)',
             builder: (context) {
               return const DesignComparisonFrame(
                 widgetPath: 'lib/widgets/common/mode_fab.dart',

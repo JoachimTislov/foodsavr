@@ -72,6 +72,14 @@ class ModeFab extends StatelessWidget {
     onOpenChanged?.call(!open);
   }
 
+  /// Always opens the mode menu: a scroll peek restores the full pill first,
+  /// then the switcher opens. Bound to long-press so both one-click (tap) and
+  /// hold (long-press) open the menu.
+  void _openMenu() {
+    if (peek && !open) onPeekTap?.call();
+    onOpenChanged?.call(true);
+  }
+
   void _select(String id) {
     onOpenChanged?.call(false);
     onSelected(id);
@@ -126,6 +134,7 @@ class ModeFab extends StatelessWidget {
                 ),
           colors: colors,
           onPressed: _toggle,
+          onLongPress: _openMenu,
         ),
       ],
     );
@@ -140,6 +149,7 @@ class _ModeFabButton extends StatelessWidget {
   final String tooltip;
   final ColorScheme colors;
   final VoidCallback onPressed;
+  final VoidCallback? onLongPress;
 
   const _ModeFabButton({
     required this.open,
@@ -149,6 +159,7 @@ class _ModeFabButton extends StatelessWidget {
     required this.tooltip,
     required this.colors,
     required this.onPressed,
+    this.onLongPress,
   });
 
   @override
@@ -167,6 +178,7 @@ class _ModeFabButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(Material3Config.radiusLarge),
           child: InkWell(
             onTap: onPressed,
+            onLongPress: onLongPress,
             borderRadius: BorderRadius.circular(Material3Config.radiusLarge),
             child: AnimatedSize(
               duration: const Duration(milliseconds: 180),
