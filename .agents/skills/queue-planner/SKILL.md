@@ -1,6 +1,6 @@
 ---
 name: queue-planner
-description: Plan the next batch of parallel implementation lanes from the open backlog and in-flight PRs, with file ownership, stacking, and integration order, published as a queue issue. Use when asked what to work on next, to plan or queue work for several parallel agents, or to record a finished batch's conflicts.
+description: Plan the next batch of parallel lanes as a queue issue. Use when asked what to work on next or to queue several agents.
 argument-hint: "label (optional): plan only issues with this label (default: the whole backlog)"
 metadata:
   audience: agent

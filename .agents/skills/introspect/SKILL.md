@@ -1,6 +1,6 @@
 ---
 name: introspect
-description: Explain what the agent is doing and why: the instructions, state, and reasoning behind an action. Use when asked "what is going on", "why did you do that", when behavior surprises, or when an agent is stuck or looping.
+description: Explain what the agent is doing and why. Use on "what is going on" or when behavior surprises or an agent is stuck.
 metadata:
   audience: agent
   chain: "retro"

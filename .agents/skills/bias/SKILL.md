@@ -1,6 +1,6 @@
 ---
 name: bias
-description: Keep a reviewer, evaluator, or subagent unbiased by sending it evidence and the question, never your conclusions. Use when dispatching a subagent to review, judge, evaluate, or verify, and when relaying feedback between parties.
+description: Keep reviewers unbiased: send evidence and the question, never conclusions.
 metadata:
   audience: agent
   chain: "eval, feedback, pr-quality, onboard"

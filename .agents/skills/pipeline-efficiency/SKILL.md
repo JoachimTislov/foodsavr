@@ -1,6 +1,6 @@
 ---
 name: pipeline-efficiency
-description: Keep CI green and fast across local verification, develop integration, and release promotion. Use before pushing or opening a PR, when auditing CI failures or runner waste, when designing or trimming GitHub Actions workflows, or when sequencing rebases in a linear-history queue.
+description: Keep CI green and fast across local, develop, release. Use before pushing, auditing CI, or trimming workflows.
 metadata:
   audience: agent
   chain: "pr-merge"

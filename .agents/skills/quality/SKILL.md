@@ -1,6 +1,6 @@
 ---
 name: quality
-description: Evaluate whether tests are valid, useful, and fit the domain. Use when auditing a test suite, reviewing new or changed tests, or when green tests may be hiding broken behavior.
+description: Are the tests valid, useful, and domain-fit? Use when auditing a suite or green tests may hide broken behavior.
 metadata:
   audience: agent
   variant-of: eval

@@ -1,6 +1,6 @@
 ---
 name: prune
-description: Remove stale operational dependencies: dead feature flags and kill switches, expired temporary bypasses, legacy config or secret shims, finished tuning knobs, ratchet baselines, and orphaned operational refs or workflows. Use when the user asks to prune stale flags, kill switches, temporary shims, or operational dependencies, or runs /prune.
+description: Remove stale operational deps: dead flags, kill switches, expired bypasses. Use on /prune or when asked to prune.
 metadata:
   audience: agent
 ---

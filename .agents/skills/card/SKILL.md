@@ -1,6 +1,6 @@
 ---
 name: card
-description: Show the work as a visual card instead of text: a diagram, table, chart, or timeline. Use when state, flow, structure, comparison, or progress would read faster as a picture.
+description: Show work as a visual card: diagram, table, chart, timeline. Use when it reads faster as a picture.
 metadata:
   audience: agent
   chain: "align, onboard, feedback, pr"

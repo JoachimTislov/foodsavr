@@ -1,6 +1,6 @@
 ---
 name: diagnosing-bugs
-description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or reports something broken/throwing/failing/slow.
+description: Diagnosis loop for hard bugs and perf regressions. Use on "diagnose" or reports of broken, throwing, or slow behavior.
 metadata:
   audience: agent
   chain: "feedback, bug-fix"

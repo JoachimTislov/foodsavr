@@ -1,6 +1,6 @@
 ---
 name: docs-writer
-description: Write and edit human-facing FoodSavr documentation. Use when changing `README.md`, `INDEX.md`, `TODO.md`, `doc/`, `docs/`, or `specs/` prose.
+description: Write human-facing FoodSavr docs. Use when changing README, INDEX, doc/, docs/, or specs/ prose.
 metadata:
   audience: agent
   chain: "spec"

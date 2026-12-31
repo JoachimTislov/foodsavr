@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: Turn feedback into scaffolded next steps, one outcome per finding (issue, pr, research, triage, or discovery). Use when handed feedback from the owner, users, store reviews, support, logs, crash reports, analytics, or metrics.
+description: Turn feedback into one next step per finding. Use for owner, user, review, support, log, or metrics feedback.
 metadata:
   audience: agent
 ---

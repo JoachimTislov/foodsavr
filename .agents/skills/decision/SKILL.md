@@ -1,6 +1,6 @@
 ---
 name: decision
-description: Reconcile a requested change with the decision record before editing, so a request based on stale or wrong data cannot undo a valid decision. Use before resolving review comments, fixing findings, or applying a change request, and when a request may contradict an earlier decision.
+description: Check a change against the decision record before editing, so stale data cannot undo a valid decision.
 metadata:
   audience: agent
   chain: "pr-resolve, feedback, conflict, spec, domain"

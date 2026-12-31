@@ -1,6 +1,6 @@
 ---
 name: onboard
-description: Package intent, context, and alignment for another agent or a human in the smallest form that transfers it. Use when handing work off, briefing a subagent, onboarding a contributor, or ending a session that another will continue.
+description: Package intent, context, and alignment for the next agent or human. Use when handing work off or onboarding.
 metadata:
   audience: agent
   chain: "align, implement, feedback, settle"

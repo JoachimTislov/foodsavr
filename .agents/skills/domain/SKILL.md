@@ -1,6 +1,6 @@
 ---
 name: domain
-description: Check that an implementation and the domain intent agree on why the code exists. Use when code and specs may have drifted, before changing domain logic, or when a change's reason is unclear.
+description: Check code and intent agree on why it exists. Use before changing domain logic or when the reason is unclear.
 metadata:
   audience: agent
   variant-of: eval

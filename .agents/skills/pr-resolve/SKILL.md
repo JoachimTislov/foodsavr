@@ -1,6 +1,6 @@
 ---
 name: pr-resolve
-description: Resolve a pull request's review threads by fixing, replying, and resolving each; all unresolved threads by default, or only those the input names. Use when asked to address PR review feedback or comments.
+description: Resolve a PR's review threads by fixing, replying, resolving each. Use when asked to address PR review feedback.
 argument-hint: "PR number, optional thread ids, authors, or paths to limit to"
 metadata:
   audience: agent

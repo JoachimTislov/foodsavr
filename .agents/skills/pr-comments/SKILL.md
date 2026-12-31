@@ -1,6 +1,6 @@
 ---
 name: pr-comments
-description: List a pull request's open feedback: unresolved review threads, review summaries, and conversation comments. Use when asked what is left on a PR, before resolving comments, or to check a PR's review state.
+description: List a PR's open feedback: unresolved threads, summaries, comments. Use when asked what is left on a PR.
 argument-hint: "PR number (default: the current branch's PR)"
 metadata:
   audience: agent
