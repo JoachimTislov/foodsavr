@@ -1055,6 +1055,10 @@ class Tracer:
                 for pr in data.get("closedByPullRequestsReferences") or []:
                     if repo and (pr.get("url") or "").startswith(f"https://github.com/{repo}/pull/"):
                         self.pr(f"#{pr['number']}")
+                if not declared_sessions(data.get("body") or "") and self.session_via:
+                    self.notes.append(
+                        f"issue #{number} carries no {TRAILER} footer; sessions resolved via closing PRs: "
+                        + ", ".join(sorted(self.session_via)) + ". Backfill the footer.")
         if force or hits:
             self.issues.add(f"#{number}")
 
@@ -1166,8 +1170,14 @@ def trace(root: Path, ref: str, sessions: list[dict[str, Any]], ledger: list[dic
     elif kind == "issue":
         tracer.issue(value)
     elif kind == "number":
-        tracer.pr(f"#{value}")
-        tracer.issue(f"#{value}", force=False)
+        # Issues and PRs share one number space; only GitHub can tell them apart (#1194).
+        # Offline, or without gh, both probes run and the output lists whichever resolves.
+        if tracer.online and shutil.which("gh") and gh_json(["pr", "view", str(value), "--json", "number"]) is None:
+            kind = "issue"
+            tracer.issue(f"#{value}")
+        else:
+            tracer.pr(f"#{value}")
+            tracer.issue(f"#{value}", force=False)
     elif kind == "session":
         tracer.session(value)
     elif kind == "run":
@@ -1367,6 +1377,46 @@ def check_pr(root: Path, base: str, head: str, body: str = "", author: str = "")
     return {"ok": not errors, "commits": commits, "declared_in_body": body_values,
             "harness": harness, "model_used": model,
             "errors": errors, "missing": [c["sha"] for c in missing], "warnings": warnings}
+
+
+# ------------------------------------------------------------- Issue check
+
+EMPTY_TRAILER_RE = re.compile(rf"^[ \t>*-]*{TRAILER}:[ \t]*$", re.I | re.M)
+
+
+def check_issue(body: str, env: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """Validate an issue body's `Agent-Session` attribution (#1194).
+
+    An issue created while an agent session is active must carry a valid
+    `Agent-Session: <harness>:<id>` footer. `Agent-Session: none (human)`
+    exempts a human-authored body. A footer-less body with no active session
+    passes with a warning: the attribution workflow, not the author, owns
+    flagging those. Empty or placeholder footer values are rejected.
+    """
+    env = os.environ if env is None else env
+    raw = [v.strip() for v in TRAILER_RE.findall(body or "")] + ["" for _ in EMPTY_TRAILER_RE.finditer(body or "")]
+    values = declared_sessions(body or "")
+    identity = detect_session(env)
+    errors: list[str] = []
+    warnings: list[str] = []
+    human = HUMAN in values
+    sessions = [v for v in values if v != HUMAN]
+    invalid = unique(v for v in raw if v and not HUMAN_RE.match(v) and v not in sessions)
+    if any(not v for v in raw):
+        errors.append(f"empty `{TRAILER}:` footer; use `{TRAILER}: <harness>:<id>` or `none (human)`")
+    if invalid:
+        errors.append(f"`{TRAILER}:` footer is not `<harness>:<id>` or `none (human)`: " + "; ".join(invalid[:5]))
+    if identity and not values:
+        errors.append(
+            f"issue body has no `{TRAILER}: {identity.session_id}` footer and an agent session is active; "
+            "add the footer (only `none (human)` if a human authored it)")
+    elif identity and human:
+        warnings.append("issue body declares 'none (human)' but an agent session is active (mixed authorship)")
+    if not identity and not values:
+        warnings.append(f"issue body carries no `{TRAILER}` footer; if a human authored it, add `{TRAILER}: none (human)`")
+    return {"ok": not errors, "sessions": sessions, "human": human,
+            "active_session": identity.session_id if identity else None,
+            "errors": errors, "warnings": warnings}
 
 
 # ------------------------------------------------------------- provenance
