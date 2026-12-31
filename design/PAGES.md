@@ -23,6 +23,8 @@
 
 ## 1. Adaptive Modes (`A11`)
 
+> **Approved shell chrome (sign-off #1128):** on compact and medium the `ModeFab` and the settings icon are independent floating overlay controls over a full-window, non-blocking body (no blocking top/lower bar houses either); the `ModeFab` opens its menu on tap or long-press. On expanded the left rail owns navigation and Settings footer, with no FAB.
+
 | Mode / State | Breadcrumb | Compact (`390`) | Medium Light (`768`) | Medium Dark (`768`) | Expanded (`1280`) |
 | --- | --- | --- | --- | --- | --- |
 | **Shopping** | `Dashboard › Shopping` | [compact](renders/pages/modes/shopping/screen.png) | [medium](renders/pages/modes/shopping/screen_medium.png) | [dark](renders/pages/modes/shopping/screen_medium_dark.png) | [expanded](renders/pages/modes/shopping/screen_expanded.png) |

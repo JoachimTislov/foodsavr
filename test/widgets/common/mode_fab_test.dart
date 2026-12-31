@@ -117,4 +117,37 @@ void main() {
     );
     expect(find.byKey(ModeFab.fabKey), findsNothing);
   });
+
+  testWidgets('one-click (tap) opens the mode menu', (tester) async {
+    bool? opened;
+    await pump(tester, onOpenChanged: (open) => opened = open);
+
+    await tester.tap(find.byKey(ModeFab.fabKey));
+    expect(opened, isTrue);
+  });
+
+  testWidgets('hold (long-press) opens the mode menu', (tester) async {
+    bool? opened;
+    await pump(tester, onOpenChanged: (open) => opened = open);
+
+    await tester.longPress(find.byKey(ModeFab.fabKey));
+    expect(opened, isTrue);
+  });
+
+  testWidgets('long-press from a scroll peek restores the pill and opens', (
+    tester,
+  ) async {
+    var restored = false;
+    bool? opened;
+    await pump(
+      tester,
+      peek: true,
+      onPeekTap: () => restored = true,
+      onOpenChanged: (open) => opened = open,
+    );
+
+    await tester.longPress(find.byKey(ModeFab.fabKey));
+    expect(restored, isTrue);
+    expect(opened, isTrue);
+  });
 }

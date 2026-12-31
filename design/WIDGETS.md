@@ -34,7 +34,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `LandingPageView` | `lib/views/landing_page_view.dart` | Signed-out entry with Get started and guest access. | — |
 | `LegalDocumentView` | `lib/views/legal_document_view.dart` | Terms or privacy document modal. | F3 About |
 | `LoyaltyCardsView` | `lib/views/loyalty_cards_view.dart` | Checkout cards with offline EAN-13 barcodes, rotating QR codes, and store connections. | — |
-| `MainNavigationView` | `lib/views/main_navigation_view.dart` | ModeFab on compact and medium; AppNavigationRail from expanded (`>= 840`) plus breadcrumbs. | A11 |
+| `MainNavigationView` | `lib/views/main_navigation_view.dart` | Floating `ModeFab` plus a floating settings icon overlay on compact and medium (body fills the whole window, no blocking top/lower bar); `AppNavigationRail` from expanded (`>= 840`) plus breadcrumbs. | A11 |
 | `NotFoundView` | `lib/views/not_found_view.dart` | Shown when a path matches no route. | — |
 | `OpenSourceLicensesView` | `lib/views/open_source_licenses_view.dart` | Searchable bundled-package license list with SPDX chips and a verbatim notice reader. | F12 |
 | `PendingItemsView` | `lib/views/pending_items_view.dart` | Keep, discard, match, or edit uncertain receipt lines. | A5 |
@@ -116,7 +116,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `InlineSubmitField` | `lib/widgets/common/inline_submit_field.dart` | A text field with its submit button inside | A11 chrome |
 | `KickstartCard` | `lib/widgets/common/kickstart_card.dart` | An actionable empty state: explains what is missing and offers the ways to start | A11 chrome |
 | `LettMatLogo` | `lib/widgets/common/lettmat_logo.dart` | Displays the LettMat leaf mark on a transparent background. | A11 chrome |
-| `ModeFab` | `lib/widgets/common/mode_fab.dart` | Floating mode switcher pill with popover (including a hide action), scroll-tuck peek, collapse when one or fewer modes remain, and custom mode entries. | A11 |
+| `ModeFab` | `lib/widgets/common/mode_fab.dart` | Floating mode switcher pill (tap or long-press opens the menu) with popover (including a hide action), scroll-tuck peek, collapse when one or fewer modes remain, and custom mode entries. | A11 |
 | `MasterDetailLayout` | `lib/widgets/common/master_detail_layout.dart` | Shows master beside detail on expanded windows and master alone otherwise (also while enabled is false, e.g | A11 chrome |
 | `NavigationCard` | `lib/widgets/common/navigation_card.dart` | Reusable navigation card widget with responsive radii and desktop hover/focus interaction affordances. | A11 chrome |
 | `PendingSyncBanner` | `lib/widgets/common/pending_sync_banner.dart` | A slim dismissible banner with the number of local changes waiting to sync: writes the server has not acknowledged and barcode lookups qu... | A11 chrome |
@@ -299,56 +299,11 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 
 ## Gaps against `PAGES`
 
-Only surfaces that still differ from the approved target are listed here. Surfaces with no `PAGES` target in this epic are inventory-only above.
+**Synced (PR 11 / #1128, closes epic #1033).** Every `Gap vs PAGES` row from PR 2–PR 10 is closed: `lib/` now matches the approved `PAGES` target for this epic, so there are **zero remaining gap rows**. The live side-by-side audit lives in Widgetbook (`tool/widgetbook/`) and is gated by `test/widgetbook/widgetbook_smoke_test.dart` in `make check` / `./foodsavr check` across `en`/`nb`, light/dark, and compact/medium/expanded with zero overflow errors.
 
-### 1. Shell, Navigation & Breadcrumbs
+### Owner decision recorded at sign-off (floating controls, non-blocking bars)
 
-| Current widget / view | Path | Current behavior | Gap vs `PAGES` (`A11`) | Target PR |
-| --- | --- | --- | --- | --- |
-| `MainNavigationView` | `lib/views/main_navigation_view.dart` | `NavigationBar` on compact; `AppNavigationRail` from **medium** (`>= 600`). Destinations: Dashboard, Inventory, Shopping (module-gated) and Settings. Extended rail labels from `1200`. | Replace compact bottom bar and medium rail with `ModeFab`; start rail at **expanded** (`>= 840`); auto-collapse when `<= 1` mode | PR 3 |
-| `AppNavigationRail` | `lib/widgets/common/app_navigation_rail.dart` | Fixed Dashboard / Inventory / Shopping items, Settings footer, `LettMatLogo` when extended, and `SettingsTaskBar` language/theme/sign-out | Dynamic ordered mode list, count badges, *More* divider, Settings footer without the duplicate theme/language task bar | PR 3 |
-| `AppBreadcrumbs` | `lib/widgets/common/app_breadcrumbs.dart` | Full-width bar on medium/expanded when `crumbs.length > 1`; hidden on compact. Segment keys cover current routes (`dashboard`, `my-inventory`, `shopping-lists`, `import`, `registry`, `activity`, `settings`, `licenses`, …) | Root mode path (`Dashboard`, `Inventory`, `My data`), compact inline trail when nested, and a segment key for `mode-switcher` | PR 2 |
-| `SettingsTaskBar` | `lib/widgets/settings/settings_task_bar.dart` | Language, theme, and sign-out on the wide-window rail | PAGES Settings lives in the single-page column; rail chrome should not duplicate theme/language | PR 3 |
-| `ModeFab` | `lib/widgets/common/mode_fab.dart` | Floating mode switcher pill with popover, More views, edge pref, collapse, scroll-tuck peek, Functionality permanent hide, and custom modes | Live count badges per mode | PR 3 |
-
-### 2. Dashboard Cards & Adaptive Variants
-
-| Current widget / view | Path | Current behavior | Gap vs `PAGES` (`A12`) | Target PR |
-| --- | --- | --- | --- | --- |
-| `DashboardView` | `lib/views/dashboard_view.dart` | Title, localized date subtitle, `DashboardEntryPoints`, optional loyalty-cards tile, empty-account kickstart, use-first expiry sections when expiries exist, insights, inventory and shopping collections | Concrete item/count summary; all 6 ADR 0008 states (`single-mode-inventory`, `all-off-readonly` / `My data`, `empty-all-off`) | PR 4 |
-| `DashboardEntryPoints` / `DashboardActionButton` | `lib/widgets/dashboard/dashboard_entry_points.dart`, `dashboard_action_button.dart` | Configurable quick actions; Import always stays | Mode-aware kickstarters without repeating insight CTAs | PR 4 |
-| `DashboardInsightsSection` / `InsightTile` / `WasteInsightCard` | `lib/widgets/dashboard/dashboard_insights_section.dart`, `insight_tile.dart`, `lib/widgets/insights/waste_insight_card.dart` | Conditional stat tiles (zero figures omitted), optional waste card, suggestion strip when not use-first, estimated-count banner | Dynamic column count matching enabled sibling modules; hide strip on zero-data first run; concrete item/store hints | PR 4 |
-| `ExpiringSoonSection` / `ExpiredItemsSection` / `ExpiringItemCard` | `lib/widgets/dashboard/expiring_soon_section.dart`, `expired_items_section.dart`, `expiring_item_card.dart` | Separate expiry blocks; expired banner on the dashboard; use-first order when expiries exist | Unified `Use first` preview on Dashboard linking to `Dashboard › Expiry` (`Open Expiry`) | PR 4 |
-| `DashboardCollectionsSection` / `DashboardSectionGrid` | `lib/widgets/dashboard/dashboard_collections_section.dart`, `dashboard_section_grid.dart` | Collection cards; medium/expanded two-column rows | Mode-gated `To buy` (with `Suggested` banner when `autoShoppingList` is on) and `Inventory` preview cards | PR 4 |
-| `AccountKickstartCard` / `CollectionKickstartCard` / `KickstartCard` | `lib/widgets/collection/account_kickstart_card.dart`, `collection_kickstart_card.dart`, `lib/widgets/common/kickstart_card.dart` | Static first-run and empty-collection prompts | Module-gated concrete kickstarters (`Scan a receipt`, `Pick everyday staples`, `Add one product`, `Paste a shopping list`) without repeating insight CTAs | PR 4 |
-
-### 3. Lists, Search & Mode Projections
-
-| Current widget / view | Path | Current behavior | Gap vs `PAGES` (`A11`) | Target PR |
-| --- | --- | --- | --- | --- |
-| `ProductListView` / `InventoryDetailView` / `ProductListItem` / `ProductCardCompact` / `ProductCardNormal` / `ProductCardDetails` / `ViewModeToggle` | `lib/views/product_list_view.dart`, `inventory_detail_view.dart`, `lib/widgets/product/product_list_item.dart`, `product_card_compact.dart`, `product_card_normal.dart`, `product_card_details.dart`, `view_mode_toggle.dart` | Varied row heights and trailing controls; compact / normal / details view modes | Standardize 60px row anatomy, expiry and location chips, inline `+ Add expiry` (gated by `expiryTracking`), 48px targets | PR 5 |
-| `CollectionListView` / `ShoppingListDetailView` / `ShoppingListItemCard` / `AddTextItemField` | `lib/views/collection_list_view.dart`, `shopping_list_detail_view.dart`, `lib/widgets/collection/shopping_list_item_card.dart`, `add_text_item_field.dart` | Per-list cards, bought toggle, free-text add | Unified `To buy` + `Suggested` reason rows inside `Dashboard › Shopping` with store filter chips | PR 5 |
-| `ListQueryControls` / `SearchField` / `ListSortMenu` | `lib/widgets/inventory/list_query_controls.dart`, `lib/widgets/common/search_field.dart`, `lib/widgets/inventory/list_sort_menu.dart` | Search field sits above category/status chips; sort is a separate header menu | Consistent `SearchFilter` order (chips + sort above search field, 52px input height, `outlineVariant` border) | PR 5 |
-| `ActivityView` / `ActivityTile` | `lib/views/activity_view.dart`, `lib/widgets/activity/activity_tile.dart` | Standalone history tiles with revert | Consistent 64px action row inside `Dashboard › Activity` with inline revert metadata | PR 5 |
-| `EmptyStateWidget` | `lib/widgets/common/empty_state_widget.dart` | Centered empty copy and optional actions | Mode empty states keep breadcrumbs and `ModeFab` with concrete copy | PR 5 |
-| `AdaptiveSheet` / `InlineSubmitField` | `lib/widgets/common/adaptive_sheet.dart`, `inline_submit_field.dart` | Bottom sheet on compact, `560px` dialog on wide; inline submit field for lightweight adds | Reuse for `Add custom mode`; keep single close button (`specs/user-stories.md`) | PR 5 / PR 9 |
-
-### 4. Personal (`inventory`) & Global (`catalog`) Products
-
-| Current widget / view | Path | Current behavior | Gap vs `PAGES` (`C7`, `C9`) | Target PR |
-| --- | --- | --- | --- | --- |
-| `EntryDetailView` / `ProductDetailsCard` | `lib/views/entry_detail_view.dart`, `lib/widgets/product/product_details_card.dart` | Inventory-entry detail still mixes stock summary, quantity, and expiry | Align entry detail with personal product batches (`C7`) | PR 6 |
-| `ExpiriesSection` / `StockActions` / `QuantitySection` | `lib/widgets/product/expiries_section.dart`, `stock_actions.dart`, `quantity_section.dart` | Draft batch list, used/thrown-away swipe and buttons, quantity steppers | List swipe still uses Used / Thrown away; personal product uses `Mark 1 used` | PR 6 |
-
-### 5. Settings, Licenses & Mode Switcher Configuration
-
-| Current widget / view | Path | Current behavior | Gap vs `PAGES` (`F3`, `F12`, `F13`) | Target PR |
-| --- | --- | --- | --- | --- |
-| `SettingsView` / `SettingsSectionId` / `ProfileView` | `lib/views/settings_view.dart`, `settings_section_id.dart`, `lib/views/profile_view.dart` | Single-page centered column: profile, merged appearance, inline mode switcher, functionality, data export, connections, and merged about | Matches `F3` / `F13` | — |
-| `AppearanceSection` / `LanguageTogglePill` / `ThemeTogglePill` | `lib/widgets/settings/appearance_section.dart`, `shorthand_toggles.dart` | Unified Appearance card with theme and language toggle pills | Theme (`System | Light | Dark`) and Language (`English | Norsk`) segmented pills | — |
-| `FunctionalitySection` / `FeatureModulesSection` / `DomainLifecycleSection` / `ActionEdgeSettings` / `DashboardActionSettings` | `lib/widgets/settings/functionality_section.dart`, `feature_modules_section.dart`, `domain_lifecycle_section.dart`, `action_edge_section.dart`, `dashboard_action_section.dart` | Functionality controls on the single-page Settings column; the mode button hide/show switch lives in `ModeSwitcherSection` | Matches `F3` | — |
-| `DataExportSection` / `SocialConnectionsSection` | `lib/widgets/settings/data_export_section.dart`, `social_connections_section.dart` | Data export and social connections on the single-page column | Fold into one **Data & connections** group | — |
-| `AboutSection` | `lib/widgets/settings/about_section.dart` | Unified About card (`What's new`, `Terms of service`, `Privacy policy`, `Open-source licenses`, `App version`) on the single-page column | Matches `F3` / `F12` | — |
-| `OpenSourceLicensesView` / `LicenseRow` / `LicenseTextViewer` | `lib/views/open_source_licenses_view.dart`, `lib/widgets/settings/license_*.dart` | Dedicated `/settings/licenses` route backed lazily by `LicenseRegistry.licenses`, SPDX filter chips, expanded split master-detail | Matches `F12` | — |
-| `ModeSwitcherSection` / `ModeConfigRow` / `CustomModeConfigRow` / `CustomModeSheet` | `lib/widgets/settings/mode_switcher_section.dart`, `mode_config_row.dart`, `custom_mode_sheet.dart` | Inline Settings card for predefined mode enable/disable, drag + arrow reorder, `Root` & `Sole mode` locks, `Module off` link, `Show mode button` hide/show toggle, FAB edge, start mode, and up to three custom modes with Undo; `ModeFab` and `AppNavigationRail` follow stored order, edge, and custom modes | Matches `F13` | — |
-
+- **ModeFab floats.** On compact and medium windows the `ModeFab` is a positioned overlay floating over the main content, with `80px` bottom clearance so list rows never shift; it is never embedded in a top or bottom bar. It keeps its scroll-tuck peek, the Functionality `Show mode button` permanent hide, custom modes, accessible labels, and automatic collapse when one or fewer modes remain.
+- **Settings icon floats.** On compact and medium windows the settings icon is its own floating overlay control (top-right), independent of the `ModeFab`. On expanded windows the rail footer owns Settings and there is no FAB. Neither the settings icon nor the `ModeFab` is housed inside a blocking top or bottom bar.
+- **Top and lower bars do not block the main view.** The shell body fills the whole window; any top/lower bar is a non-blocking overlay and never contains the `ModeFab` or the settings icon. The compact bottom navigation bar is gone (the `ModeFab` replaces it); expanded navigation uses the left rail.
+- **Mode switching interaction.** The `ModeFab` opens its mode menu on one-click (tap) **and** on hold (long-press), so the menu is always reachable by either gesture.

@@ -243,21 +243,14 @@ class _MainNavigationViewState extends State<MainNavigationView> {
           )
         : body;
 
+    // The body fills the whole shell; the settings icon and ModeFab float over
+    // it as independent overlay controls, never inside a blocking top or
+    // bottom bar (#1033 owner decision).
+    final settingsSelected = selectedIndex == 4 || selectedIndex == 3;
     return Scaffold(
       body: Stack(
         children: [
-          Column(
-            children: [
-              _CompactTopBar(
-                settings: settings,
-                settingsSelected: selectedIndex == 4 || selectedIndex == 3,
-                onSettings: settings == null
-                    ? null
-                    : () => _selectMode(settings),
-              ),
-              Expanded(child: padded),
-            ],
-          ),
+          Positioned.fill(child: padded),
           if (_fabOpen)
             Positioned.fill(
               child: GestureDetector(
@@ -266,6 +259,29 @@ class _MainNavigationViewState extends State<MainNavigationView> {
                   color: Theme.of(
                     context,
                   ).colorScheme.scrim.withValues(alpha: 0.32),
+                ),
+              ),
+            ),
+          if (settings != null)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                left: false,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top: Material3Config.spacing8,
+                    right: size.isCompact
+                        ? Material3Config.spacing16
+                        : Material3Config.spacing24,
+                  ),
+                  child: _FloatingSettingsButton(
+                    key: const Key('settings-fab'),
+                    settings: settings,
+                    selected: settingsSelected,
+                    onTap: () => _selectMode(settings),
+                  ),
                 ),
               ),
             ),
@@ -483,30 +499,37 @@ class _MainNavigationViewState extends State<MainNavigationView> {
   }
 }
 
-class _CompactTopBar extends StatelessWidget {
-  final _ShellDestination? settings;
-  final bool settingsSelected;
-  final VoidCallback? onSettings;
+/// Floating settings control on compact and medium windows.
+///
+/// Rendered as a positioned overlay (not inside a top or bottom bar), so it
+/// never blocks the main view. On expanded windows the rail footer owns
+/// Settings instead.
+class _FloatingSettingsButton extends StatelessWidget {
+  final _ShellDestination settings;
+  final bool selected;
+  final VoidCallback onTap;
 
-  const _CompactTopBar({
+  const _FloatingSettingsButton({
+    super.key,
     required this.settings,
-    required this.settingsSelected,
-    required this.onSettings,
+    required this.selected,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (settings == null) return const SizedBox.shrink();
-    return SafeArea(
-      bottom: false,
-      child: Align(
-        alignment: Alignment.centerRight,
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: settings.label,
+      child: Material(
+        color: colors.surfaceContainerHigh,
+        elevation: Material3Config.elevationLevel3,
+        shape: const CircleBorder(),
         child: IconButton(
-          tooltip: settings!.label,
-          onPressed: onSettings,
-          icon: Icon(
-            settingsSelected ? settings!.selectedIcon : settings!.icon,
-          ),
+          tooltip: settings.label,
+          onPressed: onTap,
+          icon: Icon(selected ? settings.selectedIcon : settings.icon),
         ),
       ),
     );
