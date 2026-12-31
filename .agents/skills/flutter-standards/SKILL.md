@@ -1,6 +1,6 @@
 ---
 name: flutter-standards
-description: FoodSavr Dart/Flutter standards. Use before working on code under lib/, test/, or packages/.
+description: FoodSavr Dart/Flutter standards. Use before writing, refactoring, testing, or reviewing code under lib/, test/, packages/.
 metadata:
   audience: agent
   chain: "implement, pr-quality, pr-resolve"

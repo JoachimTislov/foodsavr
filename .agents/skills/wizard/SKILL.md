@@ -1,6 +1,6 @@
 ---
 name: wizard
-description: Generate an interactive bash wizard for human-only steps. Use for provisioning, credentials, or third-party dashboards.
+description: Generate an interactive bash wizard for human-only steps. Use for provisioning, CI secrets, or third-party dashboards.
 metadata:
   audience: agent
 ---

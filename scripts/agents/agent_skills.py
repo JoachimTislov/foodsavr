@@ -225,8 +225,9 @@ def validation_errors(root: Path, skills: list[Skill] | None = None) -> list[str
             errors.append(f"{where}: name must equal directory name {skill.name}")
         if not NAME_RE.fullmatch(skill.name):
             errors.append(f"{where}: name must match {NAME_RE.pattern}")
-        if not skill.description or len(skill.description) > 1024:
-            errors.append(f"{where}: description must be 1-1024 characters")
+        limit = 160 if skill.audience == "agent" else 1024
+        if not skill.description or len(skill.description) > limit:
+            errors.append(f"{where}: description must be 1-{limit} characters")
         if skill.audience not in AUDIENCES:
             errors.append(f"{where}: metadata.audience must be agent or human")
         if skill.audience == "human" and not skill.user_only:
@@ -404,7 +405,10 @@ def catalog(skills: list[Skill], root: Path | None = None) -> str:
         "User-invoked only (`disable-model-invocation`; Codex/Vibe `allow_implicit_invocation: false`): zero context load until a person types the name. Start with `/skills-guide`.", "",
         "| Invoke | Use | Chain |", "|---|---|---|",
     ]
-    out += [f"| [`/{s.name}`]({s.name}/SKILL.md) | {s.description.replace('|', '/')} | {chain_cell(s, skills)} |" for s in human]
+    out += [
+        f"| [`/{s.name}`]({s.name}/SKILL.md){''.join(f' (alias: `/{a}`)' for a in alias_of.get(s.name, []))} | {s.description.replace('|', '/')} | {chain_cell(s, skills)} |"
+        for s in human
+    ]
     edges = [f"  {parent} --> {skill.name}" for skill in skills for parent in skill.chain]
     edges += [f"  {skill.name} -.-> {skill.variant_of}" for skill in skills if skill.variant_of]
     out += ["", "## Chains", "", "Solid: the parent invokes the child. Dotted: a variant applies the base procedure.", "", "```mermaid", "graph LR", *sorted(edges), "```"]

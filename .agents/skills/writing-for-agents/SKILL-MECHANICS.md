@@ -8,7 +8,7 @@ One standard, not per harness:
 
 - **Skills** live only under `.agents/skills/<name>/SKILL.md`. After editing, run `scripts/agents/agentctl skills sync` so `.claude/skills/`, `.grok/skills/`, `.vibe/skills/`, and Gemini projections update. `skills check` fails hand-written skills or instruction files in those trees.
 - **Always-loaded instructions** live only in `AGENTS.md`. `CLAUDE.md` and `GEMINI.md` are required symlinks to it; optional aliases such as `GROK.md` must be the same symlink or absent.
-- **Alias folders**: a symlink inside `.agents/skills/` (e.g. `batch -> queue-planner`) gives a skill a second, shorter name for humans. The alias is not a skill: it resolves to the canonical skill, appears in the generated catalog, and `skills check` fails an alias that is invalid, collides with a real skill, dangles, or points at another alias.
+- **Alias folders**: a symlink inside `.agents/skills/` (e.g. `batch -> queue-planner`) gives a skill a second, shorter name for humans. The alias is not a skill: it resolves to the canonical skill, appears in the generated catalog, and `skills check` fails an alias that is invalid, collides with a real skill, dangles, or points at another alias. Whole-tree projections (`.claude/`, `.grok/`, `.vibe/`) expose aliases automatically through the tree symlink; per-skill Gemini projections do not.
 
 ## Invocation
 

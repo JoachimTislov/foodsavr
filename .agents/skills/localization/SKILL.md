@@ -1,6 +1,6 @@
 ---
 name: localization
-description: Add, change, or audit translations with easy_localization. Use when touching user-facing strings or translations/.
+description: Add, change, or audit translations with easy_localization. Use when touching user-facing strings or assets/translations/.
 metadata:
   audience: agent
   chain: "implement"

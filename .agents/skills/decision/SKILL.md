@@ -1,6 +1,6 @@
 ---
 name: decision
-description: Check a change against the decision record before editing, so stale data cannot undo a valid decision.
+description: Check a change against the decision record before editing, so stale data cannot undo a valid decision. Use before resolving review comments.
 metadata:
   audience: agent
   chain: "pr-resolve, feedback, conflict, spec, domain"

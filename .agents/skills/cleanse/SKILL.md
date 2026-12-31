@@ -1,6 +1,6 @@
 ---
 name: cleanse
-description: Remove bad tests, stale context, and outdated or noisy docs. Use on cleanse, prune, or /cleanse.
+description: Remove bad tests, stale context, and outdated or noisy docs. Use when asked to cleanse, or on /cleanse.
 metadata:
   audience: agent
 ---
