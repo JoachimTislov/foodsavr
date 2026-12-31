@@ -28,6 +28,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `EntryDetailView` | `lib/views/entry_detail_view.dart` | Stock detail of one inventory entry: expiry, used/thrown away, location. | C7 |
 | `ExpiryReviewView` | `lib/views/expiry_review_view.dart` | Reviews items whose expiry dates are estimates. | — |
 | `ExpiryScanView` | `lib/views/expiry_scan_view.dart` | OCR-scans a printed expiry date. | — |
+| `ExpiryTrackingView` | `lib/views/expiry_tracking_view.dart` | Standalone expiry tracking surface for the expiry mode. | — |
 | `ImportView` | `lib/views/import_view.dart` | Intake Import surface: every way into the app, including grocery stores. | — |
 | `InventoryDetailView` | `lib/views/inventory_detail_view.dart` | Current stock, expiry status, and stock actions for one inventory. | A11 Inventory |
 | `LandingPageView` | `lib/views/landing_page_view.dart` | Signed-out entry with Get started and guest access. | — |
