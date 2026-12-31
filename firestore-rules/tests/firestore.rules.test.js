@@ -152,6 +152,38 @@ describe('products', () => {
     await assertSucceeds(bobDb().collection('products').doc('p4').get());
   });
 
+  // #1204: the #866 migration published the global catalog as
+  // userId 'global' documents; any such doc left without isGlobal == true
+  // must still be readable by get, or getProductById cannot open it.
+  test('signed-in users can read a global-owner product without isGlobal (#1204)', async () => {
+    await seedProduct('g-legacy', ownedProduct('global', { isGlobal: false }));
+    await seedProduct('g-no-flag', { name: 'No flag', userId: 'global' });
+    await assertSucceeds(bobDb().collection('products').doc('g-legacy').get());
+    await assertSucceeds(bobDb().collection('products').doc('g-no-flag').get());
+  });
+
+  test('unauthenticated users cannot read a global-owner product (#1204)', async () => {
+    await seedProduct('g-legacy', ownedProduct('global', { isGlobal: false }));
+    await assertFails(unauthDb().collection('products').doc('g-legacy').get());
+  });
+
+  test('a global-owner product cannot be written by a non-admin (#1204)', async () => {
+    await seedProduct('g-legacy', ownedProduct('global', { isGlobal: false }));
+    const db = bobDb();
+    await assertFails(db.collection('products').doc('g-legacy').update({ name: 'Hacked' }));
+    await assertFails(db.collection('products').doc('g-legacy').delete());
+    await assertFails(db.collection('products').doc('g-new').set(ownedProduct('global')));
+  });
+
+  test('a global-owner product list query succeeds for signed-in users (#1204)', async () => {
+    await seedProduct('g1', ownedProduct('global', { isGlobal: true }));
+    await seedProduct('g2', ownedProduct('global', { isGlobal: false }));
+    await seedProduct('mine', ownedProduct(BOB));
+    await assertSucceeds(
+      bobDb().collection('products').where('userId', '==', 'global').get(),
+    );
+  });
+
   test('unauthenticated access is denied', async () => {
     await seedProduct('p5', ownedProduct(ALICE));
     const db = unauthDb();

@@ -37,6 +37,16 @@ service cloud.firestore {
       return data.get('isGlobal', false) == true;
     }
 
+    // The synthetic owner of published global-catalog documents. A
+    // `products` doc owned by 'global' is part of the public catalog and
+    // readable by every signed-in user, even when a doc written before
+    // or during the #866 migration lacks isGlobal == true (#1204).
+    // Clients cannot create such a doc: create/update still require
+    // isAdmin() for userId 'global'.
+    function isGlobalOwnerDoc(data) {
+      return ownerOf(data) == 'global';
+    }
+
     function ownerOf(data) {
       return data.get('userId', null);
     }
@@ -68,10 +78,12 @@ service cloud.firestore {
 
     match /products/{productId} {
       // get and list: own documents or any global catalog document. Queries
-      // must constrain userId == uid or isGlobal == true to be allowed.
+      // must constrain userId == uid, userId == 'global' or
+      // isGlobal == true to be allowed.
       allow read: if signedIn() &&
         (ownerOf(resource.data) == request.auth.uid ||
-         isGlobalDoc(resource.data));
+         isGlobalDoc(resource.data) ||
+         isGlobalOwnerDoc(resource.data));
 
       // Owners create personal products only; userId is fixed to the caller.
       allow create: if signedIn() &&
