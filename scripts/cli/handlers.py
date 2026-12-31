@@ -24,6 +24,7 @@ from common import (
     run_cmd,
 )
 from emulators import open_emulator_ui, start_emulators, stop_emulators
+from linkmap import handle_linkmap
 
 FIREBASE_TOOLS = os.environ.get("FIREBASE_TOOLS", "firebase-tools@15")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -522,8 +523,14 @@ def _run_preflight(root: Path) -> int:
 def handle_work(args: Any, root: Path) -> int:
     action = getattr(args, "work_action", None)
     if action is None:
-        print("Usage: ./foodsavr work <worktree|bisect|preflight|push|sync-pr|comments>", file=sys.stderr)
+        print(
+            "Usage: ./foodsavr work <worktree|bisect|preflight|push|sync-pr|comments|linkmap>",
+            file=sys.stderr,
+        )
         return 2
+
+    if action == "linkmap":
+        return handle_linkmap(args, root)
 
     if action == "worktree":
         return run_cmd(
