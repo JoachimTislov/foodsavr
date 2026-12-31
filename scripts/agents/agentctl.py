@@ -1166,6 +1166,17 @@ def check_pr_command(args: argparse.Namespace) -> int:
     return 0 if result["ok"] else 1
 
 
+def check_issue_command(args: argparse.Namespace) -> int:
+    body = Path(args.body_file).read_text(encoding="utf-8") if args.body_file else os.environ.get("ISSUE_BODY", "")
+    result = tr.check_issue(body)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    for message in result["errors"]:
+        print(f"::error::{message}", file=sys.stderr)
+    for message in result["warnings"]:
+        print(f"::warning::{message}", file=sys.stderr)
+    return 0 if result["ok"] else 1
+
+
 def provenance_command(args: argparse.Namespace) -> int:
     value = tr.provenance(Path(args.root).expanduser(), os.environ, records(Path(args.index).expanduser()),
                           ledger_rows(), args.sha, args.pr, args.triggering_run)
@@ -5129,6 +5140,10 @@ def build_parser() -> argparse.ArgumentParser:
     check_pr.add_argument("--body-file", help="PR description file (default: $PR_BODY)")
     check_pr.add_argument("--author", help="PR author login (default: $PR_AUTHOR)")
     check_pr.add_argument("--root", default=str(ROOT))
+    check_issue = commands.add_parser(
+        "check-issue",
+        help="enforce the Agent-Session footer on an issue body, with human and bot exemptions (#1194)")
+    check_issue.add_argument("--body-file", help="issue body file (default: $ISSUE_BODY)")
     provenance = commands.add_parser("provenance", help="emit a CI run provenance record")
     provenance.add_argument("--sha")
     provenance.add_argument("--pr")
@@ -5194,6 +5209,8 @@ def main(argv: list[str] | None = None) -> int:
         return check_push_command(args)
     if args.command == "check-pr":
         return check_pr_command(args)
+    if args.command == "check-issue":
+        return check_issue_command(args)
     if args.command == "provenance":
         return provenance_command(args)
     if args.command == "knowledge":

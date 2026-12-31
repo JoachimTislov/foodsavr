@@ -225,6 +225,17 @@ def render_issue_title(event: FaultEvent) -> str:
     return f"{prefix}({event.platform}): {event.error_type} - {summary}"
 
 
+def github_actions_session_footer() -> list[str]:
+    """`Agent-Session` footer naming the workflow run that authored the issue (#1194)."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return []
+    session = (
+        f"github-actions:{os.environ.get('GITHUB_REPOSITORY', 'unknown')}/"
+        f"{os.environ.get('GITHUB_RUN_ID', 'unknown')}/{os.environ.get('GITHUB_RUN_ATTEMPT') or '1'}"
+    )
+    return [f"Agent-Session: {session}"]
+
+
 def render_issue_body(event: FaultEvent, *, circuit_breaker_note: str | None = None) -> str:
     routing_note = {
         "code_fault": "Eligible for bounded autonomous healing (two-way-door paths only).",
@@ -284,6 +295,7 @@ def render_issue_body(event: FaultEvent, *, circuit_breaker_note: str | None = N
                 "```",
             ]
         )
+    lines.extend(["", *github_actions_session_footer()])
     return "\n".join(lines) + "\n"
 
 

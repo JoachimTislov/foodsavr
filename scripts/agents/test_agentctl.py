@@ -2853,6 +2853,23 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(result["ledger"], [])
         self.assertEqual(result["gaps"], [])
 
+    def test_trace_number_disambiguates_issue_and_names_backfill_session(self) -> None:
+        """A bare number that is an issue resolves as one, and a footer-less issue names its sessions (#1194)."""
+        with patch.object(self.tr, "repo_slug", return_value="o/r"), patch.object(self.tr, "gh_json") as gh:
+            gh.side_effect = [
+                None,  # gh pr view 6 fails: not a PR
+                {"body": "no footer", "closedByPullRequestsReferences": [
+                    {"number": 7, "url": "https://github.com/o/r/pull/7"}]},
+                {"title": "Fix", "state": "OPEN", "closingIssuesReferences": [], "commits": [
+                    {"oid": "a" * 40, "messageHeadline": "fix: change", "messageBody": "Agent-Session: codex:new"}]},
+            ]
+            result = self.tr.trace(self.repo, "6", [], [], online=True)
+        self.assertEqual(result["kind"], "issue")
+        self.assertEqual(result["prs"], ["#7"])
+        self.assertEqual(result["issues"], ["#6"])
+        self.assertEqual([s["session_id"] for s in result["sessions"]], ["codex:new"])
+        self.assertTrue(any("carries no Agent-Session footer" in n and "codex:new" in n for n in result["notes"]))
+
     # -- F. PR check
     def check_pr(self, body: str = "", author: str = "") -> subprocess.CompletedProcess[str]:
         args = ["check-pr", "--root", str(self.repo), "--base", "main", "--head", "topic"]
@@ -2916,6 +2933,24 @@ class TraceabilityTest(unittest.TestCase):
         self.assertEqual(self.check_pr(author="dependabot[bot]").returncode, 0)
         self.git("commit", "-q", "--amend", "--author", "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>", "--no-edit")
         self.assertEqual(self.check_pr(self.template_body()).returncode, 0)
+
+    # -- G. Issue check (#1194)
+    def check_issue(self, body: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        return self.cli("check-issue", env={"ISSUE_BODY": body, **(env or {})}, check=False)
+
+    def test_check_issue_enforces_footer_with_human_exemption(self) -> None:
+        active = {"AGENT_SESSION_ID": "t3-code:test-session"}
+        self.assertEqual(self.check_issue("task: no footer", active).returncode, 1)
+        self.assertEqual(self.check_issue("Agent-Session: t3-code:abc\n", active).returncode, 0)
+        exempt = self.check_issue("Agent-Session: none (human)\n", active)
+        self.assertEqual(exempt.returncode, 0)
+        self.assertIn("mixed authorship", exempt.stderr)
+        self.assertEqual(self.check_issue("Agent-Session: <harness>:<id>\n", active).returncode, 1)
+        self.assertEqual(self.check_issue("Agent-Session: \n", active).returncode, 1)
+        self.assertEqual(self.check_issue("Agent-Session: garbage value\n", active).returncode, 1)
+        human = self.check_issue("task: no footer")  # no active session: warn, do not fail
+        self.assertEqual(human.returncode, 0)
+        self.assertIn("::warning::", human.stderr)
 
     def test_check_pr_requires_model_used_on_agent_prs(self) -> None:
         self.commit("chore: base")

@@ -1,0 +1,37 @@
+name: Issue attribution
+
+# Flag issues that look agent-authored but carry no Agent-Session footer (#1194).
+# GitHub cannot reject an issue, so this is detection and flagging, not a gate:
+# a flagged issue gets the `attribution/missing` label and one comment; fixing
+# the body (or declaring `Agent-Session: none (human)`) removes the label on
+# the next edit. Bot authors and non-agent-shaped bodies are exempt.
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: issue-attribution-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.event.issue.pull_request == null
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check issue attribution
+        run: python3 scripts/ci/check_issue_attribution.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}

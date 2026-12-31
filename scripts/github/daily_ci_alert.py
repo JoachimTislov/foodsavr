@@ -285,6 +285,15 @@ def render_issue_body(
             "This issue updates automatically on subsequent `daily` failures and closes once a `daily` run passes cleanly.",
         ]
     )
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        lines.extend(
+            [
+                "",
+                "Agent-Session: "
+                f"github-actions:{os.environ.get('GITHUB_REPOSITORY', 'unknown')}/"
+                f"{os.environ.get('GITHUB_RUN_ID', 'unknown')}/{os.environ.get('GITHUB_RUN_ATTEMPT') or '1'}",
+            ]
+        )
     return "\n".join(lines) + "\n"
 
 
