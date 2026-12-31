@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Implement an issue, ticket, or spec end to end. Use when asked to build work from an issue, a set of tickets, or a spec, including `triage/ready-for-agent` issues picked up by a runner.
+description: Implement an issue, ticket, or spec end to end. Use when building from an issue, tickets, or a spec.
 metadata:
   audience: agent
   chain: "integration-flow, bug-fix"

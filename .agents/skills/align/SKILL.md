@@ -1,6 +1,6 @@
 ---
 name: align
-description: Align intent, goal, and expected outcome between agents or between an agent and the owner, in one short exchange. Use at the start of work, at a phase boundary, before an irreversible step, or whenever the work may have drifted from what was asked.
+description: Align intent, goal, outcome in one short exchange. Use at start, phase boundaries, or before irreversible steps.
 metadata:
   audience: agent
   chain: "feedback, pr-merge, implement, integration-flow"

@@ -183,6 +183,28 @@ class SkillCatalogTest(unittest.TestCase):
         write(self.root / ".grok/config.toml", "[mcp_servers.repowise]\ncommand = \"python3\"\n")
         self.assertEqual([], agent_skills.harness_layout_errors(self.root))
 
+    def test_alias_folder_resolves_and_validates(self) -> None:
+        os.symlink("build", self.root / ".agents/skills/bld")
+        skills = self.catalog()
+        self.assertEqual({"bld": "build"}, agent_skills.aliases(self.root))
+        self.assertEqual(["build", "plan", "retro"], [s.name for s in skills])
+        self.assertEqual([], agent_skills.validation_errors(self.root, skills))
+        self.assertEqual([], agent_skills.workflow_skill_errors(self.root, ["bld"]))
+        agent_skills.sync(self.root, skills)
+        readme = (self.root / ".agents/skills/README.md").read_text(encoding="utf-8")
+        self.assertIn("alias: `/bld`", readme)
+        self.assertEqual([], agent_skills.drift(self.root, skills))
+
+    def test_alias_validation_rejects_dangling_chain_and_bad_name(self) -> None:
+        os.symlink("missing", self.root / ".agents/skills/gone")
+        os.symlink("bld", self.root / ".agents/skills/chain")
+        os.symlink("build", self.root / ".agents/skills/bld")
+        os.symlink("build", self.root / ".agents/skills/Bad_Name")
+        errors = "\n".join(agent_skills.validation_errors(self.root, self.catalog()))
+        self.assertIn("target missing is not a skill or an alias", errors)
+        self.assertIn("alias must point at a canonical skill, not another alias", errors)
+        self.assertIn("alias must match", errors)
+
     def test_repository_catalog_is_valid_and_synced(self) -> None:
         skills = agent_skills.discover(ROOT)
         self.assertEqual([], agent_skills.validation_errors(ROOT, skills))

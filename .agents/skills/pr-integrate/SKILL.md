@@ -1,6 +1,6 @@
 ---
 name: pr-integrate
-description: Map every open pull request to its owner session, its unmet merge requirements, and the next action and actor, as one integration map. Use before finishing or merging several PRs, to see what blocks the PR queue, or to find who owns a PR.
+description: Map open PRs to owner session, blockers, and next actor. Use before finishing or merging several PRs.
 argument-hint: "label (optional): map only PRs that carry it or close an issue carrying it (default: every open PR)"
 metadata:
   audience: agent

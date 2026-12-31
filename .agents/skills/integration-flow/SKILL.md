@@ -1,6 +1,6 @@
 ---
 name: integration-flow
-description: Run the continuous integration flow over the queue, or one label's slice of it, without owner input: integrate open PRs, validate every available issue in one pass, batch and implement the valid ones, and track each pass on the flow tracker issue. Use when asked to run, plan, or validate the queue end to end, or to keep work flowing unattended.
+description: Run the integration flow over the queue without owner input. Use to run, plan, or validate the queue end to end.
 argument-hint: "label (optional): scope the pass to issues and PRs with this label (default: the whole queue)"
 metadata:
   audience: agent

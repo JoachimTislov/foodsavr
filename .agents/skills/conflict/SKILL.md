@@ -1,6 +1,6 @@
 ---
 name: conflict
-description: Resolve a disagreement between agents, or between an agent and a human, by agreeing on shared terms and facts before positions. Use when two parties disagree, review feedback contradicts the author, or two agents' outputs conflict.
+description: Resolve disagreements by agreeing on shared facts before positions. Use when parties or outputs conflict.
 metadata:
   audience: agent
   chain: "align, pr-resolve"

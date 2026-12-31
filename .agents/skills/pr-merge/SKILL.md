@@ -1,6 +1,6 @@
 ---
 name: pr-merge
-description: Finish a pull request until it can merge: finalize scope, resolve review comments, get CI green, and hand it to the merge gate. Use when a PR should be finalized or merged, for a queue of PRs, and for Dependabot PR updates.
+description: Finish a PR until it can merge: scope, comments, CI, gate. Use for PRs, queues, Dependabot updates.
 argument-hint: "PR number(s) or objective (default: the current branch's PR)"
 metadata:
   audience: agent

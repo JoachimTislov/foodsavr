@@ -1,6 +1,6 @@
 ---
 name: settle
-description: Make the current session stateless before deletion, per ADR 0015. Use when a session is ending or about to be deleted, or when asked to settle, close out, or wrap up the session.
+description: Make the session stateless before deletion, per ADR 0015. Use when ending, settling, or wrapping up a session.
 metadata:
   audience: agent
 ---

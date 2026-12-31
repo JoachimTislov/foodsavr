@@ -1,6 +1,6 @@
 ---
 name: bug-fix
-description: End-to-end bug fix chain from reproduction to filed bug issue, landed fix PR, and test/monitoring escape-gap issue. Use when asked to reproduce, open an issue, and fix a bug end to end, or when a live/test defect needs tracking, remediation, and escape-gap follow-up.
+description: Bug chain end to end: reproduce, file issue, land fix PR, close escape-gap issue.
 metadata:
   audience: agent
 ---

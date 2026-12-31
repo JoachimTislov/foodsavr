@@ -1,6 +1,6 @@
 ---
 name: knowledge
-description: Pull intel about this repository from Repowise, Git, GitHub, and harness history, with each fact cited. Use when asking what exists, what depends on what, what is risky, why code exists, or what earlier sessions did.
+description: Cited repo intel from Repowise, Git, GitHub, harness history: what exists, what depends on what, why.
 metadata:
   audience: agent
   chain: "feedback, domain, decision, triage, diagnosing-bugs"

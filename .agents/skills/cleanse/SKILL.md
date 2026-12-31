@@ -1,6 +1,6 @@
 ---
 name: cleanse
-description: Remove bad tests, stale context, outdated or misaligned docs, and noisy text that weakens repo coherence. Use when the user asks to cleanse, prune noise, delete bad tests, scrub outdated comments/docs, or runs /cleanse.
+description: Remove bad tests, stale context, and outdated or noisy docs. Use on cleanse, prune, or /cleanse.
 metadata:
   audience: agent
 ---

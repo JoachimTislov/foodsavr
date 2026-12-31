@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Triage issues: verify the claim, pick a category and state, and write the agent brief or the questions that move it on. Use when issues need a state, a verdict, or a brief, or when asked what needs attention.
+description: Triage issues: verify the claim, pick category and state, write the brief. Use when issues need a verdict or attention.
 metadata:
   audience: agent
   chain: "feedback, integration-flow"

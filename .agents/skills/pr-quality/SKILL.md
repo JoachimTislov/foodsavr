@@ -1,6 +1,6 @@
 ---
 name: pr-quality
-description: Review a diff before merge on independent axes (standards, spec, tests, domain) in parallel subagents, reported side by side. Use to review a PR, a branch, work-in-progress changes, or the changes since a ref.
+description: Review a diff on standards, spec, tests, domain in parallel. Use to review a PR, branch, or changes since a ref.
 argument-hint: "PR number or fixed point (default: origin/develop)"
 metadata:
   audience: agent

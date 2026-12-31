@@ -1,6 +1,6 @@
 ---
 name: issue
-description: File, expand, or update one GitHub issue (bug, feature, task, or PRD) with acceptance criteria, after a duplicate check. Use when asked to open, write up, or enrich an issue, or to turn a discussion into one.
+description: File, expand, or update a GitHub issue with acceptance criteria. Use when asked to open, write up, or enrich an issue.
 metadata:
   audience: agent
   chain: "feedback, to-tickets, queue-planner, bug-fix, settle"

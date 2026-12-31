@@ -165,7 +165,40 @@ def mentions(skill: Skill, name: str) -> bool:
 
 def discover(root: Path) -> list[Skill]:
     base = root / ".agents/skills"
-    return [parse_skill(path) for path in sorted(base.glob("*/SKILL.md"))]
+    return [parse_skill(path) for path in sorted(base.glob("*/SKILL.md")) if not path.parent.is_symlink()]
+
+
+def aliases(root: Path) -> dict[str, str]:
+    """Alias folders: symlinks inside `.agents/skills/` pointing at a canonical skill dir."""
+    base = root / ".agents/skills"
+    if not base.is_dir():
+        return {}
+    found = {}
+    for entry in sorted(base.iterdir()):
+        if entry.is_symlink():
+            found[entry.name] = os.readlink(entry)
+    return found
+
+
+def alias_errors(root: Path, skills: list[Skill]) -> list[str]:
+    """An alias must be a valid unique name for an existing canonical skill, never another alias."""
+    names = {skill.name for skill in skills}
+    errors = []
+    for alias, target in aliases(root).items():
+        where = f".agents/skills/{alias}"
+        if not NAME_RE.fullmatch(alias):
+            errors.append(f"{where}: alias must match {NAME_RE.pattern}")
+        if alias in names:
+            errors.append(f"{where}: alias collides with the skill of the same name")
+        if target in names:
+            resolved = (root / ".agents/skills" / target)
+            if not (resolved / "SKILL.md").is_file():
+                errors.append(f"{where}: target {target} has no SKILL.md")
+        elif target not in aliases(root):
+            errors.append(f"{where}: target {target} is not a skill or an alias")
+        else:
+            errors.append(f"{where}: alias must point at a canonical skill, not another alias")
+    return errors
 
 
 def referenced_skills(text: str) -> set[str]:
@@ -223,7 +256,7 @@ def validation_errors(root: Path, skills: list[Skill] | None = None) -> list[str
         for document in sorted(skill.path.parent.rglob("*.md")):
             for name in sorted(referenced_skills(document.read_text(encoding="utf-8")) - names):
                 errors.append(f"{document.relative_to(root)}: references unknown skill {name}")
-    return errors + graph_errors(skills) + owner_only_errors(root, skills)
+    return errors + graph_errors(skills) + owner_only_errors(root, skills) + alias_errors(root, skills)
 
 
 def owner_only_errors(root: Path, skills: list[Skill]) -> list[str]:
@@ -250,6 +283,7 @@ def graph_errors(skills: list[Skill]) -> list[str]:
 def workflow_skill_errors(root: Path, requested: list[str]) -> list[str]:
     """Headless workflows may only load autonomous agent skills."""
     catalog = {skill.name: skill for skill in discover(root)}
+    catalog.update({alias: catalog[target] for alias, target in aliases(root).items() if target in catalog})
     errors = []
     for name in requested:
         skill = catalog.get(name)
@@ -345,18 +379,26 @@ def chain_cell(skill: Skill, skills: list[Skill]) -> str:
     return " ".join(parts)
 
 
-def catalog(skills: list[Skill]) -> str:
+def catalog(skills: list[Skill], root: Path | None = None) -> str:
     agent = [skill for skill in skills if skill.audience == "agent"]
     human = [skill for skill in skills if skill.audience == "human"]
+    alias_of: dict[str, list[str]] = {}
+    if root is not None:
+        for alias, target in aliases(root).items():
+            alias_of.setdefault(target, []).append(alias)
     out = [
         "# Skills", "", f"<!-- {GENERATED} -->", "",
         "Canonical source for every harness. Bodies load lazily: harnesses keep only names and descriptions in context until a skill is invoked.", "",
+        "Alias folders (symlinks in `.agents/skills/`) resolve to the canonical skill, e.g. `/batch` invokes `queue-planner`.", "",
         "## Agent skills", "",
         "Model-invoked: an agent loads them when a task matches, in any harness, locally, in T3 Code, or on a GitHub runner. Interactive ones need a human in the loop and are rejected by headless workflows.", "",
         "Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is chained into y (y invokes x); a variant applies another skill's procedure. Keys: [SKILL-MECHANICS.md](writing-for-agents/SKILL-MECHANICS.md#chaining).", "",
         "| Skill | Use | Chain | Interactive |", "|---|---|---|---|",
     ]
-    out += [f"| [{s.name}]({s.name}/SKILL.md) | {s.description.replace('|', '/')} | {chain_cell(s, skills)} | {'yes' if s.interactive else ''} |" for s in agent]
+    out += [
+        f"| [{s.name}]({s.name}/SKILL.md){''.join(f' (alias: `/{a}`)' for a in alias_of.get(s.name, []))} | {s.description.replace('|', '/')} | {chain_cell(s, skills)} | {'yes' if s.interactive else ''} |"
+        for s in agent
+    ]
     out += [
         "", "## Human skills", "",
         "User-invoked only (`disable-model-invocation`; Codex/Vibe `allow_implicit_invocation: false`): zero context load until a person types the name. Start with `/skills-guide`.", "",
@@ -404,7 +446,7 @@ def expected_state(root: Path, skills: list[Skill]) -> dict[Path, tuple[str, str
         desired = openai_yaml(skill, current)
         if desired is not None:
             state[yaml_path] = ("file", desired)
-    state[root / ".agents/skills/README.md"] = ("file", catalog(skills))
+    state[root / ".agents/skills/README.md"] = ("file", catalog(skills, root))
     state[root / ".github/copilot-instructions.md"] = ("file", copilot_root(skills))
     return state
 

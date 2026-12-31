@@ -1,6 +1,6 @@
 ---
 name: setup-system
-description: Reproducible, fork-safe FoodSavr setup and onboarding orchestrator. Use when setting up FoodSavr on a new clone, a contributor fork, a new GitHub repository, or configuring GitHub rulesets, Apps, secrets, and Firebase/GCP WIF.
+description: Fork-safe FoodSavr setup orchestrator. Use for new clones, forks, repos, or GitHub/Firebase/GCP setup.
 metadata:
   audience: agent
 ---

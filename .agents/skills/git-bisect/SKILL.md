@@ -1,6 +1,6 @@
 ---
 name: git-bisect
-description: Find the commit that introduced a regression with worktree-isolated git bisect. Use when a bug or performance drop appeared between two known commits and a tight red-capable reproducer exists.
+description: Find the regression commit via worktree-isolated git bisect. Use when a drop appeared between two known commits.
 metadata:
   audience: agent
   chain: "diagnosing-bugs"

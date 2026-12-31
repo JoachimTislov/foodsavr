@@ -1,6 +1,6 @@
 ---
 name: eval
-description: Evaluate an output against a yardstick taken from the specs or repo resources, criterion by criterion, with evidence. Use when asked to evaluate, grade, assess, or verify work, and as the base procedure for its variants.
+description: Evaluate output against a spec or repo yardstick, with evidence. Use when asked to evaluate, grade, or verify.
 metadata:
   audience: agent
 ---
