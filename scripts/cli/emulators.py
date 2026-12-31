@@ -19,6 +19,10 @@ AUTH_PORT = 4337
 FIRESTORE_PORT = 8737
 UI_PORT = 4077
 HUB_PORT = 9177
+# Local web server port for serving build/web during E2E runs. Off the emulator
+# ports and off 8080, so it never competes with the Firestore emulator or a
+# stray server. Same default as `./foodsavr run build web --serve --port`.
+SERVE_WEB_PORT = 8738
 
 FIREBASE_JSON_TEMPLATE = """{
   "firestore": {

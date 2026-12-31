@@ -82,8 +82,8 @@ GROUPS: dict[str, Group] = {
         ],
         commands=[
             ["python3", "-m", "py_compile", "foodsavr", "scripts/cli/foodsavr.py", "scripts/cli/common.py",
-             "scripts/cli/checks.py", "scripts/cli/emulators.py", "scripts/cli/handlers.py", "scripts/cli/interactive.py",
-             "scripts/cli/todo.py",
+             "scripts/cli/checks.py", "scripts/cli/emulators.py", "scripts/cli/e2e.py", "scripts/cli/handlers.py",
+             "scripts/cli/interactive.py", "scripts/cli/todo.py",
              "scripts/agents/agentctl.py", "scripts/agents/agent_skills.py",
              "scripts/agents/traceability.py", "scripts/agents/trace_facts.py", "scripts/agents/redaction.py",
              "scripts/agents/check_logs.py", "scripts/agents/system_status.py",

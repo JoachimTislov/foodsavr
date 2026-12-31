@@ -27,10 +27,10 @@ import handlers  # noqa: E402
 
 
 class CliContractTest(unittest.TestCase):
-    def test_top_level_dev_commands_are_bounded_to_nine(self):
-        self.assertEqual(len(foodsavr.TOP_LEVEL_COMMANDS), 9)
+    def test_top_level_dev_commands_are_bounded_to_ten(self):
+        self.assertEqual(len(foodsavr.TOP_LEVEL_COMMANDS), 10)
         names = [name for name, _ in foodsavr.TOP_LEVEL_COMMANDS]
-        self.assertEqual(names, ["setup", "run", "check", "work", "pr", "deploy", "agents", "doctor", "todo"])
+        self.assertEqual(names, ["setup", "run", "check", "work", "pr", "deploy", "agents", "doctor", "todo", "e2e"])
 
     def test_help_prints_overview_and_exits_zero(self):
         proc = subprocess.run(

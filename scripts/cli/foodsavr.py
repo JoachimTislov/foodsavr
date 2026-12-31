@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Unified FoodSavr developer CLI.
 
-Replaces the fragmented Makefile + multi-script surface with 9 cohesive dev
+Replaces the fragmented Makefile + multi-script surface with 10 cohesive dev
 command groups (`setup`, `run`, `check`, `work`, `pr`, `deploy`, `agents`,
-`doctor`, `todo`) plus a reserved `app` dispatcher for the companion text-mode
-app CLI.
+`doctor`, `todo`, `e2e`) plus a reserved `app` dispatcher for the companion
+text-mode app CLI.
 
 Behavior:
   - `./foodsavr` on an interactive TTY launches the guided interactive menu.
@@ -27,6 +27,8 @@ if str(CLI_DIR) not in sys.path:
     sys.path.insert(0, str(CLI_DIR))
 
 from common import is_interactive_tty, resolve_root, suggest_close  # noqa: E402
+from e2e import handle_e2e  # noqa: E402
+from emulators import SERVE_WEB_PORT  # noqa: E402
 from handlers import (  # noqa: E402
     AGENTCTL_SUBCOMMANDS,
     handle_agents,
@@ -52,6 +54,7 @@ TOP_LEVEL_COMMANDS: tuple[tuple[str, str], ...] = (
     ("agents", "Agent status, usage, sessions, skills, router, workflow, telemetry, stats"),
     ("doctor", "Unified setup + agent health check and human-only bypass menu"),
     ("todo", "Ranked list of what to work on next (PRs, issues, backlog in repo-decided order)"),
+    ("e2e", "Fast E2E testing: app runtime (emulators + web server) and browser/Playwright runner"),
 )
 
 # Pipeline bypass commands that must remain covered by scripts/human/menu.toml
@@ -271,7 +274,7 @@ def build_parser() -> FoodSavrArgumentParser:
     r_build.add_argument("--debug", action="store_true", help="debug development APK (default for apk)")
     r_build.add_argument("--base-href", default="/", help="base href for web build (default: /)")
     r_build.add_argument("--serve", action="store_true", help="serve build/web locally after building")
-    r_build.add_argument("--port", type=int, default=8738, help="HTTP port for --serve (default: 8738)")
+    r_build.add_argument("--port", type=int, default=SERVE_WEB_PORT, help=f"HTTP port for --serve (default: {SERVE_WEB_PORT})")
 
     r_emu = run_sub.add_parser("emulators", help="Start, stop, or open UI for local Firebase emulators")
     r_emu.add_argument("emulators_action", choices=("start", "stop", "ui"))
@@ -550,7 +553,52 @@ def build_parser() -> FoodSavrArgumentParser:
     p_todo.set_defaults(handler=handle_todo)
 
     # ------------------------------------------------------------------
-    # 10. app (companion text-mode app CLI bridge)
+    # 10. e2e (fast E2E testing entry points, issue #696)
+    # ------------------------------------------------------------------
+    p_e2e = top.add_parser("e2e", help="Fast E2E testing: app runtime and browser/Playwright runner")
+    p_e2e.set_defaults(handler=handle_e2e)
+    e2e_sub = p_e2e.add_subparsers(dest="e2e_action", metavar="<action>")
+
+    e2e_app = e2e_sub.add_parser("app", help="Plain-syntax app CLI: start/stop/status/seed the E2E app environment")
+    app_sub = e2e_app.add_subparsers(dest="app_action", metavar="<command>")
+
+    a_start = app_sub.add_parser(
+        "start",
+        help="Start emulators on the dedicated ports, build web, and serve it for E2E",
+    )
+    a_start.add_argument("--port", type=int, default=None, help=f"web server port (default: {SERVE_WEB_PORT})")
+    a_start.add_argument("--rebuild", action="store_true", help="force a clean web rebuild")
+
+    app_sub.add_parser("stop", help="Stop the E2E web server and Firebase emulators")
+
+    a_status = app_sub.add_parser("status", help="Show E2E environment status (exit 0 when fully up)")
+    a_status.add_argument("--json", action="store_true", help="print machine-readable status")
+
+    app_sub.add_parser("seed", help="Seed the local emulators with demo data")
+
+    e2e_browser = e2e_sub.add_parser("browser", help="Browser runtime CLI: open/status the app, run Playwright specs")
+    br_sub = e2e_browser.add_subparsers(dest="browser_action", metavar="<command>")
+
+    b_open = br_sub.add_parser("open", help="Open the served app in the default browser")
+    b_open.add_argument("--url", default=None, help=f"URL to open (default: http://localhost:{SERVE_WEB_PORT})")
+
+    br_sub.add_parser("status", help="Show the browser runtime endpoints (BASE_URL, emulator hosts)")
+
+    b_pw = br_sub.add_parser(
+        "playwright",
+        help="Run Playwright specs under test/e2e/ against the locally served app (any or all specs)",
+    )
+    b_pw.add_argument("specs", nargs="*", help="spec files, e.g. tests/auth.spec.ts or auth.spec.ts (default: all specs)")
+    b_pw.add_argument(
+        "--project", action="append", choices=("smoke", "chromium", "mobile-chrome"), default=None,
+        help="Playwright project to run (repeatable; default: smoke + chromium + mobile-chrome)",
+    )
+    b_pw.add_argument("--base-url", default=None, help=f"app URL for Playwright BASE_URL (default: http://localhost:{SERVE_WEB_PORT})")
+    b_pw.add_argument("--install", action="store_true", help="run npm ci and playwright install chromium first")
+    b_pw.add_argument("--no-teardown", action="store_true", help="keep emulators and web server running afterwards")
+
+    # ------------------------------------------------------------------
+    # 11. app (companion text-mode app CLI bridge)
     # ------------------------------------------------------------------
     p_app = top.add_parser("app", help="Dispatch to the companion text-mode FoodSavr app CLI", add_help=False)
     p_app.add_argument("app_args", nargs=argparse.REMAINDER)
