@@ -37,6 +37,7 @@ A new feature follows that order: model → interface → repository → service
 - **UI guidelines.** Follow [the spec's UI guidelines](../../specs/user-stories.md#ui-guidelines): sizes from `AppSizes`, inline add fields through `InlineSubmitField`.
 - **Material 3 through the theme.** Colors from `ColorScheme.fromSeed`; component styles and typography in the central `ThemeData` (`lib/utils/app_theme.dart`, `lib/constants/material3_config.dart`); light, dark, and system modes.
 - **No hard-coded values.** Constants in `lib/constants/`; user-facing strings through `easy_localization`.
+- **Use configuration classes directly.** Call config classes such as `ProductCategory` (`lib/constants/product_categories.dart`) and `CollectionConfig` (`lib/constants/collection_config.dart`) at the call site instead of writing thin wrapper helpers that only delegate to them.
 - **Errors** are logged with `logger` and surfaced with an informative snackbar, or an inline live-region banner when the error occurs inside a modal.
 - **Encapsulation**: keep markup in the file that uses it until a second user exists; extract only verified duplication.
 - **Style**: Effective Dart; `snake_case` files, `PascalCase` types, `camelCase` members, `_private`; `const` constructors and immutable widgets where possible; flat control flow (records, pattern matching, collection `if`/spread) over deep nesting.

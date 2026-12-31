@@ -31,6 +31,18 @@ GitHub blocks `pull_request_target` in public repositories from 2026-12-02 unles
 
 Interactive modules are Firebase Remote Config booleans named `module_<id>`. Flip a key in the Firebase Console to hide that surface without a release. After a catalog change, run `./foodsavr deploy remote-config generate`, then `./foodsavr deploy remote-config publish --env test` (dry run) and `--apply` to add missing keys. Existing live values stay, so a console kill switch is not reset.
 
+## Schema migrations
+
+Firestore is schemaless on write and schema-dependent on read, so document changes ship as one of three strategies, chosen per change. You run the batch strategy yourself with `scripts/update_schema.dart`; the other two live in app code.
+
+1. **Lazy (client-side) migration** is the default for incremental field changes: transform documents on read when `schemaVersion` is older than the current app version, and optionally write the upgraded shape back on save. Zero downtime, but reader compatibility logic stays until old app versions retire.
+2. **In-place batch migration** rewrites matching documents server-side. Keep a single batch within Firestore's 500-write commit limit, and split larger cleanups into several migration files. Use it only for changes that must apply uniformly, including to inactive accounts.
+3. **Expand and contract** handles breaking renames: add the new field and write both, backfill existing documents, then switch clients to read and write only the new field and drop the legacy one once old versions retire.
+
+Every evolving document carries an integer `schemaVersion` so parsers know which shape they are reading, and model deserializers give missing fields safe defaults so newer clients read older documents without null errors.
+
+Run batch migrations with `scripts/update_schema.dart`. Against the local emulator it writes directly (the emulator must be running). Against a remote database it is dry-run by default and asks before applying; set `DRY_RUN=true` to force a dry run non-interactively and `FORCE=true` to skip the prompts and apply. Remote runs need `FIRESTORE_REMOTE=true`, `FIREBASE_PROJECT_ID`, and `FIREBASE_TOKEN` (from `gcloud auth print-access-token`). The script applies the JSON migration definitions in `migrations/`, refuses to remove the protected fields listed in `migrations/permanent.json` (`id`, `userId`, `createdAt`, `updatedAt`, `email`, `schemaVersion`), and records each applied migration in the `_migrations` collection so it never runs twice.
+
 ## Live state
 
 Docs drift; look at the system instead.

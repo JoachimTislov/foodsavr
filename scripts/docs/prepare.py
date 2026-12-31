@@ -2,10 +2,9 @@
 
 GitHub Pages is the Project & Spec Portal: the vision page, the contributor
 guides, the canonical specs and ADRs, and the brand assets. Historical and
-research material (`doc/integrations/`, `doc/plan/`, `doc/research/`, ...)
-and the remaining root working files (`INDEX.md`, `coding-standards.md`, the
-retired roadmap) stay in the repository; hooks.py rewrites links to them to
-GitHub `HEAD`.
+research material (`doc/integrations/`, `doc/catalog/`, `doc/plan/`,
+`doc/implementation/`, ...) and the root `INDEX.md` stay in the repository;
+hooks.py rewrites links to them to GitHub `HEAD`.
 """
 
 import shutil

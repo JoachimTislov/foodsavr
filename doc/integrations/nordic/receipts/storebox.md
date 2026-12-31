@@ -18,7 +18,7 @@ last_verified: 2026-11-21
 
 # Storebox
 
-Digital receipt platform: retailers push POS receipts to Storebox, linked to the consumer's registered payment card, and the Storebox app shows them. It would give FoodSavr item-level purchases across chains without per-chain integrations. This entry supersedes the Storebox facts in [doc/research/storebox_integration.md](../../../research/storebox_integration.md), whose endpoint list and JSON example are not backed by the public docs (see Data).
+Digital receipt platform: retailers push POS receipts to Storebox, linked to the consumer's registered payment card, and the Storebox app shows them. It would give FoodSavr item-level purchases across chains without per-chain integrations. This entry supersedes an older research note whose endpoint list and JSON example were not backed by the public docs (see Data).
 
 ## Access
 
