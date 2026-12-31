@@ -139,9 +139,11 @@ def refresh(root, *, initialize=False):
         if (root / STATE).is_file() and (root / ".repowise/wiki.db").is_file():
             args = ["update", "--index-only", "--defer-docs", "--no-agents", "--no-workspace"]
         elif initialize:
+            # No --no-seed: inside a linked worktree the CLI auto-seeds the index
+            # from the main clone's base checkout, skipping unmodified files.
             args = [
                 "init", "--yes", "--no-prose", "--no-editor-setup", "--no-save-key",
-                "--no-workspace", "--no-seed",
+                "--no-workspace",
             ]
         else:
             raise RuntimeError("Repowise index missing. Run ./foodsavr setup knowledge setup.")
