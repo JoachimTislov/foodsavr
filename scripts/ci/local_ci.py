@@ -253,6 +253,36 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
 
+# A changed line of a `--unified=0` diff that only rewrites the `version:` line of
+# pubspec.yaml. The bump happens at merge time on develop (#1167), so such a hunk
+# must not put pubspec.yaml in scope for any suite (mirrors dep_impact.py, which
+# never matches the top-level `version:` line as a dependency).
+VERSION_LINE_RE = re.compile(r"^[+-]version:[ \t]*\d+\.\d+\.\d+\+\d+[ \t]*$")
+
+
+def pubspec_version_only(diff_text: str) -> bool:
+    """True when every changed line of [diff_text] is a `version:` line (#1167)."""
+    changed = [line for line in diff_text.splitlines()
+               if line[:1] in ("+", "-") and not line.startswith(("+++", "---"))]
+    return bool(changed) and all(VERSION_LINE_RE.match(line) for line in changed)
+
+
+def pubspec_diff(base: str, head: str, three_dot: bool = True) -> str:
+    """The `--unified=0` pubspec.yaml diff between [base] and [head]."""
+    revision_range = f"{base}...{head}" if three_dot else f"{base}..{head}"
+    return subprocess.run(
+        ["git", "diff", "--unified=0", revision_range, "--", "pubspec.yaml"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout
+
+
+def drop_version_only_pubspec(files: list[str], diff_text: str) -> list[str]:
+    """Remove pubspec.yaml from [files] when its diff is version-only (#1167)."""
+    if "pubspec.yaml" in files and pubspec_version_only(diff_text):
+        return [f for f in files if f != "pubspec.yaml"]
+    return files
+
+
 def changed_files(base: str) -> list[str]:
     merge_base = git("merge-base", base, "HEAD")
     # NUL-delimited output: Git's default quoting would turn a path like
@@ -275,7 +305,12 @@ def changed_files(base: str) -> list[str]:
         # With -z a rename or copy is two NUL entries: `XY <new>` then `<old>`;
         # skip the original path so only the destination counts as changed.
         index += 2 if "R" in entry[:2] or "C" in entry[:2] else 1
-    return sorted(set(committed + dirty))
+    files = sorted(set(committed + dirty))
+    # A committed version-only pubspec.yaml hunk (the merge-time bump, #1167) is
+    # not a scope change; an uncommitted pubspec.yaml edit stays in scope.
+    if "pubspec.yaml" in committed:
+        files = drop_version_only_pubspec(files, pubspec_diff(merge_base, "HEAD", three_dot=False))
+    return files
 
 
 def ci_flutter_version() -> str | None:
@@ -562,7 +597,9 @@ def main(argv: list[str] | None = None) -> int:
             if not base.strip("0"):
                 raise subprocess.CalledProcessError(1, "git")  # new branch: no previous commit
             git("rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
-            decisions = decide(git("diff", "--name-only", "--no-renames", f"{base}...{head}").splitlines())
+            files = git("diff", "--name-only", "--no-renames", f"{base}...{head}").splitlines()
+            # A version-only pubspec.yaml hunk (the merge-time bump, #1167) puts no suite in scope.
+            decisions = decide(drop_version_only_pubspec(files, pubspec_diff(base, head)))
         except subprocess.CalledProcessError:
             # Unknown base: every suite is in scope.
             decisions = {name: True for name in decide([])}

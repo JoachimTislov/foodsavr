@@ -71,6 +71,23 @@ const selfScope = <String>[
   'analysis_options.yaml',
 ];
 
+/// A changed line of a `--unified=0` diff that only rewrites the `version:` line
+/// of pubspec.yaml. The bump happens at merge time on develop (#1167), so such a
+/// hunk must not force the full suite.
+final _versionLineChange = RegExp(
+  r'^[+-]version:[ \t]*\d+\.\d+\.\d+\+\d+[ \t]*$',
+);
+
+/// True when every changed line of [diff] is a `version:` line (#1167).
+bool isVersionOnlyPubspecDiff(String diff) {
+  final changed = diff
+      .split('\n')
+      .where((l) => l.startsWith('+') || l.startsWith('-'))
+      .where((l) => !l.startsWith('+++') && !l.startsWith('---'))
+      .toList();
+  return changed.isNotEmpty && changed.every(_versionLineChange.hasMatch);
+}
+
 /// Tests that boot the real generated DI graph (`configureDependencies()`) and
 /// assert on registered implementations. Ordinary tests stop at
 /// `lib/injection.config.dart` so unrelated edits don't fan out, while these
@@ -234,6 +251,21 @@ void main(List<String> args) async {
     '--name-only',
     baseRef.isNotEmpty ? '$baseRef...HEAD' : 'HEAD',
   ])).split('\n').where((l) => l.trim().isNotEmpty).toSet();
+
+  // A pubspec.yaml diff that only rewrites the `version:` line is the merge-time
+  // bump, not a change this selector must react to (#1167).
+  if (changed.contains('pubspec.yaml')) {
+    final pubspecDiff = await git([
+      'diff',
+      '--unified=0',
+      baseRef.isNotEmpty ? '$baseRef...HEAD' : 'HEAD',
+      '--',
+      'pubspec.yaml',
+    ]);
+    if (isVersionOnlyPubspecDiff(pubspecDiff)) {
+      changed.remove('pubspec.yaml');
+    }
+  }
 
   if (changed.any(selfScope.contains)) {
     stdout.writeln('reason=selection machinery changed; full run');

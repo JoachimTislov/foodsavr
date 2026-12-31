@@ -38,7 +38,8 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 - Local shell: run commands with absolute paths, give non-interactive commands `< /dev/null`, bound long `git commit`/`git push` and test suites with `timeout`, and use `git switch` / `git switch -c` for branches.
 - `./foodsavr check` (analyze, format, test, locale-check) is green before every commit. After two consecutive failures, stop retrying blindly and diagnose. Continue when the cause points to a low-risk, reversible fix; otherwise ask (headless: record the blocker), blocking only the dependent work.
 - Commit and push after each completed task or tight batch.
-- A change users can notice adds a line under today's date in `assets/changelog/en.md` and `nb.md`.
+- A change users can notice adds a changelog fragment `assets/changelog/fragments/<PR number>.en.md` and `.nb.md` (bullet lines) instead of editing `assets/changelog/en.md` and `nb.md`; a post-merge step on `develop` (`scripts/github/post_merge.py`, merge-gate.yml) compiles the day's fragments into both files, so parallel PRs never conflict on them (#1166).
+- Never bump `version:` in `pubspec.yaml` in a feature PR: the same post-merge step on `develop` applies one patch bump per merged change at merge time (#1167); `scripts/ci/check_no_version_bump.py` fails a PR that edits it.
 - Never merge to update a branch: no `git merge` of base into a feature branch, no merge commits. Always `git rebase` onto the base and push with `--force-with-lease`.
 
 ## Specs and sync

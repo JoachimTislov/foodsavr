@@ -82,6 +82,32 @@ skip() {
 
 repo="${GITHUB_REPOSITORY:?}"
 
+# True when the only pubspec.yaml change between $1 and $2 is the `version:` line
+# (the merge-time bump on develop, #1167): such a hunk must not count as in-scope.
+version_only_pubspec() {
+  local diff
+  diff=$(git diff --unified=0 "$1" "$2" -- pubspec.yaml 2>/dev/null) || return 1
+  [ -n "$diff" ] || return 1
+  if printf '%s\n' "$diff" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' \
+       | grep -qvE '^[+-]version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+[[:space:]]*$'; then
+    return 1
+  fi
+  return 0
+}
+
+# git diff --name-only <before> <new> -- <pathspecs...>, minus pubspec.yaml when
+# its diff is version-only (#1167, mirroring dep_impact.py).
+scope_touched() {
+  local before="$1" new="$2"
+  shift 2
+  local touched
+  touched=$(git diff --name-only "$before" "$new" -- "$@") || return 1
+  if version_only_pubspec "$before" "$new"; then
+    touched=$(printf '%s\n' "$touched" | grep -vx 'pubspec.yaml' || true)
+  fi
+  printf '%s' "$touched"
+}
+
 run_matches_requirement() {
   local run_id="$1"
   local require_substantive="${2:-false}"
@@ -183,7 +209,7 @@ if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then
   git fetch --no-tags --depth=1 origin "$before" "$new" 2>/dev/null || skip false "cannot fetch previous head"
   has_green_pr_run "$before" || skip false "no qualifying green $wf run on previous head $before"
   if [ "$#" -gt 0 ]; then
-    touched=$(git diff --name-only "$before" "$new" -- "$@") || skip false "diff failed"
+    touched=$(scope_touched "$before" "$new" -- "$@") || skip false "diff failed"
     if [ -z "$touched" ]; then
       skip true "previous head $before green; nothing in scope changed"
     fi
@@ -196,7 +222,7 @@ if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then
       name="${spec%%:*}"
       csv="${spec#*:}"
       IFS=',' read -r -a target_paths <<< "$csv"
-      t_touched=$(git diff --name-only "$before" "$new" -- "${target_paths[@]}") || skip false "target diff failed for $name"
+      t_touched=$(scope_touched "$before" "$new" -- "${target_paths[@]}") || skip false "target diff failed for $name"
       if [ -z "$t_touched" ]; then
         target_lines+=("skip_${name}=true")
         reused+=("$name")
@@ -294,7 +320,7 @@ if [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -f "${GITHUB_EVENT_PATH}" ]; then
   commit_count=$(jq -r '(.commits // []) | length' "$GITHUB_EVENT_PATH" 2>/dev/null || echo 0)
   if [ -n "$before" ] && [ "$before" != "0000000000000000000000000000000000000000" ] && [ "${commit_count:-0}" -gt 1 ] && [ "$#" -gt 0 ]; then
     if git fetch --no-tags --depth=1 origin "$before" "$sha" 2>/dev/null; then
-      touched=$(git diff --name-only "$before" "$sha" -- "$@" 2>/dev/null || echo "diff-failed")
+      touched=$(scope_touched "$before" "$sha" -- "$@" 2>/dev/null || echo "diff-failed")
       if [ -n "$touched" ]; then
         skip false "multi-commit push ($commit_count commits) touched in-scope paths"
       fi

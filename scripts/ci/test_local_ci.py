@@ -549,6 +549,63 @@ class LocalCiTest(unittest.TestCase):
         self.assertFalse(ci.ci_filters(["README.md"])["dart"])
         self.assertFalse(ci.ci_filters(["firestore.rules"])["dart"])
 
+    def test_pubspec_version_only_detection(self):
+        # #1167: only `version:` line changes count as version-only.
+        version_only = (
+            "--- a/pubspec.yaml\n+++ b/pubspec.yaml\n@@ -8 +8 @@\n"
+            "-version: 1.4.7+12\n+version: 1.4.8+13\n"
+        )
+        self.assertTrue(ci.pubspec_version_only(version_only))
+        with_dep = version_only + "@@ -20 +20 @@\n-  http: ^1.1.0\n+  http: ^1.2.0\n"
+        self.assertFalse(ci.pubspec_version_only(with_dep))
+        self.assertFalse(ci.pubspec_version_only(""))
+        self.assertFalse(ci.pubspec_version_only("--- a/pubspec.yaml\n+++ b/pubspec.yaml\n"))
+
+    def test_drop_version_only_pubspec(self):
+        files = ["lib/main.dart", "pubspec.yaml"]
+        diff = "-version: 1.4.7+12\n+version: 1.4.8+13\n"
+        self.assertEqual(ci.drop_version_only_pubspec(files, diff), ["lib/main.dart"])
+        self.assertEqual(ci.drop_version_only_pubspec(files, "-  http: ^1.1.0\n+  http: ^1.2.0\n"), files)
+        self.assertEqual(ci.drop_version_only_pubspec(["lib/main.dart"], diff), ["lib/main.dart"])
+
+    def test_changed_files_ignores_version_only_pubspec_hunk(self):
+        # #1167: a committed change whose only pubspec.yaml hunk is the `version:`
+        # line must not put pubspec.yaml (and so the dart group) in scope; a real
+        # pubspec edit still does. The --ci-filters path applies the same two
+        # helpers over base...head.
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+            for argv in (["git", "config", "user.email", "t@t"], ["git", "config", "user.name", "t"]):
+                subprocess.run(argv, cwd=root, check=True)
+            (root / "pubspec.yaml").write_text("name: app\nversion: 1.0.0+1\n", encoding="utf-8")
+            (root / "lib").mkdir()
+            (root / "lib" / "main.dart").write_text("void main() {}\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-qm", "base"], cwd=root, check=True)
+            base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True,
+                                  text=True, capture_output=True).stdout.strip()
+            (root / "pubspec.yaml").write_text("name: app\nversion: 1.0.1+2\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-qm", "version-only"], cwd=root, check=True)
+            with patch.object(ci, "ROOT", root):
+                self.assertNotIn("pubspec.yaml", ci.changed_files(base))
+                self.assertEqual(ci.groups_for(ci.changed_files(base)), [])
+                # The same helpers drive --ci-filters over base...head.
+                names = subprocess.run(["git", "diff", "--name-only", "--no-renames", f"{base}...HEAD"],
+                                       cwd=root, check=True, text=True, capture_output=True).stdout.splitlines()
+                filtered = ci.drop_version_only_pubspec(names, ci.pubspec_diff(base, "HEAD"))
+                self.assertEqual(filtered, [])
+                self.assertFalse(any(ci.ci_filters(filtered).values()))
+            (root / "pubspec.yaml").write_text("name: app\nversion: 1.0.1+2\ndependencies:\n  http: ^1.0.0\n",
+                                                 encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-qm", "dep change"], cwd=root, check=True)
+            with patch.object(ci, "ROOT", root):
+                self.assertIn("pubspec.yaml", ci.changed_files(base))
+                self.assertEqual(ci.groups_for(ci.changed_files(base)), ["dart"])
+
 
 if __name__ == "__main__":
     unittest.main()

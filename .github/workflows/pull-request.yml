@@ -106,6 +106,15 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python3 scripts/ci/check_pr_base.py --allow-behind "${{ github.base_ref }}"
 
+      # The version bump happens at merge time on develop (#1167); a PR that
+      # edits the `version:` line of pubspec.yaml fails here instead of
+      # conflicting and defeating CI reuse on every rebase.
+      - name: "Preflight: no manual version bump in pubspec.yaml"
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci/check_no_version_bump.py "$BASE_SHA" HEAD
+
       # Every PR needs an owner: an `Agent-Session:` trailer on each commit, or an
       # `Agent-Session:` line in the PR body (`none (human)` declares a human author).
       # Dependabot and other bots are exempt. See .agents/sessions/README.md.

@@ -154,4 +154,39 @@ void main() {
       );
     });
   });
+
+  group('version-only pubspec hunks (#1167)', () {
+    test('a diff that only rewrites the version line is version-only', () {
+      const diff = '''
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -8 +8 @@
+-version: 1.4.7+12
++version: 1.4.8+13
+''';
+      expect(isVersionOnlyPubspecDiff(diff), isTrue);
+    });
+
+    test('a dependency change is not version-only', () {
+      const diff = '''
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -8 +8 @@
+-version: 1.4.7+12
++version: 1.4.8+13
+@@ -20 +20 @@
+-  http: ^1.1.0
++  http: ^1.2.0
+''';
+      expect(isVersionOnlyPubspecDiff(diff), isFalse);
+    });
+
+    test('an empty diff or a rename header only is not version-only', () {
+      expect(isVersionOnlyPubspecDiff(''), isFalse);
+      expect(
+        isVersionOnlyPubspecDiff('--- a/pubspec.yaml\n+++ b/pubspec.yaml\n'),
+        isFalse,
+      );
+    });
+  });
 }
