@@ -27,6 +27,30 @@ What it does:
 
 The app uses Auth on 4337 and Firestore on 8737 (`lib/utils/config.dart`). The ports sit off the Firebase defaults on purpose, so a server already on 8080 cannot block the emulators. Both the host and the ports are overridable (`--dart-define=EMULATOR_HOST=...`, `EMULATOR_AUTH_PORT`, `EMULATOR_FIRESTORE_PORT`). Web defaults to `localhost`.
 
+## Golden path: release build + emulators + serve (for E2E)
+
+One command starts the emulators, builds the release web bundle, serves `build/web` on port 8738, and prints the exact Playwright invocation for the E2E suite (#930 item 27; the broader CLI entry points are #696):
+
+```bash
+./foodsavr run web
+```
+
+What it does, in order:
+
+1. `./foodsavr run deps` (Flutter pin check, `flutter pub get`, `build_runner` when needed).
+2. `./foodsavr run emulators start` (Auth 4337, Firestore 8737, UI 4077, same as above).
+3. The same release build as `./foodsavr run build web`: `flutter create . --platforms web`, `flutter build web --release`, the per-build stamp from `scripts/web/deploy_web.py stamp`, and the landing config.
+4. Serves `build/web` at `http://localhost:8738` (`--port` overrides) and prints the command to run the Playwright suite against that build:
+
+```bash
+(cd test/e2e && BASE_URL=http://localhost:8738 \
+  FIREBASE_AUTH_EMULATOR_HOST=localhost:4337 \
+  FIREBASE_FIRESTORE_EMULATOR_HOST=localhost:8737 \
+  npx playwright test --project=smoke)
+```
+
+Stop the server with Ctrl-C and the emulators with `./foodsavr run emulators stop`.
+
 ## Occupied ports
 
 If 8737, 4337, or the emulator UI port 4077 is already taken, startup names the port and stops. When this user can see the listener, it also names the process and pid. A listener in another network namespace (for example `docker-proxy` on 8737 while 4337 is free) is still reported, without a process name. Free the port, or stop a previous suite with `./foodsavr run emulators stop`, and run `./foodsavr run chrome` again.

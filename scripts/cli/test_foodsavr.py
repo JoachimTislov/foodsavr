@@ -250,6 +250,44 @@ class MutationSafetyTest(unittest.TestCase):
         self.assertIn("[dry-run]", buf.getvalue())
         run_mock.assert_not_called()
 
+    def test_run_web_golden_path_orders_emulators_build_serve_and_prints_e2e(self):
+        calls: list[str] = []
+
+        def fake_run_cmd(argv, **kwargs):
+            calls.append(" ".join(argv))
+            return 0
+
+        buf = io.StringIO()
+        with (
+            patch.object(handlers, "ensure_deps", side_effect=lambda root: calls.append("deps") or 0),
+            patch.object(handlers, "start_emulators", side_effect=lambda root: calls.append("emulators") or 0),
+            patch.object(handlers, "_build_web_bundle", side_effect=lambda root, base_href: calls.append(f"build:{base_href}") or 0),
+            patch.object(handlers, "run_cmd", side_effect=fake_run_cmd),
+            redirect_stdout(buf),
+        ):
+            code = foodsavr.main(["run", "web"])
+        self.assertEqual(code, 0)
+        self.assertEqual(calls[:3], ["deps", "emulators", "build:/"])
+        self.assertTrue(calls[-1].endswith("http.server 8738"), calls[-1])
+        out = buf.getvalue()
+        self.assertIn("http://localhost:8738", out)
+        self.assertIn("BASE_URL=http://localhost:8738", out)
+        self.assertIn("FIREBASE_AUTH_EMULATOR_HOST=localhost:4337", out)
+        self.assertIn("FIREBASE_FIRESTORE_EMULATOR_HOST=localhost:8737", out)
+        self.assertIn("npx playwright test --project=smoke", out)
+
+    def test_run_web_stops_when_emulators_fail(self):
+        with (
+            patch.object(handlers, "ensure_deps", return_value=0),
+            patch.object(handlers, "start_emulators", return_value=1),
+            patch.object(handlers, "_build_web_bundle") as build_mock,
+            patch.object(handlers, "run_cmd") as run_mock,
+        ):
+            code = foodsavr.main(["run", "web"])
+        self.assertEqual(code, 1)
+        build_mock.assert_not_called()
+        run_mock.assert_not_called()
+
     def test_agents_disable_orphaned_defaults_to_safe(self):
         calls: list[list[str]] = []
         with patch.object(handlers, "run_cmd", side_effect=lambda argv, **kw: calls.append(argv) or 0):

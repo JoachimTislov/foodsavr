@@ -67,6 +67,7 @@ SECTIONS: tuple[MenuSection, ...] = (
         description="Run in Chrome/dev/prod, Widgetbook, builds, emulators, seed, and version bump",
         actions=(
             MenuAction("chrome", "Run web app in Chrome with local emulators", ("run", "chrome")),
+            MenuAction("web", "Golden path: emulators + web build + serve (for E2E)", ("run", "web")),
             MenuAction("dev", "Run development flavor with local emulators", ("run", "dev")),
             MenuAction("widgetbook", "Run Widgetbook catalog in Chrome", ("run", "widgetbook")),
             MenuAction("emulators-start", "Start Firebase emulators", ("run", "emulators", "start")),

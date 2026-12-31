@@ -23,7 +23,7 @@ from common import (
     resolve_github_repo,
     run_cmd,
 )
-from emulators import open_emulator_ui, start_emulators, stop_emulators
+from emulators import AUTH_PORT, FIRESTORE_PORT, open_emulator_ui, start_emulators, stop_emulators
 from linkmap import handle_linkmap
 
 FIREBASE_TOOLS = os.environ.get("FIREBASE_TOOLS", "firebase-tools@15")
@@ -245,10 +245,34 @@ def handle_setup(args: Any, root: Path) -> int:
 # ---------------------------------------------------------------------------
 
 
+def _build_web_bundle(root: Path, base_href: str) -> int:
+    """Release web build plus the per-build stamp and landing config."""
+    print(f"Building web (base-href {base_href})...")
+    code = run_cmd(["flutter", "create", ".", "--platforms", "web"], root=root)
+    if code != 0:
+        return code
+    fb_proc = capture_cmd([sys.executable, "scripts/firebase_options.py", "flags"], root=root)
+    fb_flags = shlex.split(fb_proc.stdout.strip()) if fb_proc.returncode == 0 and fb_proc.stdout.strip() else []
+    code = run_cmd(["flutter", "build", "web", "--release", "--base-href", base_href, *fb_flags], root=root)
+    if code != 0:
+        return code
+    code = run_cmd([sys.executable, "scripts/web/deploy_web.py", "stamp"], root=root)
+    if code != 0:
+        return code
+    if (root / "build/web/about").is_dir():
+        code = run_cmd(
+            [sys.executable, "scripts/web/write_landing_config.py", "build/web/about/config.js"],
+            root=root,
+        )
+        if code != 0:
+            return code
+    return 0
+
+
 def handle_run(args: Any, root: Path) -> int:
     action = getattr(args, "run_action", None)
     if action is None:
-        print("Usage: ./foodsavr run <dev|chrome|widgetbook|build|install|deps|emulators|seed|version-bump>", file=sys.stderr)
+        print("Usage: ./foodsavr run <dev|chrome|web|widgetbook|build|install|deps|emulators|seed|version-bump>", file=sys.stderr)
         return 2
 
     if action == "deps":
@@ -320,30 +344,38 @@ def handle_run(args: Any, root: Path) -> int:
             code = ensure_deps(root)
             if code != 0:
                 return code
-            base_href = args.base_href or "/"
-            print(f"Building web (base-href {base_href})...")
-            code = run_cmd(["flutter", "create", ".", "--platforms", "web"], root=root)
+            code = _build_web_bundle(root, args.base_href or "/")
             if code != 0:
                 return code
-            fb_proc = capture_cmd([sys.executable, "scripts/firebase_options.py", "flags"], root=root)
-            fb_flags = shlex.split(fb_proc.stdout.strip()) if fb_proc.returncode == 0 and fb_proc.stdout.strip() else []
-            code = run_cmd(["flutter", "build", "web", "--release", "--base-href", base_href, *fb_flags], root=root)
-            if code != 0:
-                return code
-            code = run_cmd([sys.executable, "scripts/web/deploy_web.py", "stamp"], root=root)
-            if code != 0:
-                return code
-            if (root / "build/web/about").is_dir():
-                code = run_cmd(
-                    [sys.executable, "scripts/web/write_landing_config.py", "build/web/about/config.js"],
-                    root=root,
-                )
-                if code != 0:
-                    return code
             if args.serve:
                 print(f"Serving build/web at http://localhost:{args.port} ...")
                 return run_cmd([sys.executable, "-m", "http.server", str(args.port)], cwd=root / "build/web")
             return 0
+
+    if action == "web":
+        # Golden path for local web verification and E2E (#930 item 27): one
+        # command starts the emulators, builds the release web bundle, and
+        # serves it, then prints the exact Playwright invocation. The broader
+        # CLI entry points belong to #696.
+        code = ensure_deps(root)
+        if code != 0:
+            return code
+        code = start_emulators(root)
+        if code != 0:
+            return code
+        code = _build_web_bundle(root, args.base_href or "/")
+        if code != 0:
+            return code
+        port = args.port
+        print(f"Serving build/web at http://localhost:{port} ...")
+        print("Run the E2E suite against this build in another terminal:")
+        print(
+            f"  (cd test/e2e && BASE_URL=http://localhost:{port} "
+            f"FIREBASE_AUTH_EMULATOR_HOST=localhost:{AUTH_PORT} "
+            f"FIREBASE_FIRESTORE_EMULATOR_HOST=localhost:{FIRESTORE_PORT} "
+            "npx playwright test --project=smoke)"
+        )
+        return run_cmd([sys.executable, "-m", "http.server", str(port)], cwd=root / "build/web")
 
     if action == "emulators":
         sub = args.emulators_action
