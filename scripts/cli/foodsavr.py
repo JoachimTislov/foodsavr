@@ -46,7 +46,7 @@ from todo import TODO_HELP_EPILOG, handle_todo  # noqa: E402
 
 TOP_LEVEL_COMMANDS: tuple[tuple[str, str], ...] = (
     ("setup", "Onboard, probe, plan, verify, scaffold, hooks, secrets, infra, knowledge"),
-    ("run", "Run app (dev/chrome/widgetbook), build, deps, emulators, seed, version bump"),
+    ("run", "Run app (dev/chrome/web/widgetbook), build, deps, emulators, seed, version bump"),
     ("check", "Local CI checks, analyze, format, fix, tests, rules, locales, docs, clean"),
     ("work", "Worktrees, git bisect, preflight, push, PR sync and review comments"),
     ("pr", "Manual merge, merge gate, validation, review dispatch, governance switches"),
@@ -249,7 +249,7 @@ def build_parser() -> FoodSavrArgumentParser:
     # ------------------------------------------------------------------
     # 2. run
     # ------------------------------------------------------------------
-    p_run = top.add_parser("run", help="Run app, build artifacts, emulators, seed, and version bump")
+    p_run = top.add_parser("run", help="Run app, golden-path web stack, build artifacts, emulators, seed, and version bump")
     p_run.set_defaults(handler=handle_run)
     run_sub = p_run.add_subparsers(dest="run_action", metavar="<action>")
 
@@ -260,6 +260,10 @@ def build_parser() -> FoodSavrArgumentParser:
 
     r_chrome = run_sub.add_parser("chrome", help="Run the web app in Chrome (with local emulators by default)")
     r_chrome.add_argument("--prod", action="store_true", help="use production flavor instead of emulators")
+
+    r_web = run_sub.add_parser("web", help="Golden path: emulators + release web build + serve (for local verification and E2E)")
+    r_web.add_argument("--base-href", default="/", help="base href for web build (default: /)")
+    r_web.add_argument("--port", type=int, default=8738, help="HTTP port to serve build/web on (default: 8738)")
 
     run_sub.add_parser("widgetbook", help="Run the Widgetbook catalog in Chrome")
     run_sub.add_parser("deps", help="Check CI Flutter pin, fetch packages, and generate missing code")
