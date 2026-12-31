@@ -1,0 +1,65 @@
+name: Beta Project Sync
+
+# Keeps the "Beta production release" project (users/JoachimTislov/projects/3,
+# epic #1157) in sync with the `beta` label: labeled issues and PRs are added
+# to the project, closing sets Status to Done, reopening sets it back to Todo.
+# The default GITHUB_TOKEN cannot write to ProjectsV2, so this uses the
+# BETA_PROJECT_TOKEN fine-grained PAT (project write scope); register and set it
+# with scripts/secrets/rotate.py. Without the secret the job skips with a
+# notice instead of failing.
+
+on:
+  issues:
+    types: [labeled, unlabeled, closed, reopened]
+  pull_request:
+    types: [labeled, unlabeled, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-project-sync-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    if: ${{ github.event_name == 'issues' || github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    env:
+      HAS_TOKEN: ${{ secrets.BETA_PROJECT_TOKEN != '' }}
+    steps:
+      - name: Skip without token
+        if: ${{ env.HAS_TOKEN != 'true' }}
+        run: echo "::notice::BETA_PROJECT_TOKEN not set; skipping Beta project sync"
+
+      - name: Sync item with project
+        if: ${{ env.HAS_TOKEN == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.BETA_PROJECT_TOKEN }}
+          PROJECT_NUMBER: "3"
+          OWNER: JoachimTislov
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          URL: ${{ github.event.issue.html_url || github.event.pull_request.html_url }}
+          LABELED: ${{ contains(github.event.issue.labels.*.name || github.event.pull_request.labels.*.name, 'beta') }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          set -euo pipefail
+          if [ "$LABELED" != "true" ]; then
+            echo "no beta label; nothing to do"
+            exit 0
+          fi
+          gh project item-add "$PROJECT_NUMBER" --owner "$OWNER" --url "$URL" >/dev/null 2>&1 || true
+          ITEM_ID="$(gh project item-list "$PROJECT_NUMBER" --owner "$OWNER" --format json \
+            --jq ".items[] | select(.content.url == \"$URL\") | .id" | head -1)"
+          [ -n "$ITEM_ID" ] || { echo "item not found for $URL"; exit 1; }
+          FIELD_ID="$(gh project field-list "$PROJECT_NUMBER" --owner "$OWNER" --format json \
+            --jq '.fields[] | select(.name == "Status") | .id')"
+          case "$ACTION" in
+            closed) OPTION="$(gh project field-list "$PROJECT_NUMBER" --owner "$OWNER" --format json \
+              --jq '.fields[] | select(.name == "Status") | .options[] | select(.name == "Done") | .id')" ;;
+            *)      OPTION="$(gh project field-list "$PROJECT_NUMBER" --owner "$OWNER" --format json \
+              --jq '.fields[] | select(.name == "Status") | .options[] | select(.name == "Todo") | .id')" ;;
+          esac
+          gh project item-edit --id "$ITEM_ID" --project-id "$(gh project view "$PROJECT_NUMBER" --owner "$OWNER" --format json --jq .id)" \
+            --field-id "$FIELD_ID" --single-select-option-id "$OPTION" >/dev/null
+          echo "synced $URL -> $ACTION"
