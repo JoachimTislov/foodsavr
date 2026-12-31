@@ -1,3 +1,7 @@
+## 2026-12-31
+
+- Utløpsmodus åpner nå en frittstående utløpsvisning med varer som utløper snart og utløpte varer, gjennomgang av estimerte datoer og registrering av utløp, uten å vise administrasjon av personlige produkter.
+
 ## 2026-12-27
 
 - Innstillinger → Modusbytte lar deg lagre opptil tre egendefinerte modi, for eksempel Fryselager, som åpner lager, handleliste eller holdbarhet med et lagret filter. Sletting av en egendefinert modus kan angres.

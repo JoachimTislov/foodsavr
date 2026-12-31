@@ -33,6 +33,7 @@ import 'package:foodsavr/views/open_source_licenses_view.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
 import 'package:foodsavr/views/import_view.dart';
 import 'package:foodsavr/views/dynamic_collection_view.dart';
+import 'package:foodsavr/views/expiry_tracking_view.dart';
 import 'package:foodsavr/views/landing_page_view.dart';
 import 'package:foodsavr/views/legal_document_view.dart';
 import 'package:foodsavr/views/loyalty_cards_view.dart';
@@ -323,6 +324,11 @@ final List<StatefulShellBranch> shellBranches = [
         path: '/dashboard',
         builder: (context, state) => const DashboardView(),
         routes: [
+          GoRoute(
+            path: 'expiry',
+            redirect: featureModuleRedirect(FeatureModuleIds.expiryTracking),
+            builder: (context, state) => const ExpiryTrackingView(),
+          ),
           GoRoute(
             path: 'my-products',
             redirect: mappedFeatureModuleRedirect,

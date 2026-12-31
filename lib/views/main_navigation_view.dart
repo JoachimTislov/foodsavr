@@ -412,6 +412,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     final path = uri?.path ?? '';
     if (path.startsWith('/dashboard/activity')) return ShellModeId.activity;
     if (path.startsWith('/dashboard/registry')) return ShellModeId.catalog;
+    if (path.startsWith('/dashboard/expiry')) return ShellModeId.expiry;
     if (path.startsWith('/dashboard/my-products')) {
       final status = uri?.queryParameters['status'];
       if (status == 'expiring' || status == 'expired') {
@@ -545,7 +546,7 @@ const _destinations = [
   _ShellDestination(
     mode: ShellModeId.expiry,
     branch: 0,
-    path: '/dashboard/my-products?status=expiring&sort=expiry',
+    path: '/dashboard/expiry',
     icon: Icons.schedule,
     selectedIcon: Icons.schedule,
     module: FeatureModuleIds.expiryTracking,
