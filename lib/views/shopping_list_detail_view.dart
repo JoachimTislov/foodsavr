@@ -194,6 +194,15 @@ class _ShoppingListDetailViewState
     if (mounted) setState(() => _purchaseHistory = history);
   }
 
+  /// Enters selection mode, or leaves it again when it is already active.
+  void _toggleSelection() {
+    if (selection.isActive) {
+      selection.clear();
+    } else {
+      selection.select(const []);
+    }
+  }
+
   Future<void> _openQuickImport() async {
     if (!_shoppingOn) return;
     final result = await getIt<QuickImportShopping>().show(
@@ -878,6 +887,20 @@ class _ShoppingListDetailViewState
                 child: ActionDock.wrap(
                   edge: actionEdge,
                   actions: [
+                    // The one entry point into selection mode: solid while
+                    // the SelectionBar is shown, tonal otherwise.
+                    if (selection.isActive)
+                      FilledButton.icon(
+                        onPressed: selection.clear,
+                        icon: const Icon(Icons.checklist),
+                        label: Text('selection.action'.tr()),
+                      )
+                    else
+                      FilledButton.tonalIcon(
+                        onPressed: _toggleSelection,
+                        icon: const Icon(Icons.checklist),
+                        label: Text('selection.action'.tr()),
+                      ),
                     FilledButton.tonalIcon(
                       onPressed: _openQuickImport,
                       icon: const Icon(Icons.playlist_add),
@@ -964,7 +987,6 @@ class _ShoppingListDetailViewState
                         _finishing || busyProductIds.contains(product.id);
                     void open() => navigateToProductDetail(product);
                     final itemCard = ShoppingListItemCard(
-                      onSelect: () => selection.select([product.id]),
                       product: product,
                       bought: _checkedIds.contains(product.id),
                       busy: busy,

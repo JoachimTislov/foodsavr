@@ -6,7 +6,8 @@ import '../../utils/app_theme.dart';
 import '../common/quick_actions.dart';
 
 /// A shopping-list row that keeps the bought toggle visible at all times and
-/// exposes [QuickActions] (also on the trailing menu button).
+/// exposes its actions through the shared [QuickActions] long-press/right-click
+/// menu and semantics actions.
 class ShoppingListItemCard extends StatelessWidget {
   final StockedProduct product;
   final bool bought;
@@ -28,9 +29,6 @@ class ShoppingListItemCard extends StatelessWidget {
   final Future<void> Function()? onDuplicate;
   final Future<void> Function() onDelete;
 
-  /// Enters selection mode from the menu.
-  final VoidCallback? onSelect;
-
   const ShoppingListItemCard({
     super.key,
     required this.product,
@@ -45,7 +43,6 @@ class ShoppingListItemCard extends StatelessWidget {
     this.onMove,
     this.onDuplicate,
     required this.onDelete,
-    this.onSelect,
   });
 
   @override
@@ -75,12 +72,6 @@ class ShoppingListItemCard extends StatelessWidget {
         icon: Icons.delete_outline,
         onSelected: () => _run(context, onDelete),
       ),
-      if (onSelect case final select?)
-        QuickAction(
-          label: 'selection.action'.tr(),
-          icon: Icons.checklist,
-          onSelected: select,
-        ),
     ];
     return QuickActions(
       actions: busy ? const [] : actions,
@@ -176,14 +167,6 @@ class ShoppingListItemCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                PopupMenuButton<QuickAction>(
-                  enabled: !busy,
-                  onSelected: (action) => action.onSelected(),
-                  itemBuilder: (context) => [
-                    for (final action in actions)
-                      PopupMenuItem(value: action, child: Text(action.label)),
-                  ],
-                ),
               ],
             ),
           ),
@@ -192,8 +175,7 @@ class ShoppingListItemCard extends StatelessWidget {
     );
   }
 
-  /// Runs a quick action from either menu and reports a failure that its
-  /// handler did not.
+  /// Runs a quick action and reports a failure that its handler did not.
   Future<void> _run(
     BuildContext context,
     Future<void> Function() action,

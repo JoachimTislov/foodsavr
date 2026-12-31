@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
@@ -20,7 +21,12 @@ void main() {
     nonExpiringQuantity: quantity,
   );
 
-  Future<void> pumpCard(WidgetTester tester, int quantity) => pumpLocalized(
+  Future<void> pumpCard(
+    WidgetTester tester,
+    int quantity, {
+    bool withMoveAndDuplicate = false,
+    Future<void> Function()? onDelete,
+  }) => pumpLocalized(
     tester,
     Scaffold(
       body: ShoppingListItemCard(
@@ -31,7 +37,9 @@ void main() {
         onDecrease: () {},
         onTap: () {},
         onEdit: () async {},
-        onDelete: () async {},
+        onMove: withMoveAndDuplicate ? () async {} : null,
+        onDuplicate: withMoveAndDuplicate ? () async {} : null,
+        onDelete: onDelete ?? () async {},
       ),
     ),
   );
@@ -70,11 +78,67 @@ void main() {
       find.byType(Checkbox),
       find.byTooltip('Decrease quantity'),
       find.byTooltip('Increase quantity'),
-      find.byType(PopupMenuButton<QuickAction>),
     ]) {
       final size = tester.getSize(finder);
       expect(size.width, greaterThanOrEqualTo(kMinInteractiveDimension));
       expect(size.height, greaterThanOrEqualTo(kMinInteractiveDimension));
     }
+  });
+
+  testWidgets('renders no trailing three-dot popup menu button', (
+    tester,
+  ) async {
+    await pumpCard(tester, 2, withMoveAndDuplicate: true);
+
+    expect(find.byType(PopupMenuButton), findsNothing);
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+  });
+
+  for (final gesture in ['long-press', 'right-click']) {
+    testWidgets('a $gesture exposes every row action and runs it', (
+      tester,
+    ) async {
+      var deleted = false;
+      await pumpCard(
+        tester,
+        2,
+        withMoveAndDuplicate: true,
+        onDelete: () async => deleted = true,
+      );
+
+      if (gesture == 'long-press') {
+        await tester.longPress(find.byType(ShoppingListItemCard));
+      } else {
+        await tester.tap(
+          find.byType(ShoppingListItemCard),
+          buttons: kSecondaryButton,
+        );
+      }
+      await tester.pumpAndSettle();
+
+      for (final label in ['Edit Product', 'Move', 'Duplicate', 'Delete']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.byType(PopupMenuItem<QuickAction>), findsNWidgets(4));
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(deleted, isTrue);
+    });
+  }
+
+  testWidgets('exposes the row actions as screen-reader custom actions', (
+    tester,
+  ) async {
+    await pumpCard(tester, 2, withMoveAndDuplicate: true);
+
+    // QuickActions maps its actions one-to-one onto semantics custom actions.
+    final quickActions = tester.widget<QuickActions>(find.byType(QuickActions));
+    expect(
+      quickActions.actions.map((action) => action.label),
+      containsAll(['Edit Product', 'Move', 'Duplicate', 'Delete']),
+    );
+    expect(quickActions.actions, isNotEmpty);
   });
 }
