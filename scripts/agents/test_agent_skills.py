@@ -205,6 +205,18 @@ class SkillCatalogTest(unittest.TestCase):
         self.assertIn("alias must point at a canonical skill, not another alias", errors)
         self.assertIn("alias must match", errors)
 
+    def test_alias_edge_cases_and_human_alias_catalog(self) -> None:
+        os.symlink("retro", self.root / ".agents/skills/rt")  # human skill alias
+        (self.root / ".agents/skills/notadir").write_text("x", encoding="utf-8")
+        os.symlink("notadir", self.root / ".agents/skills/file-alias")
+        os.symlink("loop", self.root / ".agents/skills/loop")
+        errors = "\n".join(agent_skills.validation_errors(self.root, self.catalog()))
+        self.assertIn("target notadir is not a skill or an alias", errors)
+        self.assertIn("alias must point at a canonical skill, not another alias", errors)
+        agent_skills.sync(self.root, self.catalog())
+        readme = (self.root / ".agents/skills/README.md").read_text(encoding="utf-8")
+        self.assertIn("alias: `/rt`", readme.split("## Human skills")[1])
+
     def test_repository_catalog_is_valid_and_synced(self) -> None:
         skills = agent_skills.discover(ROOT)
         self.assertEqual([], agent_skills.validation_errors(ROOT, skills))

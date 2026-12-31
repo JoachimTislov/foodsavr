@@ -15,28 +15,28 @@ Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is ch
 | Skill | Use | Chain | Interactive |
 |---|---|---|---|
 | [align](align/SKILL.md) | Align intent, goal, outcome in one short exchange. Use at start, phase boundaries, or before irreversible steps. | ¤ `feedback`, `pr-merge`, `implement`, `integration-flow` |  |
-| [bias](bias/SKILL.md) | Keep reviewers unbiased: send evidence and the question, never conclusions. | ◇ ¤ `eval`, `feedback`, `pr-quality`, `onboard` |  |
-| [bug-fix](bug-fix/SKILL.md) | Bug chain end to end: reproduce, file issue, land fix PR, close escape-gap issue. |  |  |
+| [bias](bias/SKILL.md) | Keep reviewers unbiased: send evidence and the question, never conclusions. Use when dispatching review or relaying feedback. | ◇ ¤ `eval`, `feedback`, `pr-quality`, `onboard` |  |
+| [bug-fix](bug-fix/SKILL.md) | Bug chain end to end: reproduce, file bug issue, land fix PR, file escape-gap issue. Use for tracked defects. |  |  |
 | [card](card/SKILL.md) | Show work as a visual card: diagram, table, chart, timeline. Use when it reads faster as a picture. | ◇ ¤ `align`, `onboard`, `feedback`, `pr` |  |
-| [cleanse](cleanse/SKILL.md) | Remove bad tests, stale context, and outdated or noisy docs. Use on cleanse, prune, or /cleanse. | ◇ |  |
+| [cleanse](cleanse/SKILL.md) | Remove bad tests, stale context, and outdated or noisy docs. Use when asked to cleanse, or on /cleanse. | ◇ |  |
 | [codebase-design](codebase-design/SKILL.md) | Vocabulary for designing deep modules: interfaces, seams, testability. Use when designing or deepening a module. | ◇ ¤ `tdd`, `improve-codebase-architecture`, `queue-planner` |  |
 | [commit](commit/SKILL.md) | Commit repository changes with FoodSavr conventions. Use whenever you create a git commit. | ◇ ¤ `pr`, `pr-resolve`, `implement`, `settle` |  |
 | [conflict](conflict/SKILL.md) | Resolve disagreements by agreeing on shared facts before positions. Use when parties or outputs conflict. | ¤ `align`, `pr-resolve` |  |
-| [decision](decision/SKILL.md) | Check a change against the decision record before editing, so stale data cannot undo a valid decision. | ¤ `pr-resolve`, `feedback`, `conflict`, `spec`, `domain` |  |
+| [decision](decision/SKILL.md) | Check a change against the decision record before editing, so stale data cannot undo a valid decision. Use before resolving review comments. | ¤ `pr-resolve`, `feedback`, `conflict`, `spec`, `domain` |  |
 | [diagnosing-bugs](diagnosing-bugs/SKILL.md) | Diagnosis loop for hard bugs and perf regressions. Use on "diagnose" or reports of broken, throwing, or slow behavior. | ¤ `feedback`, `bug-fix` |  |
 | [docs-writer](docs-writer/SKILL.md) | Write human-facing FoodSavr docs. Use when changing README, INDEX, doc/, docs/, or specs/ prose. | ¤ `spec` |  |
 | [domain](domain/SKILL.md) | Check code and intent agree on why it exists. Use before changing domain logic or when the reason is unclear. | variant of `eval` ¤ `pr-quality`, `spec`, `feedback` |  |
 | [eval](eval/SKILL.md) | Evaluate output against a spec or repo yardstick, with evidence. Use when asked to evaluate, grade, or verify. |  |  |
 | [feedback](feedback/SKILL.md) | Turn feedback into one next step per finding. Use for owner, user, review, support, log, or metrics feedback. |  |  |
-| [flutter-standards](flutter-standards/SKILL.md) | FoodSavr Dart/Flutter standards. Use before working on code under lib/, test/, or packages/. | ◇ ¤ `implement`, `pr-quality`, `pr-resolve` |  |
-| [git-bisect](git-bisect/SKILL.md) | Find the regression commit via worktree-isolated git bisect. Use when a drop appeared between two known commits. | ◇ ¤ `diagnosing-bugs` |  |
+| [flutter-standards](flutter-standards/SKILL.md) | FoodSavr Dart/Flutter standards. Use before writing, refactoring, testing, or reviewing code under lib/, test/, packages/. | ◇ ¤ `implement`, `pr-quality`, `pr-resolve` |  |
+| [git-bisect](git-bisect/SKILL.md) | Find the regression commit via worktree-isolated git bisect. Use when a drop appeared between two known commits with a red-capable reproducer. | ◇ ¤ `diagnosing-bugs` |  |
 | [grilling](grilling/SKILL.md) | Grill the user about a plan, decision, or idea. Use when they want to stress-test their thinking. | ¤ `triage`, `wayfinder`, `improve-codebase-architecture` | yes |
 | [implement](implement/SKILL.md) | Implement an issue, ticket, or spec end to end. Use when building from an issue, tickets, or a spec. | ¤ `integration-flow`, `bug-fix` |  |
 | [integration-flow](integration-flow/SKILL.md) | Run the integration flow over the queue without owner input. Use to run, plan, or validate the queue end to end. |  |  |
 | [introspect](introspect/SKILL.md) | Explain what the agent is doing and why. Use on "what is going on" or when behavior surprises or an agent is stuck. | ¤ `retro` |  |
 | [issue](issue/SKILL.md) | File, expand, or update a GitHub issue with acceptance criteria. Use when asked to open, write up, or enrich an issue. | ◇ ¤ `feedback`, `to-tickets`, `queue-planner`, `bug-fix`, `settle` |  |
-| [knowledge](knowledge/SKILL.md) | Cited repo intel from Repowise, Git, GitHub, harness history: what exists, what depends on what, why. | ◇ ¤ `feedback`, `domain`, `decision`, `triage`, `diagnosing-bugs` |  |
-| [localization](localization/SKILL.md) | Add, change, or audit translations with easy_localization. Use when touching user-facing strings or translations/. | ◇ ¤ `implement` |  |
+| [knowledge](knowledge/SKILL.md) | Cited repo intel from Repowise, Git, GitHub, harness history: what exists, what depends on what, why code exists, past sessions. | ◇ ¤ `feedback`, `domain`, `decision`, `triage`, `diagnosing-bugs` |  |
+| [localization](localization/SKILL.md) | Add, change, or audit translations with easy_localization. Use when touching user-facing strings or assets/translations/. | ◇ ¤ `implement` |  |
 | [onboard](onboard/SKILL.md) | Package intent, context, and alignment for the next agent or human. Use when handing work off or onboarding. | ¤ `align`, `implement`, `feedback`, `settle` |  |
 | [pipeline-efficiency](pipeline-efficiency/SKILL.md) | Keep CI green and fast across local, develop, release. Use before pushing, auditing CI, or trimming workflows. | ◇ ¤ `pr-merge` |  |
 | [pr](pr/SKILL.md) | Open a PR and write its body: summary, evidence, door, blast radius. Use when creating or updating a PR. | ¤ `implement`, `pr-merge`, `feedback`, `settle` |  |
@@ -52,10 +52,10 @@ Chain: `◇` is a base skill (it invokes no other skill); `x ¤ y` means x is ch
 | [research](research/SKILL.md) | Provider-neutral web research with provenance and injection quarantine. Use for lookups and standards audits. | ◇ ¤ `feedback`, `wayfinder` |  |
 | [settle](settle/SKILL.md) | Make the session stateless before deletion, per ADR 0015. Use when ending, settling, or wrapping up a session. |  |  |
 | [setup-system](setup-system/SKILL.md) | Fork-safe FoodSavr setup orchestrator. Use for new clones, forks, repos, or GitHub/Firebase/GCP setup. | ◇ |  |
-| [spec](spec/SKILL.md) | Encode intent into specs, sync specs to code, challenge requests against them. Use when recording a decision. | ¤ `feedback`, `triage`, `wayfinder`, `grilling`, `improve-codebase-architecture`, `settle` |  |
+| [spec](spec/SKILL.md) | Encode intent into specs, sync specs to code, challenge requests against them. Use when spec and code disagree or a decision belongs in specs/. | ¤ `feedback`, `triage`, `wayfinder`, `grilling`, `improve-codebase-architecture`, `settle` |  |
 | [tdd](tdd/SKILL.md) | Test-driven development. Use when building test-first, on "red-green-refactor", or for integration tests. | ¤ `implement`, `diagnosing-bugs` |  |
 | [triage](triage/SKILL.md) | Triage issues: verify the claim, pick category and state, write the brief. Use when issues need a verdict or attention. | ¤ `feedback`, `integration-flow` |  |
-| [wizard](wizard/SKILL.md) | Generate an interactive bash wizard for human-only steps. Use for provisioning, credentials, or third-party dashboards. | ◇ |  |
+| [wizard](wizard/SKILL.md) | Generate an interactive bash wizard for human-only steps. Use for provisioning, CI secrets, or third-party dashboards. | ◇ |  |
 | [writing-for-agents](writing-for-agents/SKILL.md) | Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md. | ◇ ¤ `retro`, `introspect`, `docs-writer` |  |
 
 ## Human skills

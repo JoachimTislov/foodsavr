@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Encode intent into specs, sync specs to code, challenge requests against them. Use when recording a decision.
+description: Encode intent into specs, sync specs to code, challenge requests against them. Use when spec and code disagree or a decision belongs in specs/.
 metadata:
   audience: agent
   chain: "feedback, triage, wayfinder, grilling, improve-codebase-architecture, settle"

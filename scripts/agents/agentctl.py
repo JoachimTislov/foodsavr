@@ -1094,18 +1094,22 @@ def skills_command(args: argparse.Namespace) -> int:
     alias_map = agent_skills.aliases(ROOT)
     if args.skills_command == "list":
         rows = [{"name": s.name, "audience": s.audience, "interactive": s.interactive, "description": s.description} for s in catalog]
-        rows += [{"name": a, "audience": "alias", "interactive": False, "description": f"alias of {t}"} for a, t in alias_map.items()]
+        by_name = {s.name: s for s in catalog}
+        rows += [
+            {"name": a, "audience": by_name[t].audience, "interactive": by_name[t].interactive, "description": f"alias of {t}: {by_name[t].description}"}
+            for a, t in alias_map.items() if t in by_name
+        ]
         print(json.dumps([row for row in rows if not args.audience or row["audience"] == args.audience], indent=2))
         return 0
     errors = agent_skills.validation_errors(ROOT, catalog)
     if args.skills_command == "sync":
         if not errors:
             written = agent_skills.sync(ROOT, catalog)
-            print(json.dumps({"status": "synced", "skills": len(catalog), "aliases": len(alias_map), "written": len(written)}, indent=2))
+            print(json.dumps({"status": "synced", "skills": len(catalog), "aliases": alias_map, "written": len(written)}, indent=2))
             return 0
     else:
         errors += agent_skills.context_errors(ROOT) + agent_skills.drift(ROOT, catalog)
-    print(json.dumps({"status": "failed" if errors else "ok", "skills": len(catalog), "aliases": alias_map if not errors else len(alias_map), "errors": errors}, indent=2))
+    print(json.dumps({"status": "failed" if errors else "ok", "skills": len(catalog), "aliases": alias_map, "errors": errors}, indent=2))
     return 1 if errors else 0
 
 
