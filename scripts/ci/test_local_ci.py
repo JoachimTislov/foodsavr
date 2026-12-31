@@ -455,6 +455,8 @@ class LocalCiTest(unittest.TestCase):
                          ["logs", "localization", "shape-sync", "di-roots"])
         self.assertEqual([n for n, _ in ci.pre_push_commands(["scripts/ci/di_roots_baseline.txt"])],
                          ["logs", "di-roots"])
+        self.assertEqual([n for n, _ in ci.pre_push_commands(["artifacts/foodsavr-test.apk"])],
+                         ["logs", "no-build-artifacts"])
 
     def test_pre_push_fails_on_a_dirty_tree_and_never_runs_groups(self):
         for status, expected in (("", 0), ("?? stray.txt", 1)):

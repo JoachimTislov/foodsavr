@@ -89,3 +89,9 @@ infra/terraform/**/*.tfplan
 
 # Repowise local index (make knowledge-setup)
 .repowise/
+
+# Build artifacts never belong in git (a 231MB APK once bloated every clone).
+# Ship them via CI artifacts or GitHub Releases instead.
+*.apk
+*.aab
+artifacts/
