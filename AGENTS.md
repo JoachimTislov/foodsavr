@@ -32,7 +32,7 @@ Before changing code or documentation, read [specs/INDEX.md](specs/INDEX.md) and
 
 ## Workflow
 
-- Task order: (1) existing PRs, (2) open issues, (3) new issues from the `TODO.md` backlog.
+- Task order: (1) existing PRs, (2) open issues, (3) new issues (open work lives on GitHub issues, ADR 0001). Run `./foodsavr todo` for the ranked list; its bucket order is repo-decided (`TODO_HIERARCHY` repo variable/env/flag, see `./foodsavr todo --help`).
 - Orchestration defaults to the cheapest capable model (`orchestration` work route, `antigravity/gemini-helium` at `tier: "fast"`, `reasoning_effort: "low"` in [.agents/runners/router.json](.agents/runners/router.json) and [.agents/runners/providers.json](.agents/runners/providers.json)); delegate code, review, architecture, and security tasks to specialist/deep routes.
 - The main working folder is for meta tasks (agents, docs, research); source-code changes go in a worktree (`./foodsavr work worktree <issue>`), which fetches `origin` and starts a new branch at `origin/develop`.
 - Local shell: run commands with absolute paths, give non-interactive commands `< /dev/null`, bound long `git commit`/`git push` and test suites with `timeout`, and use `git switch` / `git switch -c` for branches.

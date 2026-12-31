@@ -153,7 +153,7 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def document_paths() -> list[Path]:
-    roots = [ROOT / name for name in ("AGENTS.md", "README.md", "TODO.md", "INDEX.md", "doc", "docs", "specs", ".agents", "log")]
+    roots = [ROOT / name for name in ("AGENTS.md", "README.md", "INDEX.md", "doc", "docs", "specs", ".agents", "log")]
     result: set[Path] = set()
     for root in roots:
         if root.is_file() and root.suffix in TEXT_SUFFIXES:

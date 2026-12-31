@@ -1,22 +1,22 @@
 {
   "schema_version": 1,
   "id": "repository-health",
-  "objective": "Inspect repository status, source-of-truth parity, open TODOs, and agent configuration gaps.",
+  "objective": "Inspect repository status, source-of-truth parity, open issues, and agent configuration gaps.",
   "references": {"issues": ["#212", "#213"], "prs": ["#236"]},
   "context": {
     "queries": [
-      "current app status open TODOs",
+      "current app status open issues",
       "source of truth sync status",
       "agent setup provider compatibility"
     ],
-    "files": ["AGENTS.md", "TODO.md", "specs/status.md", "specs/agent-system.md"],
+    "files": ["AGENTS.md", "specs/status.md", "specs/agent-system.md"],
     "skills": ["flutter-standards", "research"]
   },
   "steps": [
     {
       "id": "context",
       "role": "repository-auditor",
-      "prompt": "Use the generated knowledge context and inspect the listed source files. Report current status, unresolved TODOs, and contradictions.",
+      "prompt": "Use the generated knowledge context and inspect the listed source files. Report current status, unresolved issues, and contradictions.",
       "providers": ["codex", "claude", "cursor", "opencode", "gemini", "vibe", "copilot"],
       "acceptance": ["Every finding cites a repository path or session/source reference.", "No code is changed in this step."],
       "acceptance_commands": ["scripts/agents/agentctl knowledge rebuild", "git diff --quiet -- .agents/workflows .agents/policies .agents/runners"],

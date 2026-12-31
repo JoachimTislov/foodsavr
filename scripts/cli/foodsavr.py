@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Unified FoodSavr developer CLI.
 
-Replaces the fragmented Makefile + multi-script surface with 8 cohesive dev
+Replaces the fragmented Makefile + multi-script surface with 9 cohesive dev
 command groups (`setup`, `run`, `check`, `work`, `pr`, `deploy`, `agents`,
-`doctor`) plus a reserved `app` dispatcher for the companion text-mode app CLI.
+`doctor`, `todo`) plus a reserved `app` dispatcher for the companion text-mode
+app CLI.
 
 Behavior:
   - `./foodsavr` on an interactive TTY launches the guided interactive menu.
@@ -39,6 +40,7 @@ from handlers import (  # noqa: E402
     handle_work,
 )
 from interactive import run_interactive  # noqa: E402
+from todo import TODO_HELP_EPILOG, handle_todo  # noqa: E402
 
 TOP_LEVEL_COMMANDS: tuple[tuple[str, str], ...] = (
     ("setup", "Onboard, probe, plan, verify, scaffold, hooks, secrets, infra, knowledge"),
@@ -49,6 +51,7 @@ TOP_LEVEL_COMMANDS: tuple[tuple[str, str], ...] = (
     ("deploy", "Web hosting, Firestore rules, Remote Config, promote, release, monitor, poll"),
     ("agents", "Agent status, usage, sessions, skills, router, workflow, telemetry, stats"),
     ("doctor", "Unified setup + agent health check and human-only bypass menu"),
+    ("todo", "Ranked list of what to work on next (PRs, issues, backlog in repo-decided order)"),
 )
 
 # Pipeline bypass commands that must remain covered by scripts/human/menu.toml
@@ -477,8 +480,8 @@ def build_parser() -> FoodSavrArgumentParser:
     d_apk.add_argument("--ref", default="stable")
     d_apk.add_argument("--local", action="store_true", help="build and upload locally with CI-pinned Flutter")
 
-    d_docs = dep_sub.add_parser("docs-publish", help="Dispatch documentation publish to GitHub Pages")
-    d_docs.add_argument("--ref", default="stable")
+    d_docs = dep_sub.add_parser("docs-publish", help="Dispatch documentation publish to GitHub Pages from develop (ADR 0016)")
+    d_docs.add_argument("--ref", default="develop")
 
     d_poll = dep_sub.add_parser("poll", help="Poll environment usage against level limits")
     d_poll.add_argument("--env", required=True, help="environment in deploy/instance.yaml")
@@ -520,7 +523,34 @@ def build_parser() -> FoodSavrArgumentParser:
     doc_menu.add_argument("--interactive", action="store_true", help="launch the interactive bypass menu (TTY only)")
 
     # ------------------------------------------------------------------
-    # 9. app (companion text-mode app CLI bridge)
+    # 9. todo
+    # ------------------------------------------------------------------
+    p_todo = top.add_parser(
+        "todo",
+        help="Ranked list of what to work on next (PRs, issues, backlog)",
+        description=(
+            "Print the ranked work queue: open PRs, then open issues, then backlog, "
+            "in the repo-decided hierarchy order."
+        ),
+        epilog=TODO_HELP_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p_todo.add_argument(
+        "--hierarchy", default=None, metavar="CSV",
+        help="bucket order, e.g. prs,issues,backlog (overrides TODO_HIERARCHY and the repo variable)",
+    )
+    p_todo.add_argument(
+        "--format", choices=("table", "json", "markdown"), default="table",
+        help="output format (default: table)",
+    )
+    p_todo.add_argument(
+        "--offline", action="store_true",
+        help="skip gh; use the local cache (.agents/state/todo-cache.json) or a local-only git view",
+    )
+    p_todo.set_defaults(handler=handle_todo)
+
+    # ------------------------------------------------------------------
+    # 10. app (companion text-mode app CLI bridge)
     # ------------------------------------------------------------------
     p_app = top.add_parser("app", help="Dispatch to the companion text-mode FoodSavr app CLI", add_help=False)
     p_app.add_argument("app_args", nargs=argparse.REMAINDER)

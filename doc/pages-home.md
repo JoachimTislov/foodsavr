@@ -81,5 +81,5 @@ remain the source for their structures.
 To run or steer the project, read [For humans](../doc/humans.md). For
 development, see the [test strategy](../doc/test-strategy.md) and
 [contribution guidelines](../CONTRIBUTING.md). Older research and planning
-material remains available through search; planned ideas there aren't claims
-of shipped behavior.
+material lives in the repository, not on this site; planned ideas there
+aren't claims of shipped behavior.

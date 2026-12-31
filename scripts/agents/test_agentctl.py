@@ -74,14 +74,16 @@ class AgentctlTest(unittest.TestCase):
             text=True,
         )
 
-    def test_rebuild_and_query_include_todo(self) -> None:
+    def test_rebuild_and_query_index_maintained_documents(self) -> None:
+        # The root roadmap file is retired (ADR 0016): open work lives on GitHub
+        # issues, so the knowledge catalog indexes the maintained documents.
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "knowledge.sqlite3"
             result = self.run_cli("knowledge", "rebuild", database=database)
             self.assertGreater(json.loads(result.stdout)["documents"], 0)
-            result = self.run_cli("query", "FoodSavr TODO", database=database)
+            result = self.run_cli("query", "FoodSavr", database=database)
             rows = json.loads(result.stdout)
-            self.assertTrue(any(row["path"] == "TODO.md" for row in rows))
+            self.assertTrue(any(row["path"] == "README.md" for row in rows))
 
     def telemetry_record(self) -> dict:
         return {"record_id": "codex:one", "schema_version": 1, "source": "codex", "session_id": "codex:one",

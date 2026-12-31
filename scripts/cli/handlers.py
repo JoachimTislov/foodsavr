@@ -895,7 +895,7 @@ def handle_deploy(args: Any, root: Path) -> int:
         )
 
     if action == "docs-publish":
-        ref = args.ref or "stable"
+        ref = args.ref or "develop"
         return run_cmd(
             [sys.executable, "scripts/github/dispatch_workflow.py", "release", "--ref", ref, "--input", "operation=docs-publish"],
             root=root,

@@ -346,7 +346,7 @@ title = "Publish the documentation to GitHub Pages"
 command = "deploy docs-publish"
 step = "release.yml / docs-publish"
 needs = "gh login; Pages publishing only works from Actions"
-vars = [{ flag = "--ref", prompt = "Ref (empty: stable)" }]
+vars = [{ flag = "--ref", prompt = "Ref (empty: develop)" }]
 
 # --- monitoring and healing -------------------------------------------------
 

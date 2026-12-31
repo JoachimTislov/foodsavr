@@ -23,7 +23,7 @@ Shaped artifacts (authoritative where they exist, per ADR 0004): [schemas/](sche
 ## Authoritative vs derived
 
 - Files in this folder record what the system is today and constrain drift. Shaped artifacts (`schemas/`, `registries/`, `contracts/`) are authoritative where they exist (ADR 0004).
-- `README.md`, `INDEX.md` (root), `TODO.md`, and `doc/` are historical/entrypoint material. Disagreement with this folder is drift: if the code is correct, update the spec (ADR 0001).
+- `README.md`, `INDEX.md` (root), and `doc/` are historical/entrypoint material. Disagreement with this folder is drift: if the code is correct, update the spec (ADR 0001).
 
 ## Update rules
 

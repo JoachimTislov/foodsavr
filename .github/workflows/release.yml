@@ -62,8 +62,9 @@ name: Release
 #                                     integrations are mobile_only on web, so secrets.APP_ENV is
 #                                     intentionally not bundled into public web assets.
 #                                     See assets/.env.example and scripts/secrets/registry.toml.
-# - docs-publish (stable pushes touching docs paths, or dispatch): builds the
-#   documentation site and publishes it to GitHub Pages.
+# - docs-publish (develop pushes touching published documentation paths, or
+#   dispatch): builds the documentation site and publishes it to GitHub Pages
+#   (ADR 0016). `daily`/`weekly`/`stable` pushes never publish Pages.
 
 on:
   push:
@@ -83,7 +84,10 @@ on:
       - "tool/widgetbook/**"
       - ".github/workflows/release.yml"
       - ".github/actions/setup-flutter-app/**"
-      - "doc/**"
+      - "doc/pages-home.md"
+      - "doc/humans.md"
+      - "doc/local-web.md"
+      - "doc/test-strategy.md"
       - "specs/**"
       - "assets/logos/**"
       - "*.md"
@@ -202,7 +206,7 @@ jobs:
           if [ "$EVENT_NAME" = push ]; then
             hosting="$HOSTING"
             case "$BRANCH" in daily|weekly|stable) web_build="$WEB" ;; esac
-            [ "$BRANCH" = stable ] && docs="$DOCS"
+            [ "$BRANCH" = develop ] && docs="$DOCS"
           else
             case "$OPERATION" in
               hosting) hosting=true ;;
@@ -657,7 +661,7 @@ jobs:
           LOCAL_CI_PYTHON: python
         run: python scripts/ci/local_ci.py --group docs
       - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/stable'
+        if: github.ref == 'refs/heads/develop'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/docs-site
@@ -670,7 +674,7 @@ jobs:
   docs-deploy:
     name: Publish documentation
     needs: docs-build
-    if: github.ref == 'refs/heads/stable'
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

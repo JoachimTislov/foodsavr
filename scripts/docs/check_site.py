@@ -1,9 +1,17 @@
 """Fail a documentation build when an internal link or asset is missing."""
 
+import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# Every spec and ADR must be listed in the mkdocs.yml nav (ADR 0016), so a new
+# file cannot silently drop out of the published portal.
+SPEC_GLOBS = ("specs/*.md", "specs/decisions/*.md")
+NAV_ENTRY = re.compile(r"^\s*-\s+.*?:\s*(\S+\.md)\s*$")
 
 
 class References(HTMLParser):
@@ -46,5 +54,35 @@ def check(root, prefix="/foodsavr/"):
     print(f'Local navigation and assets verified across {len(pages)} HTML pages.')
 
 
+def nav_pages(mkdocs_yml: Path) -> set[str]:
+    """Markdown pages listed in the `nav:` section of a mkdocs.yml file."""
+    lines = mkdocs_yml.read_text().splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("nav:"))
+    pages: set[str] = set()
+    for line in lines[start + 1:]:
+        if line and not line[0].isspace():
+            break  # the nav section ended
+        match = NAV_ENTRY.match(line)
+        if match:
+            pages.add(match.group(1))
+    return pages
+
+
+def check_nav(root: Path) -> None:
+    """Fail when a specs/*.md or specs/decisions/*.md file is missing from the nav."""
+    listed = nav_pages(root / "mkdocs.yml")
+    missing = [
+        path.relative_to(root).as_posix()
+        for pattern in SPEC_GLOBS
+        for path in sorted(root.glob(pattern))
+        if path.relative_to(root).as_posix() not in listed
+    ]
+    if missing:
+        raise SystemExit("mkdocs.yml nav is missing spec pages:\n" + "\n".join(missing))
+    specs = sum(len(list(root.glob(pattern))) for pattern in SPEC_GLOBS)
+    print(f"mkdocs.yml nav lists all {specs} spec and ADR pages.")
+
+
 if __name__ == '__main__':
     check(Path(sys.argv[1]).resolve())
+    check_nav(ROOT)
