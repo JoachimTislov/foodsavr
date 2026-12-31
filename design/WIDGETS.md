@@ -49,6 +49,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `SettingsView` | `lib/views/settings_view.dart` | Single-page Settings column: account, appearance, functionality, data and connections, and about. | F3 |
 | `ShoppingListDetailView` | `lib/views/shopping_list_detail_view.dart` | Items to buy, check-off, quick import, and purchase history. | A11 Shopping / B1 |
 | `SplashView` | `lib/views/splash_view.dart` | Startup splash matching the pre-boot HTML loader. | — |
+| `StockLookupView` | `lib/views/stock_lookup_view.dart` | Read-only single-item lookup of registered stock by barcode or name. | — |
 | `TransferManagementView` | `lib/views/transfer_management_view.dart` | Moves stock between storage locations. | — |
 | `WasteInsightView` | `lib/views/waste_insight_view.dart` | Waste insight with weekly history. | — |
 | `WebAccessView` | `lib/views/web_access_view.dart` | Store integration web session. | — |
@@ -182,6 +183,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `ListSortMenu` | `lib/widgets/inventory/list_sort_menu.dart` | The active sort mode as header text; tapping it picks another one. | A11 |
 | `SelectableItem` | `lib/widgets/inventory/selectable_item.dart` | An item card in selection mode: a tap anywhere toggles it, and the card's own controls are off | A11 |
 | `SelectionBar` | `lib/widgets/inventory/selection_bar.dart` | The header of selection mode: how many of the items shown are selected, ways to select more, and what to do with them | A11 |
+| `StockLookupPanel` | `lib/widgets/inventory/stock_lookup_panel.dart` | Read-only lookup by barcode or name: quantity and soonest expiry, or "not registered"; adding stays an explicit action. | C7 |
 
 ### `landing/`
 
