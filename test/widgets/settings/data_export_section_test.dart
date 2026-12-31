@@ -90,7 +90,7 @@ void main() {
       expect(saved.single.fileName, 'foodsavr-export-2026-11-28.csv');
       expect(exportedNames(saved.single), ['Hjem', 'Helg']);
       expect(
-        find.text('Downloaded foodsavr-export-2026-11-28.csv'),
+        find.text('Exported foodsavr-export-2026-11-28.csv'),
         findsOneWidget,
       );
     });
@@ -123,7 +123,7 @@ void main() {
 
       expect(find.text('3 of 3 selected'), findsOneWidget);
       expect(find.text('CSV'), findsOneWidget);
-      await tester.tap(find.text('Download'));
+      await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
 
       expect(exportedNames(saved.single), ['Hjem', 'Helg']);
@@ -137,7 +137,7 @@ void main() {
       await tester.tap(find.text('Products'));
       await tester.pumpAndSettle();
       expect(find.text('1 of 3 selected'), findsOneWidget);
-      await tester.tap(find.text('Download'));
+      await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
 
       expect(exportedNames(saved.single), ['Helg']);
@@ -153,7 +153,7 @@ void main() {
         tester
             .widget<FilledButton>(
               find.ancestor(
-                of: find.text('Download'),
+                of: find.text('Export'),
                 matching: find.bySubtype<FilledButton>(),
               ),
             )
@@ -167,7 +167,7 @@ void main() {
     });
   });
 
-  testWidgets('reports a platform without downloads', (tester) async {
+  testWidgets('reports a platform without sharing', (tester) async {
     service = DataExportService(
       collections,
       products,
@@ -179,7 +179,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('File downloads are only available in the web app.'),
+      find.text('Sharing files is not available on this device.'),
       findsOneWidget,
     );
   });

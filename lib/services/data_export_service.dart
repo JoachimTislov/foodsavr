@@ -12,8 +12,8 @@ import '../platform/portability/data_export_runner.dart';
 import '../utils/collection_types.dart';
 import 'collection_service.dart';
 import 'owned_stock.dart';
-import 'data_export_service_stub.dart'
-    if (dart.library.js_interop) 'data_export_service_web.dart';
+import 'data_export_sink_io.dart'
+    if (dart.library.js_interop) 'data_export_sink_web.dart';
 import 'product_service.dart';
 
 /// File formats of a data export; [csv] is the default.
@@ -59,8 +59,8 @@ class ExportFile {
 /// Saves [file] outside the app. Returns false when the platform cannot.
 typedef ExportSink = Future<bool> Function(ExportFile file);
 
-Future<bool> _downloadSink(ExportFile file) =>
-    downloadExportFile(file.fileName, file.format.mimeType, file.bytes);
+Future<bool> _deliverSink(ExportFile file) =>
+    deliverExportFile(file.fileName, file.format.mimeType, file.bytes);
 
 /// Builds CSV and JSON exports of the user's collections and products.
 ///
@@ -75,7 +75,7 @@ class DataExportService {
     @ignoreParam DateTime Function()? clock,
     DataExportRunner? domainExportRunner,
     OwnedStock? stock,
-  }) : _sink = sink ?? _downloadSink,
+  }) : _sink = sink ?? _deliverSink,
        _clock = clock ?? DateTime.now,
        _domainExportRunner = domainExportRunner,
        _stock = stock;

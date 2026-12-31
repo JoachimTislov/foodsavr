@@ -942,7 +942,7 @@
     },
     "export": {
       "title": "Dataeksport",
-      "description": "Last ned alt, eller velg lagre, handlelister og produkter.",
+      "description": "Eksporter alt, eller velg lagre, handlelister og produkter.",
       "exportAll": "Eksporter alt ({format})",
       "exportOne": "Eller trykk på én for å eksportere bare den:",
       "format": "Filformat",
@@ -950,9 +950,9 @@
       "products": "Produkter",
       "productsHint": "Produktene du har på lager og har lagret",
       "selected": "{selected} av {total} valgt",
-      "download": "Last ned",
-      "success": "Lastet ned {file}",
-      "unsupported": "Nedlasting av filer er bare tilgjengelig i nettappen.",
+      "download": "Eksporter",
+      "success": "Eksportert {file}",
+      "unsupported": "Deling av filer er ikke tilgjengelig på denne enheten.",
       "error": "Eksporten mislyktes. Prøv igjen.",
       "loadError": "Kunne ikke laste listene dine."
     },

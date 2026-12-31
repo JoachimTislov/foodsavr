@@ -4,6 +4,7 @@
 - The web update banner now appears only when the app code actually changed, not after every redeploy of docs or CI updates.
 - Settings now separates Modes, Modules, and Functionality into three distinct sections, each stating what it controls: a mode changes only which surfaces are visible, hiding a module turns off its interface and API access, and Functionality holds the individual toggles.
 - Sign in and account linking with Facebook are now enabled in the Beta production build.
+- Data export (CSV and JSON) in Settings now works on phones too: the file opens in the system share sheet instead of only downloading in the web app.
 
 ## 2026-12-27
 

@@ -942,7 +942,7 @@
     },
     "export": {
       "title": "Data export",
-      "description": "Download everything, or pick inventories, shopping lists and products.",
+      "description": "Export everything, or pick inventories, shopping lists and products.",
       "exportAll": "Export all ({format})",
       "exportOne": "Or tap one to export only that:",
       "format": "File format",
@@ -950,9 +950,9 @@
       "products": "Products",
       "productsHint": "Your stocked and saved products",
       "selected": "{selected} of {total} selected",
-      "download": "Download",
-      "success": "Downloaded {file}",
-      "unsupported": "File downloads are only available in the web app.",
+      "download": "Export",
+      "success": "Exported {file}",
+      "unsupported": "Sharing files is not available on this device.",
       "error": "The export failed. Try again.",
       "loadError": "Could not load your lists."
     },
