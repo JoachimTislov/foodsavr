@@ -259,8 +259,9 @@ jobs:
                 # Check & Test and Validation only, so the agent job stays off stable
                 # push runs and cannot block a release by itself (#531).
                 [ "$REF" != refs/heads/daily ] && [ "$REF" != refs/heads/stable ] && agents="$AGENTS"
-                # stable publishes the site from release.yml, which builds it there.
-                [ "$REF" != refs/heads/stable ] && docs="$DOCS"
+                # Pages publish from release.yml on develop pushes (ADR 0016), so
+                # daily/weekly/stable pushes never build the docs here; PRs to
+                # develop and workflow_dispatch still run the strict docs build.
               fi
               ;;
             schedule)

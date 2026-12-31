@@ -59,7 +59,7 @@ class Group:
 
 
 # Python tests are discovered per directory (`test_*.py`) so new test files run without a list edit.
-PYTHON_TEST_DIRS = ("agents", "cli", "github", "secrets", "setup", "monitoring", "ci", "web", "human")
+PYTHON_TEST_DIRS = ("agents", "cli", "docs", "github", "secrets", "setup", "monitoring", "ci", "web", "human")
 
 GROUPS: dict[str, Group] = {
     "agents": Group(
@@ -83,6 +83,7 @@ GROUPS: dict[str, Group] = {
         commands=[
             ["python3", "-m", "py_compile", "foodsavr", "scripts/cli/foodsavr.py", "scripts/cli/common.py",
              "scripts/cli/checks.py", "scripts/cli/emulators.py", "scripts/cli/handlers.py", "scripts/cli/interactive.py",
+             "scripts/cli/todo.py",
              "scripts/agents/agentctl.py", "scripts/agents/agent_skills.py",
              "scripts/agents/traceability.py", "scripts/agents/trace_facts.py", "scripts/agents/redaction.py",
              "scripts/agents/check_logs.py", "scripts/agents/system_status.py",
@@ -178,14 +179,19 @@ CI_FILTERS: dict[str, list[str]] = {
              ".github/workflows/pull-request.yml"],
 }
 # Push path filters of release.yml (hosting: develop and channels; web: channels; docs:
-# stable). Its `on.push.paths` is their union, so pushes that touch none boot nothing.
+# develop). Its `on.push.paths` is their union, so pushes that touch none boot nothing.
 RELEASE_FILTERS: dict[str, list[str]] = {
     "hosting": ["lib/**", "web/**", "assets/**", "pubspec.yaml", "pubspec.lock", "packages/**",
                 ".github/workflows/release.yml", "scripts/web/**", "deploy/instance.yaml",
                 "design/**", "tool/widgetbook/**"],
     "web": ["lib/**", "packages/**", "web/**", "assets/**", "pubspec.yaml", "pubspec.lock",
             ".github/workflows/release.yml", ".github/actions/setup-flutter-app/**"],
-    "docs": GROUPS["docs"].paths,
+    # Published Pages sources only (ADR 0016): prepare.py stages just these `doc/` pages,
+    # so historical/research docs under `doc/` stay in the `docs` CI group (whose paths
+    # still cover all of `doc/**` for the integration index check) without publishing.
+    "docs": ["doc/pages-home.md", "doc/humans.md", "doc/local-web.md", "doc/test-strategy.md",
+             "specs/**", "assets/logos/**", "*.md", "mkdocs.yml", "scripts/docs/**",
+             "scripts/ci/local_ci.py", ".github/workflows/pull-request.yml", ".github/workflows/release.yml"],
 }
 # Groups whose suites pull-request.yml runs; `workflows` (actionlint) is local only.
 CI_GROUPS = ("agents", "docs", "dart", "release", "infra")

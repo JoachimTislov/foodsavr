@@ -35,27 +35,40 @@ nav:
       - Start here: specs/INDEX.md
       - Architecture: specs/architecture.md
       - Data model: specs/data-model.md
+      - Deployment levels: specs/deployment-levels.md
+      - Bounded domains: specs/domains.md
       - Ingestion pipeline: specs/ingestion-pipeline.md
       - Integrations: specs/integrations.md
+      - iOS WidgetKit bridge: specs/ios-widgetkit-bridge.md
       - MCP server: specs/mcp-server.md
       - Quality and testing: specs/qa-testing.md
       - CI and publishing: specs/ci-workflows.md
       - Agent system: specs/agent-system.md
       - Implementation status: specs/status.md
+      - User stories: specs/user-stories.md
       - Decisions:
           - Source-of-truth sync: specs/decisions/0001-source-of-truth-sync-loop.md
           - Intent and verification: specs/decisions/0002-intent-gated-specs-optimized-verification.md
           - Agent execution: specs/decisions/0003-autonomous-execution-boundary.md
           - Authoritative shapes: specs/decisions/0004-truth-in-shapes.md
+          - Deployment levels: specs/decisions/0005-deployment-levels.md
+          - Hybrid event log and CRUD: specs/decisions/0005-hybrid-event-log-and-crud.md
           - Automated integration: specs/decisions/0006-automated-integration-of-revertable-changes.md
           - Develop and fast-forward deploy: specs/decisions/0007-develop-integration-branch-and-fast-forward-deploy.md
+          - Feature modules and entitlements: specs/decisions/0008-feature-modules-entitlements-and-plans.md
+          - Fork-safe setup and IaC: specs/decisions/0008-reproducible-fork-safe-setup-and-iac.md
+          - Legal documents per environment: specs/decisions/0009-legal-documents-per-environment.md
+          - Firestore rules in the test phase: specs/decisions/0010-track-firestore-rules-during-test-phase.md
           - Human docs scope: specs/decisions/0011-human-docs-cover-manual-processes-only.md
+          - Pre-production risk bypass: specs/decisions/0012-pre-production-risk-bypass.md
+          - Bounded domains and contract isolation: specs/decisions/0013-bounded-domains-and-contract-isolation.md
+          - Duplicate-registration prevention: specs/decisions/0014-duplicate-registration-prevention.md
+          - Native session encoding: specs/decisions/0015-native-session-encoding.md
+          - Documentation publishing strategy: specs/decisions/0016-documentation-publishing-strategy.md
   - Contributor guides:
       - For humans: doc/humans.md
+      - Local web: doc/local-web.md
       - Test strategy: doc/test-strategy.md
       - Contributing: CONTRIBUTING.md
-      - Coding standards: coding-standards.md
   - Project:
       - Readme: project-overview.md
-      - Documentation index: INDEX.md
-      - Roadmap: TODO.md

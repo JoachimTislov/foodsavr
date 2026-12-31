@@ -37,7 +37,7 @@ Done when every piece of input maps to a finding or is named as noise with a rea
 
 ## 3. Cluster and dedupe
 
-Merge findings that share a root cause into one **cluster**. Then check each cluster against what already exists, with `knowledge` for the indexes: open issues and PRs (`gh issue list --search`, `gh pr list --search`), `TODO.md`, `specs/status.md`, and `.out-of-scope/` when present. An issue or PR match turns the outcome into a comment with the new evidence on that item. A `TODO.md` or `specs/status.md` match is reported with its `path:line` and routed as that entry's issue would be. An `.out-of-scope/` match makes the cluster noise, citing the file, unless the new evidence contradicts its reasoning; then it is `triage`.
+Merge findings that share a root cause into one **cluster**. Then check each cluster against what already exists, with `knowledge` for the indexes: open issues and PRs (`gh issue list --search`, `gh pr list --search`), `specs/status.md`, and `.out-of-scope/` when present. An issue or PR match turns the outcome into a comment with the new evidence on that item. A `specs/status.md` match is reported with its `path:line` and routed as that entry's issue would be. An `.out-of-scope/` match makes the cluster noise, citing the file, unless the new evidence contradicts its reasoning; then it is `triage`.
 
 Done when every cluster is either new or linked to its match.
 
