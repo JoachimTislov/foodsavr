@@ -3,10 +3,13 @@ import 'dart:io';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
+import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
+import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/catalog/api.dart';
@@ -31,6 +34,8 @@ import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:foodsavr/views/collection_detail_view.dart';
 import 'package:foodsavr/widgets/collection/shopping_list_item_card.dart';
 import 'package:foodsavr/widgets/inventory/selectable_item.dart';
+import 'package:foodsavr/widgets/inventory/selection_bar.dart';
+import 'package:foodsavr/widgets/common/action_dock.dart';
 import 'package:foodsavr/widgets/common/quick_actions.dart';
 import 'package:foodsavr/widgets/common/empty_state_widget.dart';
 import 'package:foodsavr/widgets/product/view_mode_toggle.dart';
@@ -39,6 +44,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/feature_modules.dart';
+import '../helpers/in_memory_preferences_repository.dart';
 import '../helpers/test_translation_loader.dart';
 import '../support/fake_product_repository.dart';
 import '../support/app_flows.dart';
@@ -203,10 +209,14 @@ void main() {
     WidgetTester tester, {
     FeatureModuleRegistry? modules,
     FeatureModuleResolver? resolver,
+    Size size = const Size(800, 1000),
+    double textScaleFactor = 1,
   }) async {
     const list = CollectionDetailView(collection: shoppingList);
-    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = textScaleFactor;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       EasyLocalization(
@@ -239,7 +249,7 @@ void main() {
   }
 
   Future<void> move(WidgetTester tester) async {
-    await tester.tap(find.byType(PopupMenuButton<QuickAction>).last);
+    await tester.longPress(find.text('Milk').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move'));
     await tester.pumpAndSettle();
@@ -581,19 +591,127 @@ void main() {
     members = ['milk', 'eggs'];
     await pumpList(tester);
 
-    // Normal mode: one bought-toggle checkbox per row.
+    // Normal mode: one bought-toggle checkbox per row, no selection bar.
     expect(find.byType(Checkbox), findsNWidgets(2));
     expect(find.byType(SelectableItem), findsNothing);
+    expect(find.byType(SelectionBar), findsNothing);
 
-    await tester.longPress(find.text('Milk'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Select'));
+    // The action-dock select badge enters selection mode.
+    await tester.tap(find.widgetWithText(FilledButton, 'Select'));
     await tester.pumpAndSettle();
 
     // Select mode wraps each row in SelectableItem, which paints its own
     // checkbox. The card's bought toggle is hidden, so still one per row.
+    expect(find.byType(SelectionBar), findsOneWidget);
     expect(find.byType(SelectableItem), findsNWidgets(2));
     expect(find.byType(Checkbox), findsNWidgets(2));
+
+    // Tapping the badge again returns to normal mode.
+    await tester.tap(find.widgetWithText(FilledButton, 'Select'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectionBar), findsNothing);
+    expect(find.byType(SelectableItem), findsNothing);
+    expect(find.byType(Checkbox), findsNWidgets(2));
+  });
+
+  testWidgets('the dock select badge toggles selection mode and rows select', (
+    tester,
+  ) async {
+    await pumpList(tester);
+
+    final badge = find.widgetWithText(FilledButton, 'Select');
+    expect(badge, findsOneWidget);
+    expect(find.byType(SelectionBar), findsNothing);
+
+    await tester.tap(badge);
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectionBar), findsOneWidget);
+    expect(find.text('0 selected'), findsOneWidget);
+
+    // A row tap now selects instead of navigating.
+    await tester.tap(find.text('Milk'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    // Exiting through the selection bar returns to normal mode.
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectionBar), findsNothing);
+    expect(find.byType(SelectableItem), findsNothing);
+  });
+
+  testWidgets('rows expose no Select quick action anymore', (tester) async {
+    await pumpList(tester);
+
+    await tester.longPress(find.text('Milk').first);
+    await tester.pumpAndSettle();
+
+    // The row menu holds only the item actions; the dock badge above the
+    // list is the single Select entry point.
+    expect(find.byType(PopupMenuItem<QuickAction>), findsNWidgets(4));
+    expect(
+      find.widgetWithText(PopupMenuItem<QuickAction>, 'Edit Product'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(PopupMenuItem<QuickAction>, 'Move'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(PopupMenuItem<QuickAction>, 'Duplicate'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(PopupMenuItem<QuickAction>, 'Delete'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(PopupMenuItem<QuickAction>, 'Select'),
+      findsNothing,
+    );
+  });
+
+  for (final edge in ActionEdge.values) {
+    testWidgets('the action dock with the select badge docks ${edge.name}', (
+      tester,
+    ) async {
+      final preferences = signedInPreferences(InMemoryPreferencesRepository());
+      addTearDown(preferences.dispose);
+      await preferences.setActionEdge(edge);
+      getIt.registerSingleton<PreferencesController>(preferences);
+      await pumpList(tester);
+
+      final wrap = tester.widget<Wrap>(
+        find.descendant(
+          of: find.byType(ActionDock),
+          matching: find.byType(Wrap),
+        ),
+      );
+      expect(
+        wrap.alignment,
+        edge == ActionEdge.leading ? WrapAlignment.start : WrapAlignment.end,
+      );
+      expect(find.widgetWithText(FilledButton, 'Select'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Select'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionBar), findsOneWidget);
+    });
+  }
+
+  testWidgets('the dock wraps without overflow at 320px and 2x text', (
+    tester,
+  ) async {
+    await pumpList(tester, size: const Size(320, 800), textScaleFactor: 2);
+
+    expect(tester.takeException(), isNull);
+    expect(find.widgetWithText(FilledButton, 'Select'), findsOneWidget);
+    expect(find.text('Quick import'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Select'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SelectionBar), findsOneWidget);
   });
 
   testWidgets(
@@ -786,7 +904,7 @@ void main() {
     ).thenAnswer((_) async => throw StateError('rejected'));
     await pumpList(tester);
 
-    await tester.tap(find.byType(PopupMenuButton<QuickAction>).last);
+    await tester.longPress(find.text('Milk').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Duplicate'));
     await tester.pumpAndSettle();
@@ -835,15 +953,15 @@ void main() {
     expect(members, ['milk', created.id]);
   });
 
-  for (final menu in ['popup', 'long-press']) {
+  for (final menu in ['long-press', 'right-click']) {
     testWidgets('a failed delete from the $menu menu is reported', (
       tester,
     ) async {
       repository.deleteError = StateError('rejected');
       await pumpList(tester);
 
-      if (menu == 'popup') {
-        await tester.tap(find.byType(PopupMenuButton<QuickAction>).last);
+      if (menu == 'right-click') {
+        await tester.tap(find.text('Milk').first, buttons: kSecondaryButton);
       } else {
         await tester.longPress(find.text('Milk').first);
       }
@@ -897,10 +1015,12 @@ void main() {
     await pumpList(tester);
 
     // A free-text item has no product to move or duplicate.
-    await tester.tap(find.byType(PopupMenuButton<QuickAction>));
+    await tester.longPress(find.text('Birthday candles'));
     await tester.pumpAndSettle();
     expect(find.text('Move'), findsNothing);
     expect(find.text('Duplicate'), findsNothing);
+    expect(find.text('Edit Product'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
 
