@@ -4,6 +4,7 @@
 - Oppdateringsbanneret på nett vises nå bare når appkoden faktisk er endret, ikke etter hver ny utrulling av dokumentasjon eller CI-endringer.
 - Innstillinger skiller nå Moduser, Moduler og Funksjonalitet i tre tydelige deler, hver med en forklaring av hva den styrer: en modus endrer bare hvilke overflater som vises, å skjule en modul slår av grensesnittet og API-tilgangen, og Funksjonalitet inneholder de individuelle bryterne.
 - Pålogging og konto-kobling med Facebook er nå aktivert i Beta-produksjonsbygget.
+- Dataeksport (CSV og JSON) i Innstillinger fungerer nå på mobil også: filen åpnes i systemets deleark i stedet for å bare lastes ned i nettappen.
 
 ## 2026-12-27
 

@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:web/web.dart' as web;
 
 /// Hands [bytes] to the browser as a download named [fileName].
-Future<bool> downloadExportFile(
+Future<bool> deliverExportFile(
   String fileName,
   String mimeType,
   Uint8List bytes,
