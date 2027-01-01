@@ -61,6 +61,11 @@ class AppNavigationRail extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Theme.of(context).colorScheme.surface,
+      // The sidebar meets the window's top edge and the content divider
+      // with a square top-right corner (#1243).
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(topRight: Radius.zero),
+      ),
       child: SafeArea(
         right: false,
         child: SizedBox(

@@ -295,11 +295,14 @@ Widget _shellBuilder(
 ) {
   final shell = MainNavigationView(
     navigationShell: navigationShell,
+    // The task bar only renders in the extended shell, so it uses the wide
+    // bar styling (#1243).
     taskBar: SettingsTaskBar(
       themeNotifier: getIt<ThemeNotifier>(),
       onSignOut: (context) {
         getIt<SignOutFlow>().run(context);
       },
+      extended: true,
     ),
     statusBanner: PendingSyncBanner(
       syncStatus: getIt<SyncStatus>(),

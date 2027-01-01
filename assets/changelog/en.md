@@ -1,6 +1,7 @@
 ## 2027-01-01
 
 - Settings → Mode switcher now holds the Show mode button switch (moved from Functionality), and the floating mode button's menu has a Hide mode button action, so the mode switcher can be hidden and shown again without leaving it.
+- The sidebar's language, theme, and sign-out controls now form a clean bar at the bottom of the navigation rail: a horizontal row on the wide rail and a centered stack on the collapsed rail, and the sidebar's top-right corner is square.
 
 ## 2026-12-31
 

@@ -96,7 +96,7 @@ WidgetbookCategory buildShellStories() {
                             label: 'Settings',
                           ),
                         ],
-                        bottom: _ShellTaskBarPreview(),
+                        bottom: _ShellTaskBarPreview(extended: isExpanded),
                       ),
                       const VerticalDivider(width: 1),
                       Expanded(
@@ -268,17 +268,45 @@ WidgetbookCategory buildShellStories() {
         name: 'SettingsTaskBar',
         useCases: [
           WidgetbookUseCase(
-            name: 'Language, Theme & Sign Out',
+            name: 'Wide bar (extended 256px rail)',
             builder: (context) {
               ensureWidgetbookDependencies();
               return DesignComparisonFrame(
                 widgetPath: 'lib/widgets/settings/settings_task_bar.dart',
                 targetSubdir: 'modes/inventory',
                 child: Scaffold(
-                  body: Center(
-                    child: SettingsTaskBar(
-                      themeNotifier: getIt<ThemeNotifier>(),
-                      onSignOut: (_) {},
+                  body: Align(
+                    alignment: Alignment.bottomLeft,
+                    child: SizedBox(
+                      width: AppNavigationRail.extendedWidth,
+                      child: SettingsTaskBar(
+                        themeNotifier: getIt<ThemeNotifier>(),
+                        onSignOut: (_) {},
+                        extended: true,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          WidgetbookUseCase(
+            name: 'Compact bar (collapsed 80px rail)',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return DesignComparisonFrame(
+                widgetPath: 'lib/widgets/settings/settings_task_bar.dart',
+                targetSubdir: 'modes/inventory',
+                child: Scaffold(
+                  body: Align(
+                    alignment: Alignment.bottomLeft,
+                    child: SizedBox(
+                      width: AppNavigationRail.collapsedWidth,
+                      child: SettingsTaskBar(
+                        themeNotifier: getIt<ThemeNotifier>(),
+                        onSignOut: (_) {},
+                        extended: false,
+                      ),
                     ),
                   ),
                 ),
@@ -311,13 +339,16 @@ void _ignoreMode(String _) {}
 void _ignoreHide() {}
 
 class _ShellTaskBarPreview extends StatelessWidget {
-  const _ShellTaskBarPreview();
+  const _ShellTaskBarPreview({this.extended = false});
+
+  final bool extended;
 
   @override
   Widget build(BuildContext context) {
     return SettingsTaskBar(
       themeNotifier: getIt<ThemeNotifier>(),
       onSignOut: (_) {},
+      extended: extended,
     );
   }
 }
@@ -345,7 +376,7 @@ class _MainNavigationShellPreviewState
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) => MainNavigationView(
             navigationShell: navigationShell,
-            taskBar: const _ShellTaskBarPreview(),
+            taskBar: const _ShellTaskBarPreview(extended: true),
           ),
           branches: [
             StatefulShellBranch(
