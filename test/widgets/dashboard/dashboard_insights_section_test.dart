@@ -297,15 +297,38 @@ void main() {
     expect(find.text('12'), findsOneWidget);
   });
 
-  testWidgets('the empty receipt tile explains a missing camera', (
+  testWidgets('the empty receipt tile is hidden without a camera', (
     tester,
   ) async {
     mockCameras(tester, const []);
     await pump(tester, const DashboardInsights());
 
-    expect(find.text('No camera available'), findsOneWidget);
+    // The tile would only offer an impossible scan, so it stays out (#1251).
+    expect(find.text('Receipts registered'), findsNothing);
+    expect(find.text('No camera available'), findsNothing);
     expect(find.text('Scan Receipt'), findsNothing);
+    expect(find.byType(InsightTile), findsNWidgets(3));
   });
+
+  testWidgets('the empty receipt tile offers a scan with a camera', (
+    tester,
+  ) async {
+    mockCameras(tester, const [
+      {'name': 'back', 'lensFacing': 'back', 'sensorOrientation': 90},
+    ]);
+    await pump(tester, const DashboardInsights());
+
+    expect(find.text('Receipts registered'), findsOneWidget);
+    expect(find.text('Scan Receipt'), findsOneWidget);
+    expect(find.text('No camera available'), findsNothing);
+  });
+
+  testWidgets('desktop platforms hide the empty receipt tile', (tester) async {
+    await pump(tester, const DashboardInsights());
+
+    expect(find.text('Receipts registered'), findsNothing);
+    expect(find.text('Scan Receipt'), findsNothing);
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('expiry mode hides shopping and receipt tiles', (tester) async {
     final preferences = signedInPreferences(InMemoryPreferencesRepository());

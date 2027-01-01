@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
@@ -19,6 +20,7 @@ import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
@@ -205,14 +207,36 @@ void main() {
     return getIt.reset();
   });
 
+  /// Reports [present] as whether the device has a camera.
+  void mockCameras(WidgetTester tester, {bool present = true}) {
+    const channel = MethodChannel('plugins.flutter.io/camera');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => [
+        if (present)
+          {'name': 'back', 'lensFacing': 'back', 'sensorOrientation': 90},
+      ],
+    );
+    BarcodeScannerService.refreshCameraDetection();
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      );
+      BarcodeScannerService.refreshCameraDetection();
+    });
+  }
+
   Future<void> pumpList(
     WidgetTester tester, {
     FeatureModuleRegistry? modules,
     FeatureModuleResolver? resolver,
     Size size = const Size(800, 1000),
     double textScaleFactor = 1,
+    bool camera = true,
   }) async {
     const list = CollectionDetailView(collection: shoppingList);
+    mockCameras(tester, present: camera);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = textScaleFactor;
@@ -283,6 +307,15 @@ void main() {
       expect(find.text('Quick import'), findsOneWidget);
     });
   }
+
+  testWidgets('without a camera the receipt scan button is hidden', (
+    tester,
+  ) async {
+    await pumpList(tester, camera: false);
+
+    expect(find.widgetWithText(FilledButton, 'Scan receipt'), findsNothing);
+    expect(find.text('Quick import'), findsOneWidget);
+  });
 
   testWidgets('hiding receipt scanning removes the receipt scan button', (
     tester,

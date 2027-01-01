@@ -9,6 +9,7 @@ import '../interfaces/i_auth_service.dart';
 import '../interfaces/i_receipt_repository.dart';
 import '../models/receipt_record.dart';
 import '../service_locator.dart';
+import '../services/camera_capability.dart';
 import '../services/feature_module_registry.dart';
 import '../utils/startup_loader.dart';
 import '../widgets/common/app_breadcrumbs.dart';
@@ -38,11 +39,17 @@ class _ReceiptListViewState extends State<ReceiptListView> {
   List<ReceiptRecord> _records = const [];
   int _pendingCount = 0;
 
+  /// The scan action stays hidden where the platform cannot scan (#1251).
+  bool _canScanReceipts = false;
+
   @override
   void initState() {
     super.initState();
     _pendingCount = _pending.countFor(_userId);
     _pending.addListener(_onPendingChanged);
+    getIt<CameraCapability>().canScanReceipts().then((canScan) {
+      if (mounted) setState(() => _canScanReceipts = canScan);
+    });
   }
 
   @override
@@ -107,9 +114,10 @@ class _ReceiptListViewState extends State<ReceiptListView> {
                     subtitle: 'receipt.emptySubtitle'.tr(),
                     actions: [
                       if (FeatureModuleScope.isEnabled(
-                        context,
-                        FeatureModuleIds.receiptScan,
-                      ))
+                            context,
+                            FeatureModuleIds.receiptScan,
+                          ) &&
+                          _canScanReceipts)
                         FilledButton.icon(
                           onPressed: _scan,
                           icon: const Icon(Icons.document_scanner_outlined),

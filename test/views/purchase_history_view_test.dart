@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/app/routes.dart';
 import 'package:foodsavr/contracts/domain_event.dart';
@@ -14,6 +15,10 @@ import 'package:foodsavr/domains/history/testing.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
+import 'package:foodsavr/services/camera_capability.dart';
+import 'package:foodsavr/services/camera_permission_service.dart';
+import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/purchase_history_service.dart';
 import 'package:foodsavr/views/purchase_history_view.dart';
@@ -23,6 +28,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../helpers/test_translation_loader.dart';
 
@@ -106,6 +113,8 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     EasyLocalization.logger.enableLevels = [];
     await initializeDateFormatting('en', null);
     await EasyLocalization.ensureInitialized();
@@ -115,19 +124,48 @@ void main() {
 
   tearDown(() => getIt.reset());
 
+  /// Reports [present] as whether the device has a camera.
+  void mockCameras(WidgetTester tester, {bool present = true}) {
+    const channel = MethodChannel('plugins.flutter.io/camera');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => [
+        if (present)
+          {'name': 'back', 'lensFacing': 'back', 'sensorOrientation': 90},
+      ],
+    );
+    BarcodeScannerService.refreshCameraDetection();
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      );
+      BarcodeScannerService.refreshCameraDetection();
+    });
+  }
+
   Future<void> pump(
     WidgetTester tester, {
     List<DomainEvent> events = const [],
     List<Map<String, dynamic>> local = const [],
     FeatureModuleRegistry? modules,
+    bool camera = true,
   }) async {
+    mockCameras(tester, present: camera);
     final history = FakeHistoryApi()..recorded.addAll(events);
     final auth = _Auth();
     when(() => auth.getUserId()).thenReturn('user');
+    final cameraPreference = CameraPreferenceService();
     getIt
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<HistoryApi>(history)
-      ..registerSingleton<PurchaseHistoryService>(_Purchases(local));
+      ..registerSingleton<PurchaseHistoryService>(_Purchases(local))
+      ..registerSingleton<CameraCapability>(
+        CameraCapability(
+          cameraPreference,
+          CameraPermissionService(cameraPreference),
+        ),
+      );
     await tester.pumpWidget(
       EasyLocalization(
         supportedLocales: const [Locale('en')],
@@ -300,6 +338,17 @@ void main() {
     expect(find.text('Connect a store'), findsOneWidget);
     expect(find.byType(PurchaseHistoryTile), findsNothing);
     expect(find.byType(ListTile), findsNothing);
+    expectNoAdvice();
+  });
+
+  testWidgets('an empty history without a camera hides the scan action', (
+    tester,
+  ) async {
+    await pump(tester, camera: false);
+
+    expect(find.text('No purchases yet'), findsOneWidget);
+    expect(find.text('Scan Receipt'), findsNothing);
+    expect(find.text('Connect a store'), findsOneWidget);
     expectNoAdvice();
   });
 

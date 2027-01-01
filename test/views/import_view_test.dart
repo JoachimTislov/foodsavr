@@ -1,9 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/pending_items_controller.dart';
 import 'package:foodsavr/controllers/store_purchase_sync_controller.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
+import 'package:foodsavr/services/camera_capability.dart';
+import 'package:foodsavr/services/camera_permission_service.dart';
+import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/source_adapter.dart';
 import 'package:foodsavr/features/third_party_integration/models/connection_model.dart';
@@ -24,6 +29,8 @@ import 'package:foodsavr/views/import_view.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../support/localized_app.dart';
 
@@ -90,10 +97,35 @@ void main() {
 
   setUpAll(() async {
     registerFallbackValue(Provider.coop);
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     await setUpLocalizedApp();
   });
 
   var registered = false;
+
+  /// Reports [cameras] as the device's cameras.
+  void mockCameras(WidgetTester tester, List<Object> cameras) {
+    const channel = MethodChannel('plugins.flutter.io/camera');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => cameras,
+    );
+    BarcodeScannerService.refreshCameraDetection();
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      );
+      BarcodeScannerService.refreshCameraDetection();
+    });
+  }
+
+  const backCamera = {
+    'name': 'back',
+    'lensFacing': 'back',
+    'sensorOrientation': 90,
+  };
 
   Future<void> registerImport({required bool connected}) async {
     if (registered) {
@@ -132,12 +164,19 @@ void main() {
       InMemoryLocalKeyValueStore(),
       Logger(level: Level.off),
     );
+    final cameraPreference = CameraPreferenceService();
     getIt
       ..registerSingleton<Logger>(Logger(level: Level.off))
       ..registerSingleton<DashboardActions>(_Actions())
       ..registerSingleton<QuickImportShopping>(_QuickImport())
       ..registerSingleton<OAuthController>(oauthController)
-      ..registerSingleton<StorePurchaseSyncController>(sync);
+      ..registerSingleton<StorePurchaseSyncController>(sync)
+      ..registerSingleton<CameraCapability>(
+        CameraCapability(
+          cameraPreference,
+          CameraPermissionService(cameraPreference),
+        ),
+      );
   }
 
   setUp(() => registerImport(connected: false));
@@ -154,6 +193,7 @@ void main() {
   testWidgets('lists every Intake way in, including grocery stores', (
     tester,
   ) async {
+    mockCameras(tester, const [backCamera]);
     await pumpLocalized(tester, const ImportView());
     await tester.pumpAndSettle();
 
@@ -166,6 +206,28 @@ void main() {
     expect(find.text('GROCERY INTEGRATIONS'), findsOneWidget);
     expect(find.byKey(const Key('import_sync_purchases')), findsNothing);
   });
+
+  testWidgets('without a camera the scan tiles are hidden', (tester) async {
+    mockCameras(tester, const []);
+    await pumpLocalized(tester, const ImportView());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('import_receipt_scan')), findsNothing);
+    expect(find.byKey(const Key('import_barcode_scan')), findsNothing);
+    expect(find.byKey(const Key('import_paste_list')), findsOneWidget);
+    expect(find.byKey(const Key('import_catalog_pick')), findsOneWidget);
+    expect(find.byKey(const Key('import_loyalty_cards')), findsOneWidget);
+  });
+
+  testWidgets('desktop platforms hide the scan tiles', (tester) async {
+    mockCameras(tester, const [backCamera]);
+    await pumpLocalized(tester, const ImportView());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('import_receipt_scan')), findsNothing);
+    expect(find.byKey(const Key('import_barcode_scan')), findsNothing);
+    expect(find.byKey(const Key('import_paste_list')), findsOneWidget);
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets(
     'offers Sync purchases when a connected store can deliver history',

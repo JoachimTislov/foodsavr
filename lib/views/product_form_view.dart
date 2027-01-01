@@ -13,6 +13,7 @@ import '../domains/inventory/api.dart';
 import '../models/registration_draft.dart';
 import '../service_locator.dart';
 import '../interfaces/i_auth_service.dart';
+import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
 import '../services/scan_stock_service.dart';
 import '../services/feature_module_registry.dart';
@@ -187,6 +188,10 @@ class _ProductFormContentState extends State<_ProductFormContent> {
   bool _expiryOn = true;
   bool _closingForModule = false;
 
+  /// Whether the camera can read an expiry date; the scan action stays hidden
+  /// where it cannot (#1251).
+  bool _canScanExpiry = false;
+
   /// The barcode a later scan looks up: padded to 13 digits, like a scan.
   String? _storedBarcode(String? barcode) =>
       barcode == null || barcode.isEmpty ? barcode : normalizeBarcode(barcode);
@@ -220,6 +225,9 @@ class _ProductFormContentState extends State<_ProductFormContent> {
     _tags = source?.tags ?? prefill?.tags ?? const [];
     if (candidate case final match?) _fillFrom(match);
     if (!_isEditing) _ensureStock();
+    getIt<CameraCapability>().hasTextScanner().then((canScan) {
+      if (mounted) setState(() => _canScanExpiry = canScan);
+    });
   }
 
   @override
@@ -752,7 +760,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                     ExpiriesSection(
                       batches: _batches,
                       onAdd: _addExpiry,
-                      onScan: _scanExpiry,
+                      onScan: _canScanExpiry ? _scanExpiry : null,
                       onRemove: (idx) => setState(() {
                         _batchesEdited = true;
                         if (identical(_batches[idx], _suggested)) {
@@ -773,7 +781,7 @@ class _ProductFormContentState extends State<_ProductFormContent> {
                     ExpiriesSection(
                       batches: _batches,
                       onAdd: _addExpiry,
-                      onScan: _scanExpiry,
+                      onScan: _canScanExpiry ? _scanExpiry : null,
                       onRemove: (idx) => setState(() {
                         _batchesEdited = true;
                         if (identical(_batches[idx], _suggested)) {
