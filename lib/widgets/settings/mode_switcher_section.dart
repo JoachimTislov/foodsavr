@@ -153,6 +153,16 @@ class ModeSwitcherSection extends WatchingWidget {
           title: 'settings.modeSwitcher.behaviorTitle'.tr(),
           children: [
             SettingsActionRow(
+              icon: Icons.visibility_outlined,
+              title: 'settings.behavior.showModeButton'.tr(),
+              subtitle: 'settings.behavior.showModeButtonHelp'.tr(),
+              action: Switch(
+                key: const ValueKey('show-mode-button-switcher'),
+                value: switcher.showModeButton,
+                onChanged: (shown) => sync(switcher.setShowModeButton(shown)),
+              ),
+            ),
+            SettingsActionRow(
               icon: Icons.swap_horiz,
               title: 'settings.modeSwitcher.fabSide'.tr(),
               subtitle: 'settings.modeSwitcher.fabSideHelp'.tr(),

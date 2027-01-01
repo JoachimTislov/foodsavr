@@ -10,7 +10,6 @@ import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/mode_switcher_preferences.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/widgets/settings/mode_switcher_section.dart';
-import 'package:foodsavr/widgets/settings/show_mode_button_settings.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,23 +105,30 @@ void main() {
     expect(switcher.preferences.isEnabled(ShellModeIds.shopping), isFalse);
   });
 
-  testWidgets('Show mode button persists immediately', (tester) async {
-    await pumpSettingsWidget(tester, const ShowModeButtonSettings());
+  testWidgets('Show mode button switch in Mode switcher persists', (
+    tester,
+  ) async {
+    await pumpSection(tester);
     expect(switcher.showModeButton, isTrue);
-    await tester.tap(find.byKey(const ValueKey('show-mode-button')));
+    final toggle = find.byKey(const ValueKey('show-mode-button-switcher'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(switcher.showModeButton, isFalse);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(switcher.showModeButton, isTrue);
   });
 
   testWidgets('fits a compact window without overflow', (tester) async {
-    await pumpSettingsWidget(
-      tester,
-      const Column(children: [ModeSwitcherSection(), ShowModeButtonSettings()]),
-      width: 360,
-    );
+    await pumpSection(tester, width: 360);
     expect(tester.takeException(), isNull);
     expect(find.text('MODE SWITCHER'), findsOneWidget);
-    expect(find.byKey(const ValueKey('show-mode-button')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('show-mode-button-switcher')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('creating a custom mode lists it and activates it', (

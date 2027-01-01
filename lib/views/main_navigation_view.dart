@@ -113,6 +113,20 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     _goBranch(destination.branch);
   }
 
+  /// Hides the floating mode button from its own menu (#1242); Settings →
+  /// Mode switcher shows it again.
+  void _hideModeFab(ModeSwitcherService? switcher) {
+    final update = switcher != null
+        ? switcher.setShowModeButton(false)
+        : _preferences?.setShowModeButton(false);
+    update?.catchError((Object _) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('settings.behavior.syncError'.tr())),
+      );
+    });
+  }
+
   void _openCustomMode(CustomMode mode) {
     _switcher?.activate(mode.id);
     setState(() {
@@ -297,6 +311,9 @@ class _MainNavigationViewState extends State<MainNavigationView> {
                   _fabOpen = open;
                   if (open) _peek = false;
                 }),
+                onHide: switcher == null && _preferences == null
+                    ? null
+                    : () => _hideModeFab(switcher),
                 onSelected: (id) {
                   final customMode = custom
                       .where((item) => item.id == id)

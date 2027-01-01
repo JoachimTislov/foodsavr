@@ -31,7 +31,6 @@ import 'package:foodsavr/widgets/settings/mode_config_row.dart';
 import 'package:foodsavr/widgets/settings/mode_switcher_section.dart';
 import 'package:foodsavr/widgets/settings/functionality_section.dart';
 import 'package:foodsavr/widgets/settings/settings_section_id.dart';
-import 'package:foodsavr/widgets/settings/show_mode_button_settings.dart';
 import 'package:foodsavr/widgets/settings/shorthand_toggles.dart';
 import 'package:foodsavr/widgets/settings/social_connections_section.dart';
 import 'package:logger/logger.dart';
@@ -424,7 +423,6 @@ WidgetbookCategory buildSettingsStories() {
                             auth: getIt<IAuthService>(),
                             logger: getIt<Logger>(),
                           ),
-                          const ShowModeButtonSettings(),
                         ],
                       ),
                     ),

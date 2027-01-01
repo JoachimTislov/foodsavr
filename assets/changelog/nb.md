@@ -1,3 +1,7 @@
+## 2027-01-01
+
+- Innstillinger → Modusbytte har nå Vis modusknapp-bryteren (flyttet fra Funksjonalitet), og menyen til den flytende modusknappen har en Skjul modusknapp-handling, slik at modusbytteren kan skjules og vises igjen uten å forlate den.
+
 ## 2026-12-31
 
 - Handlelisterader viser ikke lenger en trepunktsmeny etter hver rad; handlingene ligger nå i hurtigmenyen ved langt trykk/høyreklikk, og en Velg-bryter i listens handlingsfelt går nå inn i valgmodus.
