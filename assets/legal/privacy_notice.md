@@ -2,7 +2,7 @@
 
 **Last Updated:** November 27, 2026
 
-LettMat (formerly FoodSavr) ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains what personal data we collect, how we use it, and your rights when you use the LettMat web and mobile applications (the "App").
+LettMat ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains what personal data we collect, how we use it, and your rights when you use the LettMat web and mobile applications (the "App").
 
 ### 1. Operator & Legal Framework
 

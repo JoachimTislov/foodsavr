@@ -1,8 +1,8 @@
-LettMat (tidligere FoodSavr) · Personvernerklæring for testmiljø
+LettMat · Personvernerklæring for testmiljø
 
 Sist oppdatert: 27. november 2026
 
-Denne personvernerklæringen gjelder testmiljøet for LettMat (tidligere FoodSavr). Miljøet kan inneholde ekte personopplysninger. Norsk lov og EUs personvernforordning (GDPR) gjelder.
+Denne personvernerklæringen gjelder testmiljøet for LettMat. Miljøet kan inneholde ekte personopplysninger. Norsk lov og EUs personvernforordning (GDPR) gjelder.
 
 Firebase håndterer innlogging og lagrer opplysninger som e-postadresse, varer, handlelister, samlinger og innstillinger. LettMat bruker opplysningene til å drive appen og teste funksjonene. Strekkodeoppslag sendes til Open Food Facts, og bilder av kvitteringer behandles lokalt på enheten og slettes umiddelbart etter skanning. Hvis du kobler til en støttet dagligvarebutikk i mobilappen, lagrer LettMat tilkoblingstokenene lokalt på enheten din.
 

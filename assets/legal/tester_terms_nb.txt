@@ -1,8 +1,8 @@
-LettMat (tidligere FoodSavr) · Vilkår for bruk i testmiljø
+LettMat · Vilkår for bruk i testmiljø
 
 Sist oppdatert: 27. november 2026
 
-Dette miljøet er til testing av LettMat (tidligere FoodSavr). Du kan bruke ekte husholdningsdata, men det er ingen garanti for at de blir beholdt. Testdata kan bli slettet når som helst, så ta vare på en egen kopi av opplysninger du vil beholde.
+Dette miljøet er til testing av LettMat. Du kan bruke ekte husholdningsdata, men det er ingen garanti for at de blir beholdt. Testdata kan bli slettet når som helst, så ta vare på en egen kopi av opplysninger du vil beholde.
 
 Du må være minst 18 år for å opprette en konto selvstendig, eller 13–17 år med samtykke fra forelder eller foresatt. Du kan slette kontoen din og tilhørende data når som helst på /account/delete (også tilgjengelig på /delete-account).
 

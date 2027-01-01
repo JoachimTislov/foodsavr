@@ -2,7 +2,7 @@
 
 **Last Updated:** November 27, 2026
 
-Welcome to LettMat (formerly FoodSavr)! These Terms of Service ("Terms") govern your use of the LettMat web and mobile applications (the "App") operated by the owner of LettMat as a private person in Norway ("we," "our," or "us"). By accessing or using the App, you agree to these Terms and our Privacy Policy.
+Welcome to LettMat! These Terms of Service ("Terms") govern your use of the LettMat web and mobile applications (the "App") operated by the owner of LettMat as a private person in Norway ("we," "our," or "us"). By accessing or using the App, you agree to these Terms and our Privacy Policy.
 
 ### 1. Eligibility & Your Account
 

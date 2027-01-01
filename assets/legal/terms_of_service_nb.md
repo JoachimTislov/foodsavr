@@ -2,7 +2,7 @@
 
 **Sist oppdatert:** 27. november 2026
 
-Velkommen til LettMat (tidligere FoodSavr)! Disse vilkårene for bruk («Vilkårene») regulerer din bruk av LettMat på nett og mobil («Appen»), som drives av eieren av LettMat som privatperson i Norge («vi», «vår» eller «oss»). Ved å bruke Appen godtar du disse Vilkårene og vår personvernerklæring.
+Velkommen til LettMat! Disse vilkårene for bruk («Vilkårene») regulerer din bruk av LettMat på nett og mobil («Appen»), som drives av eieren av LettMat som privatperson i Norge («vi», «vår» eller «oss»). Ved å bruke Appen godtar du disse Vilkårene og vår personvernerklæring.
 
 ### 1. Aldersgrense og kontoen din
 
