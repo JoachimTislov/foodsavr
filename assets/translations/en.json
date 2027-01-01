@@ -363,7 +363,8 @@
     "recreateTitle": "Product no longer exists",
     "recreateMessage": "Create {name} again with quantity {quantity}?",
     "defaultInventoryName": "Inventory",
-    "defaultShoppingListName": "Shopping list"
+    "defaultShoppingListName": "Shopping list",
+    "titleHint": "Inventory name"
   },
   "common": {
     "undo": "Undo",
