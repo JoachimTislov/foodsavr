@@ -59,7 +59,10 @@
       "maxAuditAgeHours": 26,
       "faultIntakeWorkflow": "ops-maintenance.yml",
       "faultIntakeRunName": "Ops & Maintenance: fault-intake",
-      "faultIntakeAuthJob": "Authenticate to Google Cloud for telemetry polling (WIF)"
+      "faultIntakeAuthJob": "Authenticate to Google Cloud for telemetry polling (WIF)",
+      "feedbackIntakeRunName": "Ops & Maintenance: feedback-intake",
+      "feedbackIntakeEnabledVar": "FEEDBACK_INTAKE_ENABLED",
+      "autoFeedbackPrVar": "AUTO_FEEDBACK_PR_ENABLED"
     },
     "delivery": {
       "promoteWorkflow": "release.yml",

@@ -70,6 +70,9 @@ def _healthy_gh_api(root: Path, endpoint: str) -> tuple[bool, Any, str]:
                 {"name": "RELEASE_TOPOLOGY", "value": "full-channels"},
                 {"name": "AUTO_HEAL_ENABLED", "value": "true"},
                 {"name": "TELEMETRY_POLL_ENABLED", "value": "true"},
+                # Opt-in feedback -> PR pipeline (#934).
+                {"name": "FEEDBACK_INTAKE_ENABLED", "value": "true"},
+                {"name": "AUTO_FEEDBACK_PR_ENABLED", "value": "true"},
                 # Fault intake polls the test environment with its own credentials (#489).
                 {"name": "GCP_WORKLOAD_IDENTITY_PROVIDER_TEST", "value": "projects/1/locations/global/workloadIdentityPools/gh"},
                 {"name": "GCP_TELEMETRY_SERVICE_ACCOUNT_TEST", "value": "telemetry@proj-test.iam.gserviceaccount.com"},
@@ -115,6 +118,8 @@ def _healthy_gh_api(root: Path, endpoint: str) -> tuple[bool, Any, str]:
         return True, {"workflow_runs": [
             {"id": 9200, "conclusion": "success", "status": "completed",
              "display_title": "Ops & Maintenance: fault-intake"},
+            {"id": 9210, "conclusion": "success", "status": "completed",
+             "display_title": "Ops & Maintenance: feedback-intake"},
             {"id": 9001, "conclusion": "success", "status": "completed",
              "display_title": "Ops & Maintenance: web-monitor"},
         ]}, ""
@@ -192,10 +197,11 @@ class TestObserveAgentSystem(unittest.TestCase):
             self.assertEqual(components["agent-implement"]["status"], "Ready")
             self.assertEqual(components["promote-channels"]["status"], "Ready")
             self.assertEqual(report["status"]["phase"], "Ready")
-            self.assertEqual(report["status"]["ready"], "12/12")
+            self.assertEqual(report["status"]["ready"], "13/13")
             self.assertEqual(report["status"]["reconcile"], {"owner": [], "agent": []})
+            self.assertEqual(components["feedback-intake"]["status"], "Ready")
             table = ss.render_table(report)
-            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=12/12", table)
+            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=13/13", table)
             self.assertNotIn("Conditions (not ready):", table)
             self.assertNotIn("Reconcile:", table)
 
@@ -207,7 +213,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             offline=True,
         )
         self.assertEqual(report["status"]["phase"], "Ready")
-        self.assertEqual(report["status"]["ready"], "3/12")
+        self.assertEqual(report["status"]["ready"], "3/13")
         self.assertTrue(report["status"]["offline"])
         remote_comps = [c for c in report["status"]["components"] if c["namespace"] != "control-plane"]
         self.assertTrue(all(c["status"] == "Unknown" and c["reason"] == "OfflineMode" for c in remote_comps))
@@ -382,7 +388,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             )
 
         self.assertEqual(report["status"]["phase"], "NotReady")
-        self.assertEqual(report["status"]["ready"], "5/12")
+        self.assertEqual(report["status"]["ready"], "5/13")
         by_name = {c["name"]: c for c in report["status"]["components"]}
         self.assertEqual(by_name["agent-implement"]["reason"], "MissingHarnessSecrets,MissingAgentApp")
         self.assertEqual(by_name["merge-gate"]["reason"], "MissingReleaseGateApp")
@@ -391,6 +397,10 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertIn("Detect changed areas", by_name["governance"]["message"])
         self.assertEqual(by_name["web-monitor"]["reason"], "LiveProbeFailed,AutoHealDisabled")
         self.assertEqual(by_name["fault-intake"]["reason"], "MissingWIFVars")
+        # The #934 pipeline is strictly opt-in: with FEEDBACK_INTAKE_ENABLED unset it
+        # reports Suspended/FeedbackIntakeDisabled, never a failure.
+        self.assertEqual((by_name["feedback-intake"]["status"], by_name["feedback-intake"]["reason"]),
+                         ("Suspended", "FeedbackIntakeDisabled"))
         # Fault intake reads the _TEST WIF variables, restored by the test environment's infra step (#741).
         self.assertEqual(by_name["fault-intake"]["remediation"],
                          "Run `./foodsavr setup infra gcp --env test --apply` to restore the test environment's GCP WIF variables.")
@@ -681,6 +691,8 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertEqual((by_name["audit"]["status"], by_name["audit"]["reason"]), ("Suspended", "ForkDisabled"))
         self.assertEqual((by_name["fault-intake"]["status"], by_name["fault-intake"]["reason"]),
                          ("Suspended", "ForkDisabled"))
+        self.assertEqual((by_name["feedback-intake"]["status"], by_name["feedback-intake"]["reason"]),
+                         ("Suspended", "ForkDisabled"))
         self.assertEqual(by_name["agentctl"]["status"], "Ready")
 
     def test_fault_intake_reports_auth_failure_from_the_scheduled_poll(self) -> None:
@@ -703,6 +715,51 @@ class TestObserveAgentSystem(unittest.TestCase):
         component = next(c for c in report["status"]["components"] if c["name"] == "fault-intake")
         self.assertEqual((component["status"], component["reason"]), ("Failing", "AuthFailed"))
         self.assertIn("46803156252", component["message"])
+
+    def test_feedback_intake_disabled_by_default_and_failing_run(self) -> None:
+        # Default off: FEEDBACK_INTAKE_ENABLED unset -> Suspended, never Failing (#934).
+        def disabled_gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if endpoint.startswith("repos/{owner}/{repo}/actions/variables"):
+                return True, {"variables": [
+                    {"name": "AUTO_HEAL_ENABLED", "value": "true"},
+                    {"name": "TELEMETRY_POLL_ENABLED", "value": "true"},
+                    {"name": "GCP_WORKLOAD_IDENTITY_PROVIDER_TEST", "value": "projects/1/locations/global/workloadIdentityPools/gh"},
+                    {"name": "GCP_TELEMETRY_SERVICE_ACCOUNT_TEST", "value": "telemetry@proj-test.iam.gserviceaccount.com"},
+                ]}, ""
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=disabled_gh)
+        component = next(c for c in report["status"]["components"] if c["name"] == "feedback-intake")
+        self.assertEqual((component["status"], component["reason"]), ("Suspended", "FeedbackIntakeDisabled"))
+        self.assertIn("FEEDBACK_INTAKE_ENABLED", component["message"])
+        self.assertIn("AUTO_FEEDBACK_PR_ENABLED", component["message"])
+
+        # Enabled, but the latest scheduled run failed -> Failing/IntakeFailed.
+        def failing_gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if "ops-maintenance.yml/runs" in endpoint:
+                return True, {"workflow_runs": [
+                    {"id": 9301, "conclusion": "failure", "status": "completed",
+                     "display_title": "Ops & Maintenance: feedback-intake"},
+                ]}, ""
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=failing_gh)
+        component = next(c for c in report["status"]["components"] if c["name"] == "feedback-intake")
+        self.assertEqual((component["status"], component["reason"]), ("Failing", "IntakeFailed"))
+        self.assertIn("9301", component["message"])
+
+        # Enabled, no run yet -> Unknown/NoIntakeRun.
+        def norun_gh(root: Path, endpoint: str) -> tuple[bool, Any, str]:
+            if "ops-maintenance.yml/runs" in endpoint:
+                return True, {"workflow_runs": [
+                    {"id": 9200, "conclusion": "success", "status": "completed",
+                     "display_title": "Ops & Maintenance: fault-intake"},
+                ]}, ""
+            return _healthy_gh_api(root, endpoint)
+
+        report = ss.observe_agent_system(ROOT, _load_repo_manifest(), _healthy_local(), gh_api=norun_gh)
+        component = next(c for c in report["status"]["components"] if c["name"] == "feedback-intake")
+        self.assertEqual((component["status"], component["reason"]), ("Unknown", "NoIntakeRun"))
 
     def test_promote_reports_daily_validation_failure_when_promotion_succeeded(self) -> None:
         workflows = [
@@ -821,7 +878,7 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertEqual(payload["apiVersion"], ss.API_VERSION)
         self.assertEqual(payload["kind"], ss.KIND)
         self.assertTrue(payload["status"]["offline"])
-        self.assertEqual(len(payload["status"]["components"]), 13)
+        self.assertEqual(len(payload["status"]["components"]), 14)
 
         strict_bad = copy.deepcopy(_load_repo_manifest())
         strict_bad["spec"]["router"]["mode"] = "remote"
