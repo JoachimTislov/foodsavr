@@ -102,6 +102,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | Current widget | Path | Current role | `PAGES` mapping |
 | --- | --- | --- | --- |
 | `ActionDock` | `lib/widgets/common/action_dock.dart` | Groups actions on one edge and gives content the rest of the row | A11 chrome |
+| `AdaptiveRoute` | `lib/widgets/common/adaptive_route.dart` | Presents a full view as a full-screen page on Compact windows and as a fixed-width centered dialog on Medium and Expanded windows (with the `AdaptivePage` route counterpart) | A11 chrome |
 | `AdaptiveSheet` | `lib/widgets/common/adaptive_sheet.dart` | Presents one body widget as a modal bottom sheet on Compact windows and as a centered dialog on Medium and Expanded windows | A11 chrome |
 | `AppBreadcrumbs` | `lib/widgets/common/app_breadcrumbs.dart` | Full-width breadcrumb bar around nested routes on medium and expanded windows. | A11 chrome |
 | `AppNavigationRail` | `lib/widgets/common/app_navigation_rail.dart` | Material 3 navigation rail with optional extended labels, footer, and task bar; square top-right corner. | A11 chrome |
