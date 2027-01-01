@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -197,11 +198,11 @@ class TestObserveAgentSystem(unittest.TestCase):
             self.assertEqual(components["agent-implement"]["status"], "Ready")
             self.assertEqual(components["promote-channels"]["status"], "Ready")
             self.assertEqual(report["status"]["phase"], "Ready")
-            self.assertEqual(report["status"]["ready"], "13/13")
+            self.assertEqual(report["status"]["ready"], "14/14")
             self.assertEqual(report["status"]["reconcile"], {"owner": [], "agent": []})
             self.assertEqual(components["feedback-intake"]["status"], "Ready")
             table = ss.render_table(report)
-            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=13/13", table)
+            self.assertIn("AgentSystem/foodsavr  phase=Ready  ready=14/14", table)
             self.assertNotIn("Conditions (not ready):", table)
             self.assertNotIn("Reconcile:", table)
 
@@ -213,7 +214,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             offline=True,
         )
         self.assertEqual(report["status"]["phase"], "Ready")
-        self.assertEqual(report["status"]["ready"], "3/13")
+        self.assertEqual(report["status"]["ready"], "4/14")
         self.assertTrue(report["status"]["offline"])
         remote_comps = [c for c in report["status"]["components"] if c["namespace"] != "control-plane"]
         self.assertTrue(all(c["status"] == "Unknown" and c["reason"] == "OfflineMode" for c in remote_comps))
@@ -388,7 +389,7 @@ class TestObserveAgentSystem(unittest.TestCase):
             )
 
         self.assertEqual(report["status"]["phase"], "NotReady")
-        self.assertEqual(report["status"]["ready"], "5/13")
+        self.assertEqual(report["status"]["ready"], "6/14")
         by_name = {c["name"]: c for c in report["status"]["components"]}
         self.assertEqual(by_name["agent-implement"]["reason"], "MissingHarnessSecrets,MissingAgentApp")
         self.assertEqual(by_name["merge-gate"]["reason"], "MissingReleaseGateApp")
@@ -878,7 +879,7 @@ class TestObserveAgentSystem(unittest.TestCase):
         self.assertEqual(payload["apiVersion"], ss.API_VERSION)
         self.assertEqual(payload["kind"], ss.KIND)
         self.assertTrue(payload["status"]["offline"])
-        self.assertEqual(len(payload["status"]["components"]), 14)
+        self.assertEqual(len(payload["status"]["components"]), 15)
 
         strict_bad = copy.deepcopy(_load_repo_manifest())
         strict_bad["spec"]["router"]["mode"] = "remote"
@@ -895,6 +896,79 @@ class TestObserveAgentSystem(unittest.TestCase):
             self.assertEqual(proc_strict.returncode, 1)
             self.assertIn("decision-router — degraded.", proc_strict.stdout)
             self.assertNotIn("\nReconcile:", proc_strict.stdout)
+
+
+class TestVibeTrust(unittest.TestCase):
+    def _home(self, tmpdir: str, toml: str | None) -> Path:
+        home = Path(tmpdir)
+        if toml is not None:
+            (home / ".vibe").mkdir(parents=True, exist_ok=True)
+            (home / ".vibe/trusted_folders.toml").write_text(toml, encoding="utf-8")
+        return home
+
+    def test_none_when_vibe_not_installed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            home = self._home(tmpdir, None)
+            with unittest.mock.patch("shutil.which", return_value=None):
+                self.assertIsNone(ss.vibe_trust_status(ROOT, home=home))
+
+    def test_trusted_exact_and_parent_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir) / "wt" / "checkout"
+            root.mkdir(parents=True)
+            home = self._home(tmpdir, 'trusted = ["%s"]\nuntrusted = []\n' % (Path(tmpdir) / "wt").as_posix())
+            trust = ss.vibe_trust_status(root, home=home)
+            self.assertTrue(trust["installed"])
+            self.assertTrue(trust["trusted"])
+
+    def test_untrusted_worktree_and_untrusted_list(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir) / "wt"
+            root.mkdir()
+            home = self._home(tmpdir, 'trusted = ["/elsewhere"]\nuntrusted = []\n')
+            trust = ss.vibe_trust_status(root, home=home)
+            self.assertFalse(trust["trusted"])
+            self.assertNotIn("error", trust)
+            home2 = self._home(tmpdir, 'trusted = ["%s"]\nuntrusted = ["%s"]\n' % (tmpdir, root.as_posix()))
+            self.assertFalse(ss.vibe_trust_status(root, home=home2)["trusted"])
+
+    def test_missing_or_broken_toml_reports_error_not_trusted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            home = Path(tmpdir)
+            (home / ".vibe").mkdir(parents=True)  # Vibe installed, but no trusted_folders.toml
+            trust = ss.vibe_trust_status(ROOT, home=home)
+            self.assertFalse(trust["trusted"])
+            self.assertIn("not found", trust["error"])
+            (home / ".vibe/trusted_folders.toml").write_text("trusted = [unclosed\n", encoding="utf-8")
+            trust = ss.vibe_trust_status(ROOT, home=home)
+            self.assertFalse(trust["trusted"])
+            self.assertIn("cannot parse", trust["error"])
+
+    def test_component_warns_only_when_vibe_installed_and_untrusted(self) -> None:
+        manifest = _load_repo_manifest()
+        local = _healthy_local()
+        report = ss.observe_agent_system(ROOT, manifest, local, offline=True)
+        by_name = {c["name"]: c for c in report["status"]["components"]}
+        self.assertEqual(by_name["vibe-trust"]["status"], "Ready")
+        self.assertEqual(by_name["vibe-trust"]["reason"], "VibeNotInstalled")
+
+        local = _healthy_local()
+        local.vibe_trust = {"installed": True, "trusted_folders_file": "/home/x/.vibe/trusted_folders.toml", "trusted": True}
+        report = ss.observe_agent_system(ROOT, manifest, local, offline=True)
+        by_name = {c["name"]: c for c in report["status"]["components"]}
+        self.assertEqual(by_name["vibe-trust"]["reason"], "TrustedFolder")
+
+        local = _healthy_local()
+        local.vibe_trust = {"installed": True, "trusted_folders_file": "/home/x/.vibe/trusted_folders.toml", "trusted": False}
+        report = ss.observe_agent_system(ROOT, manifest, local, offline=True)
+        component = next(c for c in report["status"]["components"] if c["name"] == "vibe-trust")
+        self.assertEqual(component["status"], "Degraded")
+        self.assertEqual(component["reason"], "UntrustedFolder")
+        self.assertEqual(component["owner"], "owner")
+        self.assertIn("#931", component["message"])
+        self.assertIn("never edit that file", component["remediation"])
+        self.assertEqual(report["status"]["phase"], "Degraded")
+        self.assertIn("control-plane/vibe-trust", report["status"]["reconcile"]["owner"][0]["component"])
 
 
 class TestGhProbe(unittest.TestCase):

@@ -23,6 +23,11 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
+try:
+    import yaml
+except ImportError:  # PyYAML is optional; without it the strict frontmatter check is skipped
+    yaml = None  # type: ignore[assignment]
+
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 AUDIENCES = {"agent", "human"}
 HARNESS_COMMANDS = {"clear", "compact"}
@@ -127,6 +132,40 @@ def parse_skill(path: Path) -> Skill:
             if value.strip():
                 skill.metadata[key.strip()] = unquote(value)
     return skill
+
+
+def frontmatter_block(path: Path) -> str | None:
+    """The raw YAML block between the `---` fences, or None when absent."""
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---\n"):
+        return None
+    end = text.find("\n---", 4)
+    if end < 0:
+        return None
+    return text[4:end]
+
+
+def yaml_frontmatter_errors(root: Path, skills: list[Skill]) -> list[str]:
+    """Strict YAML parsers (e.g. Mistral Vibe's skill loader) reject unquoted colons in
+    scalars, which makes a skill silently fail to load (#931); catch that here."""
+    if yaml is None:
+        return []
+    errors = []
+    for skill in skills:
+        where = skill.path.relative_to(root)
+        block = frontmatter_block(skill.path)
+        if block is None:
+            errors.append(f"{where}: missing frontmatter block")
+            continue
+        try:
+            parsed = yaml.safe_load(block)
+        except yaml.YAMLError as error:
+            detail = str(error).splitlines()[0]
+            errors.append(f"{where}: frontmatter is not valid YAML ({detail}); quote scalar values containing colons")
+            continue
+        if not isinstance(parsed, dict):
+            errors.append(f"{where}: frontmatter must be a YAML mapping")
+    return errors
 
 
 def uses(skill: Skill, skills: list[Skill]) -> list[str]:
@@ -257,7 +296,7 @@ def validation_errors(root: Path, skills: list[Skill] | None = None) -> list[str
         for document in sorted(skill.path.parent.rglob("*.md")):
             for name in sorted(referenced_skills(document.read_text(encoding="utf-8")) - names):
                 errors.append(f"{document.relative_to(root)}: references unknown skill {name}")
-    return errors + graph_errors(skills) + owner_only_errors(root, skills) + alias_errors(root, skills)
+    return errors + yaml_frontmatter_errors(root, skills) + graph_errors(skills) + owner_only_errors(root, skills) + alias_errors(root, skills)
 
 
 def owner_only_errors(root: Path, skills: list[Skill]) -> list[str]:

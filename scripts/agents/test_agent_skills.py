@@ -140,6 +140,22 @@ class SkillCatalogTest(unittest.TestCase):
         self.assertIn("human skills set disable-model-invocation: true", errors)
         self.assertIn("references unknown skill gone", errors)
 
+    def test_validation_rejects_unquoted_colon_in_frontmatter(self) -> None:
+        # Strict YAML parsers (e.g. Mistral Vibe's skill loader) reject this (#931).
+        write(self.root / ".agents/skills/colony/SKILL.md",
+              "---\nname: colony\ndescription: Triage issues: verify the claim, write the brief.\nmetadata:\n  audience: agent\n---\n\nBody.\n")
+        errors = "\n".join(agent_skills.validation_errors(self.root, self.catalog()))
+        self.assertIn(".agents/skills/colony/SKILL.md: frontmatter is not valid YAML", errors)
+        self.assertIn("quote scalar values containing colons", errors)
+
+    def test_validation_accepts_quoted_colon_and_rejects_non_mapping_frontmatter(self) -> None:
+        write(self.root / ".agents/skills/colony/SKILL.md",
+              "---\nname: colony\ndescription: \"Triage issues: verify the claim, write the brief.\"\nmetadata:\n  audience: agent\n---\n\nBody.\n")
+        self.assertEqual([], agent_skills.validation_errors(self.root, self.catalog()))
+        write(self.root / ".agents/skills/colony/SKILL.md", "---\n- just\n- a\n- list\n---\n\nBody.\n")
+        errors = "\n".join(agent_skills.validation_errors(self.root, self.catalog()))
+        self.assertIn("frontmatter must be a YAML mapping", errors)
+
     def test_workflows_accept_only_autonomous_agent_skills(self) -> None:
         errors = agent_skills.workflow_skill_errors(self.root, ["build", "plan", "retro", "missing"])
         self.assertEqual([

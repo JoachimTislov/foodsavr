@@ -1,6 +1,6 @@
 ---
 name: knowledge
-description: Cited repo intel from Repowise, Git, GitHub, harness history: what exists, what depends on what, why code exists, past sessions.
+description: "Cited repo intel from Repowise, Git, GitHub, harness history: what exists, what depends on what, why code exists, past sessions."
 metadata:
   audience: agent
   chain: "feedback, domain, decision, triage, diagnosing-bugs"

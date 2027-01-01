@@ -1,6 +1,6 @@
 ---
 name: bug-fix
-description: Bug chain end to end: reproduce, file bug issue, land fix PR, file escape-gap issue. Use for tracked defects.
+description: "Bug chain end to end: reproduce, file bug issue, land fix PR, file escape-gap issue. Use for tracked defects."
 metadata:
   audience: agent
 ---

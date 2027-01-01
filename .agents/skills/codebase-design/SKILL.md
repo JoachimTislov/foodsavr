@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Vocabulary for designing deep modules: interfaces, seams, testability. Use when designing or deepening a module.
+description: "Vocabulary for designing deep modules: interfaces, seams, testability. Use when designing or deepening a module."
 metadata:
   audience: agent
   chain: "tdd, improve-codebase-architecture, queue-planner"
