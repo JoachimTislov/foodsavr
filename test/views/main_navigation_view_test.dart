@@ -490,6 +490,40 @@ void main() {
     expect(find.byTooltip('settings.title'), findsOneWidget);
   });
 
+  testWidgets('hiding ModeFab from its own menu persists and restores', (
+    tester,
+  ) async {
+    await getIt.reset();
+    final repository = InMemoryPreferencesRepository();
+    final preferences = signedInPreferences(repository);
+    final switcher = ModeSwitcherService(preferences);
+    getIt.registerSingleton<PreferencesController>(preferences);
+    getIt.registerSingleton<ModeSwitcherService>(switcher);
+    addTearDown(() async {
+      switcher.dispose();
+      preferences.dispose();
+      await getIt.reset();
+    });
+
+    await pump(tester, 400, buildRouter());
+    expect(find.byType(ModeFab), findsOneWidget);
+
+    await tester.tap(find.byKey(ModeFab.fabKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ModeFab.hideKey));
+    await tester.pumpAndSettle();
+
+    expect(preferences.showModeButton, isFalse);
+    expect(switcher.showModeButton, isFalse);
+    expect(find.byType(ModeFab), findsNothing);
+    expect(find.byKey(const Key('mode-fab-clearance')), findsNothing);
+
+    await switcher.setShowModeButton(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(ModeFab), findsOneWidget);
+    expect(find.byKey(const Key('mode-fab-clearance')), findsOneWidget);
+  });
+
   testWidgets(
     'a hidden shopping-list branch that is open marks no rail destination',
     (tester) async {

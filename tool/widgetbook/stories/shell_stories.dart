@@ -162,6 +162,49 @@ WidgetbookCategory buildShellStories() {
               );
             },
           ),
+          WidgetbookUseCase(
+            name: 'Open menu with hide action',
+            builder: (context) {
+              return const DesignComparisonFrame(
+                widgetPath: 'lib/widgets/common/mode_fab.dart',
+                targetSubdir: 'modes/switcher-open',
+                child: Scaffold(
+                  body: Align(
+                    alignment: Alignment.bottomRight,
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: ModeFab(
+                        items: [
+                          ModeFabItem(
+                            id: 'dashboard',
+                            icon: Icons.home_outlined,
+                            selectedIcon: Icons.home,
+                            label: 'Dashboard',
+                          ),
+                          ModeFabItem(
+                            id: 'shopping',
+                            icon: Icons.shopping_cart_outlined,
+                            selectedIcon: Icons.shopping_cart,
+                            label: 'Shopping',
+                          ),
+                          ModeFabItem(
+                            id: 'inventory',
+                            icon: Icons.inventory_2_outlined,
+                            selectedIcon: Icons.inventory_2,
+                            label: 'Inventory',
+                          ),
+                        ],
+                        selectedId: 'shopping',
+                        open: true,
+                        onSelected: _ignoreMode,
+                        onHide: _ignoreHide,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         ],
       ),
       WidgetbookComponent(
@@ -264,6 +307,8 @@ WidgetbookCategory buildShellStories() {
 }
 
 void _ignoreMode(String _) {}
+
+void _ignoreHide() {}
 
 class _ShellTaskBarPreview extends StatelessWidget {
   const _ShellTaskBarPreview();

@@ -1,3 +1,7 @@
+## 2027-01-01
+
+- Settings → Mode switcher now holds the Show mode button switch (moved from Functionality), and the floating mode button's menu has a Hide mode button action, so the mode switcher can be hidden and shown again without leaving it.
+
 ## 2026-12-31
 
 - Shopping-list rows no longer show a trailing three-dot menu; their actions live in the long-press/right-click quick actions, and a Select toggle in the list's action dock now enters selection mode.

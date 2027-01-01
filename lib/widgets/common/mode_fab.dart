@@ -36,6 +36,7 @@ class ModeFab extends StatelessWidget {
   static const double height = AppSizes.controlLarge;
   static const double peekSize = AppSizes.iconBox;
   static const Key fabKey = Key('mode-fab');
+  static const Key hideKey = Key('mode-fab-hide');
 
   final List<ModeFabItem> items;
   final String selectedId;
@@ -44,6 +45,7 @@ class ModeFab extends StatelessWidget {
   final bool open;
   final VoidCallback? onPeekTap;
   final ValueChanged<bool>? onOpenChanged;
+  final VoidCallback? onHide;
   final bool dockLeft;
 
   const ModeFab({
@@ -55,6 +57,7 @@ class ModeFab extends StatelessWidget {
     this.open = false,
     this.onPeekTap,
     this.onOpenChanged,
+    this.onHide,
     this.dockLeft = false,
   });
 
@@ -102,6 +105,12 @@ class ModeFab extends StatelessWidget {
             secondary: secondary,
             selectedId: active.id,
             onSelected: _select,
+            onHide: onHide == null
+                ? null
+                : () {
+                    onOpenChanged?.call(false);
+                    onHide?.call();
+                  },
           ),
           const SizedBox(height: Material3Config.spacing12),
         ],
@@ -203,12 +212,14 @@ class _ModeFabMenu extends StatelessWidget {
   final List<ModeFabItem> secondary;
   final String selectedId;
   final ValueChanged<String> onSelected;
+  final VoidCallback? onHide;
 
   const _ModeFabMenu({
     required this.primary,
     required this.secondary,
     required this.selectedId,
     required this.onSelected,
+    this.onHide,
   });
 
   @override
@@ -242,6 +253,10 @@ class _ModeFabMenu extends StatelessWidget {
                     selected: item.id == selectedId,
                     onTap: () => onSelected(item.id),
                   ),
+              ],
+              if (onHide != null) ...[
+                const Divider(height: Material3Config.spacing12),
+                _ModeFabHideTile(onTap: onHide!),
               ],
             ],
           ),
@@ -332,6 +347,53 @@ class _ModeFabOption extends StatelessWidget {
                 child: selected
                     ? Icon(Icons.check, size: 18, color: foreground)
                     : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom entry of the open [ModeFab] menu that hides the floating button.
+class _ModeFabHideTile extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _ModeFabHideTile({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final label = 'modeFab.hideModeButton'.tr();
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        key: ModeFab.hideKey,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Material3Config.radiusMedium),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppSizes.iconBox),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Material3Config.spacing12,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.visibility_off_outlined,
+                size: 20,
+                color: colors.onSurface,
+              ),
+              const SizedBox(width: Material3Config.spacing12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
             ],
           ),

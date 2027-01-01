@@ -25,6 +25,7 @@ void main() {
     VoidCallback? onPeekTap,
     ValueChanged<bool>? onOpenChanged,
     ValueChanged<String>? onSelected,
+    VoidCallback? onHide,
   }) {
     return tester.pumpWidget(
       MaterialApp(
@@ -37,6 +38,7 @@ void main() {
             onPeekTap: onPeekTap,
             onOpenChanged: onOpenChanged,
             onSelected: onSelected ?? (_) {},
+            onHide: onHide,
           ),
         ),
       ),
@@ -67,6 +69,31 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
     await tester.tap(find.text('Dashboard'));
     expect(selected, 'dashboard');
+  });
+
+  testWidgets('open menu hide action closes the menu and hides', (
+    tester,
+  ) async {
+    var hidden = false;
+    final opens = <bool>[];
+    await pump(
+      tester,
+      open: true,
+      onHide: () => hidden = true,
+      onOpenChanged: opens.add,
+    );
+
+    expect(find.byKey(ModeFab.hideKey), findsOneWidget);
+    await tester.tap(find.byKey(ModeFab.hideKey));
+    expect(hidden, isTrue);
+    expect(opens, [false]);
+  });
+
+  testWidgets('without onHide the open menu has no hide action', (
+    tester,
+  ) async {
+    await pump(tester, open: true);
+    expect(find.byKey(ModeFab.hideKey), findsNothing);
   });
 
   testWidgets('one mode renders nothing', (tester) async {

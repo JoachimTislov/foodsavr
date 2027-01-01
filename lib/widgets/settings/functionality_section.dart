@@ -24,7 +24,6 @@ import 'dashboard_action_section.dart';
 import 'domain_lifecycle_section.dart';
 import 'settings_section.dart';
 import 'settings_tile.dart';
-import 'show_mode_button_settings.dart';
 
 /// How the app behaves: windows, action placement, domains and camera
 /// access. Modes and module hiding are their own Settings sections (#1161).
@@ -88,8 +87,6 @@ class FunctionalitySection extends StatelessWidget {
         const ActionEdgeSettings(),
         gap,
         const DashboardActionSettings(),
-        gap,
-        const ShowModeButtonSettings(),
         gap,
         if (showConnections) ...[
           OAuthConnectionsList(controller: connections),

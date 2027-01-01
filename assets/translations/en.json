@@ -591,7 +591,8 @@
     "close": "Close",
     "moreViews": "More views",
     "more": "More",
-    "switchModeCurrent": "Switch mode, current: {mode}"
+    "switchModeCurrent": "Switch mode, current: {mode}",
+    "hideModeButton": "Hide mode button"
   },
   "not_found": {
     "title": "Page not found",
@@ -1047,7 +1048,6 @@
       "actionEdgeLeading": "Leading",
       "dashboardActions": "Dashboard actions",
       "dashboardActionsHelp": "Choose which optional actions appear under Quick Actions. Import always stays.",
-      "modeButtonTitle": "Mode button",
       "showModeButton": "Show mode button",
       "showModeButtonHelp": "When off, compact and medium windows hide the floating mode button. Modes stay available from Settings, the dashboard, and the wide rail."
     },

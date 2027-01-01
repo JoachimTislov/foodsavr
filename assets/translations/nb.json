@@ -591,7 +591,8 @@
     "close": "Lukk",
     "moreViews": "Flere visninger",
     "more": "Mer",
-    "switchModeCurrent": "Bytt modus, gjeldende: {mode}"
+    "switchModeCurrent": "Bytt modus, gjeldende: {mode}",
+    "hideModeButton": "Skjul modusknapp"
   },
   "not_found": {
     "title": "Fant ikke siden",
@@ -1047,7 +1048,6 @@
       "actionEdgeLeading": "Før innholdet",
       "dashboardActions": "Dashbordhandlinger",
       "dashboardActionsHelp": "Velg hvilke valgfrie handlinger som vises under Hurtighandlinger. Importer vises alltid.",
-      "modeButtonTitle": "Modusknapp",
       "showModeButton": "Vis modusknapp",
       "showModeButtonHelp": "Når den er av, skjuler kompakte og mellomstore vinduer den flytende modusknappen. Moduser forblir tilgjengelige fra Innstillinger, dashbordet og den brede skinnen."
     },
