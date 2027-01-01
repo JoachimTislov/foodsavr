@@ -257,7 +257,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `CatalogReviewSection` | `lib/widgets/settings/catalog_review_section.dart` | Settings entry to the global-registry review queue, visible to admins. | F3 |
 | `ConnectedBadge` | `lib/widgets/settings/connected_badge.dart` | Status badge of a linked sign-in provider. | F3 |
 | `CustomModeSheet` | `lib/widgets/settings/custom_mode_sheet.dart` | Adaptive sheet for adding or editing a state-constrained custom mode. | F13 |
-| `DashboardActionSettings` | `lib/widgets/settings/dashboard_action_section.dart` | Lets the user choose which optional dashboard actions appear under Quick Actions (#810) | F3 |
+| `DashboardActionSettings` | `lib/widgets/settings/dashboard_action_section.dart` | Lets the user choose which optional dashboard actions appear under Quick Actions (#810); an action whose gating module is off shows as off and disabled (#1247) | F3 |
 | `DataExportSection` | `lib/widgets/settings/data_export_section.dart` | Exports the user's data: one tap on compact windows, granular selection on wider ones. | F3 |
 | `DomainLifecycleSection` | `lib/widgets/settings/domain_lifecycle_section.dart` | Lets the user pause and resume the domains they control (ADR 0013) | F3 |
 | `exportCollectionTypeLabel` | `lib/widgets/settings/export_collection_type_label.dart` | Localized inventory or shopping-list label for export. | F3 |
@@ -268,7 +268,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `FeatureModulesSection` | `lib/widgets/settings/feature_modules_section.dart` | Lets the user hide the feature modules they do not use (ADR 0008) | F3 |
 | `FunctionalitySection` | `lib/widgets/settings/functionality_section.dart` | How the app behaves: windows, action placement, modules, domains, camera access, store connections, and Show mode button. | F3 |
 | `ModeConfigRow` | `lib/widgets/settings/mode_config_row.dart` | Settings row for one predefined mode (enable, Root or Sole mode lock, reorder), plus `CustomModeConfigRow` for custom modes with edit and delete. | F13 |
-| `ModeSwitcherSection` | `lib/widgets/settings/mode_switcher_section.dart` | Inline Mode switcher card: predefined modes, up to three custom modes with Undo, FAB edge, and start mode. | F13 |
+| `ModeSwitcherSection` | `lib/widgets/settings/mode_switcher_section.dart` | Inline Mode switcher card: predefined modes, up to three custom modes with Undo, mode button visibility (#1242, #1247), FAB edge, and start mode. | F13 |
 | `BehaviorSettings` | `lib/widgets/settings/functionality_section.dart` | Account-synced behavior preferences. | F3 |
 | `PasswordActionTile` | `lib/widgets/settings/password_action_tile.dart` | "Add password" for accounts that only sign in through a social provider, and "Forgot password" for accounts that have one | F3 |
 | `passwordErrorMessage` | `lib/widgets/settings/password_error_message.dart` | Explains why adding or resetting a password failed. | F3 |

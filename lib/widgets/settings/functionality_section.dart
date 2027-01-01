@@ -26,7 +26,8 @@ import 'settings_section.dart';
 import 'settings_tile.dart';
 
 /// How the app behaves: windows, action placement, domains and camera
-/// access. Modes and module hiding are their own Settings sections (#1161).
+/// access. Modes, module hiding, and the mode button live in their own
+/// Settings sections (#1161, #1247).
 class FunctionalitySection extends StatelessWidget {
   final CameraPreferenceService camera;
   final Logger logger;

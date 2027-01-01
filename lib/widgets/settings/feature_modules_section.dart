@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/app_mode_service.dart';
 import '../../services/feature_module_registry.dart';
 import '../../services/feature_module_resolver.dart';
 import 'settings_icon.dart';
@@ -10,10 +11,19 @@ import 'settings_section.dart';
 /// Lets the user hide the feature modules they do not use (ADR 0008). Lists
 /// the modules that are hideable and otherwise available; the choice syncs
 /// with the account preferences. Shows nothing when no module qualifies.
+///
+/// A module whose UI surface the active mode preset hides (#952) stays on
+/// here — hiding a module is the account-level switch, the mode is
+/// presentation only — but the row says so, so Modules and Modes never read
+/// as contradictory (#1247).
 class FeatureModulesSection extends StatelessWidget {
   final FeatureModuleResolver resolver;
 
-  const FeatureModulesSection({super.key, required this.resolver});
+  /// The active mode preset, when one is wired up; its hidden surfaces are
+  /// called out on the rows they affect.
+  final AppModeService? modes;
+
+  const FeatureModulesSection({super.key, required this.resolver, this.modes});
 
   /// The label and icon of a hideable module; null for one without a label,
   /// which is then not offered.
@@ -55,10 +65,14 @@ class FeatureModulesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuilds translated labels when the language changes.
+    // Rebuilds translated labels when the language changes, and rows when the
+    // active mode preset changes what it hides.
     context.locale;
+    final modes = this.modes;
     return ListenableBuilder(
-      listenable: resolver,
+      listenable: modes == null
+          ? resolver
+          : Listenable.merge([resolver, modes]),
       builder: (context, _) {
         final modules = resolver.modules;
         final offered = [
@@ -80,6 +94,14 @@ class FeatureModulesSection extends StatelessWidget {
                 ),
                 secondary: SettingsIcon(icon),
                 title: SettingsRowTitle(label),
+                // The active mode preset hides this module's UI surface,
+                // without the module itself being turned off.
+                subtitle:
+                    modes != null &&
+                        !modules.hidden.contains(id) &&
+                        !modes.showsUi(id)
+                    ? Text('settings.modules.hiddenByMode'.tr())
+                    : null,
                 value: !modules.hidden.contains(id),
                 // Disabled while a module it depends on is hidden.
                 onChanged: modules.hidden.contains(id) || modules.isEnabled(id)
