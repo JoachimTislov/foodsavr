@@ -39,6 +39,7 @@ Never mix the two: Widgetbook renders `WIDGETS` (live Flutter code) side-by-side
 | [PR_PLAN.md](PR_PLAN.md) | Ordered pull-request roadmap: **PR 0 (Design)** → **PR 1 (Widgetbook)** → **PR 2–PR 11 (App Migration)** |
 | [src/](src/) | Runnable source implementation (`build.mjs`, tokens, 33 components, 17 screens, 11 flows) generating every PNG + `map.html` |
 | [renders/](renders/) | Tracked PNG approval pack (**172 PNGs**: 161 page renders + 11 flow overview boards) |
+| [legacy/](legacy/) | Frozen snapshot of the **legacy live UI** (real Flutter renders captured from `origin/develop`, browsable via [legacy/index.html](legacy/index.html) + `legacy/manifest.json`) |
 
 ## Updating PNG renders & HTML map
 
@@ -50,6 +51,16 @@ node design/src/build.mjs --only products # rebuild only matching screens/flows 
 node design/src/build.mjs --no-render     # rebuild design/map.html + HTML previews only (gitignored design/src/.build/)
 node design/src/tools/check-map.mjs       # verify map.json <-> map.html <-> renders/ integrity & freshness
 ```
+
+## Snapshotting the legacy UI (`legacy/`)
+
+Before a design-overhaul wave overwrites legacy screens in `lib/`, freeze what the live app currently renders into [legacy/](legacy/):
+
+```sh
+python3 scripts/design/snapshot_legacy.py   # build harness + capture all screens into design/legacy/
+```
+
+The script builds the headless harness `tool/design_snapshot/main.dart` (which reuses the `tool/widgetbook/` in-memory fixtures to render the real legacy views), serves it locally, and screenshots each screen — Dashboard, Shell/Navigation Rail, Inventory, Inventory Detail, Shopping List, Expiry, Activity, Settings, Product Detail/Form, Import/Modals — with headless Chrome at Compact `390`, Medium `768`, and Expanded `1280` (dark-theme samples at compact and expanded). It writes `legacy/screens/*.png`, `legacy/manifest.json` (source commit SHA, capture timestamp, screen/viewport inventory), and regenerates the self-contained gallery `legacy/index.html`. `/design/legacy/` is published alongside `/design/` and `/widgetbook/` by `scripts/web/assemble_channel_design.py`. Re-run the script at each new legacy baseline; the gallery always reflects the latest committed snapshot.
 
 ## Accepted target
 

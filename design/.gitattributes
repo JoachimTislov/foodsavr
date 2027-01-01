@@ -1,3 +1,5 @@
 # Generated artifacts: collapse in GitHub diffs and keep PNGs binary.
 map.html linguist-generated=true
 renders/** binary linguist-generated=true
+legacy/index.html linguist-generated=true
+legacy/screens/** binary linguist-generated=true

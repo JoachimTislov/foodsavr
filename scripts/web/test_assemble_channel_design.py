@@ -17,10 +17,14 @@ def _repo_fixture(tmp: str) -> tuple[Path, Path]:
     (repo / "tool/widgetbook").mkdir(parents=True)
     (repo / "tool/widgetbook/main.dart").write_text("// catalog\n")
     (repo / "design/renders/pages").mkdir(parents=True)
+    (repo / "design/legacy/screens").mkdir(parents=True)
     (repo / "design/index.html").write_text("<html>design</html>\n")
     (repo / "design/map.html").write_text("<html>map</html>\n")
     (repo / "design/map.json").write_text("{}\n")
     (repo / "design/renders/pages/screen.png").write_bytes(b"png")
+    (repo / "design/legacy/index.html").write_text("<html>legacy</html>\n")
+    (repo / "design/legacy/manifest.json").write_text("{}\n")
+    (repo / "design/legacy/screens/dashboard-compact.png").write_bytes(b"png")
     build_web = repo / "build/web"
     build_web.mkdir(parents=True)
     (build_web / "main.dart.js").write_text("release-app")
@@ -58,10 +62,12 @@ class AssembleChannelDesignTest(unittest.TestCase):
             self.assertTrue((build_web / "design/index.html").is_file())
             self.assertTrue((build_web / "design/map.html").is_file())
             self.assertTrue((build_web / "design/renders/pages/screen.png").is_file())
-            self.assertEqual(
-                json.loads((build_web / "design/channel.json").read_text())["channel"],
-                "stable",
-            )
+            self.assertTrue((build_web / "design/legacy/index.html").is_file())
+            self.assertTrue((build_web / "design/legacy/manifest.json").is_file())
+            self.assertTrue((build_web / "design/legacy/screens/dashboard-compact.png").is_file())
+            design_channel = json.loads((build_web / "design/channel.json").read_text())
+            self.assertEqual(design_channel["channel"], "stable")
+            self.assertEqual(design_channel["legacy"], "/design/legacy/")
             self.assertEqual(
                 json.loads((build_web / "widgetbook/channel.json").read_text())["sha"],
                 "deadbeef",

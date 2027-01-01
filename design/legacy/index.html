@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FoodSavr legacy UI snapshot</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f8fa; --card: #ffffff; --text: #0f172a; --muted: #475569;
+      --accent: #00687b; --border: #d0d7de;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1116; --card: #151f2b; --text: #e2e8f0; --muted: #94a3b8;
+        --accent: #4dd0e8; --border: #263545;
+      }
+    }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); }
+    main { max-width: 1200px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    p { color: var(--muted); line-height: 1.5; }
+    .meta { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 8px; font-size: 13px; }
+    .meta span, .meta a { background: var(--card); border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px 10px; color: var(--accent); text-decoration: none; }
+    section { margin-top: 36px; }
+    section h2 { font-size: 19px; margin: 0 0 4px; }
+    section .src { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    figure { margin: 0; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; }
+    figure img { display: block; width: 100%; height: auto; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff; }
+    figcaption { font-size: 12px; color: var(--muted); padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>FoodSavr legacy UI snapshot</h1>
+    <p>Rendered from the live Flutter legacy screens at the source commit below, captured before
+      target-design PRs overwrite them. Compare side-by-side with the current target renders in the
+      <a href="../map.html">design map</a> or the <a href="../index.html">design channel page</a>.</p>
+    <div class="meta" id="meta"></div>
+    <div id="screens"></div>
+  </main>
+  <script id="snapshot-data" type="application/json">{"schema": "foodsavr-design-legacy-snapshot/1", "sourceCommit": "0e3832c18ea28cac377ac8f21311c66210d01c85", "baseline": "a24b2f9ad257f3a4bba2eeac4f25590c406576bf", "capturedAt": "2027-01-01T00:38:23+00:00", "generator": "scripts/design/snapshot_legacy.py via tool/design_snapshot/main.dart + headless Chrome", "viewports": [{"id": "compact", "width": 390, "height": 844, "scaleFactor": 2.0}, {"id": "medium", "width": 768, "height": 1024, "scaleFactor": 2.0}, {"id": "expanded", "width": 1280, "height": 800, "scaleFactor": 1.0}], "screens": [{"id": "dashboard", "label": "Dashboard", "source": "tool/design_snapshot/main.dart \u2192 dashboard", "shots": [{"file": "screens/dashboard-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 132135}, {"file": "screens/dashboard-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 131558}, {"file": "screens/dashboard-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 206814}, {"file": "screens/dashboard-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 94009}, {"file": "screens/dashboard-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 94876}]}, {"id": "shell", "label": "Shell / Navigation Rail", "source": "tool/design_snapshot/main.dart \u2192 shell", "shots": [{"file": "screens/shell-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 122991}, {"file": "screens/shell-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 121116}, {"file": "screens/shell-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 197959}, {"file": "screens/shell-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 101964}, {"file": "screens/shell-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 102092}]}, {"id": "inventory", "label": "Inventory", "source": "tool/design_snapshot/main.dart \u2192 inventory", "shots": [{"file": "screens/inventory-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 38721}, {"file": "screens/inventory-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 36745}, {"file": "screens/inventory-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 45516}, {"file": "screens/inventory-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 25875}, {"file": "screens/inventory-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 27045}]}, {"id": "inventory-detail", "label": "Inventory Detail", "source": "tool/design_snapshot/main.dart \u2192 inventory-detail", "shots": [{"file": "screens/inventory-detail-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 89276}, {"file": "screens/inventory-detail-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 86916}, {"file": "screens/inventory-detail-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 96564}, {"file": "screens/inventory-detail-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 45227}, {"file": "screens/inventory-detail-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 44160}]}, {"id": "shopping-list", "label": "Shopping List", "source": "tool/design_snapshot/main.dart \u2192 shopping-list", "shots": [{"file": "screens/shopping-list-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 25214}, {"file": "screens/shopping-list-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 23488}, {"file": "screens/shopping-list-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 32157}, {"file": "screens/shopping-list-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 18349}, {"file": "screens/shopping-list-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 20065}]}, {"id": "expiry", "label": "Expiry", "source": "tool/design_snapshot/main.dart \u2192 expiry", "shots": [{"file": "screens/expiry-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 76929}, {"file": "screens/expiry-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 75596}, {"file": "screens/expiry-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 86930}, {"file": "screens/expiry-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 40894}, {"file": "screens/expiry-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 41009}]}, {"id": "activity", "label": "Activity", "source": "tool/design_snapshot/main.dart \u2192 activity", "shots": [{"file": "screens/activity-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 50345}, {"file": "screens/activity-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 48880}, {"file": "screens/activity-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 59499}, {"file": "screens/activity-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 26108}, {"file": "screens/activity-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 25716}]}, {"id": "settings", "label": "Settings", "source": "tool/design_snapshot/main.dart \u2192 settings", "shots": [{"file": "screens/settings-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 100624}, {"file": "screens/settings-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 101681}, {"file": "screens/settings-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 182976}, {"file": "screens/settings-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 61016}, {"file": "screens/settings-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 61393}]}, {"id": "product-detail", "label": "Product Detail", "source": "tool/design_snapshot/main.dart \u2192 product-detail", "shots": [{"file": "screens/product-detail-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 110773}, {"file": "screens/product-detail-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 107467}, {"file": "screens/product-detail-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 149385}, {"file": "screens/product-detail-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 56753}, {"file": "screens/product-detail-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 56085}]}, {"id": "product-form", "label": "Product Form", "source": "tool/design_snapshot/main.dart \u2192 product-form", "shots": [{"file": "screens/product-form-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 107331}, {"file": "screens/product-form-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 107674}, {"file": "screens/product-form-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 142062}, {"file": "screens/product-form-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 67331}, {"file": "screens/product-form-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 67525}]}, {"id": "import-modal", "label": "Import / Modals", "source": "tool/design_snapshot/main.dart \u2192 import-modal", "shots": [{"file": "screens/import-modal-compact.png", "viewport": "compact", "theme": "light", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 66031}, {"file": "screens/import-modal-compact-dark.png", "viewport": "compact", "theme": "dark", "width": 390, "height": 844, "pixelWidth": 780, "pixelHeight": 1688, "bytes": 66245}, {"file": "screens/import-modal-medium.png", "viewport": "medium", "theme": "light", "width": 768, "height": 1024, "pixelWidth": 1536, "pixelHeight": 2048, "bytes": 79207}, {"file": "screens/import-modal-expanded.png", "viewport": "expanded", "theme": "light", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 37316}, {"file": "screens/import-modal-expanded-dark.png", "viewport": "expanded", "theme": "dark", "width": 1280, "height": 800, "pixelWidth": 1280, "pixelHeight": 800, "bytes": 37085}]}], "shotCount": 55}</script>
+  <script>
+    const manifest = JSON.parse(document.getElementById('snapshot-data').textContent);
+    const meta = document.getElementById('meta');
+    const shortSha = manifest.sourceCommit.slice(0, 10);
+    meta.innerHTML = ''
+      + '<span>source commit: ' + shortSha + '</span>'
+      + '<span>captured: ' + manifest.capturedAt.slice(0, 19).replace('T', ' ') + ' UTC</span>'
+      + '<span>' + manifest.screens.length + ' screens · ' + manifest.shotCount + ' renders</span>'
+      + '<a href="manifest.json">manifest.json</a>'
+      + '<a href="../map.html">target design map</a>';
+    const host = document.getElementById('screens');
+    for (const screen of manifest.screens) {
+      const section = document.createElement('section');
+      const h = document.createElement('h2');
+      h.textContent = screen.label;
+      const src = document.createElement('p');
+      src.className = 'src';
+      src.textContent = screen.source;
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      for (const shot of screen.shots) {
+        const fig = document.createElement('figure');
+        const img = document.createElement('img');
+        img.src = shot.file;
+        img.alt = screen.label + ' — ' + shot.viewport + (shot.theme === 'dark' ? ' dark' : ' light');
+        img.loading = 'lazy';
+        img.width = shot.pixelWidth;
+        img.height = shot.pixelHeight;
+        const cap = document.createElement('figcaption');
+        cap.textContent = shot.viewport + ' (' + shot.width + '×' + shot.height + ') · ' + shot.theme
+          + ' · ' + (shot.bytes / 1024).toFixed(0) + ' KB';
+        fig.append(img, cap);
+        grid.appendChild(fig);
+      }
+      section.append(h, src, grid);
+      host.appendChild(section);
+    }
+  </script>
+</body>
+</html>
