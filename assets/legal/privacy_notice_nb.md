@@ -2,7 +2,7 @@
 
 **Sist oppdatert:** 27. november 2026
 
-LettMat (tidligere FoodSavr) («vi», «vår» eller «oss») er opptatt av å beskytte personvernet ditt. Denne personvernerklæringen forklarer hvilke personopplysninger vi samler inn, hvordan de brukes, og hvilke rettigheter du har når du bruker LettMat på nett og mobil («Appen»).
+LettMat («vi», «vår» eller «oss») er opptatt av å beskytte personvernet ditt. Denne personvernerklæringen forklarer hvilke personopplysninger vi samler inn, hvordan de brukes, og hvilke rettigheter du har når du bruker LettMat på nett og mobil («Appen»).
 
 ### 1. Behandlingsansvarlig og lovverk
 

@@ -1,8 +1,8 @@
-LettMat (formerly FoodSavr) · Test Environment Terms of Service
+LettMat · Test Environment Terms of Service
 
 Last updated: November 27, 2026
 
-This environment is provided for testing LettMat (formerly FoodSavr). You may use real household data, but there is no guarantee it will be kept. Test data may be reset at any time, so keep your own copy of anything you need to retain.
+This environment is provided for testing LettMat. You may use real household data, but there is no guarantee it will be kept. Test data may be reset at any time, so keep your own copy of anything you need to retain.
 
 You must be at least 18 years old to create an account independently, or aged 13–17 with parent or legal guardian consent. You can delete your account and associated data at any time at /account/delete (also reachable at /delete-account).
 
