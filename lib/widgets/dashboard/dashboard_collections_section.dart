@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/route_intents.dart';
 import '../../contracts/contracts.dart';
-import '../../constants/adaptive_layout.dart';
 import '../../constants/material3_config.dart';
 import '../../models/action_edge.dart';
 import '../../models/collection_model.dart';
@@ -69,25 +68,15 @@ class DashboardCollectionsSection extends StatelessWidget {
     if (created != null) await onChanged();
   }
 
-  Future<void> _addProduct(BuildContext context) async {
-    if (await productAdd.startAddProductFlow(context) == true) {
-      await onChanged();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final isShoppingList = type == CollectionType.shoppingList;
-    // Large screens keep Add Product with the inventory. Compact keeps the
-    // quick-action placement and this header's icon-only create.
     final writesOn = FeatureModuleScope.isEnabled(
       context,
       isShoppingList
           ? FeatureModuleIds.shoppingLists
           : FeatureModuleIds.inventory,
     );
-    final contentAdd =
-        !isShoppingList && WindowSize.of(context).isExpanded && writesOn;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,16 +97,6 @@ class DashboardCollectionsSection extends StatelessWidget {
             ),
           ),
           actions: [
-            if (contentAdd)
-              TextButton.icon(
-                onPressed: () => _addProduct(context),
-                icon: const Icon(Icons.add),
-                label: Text(
-                  'dashboard.createProduct'.tr(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
             // The kickstart offers the first one.
             if (collections.isNotEmpty && writesOn)
               ValueListenableBuilder<bool>(

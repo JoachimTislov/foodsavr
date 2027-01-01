@@ -13,6 +13,7 @@ import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
 import 'package:foodsavr/utils/user_error.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
+import 'package:foodsavr/widgets/common/action_dock.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_collections_section.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -112,6 +113,64 @@ void main() {
       );
     },
   );
+
+  testWidgets('expanded inventory header keeps the standard layout without the '
+      'bespoke Add Product button', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final auth = _Auth();
+    when(() => auth.getUserId()).thenReturn('user');
+    final flow = CollectionCreateFlow(
+      auth,
+      _Collections(),
+      UserErrors(Logger(level: Level.off), const NoopErrorReporter()),
+      _Routes(),
+    );
+
+    await pumpLocalized(
+      tester,
+      Scaffold(
+        body: DashboardCollectionsSection(
+          type: CollectionType.inventory,
+          collections: const [
+            Collection(
+              id: 'inv-1',
+              name: 'Fridge',
+              productIds: [],
+              userId: 'user',
+              type: CollectionType.inventory,
+            ),
+          ],
+          productCounts: const {},
+          onChanged: () async {},
+          productAdd: _ProductAdd(),
+          createFlow: flow,
+          quickImport: _QuickImport(),
+          routes: _Routes(),
+        ),
+      ),
+    );
+
+    final header = find.ancestor(
+      of: find.text('My Inventory'),
+      matching: find.byType(ActionDock),
+    );
+    expect(
+      find.descendant(of: header, matching: find.text('Add Product')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: header, matching: find.byType(TextButton)),
+      findsNothing,
+    );
+    // The standard header action is the icon-only create.
+    expect(
+      find.descendant(of: header, matching: find.byTooltip('Add Inventory')),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('header actions dock to the preferred action edge', (
     tester,
