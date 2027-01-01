@@ -1,6 +1,6 @@
 ---
 name: pr-merge
-description: Finish a PR until it can merge: scope, comments, CI, gate. Use for PRs, queues, Dependabot updates.
+description: "Finish a PR until it can merge: scope, comments, CI, gate. Use for PRs, queues, Dependabot updates."
 argument-hint: "PR number(s) or objective (default: the current branch's PR)"
 metadata:
   audience: agent

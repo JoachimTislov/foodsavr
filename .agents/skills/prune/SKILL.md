@@ -1,6 +1,6 @@
 ---
 name: prune
-description: Remove stale operational deps: dead flags, kill switches, expired bypasses. Use on /prune or when asked to prune.
+description: "Remove stale operational deps: dead flags, kill switches, expired bypasses. Use on /prune or when asked to prune."
 metadata:
   audience: agent
 ---

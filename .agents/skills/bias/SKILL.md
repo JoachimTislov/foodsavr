@@ -1,6 +1,6 @@
 ---
 name: bias
-description: Keep reviewers unbiased: send evidence and the question, never conclusions. Use when dispatching review or relaying feedback.
+description: "Keep reviewers unbiased: send evidence and the question, never conclusions. Use when dispatching review or relaying feedback."
 metadata:
   audience: agent
   chain: "eval, feedback, pr-quality, onboard"

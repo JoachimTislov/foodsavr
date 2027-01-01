@@ -21,6 +21,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+try:
+    import tomllib
+except ImportError:  # Python < 3.11
+    tomllib = None  # type: ignore[assignment]
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "github"))
 from branch_governance import default_branch_required_checks  # noqa: E402
 from daily_ci_alert import _pr_matches_repair, is_alert_issue  # noqa: E402
@@ -245,6 +250,51 @@ class LocalSnapshot:
     providers_write: dict[str, dict[str, Any]]
     router_status: dict[str, Any]
     shell_hooks: dict[str, Any] | None = None
+    vibe_trust: dict[str, Any] | None = None
+
+
+def vibe_trust_status(root: Path, home: Path | None = None) -> dict[str, Any] | None:
+    """Whether Mistral Vibe is installed and trusts this checkout (#931).
+
+    Vibe loads project-local skills (`.vibe/skills/`, `.agents/skills/`) only from
+    folders listed in `~/.vibe/trusted_folders.toml`; T3 worktrees under
+    `~/.t3/worktrees` are not trusted by default. Read-only: never edits that file.
+    Returns None when Vibe is not installed.
+    """
+    home = home or Path.home()
+    vibe_home = home / ".vibe"
+    if shutil.which("vibe") is None and not vibe_home.is_dir():
+        return None
+    status: dict[str, Any] = {
+        "installed": True,
+        "trusted_folders_file": str(vibe_home / "trusted_folders.toml"),
+        "trusted": False,
+    }
+    file = vibe_home / "trusted_folders.toml"
+    if not file.is_file():
+        status["error"] = "trusted_folders.toml not found"
+        return status
+    if tomllib is None:
+        status["error"] = "tomllib unavailable (Python < 3.11)"
+        return status
+    try:
+        data = tomllib.loads(file.read_text(encoding="utf-8"))
+    except Exception as error:
+        status["error"] = f"cannot parse trusted_folders.toml: {error}"
+        return status
+    trusted = [str(p) for p in data.get("trusted", []) if isinstance(p, str)]
+    untrusted = {str(p) for p in data.get("untrusted", []) if isinstance(p, str)}
+    resolved = str(root.resolve())
+
+    def covered(folder: str) -> bool:
+        try:
+            return Path(resolved).is_relative_to(Path(folder).resolve())
+        except (OSError, ValueError):
+            return False
+
+    status["trusted"] = resolved not in untrusted and any(covered(p) for p in trusted)
+    status["trusted_entries"] = len(trusted)
+    return status
 
 
 def _component(
@@ -742,6 +792,33 @@ def observe_agent_system(
             "; ".join(blockers),
             condition_type="DecisionRouterReady",
             remediation="Set spec.router.mode=local-deterministic (or run `scripts/setup/agent_router.sh --enable-remote`).",
+        ))
+
+    # control-plane/vibe-trust (#931): Vibe loads project-local skills only from
+    # folders trusted in ~/.vibe/trusted_folders.toml; T3 worktrees are not trusted.
+    trust = local.vibe_trust
+    if trust is None:
+        components.append(_component(
+            "control-plane", "vibe-trust", "1/1", "Ready", "VibeNotInstalled",
+            "Mistral Vibe is not installed; project-local skills are not in play.",
+            condition_type="VibeTrustReady",
+        ))
+    elif trust.get("trusted"):
+        components.append(_component(
+            "control-plane", "vibe-trust", "1/1", "Ready", "TrustedFolder",
+            f"{root} is trusted by {trust.get('trusted_folders_file')}; project skills load in Vibe.",
+            condition_type="VibeTrustReady",
+        ))
+    else:
+        detail = trust.get("error") or f"{root} is not listed there"
+        components.append(_component(
+            "control-plane", "vibe-trust", "0/1", "Degraded", "UntrustedFolder",
+            f"Mistral Vibe is installed but this checkout is untrusted ({detail}); "
+            "Vibe skips project-local skills (.vibe/skills/, .agents/skills/) here (#931).",
+            condition_type="VibeTrustReady",
+            action_class="one-way",
+            remediation=f"Trust this folder in Mistral Vibe (add {root} to "
+                        f"{trust.get('trusted_folders_file')}); repo scripts never edit that file.",
         ))
 
     # Fetch remote state if online.

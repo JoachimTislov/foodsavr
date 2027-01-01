@@ -1,6 +1,6 @@
 ---
 name: pr-comments
-description: List a PR's open feedback: unresolved threads, summaries, comments. Use when asked what is left on a PR.
+description: "List a PR's open feedback: unresolved threads, summaries, comments. Use when asked what is left on a PR."
 argument-hint: "PR number (default: the current branch's PR)"
 metadata:
   audience: agent

@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Open a PR and write its body: summary, evidence, door, blast radius. Use when creating or updating a PR.
+description: "Open a PR and write its body: summary, evidence, door, blast radius. Use when creating or updating a PR."
 metadata:
   audience: agent
   chain: "implement, pr-merge, feedback, settle"

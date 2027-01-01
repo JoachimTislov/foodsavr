@@ -1,6 +1,6 @@
 ---
 name: card
-description: Show work as a visual card: diagram, table, chart, timeline. Use when it reads faster as a picture.
+description: "Show work as a visual card: diagram, table, chart, timeline. Use when it reads faster as a picture."
 metadata:
   audience: agent
   chain: "align, onboard, feedback, pr"

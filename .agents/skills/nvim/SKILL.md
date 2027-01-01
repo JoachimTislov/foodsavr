@@ -1,6 +1,6 @@
 ---
 name: nvim
-description: Open the current context in the owner's Neovim: files, findings, the branch diff, a PR, or an issue.
+description: "Open the current context in the owner's Neovim: files, findings, the branch diff, a PR, or an issue."
 disable-model-invocation: true
 argument-hint: "paths, path:line, findings, diff [rev], pr [n], or issue <n> (default: the files in focus)"
 metadata:

@@ -1102,7 +1102,8 @@ def skills_command(args: argparse.Namespace) -> int:
         print(json.dumps([row for row in rows if not args.audience or row["audience"] == args.audience], indent=2))
         return 0
     errors = agent_skills.validation_errors(ROOT, catalog)
-    if args.skills_command == "sync":
+    check_only = args.skills_command == "check" or getattr(args, "check", False)
+    if args.skills_command == "sync" and not check_only:
         if not errors:
             written = agent_skills.sync(ROOT, catalog)
             print(json.dumps({"status": "synced", "skills": len(catalog), "aliases": alias_map, "written": len(written)}, indent=2))
@@ -2517,6 +2518,7 @@ def _local_system_snapshot() -> ss.LocalSnapshot:
         providers_write=providers_rw,
         router_status=_router_status_payload(),
         shell_hooks=shell_hooks_mod.probe(live=False),
+        vibe_trust=ss.vibe_trust_status(ROOT),
     )
 
 
@@ -5239,7 +5241,8 @@ def build_parser() -> argparse.ArgumentParser:
     skill_list = skill_commands.add_parser("list")
     skill_list.add_argument("--audience", choices=sorted(agent_skills.AUDIENCES))
     skill_commands.add_parser("check", help="fail on invalid skills, broken context, or stale projections")
-    skill_commands.add_parser("sync", help="regenerate harness projections and the catalog")
+    skill_sync = skill_commands.add_parser("sync", help="regenerate harness projections and the catalog")
+    skill_sync.add_argument("--check", action="store_true", help="validate only (like `skills check`); write nothing")
     return parser
 
 
