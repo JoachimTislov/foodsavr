@@ -189,7 +189,7 @@ RELEASE_FILTERS: dict[str, list[str]] = {
     # Published Pages sources only (ADR 0016): prepare.py stages just these `doc/` pages,
     # so historical/research docs under `doc/` stay in the `docs` CI group (whose paths
     # still cover all of `doc/**` for the integration index check) without publishing.
-    "docs": ["doc/pages-home.md", "doc/humans.md", "doc/local-web.md", "doc/test-strategy.md",
+    "docs": ["doc/pages-home.md", "doc/humans.md", "doc/local-web.md", "doc/local-e2e.md", "doc/test-strategy.md",
              "specs/**", "assets/logos/**", "*.md", "mkdocs.yml", "scripts/docs/**",
              "scripts/ci/local_ci.py", ".github/workflows/pull-request.yml", ".github/workflows/release.yml"],
 }
