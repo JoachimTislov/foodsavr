@@ -12,6 +12,7 @@ import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';

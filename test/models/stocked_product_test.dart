@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/constants/stock_status.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/models/stocked_product.dart';
 
 const _catalog = Product(

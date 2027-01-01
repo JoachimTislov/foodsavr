@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';

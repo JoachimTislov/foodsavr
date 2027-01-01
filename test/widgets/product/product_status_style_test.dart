@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/widgets/product/product_status_style.dart';
 import 'package:foodsavr/constants/stock_status.dart';

@@ -307,6 +307,8 @@ void _seedEmpty(_WidgetbookStore store) {
   store.waste = null;
   store.inventoryApi.clearEntriesForOwner(KitchenFixtures.userOwner);
   store.suggestionsApi.suggestionsByOwner[KitchenFixtures.userId] = const [];
+  store.catalogApi.personal.clear();
+  store.catalogApi.reviewQueue.clear();
 }
 
 /// Wraps a story that relies on [DashboardController] or shared DI fixtures so

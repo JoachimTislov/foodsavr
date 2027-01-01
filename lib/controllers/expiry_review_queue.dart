@@ -1,6 +1,6 @@
 import 'package:core/core.dart';
 
-import '../models/product_model.dart';
+import '../models/expiry_entry.dart';
 import '../models/stocked_product.dart';
 import '../services/ingestion_pipeline.dart' show foodCategoryFromKey;
 

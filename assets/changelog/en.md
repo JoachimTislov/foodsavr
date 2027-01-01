@@ -5,6 +5,7 @@
 
 ## 2026-12-31
 
+- A dedicated Products tab now lists your personal base products (including products with no stock) separately from expiry tracking and the shared catalog, with a read-only stock count per product.
 - Shopping-list rows no longer show a trailing three-dot menu; their actions live in the long-press/right-click quick actions, and a Select toggle in the list's action dock now enters selection mode.
 - Check stock (from the scan screen) looks one product up by barcode or name, read-only: it shows the quantity and soonest expiry you already have registered, or "Not registered", and never adds anything by itself.
 - The Expiry mode now opens a standalone expiry view with expiring-soon and expired items, estimated-date review, and expiry registration, without surfacing personal product management.

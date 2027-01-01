@@ -8,6 +8,7 @@ import 'package:foodsavr/views/catalog_hub_view.dart';
 import 'package:foodsavr/views/catalog_product_detail_view.dart';
 import 'package:foodsavr/views/catalog_review_queue_view.dart';
 import 'package:foodsavr/views/entry_detail_view.dart';
+import 'package:foodsavr/views/personal_products_view.dart';
 import 'package:foodsavr/views/product_detail_view.dart';
 import 'package:foodsavr/widgets/product/estimated_expiry_indicator.dart';
 import 'package:foodsavr/widgets/product/expiries_section.dart';
@@ -249,6 +250,31 @@ WidgetbookCategory buildProductsStories() {
                     viewer: KitchenFixtures.userOwner,
                   ),
                 ),
+              );
+            },
+          ),
+        ],
+      ),
+      WidgetbookComponent(
+        name: 'PersonalProductsView',
+        useCases: [
+          WidgetbookUseCase(
+            name: 'Personal Products Tab (populated)',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: false,
+                child: const PersonalProductsView(),
+              );
+            },
+          ),
+          WidgetbookUseCase(
+            name: 'Personal Products Tab (empty)',
+            builder: (context) {
+              ensureWidgetbookDependencies();
+              return WidgetbookScenarioHost(
+                emptyAccount: true,
+                child: const PersonalProductsView(),
               );
             },
           ),

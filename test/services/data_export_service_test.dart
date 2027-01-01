@@ -6,6 +6,7 @@ import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/portability.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/models/shopping_text_item.dart';
 import 'package:foodsavr/platform/portability/data_export_runner.dart';

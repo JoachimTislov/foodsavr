@@ -38,6 +38,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `NotFoundView` | `lib/views/not_found_view.dart` | Shown when a path matches no route. | — |
 | `OpenSourceLicensesView` | `lib/views/open_source_licenses_view.dart` | Searchable bundled-package license list with SPDX chips and a verbatim notice reader. | F12 |
 | `PendingItemsView` | `lib/views/pending_items_view.dart` | Keep, discard, match, or edit uncertain receipt lines. | A5 |
+| `PersonalProductsView` | `lib/views/personal_products_view.dart` | Personal Products tab: owned base products (incl. zero-stock) with read-only stock badge; no expiry filters or batch editing (#1241). | A11 Products |
 | `ProductDetailView` | `lib/views/product_detail_view.dart` | Personal product with household batches, history, read-only floor, and catalog link. | C7 |
 | `ProductFormView` | `lib/views/product_form_view.dart` | Create or edit a product, including lookup and expiry drafts. | — |
 | `ProductListView` | `lib/views/product_list_view.dart` | All-products list with query, sort, view mode, and selection. | A11 Inventory / Expiry |

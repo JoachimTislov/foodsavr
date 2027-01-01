@@ -24,6 +24,8 @@ Each domain owns its data, and that ownership is exclusive: another domain reach
 
 The domain `intake` is named `intake` and not `import`, because `import` is a reserved word in Dart.
 
+The personal Products tab (`/dashboard/products`, #1241) is composition shell, not a domain: it reads the personal catalog through `CatalogApi` and stock summaries through `inventory`, and writes base-product changes only through `CatalogApi` — never expiry, which stays on `inventory` surfaces.
+
 ### The four non-domain layers
 
 The layers below serve every domain. They carry no `domain/*` label.

@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 import 'package:foodsavr/services/seeding_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 
 class MockClient extends Mock implements http.Client {}

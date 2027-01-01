@@ -16,6 +16,7 @@ import '../models/collection_model.dart';
 import '../models/inventory_command.dart';
 import '../contracts/product_snapshot.dart';
 import '../models/product_model.dart';
+import '../models/expiry_entry.dart';
 import '../interfaces/i_auth_service.dart';
 import '../interfaces/i_product_repository.dart';
 import 'feature_module_registry.dart';

@@ -39,6 +39,7 @@ import 'package:foodsavr/views/legal_document_view.dart';
 import 'package:foodsavr/views/loyalty_cards_view.dart';
 import 'package:foodsavr/views/main_navigation_view.dart';
 import 'package:foodsavr/views/pending_items_view.dart';
+import 'package:foodsavr/views/personal_products_view.dart';
 import 'package:foodsavr/views/product_list_view.dart';
 import 'package:foodsavr/views/purchase_history_view.dart';
 import 'package:foodsavr/views/receipt_list_view.dart';
@@ -351,6 +352,11 @@ final List<StatefulShellBranch> shellBranches = [
                 _ => null,
               },
             ),
+          ),
+          GoRoute(
+            path: 'products',
+            redirect: mappedFeatureModuleRedirect,
+            builder: (context, state) => const PersonalProductsView(),
           ),
           GoRoute(
             path: 'registry',

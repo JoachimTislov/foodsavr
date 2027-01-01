@@ -54,6 +54,7 @@ class ModeSwitcherService extends ChangeNotifier {
     ShellModeIds.shopping => FeatureModuleIds.shoppingLists,
     ShellModeIds.expiry => FeatureModuleIds.expiryTracking,
     ShellModeIds.inventory => FeatureModuleIds.inventoryData,
+    ShellModeIds.products => FeatureModuleIds.inventoryData,
     ShellModeIds.activity => FeatureModuleIds.activity,
     ShellModeIds.catalog => FeatureModuleIds.sharedCatalog,
     _ => null,

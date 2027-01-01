@@ -13,6 +13,7 @@ import 'package:injectable/injectable.dart';
 
 import '../domains/intake/api.dart';
 import '../models/product_model.dart';
+import '../models/expiry_entry.dart';
 
 export 'package:core/core.dart'
     show

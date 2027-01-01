@@ -11,6 +11,7 @@ void main() {
         ShellModeIds.shopping,
         ShellModeIds.expiry,
         ShellModeIds.inventory,
+        ShellModeIds.products,
       ]);
       expect(prefs.pinsDashboard, isTrue);
       expect(prefs.fabEdge, ModeFabEdge.right);
@@ -20,7 +21,8 @@ void main() {
     test('cannot disable the last remaining mode', () {
       final sole = const ModeSwitcherPreferences()
           .setEnabled(ShellModeIds.shopping, false)
-          .setEnabled(ShellModeIds.expiry, false);
+          .setEnabled(ShellModeIds.expiry, false)
+          .setEnabled(ShellModeIds.products, false);
       expect(sole.activeModes, [ShellModeIds.inventory]);
       expect(sole.setEnabled(ShellModeIds.inventory, false).activeModes, [
         ShellModeIds.inventory,
@@ -30,7 +32,8 @@ void main() {
     test('one remaining non-dashboard mode becomes the sole mode', () {
       final sole = const ModeSwitcherPreferences()
           .setEnabled(ShellModeIds.shopping, false)
-          .setEnabled(ShellModeIds.expiry, false);
+          .setEnabled(ShellModeIds.expiry, false)
+          .setEnabled(ShellModeIds.products, false);
       expect(sole.activeModes, [ShellModeIds.inventory]);
       expect(sole.pinsDashboard, isFalse);
     });
@@ -39,6 +42,7 @@ void main() {
       final restored = const ModeSwitcherPreferences()
           .setEnabled(ShellModeIds.shopping, false)
           .setEnabled(ShellModeIds.expiry, false)
+          .setEnabled(ShellModeIds.products, false)
           .setEnabled(ShellModeIds.shopping, true);
       expect(restored.activeModes.first, ShellModeIds.dashboard);
       expect(restored.pinsDashboard, isTrue);
@@ -51,6 +55,7 @@ void main() {
         ShellModeIds.inventory,
         ShellModeIds.shopping,
         ShellModeIds.expiry,
+        ShellModeIds.products,
       ]);
     });
 

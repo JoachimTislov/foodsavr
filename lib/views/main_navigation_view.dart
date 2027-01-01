@@ -444,6 +444,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     if (branch == 3 || branch == 4) return null;
     final path = uri?.path ?? '';
     if (path.startsWith('/dashboard/activity')) return ShellModeId.activity;
+    if (path.startsWith('/dashboard/products')) return ShellModeId.products;
     if (path.startsWith('/dashboard/registry')) return ShellModeId.catalog;
     if (path.startsWith('/dashboard/expiry')) return ShellModeId.expiry;
     if (path.startsWith('/dashboard/my-products')) {
@@ -542,6 +543,7 @@ String _destinationLabel(_ShellDestination destination) =>
       ShellModeId.shopping => 'dashboard.shoppingList'.tr(),
       ShellModeId.expiry => 'dashboard.expiry'.tr(),
       ShellModeId.inventory => 'dashboard.myInventory'.tr(),
+      ShellModeId.products => 'dashboard.products'.tr(),
       ShellModeId.activity => 'activity.title'.tr(),
       ShellModeId.catalog => 'dashboard.catalog'.tr(),
       null => 'settings.title'.tr(),
@@ -596,6 +598,14 @@ const _destinations = [
     branch: 1,
     icon: Icons.inventory_2_outlined,
     selectedIcon: Icons.inventory_2,
+    module: FeatureModuleIds.inventoryData,
+  ),
+  _ShellDestination(
+    mode: ShellModeId.products,
+    branch: 0,
+    path: '/dashboard/products',
+    icon: Icons.widgets_outlined,
+    selectedIcon: Icons.widgets,
     module: FeatureModuleIds.inventoryData,
   ),
   _ShellDestination(

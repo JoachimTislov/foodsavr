@@ -1,13 +1,14 @@
 import 'package:json_annotation/json_annotation.dart';
 
 /// Predefined shell modes for the #1033 mode switcher (Dashboard, Shopping,
-/// Expiry, Inventory, Activity, Catalog). Distinct from the #952 app-mode
-/// catalog, which only hides module UI surfaces.
+/// Expiry, Inventory, Products, Activity, Catalog). Distinct from the #952
+/// app-mode catalog, which only hides module UI surfaces.
 abstract final class ShellModeIds {
   static const dashboard = 'dashboard';
   static const shopping = 'shopping';
   static const expiry = 'expiry';
   static const inventory = 'inventory';
+  static const products = 'products';
   static const activity = 'activity';
   static const catalog = 'catalog';
 
@@ -16,11 +17,18 @@ abstract final class ShellModeIds {
     shopping,
     expiry,
     inventory,
+    products,
     activity,
     catalog,
   ];
 
-  static const defaultEnabled = {dashboard, shopping, expiry, inventory};
+  static const defaultEnabled = {
+    dashboard,
+    shopping,
+    expiry,
+    inventory,
+    products,
+  };
 }
 
 /// Which edge the floating mode button docks to.

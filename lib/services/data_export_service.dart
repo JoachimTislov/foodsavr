@@ -6,6 +6,7 @@ import 'package:injectable/injectable.dart';
 import '../contracts/ids.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../models/expiry_entry.dart';
 import '../models/shopping_text_item.dart';
 import '../models/stocked_product.dart';
 import '../platform/portability/data_export_runner.dart';
