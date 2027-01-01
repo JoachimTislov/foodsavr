@@ -363,7 +363,8 @@
     "recreateTitle": "Produktet finnes ikke lenger",
     "recreateMessage": "Vil du opprette {name} på nytt med antall {quantity}?",
     "defaultInventoryName": "Lager",
-    "defaultShoppingListName": "Handleliste"
+    "defaultShoppingListName": "Handleliste",
+    "titleHint": "Navn på beholdning"
   },
   "common": {
     "undo": "Angre",

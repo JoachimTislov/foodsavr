@@ -106,6 +106,16 @@ class _CollectionHeaderState extends State<CollectionHeader> {
     return widget.collection.name;
   }
 
+  /// Placeholder for the empty title field while creating or renaming.
+  /// Shopping lists fall back to their default name, so it stays visible
+  /// before committing.
+  String get _titleHint {
+    if (widget.collection.type == CollectionType.shoppingList) {
+      return 'collection.defaultShoppingListName'.tr();
+    }
+    return 'collection.titleHint'.tr();
+  }
+
   void _cancel() => setState(() => _editing = false);
 
   @override
@@ -134,9 +144,10 @@ class _CollectionHeaderState extends State<CollectionHeader> {
               style: titleStyle,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _commit(),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                border: UnderlineInputBorder(),
+                border: const UnderlineInputBorder(),
+                hintText: _titleHint,
               ),
             ),
           )

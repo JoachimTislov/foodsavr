@@ -236,6 +236,101 @@ void main() {
       );
     });
 
+    testWidgets(
+      'creating a shopping list shows the default name as the field hint',
+      (tester) async {
+        const unnamed = Collection(
+          id: 'c',
+          name: '',
+          userId: 'user',
+          type: CollectionType.shoppingList,
+          productIds: [],
+        );
+        await pump(
+          tester,
+          CollectionHeader(
+            collection: unnamed,
+            productCount: 0,
+            startEditing: true,
+            onRename: (name) async {},
+          ),
+        );
+
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.decoration!.hintText, 'Shopping list');
+        expect(find.text('Shopping list'), findsOneWidget);
+      },
+    );
+
+    testWidgets('creating an inventory shows a localized hint when empty', (
+      tester,
+    ) async {
+      const unnamed = Collection(
+        id: 'c',
+        name: '',
+        userId: 'user',
+        type: CollectionType.inventory,
+        productIds: [],
+      );
+      await pump(
+        tester,
+        CollectionHeader(
+          collection: unnamed,
+          productCount: 0,
+          startEditing: true,
+          onRename: (name) async {},
+        ),
+      );
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.decoration!.hintText, 'Inventory name');
+      expect(find.text('Inventory name'), findsOneWidget);
+    });
+
+    testWidgets(
+      'renaming an inventory shows the hint when the name is cleared',
+      (tester) async {
+        await pumpHeader(tester);
+        await tester.tap(find.text('Pantry'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '');
+
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.decoration!.hintText, 'Inventory name');
+        expect(find.text('Inventory name'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renaming a shopping list shows the default name hint when cleared',
+      (tester) async {
+        const weekly = Collection(
+          id: 'c',
+          name: 'Weekly',
+          userId: 'user',
+          type: CollectionType.shoppingList,
+          productIds: [],
+        );
+        renamed = [];
+        await pump(
+          tester,
+          CollectionHeader(
+            collection: weekly,
+            productCount: 0,
+            onRename: (name) async => renamed.add(name),
+          ),
+        );
+
+        await tester.tap(find.text('Weekly'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '');
+
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.decoration!.hintText, 'Shopping list');
+        expect(find.text('Shopping list'), findsOneWidget);
+      },
+    );
+
     testWidgets('the count badge sits beside the title', (tester) async {
       await pumpHeader(tester);
 
