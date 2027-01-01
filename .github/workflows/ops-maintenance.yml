@@ -42,6 +42,12 @@ name: Ops & Maintenance
 #   roles/firebaseauth.viewer (infra/terraform). The manifest and CLI checks also run
 #   on PRs in pull-request.yml.
 
+# - warm-caches (daily 02:17 UTC on develop, or dispatch): populates and
+#   refreshes develop-scoped CI caches (Flutter/build_runner, ADR 0002 Dart
+#   test-hashes, Gradle, Firebase emulators, Playwright Chromium, Android AVD)
+#   so PR jobs inherit warm base caches instead of cold-building on
+#   branch-isolated PR caches.
+
 on:
   issues:
     types: [opened, edited, reopened]
@@ -58,13 +64,15 @@ on:
     - cron: "33 */6 * * *"
     # deployment-poll
     - cron: "23 5 * * *"
+    # warm-caches (daily on develop, well within GitHub Actions' 7-day cache TTL)
+    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       operation:
         description: Operation to run
         type: choice
         required: true
-        options: [fault-intake, web-monitor, feedback-intake, deployment-poll]
+        options: [fault-intake, web-monitor, feedback-intake, deployment-poll, warm-caches]
       source:
         description: "fault-intake: telemetry source or poll mode"
         type: choice
@@ -102,6 +110,7 @@ run-name: >-
     (github.event_name == 'repository_dispatch' || github.event.schedule == '43 */6 * * *') && 'fault-intake' ||
     github.event.schedule == '13 */6 * * *' && 'web-monitor' ||
     github.event.schedule == '33 */6 * * *' && 'feedback-intake' ||
+    github.event.schedule == '17 2 * * *' && 'warm-caches' ||
     'deployment-poll') }}
 
 # One group per operation (and per issue or PR for labels), named as before the
@@ -112,6 +121,7 @@ concurrency:
     (github.event_name == 'repository_dispatch' || github.event.schedule == '43 */6 * * *' || inputs.operation == 'fault-intake') && format('fault-intake-{0}', github.ref) ||
     (github.event.schedule == '13 */6 * * *' || inputs.operation == 'web-monitor') && format('web-monitor-{0}', github.ref) ||
     (github.event.schedule == '33 */6 * * *' || inputs.operation == 'feedback-intake') && format('feedback-intake-{0}', github.ref) ||
+    (github.event.schedule == '17 2 * * *' || inputs.operation == 'warm-caches') && format('warm-caches-{0}', github.ref) ||
     format('deployment-level-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'issues' || github.event_name == 'pull_request_target' }}
 
@@ -573,3 +583,97 @@ jobs:
           else
             gh issue create --title "Deployment level recommendation" --label deployment-level --body-file body.md
           fi
+
+  warm-caches:
+    name: Warm develop CI caches
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '17 2 * * *') ||
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'warm-caches')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: test/e2e/package-lock.json
+      - name: Set up Gradle
+        uses: ./.github/actions/setup-gradle
+        with:
+          cache-read-only: false
+      - name: Set up Flutter app
+        uses: ./.github/actions/setup-flutter-app
+        with:
+          flutter-version: "3.47.6"
+          dotenv-content: "CI_TEST=1"
+          write-dummy-google-services: "true"
+      - name: Restore test hash cache
+        uses: actions/cache@v4
+        with:
+          path: .test-hashes/
+          key: test-hashes-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-${{ github.sha }}
+          restore-keys: |
+            test-hashes-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-
+      - name: Warm ADR 0002 test hash cache
+        run: dart run scripts/ci/run_tests.dart
+        env:
+          SELECTED_FILES: ALL
+          FORCE_ALL: "false"
+          COLLECT_COVERAGE: "false"
+          USE_CACHE_ON_ALL: "true"
+      - name: Warm Gradle cache with debug APK build
+        run: flutter build apk --flavor development --debug --dart-define=EMULATOR_HOST=10.0.2.2
+      - name: Warm Firebase Emulators cache
+        uses: ./.github/actions/start-firebase-emulators
+        with:
+          mode: start-and-wait
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('test/e2e/package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Warm Playwright browser cache
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: test/e2e
+        run: |
+          npm ci
+          npx playwright install chromium
+      - name: Cache Android AVD
+        id: avd-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-x86_64-google_apis-v1
+      - name: Enable KVM
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Warm Android AVD cache
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: true
+          script: echo "AVD warmed"
+

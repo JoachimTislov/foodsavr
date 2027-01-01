@@ -960,6 +960,22 @@ class SpeculativeMergeTrainTest(unittest.TestCase):
         tp = gate.plan_train([unreviewed, fork_pr, sec_pr, ok1, ok2], [], depth=3, owner="owner", history=[])
         self.assertEqual([(s.pr.number, s.push) for s in tp.slots], [(13, False), (14, True)])
 
+    def test_plan_train_includes_unreviewed_prs_when_attestation_not_required(self):
+        # When AGENT_REVIEW is off, the speculative merge train must still plan
+        # behind PRs without an attestation comment.
+        unreviewed_clean = pr(10, state="CLEAN", reviews=[])
+        unreviewed_behind = pr(11, state="BEHIND", reviews=[])
+        fork_pr = pr(12, state="BEHIND", fork=True, reviews=[])
+        tp = gate.plan_train(
+            [unreviewed_clean, unreviewed_behind, fork_pr],
+            [],
+            depth=3,
+            owner="owner",
+            history=[],
+            require_attestation=False,
+        )
+        self.assertEqual([(s.pr.number, s.push) for s in tp.slots], [(10, False), (11, True)])
+
     def test_sync_train_linear_replay_idempotent_push_conflict_ejection_and_cleanup(self):
         def _git(cwd: Path, *args: str) -> str:
             res = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)

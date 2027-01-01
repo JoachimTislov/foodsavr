@@ -48,6 +48,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: test/e2e/package-lock.json
       - name: Generate web platform files
         run: flutter create . --platforms web
       - name: Start Firebase Emulators (background)
@@ -63,11 +65,23 @@ jobs:
             curl -s http://localhost:4173 > /dev/null && break
             sleep 1
           done
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('test/e2e/package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
       - name: Install Playwright dependencies
         working-directory: test/e2e
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
       - name: Wait for Firebase Emulators
         uses: ./.github/actions/start-firebase-emulators
         with:
@@ -108,6 +122,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: firestore-rules/package-lock.json
       - name: Install dependencies
         working-directory: firestore-rules
         run: npm ci

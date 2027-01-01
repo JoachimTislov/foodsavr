@@ -79,7 +79,8 @@ class LocalCiTest(unittest.TestCase):
         text = workflow_text("pull-request.yml")
         self.assertIn("scripts/ci/local_ci.py --ci-filters", text)
         for group, output in (("dart", "DART"), ("release", "RELEASE"), ("agents", "AGENTS"),
-                              ("docs", "DOCS"), ("infra", "INFRA"), ("web", "WEB"), ("rules", "RULES")):
+                              ("docs", "DOCS"), ("infra", "INFRA"), ("web", "WEB"),
+                              ("rules", "RULES"), ("android", "ANDROID"), ("bff", "BFF")):
             self.assertIn(f"{output}: ${{{{ steps.paths.outputs.{group} }}}}", text)
         self.assertIn("steps.paths.outputs.deps == 'true'", text)
         self.assertEqual(set(ci.ci_filters([])), set(ci.CI_GROUPS) | set(ci.CI_FILTERS))
@@ -110,9 +111,13 @@ class LocalCiTest(unittest.TestCase):
         self.assertIn("env.CONTENT_EVENT == 'true' && env.AUTO_VALIDATE != 'true'", text)
         self.assertIn('validate="$AUTO_VALIDATE"', text)
         self.assertNotIn("HAS_AUTO", text)
-        # A draft turned ready must start Validation, without canceling the running suites.
+        # #1168: ready_for_review cancels an in-progress draft run so Validation starts
+        # immediately; edited still waits so title/body edits never cancel a running validation.
         self.assertIn("types: [opened, synchronize, reopened, ready_for_review, edited]", text)
-        self.assertIn("github.event.action != 'ready_for_review'", text)
+        self.assertIn("github.event.action != 'edited'", text)
+        self.assertNotIn("github.event.action != 'ready_for_review'", text)
+        self.assertIn('"Validation passed"|"Validation failed") ;;', text)
+        self.assertNotIn('"Validation running"|"Validation passed"|"Validation failed"', text)
 
     def test_agent_review_switch_gates_automatic_reviews(self):
         # #921: unset, empty or `false` (case-insensitive) is off; anything else on.
@@ -243,10 +248,37 @@ class LocalCiTest(unittest.TestCase):
 
     def test_validation_reuse_targets_match_ci_filters(self):
         text = workflow_text("pull-request.yml")
-        for name in ("web", "rules"):
+        for name in ("web", "rules", "android"):
             match = re.search(rf"--target '{name}:([^']+)'", text)
             self.assertIsNotNone(match, name)
             self.assertEqual(set(match.group(1).split(",")), pathspecs(ci.CI_FILTERS[name]))
+
+    def test_android_and_bff_filters_scope_suites_accurately(self):
+        # Test-only, widget-spec, and deploy/cli package edits must not boot Android or Web validation.
+        for non_app in ("test/models/product_model_test.dart", "design/WIDGETS.md",
+                        "scripts/ci/run_tests.dart", "packages/foodsavr_deploy/bin/levels.dart",
+                        "packages/foodsavr_cli/bin/foodsavr.dart"):
+            decisions = ci.ci_filters([non_app])
+            self.assertFalse(decisions["android"], non_app)
+            self.assertFalse(decisions["web"], non_app)
+        # App code, shared packages, Android native files, and integration tests trigger android.
+        for app_file in ("lib/main.dart", "packages/core/lib/core.dart", "packages/domain/lib/d.dart",
+                         "android/app/build.gradle.kts", "integration_test/app_test.dart"):
+            self.assertTrue(ci.ci_filters([app_file])["android"], app_file)
+        # Go BFF only runs for services/integration-bff/** or pull-request.yml.
+        self.assertTrue(ci.ci_filters(["services/integration-bff/cmd/bff/main.go"])["bff"])
+        self.assertFalse(ci.ci_filters(["lib/main.dart"])["bff"])
+        self.assertIn("if: needs.gate.outputs.bff == 'true'", workflow_text("pull-request.yml"))
+
+    def test_codeql_push_and_warm_caches_efficiency_guards(self):
+        codeql = workflow_text("codeql.yml")
+        push_block = codeql.split("\n  push:\n", 1)[1].split("\n  pull_request:\n", 1)[0]
+        self.assertIn("paths:", push_block)
+        self.assertIn("android/**", push_block)
+        ops = workflow_text("ops-maintenance.yml")
+        self.assertIn("warm-caches", ops)
+        self.assertIn("avd-34-x86_64-google_apis-v1", ops)
+        self.assertIn("playwright-${{ runner.os }}-${{ hashFiles('test/e2e/package-lock.json') }}", ops)
 
     def test_check_and_test_reuse_scope_covers_the_dart_group(self):
         # A synchronize that changes only `assets/logo.png` must rerun Check & Test:

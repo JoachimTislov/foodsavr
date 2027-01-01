@@ -169,14 +169,26 @@ GROUPS: dict[str, Group] = {
 
 
 # Path filters of pull-request.yml that have no local group: the CI-only suites
-# (CI_ONLY) and dependency review. Validation targets mirror the `--target` scopes
-# that already_tested.sh reuses in the `Detect changed areas` job; Android smoke and
-# integration have none because they run in the `Android smoke test` job of
-# pull-request.yml (manual dispatch, and PRs whenever the Dart job runs), not locally.
+# (CI_ONLY), Go BFF, and dependency review. Validation targets (`web`, `rules`,
+# `android`) mirror the `--target` scopes that already_tested.sh reuses in the
+# `Detect changed areas` job.
 CI_FILTERS: dict[str, list[str]] = {
-    "web": ["lib/**", "packages/**", "web/**", "assets/**", "!assets/changelog/**",
-            "pubspec.yaml", "pubspec.lock", "test/e2e/**", WEB_WORKFLOW],
+    "web": [
+        "lib/**", "packages/**", "!packages/foodsavr_deploy/**", "!packages/foodsavr_cli/**",
+        "web/**", "assets/**", "!assets/changelog/**", "pubspec.yaml", "pubspec.lock", "test/e2e/**",
+        WEB_WORKFLOW,
+    ],
     "rules": ["firestore-rules/**", "firestore.rules", WEB_WORKFLOW],
+    "android": [
+        "lib/**", "packages/**", "!packages/foodsavr_deploy/**", "!packages/foodsavr_cli/**",
+        "android/**", "assets/**", "!assets/changelog/**", "pubspec.yaml", "pubspec.lock",
+        "integration_test/**", "test_driver/**",
+        "scripts/ci/android_smoke.sh", "scripts/ci/run_integration_selection.sh",
+        ".github/workflows/pull-request.yml",
+        ".github/actions/setup-flutter-app/**", ".github/actions/setup-gradle/**",
+        ".github/actions/start-firebase-emulators/**",
+    ],
+    "bff": ["services/integration-bff/**", ".github/workflows/pull-request.yml"],
     "deps": ["pubspec.yaml", "pubspec.lock", "packages/*/pubspec.yaml", "**/package.json", "**/package-lock.json",
              "scripts/docs/requirements.txt", "android/**/build.gradle*", "android/gradle/**",
              ".github/workflows/pull-request.yml"],

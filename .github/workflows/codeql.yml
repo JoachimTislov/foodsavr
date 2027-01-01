@@ -18,6 +18,10 @@ on:
       - '.github/codeql/**'
   push:
     branches: [develop]
+    paths:
+      - 'android/**'
+      - '.github/workflows/codeql.yml'
+      - '.github/codeql/**'
   schedule:
     # Weekly, Wednesday 04:17 UTC.
     - cron: '17 4 * * 3'
