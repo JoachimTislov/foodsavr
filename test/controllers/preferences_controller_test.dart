@@ -165,7 +165,7 @@ void main() {
         isFalse,
       );
       expect(
-        preferences.showsDashboardAction(DashboardEntryAction.exportData),
+        preferences.showsDashboardAction(DashboardEntryAction.activity),
         isTrue,
       );
       expect(
@@ -174,28 +174,44 @@ void main() {
       );
     });
 
-    test('a stored dashboard action from a newer client is kept', () async {
-      repository.remote['user-1'] = const UserPreferences(
-        shownDashboardActions: {'addProduct', 'futureAction'},
-      );
-      controller = create();
-      await settle();
-      expect(
-        preferences.showsDashboardAction(DashboardEntryAction.exportData),
-        isFalse,
-      );
+    test(
+      'stored action ids this client removed are kept without errors',
+      () async {
+        repository.remote['user-1'] = const UserPreferences(
+          shownDashboardActions: {
+            'addProduct',
+            'futureAction',
+            'exportData',
+            'createShoppingList',
+            'createInventory',
+          },
+        );
+        controller = create();
+        await settle();
+        expect(
+          preferences.showsDashboardAction(DashboardEntryAction.addProduct),
+          isTrue,
+        );
+        expect(
+          preferences.showsDashboardAction(DashboardEntryAction.activity),
+          isFalse,
+        );
 
-      await preferences.setDashboardActionShown(
-        DashboardEntryAction.activity,
-        true,
-      );
+        await preferences.setDashboardActionShown(
+          DashboardEntryAction.activity,
+          true,
+        );
 
-      expect(repository.remote['user-1']!.shownDashboardActions, {
-        'addProduct',
-        'futureAction',
-        'activity',
-      });
-    });
+        expect(repository.remote['user-1']!.shownDashboardActions, {
+          'addProduct',
+          'futureAction',
+          'exportData',
+          'createShoppingList',
+          'createInventory',
+          'activity',
+        });
+      },
+    );
 
     test(
       'choosing a dashboard action during the first load keeps the stored set',

@@ -4,6 +4,7 @@
 - Språk-, tema- og logg ut-kontrollene i sidestolpen danner nå en ryddig linje nederst i navigasjonsfeltet: en horisontal rad på det brede feltet og en sentrert stakk på det sammenfalte feltet, og sidestolpens øvre høyre hjørne er nå kvadratisk.
 - Endre e-post vises nå bare for kontoer med passord; kontoer som kun bruker en ekstern innlogging (for eksempel Google) legger først til et passord via handlingen Legg til passord på profilen.
 - På skrivebord viser den tomme inventar-kickstarten nå "Legg til produkt" i stedet for "Skann strekkode" når enheten ikke har kamera, og "Lim inn en handleliste" på dashbordet åpner nå hurtigimport-dialogen direkte i stedet for hele Import-skjermen.
+- Hurtighandlinger på dashbordet inneholder ikke lenger Eksporter, Ny handleliste eller Nytt lager; dataeksport ligger fortsatt i Innstillinger (og i skrivebeskyttet modus), og oppretting av lister eller lagre tilbys fortsatt der dashbordet allerede tilbyr det. Aktivitetsknappen heter nå «Se aktivitet».
 
 ## 2026-12-31
 

@@ -17,7 +17,6 @@ import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/dashboard_entry_action.dart';
 import 'package:foodsavr/models/dashboard_insights.dart';
-import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_scanner_service.dart';
@@ -29,7 +28,6 @@ import 'package:foodsavr/views/receipt_scan_view.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_action_button.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_entry_points.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
-import 'package:foodsavr/widgets/settings/data_export_section.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -37,7 +35,6 @@ import 'package:mocktail/mocktail.dart';
 import '../../helpers/in_memory_preferences_repository.dart';
 import '../../support/localized_app.dart';
 
-import 'package:foodsavr/utils/collection_create_flow.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/domains/intake/api.dart';
@@ -55,7 +52,6 @@ class _OAuth extends Mock implements IOAuthService {}
 
 void main() {
   setUpAll(() async {
-    registerFallbackValue(CollectionType.inventory);
     registerFallbackValue(Provider.coop);
     await setUpLocalizedApp();
   });
@@ -145,7 +141,6 @@ void main() {
             body: SingleChildScrollView(
               child: DashboardEntryPoints(
                 actions: getIt<DashboardActions>(),
-                createFlow: getIt<CollectionCreateFlow>(),
                 camera: getIt<CameraCapability>(),
                 newIntegrations: () => getIt.isRegistered<OAuthController>()
                     ? getIt<OAuthController>()
@@ -252,76 +247,6 @@ void main() {
     expect(changes, 0);
   });
 
-  for (final width in [390.0, 1280.0]) {
-    testWidgets('Export opens a closable modal at $width px', (tester) async {
-      await pump(tester, width: width);
-
-      await tester.tap(find.text('Export'));
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      expect(find.byType(DataExportSection), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-      expect(find.byType(DataExportSection), findsNothing);
-    });
-  }
-
-  for (final (label, type) in [
-    ('New Shopping List', CollectionType.shoppingList),
-    ('New Inventory', CollectionType.inventory),
-  ]) {
-    testWidgets('$label creates a collection of its type', (tester) async {
-      when(
-        () => collections.createWithDefaultName(
-          any(),
-          any(),
-          baseName: any(named: 'baseName'),
-        ),
-      ).thenThrow(StateError('offline'));
-      await pump(tester);
-
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-
-      verify(
-        () => collections.createWithDefaultName(
-          'user',
-          type,
-          baseName: any(named: 'baseName'),
-        ),
-      ).called(1);
-      expect(find.byType(Dialog), findsNothing);
-    });
-  }
-
-  testWidgets('both create buttons are disabled while a create runs', (
-    tester,
-  ) async {
-    final pending = Completer<Collection>();
-    when(
-      () => collections.createWithDefaultName(
-        any(),
-        any(),
-        baseName: any(named: 'baseName'),
-      ),
-    ).thenAnswer((_) => pending.future);
-    await pump(tester);
-
-    await tester.tap(find.text('New Inventory'));
-    await tester.pump();
-
-    expect(button(tester, 'New Inventory').onTap, isNull);
-    expect(button(tester, 'New Shopping List').onTap, isNull);
-
-    pending.completeError(StateError('offline'));
-    await tester.pumpAndSettle();
-
-    expect(button(tester, 'New Inventory').onTap, isNotNull);
-    expect(button(tester, 'New Shopping List').onTap, isNotNull);
-  });
-
   testWidgets('Date stock opens the batch expiry session', (tester) async {
     await pump(tester);
 
@@ -338,7 +263,6 @@ void main() {
 
     expect(find.text('Add Product'), findsOneWidget);
     expect(find.text('Import'), findsOneWidget);
-    expect(find.text('Export'), findsOneWidget);
   });
 
   testWidgets('a user-hidden action stays hidden', (tester) async {
@@ -368,15 +292,10 @@ void main() {
   ) async {
     await pump(tester, hidden: DashboardAction.values.toSet());
 
-    for (final label in [
-      'Add Product',
-      'Date stock',
-      'Scan Receipt',
-      'New Shopping List',
-    ]) {
+    for (final label in ['Add Product', 'Date stock', 'Scan Receipt']) {
       expect(find.text(label), findsNothing);
     }
-    for (final label in ['Import', 'Export', 'New Inventory']) {
+    for (final label in ['Import', 'View activity', 'Product registry']) {
       expect(find.text(label), findsOneWidget);
     }
   });
@@ -396,7 +315,7 @@ void main() {
   testWidgets('the activity feed opens from the quick actions', (tester) async {
     final router = await pump(tester);
 
-    await tester.tap(find.text('Activity'));
+    await tester.tap(find.text('View activity'));
     await tester.pumpAndSettle();
 
     expect(
@@ -490,19 +409,14 @@ void main() {
     (FeatureModuleIds.receiptScan, 'Scan Receipt'),
     (FeatureModuleIds.expiryTracking, 'Date stock'),
     (FeatureModuleIds.sharedCatalog, 'Product registry'),
-    (FeatureModuleIds.shoppingLists, 'New Shopping List'),
-    (FeatureModuleIds.activity, 'Activity'),
+    (FeatureModuleIds.activity, 'View activity'),
   ]) {
     testWidgets('disabling $module hides only $hiddenLabel', (tester) async {
       await pump(tester, modules: without(module));
 
       expect(find.text(hiddenLabel), findsNothing);
       expect(find.text('Import'), findsOneWidget);
-      if (module == FeatureModuleIds.shoppingLists) {
-        expect(find.byType(DashboardActionButton), findsNWidgets(8));
-      } else {
-        expect(find.byType(DashboardActionButton), findsNWidgets(8));
-      }
+      expect(find.byType(DashboardActionButton), findsNWidgets(5));
     });
   }
 
@@ -516,7 +430,7 @@ void main() {
       );
 
       expect(find.text('Transfer'), findsNothing);
-      expect(find.byType(DashboardActionButton), findsNWidgets(9));
+      expect(find.byType(DashboardActionButton), findsNWidgets(6));
     },
   );
 
@@ -577,7 +491,7 @@ void main() {
     expect(find.text('Date stock'), findsNothing);
     expect(find.text('Scan Receipt'), findsNothing);
     expect(find.text('Add Product'), findsOneWidget);
-    expect(find.byType(DashboardActionButton), findsNWidgets(7));
+    expect(find.byType(DashboardActionButton), findsNWidgets(4));
   });
 
   testWidgets('expiry mode hides list actions while the API stays enabled', (
@@ -594,7 +508,7 @@ void main() {
 
     await pump(tester, modules: modules, appModes: modes);
 
-    expect(find.text('Create Shopping List'), findsNothing);
+    expect(find.text('New Shopping List'), findsNothing);
     expect(find.text('Scan Receipt'), findsNothing);
     expect(modules.isEnabled(FeatureModuleIds.shoppingLists), isTrue);
     expect(modules.isEnabled(FeatureModuleIds.receiptScan), isTrue);
@@ -606,7 +520,7 @@ void main() {
         await pump(tester, width: width, language: language);
 
         expect(tester.takeException(), isNull);
-        expect(find.byType(DashboardActionButton), findsNWidgets(9));
+        expect(find.byType(DashboardActionButton), findsNWidgets(6));
         expect(find.textContaining('dashboard.'), findsNothing);
       });
     }

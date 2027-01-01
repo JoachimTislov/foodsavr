@@ -4,6 +4,7 @@
 - The sidebar's language, theme, and sign-out controls now form a clean bar at the bottom of the navigation rail: a horizontal row on the wide rail and a centered stack on the collapsed rail, and the sidebar's top-right corner is square.
 - Change Email is now only shown for accounts with a password; provider-only accounts (for example Google sign-in) add a password first via the Add password action on the profile.
 - On desktop, the empty inventory kickstart now reads "Add Product" instead of "Scan Barcode" when the device has no camera, and the dashboard's "Paste a shopping list" action opens the quick-import dialog directly instead of the full Import screen.
+- Dashboard Quick Actions no longer include Export, New shopping list, or New inventory; data export stays in Settings (and in read-only mode), and creating lists or inventories stays where the dashboard already offers it. The activity quick action is now labeled "View activity".
 
 ## 2026-12-31
 

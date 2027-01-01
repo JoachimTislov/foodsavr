@@ -304,7 +304,6 @@ class DashboardView extends WatchingWidget {
               const SizedBox(height: Material3Config.spacing12),
               DashboardEntryPoints(
                 actions: getIt<DashboardActions>(),
-                createFlow: getIt<CollectionCreateFlow>(),
                 camera: getIt<CameraCapability>(),
                 newIntegrations: () => getIt.isRegistered<OAuthController>()
                     ? getIt<OAuthController>()

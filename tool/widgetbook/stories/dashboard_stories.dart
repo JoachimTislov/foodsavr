@@ -264,7 +264,6 @@ WidgetbookCategory buildDashboardStories() {
                       padding: const EdgeInsets.all(16),
                       child: DashboardEntryPoints(
                         actions: getIt<DashboardActions>(),
-                        createFlow: getIt<CollectionCreateFlow>(),
                         camera: getIt<CameraCapability>(),
                         newIntegrations: () => getIt<OAuthController>(),
                         logger: getIt<Logger>(),

@@ -11,8 +11,6 @@ import '../../platform/feature_modules/feature_module_scope.dart';
 import '../../models/dashboard_entry_action.dart';
 import '../../models/dashboard_insights.dart';
 import '../../services/camera_capability.dart';
-import '../../utils/collection_types.dart';
-import '../../utils/collection_create_flow.dart';
 import '../../utils/dashboard_actions.dart';
 import '../common/refresh_on_return.dart';
 import 'dashboard_action_button.dart';
@@ -21,8 +19,8 @@ import '../../interfaces/i_auth_service.dart';
 import '../../services/data_export_service.dart';
 import '../../services/feature_module_registry.dart';
 
-/// The dashboard quick actions: the ways to add, import and export data
-/// that the user has turned on, plus Import, which always stays.
+/// The dashboard quick actions: the ways to add and import data that the
+/// user has turned on, plus Import, which always stays.
 ///
 /// Actions listed in [hidden] are offered elsewhere on the dashboard and
 /// skipped here even when the user left them on. Receipt scanning needs a
@@ -41,7 +39,6 @@ class DashboardEntryPoints extends WatchingStatefulWidget {
   final bool readOnly;
 
   final DashboardActions actions;
-  final CollectionCreateFlow createFlow;
   final CameraCapability camera;
 
   /// Creates the integrations controller once for this state; returns null
@@ -54,7 +51,6 @@ class DashboardEntryPoints extends WatchingStatefulWidget {
   const DashboardEntryPoints({
     super.key,
     required this.actions,
-    required this.createFlow,
     required this.camera,
     required this.newIntegrations,
     required this.logger,
@@ -115,10 +111,6 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
     if (mounted) await widget.onChanged();
   }
 
-  Future<void> _createInventory() async => _reloadIf(
-    await widget.createFlow.run(context, CollectionType.inventory) != null,
-  );
-
   /// The user asked for [action], and an insight tile is not already offering
   /// it. Import is not an entry in [DashboardEntryAction]; it always stays.
   bool _wants(PreferencesController preferences, DashboardEntryAction action) {
@@ -126,8 +118,6 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
       DashboardEntryAction.scanReceipt => DashboardAction.scanReceipt,
       DashboardEntryAction.addProduct => DashboardAction.addProduct,
       DashboardEntryAction.addExpiry => DashboardAction.addExpiry,
-      DashboardEntryAction.createShoppingList =>
-        DashboardAction.createShoppingList,
       _ => null,
     };
     if (insight != null && widget.hidden.contains(insight)) return false;
@@ -147,14 +137,8 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
     return RefreshOnReturn(
       onReturn: _detectAvailability,
       child: ListenableBuilder(
-        listenable: Listenable.merge([
-          _integrations,
-          widget.createFlow.guard.busy,
-        ]),
+        listenable: Listenable.merge([_integrations]),
         builder: (context, _) {
-          // Both create buttons share the guard, so either create disables
-          // both.
-          final creating = widget.createFlow.guard.busy.value;
           if (widget.readOnly) {
             return Wrap(
               spacing: Material3Config.spacing12,
@@ -225,33 +209,6 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                 label: 'dashboard.import'.tr(),
                 onTap: _import,
               ),
-              if (_wants(preferences, DashboardEntryAction.exportData))
-                DashboardActionButton(
-                  icon: Icons.download,
-                  label: 'dashboard.export'.tr(),
-                  onTap: () => DashboardExportDialog.show(
-                    context,
-                    service: widget.exportService,
-                    authService: widget.authService,
-                    logger: widget.logger,
-                  ),
-                ),
-              if (_offersUi(context, FeatureModuleIds.shoppingLists) &&
-                  _wants(preferences, DashboardEntryAction.createShoppingList))
-                DashboardActionButton(
-                  icon: Icons.add_shopping_cart,
-                  label: 'dashboard.createShoppingList'.tr(),
-                  onTap: creating
-                      ? null
-                      : () => _run(DashboardAction.createShoppingList),
-                ),
-              if (inventory &&
-                  _wants(preferences, DashboardEntryAction.createInventory))
-                DashboardActionButton(
-                  icon: Icons.add_home_outlined,
-                  label: 'dashboard.createInventory'.tr(),
-                  onTap: creating ? null : _createInventory,
-                ),
               if (inventory &&
                   _offersUi(context, FeatureModuleIds.sharedCatalog) &&
                   _wants(preferences, DashboardEntryAction.globalProducts))
@@ -264,7 +221,7 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
                   _wants(preferences, DashboardEntryAction.activity))
                 DashboardActionButton(
                   icon: Icons.history,
-                  label: 'activity.title'.tr(),
+                  label: 'dashboard.viewActivity'.tr(),
                   onTap: () => context.go('/dashboard/activity'),
                 ),
               if (_offersUi(context, FeatureModuleIds.transfers) &&

@@ -65,12 +65,8 @@ String _label(DashboardEntryAction action) => switch (action) {
   DashboardEntryAction.integrations => 'dashboard.integrations'.tr(),
   DashboardEntryAction.addProduct => 'dashboard.createProduct'.tr(),
   DashboardEntryAction.addExpiry => 'product.add_expiry'.tr(),
-  DashboardEntryAction.exportData => 'dashboard.export'.tr(),
-  DashboardEntryAction.createShoppingList =>
-    'dashboard.createShoppingList'.tr(),
-  DashboardEntryAction.createInventory => 'dashboard.createInventory'.tr(),
   DashboardEntryAction.globalProducts => 'dashboard.globalProducts'.tr(),
-  DashboardEntryAction.activity => 'activity.title'.tr(),
+  DashboardEntryAction.activity => 'dashboard.viewActivity'.tr(),
   DashboardEntryAction.transfer => 'dashboard.transfer'.tr(),
 };
 
@@ -79,9 +75,6 @@ IconData _icon(DashboardEntryAction action) => switch (action) {
   DashboardEntryAction.integrations => Icons.hub_outlined,
   DashboardEntryAction.addProduct => Icons.add_box_outlined,
   DashboardEntryAction.addExpiry => Icons.event_available_outlined,
-  DashboardEntryAction.exportData => Icons.download,
-  DashboardEntryAction.createShoppingList => Icons.add_shopping_cart,
-  DashboardEntryAction.createInventory => Icons.add_home_outlined,
   DashboardEntryAction.globalProducts => Icons.public_outlined,
   DashboardEntryAction.activity => Icons.history,
   DashboardEntryAction.transfer => Icons.move_up,

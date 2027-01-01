@@ -405,7 +405,6 @@
   },
   "dashboard": {
     "actions": "Quick Actions",
-    "createInventory": "New Inventory",
     "createProduct": "Add Product",
     "createShoppingList": "New Shopping List",
     "expired": "Expired",
@@ -420,7 +419,6 @@
       "other": "Expired {days} days ago"
     },
     "expiringSoon": "Expiring Soon",
-    "export": "Export",
     "globalProducts": "Product registry",
     "import": "Import",
     "integrations": "Integrations",
@@ -430,6 +428,7 @@
     "shoppingList": "Shopping List",
     "title": "Dashboard",
     "transfer": "Transfer",
+    "viewActivity": "View activity",
     "insights": "Insights",
     "insightProducts": "Products tracked",
     "insightShoppingItems": "On shopping lists",

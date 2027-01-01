@@ -405,7 +405,6 @@
   },
   "dashboard": {
     "actions": "Hurtighandlinger",
-    "createInventory": "Nytt lager",
     "createProduct": "Legg til produkt",
     "createShoppingList": "Ny Handleliste",
     "expired": "Utgått",
@@ -420,7 +419,6 @@
       "other": "Utgått for {days} dager siden"
     },
     "expiringSoon": "Utløper snart",
-    "export": "Eksporter",
     "globalProducts": "Produktregister",
     "import": "Importer",
     "integrations": "Integrasjoner",
@@ -430,6 +428,7 @@
     "shoppingList": "Handleliste",
     "title": "Dashbord",
     "transfer": "Overføring",
+    "viewActivity": "Se aktivitet",
     "insights": "Innsikt",
     "insightProducts": "Produkter i oversikten",
     "insightShoppingItems": "På handlelister",
