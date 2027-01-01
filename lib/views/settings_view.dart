@@ -143,6 +143,9 @@ class _SettingsViewState extends State<SettingsView> {
                     if (getIt.isRegistered<FeatureModuleResolver>()) ...[
                       FeatureModulesSection(
                         resolver: getIt<FeatureModuleResolver>(),
+                        modes: getIt.isRegistered<AppModeService>()
+                            ? getIt<AppModeService>()
+                            : null,
                       ),
                       const SizedBox(height: 24),
                     ],

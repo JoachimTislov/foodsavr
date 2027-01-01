@@ -7,6 +7,8 @@ import 'package:foodsavr/models/dashboard_entry_action.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
+import 'package:foodsavr/services/feature_module_registry.dart';
+import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/settings/dashboard_action_section.dart';
 import 'package:foodsavr/widgets/settings/functionality_section.dart';
 import 'package:logger/logger.dart';
@@ -53,6 +55,11 @@ void main() {
         find.byKey(ValueKey('dashboard-action-${action.name}')),
       )
       .value;
+
+  SwitchListTile tile(WidgetTester tester, DashboardEntryAction action) =>
+      tester.widget<SwitchListTile>(
+        find.byKey(ValueKey('dashboard-action-${action.name}')),
+      );
 
   testWidgets('optional dashboard actions start on and a toggle is saved', (
     tester,
@@ -110,5 +117,88 @@ void main() {
     expect(find.byType(DashboardActionSettings), findsOneWidget);
     expect(find.text('DASHBOARD ACTIONS'), findsOneWidget);
     behavior.dispose();
+  });
+
+  testWidgets(
+    'an action whose module is hidden is disabled and shown off, and the '
+    'stored choice returns when the module does (#1247)',
+    (tester) async {
+      final resolver = bundledResolver(preferences);
+      addTearDown(resolver.dispose);
+      await resolver.setHidden(FeatureModuleIds.receiptScan, true);
+
+      await pump(
+        tester,
+        FeatureModuleResolverScope(
+          resolver: resolver,
+          child: const DashboardActionSettings(),
+        ),
+      );
+
+      // Matches what the dashboard offers: the gated action is off and
+      // disabled, with an explanation; an action on another module stays
+      // editable.
+      final scan = tile(tester, DashboardEntryAction.scanReceipt);
+      expect(scan.value, isFalse);
+      expect(scan.onChanged, isNull);
+      expect(scan.subtitle, isA<Text>());
+      expect(
+        tile(tester, DashboardEntryAction.addProduct).onChanged,
+        isNotNull,
+      );
+      expect(tile(tester, DashboardEntryAction.addProduct).value, isTrue);
+      // The user's stored choice is kept, not rewritten.
+      expect(
+        preferences.showsDashboardAction(DashboardEntryAction.scanReceipt),
+        isTrue,
+      );
+
+      await resolver.setHidden(FeatureModuleIds.receiptScan, false);
+      await tester.pumpAndSettle();
+
+      final restored = tile(tester, DashboardEntryAction.scanReceipt);
+      expect(restored.onChanged, isNotNull);
+      expect(restored.value, isTrue);
+      expect(restored.subtitle, isNull);
+    },
+  );
+
+  testWidgets('every module-gated action maps to its dashboard gate', (
+    tester,
+  ) async {
+    // DashboardEntryPoints offers each action only when its module is
+    // available; the settings gate must match it exactly.
+    expect(
+      DashboardActionSettings.moduleFor(DashboardEntryAction.scanReceipt),
+      FeatureModuleIds.receiptScan,
+    );
+    expect(
+      DashboardActionSettings.moduleFor(DashboardEntryAction.activity),
+      FeatureModuleIds.activity,
+    );
+    expect(
+      DashboardActionSettings.moduleFor(DashboardEntryAction.globalProducts),
+      FeatureModuleIds.sharedCatalog,
+    );
+    expect(
+      DashboardActionSettings.moduleFor(DashboardEntryAction.transfer),
+      FeatureModuleIds.transfers,
+    );
+    expect(
+      DashboardActionSettings.moduleFor(DashboardEntryAction.addProduct),
+      FeatureModuleIds.inventory,
+    );
+    expect(
+      DashboardActionSettings.moduleFor(DashboardEntryAction.addExpiry),
+      FeatureModuleIds.expiryTracking,
+    );
+    expect(
+      DashboardActionSettings.moduleFor(DashboardEntryAction.integrations),
+      FeatureModuleIds.storePurchaseSync,
+    );
+    // Every remaining action is module-gated; none maps to null.
+    for (final action in DashboardEntryAction.values) {
+      expect(DashboardActionSettings.moduleFor(action), isA<String>());
+    }
   });
 }
