@@ -134,6 +134,92 @@ void main() {
     });
   });
 
+  group('changeEmail', () {
+    const email = 'old@example.com';
+    late MockUser user;
+
+    setUp(() {
+      user = MockUser();
+      when(() => user.isAnonymous).thenReturn(false);
+      when(() => user.email).thenReturn(email);
+      when(
+        () => user.reauthenticateWithCredential(any()),
+      ).thenAnswer((_) async => mockUserCredential);
+      when(() => user.verifyBeforeUpdateEmail(any())).thenAnswer((_) async {});
+      when(() => mockFirebaseAuth.currentUser).thenReturn(user);
+    });
+
+    test(
+      'a password account reauthenticates and verifies the new email',
+      () async {
+        final password = MockUserInfo();
+        when(
+          () => password.providerId,
+        ).thenReturn(EmailAuthProvider.PROVIDER_ID);
+        when(() => user.providerData).thenReturn([password]);
+
+        await authService.changeEmail(
+          currentPassword: 'secret-123',
+          newEmail: 'new@example.com',
+        );
+
+        final credential =
+            verify(
+                  () => user.reauthenticateWithCredential(captureAny()),
+                ).captured.single
+                as AuthCredential;
+        expect(credential.providerId, EmailAuthProvider.PROVIDER_ID);
+        verify(() => user.verifyBeforeUpdateEmail('new@example.com')).called(1);
+      },
+    );
+
+    test(
+      'a provider-only account is rejected before any reauthentication',
+      () async {
+        final google = MockUserInfo();
+        when(
+          () => google.providerId,
+        ).thenReturn(GoogleAuthProvider.PROVIDER_ID);
+        when(() => user.providerData).thenReturn([google]);
+
+        await expectLater(
+          authService.changeEmail(
+            currentPassword: 'anything',
+            newEmail: 'new@example.com',
+          ),
+          throwsAuthCode('operation-not-allowed-in-current-mode'),
+        );
+
+        verifyNever(() => user.reauthenticateWithCredential(any()));
+        verifyNever(() => user.verifyBeforeUpdateEmail(any()));
+      },
+    );
+
+    test('a guest or signed-out session is rejected', () async {
+      when(() => user.providerData).thenReturn([]);
+      when(() => user.isAnonymous).thenReturn(true);
+      await expectLater(
+        authService.changeEmail(
+          currentPassword: 'secret-123',
+          newEmail: 'new@example.com',
+        ),
+        throwsAuthCode('no-current-user'),
+      );
+
+      when(() => mockFirebaseAuth.currentUser).thenReturn(null);
+      await expectLater(
+        authService.changeEmail(
+          currentPassword: 'secret-123',
+          newEmail: 'new@example.com',
+        ),
+        throwsAuthCode('no-current-user'),
+      );
+
+      verifyNever(() => user.reauthenticateWithCredential(any()));
+      verifyNever(() => user.verifyBeforeUpdateEmail(any()));
+    });
+  });
+
   group('AuthService on web', () {
     late AuthService webAuthService;
 

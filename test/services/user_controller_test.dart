@@ -553,6 +553,47 @@ void main() {
     expect(authController.deletionRequiresPassword, isTrue);
   });
 
+  group('hasPasswordProvider', () {
+    MockUserInfo provider(String id) {
+      final info = MockUserInfo();
+      when(() => info.providerId).thenReturn(id);
+      return info;
+    }
+
+    test('is true for a password account', () {
+      final password = provider(EmailAuthProvider.PROVIDER_ID);
+      when(() => mockUser.providerData).thenReturn([password]);
+
+      expect(authController.hasPasswordProvider, isTrue);
+    });
+
+    test('is false for a provider-only account', () {
+      final google = provider(GoogleAuthProvider.PROVIDER_ID);
+      when(() => mockUser.providerData).thenReturn([google]);
+
+      expect(authController.hasPasswordProvider, isFalse);
+    });
+
+    test('is false for a guest', () {
+      when(() => mockUser.isAnonymous).thenReturn(true);
+      when(() => mockUser.providerData).thenReturn([]);
+
+      expect(authController.hasPasswordProvider, isFalse);
+    });
+
+    test('picks up a password linked without an auth event', () {
+      final linked = MockUser();
+      final password = provider(EmailAuthProvider.PROVIDER_ID);
+      when(() => mockUser.providerData).thenReturn([]);
+      when(() => linked.providerData).thenReturn([password]);
+      expect(authController.hasPasswordProvider, isFalse);
+
+      when(() => mockAuthService.currentUser).thenReturn(linked);
+
+      expect(authController.hasPasswordProvider, isTrue);
+    });
+  });
+
   group('deleteAccount', () {
     setUp(() {
       when(() => mockAuthService.getUserId()).thenReturn('test-uid');

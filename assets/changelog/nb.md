@@ -2,6 +2,7 @@
 
 - Innstillinger → Modusbytte har nå Vis modusknapp-bryteren (flyttet fra Funksjonalitet), og menyen til den flytende modusknappen har en Skjul modusknapp-handling, slik at modusbytteren kan skjules og vises igjen uten å forlate den.
 - Språk-, tema- og logg ut-kontrollene i sidestolpen danner nå en ryddig linje nederst i navigasjonsfeltet: en horisontal rad på det brede feltet og en sentrert stakk på det sammenfalte feltet, og sidestolpens øvre høyre hjørne er nå kvadratisk.
+- Endre e-post vises nå bare for kontoer med passord; kontoer som kun bruker en ekstern innlogging (for eksempel Google) legger først til et passord via handlingen Legg til passord på profilen.
 
 ## 2026-12-31
 
