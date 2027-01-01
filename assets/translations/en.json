@@ -464,7 +464,8 @@
     "kickstartPasteList": "Paste a shopping list",
     "suggestedCount": "{count} suggested",
     "expiry": "Expiry",
-    "catalog": "Catalog"
+    "catalog": "Catalog",
+    "products": "Products"
   },
   "expiryView": {
     "emptyTitle": "Nothing tracked yet",
@@ -803,6 +804,16 @@
     "catalogLinkSubtitle": "Shared catalog · GTIN {gtin}",
     "openSettings": "Settings",
     "unknownLocation": "Inventory"
+  },
+  "productsTab": {
+    "noProducts": "No products yet",
+    "noStock": "Not in stock",
+    "addStock": "Add stock instance",
+    "stockUnits": {
+      "zero": "{count} in stock",
+      "one": "{count} in stock",
+      "other": "{count} in stock"
+    }
   },
   "profile": {
     "account_settings": "Account Settings",
@@ -1207,7 +1218,9 @@
       "delete": "Delete",
       "customBadge": "Custom",
       "deleted": "{name} deleted",
-      "undo": "Undo"
+      "undo": "Undo",
+      "products": "Products",
+      "productsHelp": "Your personal products, with or without stock."
     }
   },
   "shopping": {

@@ -13,6 +13,7 @@ import 'package:foodsavr/models/dashboard_insights.dart';
 import 'package:foodsavr/models/inbox_event.dart';
 import 'package:foodsavr/models/inventory_command.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/models/receipt_record.dart';
 import 'package:foodsavr/models/registration_draft.dart';
 import 'package:foodsavr/models/shopping_text_item.dart';

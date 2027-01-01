@@ -3,6 +3,7 @@ import 'package:clock/clock.dart';
 import '../constants/preferences_config.dart';
 import '../constants/stock_status.dart';
 import '../contracts/product_snapshot.dart';
+import 'expiry_entry.dart';
 import 'product_model.dart';
 
 /// A product row whose quantity and expiry were copied from inventory.

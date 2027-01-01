@@ -51,6 +51,7 @@ const _requiredCatalogTypes = <String, String>{
   'lib/widgets/activity/activity_tile.dart': 'ActivityTile',
   'lib/widgets/activity/activity_tile.dart#domain': 'DomainActivityTile',
   'lib/widgets/common/adaptive_sheet.dart': 'AdaptiveSheet',
+  'lib/views/personal_products_view.dart': 'PersonalProductsView',
   'lib/views/product_detail_view.dart': 'ProductDetailView',
   'lib/views/catalog_hub_view.dart': 'CatalogHubView',
   'lib/views/catalog_product_detail_view.dart': 'CatalogProductDetailView',

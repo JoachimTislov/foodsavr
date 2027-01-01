@@ -6,6 +6,7 @@ import '../contracts/ids.dart';
 import '../domains/inventory/api.dart';
 import '../models/collection_model.dart';
 import '../models/product_model.dart';
+import '../models/expiry_entry.dart';
 import '../models/stocked_product.dart';
 
 /// The owner's stock, read from inventory entries.

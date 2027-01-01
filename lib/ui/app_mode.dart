@@ -2,7 +2,15 @@ import 'package:flutter/foundation.dart';
 
 /// Predefined shell modes (v1). The [id] is the stable handle that later
 /// custom modes and agent-generated views share.
-enum ShellModeId { dashboard, shopping, expiry, inventory, activity, catalog }
+enum ShellModeId {
+  dashboard,
+  shopping,
+  expiry,
+  inventory,
+  products,
+  activity,
+  catalog,
+}
 
 /// One named combination of module and widget state inside the adaptive shell.
 class ShellMode {
@@ -21,6 +29,7 @@ const shellModes = <ShellMode>[
   ShellMode(id: ShellModeId.shopping, primary: true),
   ShellMode(id: ShellModeId.expiry, primary: true),
   ShellMode(id: ShellModeId.inventory, primary: true),
+  ShellMode(id: ShellModeId.products, primary: true),
   ShellMode(id: ShellModeId.activity, primary: false),
   ShellMode(id: ShellModeId.catalog, primary: false),
 ];

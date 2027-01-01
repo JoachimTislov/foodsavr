@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/validation/validators/product_model_validator.dart';
 import 'package:logger/logger.dart';

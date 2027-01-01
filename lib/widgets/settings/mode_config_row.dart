@@ -55,6 +55,10 @@ class ModeConfigRow extends StatelessWidget {
       'settings.modeSwitcher.inventory'.tr(),
       Icons.inventory_2_outlined,
     ),
+    ShellModeIds.products => (
+      'settings.modeSwitcher.products'.tr(),
+      Icons.widgets_outlined,
+    ),
     ShellModeIds.activity => (
       'settings.modeSwitcher.activity'.tr(),
       Icons.history,
@@ -81,6 +85,7 @@ class ModeConfigRow extends StatelessWidget {
       ShellModeIds.shopping => 'settings.modeSwitcher.shoppingHelp'.tr(),
       ShellModeIds.expiry => 'settings.modeSwitcher.expiryHelp'.tr(),
       ShellModeIds.inventory => 'settings.modeSwitcher.inventoryHelp'.tr(),
+      ShellModeIds.products => 'settings.modeSwitcher.productsHelp'.tr(),
       ShellModeIds.activity => 'settings.modeSwitcher.activityHelp'.tr(),
       ShellModeIds.catalog => 'settings.modeSwitcher.catalogHelp'.tr(),
       _ => '',

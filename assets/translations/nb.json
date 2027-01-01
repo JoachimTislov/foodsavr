@@ -464,7 +464,8 @@
     "kickstartPasteList": "Lim inn en handleliste",
     "suggestedCount": "{count} foreslått",
     "expiry": "Utløp",
-    "catalog": "Katalog"
+    "catalog": "Katalog",
+    "products": "Produkter"
   },
   "expiryView": {
     "emptyTitle": "Ingenting sporet ennå",
@@ -803,6 +804,16 @@
     "catalogLinkSubtitle": "Delt katalog · GTIN {gtin}",
     "openSettings": "Innstillinger",
     "unknownLocation": "Lager"
+  },
+  "productsTab": {
+    "noProducts": "Ingen produkter ennå",
+    "noStock": "Ikke på lager",
+    "addStock": "Legg til lagerforekomst",
+    "stockUnits": {
+      "zero": "{count} på lager",
+      "one": "{count} på lager",
+      "other": "{count} på lager"
+    }
   },
   "profile": {
     "account_settings": "Kontoinnstillinger",
@@ -1207,7 +1218,9 @@
       "delete": "Slett",
       "customBadge": "Egendefinert",
       "deleted": "{name} er slettet",
-      "undo": "Angre"
+      "undo": "Angre",
+      "products": "Produkter",
+      "productsHelp": "Dine egne produkter, med eller uten lager."
     }
   },
   "shopping": {

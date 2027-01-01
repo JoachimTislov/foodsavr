@@ -62,6 +62,8 @@
 
 Catalog kinds beyond products are tracked on [#1029](https://github.com/JoachimTislov/foodsavr/issues/1029). This pack designs the products hub and product detail only.
 
+The dedicated **Personal Products** tab (`/dashboard/products`, `Dashboard › Products`, #1241) is not a new design: it lists the owner's base products from the personal catalog — including zero-stock products — with search, a category filter, and a read-only stock badge per row. It carries no expiry dates, expiry-status filters, or batch editing; those stay on the Expiry (`/dashboard/expiry`) and inventory surfaces, and each row links into the personal product detail (`C7`) for stock instances. Widgetbook covers it under `Products / PersonalProductsView` in all window sizes and themes.
+
 ---
 
 ## 3b. Entry, Intake & Batch Expiry (`F1`, `A3`, `A9`)

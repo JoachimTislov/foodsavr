@@ -14,6 +14,7 @@ import 'package:foodsavr/features/third_party_integration/oauth_controller.dart'
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
+import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/contracts/ids.dart';
 import 'package:foodsavr/contracts/product_snapshot.dart';
 import 'package:foodsavr/domains/inventory/testing.dart';

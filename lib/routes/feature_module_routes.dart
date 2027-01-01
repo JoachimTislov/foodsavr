@@ -16,6 +16,7 @@ const featureModuleRoutes = {
   '/pending-items': FeatureModuleIds.receiptScan,
   '/dashboard/expiry': FeatureModuleIds.expiryTracking,
   '/dashboard/my-products': FeatureModuleIds.inventoryData,
+  '/dashboard/products': FeatureModuleIds.inventoryData,
   '/dashboard/registry': FeatureModuleIds.sharedCatalog,
   '/dashboard/receipts': FeatureModuleIds.receiptScan,
   '/dashboard/purchases': FeatureModuleIds.purchaseHistory,

@@ -74,7 +74,7 @@ class AppBreadcrumbs extends StatelessWidget {
     'shopping-lists': 'breadcrumbs.shopping',
     'my-products': 'product.all_products',
     'expiry': 'dashboard.expiry',
-    'products': 'product.all_products',
+    'products': 'dashboard.products',
     'registry': 'breadcrumbs.catalog',
     'receipts': 'receipt.listTitle',
     'waste': 'waste.title',

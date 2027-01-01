@@ -643,6 +643,7 @@ void main() {
 
     await switcher.setEnabled(ShellModeIds.shopping, false);
     await switcher.setEnabled(ShellModeIds.expiry, false);
+    await switcher.setEnabled(ShellModeIds.products, false);
     await pump(tester, 1400, buildRouter());
 
     expect(find.byIcon(Icons.home), findsNothing);

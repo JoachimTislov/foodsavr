@@ -8,6 +8,7 @@ void main() {
       ShellModeId.shopping,
       ShellModeId.expiry,
       ShellModeId.inventory,
+      ShellModeId.products,
       ShellModeId.activity,
       ShellModeId.catalog,
     ]);

@@ -55,7 +55,12 @@ void main() {
       switcher.visibleModes(
         offersUi: (module) => module != FeatureModuleIds.shoppingLists,
       ),
-      [ShellModeIds.dashboard, ShellModeIds.expiry, ShellModeIds.inventory],
+      [
+        ShellModeIds.dashboard,
+        ShellModeIds.expiry,
+        ShellModeIds.inventory,
+        ShellModeIds.products,
+      ],
     );
   });
 

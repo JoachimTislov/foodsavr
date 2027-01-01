@@ -23,6 +23,7 @@ class StartupLoaderGate {
     '/dashboard',
     '/dashboard/expiry',
     '/dashboard/my-products',
+    '/dashboard/products',
     '/dashboard/registry',
     '/dashboard/receipts',
     '/dashboard/purchases',
