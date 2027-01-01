@@ -7,6 +7,7 @@ import '../../constants/material3_config.dart';
 import '../../models/action_edge.dart';
 import '../../models/collection_model.dart';
 import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/camera_capability.dart';
 import '../../services/feature_module_registry.dart';
 import '../../utils/collection_types.dart';
 import '../../utils/collection_create_flow.dart';
@@ -32,6 +33,7 @@ class DashboardCollectionsSection extends StatelessWidget {
   final CollectionCreateFlow createFlow;
   final ProductAddHelper productAdd;
   final QuickImportShopping quickImport;
+  final CameraCapability camera;
 
   /// Opens a collection's detail from the composition shell.
   final IntentRoutes routes;
@@ -52,6 +54,7 @@ class DashboardCollectionsSection extends StatelessWidget {
     required this.createFlow,
     required this.productAdd,
     required this.quickImport,
+    required this.camera,
     required this.routes,
     required this.type,
     required this.collections,
@@ -135,6 +138,7 @@ class DashboardCollectionsSection extends StatelessWidget {
             onChanged: onChanged,
             productAdd: productAdd,
             createFlow: createFlow,
+            camera: camera,
             fillWidth: true,
             offerRegistration: offerRegistration,
           )

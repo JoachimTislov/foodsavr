@@ -190,6 +190,7 @@ WidgetbookCategory buildDashboardStories() {
                             createFlow: getIt<CollectionCreateFlow>(),
                             productAdd: getIt<ProductAddHelper>(),
                             quickImport: getIt<QuickImportShopping>(),
+                            camera: getIt<CameraCapability>(),
                             routes: getIt<IntentRoutes>(),
                             type: CollectionType.inventory,
                             collections: [
@@ -205,6 +206,7 @@ WidgetbookCategory buildDashboardStories() {
                             createFlow: getIt<CollectionCreateFlow>(),
                             productAdd: getIt<ProductAddHelper>(),
                             quickImport: getIt<QuickImportShopping>(),
+                            camera: getIt<CameraCapability>(),
                             routes: getIt<IntentRoutes>(),
                             type: CollectionType.shoppingList,
                             collections: [
@@ -327,6 +329,7 @@ WidgetbookCategory buildDashboardStories() {
                                   onChanged: () async {},
                                   productAdd: getIt<ProductAddHelper>(),
                                   createFlow: getIt<CollectionCreateFlow>(),
+                                  camera: getIt<CameraCapability>(),
                                 ),
                                 KickstartCard(
                                   icon: Icons.playlist_add,

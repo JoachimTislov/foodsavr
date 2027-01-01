@@ -3,6 +3,7 @@
 - Settings → Mode switcher now holds the Show mode button switch (moved from Functionality), and the floating mode button's menu has a Hide mode button action, so the mode switcher can be hidden and shown again without leaving it.
 - The sidebar's language, theme, and sign-out controls now form a clean bar at the bottom of the navigation rail: a horizontal row on the wide rail and a centered stack on the collapsed rail, and the sidebar's top-right corner is square.
 - Change Email is now only shown for accounts with a password; provider-only accounts (for example Google sign-in) add a password first via the Add password action on the profile.
+- On desktop, the empty inventory kickstart now reads "Add Product" instead of "Scan Barcode" when the device has no camera, and the dashboard's "Paste a shopping list" action opens the quick-import dialog directly instead of the full Import screen.
 
 ## 2026-12-31
 

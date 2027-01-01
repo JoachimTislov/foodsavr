@@ -75,6 +75,8 @@ void main() {
     registerFallbackValue(
       const Collection(id: '', name: '', productIds: [], userId: ''),
     );
+    registerFallbackValue('');
+    registerFallbackValue(<({String name, int quantity})>[]);
   });
 
   setUp(() async {
@@ -126,6 +128,7 @@ void main() {
       (call) async =>
           stored.firstWhere((c) => c.id == call.positionalArguments.single),
     );
+    when(() => collections.addTextItems(any(), any())).thenAnswer((_) async {});
     when(() => collections.loadContents(any())).thenAnswer(
       (call) async =>
           (call.positionalArguments.single as Collection, <Product>[]),
@@ -325,20 +328,45 @@ void main() {
     });
   }
 
-  testWidgets('without a camera Scan Barcode opens the Add Product modal', (
+  testWidgets('with a camera the inventory kickstart offers Scan Barcode', (
     tester,
   ) async {
-    mockCameras(tester, cameras: const []);
+    mockCameras(tester);
     await pump(
       tester,
       const CollectionListView(typeFilter: CollectionType.inventory),
     );
 
-    await tester.tap(find.text('Scan Barcode'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Barcode or product name'), findsOneWidget);
+    final card = find.byType(CollectionKickstartCard);
+    expect(
+      find.descendant(of: card, matching: find.text('Scan Barcode')),
+      findsOneWidget,
+    );
   });
+
+  testWidgets(
+    'without a camera the kickstart reads Add Product and opens its modal',
+    (tester) async {
+      mockCameras(tester, cameras: const []);
+      await pump(
+        tester,
+        const CollectionListView(typeFilter: CollectionType.inventory),
+      );
+
+      final card = find.byType(CollectionKickstartCard);
+      expect(
+        find.descendant(of: card, matching: find.text('Scan Barcode')),
+        findsNothing,
+      );
+      final add = find.descendant(of: card, matching: find.text('Add Product'));
+      expect(add, findsOneWidget);
+
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Barcode or product name'), findsOneWidget);
+    },
+  );
 
   for (final language in ['en', 'nb']) {
     for (final width in [320.0, 700.0, 1400.0]) {
@@ -378,6 +406,59 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BatchExpiryView), findsOneWidget);
+  });
+
+  testWidgets('the account kickstart opens the quick import dialog in place', (
+    tester,
+  ) async {
+    await pump(tester, const DashboardView());
+
+    final paste = find.descendant(
+      of: find.byType(AccountKickstartCard),
+      matching: find.widgetWithText(TextButton, 'Paste a shopping list'),
+    );
+    expect(paste, findsOneWidget);
+    await tester.tap(paste);
+    await tester.pumpAndSettle();
+
+    // The quick-import sheet opens directly instead of pushing /import.
+    expect(find.text('Quick import items'), findsOneWidget);
+  });
+
+  testWidgets('the account kickstart reloads the dashboard after an import', (
+    tester,
+  ) async {
+    await pump(tester, const DashboardView());
+    // A list created elsewhere is importable without hiding the kickstart.
+    stored.add(
+      const Collection(
+        id: 'list-1',
+        name: 'Groceries',
+        productIds: [],
+        userId: 'user',
+        type: CollectionType.shoppingList,
+      ),
+    );
+
+    final paste = find.descendant(
+      of: find.byType(AccountKickstartCard),
+      matching: find.widgetWithText(TextButton, 'Paste a shopping list'),
+    );
+    await tester.tap(paste);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Milk\n2x Bread');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Import 2 items'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import 2 items'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => getIt<CollectionService>().addTextItems('list-1', any()),
+    ).called(1);
+    // The dashboard reloaded, so the empty-account kickstart is gone.
+    expect(find.byType(AccountKickstartCard), findsNothing);
   });
 
   testWidgets(
