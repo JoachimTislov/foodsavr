@@ -3,7 +3,8 @@
 
 The release Flutter app stays `lib/main.dart`. Widgetbook is built separately
 with `-t tool/widgetbook/main.dart` and served from `/widgetbook/`. The design
-page, map, and target renders are served from `/design/`.
+page, map, and target renders are served from `/design/`, with the frozen legacy
+UI snapshot under `/design/legacy/`.
 """
 
 from __future__ import annotations
@@ -77,6 +78,9 @@ def _copy_design_surface(repo: Path, build_web: Path, channel: str, sha: str) ->
     renders = repo / "design" / "renders"
     if renders.is_dir():
         shutil.copytree(renders, destination / "renders")
+    legacy = repo / "design" / "legacy"
+    if legacy.is_dir():
+        shutil.copytree(legacy, destination / "legacy")
     _write_channel_json(destination / "channel.json", channel, sha)
 
 
@@ -115,7 +119,15 @@ def _install_widgetbook(repo: Path, build_web: Path, channel: str, sha: str) -> 
 
 def _write_channel_json(path: Path, channel: str, sha: str) -> None:
     path.write_text(
-        json.dumps({"channel": channel, "sha": sha, "widgetbook": "/widgetbook/", "design": "/design/"})
+        json.dumps(
+            {
+                "channel": channel,
+                "sha": sha,
+                "widgetbook": "/widgetbook/",
+                "design": "/design/",
+                "legacy": "/design/legacy/",
+            }
+        )
         + "\n",
         encoding="utf-8",
     )

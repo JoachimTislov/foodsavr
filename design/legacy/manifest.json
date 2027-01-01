@@ -1,0 +1,657 @@
+{
+  "schema": "foodsavr-design-legacy-snapshot/1",
+  "sourceCommit": "0e3832c18ea28cac377ac8f21311c66210d01c85",
+  "baseline": "a24b2f9ad257f3a4bba2eeac4f25590c406576bf",
+  "capturedAt": "2027-01-01T00:38:23+00:00",
+  "generator": "scripts/design/snapshot_legacy.py via tool/design_snapshot/main.dart + headless Chrome",
+  "viewports": [
+    {
+      "id": "compact",
+      "width": 390,
+      "height": 844,
+      "scaleFactor": 2.0
+    },
+    {
+      "id": "medium",
+      "width": 768,
+      "height": 1024,
+      "scaleFactor": 2.0
+    },
+    {
+      "id": "expanded",
+      "width": 1280,
+      "height": 800,
+      "scaleFactor": 1.0
+    }
+  ],
+  "screens": [
+    {
+      "id": "dashboard",
+      "label": "Dashboard",
+      "source": "tool/design_snapshot/main.dart \u2192 dashboard",
+      "shots": [
+        {
+          "file": "screens/dashboard-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 132135
+        },
+        {
+          "file": "screens/dashboard-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 131558
+        },
+        {
+          "file": "screens/dashboard-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 206814
+        },
+        {
+          "file": "screens/dashboard-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 94009
+        },
+        {
+          "file": "screens/dashboard-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 94876
+        }
+      ]
+    },
+    {
+      "id": "shell",
+      "label": "Shell / Navigation Rail",
+      "source": "tool/design_snapshot/main.dart \u2192 shell",
+      "shots": [
+        {
+          "file": "screens/shell-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 122991
+        },
+        {
+          "file": "screens/shell-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 121116
+        },
+        {
+          "file": "screens/shell-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 197959
+        },
+        {
+          "file": "screens/shell-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 101964
+        },
+        {
+          "file": "screens/shell-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 102092
+        }
+      ]
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory",
+      "source": "tool/design_snapshot/main.dart \u2192 inventory",
+      "shots": [
+        {
+          "file": "screens/inventory-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 38721
+        },
+        {
+          "file": "screens/inventory-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 36745
+        },
+        {
+          "file": "screens/inventory-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 45516
+        },
+        {
+          "file": "screens/inventory-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 25875
+        },
+        {
+          "file": "screens/inventory-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 27045
+        }
+      ]
+    },
+    {
+      "id": "inventory-detail",
+      "label": "Inventory Detail",
+      "source": "tool/design_snapshot/main.dart \u2192 inventory-detail",
+      "shots": [
+        {
+          "file": "screens/inventory-detail-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 89276
+        },
+        {
+          "file": "screens/inventory-detail-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 86916
+        },
+        {
+          "file": "screens/inventory-detail-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 96564
+        },
+        {
+          "file": "screens/inventory-detail-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 45227
+        },
+        {
+          "file": "screens/inventory-detail-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 44160
+        }
+      ]
+    },
+    {
+      "id": "shopping-list",
+      "label": "Shopping List",
+      "source": "tool/design_snapshot/main.dart \u2192 shopping-list",
+      "shots": [
+        {
+          "file": "screens/shopping-list-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 25214
+        },
+        {
+          "file": "screens/shopping-list-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 23488
+        },
+        {
+          "file": "screens/shopping-list-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 32157
+        },
+        {
+          "file": "screens/shopping-list-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 18349
+        },
+        {
+          "file": "screens/shopping-list-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 20065
+        }
+      ]
+    },
+    {
+      "id": "expiry",
+      "label": "Expiry",
+      "source": "tool/design_snapshot/main.dart \u2192 expiry",
+      "shots": [
+        {
+          "file": "screens/expiry-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 76929
+        },
+        {
+          "file": "screens/expiry-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 75596
+        },
+        {
+          "file": "screens/expiry-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 86930
+        },
+        {
+          "file": "screens/expiry-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 40894
+        },
+        {
+          "file": "screens/expiry-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 41009
+        }
+      ]
+    },
+    {
+      "id": "activity",
+      "label": "Activity",
+      "source": "tool/design_snapshot/main.dart \u2192 activity",
+      "shots": [
+        {
+          "file": "screens/activity-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 50345
+        },
+        {
+          "file": "screens/activity-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 48880
+        },
+        {
+          "file": "screens/activity-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 59499
+        },
+        {
+          "file": "screens/activity-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 26108
+        },
+        {
+          "file": "screens/activity-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 25716
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "source": "tool/design_snapshot/main.dart \u2192 settings",
+      "shots": [
+        {
+          "file": "screens/settings-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 100624
+        },
+        {
+          "file": "screens/settings-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 101681
+        },
+        {
+          "file": "screens/settings-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 182976
+        },
+        {
+          "file": "screens/settings-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 61016
+        },
+        {
+          "file": "screens/settings-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 61393
+        }
+      ]
+    },
+    {
+      "id": "product-detail",
+      "label": "Product Detail",
+      "source": "tool/design_snapshot/main.dart \u2192 product-detail",
+      "shots": [
+        {
+          "file": "screens/product-detail-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 110773
+        },
+        {
+          "file": "screens/product-detail-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 107467
+        },
+        {
+          "file": "screens/product-detail-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 149385
+        },
+        {
+          "file": "screens/product-detail-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 56753
+        },
+        {
+          "file": "screens/product-detail-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 56085
+        }
+      ]
+    },
+    {
+      "id": "product-form",
+      "label": "Product Form",
+      "source": "tool/design_snapshot/main.dart \u2192 product-form",
+      "shots": [
+        {
+          "file": "screens/product-form-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 107331
+        },
+        {
+          "file": "screens/product-form-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 107674
+        },
+        {
+          "file": "screens/product-form-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 142062
+        },
+        {
+          "file": "screens/product-form-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 67331
+        },
+        {
+          "file": "screens/product-form-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 67525
+        }
+      ]
+    },
+    {
+      "id": "import-modal",
+      "label": "Import / Modals",
+      "source": "tool/design_snapshot/main.dart \u2192 import-modal",
+      "shots": [
+        {
+          "file": "screens/import-modal-compact.png",
+          "viewport": "compact",
+          "theme": "light",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 66031
+        },
+        {
+          "file": "screens/import-modal-compact-dark.png",
+          "viewport": "compact",
+          "theme": "dark",
+          "width": 390,
+          "height": 844,
+          "pixelWidth": 780,
+          "pixelHeight": 1688,
+          "bytes": 66245
+        },
+        {
+          "file": "screens/import-modal-medium.png",
+          "viewport": "medium",
+          "theme": "light",
+          "width": 768,
+          "height": 1024,
+          "pixelWidth": 1536,
+          "pixelHeight": 2048,
+          "bytes": 79207
+        },
+        {
+          "file": "screens/import-modal-expanded.png",
+          "viewport": "expanded",
+          "theme": "light",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 37316
+        },
+        {
+          "file": "screens/import-modal-expanded-dark.png",
+          "viewport": "expanded",
+          "theme": "dark",
+          "width": 1280,
+          "height": 800,
+          "pixelWidth": 1280,
+          "pixelHeight": 800,
+          "bytes": 37085
+        }
+      ]
+    }
+  ],
+  "shotCount": 55
+}
