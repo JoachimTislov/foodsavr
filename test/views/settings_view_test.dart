@@ -250,6 +250,7 @@ void main() async {
       when(() => mockAuthController.photoUrl).thenReturn(null);
       when(() => mockAuthController.isAnonymous).thenReturn(false);
       when(() => mockAuthController.user).thenReturn(null);
+      when(() => mockAuthController.hasPasswordProvider).thenReturn(true);
       getIt.registerSingleton<UserController>(mockAuthController);
 
       final groceryStoreAuthService = _MockGroceryStoreAuthService();

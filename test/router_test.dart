@@ -131,6 +131,7 @@ void main() {
 
     setUp(() {
       when(() => mockUserController.isInitialized).thenReturn(true);
+      when(() => mockUserController.hasPasswordProvider).thenReturn(true);
       authService = _FakeAuthService();
       router = createAppRouter(authService, mockUserController);
     });
