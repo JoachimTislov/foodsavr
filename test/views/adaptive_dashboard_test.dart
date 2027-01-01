@@ -230,16 +230,13 @@ void main() {
           expect(inventory.left, closeTo(shopping.left, 1));
         }
 
+        // The bespoke '+ Add product' header button is gone: the inventory
+        // section header matches the shopping list header at every width.
         final addWithInventory = find.descendant(
           of: section(CollectionType.inventory),
           matching: find.text('Add Product'),
         );
-        expect(
-          addWithInventory,
-          width >= AdaptiveLayout.expandedBreakpoint
-              ? findsOneWidget
-              : findsNothing,
-        );
+        expect(addWithInventory, findsNothing);
       },
     );
   }
