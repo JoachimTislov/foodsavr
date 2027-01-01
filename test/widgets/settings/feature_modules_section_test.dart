@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/preferences_controller.dart';
 import 'package:foodsavr/models/user_preferences_model.dart';
+import 'package:foodsavr/services/app_mode_catalog.dart';
+import 'package:foodsavr/services/app_mode_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
@@ -177,6 +179,50 @@ void main() {
 
     expect(find.text('MODULES'), findsNothing);
   });
+
+  testWidgets(
+    'a module hidden only by the active mode preset is annotated, not off (#1247)',
+    (tester) async {
+      final resolver = bundledResolver(preferences);
+      addTearDown(resolver.dispose);
+      final modes = AppModeService(
+        AppModeCatalog.parse(File(appModeCatalogAsset).readAsStringSync()),
+        preferences,
+      );
+      addTearDown(modes.dispose);
+      await modes.applyMode('shopping');
+      await pumpSettingsWidget(
+        tester,
+        FeatureModulesSection(resolver: resolver, modes: modes),
+      );
+
+      // Inventory's surface is hidden by the Shopping preset, but the module
+      // itself stays on: the row says so instead of contradicting Modes.
+      final inventory = tester.widget<SwitchListTile>(
+        find.byKey(const ValueKey('module-inventory')),
+      );
+      expect(inventory.value, isTrue);
+      expect(inventory.subtitle, isA<Text>());
+      // The preset's own surface (Shopping lists) is not annotated.
+      final shopping = tester.widget<SwitchListTile>(
+        find.byKey(const ValueKey('module-shoppingLists')),
+      );
+      expect(shopping.value, isTrue);
+      expect(shopping.subtitle, isNull);
+      // Inventory, barcode and receipt scanning are hidden by the preset.
+      expect(
+        find.text('Its interface is hidden by the active mode preset (Modes).'),
+        findsNWidgets(3),
+      );
+
+      await modes.applyMode('all');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Its interface is hidden by the active mode preset (Modes).'),
+        findsNothing,
+      );
+    },
+  );
 
   test('every built hideable module has a label in every locale', () {
     final catalog = bundledCatalog();

@@ -4,14 +4,33 @@ import 'package:watch_it/watch_it.dart';
 
 import '../../controllers/preferences_controller.dart';
 import '../../models/dashboard_entry_action.dart';
+import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/feature_module_registry.dart';
 import 'settings_icon.dart';
 import 'settings_row_title.dart';
 import 'settings_section.dart';
 
 /// Lets the user choose which optional dashboard actions appear under Quick
 /// Actions (#810). Import is not listed: it always stays.
+///
+/// An action whose feature module is unavailable (hidden in Modules or
+/// switched off) is disabled and shown as off here, exactly as the dashboard
+/// skips it, so the switch never contradicts what the user sees (#1247). The
+/// stored choice is kept and returns when the module does.
 class DashboardActionSettings extends WatchingWidget {
   const DashboardActionSettings({super.key});
+
+  /// The feature module that gates [action]'s dashboard entry point, matching
+  /// `DashboardEntryPoints`.
+  static String moduleFor(DashboardEntryAction action) => switch (action) {
+    DashboardEntryAction.scanReceipt => FeatureModuleIds.receiptScan,
+    DashboardEntryAction.integrations => FeatureModuleIds.storePurchaseSync,
+    DashboardEntryAction.addProduct => FeatureModuleIds.inventory,
+    DashboardEntryAction.addExpiry => FeatureModuleIds.expiryTracking,
+    DashboardEntryAction.globalProducts => FeatureModuleIds.sharedCatalog,
+    DashboardEntryAction.activity => FeatureModuleIds.activity,
+    DashboardEntryAction.transfer => FeatureModuleIds.transfers,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -30,18 +49,29 @@ class DashboardActionSettings extends WatchingWidget {
           ),
         ),
         for (final action in DashboardEntryAction.values)
-          SwitchListTile(
-            key: ValueKey('dashboard-action-${action.name}'),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            secondary: SettingsIcon(_icon(action)),
-            title: SettingsRowTitle(_label(action)),
-            value: preferences.showsDashboardAction(action),
-            onChanged: (shown) =>
-                _setShown(context, preferences, action, shown),
-          ),
+          _actionRow(context, preferences, action),
       ],
+    );
+  }
+
+  Widget _actionRow(
+    BuildContext context,
+    PreferencesController preferences,
+    DashboardEntryAction action,
+  ) {
+    final offered = FeatureModuleScope.offersUi(context, moduleFor(action));
+    return SwitchListTile(
+      key: ValueKey('dashboard-action-${action.name}'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      secondary: SettingsIcon(_icon(action)),
+      title: SettingsRowTitle(_label(action)),
+      subtitle: offered
+          ? null
+          : Text('settings.behavior.dashboardActionModuleOff'.tr()),
+      value: offered && preferences.showsDashboardAction(action),
+      onChanged: offered
+          ? (shown) => _setShown(context, preferences, action, shown)
+          : null,
     );
   }
 

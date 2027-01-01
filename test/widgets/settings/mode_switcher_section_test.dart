@@ -25,6 +25,7 @@ class _MockCollections extends Mock implements CollectionService {}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late InMemoryPreferencesRepository repository;
   late PreferencesController preferences;
   late ModeSwitcherService switcher;
   late _MockAuth auth;
@@ -33,7 +34,8 @@ void main() {
   setUp(() async {
     await setUpSettingsWidgetTest();
     SharedPreferences.setMockInitialValues({});
-    preferences = signedInPreferences(InMemoryPreferencesRepository());
+    repository = InMemoryPreferencesRepository();
+    preferences = signedInPreferences(repository);
     getIt.registerSingleton<PreferencesController>(preferences);
     switcher = ModeSwitcherService(preferences);
     getIt.registerSingleton<ModeSwitcherService>(switcher);
@@ -109,16 +111,18 @@ void main() {
     tester,
   ) async {
     await pumpSection(tester);
+    // Consolidated into Mode switcher (#1242, #1247), not a separate card.
     expect(switcher.showModeButton, isTrue);
     final toggle = find.byKey(const ValueKey('show-mode-button-switcher'));
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(switcher.showModeButton, isFalse);
-    await tester.ensureVisible(toggle);
+    expect(repository.remote['user-1']!.showModeButton, isFalse);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(switcher.showModeButton, isTrue);
+    expect(repository.remote['user-1']!.showModeButton, isTrue);
   });
 
   testWidgets('fits a compact window without overflow', (tester) async {

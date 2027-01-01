@@ -24,7 +24,8 @@ import 'settings_action_row.dart';
 import 'settings_section.dart';
 
 /// Inline Settings card for predefined mode order, enable flags, custom
-/// modes (#1127), FAB edge, and start mode (#1126).
+/// modes (#1127), FAB edge, start mode (#1126), and the mode button
+/// visibility toggle (#1242, #1247).
 class ModeSwitcherSection extends WatchingWidget {
   final FeatureModuleResolver? modules;
   final CollectionService? collections;
@@ -152,6 +153,8 @@ class ModeSwitcherSection extends WatchingWidget {
         SettingsSection(
           title: 'settings.modeSwitcher.behaviorTitle'.tr(),
           children: [
+            // The mode button lives here with its sibling behavior settings
+            // (#1242, #1247): one preference source, one place to look.
             SettingsActionRow(
               icon: Icons.visibility_outlined,
               title: 'settings.behavior.showModeButton'.tr(),

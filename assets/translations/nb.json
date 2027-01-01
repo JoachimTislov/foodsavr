@@ -1067,6 +1067,7 @@
       "actionEdgeLeading": "Før innholdet",
       "dashboardActions": "Dashbordhandlinger",
       "dashboardActionsHelp": "Velg hvilke valgfrie handlinger som vises under Hurtighandlinger. Importer vises alltid.",
+      "dashboardActionModuleOff": "Skjult så lenge modulen er slått av under Moduler.",
       "showModeButton": "Vis modusknapp",
       "showModeButtonHelp": "Når den er av, skjuler kompakte og mellomstore vinduer den flytende modusknappen. Moduser forblir tilgjengelige fra Innstillinger, dashbordet og den brede skinnen."
     },
@@ -1084,6 +1085,7 @@
       "activity": "Aktivitet",
       "basicInsights": "Innsikt",
       "loyaltyCards": "Medlemskort",
+      "hiddenByMode": "Grensesnittet er skjult av den aktive modusforhåndsinnstillingen (Moduser).",
       "modeHelp": "Valg av modus endrer hvilke funksjoner som vises i appen. Det slår ikke funksjoner av.",
       "modes": {
         "picker": "Modus",
@@ -1155,7 +1157,7 @@
       "root": "Rot",
       "soleMode": "Eneste modus",
       "moduleOff": "Modul av",
-      "moduleOffHelp": "Funksjonsmodulen for denne modusen er slått av under Funksjonalitet.",
+      "moduleOffHelp": "Funksjonsmodulen for denne modusen er slått av under Moduler.",
       "enable": "Slå på",
       "dashboard": "Dashbord",
       "shopping": "Handleliste",
