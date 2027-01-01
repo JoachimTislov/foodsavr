@@ -79,11 +79,14 @@ class _ProfileViewState extends State<ProfileView> {
               logger: getIt<Logger>(),
               onChanged: _refresh,
             ),
-          _SettingsItem(
-            icon: Icons.mail_outline,
-            label: 'profile.change_email'.tr(),
-            onTap: () => _showChangeEmailSheet(context, authController),
-          ),
+          // Provider-only accounts have no password to reauthenticate with;
+          // they add one via PasswordActionTile above, then this appears (#1248).
+          if (authController.hasPasswordProvider)
+            _SettingsItem(
+              icon: Icons.mail_outline,
+              label: 'profile.change_email'.tr(),
+              onTap: () => _showChangeEmailSheet(context, authController),
+            ),
           _SettingsItem(
             icon: Icons.logout,
             label: 'profile.log_out'.tr(),

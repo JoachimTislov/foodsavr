@@ -38,6 +38,9 @@ void main() {
       for (final id in providerIds) _MockUserInfo()..stubProvider(id),
     ];
     when(() => mockUser.providerData).thenReturn(providers);
+    when(
+      () => mockController.hasPasswordProvider,
+    ).thenReturn(providerIds.contains(EmailAuthProvider.PROVIDER_ID));
   }
 
   setUpAll(() {
@@ -134,13 +137,31 @@ void main() {
     expect(find.text('Forgot Password'), findsNothing);
   });
 
+  testWidgets('a password account sees the change-email action', (
+    tester,
+  ) async {
+    await pumpProfile(tester);
+
+    expect(find.text('Change Email'), findsOneWidget);
+  });
+
+  testWidgets('a social account has no change-email action', (tester) async {
+    useProviders(['google.com']);
+    await pumpProfile(tester);
+
+    expect(find.text('Change Email'), findsNothing);
+    expect(find.text('Add password'), findsOneWidget);
+  });
+
   testWidgets('a guest has no password action', (tester) async {
     when(() => mockController.isAnonymous).thenReturn(true);
     when(() => mockUser.isAnonymous).thenReturn(true);
+    useProviders([]);
     await pumpProfile(tester);
 
     expect(find.text('Add password'), findsNothing);
     expect(find.text('Forgot Password'), findsNothing);
+    expect(find.text('Change Email'), findsNothing);
     expect(find.text('Create account'), findsWidgets);
   });
 

@@ -304,11 +304,19 @@ class UserController extends ChangeNotifier {
 
   // Reads the current user first: linking a password replaces it without an
   // auth state event.
-  bool get deletionRequiresPassword =>
+  bool get _hasLinkedPassword =>
       (_authService.currentUser ?? _user)?.providerData.any(
         (provider) => provider.providerId == EmailAuthProvider.PROVIDER_ID,
       ) ??
       false;
+
+  bool get deletionRequiresPassword => _hasLinkedPassword;
+
+  /// Whether the account can change its email. Only password accounts can:
+  /// provider-only accounts have no password to reauthenticate with, and
+  /// mutating the email of an OAuth-linked account can desynchronize provider
+  /// sign-in, so email change stays hidden for them in Beta (#1248).
+  bool get hasPasswordProvider => _hasLinkedPassword;
 
   Future<bool> deleteAccount({
     bool reauthenticate = false,
