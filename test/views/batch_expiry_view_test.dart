@@ -15,6 +15,7 @@ import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/utils/expiry_capture.dart';
 import 'package:foodsavr/views/batch_expiry_view.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/widgets/common/adaptive_sheet.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -521,4 +522,52 @@ void main() {
       expect(find.byType(BatchExpiryView), findsNothing);
     },
   );
+
+  testWidgets('opens in a fixed-width dialog on wide screens', (tester) async {
+    harness.useTallWindow(tester);
+    await pumpLocalized(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => BatchExpiryView.show(context),
+            child: const Text('start'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BatchExpiryView), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    final surface = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(surface.first).width, AdaptiveSheet.dialogWidth);
+  }, variant: desktop);
+
+  testWidgets('opens full-screen on compact screens', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpLocalized(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => BatchExpiryView.show(context),
+            child: const Text('start'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BatchExpiryView), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    expect(tester.getSize(find.byType(BatchExpiryView)).width, 390);
+  }, variant: desktop);
 }

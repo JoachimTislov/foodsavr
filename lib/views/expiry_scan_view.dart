@@ -11,6 +11,7 @@ import '../services/barcode_scanner_service.dart';
 import '../services/camera_permission_service.dart';
 import '../services/expiry_scanner_service.dart';
 import '../utils/expiry_date_picker.dart';
+import '../widgets/common/adaptive_route.dart';
 import '../widgets/product/camera_blocked_view.dart';
 import '../widgets/product/ocr_scanner_overlay.dart';
 import '../controllers/collection_preferences_controller.dart';
@@ -41,19 +42,17 @@ class ExpiryScanView extends StatefulWidget {
         !resolved.isEnabled(FeatureModuleIds.expiryTracking)) {
       return Future<DateTime?>.value();
     }
-    return Navigator.of(context, rootNavigator: true).push<DateTime>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) {
-          const view = ExpiryScanView();
-          if (resolver != null) {
-            return FeatureModuleResolverScope(resolver: resolver, child: view);
-          }
-          return resolved == null
-              ? view
-              : FeatureModuleScope(modules: resolved, child: view);
-        },
-      ),
+    return AdaptiveRoute.push<DateTime>(
+      context,
+      builder: (_) {
+        const view = ExpiryScanView();
+        if (resolver != null) {
+          return FeatureModuleResolverScope(resolver: resolver, child: view);
+        }
+        return resolved == null
+            ? view
+            : FeatureModuleScope(modules: resolved, child: view);
+      },
     );
   }
 

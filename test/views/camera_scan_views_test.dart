@@ -12,6 +12,7 @@ import 'package:foodsavr/services/feature_module_remote_config.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/views/expiry_scan_view.dart';
 import 'package:foodsavr/views/receipt_scan_view.dart';
+import 'package:foodsavr/widgets/common/adaptive_sheet.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -255,5 +256,84 @@ void main() {
     expect(harness.catalog.personal['user']!.values.single.name, 'Milk');
     expect(find.byType(ReceiptScanView), findsNothing);
     expect(result, isTrue);
+  }, variant: unsupported);
+
+  testWidgets('expiry scan opens in a fixed-width dialog on wide screens', (
+    tester,
+  ) async {
+    harness.useTallWindow(tester);
+    await pumpLocalized(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => ExpiryScanView.show(context),
+            child: const Text('start'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ExpiryScanView), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    final surface = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(surface.first).width, AdaptiveSheet.dialogWidth);
+  }, variant: unsupported);
+
+  testWidgets('expiry scan opens full-screen on compact screens', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpLocalized(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => ExpiryScanView.show(context),
+            child: const Text('start'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ExpiryScanView), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    expect(tester.getSize(find.byType(ExpiryScanView)).width, 390);
+  }, variant: unsupported);
+
+  testWidgets('receipt scan opens in a fixed-width dialog on wide screens', (
+    tester,
+  ) async {
+    harness.useTallWindow(tester);
+    await pumpLocalized(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => ReceiptScanView.show(context, userId: 'user'),
+            child: const Text('start'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReceiptScanView), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    final surface = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(surface.first).width, AdaptiveSheet.dialogWidth);
   }, variant: unsupported);
 }

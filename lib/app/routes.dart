@@ -49,6 +49,7 @@ import 'package:foodsavr/views/splash_view.dart';
 import 'package:foodsavr/views/stock_lookup_view.dart';
 import 'package:foodsavr/views/transfer_management_view.dart';
 import 'package:foodsavr/views/waste_insight_view.dart';
+import 'package:foodsavr/widgets/common/adaptive_route.dart';
 import 'package:foodsavr/widgets/common/feature_module_resolver_scope.dart';
 import 'package:foodsavr/widgets/common/pending_sync_banner.dart';
 import 'package:foodsavr/widgets/common/url_modal_dialog.dart';
@@ -258,10 +259,11 @@ final List<RouteBase> captureRoutes = [
   ),
   GoRoute(
     path: '/import',
-    builder: (context, state) {
-      const view = ImportView();
-      return _captureScope(view);
-    },
+    pageBuilder: (context, state) => AdaptivePage<void>(
+      key: state.pageKey,
+      name: state.matchedLocation,
+      child: _captureScope(const ImportView()),
+    ),
   ),
   GoRoute(
     path: '/cards',

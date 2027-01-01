@@ -15,6 +15,7 @@ import '../services/feature_module_registry.dart';
 import '../services/feature_module_resolver.dart';
 import '../utils/expiry_capture.dart';
 import '../utils/user_error.dart';
+import '../widgets/common/adaptive_route.dart';
 import '../widgets/common/content_constraint.dart';
 import '../widgets/common/feature_module_resolver_scope.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
@@ -51,19 +52,17 @@ class BatchExpiryView extends StatefulWidget {
         !resolved.isEnabled(FeatureModuleIds.expiryTracking)) {
       return Future<bool?>.value();
     }
-    return Navigator.of(context, rootNavigator: true).push<bool>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) {
-          final view = BatchExpiryView(collectionId: collectionId);
-          if (resolver != null) {
-            return FeatureModuleResolverScope(resolver: resolver, child: view);
-          }
-          return resolved == null
-              ? view
-              : FeatureModuleScope(modules: resolved, child: view);
-        },
-      ),
+    return AdaptiveRoute.push<bool>(
+      context,
+      builder: (_) {
+        final view = BatchExpiryView(collectionId: collectionId);
+        if (resolver != null) {
+          return FeatureModuleResolverScope(resolver: resolver, child: view);
+        }
+        return resolved == null
+            ? view
+            : FeatureModuleScope(modules: resolved, child: view);
+      },
     );
   }
 
