@@ -92,7 +92,7 @@ runs:
       uses: actions/cache@v4
       with:
         path: .dart_tool/build
-        key: build-runner-${{ runner.os }}-${{ inputs.flutter-version }}-${{ hashFiles('pubspec.lock', 'lib/**/*.dart', 'packages/**/*.dart') }}
+        key: build-runner-${{ runner.os }}-${{ inputs.flutter-version }}-${{ hashFiles('pubspec.lock') }}-${{ hashFiles('lib/**/*.dart', 'packages/**/*.dart') }}
         restore-keys: |
           build-runner-${{ runner.os }}-${{ inputs.flutter-version }}-${{ hashFiles('pubspec.lock') }}-
           build-runner-${{ runner.os }}-${{ inputs.flutter-version }}-

@@ -54,10 +54,12 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # A new head cancels the running one. Edit and ready events wait for it instead and
-  # then reuse its results, so they never cancel a running validation. Dependabot
-  # rebases keep the running check: the next run reuses it when nothing in scope changed.
-  cancel-in-progress: ${{ (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && github.event.action != 'edited' && github.event.action != 'ready_for_review') || startsWith(github.ref, 'refs/heads/merge-train/') }}
+  # A new head or ready_for_review cancels an in-progress run (e.g. a draft check
+  # run, #1168; already-green jobs on this head are reused via head_jobs.py). Edit
+  # events wait for the running run instead so they never cancel a running validation.
+  # Dependabot rebases keep the running check: the next run reuses it when nothing in
+  # scope changed.
+  cancel-in-progress: ${{ (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && github.event.action != 'edited') || startsWith(github.ref, 'refs/heads/merge-train/') }}
 
 jobs:
   gate:
@@ -75,9 +77,11 @@ jobs:
       agents: ${{ steps.decide.outputs.agents }}
       docs: ${{ steps.decide.outputs.docs }}
       deploy: ${{ steps.decide.outputs.deploy }}
+      bff: ${{ steps.decide.outputs.bff }}
       validate: ${{ steps.decide.outputs.validate }}
       web: ${{ steps.decide.outputs.web }}
       rules: ${{ steps.decide.outputs.rules }}
+      android: ${{ steps.decide.outputs.android }}
       full: ${{ steps.decide.outputs.full }}
     env:
       EVENT_NAME: ${{ github.event_name }}
@@ -188,9 +192,11 @@ jobs:
           INFRA: ${{ steps.paths.outputs.infra }}
           WEB: ${{ steps.paths.outputs.web }}
           RULES: ${{ steps.paths.outputs.rules }}
+          ANDROID: ${{ steps.paths.outputs.android }}
+          BFF: ${{ steps.paths.outputs.bff }}
         run: |
-          run=false run_release=false agents=false docs=false deploy=false validate=false full=false
-          web="${WEB:-false}" rules="${RULES:-false}"
+          run=false run_release=false agents=false docs=false deploy=false bff=false validate=false full=false
+          web="${WEB:-false}" rules="${RULES:-false}" android="${ANDROID:-false}"
           train=false
           [[ "$REF" == refs/heads/merge-train/* ]] && train=true
 
@@ -232,22 +238,23 @@ jobs:
             pull_request)
               if [ "$CONTENT_EVENT" = true ]; then
                 [ "$DART" = true ] && run="$(check_and_test)"
-                run_release="$RELEASE" agents="$AGENTS" docs="$DOCS" deploy="$INFRA"
+                run_release="$RELEASE" agents="$AGENTS" docs="$DOCS" deploy="$INFRA" bff="$BFF"
                 validate="$AUTO_VALIDATE"
               else
-                # Edit and ready events: a pending run they replaced may never have run.
+                # Edit and ready events: a pending or canceled run they replaced may never have finished.
                 needed "$DART" "Check & Test" && run=true
                 needed "$RELEASE" "Check release scripts" && run_release=true
                 needed "$AGENTS" "Agent system validation" && agents=true
                 needed "$DOCS" "Build documentation" && docs=true
                 needed "$INFRA" "Validate manifests and test levels CLI" && deploy=true
+                needed "$BFF" "Integration BFF (Go)" && bff=true
                 if [ "$AUTO_VALIDATE" = true ]; then
-                  # Start Validation only if no validating run reported on this head; a
-                  # draft's hold status (any wording) does not count.
+                  # Skip Validation only if a terminal result already exists on this head;
+                  # a draft hold or a canceled run's "Validation running" status must not deadlock.
                   status="$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses" \
                     --jq '[.[] | select(.context == "Validation result")][0].description // ""')"
                   case "$status" in
-                    "Validation running"|"Validation passed"|"Validation failed") ;;
+                    "Validation passed"|"Validation failed") ;;
                     *) validate=true ;;
                   esac
                 fi
@@ -255,6 +262,7 @@ jobs:
               ;;
             push)
               validate=true
+              bff="$BFF"
               case "$REF" in
                 refs/heads/daily)
                   # Nightly: always the full suites, whatever the push touched.
@@ -286,10 +294,10 @@ jobs:
             workflow_dispatch)
               full=true
               if [ "$OPERATION" != validation ]; then
-                run=true run_release=true agents=true docs=true deploy=true
+                run=true run_release=true agents=true docs=true deploy=true bff=true
               fi
               if [ "$OPERATION" != checks ]; then
-                validate=true web=true rules=true
+                validate=true web=true rules=true android=true
               fi
               ;;
           esac
@@ -299,9 +307,11 @@ jobs:
             echo "agents=$agents"
             echo "docs=$docs"
             echo "deploy=$deploy"
+            echo "bff=$bff"
             echo "validate=$validate"
             echo "web=$web"
             echo "rules=$rules"
+            echo "android=$android"
             echo "full=$full"
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -430,45 +440,20 @@ jobs:
   integration-bff:
     name: Integration BFF (Go)
     needs: gate
-    if: github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation != 'validation')
+    if: needs.gate.outputs.bff == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Check Go BFF path changes
-        id: bff_paths
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$EVENT_NAME" = workflow_dispatch ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          base="$BEFORE"
-          [ "$EVENT_NAME" = pull_request ] && base="$PR_BASE"
-          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if git diff --name-only "$base" HEAD -- services/integration-bff .github/workflows/pull-request.yml | grep -q .; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Set up Go
-        if: steps.bff_paths.outputs.run == 'true'
         uses: actions/setup-go@v5
         with:
           go-version-file: services/integration-bff/go.mod
           cache-dependency-path: services/integration-bff/go.sum
       - name: Vet, test, and build Go BFF
-        if: steps.bff_paths.outputs.run == 'true'
         working-directory: services/integration-bff
         run: |
           go vet ./...
@@ -490,6 +475,7 @@ jobs:
     outputs:
       web: ${{ steps.decide.outputs.web }}
       rules: ${{ steps.decide.outputs.rules }}
+      android: ${{ steps.decide.outputs.android }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -514,9 +500,14 @@ jobs:
           scripts/ci/already_tested.sh --push-only-reuse \
             --require-job 'Validation status \(result\)' \
             --substantive-job '(^| / )(Web smoke test|Web full E2E|Android smoke test|Firestore security rules)$' \
-            --target 'web:lib,packages,web,assets,:(exclude)assets/changelog,pubspec.yaml,pubspec.lock,test/e2e,.github/workflows/_reusable-web-playwright.yml' \
+            --target 'web:lib,packages,:(exclude)packages/foodsavr_deploy,:(exclude)packages/foodsavr_cli,web,assets,:(exclude)assets/changelog,pubspec.yaml,pubspec.lock,test/e2e,.github/workflows/_reusable-web-playwright.yml' \
             --target 'rules:firestore-rules,firestore.rules,.github/workflows/_reusable-web-playwright.yml' \
-            pull-request.yml lib packages web assets ':(exclude)assets/changelog' test/e2e \
+            --target 'android:lib,packages,:(exclude)packages/foodsavr_deploy,:(exclude)packages/foodsavr_cli,android,assets,:(exclude)assets/changelog,pubspec.yaml,pubspec.lock,integration_test,test_driver,scripts/ci/android_smoke.sh,scripts/ci/run_integration_selection.sh,.github/workflows/pull-request.yml,.github/actions/setup-flutter-app,.github/actions/setup-gradle,.github/actions/start-firebase-emulators' \
+            pull-request.yml lib packages ':(exclude)packages/foodsavr_deploy' ':(exclude)packages/foodsavr_cli' \
+            web android assets ':(exclude)assets/changelog' test/e2e integration_test test_driver \
+            scripts/ci/android_smoke.sh scripts/ci/run_integration_selection.sh \
+            .github/workflows/pull-request.yml .github/actions/setup-flutter-app \
+            .github/actions/setup-gradle .github/actions/start-firebase-emulators \
             firestore-rules firestore.rules pubspec.yaml pubspec.lock \
             .github/workflows/_reusable-web-playwright.yml
       - name: Classify Dependabot pubspec bump
@@ -537,26 +528,35 @@ jobs:
           SKIP: ${{ steps.tested.outputs.skip }}
           SKIP_WEB: ${{ steps.tested.outputs.skip_web }}
           SKIP_RULES: ${{ steps.tested.outputs.skip_rules }}
+          SKIP_ANDROID: ${{ steps.tested.outputs.skip_android }}
           EVENT_NAME: ${{ github.event_name }}
           NIGHTLY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/daily' }}
+          ALLOW_ANDROID: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/merge-train/') }}
           FILTER_WEB: ${{ needs.gate.outputs.web }}
           FILTER_RULES: ${{ needs.gate.outputs.rules }}
+          FILTER_ANDROID: ${{ needs.gate.outputs.android }}
           DEP_WEB: ${{ steps.dep.outputs.run_web }}
+          DEP_ANDROID: ${{ steps.dep.outputs.run_android }}
         run: |
           web=false
           rules=false
+          android=false
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             web=true
             rules=true
+            android=true
           else
             if [ "$SKIP" != "true" ]; then
-              # On PRs dep_impact.py may narrow web to the platforms a dependency bump
+              # On PRs dep_impact.py may narrow web/android to the platforms a dependency bump
               # can affect, and already_tested.sh reuses green per-target runs when a
               # synchronize left that target untouched.
               if [ "$SKIP_WEB" != "true" ] && [ "$FILTER_WEB" = "true" ] && [ "$DEP_WEB" != "false" ]; then
                 web=true
               fi
               [ "$SKIP_RULES" != "true" ] && [ "$FILTER_RULES" = "true" ] && rules=true
+              if [ "$ALLOW_ANDROID" = "true" ] && [ "$SKIP_ANDROID" != "true" ] && [ "$FILTER_ANDROID" = "true" ] && [ "$DEP_ANDROID" != "false" ]; then
+                android=true
+              fi
             fi
             # The nightly run always produces the full web evidence for this SHA.
             [ "$NIGHTLY" = true ] && web=true
@@ -564,6 +564,7 @@ jobs:
           {
             echo "web=$web"
             echo "rules=$rules"
+            echo "android=$android"
           } >> "$GITHUB_OUTPUT"
 
   web-validation:
@@ -580,11 +581,10 @@ jobs:
   android-smoke:
     name: Android smoke test
     needs: [gate, changes]
-    # Manual dispatch (`./foodsavr pr validate`) always runs it. On a PR it runs whenever
-    # the Dart job runs: the integration_test/ suites it executes need the
-    # emulators and an emulator, which only this job provides (run_tests.dart
-    # skips them where no emulators answer).
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.gate.outputs.run == 'true')
+    # Runs on manual validation dispatch (`./foodsavr pr validate`), non-draft PRs,
+    # and speculative merge-train refs whenever the `android` scope changed and was
+    # not already validated on an identical tree or untouched synchronize.
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

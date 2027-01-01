@@ -56,7 +56,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .dart_tool/build
-          key: build-runner-${{ runner.os }}-3.47.6-${{ hashFiles('pubspec.lock', 'lib/**/*.dart', 'packages/**/*.dart') }}
+          key: build-runner-${{ runner.os }}-3.47.6-${{ hashFiles('pubspec.lock') }}-${{ hashFiles('lib/**/*.dart', 'packages/**/*.dart') }}
           restore-keys: |
             build-runner-${{ runner.os }}-3.47.6-${{ hashFiles('pubspec.lock') }}-
             build-runner-${{ runner.os }}-3.47.6-
@@ -110,6 +110,7 @@ jobs:
         env:
           SELECTED_FILES: ${{ steps.select.outputs.files }}
           FORCE_ALL: ${{ inputs.force_all }}
+          COLLECT_COVERAGE: ${{ inputs.upload_coverage }}
 
       - name: Upload coverage to Codecov
         if: inputs.upload_coverage && hashFiles('coverage/lcov.info') != '' && env.CODECOV_TOKEN != ''

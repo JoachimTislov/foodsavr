@@ -7,8 +7,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
 String get selected => Platform.environment['SELECTED_FILES'] ?? 'ALL';
 bool get forceAll => Platform.environment['FORCE_ALL'] == 'true';
+bool get collectCoverage => Platform.environment['COLLECT_COVERAGE'] == 'true';
+bool get useCacheOnAll => Platform.environment['USE_CACHE_ON_ALL'] == 'true';
 const hashDir = '.test-hashes';
 const corePackageDir = 'packages/core';
 const domainPackageDir = 'packages/domain';
@@ -43,57 +47,93 @@ const deployPackageInputs = <String>[
   '$deployPackageDir/pubspec.lock',
 ];
 
+final _importRe = RegExp(r"""(?:import|export|part)\s+['"]([^'"]+)['"]""");
+final _condRe = RegExp(
+  r"""^\s*['"]([^'"]+)['"]\s+if\s*\(.*?\)\s*['"]([^'"]+)['"]""",
+);
+final _fileContentsCache = <String, String?>{};
+final _directDepsCache = <String, List<String>>{};
+final _packageLibExistsCache = <String, bool>{};
+final _testHashCache = <String, String>{};
+List<String>? _translationInputsCache;
+
+String? _readFileCached(String path) {
+  if (_fileContentsCache.containsKey(path)) return _fileContentsCache[path];
+  final file = File(path);
+  final text = file.existsSync() ? file.readAsStringSync() : null;
+  _fileContentsCache[path] = text;
+  return text;
+}
+
+bool _packageLibExists(String libDir) {
+  return _packageLibExistsCache.putIfAbsent(
+    libDir,
+    () => Directory(libDir).existsSync(),
+  );
+}
+
+List<String> _directDepsOf(String file) {
+  final cached = _directDepsCache[file];
+  if (cached != null) return cached;
+  final text = _readFileCached(file);
+  if (text == null) {
+    _directDepsCache[file] = const <String>[];
+    return const <String>[];
+  }
+  final deps = <String>[];
+  final base = File(file).parent.path;
+  for (final match in _importRe.allMatches(text)) {
+    final specs = <String>[match.group(1)!];
+    while (specs.isNotEmpty) {
+      final spec = specs.removeLast();
+      if (spec.startsWith('dart:')) continue;
+      final cond = _condRe.firstMatch(spec);
+      if (cond != null) {
+        specs
+          ..add(cond.group(1)!)
+          ..add(cond.group(2)!);
+        continue;
+      }
+      String path;
+      if (spec.startsWith('package:')) {
+        final rest = spec.substring('package:'.length);
+        final slash = rest.indexOf('/');
+        if (slash < 0) {
+          path = '';
+        } else {
+          final package = rest.substring(0, slash);
+          final tail = rest.substring(slash + 1);
+          final lib = 'packages/$package/lib';
+          path = package == 'foodsavr'
+              ? 'lib/$tail'
+              : _packageLibExists(lib)
+              ? '$lib/$tail'
+              : '';
+        }
+      } else {
+        final candidate = Uri.file('$base/$spec').normalizePath().toFilePath();
+        path = _readFileCached(candidate) != null ? candidate : '';
+      }
+      if (path.isNotEmpty &&
+          !path.contains('.dart_tool') &&
+          _readFileCached(path) != null) {
+        deps.add(path);
+      }
+    }
+  }
+  _directDepsCache[file] = deps;
+  return deps;
+}
+
 Set<String> transitiveDeps(String entry) {
   final seen = <String>{};
   final queue = <String>[entry];
-  final importRe = RegExp(r"""(?:import|export|part)\s+['"]([^'"]+)['"]""");
-  final condRe = RegExp(
-    r"""^\s*['"]([^'"]+)['"]\s+if\s*\(.*?\)\s*['"]([^'"]+)['"]""",
-  );
   while (queue.isNotEmpty) {
     final file = queue.removeLast();
     if (!seen.add(file)) continue;
-    if (!File(file).existsSync()) continue;
-    for (final match in importRe.allMatches(File(file).readAsStringSync())) {
-      final specs = <String>[match.group(1)!];
-      while (specs.isNotEmpty) {
-        final spec = specs.removeLast();
-        if (spec.startsWith('dart:')) continue;
-        final cond = condRe.firstMatch(spec);
-        if (cond != null) {
-          specs
-            ..add(cond.group(1)!)
-            ..add(cond.group(2)!);
-          continue;
-        }
-        String path;
-        if (spec.startsWith('package:')) {
-          final rest = spec.substring('package:'.length);
-          final slash = rest.indexOf('/');
-          if (slash < 0) {
-            path = '';
-          } else {
-            final package = rest.substring(0, slash);
-            final tail = rest.substring(slash + 1);
-            final lib = 'packages/$package/lib';
-            path = package == 'foodsavr'
-                ? 'lib/$tail'
-                : Directory(lib).existsSync()
-                ? '$lib/$tail'
-                : '';
-          }
-        } else {
-          final base = File(file).parent.path;
-          final candidate = Uri.file(
-            '$base/$spec',
-          ).normalizePath().toFilePath();
-          path = File(candidate).existsSync() ? candidate : '';
-        }
-        if (path.isNotEmpty &&
-            File(path).existsSync() &&
-            !path.contains('.dart_tool')) {
-          queue.add(path);
-        }
+    for (final dep in _directDepsOf(file)) {
+      if (!seen.contains(dep)) {
+        queue.add(dep);
       }
     }
   }
@@ -104,44 +144,52 @@ Set<String> transitiveDeps(String entry) {
 List<String> fixtureHashInputs(String test) {
   final inputs = <String>[];
   if (test.startsWith('test/widgetbook/')) {
-    final translations = Directory('assets/translations');
-    if (translations.existsSync()) {
-      for (final file in translations.listSync()) {
-        if (file is File && file.path.endsWith('.json')) {
-          inputs.add('assets/translations/${file.uri.pathSegments.last}');
+    _translationInputsCache ??= () {
+      final found = <String>[];
+      final translations = Directory('assets/translations');
+      if (translations.existsSync()) {
+        for (final file in translations.listSync()) {
+          if (file is File && file.path.endsWith('.json')) {
+            found.add('assets/translations/${file.uri.pathSegments.last}');
+          }
         }
       }
-    }
+      found.sort();
+      return found;
+    }();
+    inputs.addAll(_translationInputsCache!);
   }
   if (test == 'test/widgetbook/catalog_coverage_test.dart' &&
-      File('design/WIDGETS.md').existsSync()) {
+      _readFileCached('design/WIDGETS.md') != null) {
     inputs.add('design/WIDGETS.md');
   }
   return inputs;
 }
 
 Future<String> hashOf(String test) async {
+  final cached = _testHashCache[test];
+  if (cached != null) return cached;
   final deps = transitiveDeps(test).toList();
   // Package tests also depend on the package manifest and lints, which select
   // them (select_tests.dart) and must therefore invalidate cached-green runs.
   if (test.startsWith('$corePackageDir/')) {
     for (final input in corePackageInputs) {
-      if (File(input).existsSync()) deps.add(input);
+      if (_readFileCached(input) != null) deps.add(input);
     }
   }
   if (test.startsWith('$domainPackageDir/')) {
     for (final input in domainPackageInputs) {
-      if (File(input).existsSync()) deps.add(input);
+      if (_readFileCached(input) != null) deps.add(input);
     }
   }
   if (test.startsWith('$cliPackageDir/')) {
     for (final input in cliPackageInputs) {
-      if (File(input).existsSync()) deps.add(input);
+      if (_readFileCached(input) != null) deps.add(input);
     }
   }
   if (test.startsWith('$deployPackageDir/')) {
     for (final input in deployPackageInputs) {
-      if (File(input).existsSync()) deps.add(input);
+      if (_readFileCached(input) != null) deps.add(input);
     }
   }
   deps.addAll(fixtureHashInputs(test));
@@ -149,19 +197,12 @@ Future<String> hashOf(String test) async {
   final sink = StringBuffer();
   for (final dep in deps) {
     sink.write(dep);
-    sink.write(await File(dep).readAsString());
+    sink.write(_readFileCached(dep) ?? '');
   }
   sink.write(Platform.version);
-  final digest = await _sha256(sink.toString());
+  final digest = sha256.convert(utf8.encode(sink.toString())).toString();
+  _testHashCache[test] = digest;
   return digest;
-}
-
-Future<String> _sha256(String data) async {
-  final tmp = File('.tmp-hash-input');
-  await tmp.writeAsString(data, flush: true);
-  final res = await Process.run('sha256sum', ['.tmp-hash-input']);
-  tmp.deleteSync();
-  return (res.stdout as String).split(' ').first.trim();
 }
 
 Future<void> main() async {
@@ -192,7 +233,7 @@ Future<void> main() async {
     }
     final hash = await hashOf(norm);
     final marker = File('$hashDir/$hash.green');
-    if (!isAll && marker.existsSync()) {
+    if ((!isAll || useCacheOnAll) && !forceAll && marker.existsSync()) {
       cachedGreen.add(norm);
     } else {
       toRun.add(norm);
@@ -290,7 +331,7 @@ Future<int> _runFlutter(List<String> tests) async {
   final res = await Process.run('flutter', [
     'test',
     '--no-pub',
-    '--coverage',
+    if (collectCoverage) '--coverage',
     ...tests,
   ], runInShell: true);
   stdout.write(res.stdout);
