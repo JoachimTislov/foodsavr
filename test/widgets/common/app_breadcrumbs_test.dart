@@ -75,7 +75,7 @@ void main() {
       );
 
       final products = AppBreadcrumbs.resolveBreadcrumbs('/products');
-      expect(products.single.translationKey, 'product.all_products');
+      expect(products.single.translationKey, 'dashboard.products');
 
       expect(
         AppBreadcrumbs.resolveBreadcrumbs('/import').single.translationKey,
