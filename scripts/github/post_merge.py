@@ -7,9 +7,13 @@ step compiles them into assets/changelog/en.md and nb.md under the current day
 (UTC) and applies one patch bump to the `version:` line of pubspec.yaml, so the
 version advances once per merged user-visible change at merge time instead of
 per feature PR. pubspec.lock needs no change: it does not record the root
-package's own version. The result is committed and pushed to develop as a
-follow-up commit; with nothing to do the step is a no-op, which keeps the
-push-triggered run idempotent.
+package's own version.
+
+Because `develop` enforces pull requests and green CI with zero bypass actors,
+this step publishes the result as a single-commit rolling maintenance branch
+(`chore/post-merge-changelog-version`) targeting `develop` and opens or updates
+one ready PR for the merge gate to rebase-merge cleanly. With no fragments left
+on `develop` the step is a no-op, which keeps push-triggered runs idempotent.
 
 Usage: post_merge.py [--repo owner/name] [--date YYYY-MM-DD] [--apply] [--no-push]
        --apply commits; --no-push commits locally without pushing (default with
@@ -19,10 +23,12 @@ Usage: post_merge.py [--repo owner/name] [--date YYYY-MM-DD] [--apply] [--no-pus
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,6 +39,10 @@ import compile_changelog  # noqa: E402
 
 VERSION_LINE_RE = re.compile(r"^version:[ \t]*(\d+)\.(\d+)\.(\d+)\+(\d+)[ \t]*$", re.MULTILINE)
 COMMIT_MESSAGE = "chore(release): compile changelog fragments and bump the version"
+MAINTENANCE_BRANCH = "chore/post-merge-changelog-version"
+BASE_BRANCH = "develop"
+COMMIT_AUTHOR_NAME = "foodsavr-release-gate[bot]"
+COMMIT_AUTHOR_EMAIL = "foodsavr-release-gate[bot]@users.noreply.github.com"
 
 
 @dataclass
@@ -89,29 +99,161 @@ def apply(root: Path, day: str) -> Plan:
     return result
 
 
-def _git(root: Path, *args: str, env: dict[str, str] | None = None) -> str:
+def _git(root: Path, *args: str, env: dict[str, str] | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         ["git", *args], cwd=root, capture_output=True, text=True,
         env={**os.environ, **(env or {})},
     )
-    if result.returncode != 0:
+    if check and result.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result
+
+
+def _gh(root: Path, *args: str, token: str) -> str:
+    result = subprocess.run(
+        ["gh", *args], cwd=root, capture_output=True, text=True,
+        env={**os.environ, "GH_TOKEN": token},
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"gh {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout.strip()
 
 
-def commit_and_push(root: Path, repo: str, token: str, result: Plan) -> str:
-    """Commit the maintenance changes and push them to develop; returns the SHA."""
+def commit_title(result: Plan) -> str:
+    detail = f" to {result.version_new}" if result.version_new else ""
+    return COMMIT_MESSAGE + detail
+
+
+def pr_body(result: Plan) -> str:
+    entries = sum(len(v) for v in result.compiled.values())
+    prs = sorted({f.pr for frags in result.compiled.values() for f in frags})
+    pr_list = ", ".join(f"#{n}" for n in prs) if prs else "none"
+    version_line = (
+        f"- Version bump: `{result.version_old}` -> `{result.version_new}`\n"
+        if result.version_new
+        else ""
+    )
+    return (
+        "## Summary\n"
+        "Automated post-merge maintenance (#1166, #1167): compiles pending changelog fragments "
+        f"into `assets/changelog/en.md` and `assets/changelog/nb.md` under `{result.day}` "
+        "and applies one merge-time patch bump to `pubspec.yaml`.\n\n"
+        f"- Compiled {entries} fragment file(s) from PR(s): {pr_list}\n"
+        f"{version_line}\n"
+        "**Door:** two-way\n"
+        "**Blast Radius:** low\n"
+        "**Model-Used:** none (automation)\n"
+    )
+
+
+def _commit_staged(root: Path, result: Plan) -> str:
     _git(root, "add", "assets/changelog", "pubspec.yaml")
-    staged = _git(root, "diff", "--cached", "--name-only", "--", "assets/changelog", "pubspec.yaml")
+    staged = _git(root, "diff", "--cached", "--name-only", "--", "assets/changelog", "pubspec.yaml").stdout.strip()
     if not staged:
         return ""
-    detail = f" to {result.version_new}" if result.version_new else ""
-    _git(root, "commit", "-m", COMMIT_MESSAGE + detail,
-         "-m", "Agent-Session: github-actions:merge-gate")
-    sha = _git(root, "rev-parse", "HEAD")
-    url = f"https://x-access-token:{token}@github.com/{repo}.git"
-    _git(root, "push", url, f"HEAD:develop")
-    return sha
+    _git(
+        root,
+        "-c", f"user.name={COMMIT_AUTHOR_NAME}",
+        "-c", f"user.email={COMMIT_AUTHOR_EMAIL}",
+        "commit",
+        "-m", commit_title(result),
+        "-m", "Agent-Session: github-actions:merge-gate",
+    )
+    return _git(root, "rev-parse", "HEAD").stdout.strip()
+
+
+def _find_open_maintenance_pr(root: Path, repo: str, token: str, branch: str, base: str) -> int | None:
+    raw = _gh(
+        root,
+        "pr", "list",
+        "--repo", repo,
+        "--head", branch,
+        "--base", base,
+        "--state", "open",
+        "--json", "number",
+        token=token,
+    )
+    items = json.loads(raw or "[]")
+    return int(items[0]["number"]) if items else None
+
+
+def sync_maintenance_pr(
+    root: Path,
+    repo: str,
+    token: str,
+    day: str,
+    base: str = BASE_BRANCH,
+    branch: str = MAINTENANCE_BRANCH,
+    remote_url: str | None = None,
+) -> tuple[Plan, str, int | None, bool]:
+    """Compile pending fragments on latest [base] into a single-commit rolling PR.
+
+    Returns (plan_result, commit_sha, pr_number, changed). Operates in a
+    temporary detached worktree so [root] is never dirtied.
+    """
+    url = remote_url or f"https://x-access-token:{token}@github.com/{repo}.git"
+    _git(root, "fetch", "--no-tags", url, base)
+    base_sha = _git(root, "rev-parse", "FETCH_HEAD").stdout.strip()
+
+    existing_branch_sha = ""
+    existing_branch_parent = ""
+    existing_branch_tree = ""
+    branch_fetch = _git(root, "fetch", "--no-tags", url, f"refs/heads/{branch}", check=False)
+    if branch_fetch.returncode == 0:
+        existing_branch_sha = _git(root, "rev-parse", "FETCH_HEAD").stdout.strip()
+        parent_res = _git(root, "rev-parse", "--verify", f"{existing_branch_sha}^", check=False)
+        if parent_res.returncode == 0:
+            existing_branch_parent = parent_res.stdout.strip()
+        existing_branch_tree = _git(root, "rev-parse", f"{existing_branch_sha}^{{tree}}").stdout.strip()
+
+    with tempfile.TemporaryDirectory(prefix="post-merge-") as tmp_dir:
+        wt = Path(tmp_dir) / "wt"
+        _git(root, "worktree", "add", "--detach", str(wt), base_sha)
+        try:
+            result = apply(wt, day)
+            if not result.has_work:
+                return result, "", None, False
+            sha = _commit_staged(wt, result)
+            if not sha:
+                return result, "", None, False
+            new_tree = _git(wt, "rev-parse", f"{sha}^{{tree}}").stdout.strip()
+            existing_pr = _find_open_maintenance_pr(root, repo, token, branch, base)
+            if (
+                existing_pr is not None
+                and existing_branch_parent == base_sha
+                and existing_branch_tree == new_tree
+            ):
+                return result, existing_branch_sha, existing_pr, False
+
+            _git(wt, "push", "--force", url, f"HEAD:refs/heads/{branch}")
+            title = commit_title(result)
+            body = pr_body(result)
+            if existing_pr is not None:
+                _gh(
+                    root,
+                    "pr", "edit", str(existing_pr),
+                    "--repo", repo,
+                    "--title", title,
+                    "--body", body,
+                    token=token,
+                )
+                return result, sha, existing_pr, True
+
+            created_url = _gh(
+                root,
+                "pr", "create",
+                "--repo", repo,
+                "--base", base,
+                "--head", branch,
+                "--title", title,
+                "--body", body,
+                token=token,
+            )
+            match = re.search(r"/pull/(\d+)\b", created_url)
+            pr_number = int(match.group(1)) if match else _find_open_maintenance_pr(root, repo, token, branch, base)
+            return result, sha, pr_number, True
+        finally:
+            _git(root, "worktree", "remove", "--force", str(wt), check=False)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -135,26 +277,35 @@ def main(argv: list[str] | None = None) -> int:
               f"and bump the version {result.version_old} -> {result.version_new}")
         return 0
 
-    result = apply(root, day)
-    if not result.has_work:
-        print(f"post_merge: nothing to do on {day}")
-        return 0
-    entries = sum(len(v) for v in result.compiled.values())
-    print(f"post_merge: compiled {entries} fragment(s) under {day}; "
-          f"version {result.version_old} -> {result.version_new}")
     if args.no_push:
-        _git(root, "add", "assets/changelog", "pubspec.yaml")
-        _git(root, "commit", "-m", COMMIT_MESSAGE + (f" to {result.version_new}" if result.version_new else ""),
-             "-m", "Agent-Session: github-actions:merge-gate")
+        result = apply(root, day)
+        if not result.has_work:
+            print(f"post_merge: nothing to do on {day}")
+            return 0
+        entries = sum(len(v) for v in result.compiled.values())
+        print(f"post_merge: compiled {entries} fragment(s) under {day}; "
+              f"version {result.version_old} -> {result.version_new}")
+        _commit_staged(root, result)
         print("post_merge: committed locally (--no-push)")
         return 0
+
     if not args.repo:
         parser.error("--repo or GITHUB_REPOSITORY is required to push")
     token = os.environ.get("GH_TOKEN", "")
     if not token:
         parser.error("GH_TOKEN is required to push")
-    sha = commit_and_push(root, args.repo, token, result)
-    print(f"post_merge: pushed maintenance commit {sha[:7]} to develop")
+
+    result, sha, pr_number, changed = sync_maintenance_pr(root, args.repo, token, day)
+    if not result.has_work:
+        print(f"post_merge: nothing to do on {day}")
+        return 0
+    entries = sum(len(v) for v in result.compiled.values())
+    if not changed:
+        print(f"post_merge: maintenance PR #{pr_number} ({MAINTENANCE_BRANCH} @ {sha[:7]}) already up to date")
+        return 0
+    print(f"post_merge: compiled {entries} fragment(s) under {day}; "
+          f"version {result.version_old} -> {result.version_new}")
+    print(f"post_merge: synced maintenance PR #{pr_number} ({MAINTENANCE_BRANCH} @ {sha[:7]}) targeting {BASE_BRANCH}")
     return 0
 
 

@@ -125,7 +125,7 @@ GROUPS: dict[str, Group] = {
         ],
     ),
     "dart": Group(
-        paths=["**.dart", "lib/**", "packages/**", "test/**", "assets/**",
+        paths=["**.dart", "lib/**", "packages/**", "test/**", "assets/**", "!assets/changelog/**",
                "design/WIDGETS.md",
                "specs/registries/feature-modules.yaml",
                "deploy/remote-config/**",
@@ -174,8 +174,8 @@ GROUPS: dict[str, Group] = {
 # integration have none because they run in the `Android smoke test` job of
 # pull-request.yml (manual dispatch, and PRs whenever the Dart job runs), not locally.
 CI_FILTERS: dict[str, list[str]] = {
-    "web": ["lib/**", "packages/**", "web/**", "assets/**", "pubspec.yaml", "pubspec.lock", "test/e2e/**",
-            WEB_WORKFLOW],
+    "web": ["lib/**", "packages/**", "web/**", "assets/**", "!assets/changelog/**",
+            "pubspec.yaml", "pubspec.lock", "test/e2e/**", WEB_WORKFLOW],
     "rules": ["firestore-rules/**", "firestore.rules", WEB_WORKFLOW],
     "deps": ["pubspec.yaml", "pubspec.lock", "packages/*/pubspec.yaml", "**/package.json", "**/package-lock.json",
              "scripts/docs/requirements.txt", "android/**/build.gradle*", "android/gradle/**",

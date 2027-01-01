@@ -202,5 +202,69 @@ class MainTest(unittest.TestCase):
             self.assertEqual(cc.main(["--changelog-dir", str(root)]), 0)
 
 
+class ValidateTest(unittest.TestCase):
+    def test_check_accepts_valid_changelogs_and_paired_fragments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            changelog_dir, _ = CompileAllTest()._tree(
+                Path(tmp),
+                fragments={
+                    "README.md": "# docs\n",
+                    "1166.en.md": "- Added feature.\n",
+                    "1166.nb.md": "- La til funksjon.\n",
+                },
+                changelogs={"en.md": CHANGELOG, "nb.md": CHANGELOG},
+            )
+            self.assertEqual(cc.main(["--check", "--changelog-dir", str(changelog_dir)]), 0)
+
+    def test_check_rejects_unpaired_or_mismatched_fragments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            changelog_dir, _ = CompileAllTest()._tree(
+                Path(tmp),
+                fragments={"1166.en.md": "- Only English.\n"},
+                changelogs={"en.md": CHANGELOG, "nb.md": CHANGELOG},
+            )
+            self.assertEqual(cc.main(["--check", "--changelog-dir", str(changelog_dir)]), 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            changelog_dir, _ = CompileAllTest()._tree(
+                Path(tmp),
+                fragments={
+                    "1166.en.md": "- One.\n- Two.\n",
+                    "1166.nb.md": "- En.\n",
+                },
+                changelogs={"en.md": CHANGELOG, "nb.md": CHANGELOG},
+            )
+            self.assertEqual(cc.main(["--check", "--changelog-dir", str(changelog_dir)]), 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            changelog_dir, _ = CompileAllTest()._tree(
+                Path(tmp),
+                fragments={"stray.md": "- Bad name.\n"},
+                changelogs={"en.md": CHANGELOG, "nb.md": CHANGELOG},
+            )
+            self.assertEqual(cc.main(["--check", "--changelog-dir", str(changelog_dir)]), 1)
+
+    def test_check_rejects_mismatched_or_unsorted_changelogs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            changelog_dir, _ = CompileAllTest()._tree(
+                Path(tmp),
+                fragments={},
+                changelogs={
+                    "en.md": CHANGELOG,
+                    "nb.md": "## 2026-01-01\n\n- Only one.\n",
+                },
+            )
+            self.assertEqual(cc.main(["--check", "--changelog-dir", str(changelog_dir)]), 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_order = "## 2025-12-30\n\n- Older.\n\n## 2026-01-01\n\n- Newer.\n"
+            changelog_dir, _ = CompileAllTest()._tree(
+                Path(tmp),
+                fragments={},
+                changelogs={"en.md": bad_order, "nb.md": bad_order},
+            )
+            self.assertEqual(cc.main(["--check", "--changelog-dir", str(changelog_dir)]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

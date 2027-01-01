@@ -73,6 +73,44 @@ class VersionLineDiffTest(unittest.TestCase):
             with patch.object(cnvb, "ROOT", root):
                 self.assertEqual(cnvb.main([base, head]), 0)
 
+    def test_post_merge_maintenance_branch_allows_version_and_changelog_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (base,) = self._repo(root, [PUBSPEC_V1])
+            (root / "assets" / "changelog").mkdir(parents=True)
+            (root / "assets" / "changelog" / "en.md").write_text("## 2026-01-01\n\n- Entry.\n", encoding="utf-8")
+            (root / "pubspec.yaml").write_text(PUBSPEC_V2, encoding="utf-8")
+            _git(root, "add", ".")
+            _git(root, "commit", "-qm", "post-merge")
+            head = _git(root, "rev-parse", "HEAD")
+            with patch.object(cnvb, "ROOT", root):
+                self.assertEqual(cnvb.main(["--head-ref", cnvb.POST_MERGE_BRANCH, base, head]), 0)
+                self.assertEqual(cnvb.main(["--head-ref", "feat/normal-pr", base, head]), 1)
+
+    def test_post_merge_maintenance_branch_rejects_extra_files_or_dep_edits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (base,) = self._repo(root, [PUBSPEC_V1])
+            (root / "lib").mkdir()
+            (root / "lib" / "app.dart").write_text("void main() {}\n", encoding="utf-8")
+            (root / "pubspec.yaml").write_text(PUBSPEC_V2, encoding="utf-8")
+            _git(root, "add", ".")
+            _git(root, "commit", "-qm", "extra-code")
+            head = _git(root, "rev-parse", "HEAD")
+            with patch.object(cnvb, "ROOT", root):
+                self.assertEqual(cnvb.main(["--head-ref", cnvb.POST_MERGE_BRANCH, base, head]), 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (base,) = self._repo(root, [PUBSPEC_V1])
+            both = PUBSPEC_V2.replace("http: ^1.1.0", "http: ^1.2.0")
+            (root / "pubspec.yaml").write_text(both, encoding="utf-8")
+            _git(root, "add", ".")
+            _git(root, "commit", "-qm", "version-and-dep")
+            head = _git(root, "rev-parse", "HEAD")
+            with patch.object(cnvb, "ROOT", root):
+                self.assertEqual(cnvb.main(["--head-ref", cnvb.POST_MERGE_BRANCH, base, head]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

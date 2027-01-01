@@ -653,6 +653,60 @@ else:
             self.assertEqual(outputs["skip"], "false")
             self.assertEqual(outputs["skip_dart"], "true")
 
+    def test_synchronize_with_changelog_only_change_skips_when_excluded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _, work = self._init_repo(root)
+            (work / "assets" / "changelog" / "fragments").mkdir(parents=True)
+            (work / "assets" / "logo.png").write_bytes(b"v1")
+            (work / "assets" / "changelog" / "en.md").write_text("## 2026-01-01\n\n- Old.\n", encoding="utf-8")
+            _git(work, "add", ".")
+            _git(work, "commit", "-m", "base")
+            before = _git(work, "rev-parse", "HEAD")
+            _git(work, "push", "origin", "develop")
+
+            (work / "assets" / "changelog" / "fragments" / "1234.en.md").write_text("- New.\n", encoding="utf-8")
+            _git(work, "add", ".")
+            _git(work, "commit", "-m", "fragment")
+            new = _git(work, "rev-parse", "HEAD")
+            _git(work, "push", "origin", "develop")
+
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            self._install_fake_gh(
+                bin_dir,
+                runs_by_commit={before: [101]},
+                jobs_by_run={101: [
+                    {"name": "Decide whether to run CI", "conclusion": "success"},
+                    {"name": "Check & Test", "conclusion": "success"},
+                ]},
+            )
+            outputs = self._run_script(
+                work,
+                bin_dir,
+                "pull_request",
+                {"action": "synchronize", "before": before,
+                 "pull_request": {"number": 42, "head": {"sha": new, "repo": {"full_name": "owner/repo"}}}},
+                ["pull-request.yml", "assets", ":(exclude)assets/changelog"],
+            )
+            self.assertEqual(outputs["skip"], "true")
+
+            # Other assets outside assets/changelog still trigger a rerun.
+            (work / "assets" / "logo.png").write_bytes(b"v2")
+            _git(work, "add", ".")
+            _git(work, "commit", "-m", "logo")
+            new_logo = _git(work, "rev-parse", "HEAD")
+            _git(work, "push", "origin", "develop")
+            outputs_logo = self._run_script(
+                work,
+                bin_dir,
+                "pull_request",
+                {"action": "synchronize", "before": before,
+                 "pull_request": {"number": 42, "head": {"sha": new_logo, "repo": {"full_name": "owner/repo"}}}},
+                ["pull-request.yml", "assets", ":(exclude)assets/changelog"],
+            )
+            self.assertEqual(outputs_logo["skip"], "false")
+
 
 if __name__ == "__main__":
     unittest.main()
