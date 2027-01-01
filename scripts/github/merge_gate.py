@@ -48,6 +48,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tuning  # noqa: E402
 import gitguardian_followup  # noqa: E402
+import merge_batch  # noqa: E402
 from checks import (  # noqa: E402
     FAILED,
     QUEUE_CHECK,
@@ -74,6 +75,10 @@ except ImportError:
 TRAIN_PREFIX = "merge-train/pr-"
 DEFAULT_TRAIN_DEPTH = 3
 MAX_TRAIN_DEPTH = 5
+BATCH_PREFIX = merge_batch.BATCH_PREFIX
+BATCH_SIZE_VAR = merge_batch.BATCH_SIZE_VAR
+DEFAULT_BATCH_SIZE = merge_batch.DEFAULT_BATCH_SIZE
+MAX_BATCH_SIZE = merge_batch.MAX_BATCH_SIZE
 BASE = "develop"
 DEPENDABOT = "dependabot"
 TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
@@ -149,6 +154,28 @@ query($owner: String!, $name: String!) {
 }
 """
 
+CLOSED_BATCH_QUERY = """
+query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: CLOSED, baseRefName: "develop", last: 15) {
+      nodes {
+        number
+        headRefName
+        isCrossRepository
+        body
+        author { __typename login }
+        commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
+          __typename
+          ... on CheckRun { name status conclusion startedAt databaseId checkSuite { app { slug } workflowRun { databaseId workflow { name } } } }
+          ... on StatusContext { context state }
+        } } } } } }
+        comments(last: 10) { nodes { body } }
+      }
+    }
+  }
+}
+"""
+
 QUERY = """
 query($owner: String!, $name: String!, $cursor: String) {
   repository(owner: $owner, name: $name) {
@@ -157,7 +184,7 @@ query($owner: String!, $name: String!, $cursor: String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         id number title body isDraft isCrossRepository mergeStateStatus
-        authorAssociation reviewDecision headRefOid baseRefOid
+        authorAssociation reviewDecision headRefName headRefOid baseRefOid
         additions deletions changedFiles
         author { __typename login }
         labels(first: 50) { nodes { name } }
@@ -208,6 +235,7 @@ class PR:
     rollup: str | None
     head_time: datetime
     base: str = ""
+    head_ref: str = ""
     draft: bool = False
     fork: bool = False
     author: str = ""
@@ -258,7 +286,7 @@ class PR:
 
 @dataclass
 class Plan:
-    actions: list[tuple[str, PR]]
+    actions: list[tuple[str, Any]]
     report: list[tuple[int, str, str]]
 
 
@@ -295,6 +323,16 @@ def trusted_bot_set(extra: list[str] | None = None) -> frozenset[str]:
         *os.environ.get("TRUSTED_BOTS", "").split(","),
         *(extra or []),
     ]:
+        normalized = normalize_bot(raw)
+        if normalized:
+            bots.add(normalized)
+    return frozenset(bots)
+
+
+def batch_bot_set(extra: list[str] | None = None) -> frozenset[str]:
+    """Bots allowed to author gate-managed `integration/batch-*` PRs."""
+    bots = {"github-actions"}
+    for raw in [os.environ.get("RELEASE_GATE_APP_SLUG", ""), *(extra or [])]:
         normalized = normalize_bot(raw)
         if normalized:
             bots.add(normalized)
@@ -396,6 +434,7 @@ def from_node(node: dict[str, Any]) -> PR:
         title=node["title"],
         head=node["headRefOid"],
         base=node.get("baseRefOid") or "",
+        head_ref=node.get("headRefName") or "",
         merge_state=node["mergeStateStatus"],
         rollup=rollup,
         head_time=head_time,
@@ -680,6 +719,71 @@ def agent_review_pin(value: str | None) -> dict[str, Any]:
     return hu.agent_review_pin(value)
 
 
+def _validate_batch_members(
+    manifest: merge_batch.BatchManifest,
+    prs_by_num: dict[int, PR],
+    *,
+    owner: str,
+    trusted_bots: frozenset[str],
+    history: list[dict[str, Any]],
+    require_attestation: bool,
+    bypass_ceiling: str | None,
+) -> list[str]:
+    """Verify every constituent PR in a batch manifest is still open, unchanged, and eligible."""
+    problems: list[str] = []
+    for member in manifest.members:
+        pr = prs_by_num.get(member.number)
+        if pr is None:
+            problems.append(f"#{member.number} is no longer open")
+            continue
+        if pr.draft:
+            problems.append(f"#{member.number} converted to draft")
+            continue
+        if pr.head != member.head:
+            problems.append(f"#{member.number} head moved ({member.head[:7]} -> {pr.head[:7]})")
+            continue
+        hard = structural_blocker(pr, owner=owner, trusted_bots=trusted_bots)
+        if hard:
+            problems.append(f"#{member.number} blocked ({hard})")
+            continue
+        owner_reasons, _ = owner_merge(
+            pr,
+            owner=owner,
+            trusted_bots=trusted_bots,
+            history=history,
+            bypass_ceiling=bypass_ceiling,
+        )
+        if owner_reasons:
+            problems.append(f"#{member.number} now requires owner merge ({'; '.join(owner_reasons)})")
+            continue
+        if require_attestation:
+            rev = review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=history)
+            if rev:
+                problems.append(f"#{member.number} review blocker ({rev})")
+    return problems
+
+
+def _active_batch_member_numbers(
+    prs: list[PR],
+    *,
+    owner: str = "",
+    batch_bots: frozenset[str] = frozenset({"github-actions"}),
+) -> set[int]:
+    """PR numbers currently included in a trusted open `integration/batch-*` PR."""
+    members: set[int] = set()
+    for pr in prs:
+        if pr.draft or not merge_batch.is_batch_branch(pr.head_ref):
+            continue
+        if not merge_batch.is_batch_pr_author(
+            pr.author, bot=pr.bot, fork=pr.fork, owner=owner, batch_bots=batch_bots
+        ):
+            continue
+        manifest = merge_batch.parse_manifest(pr.body)
+        if manifest:
+            members.update(manifest.member_numbers)
+    return members
+
+
 def plan(
     prs: list[PR],
     now: datetime,
@@ -689,20 +793,107 @@ def plan(
     auto_merge: bool = True,
     require_attestation: bool = True,
     bypass_ceiling: str | None = None,
+    batch_size: int = 0,
+    failed_batches: list[merge_batch.FailedBatch] | tuple[merge_batch.FailedBatch, ...] = (),
+    batch_bots: frozenset[str] | None = None,
 ) -> Plan:
     """Choose the next safe step for the queue. Pure; see ADR 0006.
 
     The defaults keep the pre-#921 behavior (the gate integrates and requires an
-    attestation); ``main`` passes the env-resolved switches instead.
+    attestation); ``main`` passes the env-resolved switches instead. When
+    ``batch_size >= 2`` and multiple ready ``BEHIND`` PRs are queued, stacks up
+    to ``batch_size`` PRs onto one ``integration/batch-*`` PR so CI runs once.
     """
-    actions: list[tuple[str, PR]] = []
+    actions: list[tuple[str, Any]] = []
     report: list[tuple[int, str, str]] = []
     queue: list[PR] = []
     review_in_flight: list[PR] = []
     # Owner-merge PRs that join the queue for rebases only, with their matched rules.
     owner_held: dict[int, str] = {}
     effective_history = history if history is not None else pr_review.load_history()
-    for pr in sorted(prs, key=lambda p: p.number):
+    effective_batch_bots = batch_bots if batch_bots is not None else batch_bot_set()
+    sorted_prs = sorted(prs, key=lambda p: p.number)
+    prs_by_num = {p.number: p for p in sorted_prs}
+
+    active_batches: list[tuple[PR, merge_batch.BatchManifest]] = []
+    normal_prs: list[PR] = []
+    for pr in sorted_prs:
+        if merge_batch.is_batch_branch(pr.head_ref):
+            if pr.draft:
+                continue
+            if not auto_merge:
+                report.append((pr.number, "paused", f"{AUTO_MERGE_VAR} is off; the owner merges directly"))
+                continue
+            if not merge_batch.is_batch_pr_author(
+                pr.author, bot=pr.bot, fork=pr.fork, owner=owner, batch_bots=effective_batch_bots
+            ):
+                report.append((pr.number, "untrusted", "integration batch branch opened by untrusted actor"))
+                continue
+            manifest = merge_batch.parse_manifest(pr.body)
+            if manifest is None:
+                report.append((pr.number, "blocked", "integration batch PR missing valid merge-batch manifest"))
+                continue
+            active_batches.append((pr, manifest))
+        else:
+            normal_prs.append(pr)
+
+    if active_batches:
+        batch_pr, manifest = active_batches[0]
+        for dup_pr, _dup_manifest in active_batches[1:]:
+            reason = f"superseded by active batch PR #{batch_pr.number}"
+            actions.append(("close_batch", (dup_pr, reason)))
+            report.append((dup_pr.number, "close batch", reason))
+
+        member_nums = set(manifest.member_numbers)
+        member_list_text = ", ".join(f"#{n}" for n in manifest.member_numbers)
+        invalid_reasons = _validate_batch_members(
+            manifest,
+            prs_by_num,
+            owner=owner,
+            trusted_bots=trusted_bots,
+            history=effective_history,
+            require_attestation=require_attestation,
+            bypass_ceiling=bypass_ceiling,
+        )
+        if invalid_reasons:
+            reason = "; ".join(invalid_reasons)
+            actions.append(("close_batch", (batch_pr, reason)))
+            report.append((batch_pr.number, "close batch", reason))
+        elif batch_pr.merge_state == "DIRTY":
+            reason = f"conflicts with {BASE}"
+            actions.append(("close_batch", (batch_pr, reason)))
+            report.append((batch_pr.number, "close batch", reason))
+        elif batch_pr.rollup == "FAILURE":
+            reason = f"batch CI failed for {member_list_text}; bisecting or falling back"
+            actions.append(("fail_batch", (batch_pr, reason)))
+            report.append((batch_pr.number, "fail batch", reason))
+        elif batch_pr.merge_state in {"CLEAN", "HAS_HOOKS", "UNSTABLE"} and batch_pr.rollup == "SUCCESS" and batch_pr.queue_ok:
+            actions.append(("merge_batch", batch_pr))
+            report.append((batch_pr.number, "merge batch", f"all checks green at {batch_pr.head[:7]} for {member_list_text}"))
+        elif batch_pr.merge_state == "BEHIND" and batch_pr.rollup == "SUCCESS" and batch_pr.queue_ok:
+            actions.append(("rebase_batch", batch_pr))
+            report.append((batch_pr.number, "rebase batch", f"green at {batch_pr.head[:7]} but behind {BASE}; rebasing"))
+        elif batch_pr.merge_state == "UNKNOWN":
+            report.append((batch_pr.number, "unknown", "GitHub is computing mergeability for batch PR"))
+        elif (batch_pr.queue_running or batch_pr.rollup in {None, "PENDING"}) and now - batch_pr.activity_at < STALL_AFTER:
+            report.append((batch_pr.number, "in flight", f"batch CI running for {member_list_text}"))
+        elif not batch_pr.queue_ok and now - batch_pr.activity_at < QUEUE_START_GRACE:
+            report.append((batch_pr.number, "in flight", "waiting for batch queue checks to start"))
+        else:
+            reason = f"batch stalled or behind {BASE} without green CI (merge state {batch_pr.merge_state}, checks {batch_pr.rollup})"
+            actions.append(("close_batch", (batch_pr, reason)))
+            report.append((batch_pr.number, "close batch", reason))
+
+        for pr in normal_prs:
+            if pr.draft:
+                continue
+            if pr.number in member_nums:
+                report.append((pr.number, "batched", f"included in batch PR #{batch_pr.number}"))
+            else:
+                report.append((pr.number, "queued", f"waits for active batch PR #{batch_pr.number}"))
+        return Plan(actions, report)
+
+    for pr in normal_prs:
         if pr.draft:
             continue
         if not auto_merge:
@@ -798,10 +989,40 @@ def plan(
         return Plan(actions, report)
     ready = free
     if ready:
-        pr = ready[0]
+        fallback_note = ""
+        if batch_size >= 2:
+            up_to_date = [p for p in ready if p.merge_state != "BEHIND"]
+            if up_to_date:
+                # Merge already up-to-date ready PRs immediately (zero extra CI wait),
+                # then batch any remaining BEHIND PRs on the next loop iteration.
+                pr = up_to_date[0]
+            else:
+                behind_batchable = [
+                    p for p in ready if p.head_ref not in merge_batch.EXCLUDED_HEAD_REFS
+                ]
+                if len(behind_batchable) >= 2:
+                    candidates, batch_note = merge_batch.select_batch_candidates(
+                        behind_batchable, batch_size, failed_batches
+                    )
+                    if len(candidates) >= 2:
+                        candidate_nums = {c.number for c in candidates}
+                        actions.append(("create_batch", candidates))
+                        for c in candidates:
+                            report.append((c.number, "batch", batch_note))
+                        for other in queue:
+                            if other.number not in candidate_nums:
+                                report.append(_row(other, "queued", "waits for the batch in progress"))
+                        return Plan(actions, report)
+                    fallback_note = batch_note
+                pr = ready[0]
+        else:
+            pr = ready[0]
+
         detail = f"all checks green at {pr.head[:7]}"
         if pr.merge_state == "BEHIND":
             detail = f"{detail} (behind {BASE}; rebase-merge)"
+        if fallback_note:
+            detail = f"{detail}; {fallback_note}"
         lifted = bypassed_holds(pr, bypass_ceiling, owner=owner, trusted_bots=trusted_bots, history=effective_history)
         if lifted:
             detail = f"{detail}; {RISK_BYPASS_VAR} lifts {', '.join(lifted)}"
@@ -901,6 +1122,8 @@ def plan_train(
     history: list[dict[str, Any]] | None = None,
     auto_merge: bool = True,
     bypass_ceiling: str | None = None,
+    require_attestation: bool = True,
+    batch_bots: frozenset[str] | None = None,
 ) -> TrainPlan:
     """Plan speculative merge-train refs for queued PRs and stale refs to delete.
 
@@ -916,16 +1139,20 @@ def plan_train(
         return TrainPlan(slots=[], delete_refs=managed_refs)
 
     effective_history = history if history is not None else pr_review.load_history()
+    effective_batch_bots = batch_bots if batch_bots is not None else batch_bot_set()
+    batched_members = _active_batch_member_numbers(prs, owner=owner, batch_bots=effective_batch_bots)
     eligible: list[PR] = []
     for pr in sorted(prs, key=lambda p: p.number):
         if pr.draft or pr.merge_state == "UNKNOWN":
+            continue
+        if merge_batch.is_batch_branch(pr.head_ref) or pr.number in batched_members:
             continue
         if structural_blocker(pr, owner=owner, trusted_bots=trusted_bots):
             continue
         if owner_merge(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history,
                        bypass_ceiling=bypass_ceiling)[0]:
             continue
-        if review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history):
+        if require_attestation and review_blocker(pr, owner=owner, trusted_bots=trusted_bots, history=effective_history):
             continue
         eligible.append(pr)
 
@@ -1292,6 +1519,280 @@ class GitHub:
             raise RuntimeError(f"gh pr comment failed: {result.stderr.strip()}")
         return "asked Dependabot to rebase"
 
+    def failed_batches(self, batch_bots: frozenset[str] | None = None) -> list[merge_batch.FailedBatch]:
+        """Read recent closed failed `integration/batch-*` PRs for level-triggered bisect memory."""
+        effective_bots = batch_bots if batch_bots is not None else batch_bot_set()
+        try:
+            data = json.loads(
+                self.run(
+                    "api",
+                    "graphql",
+                    "-f",
+                    f"query={CLOSED_BATCH_QUERY}",
+                    "-F",
+                    f"owner={self.owner}",
+                    "-F",
+                    f"name={self.name}",
+                )
+            )
+            nodes = ((data["data"]["repository"].get("pullRequests") or {}).get("nodes") or [])
+        except (RuntimeError, KeyError, TypeError, json.JSONDecodeError):
+            return []
+
+        results: list[merge_batch.FailedBatch] = []
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            head_ref = str(node.get("headRefName") or "")
+            if not merge_batch.is_batch_branch(head_ref):
+                continue
+            author_obj = node.get("author") or {}
+            author_login = str(author_obj.get("login") or "") if isinstance(author_obj, dict) else ""
+            is_bot = (author_obj.get("__typename") == "Bot") if isinstance(author_obj, dict) else False
+            if not merge_batch.is_batch_pr_author(
+                author_login,
+                bot=is_bot,
+                fork=bool(node.get("isCrossRepository")),
+                owner=self.owner,
+                batch_bots=effective_bots,
+            ):
+                continue
+            commit = ((node.get("commits") or {}).get("nodes") or [{}])[0].get("commit", {})
+            contexts = ((commit.get("statusCheckRollup") or {}).get("contexts") or {}).get("nodes", [])
+            rollup = rollup_state(contexts)
+            comments = ((node.get("comments") or {}).get("nodes") or [])
+            failed = merge_batch.parse_failed_batch(str(node.get("body") or ""), comments, rollup=rollup)
+            if failed is not None:
+                results.append(failed)
+        return results
+
+    def delete_branch(self, branch: str) -> None:
+        """Best-effort delete a same-repository branch ref."""
+        if not self.apply or not branch:
+            return
+        try:
+            self.run("api", "-X", "DELETE", f"repos/{self.repo}/git/refs/heads/{branch}")
+        except RuntimeError as error:
+            if not re.search(r"HTTP (404|422)|Reference does not exist|Not Found", str(error)):
+                raise
+
+    def create_batch(
+        self,
+        candidates: list[PR],
+        remote_url: str | None = None,
+        token: str | None = None,
+    ) -> str:
+        """Linearly stack ready candidate PRs onto `integration/batch-*` and open one PR."""
+        nums = ", ".join(f"#{p.number}" for p in candidates)
+        if not self.apply:
+            return f"dry run (would batch {nums})"
+
+        url = remote_url or f"https://github.com/{self.repo}.git"
+        auth_args: list[str] = []
+        if url.startswith("https://"):
+            effective_token = token if token is not None else os.environ.get("GH_TOKEN", "")
+            if effective_token:
+                basic = base64.b64encode(f"x-access-token:{effective_token}".encode("utf-8")).decode("ascii")
+                auth_args = ["-c", f"http.https://github.com/.extraheader=AUTHORIZATION: basic {basic}"]
+
+        def _git(cwd: Path, *git_args: str, network: bool = False, check: bool = True) -> subprocess.CompletedProcess[str]:
+            cmd = ["git", *(auth_args if network else []), *git_args]
+            proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+            if check and proc.returncode != 0:
+                sub = git_args[0] if git_args else "git"
+                raise RuntimeError(f"git {sub} failed: {proc.stderr.strip()}")
+            return proc
+
+        with tempfile.TemporaryDirectory(prefix="merge-batch-") as tmp:
+            work = Path(tmp)
+            _git(work, "init", "-q")
+            _git(work, "config", "user.name", "merge-gate[bot]")
+            _git(work, "config", "user.email", "merge-gate[bot]@users.noreply.github.com")
+            _git(work, "remote", "add", "origin", url)
+
+            stack = merge_batch.stack_candidates_in_worktree(work, BASE, candidates, _git)
+            if len(stack.stacked) < 2:
+                skip_note = "; ".join(f"#{n}: {r}" for n, r in stack.skipped)
+                if stack.stacked:
+                    solo = next((p for p in candidates if p.number == stack.stacked[0].number), candidates[0])
+                    if solo.dependabot and not solo.rebase_refused:
+                        fallback = self.request_dependabot_rebase(solo)
+                    else:
+                        fallback = self.rebase_branch(solo)
+                    return f"fewer than 2 PRs stacked cleanly ({skip_note}); fell back to single rebase on #{solo.number} ({fallback})"
+                return f"{NOT_READY}: no candidates could stack cleanly ({skip_note})"
+
+            manifest = merge_batch.BatchManifest(
+                version=merge_batch.MANIFEST_VERSION,
+                base_sha=stack.base_sha,
+                members=stack.stacked,
+            )
+            branch = merge_batch.make_batch_branch_name(stack.base_sha, stack.stacked)
+            _git(
+                work,
+                "push",
+                "--force",
+                "origin",
+                f"{stack.tip_sha}:refs/heads/{branch}",
+                network=True,
+            )
+
+        by_num = {p.number: p for p in candidates}
+        title = merge_batch.render_batch_pr_title(stack.stacked)
+        body = merge_batch.render_batch_pr_body(manifest, by_num, skipped=stack.skipped)
+        pr_url = self.run(
+            "pr",
+            "create",
+            "--repo",
+            self.repo,
+            "--base",
+            BASE,
+            "--head",
+            branch,
+            "--title",
+            title,
+            "--body",
+            body,
+        ).strip()
+        stacked_nums = ", ".join(f"#{m.number}" for m in stack.stacked)
+        extra = f"; skipped {', '.join(f'#{n} ({r})' for n, r in stack.skipped)}" if stack.skipped else ""
+        return f"opened {pr_url or branch} for {stacked_nums} (tip {stack.tip_sha[:7]}){extra}"
+
+    def close_batch(self, batch_pr: PR, reason: str, *, failed: bool = False) -> str:
+        """Close an obsolete or failed batch PR with a clear comment and delete its branch."""
+        if not self.apply:
+            return f"dry run (would close #{batch_pr.number}: {reason})"
+        manifest = merge_batch.parse_manifest(batch_pr.body)
+        lines = [
+            f"Closing linear batch PR #{batch_pr.number}: {reason}.",
+        ]
+        if failed and manifest is not None:
+            lines += ["", merge_batch.format_result_marker("failed", manifest, reason)]
+        self.run("pr", "comment", str(batch_pr.number), "--repo", self.repo, "--body", "\n".join(lines))
+        self.run("pr", "close", str(batch_pr.number), "--repo", self.repo)
+        self.delete_branch(batch_pr.head_ref)
+        prefix = "closed failed batch" if failed else "closed batch"
+        return f"{prefix} #{batch_pr.number} ({reason})"
+
+    def merge_batch(
+        self,
+        batch_pr: PR,
+        prs_by_num: dict[int, PR],
+        *,
+        trusted_bots: frozenset[str] = DEFAULT_TRUSTED_BOTS,
+        bypass: tuple[str, date] | None = None,
+    ) -> str:
+        """Rebase-merge a green batch PR into `develop`, audit bypasses, and close source PRs."""
+        if not self.apply:
+            return "dry run"
+        manifest = merge_batch.parse_manifest(batch_pr.body)
+        if manifest is None:
+            return f"{NOT_READY} at {batch_pr.head[:7]}: missing or invalid merge-batch manifest"
+        live = self.head_readiness(batch_pr)
+        if not live.ready:
+            return f"{NOT_READY} at {batch_pr.head[:7]}: {'; '.join(live.blocking)}"
+
+        effective_bypass = bypass
+        member_lifted: dict[int, list[str]] = {}
+        for member in manifest.members:
+            current = json.loads(
+                self.run("pr", "view", str(member.number), "--repo", self.repo, "--json", "state,isDraft,headRefOid,body")
+            )
+            if current.get("state") != "OPEN":
+                return f"{NOT_READY} at {batch_pr.head[:7]}: member #{member.number} is {current.get('state')}"
+            if current.get("isDraft"):
+                return f"{NOT_READY} at {batch_pr.head[:7]}: member #{member.number} converted to draft"
+            if str(current.get("headRefOid") or "") != member.head:
+                return f"{NOT_READY} at {batch_pr.head[:7]}: member #{member.number} head moved"
+            base_pr = prs_by_num.get(member.number)
+            if base_pr is None:
+                return f"{NOT_READY} at {batch_pr.head[:7]}: member #{member.number} missing from snapshot"
+            live_pr = replace(base_pr, body=str(current.get("body") or ""))
+            lifted = bypassed_holds(
+                live_pr,
+                effective_bypass[0] if effective_bypass else None,
+                owner=self.owner,
+                trusted_bots=trusted_bots,
+            )
+            if lifted:
+                live_value, _ = self.risk_bypass_value()
+                live_bypass = parse_risk_bypass(live_value)
+                if not live_bypass:
+                    return f"{NOT_READY} at {batch_pr.head[:7]}: {RISK_BYPASS_VAR} is no longer active"
+                effective_bypass = live_bypass
+                lifted = bypassed_holds(live_pr, effective_bypass[0], owner=self.owner, trusted_bots=trusted_bots)
+            owner_reasons, _ = owner_merge(
+                live_pr,
+                owner=self.owner,
+                trusted_bots=trusted_bots,
+                bypass_ceiling=effective_bypass[0] if effective_bypass else None,
+            )
+            if owner_reasons:
+                return f"{NOT_READY} at {batch_pr.head[:7]}: member #{member.number} owner-merge rule now applies: {'; '.join(owner_reasons)}"
+            if lifted:
+                member_lifted[member.number] = lifted
+
+        self.run("pr", "merge", str(batch_pr.number), "--repo", self.repo, "--rebase", "--match-head-commit", batch_pr.head)
+        state = json.loads(self.run("pr", "view", str(batch_pr.number), "--repo", self.repo, "--json", "state,mergeCommit"))
+        if state["state"] != "MERGED":
+            raise RuntimeError(f"batch #{batch_pr.number} not merged (state {state['state']})")
+        merge_commit = state["mergeCommit"]["oid"]
+
+        landed_by_member: dict[int, list[str]] = {}
+        if manifest.total_commits > 0:
+            try:
+                commits_data = json.loads(
+                    self.run(
+                        "api",
+                        f"repos/{self.repo}/commits?sha={merge_commit}&per_page={min(100, manifest.total_commits)}",
+                    )
+                )
+                if isinstance(commits_data, list):
+                    shas = [str(c.get("sha") or "") for c in commits_data if isinstance(c, dict) and c.get("sha")]
+                    landed_by_member = merge_batch.map_landed_commits(shas, manifest.members)
+            except (RuntimeError, ValueError, TypeError):
+                landed_by_member = {}
+
+        warnings: list[str] = []
+        for member in manifest.members:
+            member_pr = prs_by_num.get(member.number)
+            landed_shas = landed_by_member.get(member.number, [])
+            if member.number in member_lifted and effective_bypass and member_pr is not None:
+                try:
+                    self.audit_bypass(
+                        member_pr,
+                        member_lifted[member.number],
+                        effective_bypass[0],
+                        effective_bypass[1],
+                        landed_shas[-1] if landed_shas else merge_commit,
+                    )
+                except RuntimeError as error:
+                    warnings.append(f"#{member.number} audit comment failed: {error}")
+            comment = merge_batch.render_member_close_comment(batch_pr.number, landed_shas, merge_commit)
+            try:
+                self.run("pr", "comment", str(member.number), "--repo", self.repo, "--body", comment)
+            except RuntimeError as error:
+                warnings.append(f"#{member.number} comment failed: {error}")
+            try:
+                if member_pr is not None and not member_pr.dependabot and not member_pr.fork:
+                    try:
+                        self.run("pr", "close", str(member.number), "--repo", self.repo, "--delete-branch")
+                    except RuntimeError:
+                        self.run("pr", "close", str(member.number), "--repo", self.repo)
+                else:
+                    self.run("pr", "close", str(member.number), "--repo", self.repo)
+            except RuntimeError as error:
+                warnings.append(f"#{member.number} close failed: {error}")
+
+        try:
+            self.delete_branch(batch_pr.head_ref)
+        except RuntimeError as error:
+            warnings.append(f"delete {batch_pr.head_ref} failed: {error}")
+
+        integrated = ", ".join(f"#{m.number}" for m in manifest.members)
+        warn_text = f" (warnings: {'; '.join(warnings)})" if warnings else ""
+        return f"merged as {merge_commit[:7]} (integrated {integrated}){warn_text}"
+
     def execute(self, action: str, pr: PR, bypass: tuple[list[str], str, date] | None = None) -> str:
         """Run one planned action; ``bypass`` carries the lifted holds, ceiling and expiry of a bypassed merge."""
         if not self.apply:
@@ -1370,12 +1871,16 @@ def summarize(
     auto_merge: str = "",
     agent_review: str = "",
     bypass: tuple[str, date] | None = None,
+    batch_size: int | None = None,
 ) -> str:
     lines = ["## Merge gate", ""]
     if auto_merge:
         lines += [f"**Auto-merge:** `{auto_merge}` (`{AUTO_MERGE_VAR}`)", ""]
     if agent_review:
         lines += [f"**Agent review:** `{agent_review}` (`{AGENT_REVIEW_VAR}`)", ""]
+    if batch_size is not None:
+        batch_label = f"up to {batch_size} PRs" if batch_size >= 2 else "off"
+        lines += [f"**Linear batching:** `{batch_label}` (`{BATCH_SIZE_VAR}`)", ""]
     if bypass:
         lines += [f"**Risk bypass active** at or below `{bypass[0]}` until {bypass[1].isoformat()} "
                   f"(`{RISK_BYPASS_VAR}`, ADR 0012)", ""]
@@ -1395,6 +1900,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-merges", type=int, default=5)
     parser.add_argument("--train-depth", default=os.environ.get("MERGE_TRAIN_DEPTH", ""),
                         help="Speculative merge-train depth (0 disables; defaults to MERGE_TRAIN_DEPTH env, unset or explore follows .agents/tuning.json)")
+    parser.add_argument("--batch-size", default=os.environ.get(BATCH_SIZE_VAR, ""),
+                        help=f"Max PRs per linear integration batch (0 or 1 disables; defaults to {BATCH_SIZE_VAR} env or {DEFAULT_BATCH_SIZE})")
     parser.add_argument("--trusted-bot", action="append", default=[],
                         help="Additional bot login or App slug trusted for auto-merge")
     args = parser.parse_args(argv)
@@ -1405,6 +1912,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     gh = GitHub(args.repo, args.apply)
     trusted_bots = trusted_bot_set(args.trusted_bot)
+    batch_bots = batch_bot_set(args.trusted_bot)
+    batch_size = merge_batch.resolve_batch_size(args.batch_size)
     merge_state = auto_merge_state(os.environ.get(AUTO_MERGE_VAR))
     bypass_value, bypass_error = gh.risk_bypass_value()
     bypass = parse_risk_bypass(bypass_value)
@@ -1431,6 +1940,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"agent-review=off ({AGENT_REVIEW_VAR} unset or false): merges need no agent-review attestation; "
               f"request one with @foodsavr-agent review or ./foodsavr pr review.")
+    if batch_size >= 2:
+        print(f"linear-batching=on ({BATCH_SIZE_VAR} resolved to max {batch_size} PRs per integration batch).")
+    else:
+        print(f"linear-batching=off ({BATCH_SIZE_VAR}=0/1): single-PR integration only.")
     if bypass and not auto_merge:
         print(f"warning: {BYPASS_PAUSE_WARNING}")
     if bypass:
@@ -1450,6 +1963,7 @@ def main(argv: list[str] | None = None) -> int:
     seen: dict[int, PR] = {}  # every PR read this run, so a PR merged here still gets its follow-up
     retried: set[int] = set()
     rebased: set[int] = set()  # PRs whose not-up-to-date merge was turned into a rebase this run (#947)
+    failed_batches_local: list[merge_batch.FailedBatch] = []
     capacity: tuple[bool, str] | None = None
     for _ in range(args.max_merges * 2 + 2):
         prs = gh.prs()
@@ -1464,7 +1978,7 @@ def main(argv: list[str] | None = None) -> int:
             for pr in prs:
                 if pr.number in retried:
                     continue
-                if pr.draft or pr.fork or pr.review_running:
+                if pr.draft or pr.fork or pr.review_running or merge_batch.is_batch_branch(pr.head_ref):
                     continue
                 if not quota_skipped_review(pr, owner=gh.owner, trusted_bots=trusted_bots):
                     continue
@@ -1486,6 +2000,16 @@ def main(argv: list[str] | None = None) -> int:
                     outcome = action
                 done.append(f"#{pr.number}: {outcome}")
                 print(done[-1], flush=True)
+
+        failed_batches: list[merge_batch.FailedBatch] = list(failed_batches_local)
+        if batch_size >= 2:
+            behind_count = sum(
+                1 for p in prs
+                if not p.draft and p.merge_state == "BEHIND" and not merge_batch.is_batch_branch(p.head_ref)
+            )
+            if behind_count >= 2:
+                failed_batches.extend(gh.failed_batches(batch_bots=batch_bots))
+
         result = plan(
             prs,
             datetime.now(timezone.utc),
@@ -1494,11 +2018,99 @@ def main(argv: list[str] | None = None) -> int:
             auto_merge=auto_merge,
             require_attestation=require_attestation,
             bypass_ceiling=bypass[0] if bypass else None,
+            batch_size=batch_size,
+            failed_batches=failed_batches,
+            batch_bots=batch_bots,
         )
         rows = result.report
         merged = False
+        replan = False
         mutated_last = False
-        for action, pr in result.actions:
+        prs_by_num = {p.number: p for p in prs}
+        for action, target in result.actions:
+            if action == "create_batch":
+                candidates = target
+                label = ", ".join(f"#{c.number}" for c in candidates)
+                try:
+                    outcome = gh.create_batch(candidates)
+                except RuntimeError as error:
+                    outcome, status = f"failed: {error}", 1
+                done.append(f"batch ({label}): {action} — {outcome}")
+                print(done[-1], flush=True)
+                if args.apply and not outcome.startswith(("failed", NOT_READY)):
+                    mutated_last = True
+                continue
+
+            if action in {"close_batch", "fail_batch"}:
+                batch_pr, reason = target
+                is_failed = action == "fail_batch"
+                try:
+                    outcome = gh.close_batch(batch_pr, reason, failed=is_failed)
+                    if is_failed:
+                        manifest = merge_batch.parse_manifest(batch_pr.body)
+                        if manifest is not None:
+                            failed_batches_local.append(
+                                merge_batch.FailedBatch(base_sha=manifest.base_sha, members=manifest.member_key)
+                            )
+                except RuntimeError as error:
+                    outcome, status = f"failed: {error}", 1
+                done.append(f"#{batch_pr.number}: {action} — {outcome}")
+                print(done[-1], flush=True)
+                if args.apply and not outcome.startswith(("failed", NOT_READY)):
+                    mutated_last = True
+                    replan = True
+                continue
+
+            if action == "rebase_batch":
+                batch_pr = target
+                if not args.apply:
+                    outcome = "dry run"
+                else:
+                    try:
+                        outcome = f"{gh.rebase_branch(batch_pr)}; merges on a later run once checks are green"
+                    except RuntimeError as rebase_error:
+                        try:
+                            outcome = gh.close_batch(batch_pr, f"rebase onto {BASE} failed ({rebase_error})")
+                            replan = True
+                        except RuntimeError as close_error:
+                            outcome, status = f"failed: {close_error}", 1
+                done.append(f"#{batch_pr.number}: {action} — {outcome}")
+                print(done[-1], flush=True)
+                if args.apply and not outcome.startswith(("failed", NOT_READY)):
+                    mutated_last = True
+                continue
+
+            if action == "merge_batch":
+                batch_pr = target
+                try:
+                    outcome = gh.merge_batch(
+                        batch_pr,
+                        prs_by_num,
+                        trusted_bots=trusted_bots,
+                        bypass=bypass,
+                    )
+                except RuntimeError as error:
+                    if args.apply and NOT_UP_TO_DATE.search(str(error)):
+                        try:
+                            outcome = f"{gh.rebase_branch(batch_pr)}; merges on a later run once checks are green"
+                        except RuntimeError as rebase_error:
+                            try:
+                                outcome = gh.close_batch(batch_pr, f"rebase onto {BASE} failed ({rebase_error})")
+                                replan = True
+                            except RuntimeError as close_error:
+                                outcome, status = f"failed: {close_error}", 1
+                    else:
+                        outcome, status = f"failed: {error}", 1
+                done.append(f"#{batch_pr.number}: {action} — {outcome}")
+                print(done[-1], flush=True)
+                skipped = outcome.startswith(("failed", NOT_READY))
+                if args.apply and not skipped:
+                    mutated_last = True
+                    if outcome.startswith("merged as "):
+                        merged = True
+                continue
+
+            pr = target
             lifted = (bypassed_holds(pr, bypass[0] if bypass else None, owner=gh.owner, trusted_bots=trusted_bots)
                       if action == "merge" else [])
             if lifted and args.apply:
@@ -1541,7 +2153,7 @@ def main(argv: list[str] | None = None) -> int:
                 mutated_last = True
             merged = merged or (action == "merge" and not skipped)
         merges += merged
-        if status or not (merged and args.apply) or merges >= args.max_merges:
+        if status or not ((merged or replan) and args.apply) or merges >= args.max_merges:
             break
 
     train_notes: list[str] = []
@@ -1564,6 +2176,8 @@ def main(argv: list[str] | None = None) -> int:
             trusted_bots=trusted_bots,
             auto_merge=auto_merge,
             bypass_ceiling=bypass[0] if bypass else None,
+            require_attestation=require_attestation,
+            batch_bots=batch_bots,
         )
         try:
             train_notes = gh.sync_train(train_plan, failed_train_trees=failed_train_trees)
@@ -1594,6 +2208,7 @@ def main(argv: list[str] | None = None) -> int:
         auto_merge=merge_state,
         agent_review=review_state,
         bypass=bypass,
+        batch_size=batch_size,
     )
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):

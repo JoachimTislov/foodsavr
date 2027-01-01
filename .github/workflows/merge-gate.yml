@@ -29,6 +29,7 @@ jobs:
     if: >-
       (github.event_name == 'pull_request_target' &&
        !github.event.pull_request.head.repo.fork &&
+       !startsWith(github.event.pull_request.head.ref, 'integration/batch-') &&
        (github.event.action == 'ready_for_review' ||
         (github.event.action == 'opened' && !github.event.pull_request.draft))) ||
       (github.event_name == 'workflow_run' &&
@@ -50,13 +51,16 @@ jobs:
     name: Integrate ready PRs
     # Dependabot-triggered events get no repository secrets; `dispatch` covers them.
     # Ignore non-PR or non-success workflow_run completions so failed/cancelled/release
-    # runs do not fan out redundant gate executions.
+    # runs do not fan out redundant gate executions, except failed `integration/batch-*`
+    # runs which wake the gate immediately to bisect/fall back.
     if: >-
       github.event_name != 'pull_request_target' &&
       github.actor != 'dependabot[bot]' &&
       (github.event_name != 'workflow_run' ||
        (github.event.workflow_run.event == 'pull_request' &&
-        github.event.workflow_run.conclusion == 'success'))
+        (github.event.workflow_run.conclusion == 'success' ||
+         (github.event.workflow_run.conclusion == 'failure' &&
+          startsWith(github.event.workflow_run.head_branch, 'integration/batch-')))))
     # No concurrency group: canceled queued runs would mark develop red. The
     # script serializes instead (older runs finish first, superseded ones exit).
     # contents: write makes the workflow token (github-actions[bot]) a push-access
@@ -136,6 +140,7 @@ jobs:
           AGENT_APP_SLUG: ${{ secrets.AGENT_APP_SLUG || vars.AGENT_APP_SLUG }}
           RELEASE_GATE_APP_SLUG: ${{ steps.gate-app.outputs.app-slug }}
           MERGE_TRAIN_DEPTH: ${{ secrets.MERGE_TRAIN_DEPTH || vars.MERGE_TRAIN_DEPTH }}
+          MERGE_BATCH_SIZE: ${{ secrets.MERGE_BATCH_SIZE || vars.MERGE_BATCH_SIZE }}
           # Review mode (#594): unset, empty or `false` is manual, anything else auto.
           AUTO_MERGE: ${{ vars.AUTO_MERGE }}
           AGENT_REVIEW: ${{ vars.AGENT_REVIEW }}
