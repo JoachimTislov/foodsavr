@@ -34,7 +34,10 @@ def workflow_text(workflow: str) -> str:
 
 def pathspecs(patterns: list[str]) -> set[str]:
     """Glob filter patterns as the git pathspecs already_tested.sh diffs."""
-    return {p.removesuffix("/**") for p in patterns}
+    return {
+        f":(exclude){p[1:].removesuffix('/**')}" if p.startswith("!") else p.removesuffix("/**")
+        for p in patterns
+    }
 
 
 class LocalCiTest(unittest.TestCase):
@@ -605,6 +608,22 @@ class LocalCiTest(unittest.TestCase):
             with patch.object(ci, "ROOT", root):
                 self.assertIn("pubspec.yaml", ci.changed_files(base))
                 self.assertEqual(ci.groups_for(ci.changed_files(base)), ["dart"])
+
+    def test_changelog_paths_skip_pr_suites_but_keep_release_deploys(self):
+        # #1166: changelog fragments and compiled changelogs are checked in preflight
+        # (compile_changelog.py --check), so they must not boot Dart/Web/Android PR jobs,
+        # while release Hosting/Web deploys still ship updated changelogs.
+        for path in ("assets/changelog/en.md", "assets/changelog/nb.md",
+                     "assets/changelog/fragments/1225.en.md"):
+            decisions = ci.ci_filters([path])
+            self.assertFalse(decisions["dart"], path)
+            self.assertFalse(decisions["web"], path)
+            rel = ci.release_filters([path])
+            self.assertTrue(rel["hosting"], path)
+            self.assertTrue(rel["web"], path)
+        # Non-changelog assets stay in scope for PR suites.
+        self.assertTrue(ci.ci_filters(["assets/logo.png"])["dart"])
+        self.assertTrue(ci.ci_filters(["assets/logo.png"])["web"])
 
 
 if __name__ == "__main__":

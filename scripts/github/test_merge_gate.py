@@ -2066,6 +2066,19 @@ class RefusalRebaseTest(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("failed: gh pr failed: server error", stdout.getvalue())
 
+    def test_release_gate_app_slug_is_trusted_bot(self):
+        with mock.patch.dict("os.environ", {"RELEASE_GATE_APP_SLUG": "foodsavr-release-gate[bot]"}, clear=True):
+            bots = gate.trusted_bot_set()
+        self.assertIn("foodsavr-release-gate", bots)
+        bot_pr = pr(99, author="foodsavr-release-gate[bot]", bot=True, author_association="NONE")
+        self.assertTrue(gate.is_trusted_author(bot_pr, owner="owner", trusted_bots=bots))
+
+    def test_changelog_only_files_do_not_move_scope(self):
+        changelog_pr = pr(100, files=["assets/changelog/fragments/100.en.md", "assets/changelog/fragments/100.nb.md"])
+        self.assertFalse(changelog_pr.moves_scope)
+        logo_pr = pr(101, files=["assets/logo.png"])
+        self.assertTrue(logo_pr.moves_scope)
+
 
 if __name__ == "__main__":
     unittest.main()

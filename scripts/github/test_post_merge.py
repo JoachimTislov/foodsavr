@@ -127,5 +127,85 @@ class MainTest(unittest.TestCase):
             self.assertEqual(count, "2")
 
 
+class SyncMaintenancePrTest(unittest.TestCase):
+    def _init_with_remote(self, tmp: Path, fragments: dict[str, str]) -> tuple[Path, Path]:
+        origin = tmp / "origin.git"
+        work = tmp / "work"
+        origin.mkdir()
+        work.mkdir()
+        subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+        _tree(work, fragments)
+        subprocess.run(["git", "init", "-q", "-b", "develop", str(work)], check=True)
+        for argv in (["git", "config", "user.email", "t@t"], ["git", "config", "user.name", "t"]):
+            subprocess.run(argv, cwd=work, check=True)
+        subprocess.run(["git", "add", "."], cwd=work, check=True)
+        subprocess.run(["git", "commit", "-qm", "base"], cwd=work, check=True)
+        subprocess.run(["git", "remote", "add", "origin", str(origin)], cwd=work, check=True)
+        subprocess.run(["git", "push", "-q", "origin", "develop"], cwd=work, check=True)
+        return origin, work
+
+    def test_creates_noops_and_updates_rolling_pr(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            origin, work = self._init_with_remote(
+                Path(tmp),
+                {"1166.en.md": "- Entry one.\n", "1166.nb.md": "- Oppføring en.\n"},
+            )
+            gh_calls: list[tuple[str, ...]] = []
+            open_pr: list[dict[str, int]] = []
+
+            def fake_gh(root, *args, token):
+                gh_calls.append(args)
+                if args[:2] == ("pr", "list"):
+                    import json
+                    return json.dumps(open_pr)
+                if args[:2] == ("pr", "create"):
+                    open_pr.append({"number": 42})
+                    return "https://github.com/owner/repo/pull/42"
+                if args[:2] == ("pr", "edit"):
+                    return "https://github.com/owner/repo/pull/42"
+                raise AssertionError(f"unexpected gh call: {args}")
+
+            with patch.object(pm, "_gh", side_effect=fake_gh):
+                plan1, sha1, pr1, changed1 = pm.sync_maintenance_pr(
+                    work, "owner/repo", "tok", "2026-01-02", remote_url=str(origin),
+                )
+                self.assertTrue(plan1.has_work)
+                self.assertTrue(changed1)
+                self.assertEqual(pr1, 42)
+                self.assertEqual(plan1.version_new, "1.4.8+13")
+                self.assertTrue(any(c[:2] == ("pr", "create") for c in gh_calls))
+
+                # Second run on unchanged develop: idempotent no-op, no pr edit/create.
+                gh_calls.clear()
+                _, sha2, pr2, changed2 = pm.sync_maintenance_pr(
+                    work, "owner/repo", "tok", "2026-01-02", remote_url=str(origin),
+                )
+                self.assertFalse(changed2)
+                self.assertEqual((sha2, pr2), (sha1, 42))
+                self.assertEqual([c[:2] for c in gh_calls], [("pr", "list")])
+
+                # Another PR merges with new fragments -> updates existing PR #42.
+                (work / "assets/changelog/fragments/1167.en.md").write_text("- Entry two.\n", encoding="utf-8")
+                (work / "assets/changelog/fragments/1167.nb.md").write_text("- Oppføring to.\n", encoding="utf-8")
+                subprocess.run(["git", "add", "."], cwd=work, check=True)
+                subprocess.run(["git", "commit", "-qm", "second pr"], cwd=work, check=True)
+                subprocess.run(["git", "push", "-q", "origin", "develop"], cwd=work, check=True)
+
+                gh_calls.clear()
+                plan3, sha3, pr3, changed3 = pm.sync_maintenance_pr(
+                    work, "owner/repo", "tok", "2026-01-02", remote_url=str(origin),
+                )
+                self.assertTrue(changed3)
+                self.assertNotEqual(sha3, sha1)
+                self.assertEqual(pr3, 42)
+                self.assertTrue(any(c[:2] == ("pr", "edit") for c in gh_calls))
+                # Main checkout remains clean on develop.
+                status = subprocess.run(["git", "status", "--porcelain"], cwd=work, check=True,
+                                        text=True, capture_output=True).stdout
+                self.assertEqual(status, "")
+
+
 if __name__ == "__main__":
     unittest.main()

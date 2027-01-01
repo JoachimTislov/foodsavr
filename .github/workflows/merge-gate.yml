@@ -109,6 +109,22 @@ jobs:
           HISTORY_TOKEN: ${{ github.token }}
         run: scripts/github/review_history.sh fetch "$HISTORY_TOKEN"
 
+      # Post-merge maintenance on develop (#1166, #1167): compile pending
+      # changelog fragments into assets/changelog/{en,nb}.md and apply one
+      # merge-time patch bump of pubspec.yaml's `version:` line on the rolling
+      # maintenance branch (`chore/post-merge-changelog-version`) targeting
+      # develop. Runs before queue reconciliation so any existing maintenance PR
+      # is refreshed onto latest develop without a wasted rebase. A no-op when
+      # no fragments are pending.
+      - name: Post-merge maintenance (changelog fragments, version bump)
+        if: >-
+          steps.app-config.outputs.ready == 'true' &&
+          github.event_name == 'push' &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ steps.gate-app.outputs.token || secrets.MERGE_GATE_TOKEN }}
+        run: python3 scripts/github/post_merge.py --repo "${{ github.repository }}" --apply
+
       - name: Reconcile merge queue
         if: steps.app-config.outputs.ready == 'true'
         env:
@@ -118,6 +134,7 @@ jobs:
           # Posts Dependabot rebase commands as github-actions[bot], a push-access actor (#947).
           COMMANDS_TOKEN: ${{ github.token }}
           AGENT_APP_SLUG: ${{ secrets.AGENT_APP_SLUG || vars.AGENT_APP_SLUG }}
+          RELEASE_GATE_APP_SLUG: ${{ steps.gate-app.outputs.app-slug }}
           MERGE_TRAIN_DEPTH: ${{ secrets.MERGE_TRAIN_DEPTH || vars.MERGE_TRAIN_DEPTH }}
           # Review mode (#594): unset, empty or `false` is manual, anything else auto.
           AUTO_MERGE: ${{ vars.AUTO_MERGE }}
@@ -126,20 +143,6 @@ jobs:
           # variables, so pass it here instead of `gh variable get`.
           RISK_BYPASS: ${{ secrets.RISK_BYPASS || vars.RISK_BYPASS }}
         run: python3 scripts/github/merge_gate.py --repo "${{ github.repository }}" --apply
-
-      # Post-merge maintenance on develop (#1166, #1167): compile the merged PRs'
-      # changelog fragments into assets/changelog/{en,nb}.md and apply the single
-      # merge-time patch bump of pubspec.yaml's `version:` line, pushed as a
-      # follow-up commit. A no-op when no fragments are pending, so the push this
-      # commit triggers re-runs it harmlessly.
-      - name: Post-merge maintenance (changelog fragments, version bump)
-        if: >-
-          steps.app-config.outputs.ready == 'true' &&
-          github.event_name == 'push' &&
-          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        env:
-          GH_TOKEN: ${{ steps.gate-app.outputs.token || secrets.MERGE_GATE_TOKEN }}
-        run: python3 scripts/github/post_merge.py --repo "${{ github.repository }}" --apply
 
       - name: Notify T3 Code wakeup webhook (optional)
         # Opt-in live wakeup for T3 Code sessions (#1179, #256). Fork-safe: when

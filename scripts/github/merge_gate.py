@@ -239,7 +239,12 @@ class PR:
     @property
     def moves_scope(self) -> bool:
         """True when merging this PR could invalidate another PR's running checks."""
-        return self.files_truncated or not self.files or any(f.startswith(SCOPE) or f.endswith(".dart") for f in self.files)
+        if self.files_truncated or not self.files:
+            return True
+        return any(
+            not f.startswith("assets/changelog/") and (f.startswith(SCOPE) or f.endswith(".dart"))
+            for f in self.files
+        )
 
     @property
     def dependabot(self) -> bool:
@@ -284,7 +289,12 @@ def normalize_bot(login: str) -> str:
 
 def trusted_bot_set(extra: list[str] | None = None) -> frozenset[str]:
     bots = set(DEFAULT_TRUSTED_BOTS)
-    for raw in [os.environ.get("AGENT_APP_SLUG", ""), *os.environ.get("TRUSTED_BOTS", "").split(","), *(extra or [])]:
+    for raw in [
+        os.environ.get("AGENT_APP_SLUG", ""),
+        os.environ.get("RELEASE_GATE_APP_SLUG", ""),
+        *os.environ.get("TRUSTED_BOTS", "").split(","),
+        *(extra or []),
+    ]:
         normalized = normalize_bot(raw)
         if normalized:
             bots.add(normalized)

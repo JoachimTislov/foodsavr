@@ -127,6 +127,92 @@ def compile_all(
     return compiled
 
 
+def validate_changelog_text(text: str, label: str) -> tuple[list[str], list[str]]:
+    """Validate one compiled changelog; returns (errors, shape_tokens).
+
+    Mirrors test/constants/changelog_test.dart so PRs touching only
+    assets/changelog/** can be checked in milliseconds without booting Flutter.
+    """
+    errors: list[str] = []
+    lines = [line.rstrip("\r\n") for line in text.splitlines() if line.strip()]
+    if not lines:
+        return [f"{label}: changelog is empty"], []
+    if not HEADING_RE.match(lines[0]):
+        errors.append(f"{label}: first non-empty line must be a '## YYYY-MM-DD' heading, got {lines[0]!r}")
+
+    dates: list[str] = []
+    shape: list[str] = []
+    for line in lines:
+        match = HEADING_RE.match(line)
+        if match:
+            raw_date = match.group(1)
+            try:
+                parsed = date.fromisoformat(raw_date)
+                if parsed.isoformat() != raw_date:
+                    errors.append(f"{label}: invalid calendar date {raw_date!r}")
+            except ValueError:
+                errors.append(f"{label}: invalid calendar date {raw_date!r}")
+            dates.append(raw_date)
+            shape.append(line.strip())
+        elif line.startswith("- "):
+            shape.append("-")
+        else:
+            errors.append(f"{label}: expected '## YYYY-MM-DD' heading or '- ' bullet, got {line!r}")
+
+    expected_dates = sorted(set(dates), reverse=True)
+    if dates != expected_dates:
+        errors.append(f"{label}: section dates must be unique and newest-first")
+    return errors, shape
+
+
+def validate_all(changelog_dir: Path, fragments_dir: Path) -> list[str]:
+    """Validate compiled changelogs and any pending fragments."""
+    errors: list[str] = []
+    shapes: dict[str, list[str]] = {}
+    for lang in LANGS:
+        path = changelog_dir / f"{lang}.md"
+        if not path.is_file():
+            errors.append(f"{path}: missing changelog file")
+            continue
+        lang_errors, shape = validate_changelog_text(path.read_text(encoding="utf-8"), str(path))
+        errors.extend(lang_errors)
+        shapes[lang] = shape
+
+    if len(shapes) == len(LANGS) and shapes[LANGS[0]] != shapes[LANGS[1]]:
+        errors.append(
+            f"{changelog_dir / 'en.md'} and {changelog_dir / 'nb.md'} must list the same dates and bullet counts"
+        )
+
+    if fragments_dir.is_dir():
+        by_pr: dict[int, dict[str, Fragment]] = {}
+        for entry in sorted(fragments_dir.iterdir()):
+            if not entry.is_file() or entry.name == "README.md":
+                continue
+            parsed = parse_fragment_name(entry.name)
+            if parsed is None:
+                errors.append(f"{entry}: invalid fragment filename (expected <PR>.en.md or <PR>.nb.md)")
+                continue
+            try:
+                fragment = load_fragment(entry)
+            except ValueError as exc:
+                errors.append(str(exc))
+                continue
+            by_pr.setdefault(fragment.pr, {})[fragment.lang] = fragment
+
+        for pr, langs in sorted(by_pr.items()):
+            missing = [lang for lang in LANGS if lang not in langs]
+            if missing:
+                errors.append(f"fragment PR #{pr}: missing language file(s): {', '.join(missing)}")
+                continue
+            counts = {lang: len(langs[lang].bullets) for lang in LANGS}
+            if len(set(counts.values())) > 1:
+                errors.append(
+                    f"fragment PR #{pr}: en/nb bullet counts differ ({counts['en']} en vs {counts['nb']} nb)"
+                )
+
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--date", default=None, help="day to compile under (default: today, UTC)")
@@ -134,13 +220,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fragments-dir", default=None, help="default: <changelog-dir>/fragments")
     parser.add_argument("--dry-run", action="store_true", help="print the plan without writing")
     parser.add_argument("--keep-fragments", action="store_true", help="keep fragment files after compiling")
+    parser.add_argument("--check", action="store_true", help="validate changelogs and fragments and exit")
     args = parser.parse_args(argv)
+
+    changelog_dir = Path(args.changelog_dir)
+    fragments_dir = Path(args.fragments_dir) if args.fragments_dir else changelog_dir / "fragments"
+
+    if args.check:
+        errors = validate_all(changelog_dir, fragments_dir)
+        if errors:
+            for err in errors:
+                print(f"compile_changelog: ERROR: {err}", file=sys.stderr)
+            return 1
+        print(f"compile_changelog: changelogs and fragments in {changelog_dir} are valid")
+        return 0
 
     day = args.date or datetime.now(timezone.utc).date().isoformat()
     if not DATE_RE.match(day):
         parser.error(f"--date must be YYYY-MM-DD, got {day!r}")
-    changelog_dir = Path(args.changelog_dir)
-    fragments_dir = Path(args.fragments_dir) if args.fragments_dir else changelog_dir / "fragments"
 
     fragments = load_fragments(fragments_dir)
     if not fragments:

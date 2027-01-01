@@ -113,7 +113,14 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 scripts/ci/check_no_version_bump.py "$BASE_SHA" HEAD
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: python3 scripts/ci/check_no_version_bump.py --head-ref "$HEAD_REF" "$BASE_SHA" HEAD
+
+      # Validate compiled changelogs and any pending fragments in milliseconds so
+      # assets/changelog/** stays out of Dart/Web PR scopes (#1166).
+      - name: "Preflight: validate changelogs and fragments"
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/ci/compile_changelog.py --check
 
       # Every PR needs an owner: an `Agent-Session:` trailer on each commit, or an
       # `Agent-Session:` line in the PR body (`none (human)` declares a human author).
@@ -195,7 +202,7 @@ jobs:
             GITHUB_OUTPUT="$tmp" scripts/ci/already_tested.sh \
               --require-job '^Check & Test$' --substantive-job '^Check & Test$' \
               --pr-reuse-jobs '^(Decide whether to run CI|Check & Test)$' \
-              pull-request.yml ':(glob)**/*.dart' lib packages test assets \
+              pull-request.yml ':(glob)**/*.dart' lib packages test assets ':(exclude)assets/changelog' \
               design/WIDGETS.md \
               pubspec.yaml pubspec.lock analysis_options.yaml integration_test test_driver \
               .github/workflows/_reusable-dart-checks.yml
@@ -507,9 +514,9 @@ jobs:
           scripts/ci/already_tested.sh --push-only-reuse \
             --require-job 'Validation status \(result\)' \
             --substantive-job '(^| / )(Web smoke test|Web full E2E|Android smoke test|Firestore security rules)$' \
-            --target 'web:lib,packages,web,assets,pubspec.yaml,pubspec.lock,test/e2e,.github/workflows/_reusable-web-playwright.yml' \
+            --target 'web:lib,packages,web,assets,:(exclude)assets/changelog,pubspec.yaml,pubspec.lock,test/e2e,.github/workflows/_reusable-web-playwright.yml' \
             --target 'rules:firestore-rules,firestore.rules,.github/workflows/_reusable-web-playwright.yml' \
-            pull-request.yml lib packages web assets test/e2e \
+            pull-request.yml lib packages web assets ':(exclude)assets/changelog' test/e2e \
             firestore-rules firestore.rules pubspec.yaml pubspec.lock \
             .github/workflows/_reusable-web-playwright.yml
       - name: Classify Dependabot pubspec bump
