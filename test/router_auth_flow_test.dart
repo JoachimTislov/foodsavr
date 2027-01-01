@@ -148,13 +148,7 @@ class _FakeAuthService implements IAuthService {
   }
 
   @override
-  Future<void> deleteAccount({
-    bool reauthenticate = false,
-    String? password,
-  }) async {
-    if (!reauthenticate) {
-      throw FirebaseAuthException(code: 'requires-recent-login');
-    }
+  Future<void> deleteAccount({String? password}) async {
     await signOut();
   }
 
@@ -426,9 +420,8 @@ void main() {
         find.widgetWithText(FilledButton, 'Yes, Delete Account'),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Your account was deleted.'), findsNothing);
-      await tester.tap(find.text('Verify and delete'));
-      await tester.pumpAndSettle();
+      // Reauthentication happens within the same attempt, so one confirmed
+      // tap deletes the account without a second "Verify and delete" click.
       expect(find.text('Your account was deleted.'), findsOneWidget);
       await tester.tap(find.text('Back to FoodSavr'));
       await tester.pumpAndSettle();

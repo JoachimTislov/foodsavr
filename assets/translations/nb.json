@@ -829,7 +829,7 @@
     "back_to_foodsavr": "Tilbake til FoodSavr",
     "sign_in_to_delete": "Logg inn på kontoen du vil slette.",
     "sign_in_to_delete_button": "Logg inn",
-    "verify_and_delete": "Bekreft og slett",
+    "delete_account_cancelled": "Sletting av kontoen ble avbrutt. Ingenting ble slettet.",
     "error_delete_account": "Klarte ikke å slette konto. Vennligst prøv igjen.",
     "error_sign_out": "Klarte ikke å logge ut. Vennligst prøv igjen.",
     "forgot_password": "Glemt passord",

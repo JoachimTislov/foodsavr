@@ -377,16 +377,13 @@ class AuthService implements IAuthService {
   }
 
   @override
-  Future<void> deleteAccount({
-    bool reauthenticate = false,
-    String? password,
-  }) async {
+  Future<void> deleteAccount({String? password}) async {
     final user = _firebaseAuth.currentUser;
     if (user == null) return;
     if (!user.isAnonymous) {
-      if (!reauthenticate) {
-        throw FirebaseAuthException(code: 'requires-recent-login');
-      }
+      // Deletion is sensitive: reauthenticate up front so the first attempt
+      // never fails back with requires-recent-login, and no account data is
+      // erased before the user has proven control of the account.
       await _reauthenticate(user, password);
     }
     await _deleteUser(user);

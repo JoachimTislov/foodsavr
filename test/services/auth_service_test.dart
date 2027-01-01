@@ -458,7 +458,7 @@ void main() {
           () => user.reauthenticateWithPopup(any()),
         ).thenThrow(FirebaseAuthException(code: 'popup-closed-by-user'));
         await expectLater(
-          fastTimeoutWebAuth.deleteAccount(reauthenticate: true),
+          fastTimeoutWebAuth.deleteAccount(),
           throwsAuthCode('ERROR_ABORTED_BY_USER'),
         );
 
@@ -466,7 +466,7 @@ void main() {
           () => user.reauthenticateWithPopup(any()),
         ).thenAnswer((_) => Completer<UserCredential>().future);
         await expectLater(
-          fastTimeoutWebAuth.deleteAccount(reauthenticate: true),
+          fastTimeoutWebAuth.deleteAccount(),
           throwsAuthCode('popup-timeout'),
         );
       },
@@ -1048,52 +1048,121 @@ void main() {
       },
     );
 
-    test('account verification must succeed before deletion starts', () async {
-      final user = MockUser();
-      final passwordProvider = MockUserInfo();
-      when(() => passwordProvider.providerId).thenReturn('password');
-      when(() => mockFirebaseAuth.currentUser).thenReturn(user);
-      when(() => user.isAnonymous).thenReturn(false);
-      when(() => user.uid).thenReturn('some-uid');
-      when(() => user.email).thenReturn('user@example.com');
-      when(() => user.providerData).thenReturn([passwordProvider]);
-      when(() => user.delete()).thenAnswer((_) async {});
+    test(
+      'first deletion attempt reauthenticates before deleting anything',
+      () async {
+        final user = MockUser();
+        final passwordProvider = MockUserInfo();
+        when(() => passwordProvider.providerId).thenReturn('password');
+        when(() => mockFirebaseAuth.currentUser).thenReturn(user);
+        when(() => user.isAnonymous).thenReturn(false);
+        when(() => user.uid).thenReturn('some-uid');
+        when(() => user.email).thenReturn('user@example.com');
+        when(() => user.providerData).thenReturn([passwordProvider]);
+        when(() => user.delete()).thenAnswer((_) async {});
 
-      await expectLater(
-        authService.deleteAccount(),
-        throwsA(
-          isA<FirebaseAuthException>().having(
-            (e) => e.code,
-            'code',
-            'requires-recent-login',
-          ),
-        ),
-      );
-      final rejected = FirebaseAuthException(code: 'wrong-password');
-      when(() => user.reauthenticateWithCredential(any())).thenThrow(rejected);
-      await expectLater(
-        authService.deleteAccount(reauthenticate: true, password: 'wrong'),
-        throwsA(same(rejected)),
-      );
-      verifyZeroInteractions(dataRepository);
-      verifyZeroInteractions(secureStorage);
-      verifyNever(() => user.delete());
+        // A password account without a password cannot reauthenticate, and
+        // nothing may be deleted in that case.
+        await expectLater(
+          authService.deleteAccount(),
+          throwsAuthCode('requires-recent-login'),
+        );
+        final rejected = FirebaseAuthException(code: 'wrong-password');
+        when(
+          () => user.reauthenticateWithCredential(any()),
+        ).thenThrow(rejected);
+        await expectLater(
+          authService.deleteAccount(password: 'wrong'),
+          throwsA(same(rejected)),
+        );
+        verifyZeroInteractions(dataRepository);
+        verifyZeroInteractions(secureStorage);
+        verifyNever(() => user.delete());
 
-      when(
-        () => user.reauthenticateWithCredential(any()),
-      ).thenAnswer((_) async => mockUserCredential);
-      await authService.deleteAccount(
-        reauthenticate: true,
-        password: 'password',
-      );
+        when(
+          () => user.reauthenticateWithCredential(any()),
+        ).thenAnswer((_) async => mockUserCredential);
+        await authService.deleteAccount(password: 'test-input-value');
 
-      verifyInOrder([
-        () => user.reauthenticateWithCredential(any()),
-        () => dataRepository.deleteForUser('some-uid'),
-        () => user.delete(),
-        () => secureStorage.clearStoreTokens(),
-      ]);
-    });
+        verifyInOrder([
+          () => user.reauthenticateWithCredential(any()),
+          () => dataRepository.deleteForUser('some-uid'),
+          () => user.delete(),
+          () => secureStorage.clearStoreTokens(),
+        ]);
+      },
+    );
+
+    test(
+      'Google provider account reauthenticates and deletes in a single attempt',
+      () async {
+        final user = MockUser();
+        final googleProvider = MockUserInfo();
+        when(
+          () => googleProvider.providerId,
+        ).thenReturn(GoogleAuthProvider.PROVIDER_ID);
+        when(() => mockFirebaseAuth.currentUser).thenReturn(user);
+        when(() => user.isAnonymous).thenReturn(false);
+        when(() => user.uid).thenReturn('uid-google');
+        when(() => user.providerData).thenReturn([googleProvider]);
+        when(() => user.delete()).thenAnswer((_) async {});
+
+        final account = MockGoogleSignInAccount();
+        when(
+          () => mockGoogleSignIn.authenticate(),
+        ).thenAnswer((_) async => account);
+        when(
+          () => account.authentication,
+        ).thenReturn(MockGoogleSignInAuthentication());
+        AuthCredential? reauthCredential;
+        when(() => user.reauthenticateWithCredential(any())).thenAnswer((
+          invocation,
+        ) async {
+          reauthCredential =
+              invocation.positionalArguments.first as AuthCredential;
+          return mockUserCredential;
+        });
+
+        await authService.deleteAccount();
+
+        expect(reauthCredential?.providerId, GoogleAuthProvider.PROVIDER_ID);
+        verifyInOrder([
+          () => user.reauthenticateWithCredential(any()),
+          () => dataRepository.deleteForUser('uid-google'),
+          () => user.delete(),
+          () => secureStorage.clearStoreTokens(),
+        ]);
+      },
+    );
+
+    test(
+      'cancelling provider reauthentication aborts before any data deletion',
+      () async {
+        final user = MockUser();
+        final googleProvider = MockUserInfo();
+        when(
+          () => googleProvider.providerId,
+        ).thenReturn(GoogleAuthProvider.PROVIDER_ID);
+        when(() => mockFirebaseAuth.currentUser).thenReturn(user);
+        when(() => user.isAnonymous).thenReturn(false);
+        when(() => user.uid).thenReturn('uid-cancel');
+        when(() => user.providerData).thenReturn([googleProvider]);
+        when(() => user.delete()).thenAnswer((_) async {});
+        when(() => mockGoogleSignIn.authenticate()).thenThrow(
+          GoogleSignInException(code: GoogleSignInExceptionCode.canceled),
+        );
+
+        await expectLater(
+          authService.deleteAccount(),
+          throwsAuthCode('ERROR_ABORTED_BY_USER'),
+        );
+
+        verifyNever(() => user.reauthenticateWithCredential(any()));
+        verifyNever(() => dataRepository.deleteForUser(any()));
+        verifyNever(() => user.delete());
+        verifyNever(() => secureStorage.clearStoreTokens());
+      },
+    );
 
     test('deleteAccount with no current user does nothing', () async {
       when(() => mockFirebaseAuth.currentUser).thenReturn(null);

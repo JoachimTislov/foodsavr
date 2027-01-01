@@ -27,46 +27,44 @@ class _DeleteAccountViewState extends State<DeleteAccountView> {
 
   Future<void> _delete(String userId) async {
     final controller = widget.controller;
-    final reauthenticate = controller.deletionRequiresReauthentication;
-    if (!reauthenticate) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('profile.delete_account'.tr()),
-          content: Text('profile.delete_account_description'.tr()),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text('common.cancel'.tr()),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text('profile.deleteAccountConfirmation'.tr()),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || confirmed != true || controller.user?.uid != userId) {
-        return;
-      }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('profile.delete_account'.tr()),
+        content: Text('profile.delete_account_description'.tr()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('common.cancel'.tr()),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('profile.deleteAccountConfirmation'.tr()),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || controller.user?.uid != userId) {
+      return;
     }
 
     final password = _password.text;
     _password.clear();
+    // One attempt: the controller reauthenticates (password above, or the
+    // provider flow for OAuth accounts) and deletes without a second click.
     final deleted = await controller.deleteAccount(
-      reauthenticate: reauthenticate,
       password: password.isEmpty ? null : password,
     );
     if (!mounted) return;
     if (deleted) {
       setState(() => _deleted = true);
-    } else if (controller.errorMessage case final error?) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error)));
-    } else if (!controller.deletionRequiresReauthentication) {
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('profile.error_delete_account'.tr())),
+        SnackBar(
+          content: Text(
+            controller.errorMessage ?? 'profile.error_delete_account'.tr(),
+          ),
+        ),
       );
     }
   }
@@ -95,8 +93,7 @@ class _DeleteAccountViewState extends State<DeleteAccountView> {
         listenable: controller,
         builder: (context, _) {
           final user = controller.user;
-          final verify = controller.deletionRequiresReauthentication;
-          final needsPassword = verify && controller.deletionRequiresPassword;
+          final needsPassword = controller.deletionRequiresPassword;
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,15 +132,6 @@ class _DeleteAccountViewState extends State<DeleteAccountView> {
                   child: Text('profile.sign_in_to_delete_button'.tr()),
                 ),
               ] else ...[
-                if (verify) ...[
-                  Text(
-                    'auth.error.requires_recent_login'.tr(),
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.error,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
                 if (needsPassword) ...[
                   TextField(
                     controller: _password,
@@ -166,11 +154,7 @@ class _DeleteAccountViewState extends State<DeleteAccountView> {
                           (needsPassword && _password.text.isEmpty)
                       ? null
                       : () => _delete(user.uid),
-                  child: Text(
-                    verify
-                        ? 'profile.verify_and_delete'.tr()
-                        : 'profile.delete_account'.tr(),
-                  ),
+                  child: Text('profile.delete_account'.tr()),
                 ),
               ],
             ],

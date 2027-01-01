@@ -139,7 +139,7 @@ void registerAuthTests() {
         expect(seeded.statusCode, 200, reason: seeded.body);
         try {
           await expectLater(
-            authService.deleteAccount(reauthenticate: true, password: password),
+            authService.deleteAccount(password: password),
             throwsA(
               isA<FirebaseException>().having(
                 (error) => error.code,
@@ -168,7 +168,7 @@ void registerAuthTests() {
         }
       }
 
-      await authService.deleteAccount(reauthenticate: true, password: password);
+      await authService.deleteAccount(password: password);
       expect(auth.currentUser, isNull);
 
       for (final collection in ['products', 'collections']) {
