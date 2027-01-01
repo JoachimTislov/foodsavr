@@ -61,8 +61,11 @@ void main() {
 
     expect(find.text('DASHBOARD ACTIONS'), findsOneWidget);
     expect(shown(tester, DashboardEntryAction.addProduct), isTrue);
-    expect(shown(tester, DashboardEntryAction.exportData), isTrue);
+    expect(shown(tester, DashboardEntryAction.activity), isTrue);
     expect(find.text('Import'), findsNothing);
+    expect(find.text('Export'), findsNothing);
+    expect(find.text('New Shopping List'), findsNothing);
+    expect(find.text('New Inventory'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('dashboard-action-addProduct')));
     await tester.pumpAndSettle();

@@ -1,15 +1,16 @@
 /// An optional dashboard quick action the user can show or hide (#810).
 ///
 /// Import is not in this set. It stays on the dashboard because it is the
-/// way to bring items in, and the insight tiles do not offer it.
+/// way to bring items in, and the insight tiles do not offer it. Export,
+/// New shopping list and New inventory are not in this set either (#1253):
+/// data export stays in Settings and the read-only floor, and creating
+/// collections is offered by the dashboard collections section and insight
+/// tiles instead.
 enum DashboardEntryAction {
   scanReceipt,
   integrations,
   addProduct,
   addExpiry,
-  exportData,
-  createShoppingList,
-  createInventory,
   globalProducts,
   activity,
   transfer;
