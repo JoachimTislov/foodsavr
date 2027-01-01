@@ -1,5 +1,10 @@
 ## 2027-01-01
 
+- Modale flyter som Datofest lageret ditt, Importer, Skann utløp og Skann kvittering åpner nå som en dialog med fast størrelse på mellomstore og brede skjermer, på samme måte som Legg til produkt, i stedet for å strekke seg over hele bredden; telefoner beholder helskjermsvisningen.
+- Sletting av kontoen verifiserer nå identiteten din ved første forsøk, så den mislykkes ikke lenger med en feil om nylig pålogging som krevde et nytt forsøk; avbryter du verifiseringen eller skriver inn feil passord, avbrytes slettingen med en tydelig melding.
+- Oppretting eller endring av navn på en samling eller handleliste viser nå en synlig plassholder i tittelfeltet: «Handleliste» for handlelister og «Navn på beholdning» for beholdninger, i stedet for en tom understrek.
+- Skannehandlinger (kvittering, strekkode og utløpsdato) skjules nå på plattformer uten brukbart kamera, for eksempel skrivebord, i stedet for å vise deaktiverte knapper som fører til en «ingen kamera tilgjengelig»-skjerm.
+- Innstillinger holder nå dashbordhandlinger, moduler og modusbryterne i sync: en dashbordhandling hvis modul er slått av vises som av og er deaktivert til modulen er tilbake, og Moduler merker når den aktive modusforhåndsinnstillingen skjuler grensesnittet til en modul.
 - Innstillinger → Modusbytte har nå Vis modusknapp-bryteren (flyttet fra Funksjonalitet), og menyen til den flytende modusknappen har en Skjul modusknapp-handling, slik at modusbytteren kan skjules og vises igjen uten å forlate den.
 - Språk-, tema- og logg ut-kontrollene i sidestolpen danner nå en ryddig linje nederst i navigasjonsfeltet: en horisontal rad på det brede feltet og en sentrert stakk på det sammenfalte feltet, og sidestolpens øvre høyre hjørne er nå kvadratisk.
 - Endre e-post vises nå bare for kontoer med passord; kontoer som kun bruker en ekstern innlogging (for eksempel Google) legger først til et passord via handlingen Legg til passord på profilen.

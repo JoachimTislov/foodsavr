@@ -1,5 +1,10 @@
 ## 2027-01-01
 
+- Modal flows such as Date your stock, Import, Scan Expiry, and Scan Receipt now open as a fixed-size dialog on medium and wide screens, matching Add product, instead of stretching full width; phones keep the full-screen layout.
+- Deleting your account now verifies your identity on the first attempt, so it no longer fails once with a recent-sign-in error that forced a second try; cancelling the verification or entering a wrong password aborts the deletion with a clear message.
+- Creating or renaming a collection or shopping list now shows a visible placeholder in the title field: "Shopping list" for shopping lists and "Inventory name" for inventories, instead of a blank underline.
+- Scan actions (receipt, barcode, and expiry date) are now hidden on platforms without a usable camera, such as desktop, instead of showing disabled buttons that lead to a "camera not available" screen.
+- Settings now keeps its dashboard-action, module, and mode toggles in sync: a dashboard action whose module is turned off shows as off and disabled until the module is back, and Modules notes when the active mode preset hides a module's interface.
 - Settings → Mode switcher now holds the Show mode button switch (moved from Functionality), and the floating mode button's menu has a Hide mode button action, so the mode switcher can be hidden and shown again without leaving it.
 - The sidebar's language, theme, and sign-out controls now form a clean bar at the bottom of the navigation rail: a horizontal row on the wide rail and a centered stack on the collapsed rail, and the sidebar's top-right corner is square.
 - Change Email is now only shown for accounts with a password; provider-only accounts (for example Google sign-in) add a password first via the Add password action on the profile.
