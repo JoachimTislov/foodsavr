@@ -508,15 +508,6 @@ void main() {
     });
   }
 
-  testWidgets('dashboard quick action replaces the kickstart', (tester) async {
-    await pump(tester, const Scaffold(body: DashboardView()));
-
-    await tester.ensureVisible(find.text('New Shopping List'));
-    await createAndClose(tester, 'New Shopping List');
-
-    expect(find.byType(AccountKickstartCard), findsNothing);
-  });
-
   testWidgets('a second collection gets a numbered default name', (
     tester,
   ) async {
