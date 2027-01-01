@@ -394,10 +394,13 @@ class DashboardView extends WatchingWidget {
                   ),
               ] else ...[
                 if (controller.isEmptyAccount) ...[
-                  AccountKickstartCard(
+                  _AccountKickstartSection(
                     onRegisterOwned: registerOwned,
                     offerRegistration: expiryOn,
-                    offerScan: _offersUi(context, FeatureModuleIds.receiptScan),
+                    offerScanModule: _offersUi(
+                      context,
+                      FeatureModuleIds.receiptScan,
+                    ),
                     offerAddProduct: inventoryWritesOn,
                     offerPasteList: shoppingListsOn,
                     onScanReceipt: () async {
@@ -473,5 +476,59 @@ class DashboardView extends WatchingWidget {
       ),
     );
     return RefreshOnReturn(onReturn: reload, child: scaffold);
+  }
+}
+
+/// The account kickstart card, with its scan action gated on the platform's
+/// camera: a receipt scan is offered only where one can actually run (#1251).
+class _AccountKickstartSection extends StatefulWidget {
+  final VoidCallback onRegisterOwned;
+  final bool offerRegistration;
+  final bool offerScanModule;
+  final bool offerAddProduct;
+  final bool offerPasteList;
+  final VoidCallback onScanReceipt;
+  final VoidCallback onAddProduct;
+  final VoidCallback onPasteList;
+
+  const _AccountKickstartSection({
+    required this.onRegisterOwned,
+    required this.offerRegistration,
+    required this.offerScanModule,
+    required this.offerAddProduct,
+    required this.offerPasteList,
+    required this.onScanReceipt,
+    required this.onAddProduct,
+    required this.onPasteList,
+  });
+
+  @override
+  State<_AccountKickstartSection> createState() =>
+      _AccountKickstartSectionState();
+}
+
+class _AccountKickstartSectionState extends State<_AccountKickstartSection> {
+  bool _canScanReceipts = false;
+
+  @override
+  void initState() {
+    super.initState();
+    getIt<CameraCapability>().canScanReceipts().then((canScan) {
+      if (mounted) setState(() => _canScanReceipts = canScan);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AccountKickstartCard(
+      onRegisterOwned: widget.onRegisterOwned,
+      offerRegistration: widget.offerRegistration,
+      offerScan: widget.offerScanModule && _canScanReceipts,
+      offerAddProduct: widget.offerAddProduct,
+      offerPasteList: widget.offerPasteList,
+      onScanReceipt: widget.onScanReceipt,
+      onAddProduct: widget.onAddProduct,
+      onPasteList: widget.onPasteList,
+    );
   }
 }

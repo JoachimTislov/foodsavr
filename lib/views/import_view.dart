@@ -9,6 +9,7 @@ import 'package:foodsavr/features/third_party_integration/widgets/connections_li
 import 'package:foodsavr/models/dashboard_insights.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
@@ -28,10 +29,21 @@ class ImportView extends WatchingStatefulWidget {
 }
 
 class _ImportViewState extends State<ImportView> {
+  /// Scan tiles stay hidden where the platform cannot scan (#1251).
+  bool _canScanReceipts = false;
+  bool _canScanBarcodes = false;
+
   @override
   void initState() {
     super.initState();
     getIt<StorePurchaseSyncController>().refreshAvailability();
+    final camera = getIt<CameraCapability>();
+    camera.canScanReceipts().then((canScan) {
+      if (mounted) setState(() => _canScanReceipts = canScan);
+    });
+    camera.hasCamera().then((canScan) {
+      if (mounted) setState(() => _canScanBarcodes = canScan);
+    });
   }
 
   Future<void> _syncPurchases() async {
@@ -96,9 +108,10 @@ class _ImportViewState extends State<ImportView> {
             ),
             const SizedBox(height: Material3Config.spacing16),
             if (FeatureModuleScope.offersUi(
-              context,
-              FeatureModuleIds.receiptScan,
-            ))
+                  context,
+                  FeatureModuleIds.receiptScan,
+                ) &&
+                _canScanReceipts)
               ListTile(
                 key: const Key('import_receipt_scan'),
                 leading: const Icon(Icons.receipt_long),
@@ -109,9 +122,10 @@ class _ImportViewState extends State<ImportView> {
                 ),
               ),
             if (FeatureModuleScope.offersUi(
-              context,
-              FeatureModuleIds.barcodeScan,
-            ))
+                  context,
+                  FeatureModuleIds.barcodeScan,
+                ) &&
+                _canScanBarcodes)
               ListTile(
                 key: const Key('import_barcode_scan'),
                 leading: const Icon(Icons.qr_code_scanner),

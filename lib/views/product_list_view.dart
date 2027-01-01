@@ -78,6 +78,7 @@ class _ProductListViewState extends State<ProductListView> {
   StockedProduct? _selected;
   final _selection = ItemSelectionController();
   bool _canScan = false;
+  bool _canScanReceipts = false;
   bool _moving = false;
 
   @override
@@ -85,6 +86,10 @@ class _ProductListViewState extends State<ProductListView> {
     super.initState();
     getIt<CameraCapability>().hasCamera().then((canScan) {
       if (mounted && canScan) setState(() => _canScan = true);
+    });
+    // The receipt FAB stays hidden where the platform cannot scan (#1251).
+    getIt<CameraCapability>().canScanReceipts().then((canScan) {
+      if (mounted && canScan) setState(() => _canScanReceipts = true);
     });
     _controller = ProductListController(
       productService: getIt<ProductService>(),
@@ -172,6 +177,7 @@ class _ProductListViewState extends State<ProductListView> {
     final scansReceipts =
         !widget.showGlobalProducts &&
         _controller.userId != null &&
+        _canScanReceipts &&
         FeatureModuleScope.offersUi(context, FeatureModuleIds.receiptScan);
     // Without a camera or barcode scanning the flow opens manual entry, so
     // the button must not promise a scanner.

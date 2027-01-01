@@ -424,8 +424,6 @@
     "import": "Importer",
     "integrations": "Integrasjoner",
     "myInventory": "Mitt lager",
-    "noCamera": "Ingen kamera tilgjengelig",
-    "noCameraHint": "Kvitteringsskanning krever et tilkoblet kamera som er tillatt i innstillingene.",
     "shoppingList": "Handleliste",
     "title": "Dashbord",
     "transfer": "Overføring",

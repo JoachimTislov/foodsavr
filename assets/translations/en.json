@@ -424,8 +424,6 @@
     "import": "Import",
     "integrations": "Integrations",
     "myInventory": "My Inventory",
-    "noCamera": "No camera available",
-    "noCameraHint": "Receipt scanning needs a connected camera that is allowed in Settings.",
     "shoppingList": "Shopping List",
     "title": "Dashboard",
     "transfer": "Transfer",

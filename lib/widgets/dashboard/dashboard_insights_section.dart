@@ -242,15 +242,17 @@ class _DashboardInsightsSectionState extends State<DashboardInsightsSection> {
                         ),
                   onTap: () => context.go('/dashboard/receipts'),
                 )
+              // Without a camera the tile would only offer an impossible
+              // scan, so it stays hidden (#1251).
               else if (FeatureModuleScope.offersUi(
-                context,
-                FeatureModuleIds.receiptScan,
-              ))
+                    context,
+                    FeatureModuleIds.receiptScan,
+                  ) &&
+                  _hasCamera != false)
                 InsightTile(
                   icon: Icons.receipt_long,
                   label: 'dashboard.insightReceipts'.tr(),
                   actionLabel: 'receipt.scanShort'.tr(),
-                  note: _hasCamera == false ? 'dashboard.noCamera'.tr() : null,
                   onTap: _hasCamera == true
                       ? () => _run(DashboardAction.scanReceipt)
                       : null,

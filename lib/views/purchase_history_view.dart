@@ -10,6 +10,7 @@ import '../domains/history/api.dart';
 import '../interfaces/i_auth_service.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../service_locator.dart';
+import '../services/camera_capability.dart';
 import '../services/feature_module_registry.dart';
 import '../services/purchase_history_service.dart';
 import '../utils/startup_loader.dart';
@@ -44,6 +45,17 @@ class _PurchaseHistoryViewState extends State<PurchaseHistoryView> {
       getIt<PurchaseHistoryService>();
 
   List<PurchaseHistoryLine> _lines = const [];
+
+  /// The scan action stays hidden where the platform cannot scan (#1251).
+  bool _canScanReceipts = false;
+
+  @override
+  void initState() {
+    super.initState();
+    getIt<CameraCapability>().canScanReceipts().then((canScan) {
+      if (mounted) setState(() => _canScanReceipts = canScan);
+    });
+  }
 
   Future<void> _load() async {
     try {
@@ -111,10 +123,9 @@ class _PurchaseHistoryViewState extends State<PurchaseHistoryView> {
 
   @override
   Widget build(BuildContext context) {
-    final scanEnabled = FeatureModuleScope.isEnabled(
-      context,
-      FeatureModuleIds.receiptScan,
-    );
+    final scanEnabled =
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.receiptScan) &&
+        _canScanReceipts;
     final storeSyncEnabled = FeatureModuleScope.isEnabled(
       context,
       FeatureModuleIds.storePurchaseSync,

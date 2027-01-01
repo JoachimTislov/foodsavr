@@ -3,12 +3,17 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/pending_items_controller.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/interfaces/i_receipt_repository.dart';
 import 'package:foodsavr/models/receipt_record.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
+import 'package:foodsavr/services/camera_capability.dart';
+import 'package:foodsavr/services/camera_permission_service.dart';
+import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/feature_module_resolver.dart';
 import 'package:foodsavr/services/ingestion_pipeline.dart';
@@ -23,6 +28,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../helpers/fake_receipt_repository.dart';
 import '../helpers/feature_modules.dart';
@@ -67,10 +74,32 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     EasyLocalization.logger.enableLevels = [];
     await initializeDateFormatting('en', null);
     await EasyLocalization.ensureInitialized();
   });
+
+  /// Reports [present] as whether the device has a camera.
+  void mockCameras(WidgetTester tester, {bool present = true}) {
+    const channel = MethodChannel('plugins.flutter.io/camera');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => [
+        if (present)
+          {'name': 'back', 'lensFacing': 'back', 'sensorOrientation': 90},
+      ],
+    );
+    BarcodeScannerService.refreshCameraDetection();
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      );
+      BarcodeScannerService.refreshCameraDetection();
+    });
+  }
 
   setUp(() async {
     await getIt.reset();
@@ -85,11 +114,18 @@ void main() {
       FakeReceiptRepository(),
       logger,
     );
+    final cameraPreference = CameraPreferenceService();
     getIt
       ..registerSingleton<IAuthService>(auth)
       ..registerSingleton<Logger>(logger)
       ..registerSingleton<ProductService>(products)
-      ..registerSingleton<PendingItemsController>(controller);
+      ..registerSingleton<PendingItemsController>(controller)
+      ..registerSingleton<CameraCapability>(
+        CameraCapability(
+          cameraPreference,
+          CameraPermissionService(cameraPreference),
+        ),
+      );
   });
 
   tearDown(() => getIt.reset());
@@ -99,7 +135,9 @@ void main() {
     List<ReceiptRecord> records, {
     FeatureModuleRegistry? modules,
     FeatureModuleResolver? resolver,
+    bool camera = true,
   }) async {
+    mockCameras(tester, present: camera);
     getIt.registerSingleton<IReceiptRepository>(_Receipts(records));
     await tester.pumpWidget(
       EasyLocalization(
@@ -146,6 +184,15 @@ void main() {
 
     expect(find.text('No receipts yet'), findsOneWidget);
     expect(find.text('Scan Receipt'), findsOneWidget);
+  });
+
+  testWidgets('without a camera the empty state hides the scan action', (
+    tester,
+  ) async {
+    await pump(tester, const [], camera: false);
+
+    expect(find.text('No receipts yet'), findsOneWidget);
+    expect(find.text('Scan Receipt'), findsNothing);
   });
 
   testWidgets('hides the scan action while receipt scanning is off', (

@@ -126,10 +126,13 @@ void main() {
     bool canTransfer = false,
     FeatureModuleRegistry? modules,
     AppModeService? appModes,
+    List<Object>? cameras,
   }) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // A back camera by default, so scan actions show unless the test opts out.
+    mockCameras(tester, cameras ?? const [backCamera]);
     // The test font (Ahem) is far wider than the real one.
     tester.platformDispatcher.textScaleFactorTestValue = 0.5;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
@@ -191,36 +194,25 @@ void main() {
   DashboardActionButton button(WidgetTester tester, String label) =>
       tester.widget(find.widgetWithText(DashboardActionButton, label));
 
-  testWidgets('without a camera Scan Receipt is disabled and explained', (
-    tester,
-  ) async {
-    mockCameras(tester, const []);
-    await pump(tester);
+  testWidgets('without a camera Scan Receipt is hidden', (tester) async {
+    await pump(tester, cameras: const []);
 
-    expect(button(tester, 'Scan Receipt').onTap, isNull);
-    expect(find.text('No camera available'), findsOneWidget);
-    expect(
-      find.byTooltip(
-        'Receipt scanning needs a connected camera that is allowed in '
-        'Settings.',
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Scan Receipt'));
-    await tester.pumpAndSettle();
+    expect(find.text('Scan Receipt'), findsNothing);
+    expect(find.text('No camera available'), findsNothing);
     expect(find.byType(ReceiptScanView), findsNothing);
+    // The other actions stay.
+    expect(find.text('Add Product'), findsOneWidget);
+    expect(find.text('Import'), findsOneWidget);
   });
 
-  testWidgets('desktop platforms never enable Scan Receipt', (tester) async {
-    mockCameras(tester, const [backCamera]);
+  testWidgets('desktop platforms hide Scan Receipt', (tester) async {
     await pump(tester);
 
-    expect(button(tester, 'Scan Receipt').onTap, isNull);
-    expect(find.text('No camera available'), findsOneWidget);
+    expect(find.text('Scan Receipt'), findsNothing);
+    expect(find.text('No camera available'), findsNothing);
   }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('with a camera Scan Receipt opens the scanner', (tester) async {
-    mockCameras(tester, const [backCamera]);
     await pump(tester);
 
     expect(button(tester, 'Scan Receipt').onTap, isNotNull);
@@ -337,8 +329,7 @@ void main() {
   testWidgets('Add Product opens a modal where no camera can scan', (
     tester,
   ) async {
-    mockCameras(tester, const []);
-    final router = await pump(tester);
+    final router = await pump(tester, cameras: const []);
 
     await tester.tap(find.text('Add Product'));
     await tester.pumpAndSettle();
@@ -497,7 +488,6 @@ void main() {
   testWidgets('expiry mode hides list actions while the API stays enabled', (
     tester,
   ) async {
-    mockCameras(tester, const [backCamera]);
     final preferences = getIt<PreferencesController>();
     final modes = AppModeService(bundledModes(), preferences);
     addTearDown(modes.dispose);
