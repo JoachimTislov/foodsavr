@@ -160,6 +160,7 @@ def validate_system_manifest(manifest: Any, source: Path | str) -> list[str]:
         for field_name in (
             "auditWorkflow", "auditRunName", "auditHistoryRef", "auditHistoryPath",
             "faultIntakeWorkflow", "faultIntakeRunName", "faultIntakeAuthJob",
+            "feedbackIntakeRunName", "feedbackIntakeEnabledVar", "autoFeedbackPrVar",
         ):
             if field_name in obs and not _non_empty_str(obs.get(field_name)):
                 errors.append(f"{source}: spec.observability.{field_name} must be a non-empty string")
@@ -608,6 +609,7 @@ def _extract_repo_remote_state(
         "audit_runs": _runs_page_endpoint(audit_wf, obs.get("auditRunName") or "Agent Ops: audit"),
         "audit_history": f"{repo_endpoint}/contents/{audit_path}?ref={audit_ref}",
         "fault_intake_runs": _runs_page_endpoint(fault_wf, obs.get("faultIntakeRunName") or "Ops & Maintenance: fault-intake"),
+        "feedback_intake_runs": _runs_page_endpoint(fault_wf, obs.get("feedbackIntakeRunName") or "Ops & Maintenance: feedback-intake"),
     }
     if delivery.get("detectOrphanedWorkflows", True):
         endpoints["default_tree"] = f"{repo_endpoint}/{DEFAULT_BRANCH_TREE_ENDPOINT}"
@@ -625,6 +627,7 @@ def _extract_repo_remote_state(
         ("promote_runs", promote_wf, delivery.get("promoteRunName")),
         ("audit_runs", audit_wf, obs.get("auditRunName") or "Agent Ops: audit"),
         ("fault_intake_runs", fault_wf, obs.get("faultIntakeRunName") or "Ops & Maintenance: fault-intake"),
+        ("feedback_intake_runs", fault_wf, obs.get("feedbackIntakeRunName") or "Ops & Maintenance: feedback-intake"),
     ):
         if run_name:
             results[key] = _search_named_run(root, gh_api, workflow, run_name, results[key])
@@ -756,6 +759,7 @@ def observe_agent_system(
             ("ci-runners", "governance", "GovernanceEnforced"),
             ("observability", "web-monitor", "WebMonitorHealthy"),
             ("observability", "fault-intake", "FaultIntakeReady"),
+            ("observability", "feedback-intake", "FeedbackIntakeReady"),
             ("observability", "audit", "AuditFresh"),
             ("delivery", "promote-channels", "ReleasePipelineReady"),
             ("delivery", "workflows", "WorkflowsClean"),
@@ -1040,7 +1044,68 @@ def observe_agent_system(
                                 condition_type="FaultIntakeReady",
                             ))
 
-        # 8b. observability/audit — published snapshot plus scheduled operation (#674, coordinates with #596 AuditFresh)
+        # 8b. observability/feedback-intake — opt-in feedback -> PR pipeline (#934); both
+        # repo variables default off, so disabled/fork states are Suspended, not red.
+        if variables is None:
+            components.append(_remote_unavailable("observability", "feedback-intake", "FeedbackIntakeReady", "GitHubAPIError", var_err))
+        else:
+            fb_enabled = variables.get(obs.get("feedbackIntakeEnabledVar") or "FEEDBACK_INTAKE_ENABLED", "")
+            auto_fb_pr = variables.get(obs.get("autoFeedbackPrVar") or "AUTO_FEEDBACK_PR_ENABLED", "")
+            fork = bool(isinstance(repo_payload, dict) and repo_payload.get("fork"))
+            if fb_enabled != "true":
+                components.append(_component(
+                    "observability", "feedback-intake", "0/1", "Suspended", "FeedbackIntakeDisabled",
+                    f"{obs.get('feedbackIntakeEnabledVar') or 'FEEDBACK_INTAKE_ENABLED'}={fb_enabled or 'unset'} (opt-in, default off; {obs.get('autoFeedbackPrVar') or 'AUTO_FEEDBACK_PR_ENABLED'}={auto_fb_pr or 'unset'}).",
+                    condition_type="FeedbackIntakeReady", action_class="deploy",
+                    remediation="Set repository variables FEEDBACK_INTAKE_ENABLED=true (and AUTO_FEEDBACK_PR_ENABLED=true for automated PR dispatch) to enable the #934 pipeline.",
+                ))
+            elif fork:
+                components.append(_component(
+                    "observability", "feedback-intake", "0/1", "Suspended", "ForkDisabled",
+                    "Scheduled feedback-intake is disabled on a fork.",
+                    condition_type="FeedbackIntakeReady",
+                ))
+            else:
+                missing_wif = [v for v in obs["wifVarsAllOf"] if not variables.get(v)]
+                fb_wf = obs.get("faultIntakeWorkflow") or obs["webMonitorWorkflow"]
+                fb_name = obs.get("feedbackIntakeRunName") or "Ops & Maintenance: feedback-intake"
+                ok_fb, fb_runs, fb_err = raw["feedback_intake_runs"]
+                if missing_wif:
+                    components.append(_component(
+                        "observability", "feedback-intake", "0/1", "NotReady", "MissingWIFVars",
+                        f"Missing repo variable(s): {', '.join(missing_wif)}.",
+                        condition_type="FeedbackIntakeReady", action_class="deploy",
+                        remediation="Run `./foodsavr setup infra gcp --env test --apply` to provision the test environment's GCP WIF variables.",
+                    ))
+                elif not ok_fb:
+                    components.append(_remote_unavailable("observability", "feedback-intake", "FeedbackIntakeReady", "GitHubAPIError", fb_err))
+                else:
+                    fb_run = _latest_matching_run(fb_runs, fb_name)
+                    if fb_run is None:
+                        components.append(_component(
+                            "observability", "feedback-intake", "0/1", "Unknown", "NoIntakeRun",
+                            f"No {fb_wf} run for '{fb_name}' found within the search budget.",
+                            condition_type="FeedbackIntakeReady",
+                            remediation="Check that FEEDBACK_INTAKE_ENABLED is true and the six-hour feedback-intake schedule still runs.",
+                        ))
+                    else:
+                        conclusion = fb_run.get("conclusion") or fb_run.get("status")
+                        run_id = fb_run.get("id")
+                        if conclusion in {"failure", "timed_out", "startup_failure"}:
+                            components.append(_component(
+                                "observability", "feedback-intake", "0/1", "Failing", "IntakeFailed",
+                                f"Latest {fb_name} run {run_id} ended with {conclusion}.",
+                                condition_type="FeedbackIntakeReady",
+                                remediation=f"Inspect `gh run view {run_id} --log-failed`.",
+                            ))
+                        else:
+                            components.append(_component(
+                                "observability", "feedback-intake", "1/1", "Ready", "Healthy",
+                                f"{obs.get('feedbackIntakeEnabledVar') or 'FEEDBACK_INTAKE_ENABLED'}=true; latest {fb_name} run {run_id} {conclusion}.",
+                                condition_type="FeedbackIntakeReady",
+                            ))
+
+        # 8c. observability/audit — published snapshot plus scheduled operation (#674, coordinates with #596 AuditFresh)
         fork = bool(isinstance(repo_payload, dict) and repo_payload.get("fork"))
         audit_wf = obs.get("auditWorkflow") or "agent-ops.yml"
         audit_name = obs.get("auditRunName") or "Agent Ops: audit"

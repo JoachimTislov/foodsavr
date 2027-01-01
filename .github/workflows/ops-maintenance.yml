@@ -18,6 +18,15 @@ name: Ops & Maintenance
 #   (.github/actions/web-probe). Fork-safe (ADR 0008): skips cleanly when
 #   MONITOR_TARGET_URL is unset instead of probing upstream Hosting. The post-deploy
 #   probe runs in release.yml right after each Hosting deploy.
+# - feedback-intake (every 6 h at :33, or dispatch): STRICTLY OPT-IN (#934) pipeline
+#   from in-app user feedback to PR. Reads unprocessed submissions from the #835
+#   Firestore feedback collection (path configurable via FEEDBACK_COLLECTION, default
+#   `feedback`) with a persisted cursor, redacts PII/attachments, clusters and
+#   corroborates, and only corroborated two-way-door bug clusters dispatch
+#   agent-ops.yml (implement). Runs only when repo variable FEEDBACK_INTAKE_ENABLED
+#   is 'true'; PR dispatch additionally requires AUTO_FEEDBACK_PR_ENABLED='true'. Both
+#   default off, so forks and unprovisioned environments skip cleanly. The in-app
+#   storage/privacy contract itself belongs to #835/#260.
 # - deployment-poll (daily 05:23 UTC, or dispatch): deployment levels (ADR 0005,
 #   specs/deployment-levels.md). Polls usage of every cloud
 #   environment in deploy/instance.yaml against its current level's limits
@@ -45,6 +54,8 @@ on:
     - cron: "43 */6 * * *"
     # web-monitor
     - cron: "13 */6 * * *"
+    # feedback-intake (opt-in via FEEDBACK_INTAKE_ENABLED)
+    - cron: "33 */6 * * *"
     # deployment-poll
     - cron: "23 5 * * *"
   workflow_dispatch:
@@ -53,7 +64,7 @@ on:
         description: Operation to run
         type: choice
         required: true
-        options: [fault-intake, web-monitor, deployment-poll]
+        options: [fault-intake, web-monitor, feedback-intake, deployment-poll]
       source:
         description: "fault-intake: telemetry source or poll mode"
         type: choice
@@ -79,7 +90,7 @@ on:
         required: false
         type: string
       dry_run:
-        description: "fault-intake, web-monitor: do not create/update issues or dispatch workflows"
+        description: "fault-intake, web-monitor, feedback-intake: do not create/update issues or dispatch workflows"
         type: boolean
         required: false
         default: false
@@ -90,6 +101,7 @@ run-name: >-
     github.event_name == 'workflow_dispatch' && inputs.operation ||
     (github.event_name == 'repository_dispatch' || github.event.schedule == '43 */6 * * *') && 'fault-intake' ||
     github.event.schedule == '13 */6 * * *' && 'web-monitor' ||
+    github.event.schedule == '33 */6 * * *' && 'feedback-intake' ||
     'deployment-poll') }}
 
 # One group per operation (and per issue or PR for labels), named as before the
@@ -99,6 +111,7 @@ concurrency:
     ${{ (github.event_name == 'issues' || github.event_name == 'pull_request_target') && format('Synchronize GitHub labels-{0}', github.event.pull_request.number || github.event.issue.number) ||
     (github.event_name == 'repository_dispatch' || github.event.schedule == '43 */6 * * *' || inputs.operation == 'fault-intake') && format('fault-intake-{0}', github.ref) ||
     (github.event.schedule == '13 */6 * * *' || inputs.operation == 'web-monitor') && format('web-monitor-{0}', github.ref) ||
+    (github.event.schedule == '33 */6 * * *' || inputs.operation == 'feedback-intake') && format('feedback-intake-{0}', github.ref) ||
     format('deployment-level-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'issues' || github.event_name == 'pull_request_target' }}
 
@@ -273,6 +286,111 @@ jobs:
             args+=(--dispatch)
           fi
           python3 scripts/monitoring/fault_intake.py "${args[@]}"
+
+  feedback-intake:
+    name: Intake user feedback (#934)
+    # Strictly opt-in: both repo variables default off, so forks and unprovisioned
+    # environments skip cleanly (vars.* are empty on forks). Scheduled runs use the
+    # test environment's WIF credentials, same as fault-intake (#489).
+    if: >-
+      ((github.event_name == 'schedule' && github.event.schedule == '33 */6 * * *') ||
+       (github.event_name == 'workflow_dispatch' && inputs.operation == 'feedback-intake')) &&
+      vars.FEEDBACK_INTAKE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: write
+      id-token: write
+    env:
+      TELEMETRY_ENV: ${{ inputs.environment || 'test' }}
+      FEEDBACK_COLLECTION: ${{ vars.FEEDBACK_COLLECTION || 'feedback' }}
+      AUTO_FEEDBACK_PR: ${{ vars.AUTO_FEEDBACK_PR_ENABLED }}
+      DEPLOY_INSTANCE: ${{ secrets.DEPLOY_INSTANCE || vars.DEPLOY_INSTANCE }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: dart-lang/setup-dart@v1
+
+      - name: Resolve feedback environment
+        id: target
+        working-directory: packages/foodsavr_deploy
+        run: |
+          dart pub get
+          out="$RUNNER_TEMP/feedback.env"
+          if ! dart run bin/levels.dart env --env "$TELEMETRY_ENV" --format github > "$out"; then
+            echo "::error::Could not resolve environment $TELEMETRY_ENV from deploy/instance.yaml and DEPLOY_INSTANCE. Fix: ./foodsavr setup."
+            exit 1
+          fi
+          project="$(sed -n 's/^PROJECT_ID=//p' "$out")"
+          if [ -z "$project" ]; then
+            echo "::error::Environment $TELEMETRY_ENV has no Firebase project in DEPLOY_INSTANCE. Fix: ./foodsavr setup."
+            exit 1
+          fi
+          echo "project=$project" >> "$GITHUB_OUTPUT"
+          echo "suffix=$(sed -n 's/^VAR_SUFFIX=//p' "$out")" >> "$GITHUB_OUTPUT"
+
+      - name: Check feedback WIF credentials (skip cleanly when unprovisioned)
+        id: check-creds
+        env:
+          SUFFIX: ${{ steps.target.outputs.suffix }}
+          WIF_PROVIDER: ${{ secrets[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] || vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] }}
+          FEEDBACK_SA: ${{ secrets[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] || vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] }}
+        run: |
+          if [ -z "$WIF_PROVIDER" ] || [ -z "$FEEDBACK_SA" ]; then
+            echo "::warning::Feedback intake is enabled but GCP_WORKLOAD_IDENTITY_PROVIDER$SUFFIX / GCP_TELEMETRY_SERVICE_ACCOUNT$SUFFIX are not provisioned; skipping cleanly. Fix: ./foodsavr setup infra gcp --env $TELEMETRY_ENV --apply."
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate to Google Cloud for feedback polling (WIF)
+        id: gcp-auth
+        if: steps.check-creds.outputs.skipped != 'true'
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] || vars[format('GCP_WORKLOAD_IDENTITY_PROVIDER{0}', steps.target.outputs.suffix)] }}
+          service_account: ${{ secrets[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] || vars[format('GCP_TELEMETRY_SERVICE_ACCOUNT{0}', steps.target.outputs.suffix)] }}
+          token_format: access_token
+
+      - name: Restore feedback intake state
+        if: steps.check-creds.outputs.skipped != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .agents/state/feedback_intake_state.json
+          key: feedback-intake-${{ github.event.repository.default_branch }}-${{ github.run_id }}
+          restore-keys: feedback-intake-${{ github.event.repository.default_branch }}-
+
+      - name: Poll Firestore feedback collection
+        if: steps.check-creds.outputs.skipped != 'true'
+        env:
+          ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--project "${{ steps.target.outputs.project }}" --collection "$FEEDBACK_COLLECTION" \
+            --state .agents/state/feedback_intake_state.json --out "$RUNNER_TEMP/feedback-payload.json")
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python3 scripts/monitoring/poll_feedback.py "${args[@]}"
+
+      - name: Run feedback intake pipeline
+        if: steps.check-creds.outputs.skipped != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--input "$RUNNER_TEMP/feedback-payload.json" --collection "$FEEDBACK_COLLECTION" \
+            --state .agents/state/feedback_intake_state.json --ref "${{ github.event.repository.default_branch }}")
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          elif [ "$AUTO_FEEDBACK_PR" = "true" ]; then
+            args+=(--dispatch)
+          fi
+          python3 scripts/monitoring/feedback_intake.py "${args[@]}"
 
   web-monitor:
     name: Probe live web app
