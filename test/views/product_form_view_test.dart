@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
 import 'package:foodsavr/contracts/ids.dart';
@@ -16,6 +17,7 @@ import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/registration_draft.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/barcode_lookup_queue.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/owned_stock.dart';
@@ -30,6 +32,8 @@ import 'package:foodsavr/widgets/product/quantity_section.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../helpers/feature_modules.dart';
 import '../helpers/test_translation_loader.dart';
@@ -61,6 +65,8 @@ void main() {
   setUp(() async {
     await getIt.reset();
     SharedPreferences.setMockInitialValues({});
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     await EasyLocalization.ensureInitialized();
 
     catalog = FakeCatalogApi();
@@ -173,6 +179,29 @@ void main() {
     barcode: '0000000999001',
     undatedQuantity: 1,
   );
+
+  /// Reports [cameras] as the device's cameras.
+  void mockCameras(WidgetTester tester, List<Object> cameras) {
+    const channel = MethodChannel('plugins.flutter.io/camera');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => cameras,
+    );
+    BarcodeScannerService.refreshCameraDetection();
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      );
+      BarcodeScannerService.refreshCameraDetection();
+    });
+  }
+
+  const backCamera = {
+    'name': 'back',
+    'lensFacing': 'back',
+    'sensorOrientation': 90,
+  };
 
   Map<String, CatalogEntry> personal() =>
       catalog.personal.putIfAbsent(userId, () => <String, CatalogEntry>{});
@@ -295,6 +324,7 @@ void main() {
 
   for (final tracking in [true, false]) {
     testWidgets('expiry scanning is offered = $tracking', (tester) async {
+      mockCameras(tester, const [backCamera]);
       final catalog = File(featureModuleCatalogAsset).readAsStringSync();
       await openForm(
         tester,
@@ -593,4 +623,31 @@ void main() {
       expect(expiriesTop, lessThan(quantityTop));
     },
   );
+
+  testWidgets('without a text-scanning camera Scan Expiry is hidden', (
+    tester,
+  ) async {
+    mockCameras(tester, const []);
+    await openForm(tester, prefill: scanned, collectionId: 'inv');
+
+    expect(find.byType(ExpiriesSection), findsOneWidget);
+    expect(find.text('Scan Expiry'), findsNothing);
+    // The manual date entry stays.
+    expect(find.text('Date stock'), findsWidgets);
+  });
+
+  testWidgets('with a camera Scan Expiry is offered', (tester) async {
+    mockCameras(tester, const [backCamera]);
+    await openForm(tester, prefill: scanned, collectionId: 'inv');
+
+    expect(find.text('Scan Expiry'), findsOneWidget);
+  });
+
+  testWidgets('desktop platforms hide Scan Expiry', (tester) async {
+    mockCameras(tester, const [backCamera]);
+    await openForm(tester, prefill: scanned, collectionId: 'inv');
+
+    expect(find.text('Scan Expiry'), findsNothing);
+    expect(find.text('Date stock'), findsWidgets);
+  }, variant: TargetPlatformVariant.desktop());
 }

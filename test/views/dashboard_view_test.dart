@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodsavr/controllers/dashboard_controller.dart';
 import 'package:foodsavr/controllers/collection_preferences_controller.dart';
@@ -22,6 +23,7 @@ import 'package:foodsavr/domains/suggestions/api.dart';
 import 'package:foodsavr/domains/suggestions/testing.dart';
 import 'package:foodsavr/models/stocked_product.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/service_locator.dart';
@@ -813,6 +815,51 @@ void main() {
     expect(find.byType(DashboardInsightsSection), findsNothing);
     expect(find.byType(InsightTile), findsNothing);
     expect(find.text('0 items tracked · pick where to start'), findsOneWidget);
+  });
+
+  /// Reports [present] as whether the device has a camera.
+  void mockCameras(WidgetTester tester, {required bool present}) {
+    const channel = MethodChannel('plugins.flutter.io/camera');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => [
+        if (present)
+          {'name': 'back', 'lensFacing': 'back', 'sensorOrientation': 90},
+      ],
+    );
+    BarcodeScannerService.refreshCameraDetection();
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      );
+      BarcodeScannerService.refreshCameraDetection();
+    });
+  }
+
+  testWidgets('an empty account offers the kickstart scan with a camera', (
+    tester,
+  ) async {
+    mockCameras(tester, present: true);
+    showStock(const []);
+    await pump(tester);
+
+    expect(find.byType(AccountKickstartCard), findsOneWidget);
+    expect(find.text('Scan a receipt'), findsOneWidget);
+  });
+
+  testWidgets('an empty account without a camera hides the kickstart scan', (
+    tester,
+  ) async {
+    mockCameras(tester, present: false);
+    showStock(const []);
+    await pump(tester);
+
+    expect(find.byType(AccountKickstartCard), findsOneWidget);
+    expect(find.text('Scan a receipt'), findsNothing);
+    // The non-camera kickstart actions stay.
+    expect(find.text('Add one product'), findsOneWidget);
+    expect(find.text('Paste a shopping list'), findsOneWidget);
   });
 
   testWidgets(

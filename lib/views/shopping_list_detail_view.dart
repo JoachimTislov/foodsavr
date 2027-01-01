@@ -54,6 +54,18 @@ class ShoppingListDetailView extends CollectionDetailScaffold {
 
 class _ShoppingListDetailViewState
     extends CollectionDetailState<ShoppingListDetailView> {
+  /// The receipt scan action stays hidden where the platform cannot scan
+  /// receipts (#1251).
+  bool _canScanReceipts = false;
+
+  @override
+  void initState() {
+    super.initState();
+    getIt<CameraCapability>().canScanReceipts().then((canScan) {
+      if (mounted) setState(() => _canScanReceipts = canScan);
+    });
+  }
+
   late final PurchaseHistoryService _history = getIt<PurchaseHistoryService>();
   late final BoughtItemsService _boughtItems = getIt<BoughtItemsService>();
   late final CatalogApi? _catalog = getIt.isRegistered<CatalogApi>()
@@ -913,16 +925,13 @@ class _ShoppingListDetailViewState
                         label: Text('shopping.done'.tr()),
                       ),
                     if (FeatureModuleScope.isEnabled(
-                      context,
-                      FeatureModuleIds.receiptScan,
-                    ))
+                          context,
+                          FeatureModuleIds.receiptScan,
+                        ) &&
+                        _canScanReceipts)
                       FilledButton.icon(
                         onPressed: scanReceipt,
-                        icon: Icon(
-                          canScan
-                              ? Icons.receipt_long
-                              : Icons.receipt_long_outlined,
-                        ),
+                        icon: const Icon(Icons.receipt_long),
                         label: Text('collection.scanReceipt'.tr()),
                       ),
                   ],

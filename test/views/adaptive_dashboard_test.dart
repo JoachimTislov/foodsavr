@@ -13,6 +13,7 @@ import 'package:foodsavr/domains/inventory/testing.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/models/expiry_entry.dart';
 import 'package:foodsavr/models/stocked_product.dart';
+import 'package:foodsavr/services/barcode_scanner_service.dart';
 import 'package:foodsavr/services/owned_stock.dart';
 import 'package:foodsavr/service_locator.dart';
 import 'package:foodsavr/services/collection_service.dart';
@@ -157,15 +158,37 @@ void main() {
     );
   }
 
+  /// Reports a back camera, so scan actions show unless a test opts out.
+  void mockCameras(WidgetTester tester, {bool present = true}) {
+    const channel = MethodChannel('plugins.flutter.io/camera');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => [
+        if (present)
+          {'name': 'back', 'lensFacing': 'back', 'sensorOrientation': 90},
+      ],
+    );
+    BarcodeScannerService.refreshCameraDetection();
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      );
+      BarcodeScannerService.refreshCameraDetection();
+    });
+  }
+
   Future<void> pump(
     WidgetTester tester,
     double width, {
     double height = 900,
     double textScale = 0.3,
+    bool camera = true,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    mockCameras(tester, present: camera);
     // The test font (Ahem) is far wider than the real one.
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
@@ -372,5 +395,27 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('without a camera the dashboard hides every scan action', (
+    tester,
+  ) async {
+    // Rice has no expiry, and there is no receipt or shopping list.
+    await pump(tester, 700, camera: false);
+
+    // No quick-action or insight tile offers a scan (#1251).
+    expect(find.text('Scan Receipt'), findsNothing);
+    expect(find.text('No camera available'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(DashboardEntryPoints),
+        matching: find.text('Scan Receipt'),
+      ),
+      findsNothing,
+    );
+    // Non-camera actions stay.
+    expect(find.text('Add Product'), findsWidgets);
+    expect(find.text('Date stock'), findsOneWidget);
+    expect(find.text('New Shopping List'), findsOneWidget);
   });
 }

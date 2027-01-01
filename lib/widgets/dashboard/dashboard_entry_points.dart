@@ -166,20 +166,17 @@ class _DashboardEntryPointsState extends State<DashboardEntryPoints> {
             spacing: Material3Config.spacing12,
             runSpacing: Material3Config.spacing12,
             children: [
+              // Hidden where the platform cannot scan receipts, instead of a
+              // disabled button that promises a scanner (#1251).
               if (receipts &&
-                  _wants(preferences, DashboardEntryAction.scanReceipt))
+                  _wants(preferences, DashboardEntryAction.scanReceipt) &&
+                  _hasCamera != false)
                 DashboardActionButton(
                   icon: Icons.receipt_long,
                   label: 'receipt.scanShort'.tr(),
                   primary: true,
                   onTap: _hasCamera == true
                       ? () => _run(DashboardAction.scanReceipt)
-                      : null,
-                  disabledReason: _hasCamera == false
-                      ? 'dashboard.noCamera'.tr()
-                      : null,
-                  tooltip: _hasCamera == false
-                      ? 'dashboard.noCameraHint'.tr()
                       : null,
                 ),
               if (_offersUi(context, FeatureModuleIds.storePurchaseSync) &&
