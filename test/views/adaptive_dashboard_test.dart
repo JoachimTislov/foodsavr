@@ -226,7 +226,8 @@ void main() {
     testWidgets(
       'column below the medium breakpoint and a section grid above it at $width px',
       (tester) async {
-        await pump(tester, width);
+        // No camera: the empty inventory kickstart carries the manual add.
+        await pump(tester, width, camera: false);
 
         expect(tester.takeException(), isNull);
         expect(find.text('Quick Actions').hitTestable(), findsOneWidget);

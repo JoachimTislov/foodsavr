@@ -43,7 +43,6 @@ class CollectionKickstartCard extends StatefulWidget {
 }
 
 class _CollectionKickstartCardState extends State<CollectionKickstartCard> {
-  /// The scan label is offered only where a camera can scan (#1251).
   bool _canScanBarcodes = false;
 
   @override
@@ -113,12 +112,7 @@ class _CollectionKickstartCardState extends State<CollectionKickstartCard> {
               icon: const Icon(Icons.public_outlined),
               label: Text('kickstart.browseProducts'.tr()),
             ),
-          if (writesOn &&
-              _canScanBarcodes &&
-              FeatureModuleScope.isEnabled(
-                context,
-                FeatureModuleIds.barcodeScan,
-              ))
+          if (writesOn)
             TextButton.icon(
               onPressed: () async {
                 final added = await widget.productAdd.startAddProductFlow(
