@@ -103,7 +103,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `ActionDock` | `lib/widgets/common/action_dock.dart` | Groups actions on one edge and gives content the rest of the row | A11 chrome |
 | `AdaptiveSheet` | `lib/widgets/common/adaptive_sheet.dart` | Presents one body widget as a modal bottom sheet on Compact windows and as a centered dialog on Medium and Expanded windows | A11 chrome |
 | `AppBreadcrumbs` | `lib/widgets/common/app_breadcrumbs.dart` | Full-width breadcrumb bar around nested routes on medium and expanded windows. | A11 chrome |
-| `AppNavigationRail` | `lib/widgets/common/app_navigation_rail.dart` | Material 3 navigation rail with optional extended labels, footer, and task bar. | A11 chrome |
+| `AppNavigationRail` | `lib/widgets/common/app_navigation_rail.dart` | Material 3 navigation rail with optional extended labels, footer, and task bar; square top-right corner. | A11 chrome |
 | `AppRefreshIndicator` | `lib/widgets/common/app_refresh_indicator.dart` | A native wrapper for pull-to-refresh functionality | A11 chrome |
 | `AppUpdateBanner` | `lib/widgets/common/app_update_banner.dart` | Shows a persistent refresh banner above every route when the running web build differs from the deployed release, so stale screens withou... | A11 chrome |
 | `AppZoomWrapper` | `lib/widgets/common/app_zoom_wrapper.dart` | Wraps the app root to provide app-wide zoom in/out and responsive desktop theme adaptation | A11 chrome |
@@ -280,7 +280,7 @@ Unshipped target pieces (scan-first add, batch expiry capture) stay listed as ga
 | `SettingsRowTitle` | `lib/widgets/settings/settings_row_title.dart` | The title of a settings row | F3 |
 | `SettingsSection` | `lib/widgets/settings/settings_section.dart` | A titled card of settings rows separated by dividers. | F3 |
 | `SettingsSectionId` | `lib/widgets/settings/settings_section_id.dart` | One sub-section of the single settings entry point. | F3 |
-| `SettingsTaskBar` | `lib/widgets/settings/settings_task_bar.dart` | Language, theme and sign-out on the wide-window task bar (feedback #21). | F3 |
+| `SettingsTaskBar` | `lib/widgets/settings/settings_task_bar.dart` | Language, theme and sign-out on the rail's bottom task bar (feedback #21): a horizontal bar in the 256px extended rail, a centered vertical stack in the 80px collapsed rail. | F3 |
 | `SettingsTile` | `lib/widgets/settings/settings_tile.dart` | A settings row that is tappable as a whole. | F3 |
 | `LicenseFilterBar` | `lib/widgets/settings/license_filter_bar.dart` | Search field and SPDX chips for the licenses list. | F12 |
 | `LicenseList` | `lib/widgets/settings/license_list.dart` | Package list with search, SPDX chips, and a result-count subtitle. | F12 |

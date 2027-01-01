@@ -111,4 +111,98 @@ void main() {
     await tester.tap(find.byTooltip('Profile'));
     expect(selected, 2);
   });
+
+  testWidgets('the bottom bar sits above the footer in compact and extended '
+      'modes without overflow', (tester) async {
+    for (final extended in [false, true]) {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: AppNavigationRail(
+              extended: extended,
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              items: const [
+                AppNavigationRailItem(
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home,
+                  label: 'Dashboard',
+                ),
+              ],
+              footerItems: const [
+                AppNavigationRailItem(
+                  icon: Icons.settings_outlined,
+                  selectedIcon: Icons.settings,
+                  label: 'Settings',
+                ),
+              ],
+              bottom: const ColoredBox(
+                key: Key('task-bar'),
+                color: Colors.red,
+                child: SizedBox(width: 40, height: 120),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('task-bar')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final bar = tester.getRect(find.byKey(const Key('task-bar')));
+      final footer = tester.getRect(find.byTooltip('Settings'));
+      expect(bar.bottom, lessThanOrEqualTo(footer.top));
+    }
+  });
+
+  testWidgets('the rail has a square top-right corner in compact and extended '
+      'modes', (tester) async {
+    for (final extended in [false, true]) {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: AppNavigationRail(
+              extended: extended,
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              items: const [
+                AppNavigationRailItem(
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home,
+                  label: 'Dashboard',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final material = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(AppNavigationRail),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      final shape = material.shape;
+      expect(shape, isA<RoundedRectangleBorder>());
+      expect(
+        ((shape as RoundedRectangleBorder).borderRadius as BorderRadius)
+            .topRight,
+        Radius.zero,
+      );
+    }
+  });
 }

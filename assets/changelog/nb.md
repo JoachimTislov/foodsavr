@@ -1,6 +1,7 @@
 ## 2027-01-01
 
 - Innstillinger → Modusbytte har nå Vis modusknapp-bryteren (flyttet fra Funksjonalitet), og menyen til den flytende modusknappen har en Skjul modusknapp-handling, slik at modusbytteren kan skjules og vises igjen uten å forlate den.
+- Språk-, tema- og logg ut-kontrollene i sidestolpen danner nå en ryddig linje nederst i navigasjonsfeltet: en horisontal rad på det brede feltet og en sentrert stakk på det sammenfalte feltet, og sidestolpens øvre høyre hjørne er nå kvadratisk.
 
 ## 2026-12-31
 
