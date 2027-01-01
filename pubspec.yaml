@@ -155,6 +155,7 @@ flutter:
     - design/renders/pages/modes/expiry-empty/
     - design/renders/pages/modes/inventory/
     - design/renders/pages/modes/inventory-compact-app/
+    - design/renders/pages/modes/products/
     - design/renders/pages/modes/shopping/
     - design/renders/pages/modes/shopping-inline-suggest/
     - design/renders/pages/modes/switcher-open/

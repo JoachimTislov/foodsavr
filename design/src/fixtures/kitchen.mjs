@@ -13,6 +13,18 @@ export const products = [
 
 export const expiring = products.filter((p) => p.days !== null && p.days <= 3);
 
+// Personal catalog (#1241): the owner's base products as listed on the
+// Products tab. Identity facts only — never an expiry date; `stockUnits` is a
+// read-only summary projected from inventory, and zero-stock products list too.
+export const personalCatalog = [
+  { name: 'TINE Lettmelk 1 l', brand: 'TINE', category: 'Dairy', barcode: '7038010000134', glyph: 'local_drink', stockUnits: 1 },
+  { name: 'Jarlsberg 700 g', brand: 'Jarlsberg', category: 'Dairy', barcode: '7038010009567', glyph: 'egg_alt', stockUnits: 2 },
+  { name: 'Grovbrød', brand: 'Gilde', category: 'Bakery', barcode: '7039207001234', glyph: 'bakery_dining', stockUnits: 1 },
+  { name: 'Kaffe Filterm. 250 g', brand: 'Rema 1000', category: 'Pantry', barcode: '7035120001234', glyph: 'coffee', stockUnits: 0 },
+  { name: 'Havregryn 1 kg', brand: 'Kornmo', category: 'Pantry', barcode: '7039528000123', glyph: 'rice_bowl', stockUnits: 1 },
+  { name: 'Frosne erter 750 g', brand: 'Findus', category: 'Frozen', barcode: '7038610001234', glyph: 'ac_unit', stockUnits: 3 },
+];
+
 export const insights = {
   tracked: 24,
   expiring: 3,

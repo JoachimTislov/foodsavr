@@ -6,7 +6,7 @@
 
 | Flow | Scope | Overview board |
 | --- | --- | --- |
-| **Adaptive modes (`A11`)** | Dashboard, Shopping, Expiry (+ empty), Inventory, Activity, FAB switcher open | [boards/adaptive-modes.png](renders/boards/adaptive-modes.png) |
+| **Adaptive modes (`A11`)** | Dashboard, Shopping, Expiry (+ empty), Inventory, Products, Activity, FAB switcher open | [boards/adaptive-modes.png](renders/boards/adaptive-modes.png) |
 | **Adaptive dashboard (`A12`)** | All 6 ADR 0008 module & data combinations | [boards/adaptive-dashboard.png](renders/boards/adaptive-dashboard.png) |
 | **Personal & Global products (`C7`, `C8`, `C9`)** | Personal inventory product (in-stock + read-only) <-> Global Catalog Hub <-> Global catalog product (linked + not-owned) | [boards/products.png](renders/boards/products.png) |
 | **Add product & batch expiry (`A3`, `A9`)** | Scan barcode -> Global Catalog search -> Manual create -> Quick-date & batch expiry review | [boards/intake.png](renders/boards/intake.png) |
@@ -31,6 +31,7 @@
 | **Expiry** | `Dashboard › Expiry` | [compact](renders/pages/modes/expiry/screen.png) | [medium](renders/pages/modes/expiry/screen_medium.png) | [dark](renders/pages/modes/expiry/screen_medium_dark.png) | [expanded](renders/pages/modes/expiry/screen_expanded.png) |
 | **Expiry (empty)** | `Dashboard › Expiry` | [compact](renders/pages/modes/expiry-empty/screen.png) | [medium](renders/pages/modes/expiry-empty/screen_medium.png) | — | — |
 | **Inventory** | `Dashboard › Inventory` | [compact](renders/pages/modes/inventory/screen.png) | [medium](renders/pages/modes/inventory/screen_medium.png) | [dark](renders/pages/modes/inventory/screen_medium_dark.png) | [expanded](renders/pages/modes/inventory/screen_expanded.png) |
+| **Products** (`#1241`) | `Dashboard › Products` | [compact](renders/pages/modes/products/screen.png) | [medium](renders/pages/modes/products/screen_medium.png) | [dark](renders/pages/modes/products/screen_medium_dark.png) | [expanded](renders/pages/modes/products/screen_expanded.png) |
 | **Activity** | `Dashboard › Activity` | [compact](renders/pages/modes/activity/screen.png) | [medium](renders/pages/modes/activity/screen_medium.png) | — | [expanded](renders/pages/modes/activity/screen_expanded.png) |
 | **FAB Switcher open** | `Dashboard › Shopping` | [compact](renders/pages/modes/switcher-open/screen.png) | [medium](renders/pages/modes/switcher-open/screen_medium.png) | [dark](renders/pages/modes/switcher-open/screen_medium_dark.png) | — *(rail replaces FAB)* |
 
@@ -62,7 +63,7 @@
 
 Catalog kinds beyond products are tracked on [#1029](https://github.com/JoachimTislov/foodsavr/issues/1029). This pack designs the products hub and product detail only.
 
-The dedicated **Personal Products** tab (`/dashboard/products`, `Dashboard › Products`, #1241) is not a new design: it lists the owner's base products from the personal catalog — including zero-stock products — with search, a category filter, and a read-only stock badge per row. It carries no expiry dates, expiry-status filters, or batch editing; those stay on the Expiry (`/dashboard/expiry`) and inventory surfaces, and each row links into the personal product detail (`C7`) for stock instances. Widgetbook covers it under `Products / PersonalProductsView` in all window sizes and themes.
+The dedicated **Personal Products** tab (`/dashboard/products`, `Dashboard › Products`, #1241) is a first-class `A11` mode shown above: it lists the owner's base products from the personal catalog — including zero-stock products — with search, a category filter, and a read-only stock badge per row. It carries no expiry dates, expiry-status filters, or batch editing; those stay on the Expiry (`/dashboard/expiry`) and inventory surfaces, and each row links into the personal product detail (`C7`) for stock instances. It is toggleable and orderable in the `F13` mode switcher like every other predefined mode. Widgetbook covers it under `Products / PersonalProductsView` in all window sizes and themes.
 
 ---
 
@@ -88,6 +89,8 @@ The dedicated **Personal Products** tab (`/dashboard/products`, `Dashboard › P
 | **Mode switcher: customized** (`F13`) | `Dashboard › Settings › Mode switcher` | [compact](renders/pages/settings/mode-switcher/customized/screen.png) | [medium](renders/pages/settings/mode-switcher/customized/screen_medium.png) | — | [expanded](renders/pages/settings/mode-switcher/customized/screen_expanded.png) |
 | **Mode switcher: add custom** (`F13`) | `Dashboard › Settings › Mode switcher` | [compact sheet](renders/pages/settings/mode-switcher/add-custom/screen.png) | [medium dialog](renders/pages/settings/mode-switcher/add-custom/screen_medium.png) | [dark dialog](renders/pages/settings/mode-switcher/add-custom/screen_medium_dark.png) | — |
 | **Mode switcher: single-mode** (`F13`) | `Dashboard › Settings › Mode switcher` | [compact](renders/pages/settings/mode-switcher/single-mode/screen.png) | [medium](renders/pages/settings/mode-switcher/single-mode/screen_medium.png) | — | — |
+
+The `F13` list covers all predefined modes — Dashboard (pinned root), Shopping, Expiry, Inventory, **Products** (#1241), and secondary Activity — each toggleable and orderable.
 
 ---
 

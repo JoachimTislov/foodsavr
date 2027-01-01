@@ -243,6 +243,46 @@
       }
     },
     {
+      "id": "mode-products",
+      "designId": "A11",
+      "title": "Products Mode (personal base products)",
+      "group": "core",
+      "status": "target",
+      "route": "/dashboard/products",
+      "globalMode": "products",
+      "adr0008Gate": "inventoryData (always on); write controls gated by inventory",
+      "layout": {
+        "column": "Single column (760px / 960px)",
+        "regions": [
+          "AppBreadcrumbs (Dashboard › Products)",
+          "Mode header + Add product CTA",
+          "SearchFilter (category chips above search)",
+          "Base-product rows with read-only stock badge",
+          "ModeFab / Left Rail"
+        ]
+      },
+      "content": [
+        "Category filter chips (All, Dairy, Bakery, Pantry, Frozen) + sort above search",
+        "Owned base products incl. zero-stock, with brand/category/barcode and a read-only stock-unit badge",
+        "No expiry dates, expiry-status filters, or batch editing on this surface",
+        "Tap any row to open Personal product (C7) where stock instances live"
+      ],
+      "widgets": [
+        "lib/views/personal_products_view.dart",
+        "lib/controllers/personal_products_controller.dart"
+      ],
+      "screenKey": "modes/mode-shell",
+      "onlyStates": [
+        "products",
+        "switcher-open"
+      ],
+      "defaultState": "products",
+      "pos": {
+        "x": 2090,
+        "y": 60
+      }
+    },
+    {
       "id": "mode-expiry",
       "designId": "A11",
       "title": "Expiry Mode",
@@ -852,6 +892,12 @@
     },
     {
       "from": "dashboard",
+      "to": "mode-products",
+      "via": "mode-fab",
+      "label": "Mode: Products"
+    },
+    {
+      "from": "dashboard",
       "to": "mode-expiry",
       "via": "mode-fab",
       "label": "Mode: Expiry"
@@ -1000,6 +1046,12 @@
       "to": "settings-licenses",
       "via": "row",
       "label": "About › Open-source licenses"
+    },
+    {
+      "from": "mode-products",
+      "to": "personal-product",
+      "via": "row",
+      "label": "Tap product row (C7 detail)"
     }
   ]
 }

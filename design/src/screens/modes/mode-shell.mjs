@@ -37,6 +37,14 @@ function enabledModes(fx, { expiryEmpty = false } = {}) {
       count: fx.insights.tracked,
       action: 'mode-inventory',
     },
+    {
+      id: 'products',
+      label: 'Products',
+      icon: 'widgets_outlined',
+      selectedIcon: 'widgets',
+      count: fx.personalCatalog.length,
+      action: 'mode-products',
+    },
   ];
 }
 
@@ -191,6 +199,41 @@ function inventoryContent(c, fx, { compactDense = false } = {}) {
   ];
 }
 
+// Products mode (#1241): owned base products incl. zero-stock, with search
+// and a category filter. Rows carry a read-only stock-unit badge only — no
+// expiry dates, no expiry-status filters, no batch editing.
+function productsContent(c, fx) {
+  const items = fx.personalCatalog;
+  const categories = [...new Set(items.map((p) => p.category))].sort();
+  return [
+    c.searchFilter({
+      placeholder: 'Search products',
+      filters: [
+        { label: 'All', count: items.length, selected: true },
+        ...categories.map((cat) => ({ label: cat, count: items.filter((p) => p.category === cat).length })),
+      ],
+      sort: 'Name',
+    }),
+    c.section({
+      title: 'My products',
+      count: `${items.length}`,
+      subtitle: 'Base products you own · stock summary only',
+      children: c.list({
+        items: items.map((p) =>
+          c.productRow({
+            name: p.name,
+            glyph: p.glyph,
+            meta: [p.brand, p.category, p.barcode].filter(Boolean).join(' · '),
+            qtyBadge: p.stockUnits > 0 ? `x${p.stockUnits}` : 'No stock',
+            trailing: 'chevron',
+            action: 'open-product',
+          }),
+        ),
+      }),
+    }),
+  ];
+}
+
 function activityContent(c) {
   return [
     c.section({
@@ -241,6 +284,14 @@ function shellSpec(mode, c, size, empty) {
       fabAction: empty ? null : { icon: 'qr_code_scanner', label: 'Scan', action: 'register-expiry' },
     };
   }
+  if (mode === 'products') {
+    return {
+      title: 'Products',
+      crumbs: [{ label: 'Dashboard', action: 'mode-dashboard' }, { label: 'Products' }],
+      headerActions: wide ? [c.button({ icon: 'add', label: 'Add product', action: 'add-product' })] : null,
+      fabAction: { icon: 'add', label: 'Add product', action: 'add-product' },
+    };
+  }
   if (mode === 'activity') {
     return {
       title: 'Activity',
@@ -274,6 +325,7 @@ export default {
     expiry: { label: 'Expiry mode (ported app)', mode: 'expiry', variants: MODE_VARIANTS },
     'expiry-empty': { label: 'Expiry mode (empty)', mode: 'expiry', empty: true, variants: ['medium-light', 'compact-light'] },
     inventory: { label: 'Inventory mode (ported app)', mode: 'inventory', variants: MODE_VARIANTS },
+    products: { label: 'Products mode (personal base products, #1241)', mode: 'products', variants: MODE_VARIANTS },
     'inventory-compact-app': { label: 'Suggestion · Dense ProductCardCompact', mode: 'inventory', compactDense: true, variants: SUGG_VARIANTS },
     activity: { label: 'Activity mode (secondary)', mode: 'activity', variants: ['medium-light', 'compact-light', 'expanded-light'] },
     'switcher-open': {
@@ -297,9 +349,11 @@ export default {
           ? empty
             ? expiryEmptyContent(c)
             : expiryContent(c, fx)
-          : mode === 'activity'
-            ? activityContent(c)
-            : inventoryContent(c, fx, { compactDense: !!compactDense });
+          : mode === 'products'
+            ? productsContent(c, fx)
+            : mode === 'activity'
+              ? activityContent(c)
+              : inventoryContent(c, fx, { compactDense: !!compactDense });
     return c.adaptiveShell({
       modes,
       secondaryModes: sec,
