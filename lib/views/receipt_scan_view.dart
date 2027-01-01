@@ -21,6 +21,7 @@ import '../services/collection_service.dart';
 import '../services/feature_module_registry.dart';
 import '../services/receipt_ocr/receipt_photo_reader.dart';
 import '../utils/collection_types.dart';
+import '../widgets/common/adaptive_route.dart';
 import '../widgets/common/feature_module_resolver_scope.dart';
 import '../platform/feature_modules/feature_module_scope.dart';
 import '../widgets/product/camera_blocked_view.dart';
@@ -58,27 +59,25 @@ class ReceiptScanView extends StatefulWidget {
     if (scope?.modules.isEnabled(FeatureModuleIds.receiptScan) == false) {
       return Future.value(false);
     }
-    return Navigator.of(context, rootNavigator: true).push<bool>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) {
-          final view = ReceiptScanView(
-            userId: userId,
-            collectionId: collectionId,
-            onIngested: onIngested,
-            photoReader: photoReader,
+    return AdaptiveRoute.push<bool>(
+      context,
+      builder: (_) {
+        final view = ReceiptScanView(
+          userId: userId,
+          collectionId: collectionId,
+          onIngested: onIngested,
+          photoReader: photoReader,
+        );
+        if (resolverScope != null) {
+          return FeatureModuleResolverScope(
+            resolver: resolverScope.resolver,
+            child: view,
           );
-          if (resolverScope != null) {
-            return FeatureModuleResolverScope(
-              resolver: resolverScope.resolver,
-              child: view,
-            );
-          }
-          return scope == null
-              ? view
-              : FeatureModuleScope(modules: scope.modules, child: view);
-        },
-      ),
+        }
+        return scope == null
+            ? view
+            : FeatureModuleScope(modules: scope.modules, child: view);
+      },
     );
   }
 

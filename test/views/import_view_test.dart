@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodsavr/app/routes.dart' show captureRoutes;
 import 'package:foodsavr/controllers/pending_items_controller.dart';
 import 'package:foodsavr/controllers/store_purchase_sync_controller.dart';
 import 'package:foodsavr/features/third_party_integration/interfaces/i_oauth_service.dart';
@@ -22,6 +23,8 @@ import 'package:foodsavr/services/receipt_ingestion_service.dart';
 import 'package:foodsavr/utils/dashboard_actions.dart';
 import 'package:foodsavr/views/import_view.dart';
 import 'package:foodsavr/widgets/collection/quick_import_shopping_dialog.dart';
+import 'package:foodsavr/widgets/common/adaptive_sheet.dart';
+import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -221,4 +224,53 @@ void main() {
       expect(find.byKey(const Key('import_sync_purchases')), findsNothing);
     },
   );
+
+  Future<void> openImportRoute(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        GoRoute(
+          path: '/home',
+          builder: (context, state) => Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => context.push('/import'),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+        ...captureRoutes,
+      ],
+    );
+    addTearDown(router.dispose);
+    await pumpLocalized(tester, null, routerConfig: router);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('opens /import as a fixed-width dialog on wide screens', (
+    tester,
+  ) async {
+    await openImportRoute(tester, const Size(1200, 900));
+
+    expect(find.byType(ImportView), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    final surface = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(surface.first).width, AdaptiveSheet.dialogWidth);
+  });
+
+  testWidgets('opens /import full-screen on compact screens', (tester) async {
+    await openImportRoute(tester, const Size(390, 844));
+
+    expect(find.byType(ImportView), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    expect(tester.getSize(find.byType(ImportView)).width, 390);
+  });
 }
