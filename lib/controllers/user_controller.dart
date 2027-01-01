@@ -296,12 +296,6 @@ class UserController extends ChangeNotifier {
     }
   }
 
-  String? _deletionReauthenticationUid;
-
-  bool get deletionRequiresReauthentication =>
-      _deletionReauthenticationUid != null &&
-      _deletionReauthenticationUid == _user?.uid;
-
   // Reads the current user first: linking a password replaces it without an
   // auth state event.
   bool get _hasLinkedPassword =>
@@ -318,30 +312,26 @@ class UserController extends ChangeNotifier {
   /// sign-in, so email change stays hidden for them in Beta (#1248).
   bool get hasPasswordProvider => _hasLinkedPassword;
 
-  Future<bool> deleteAccount({
-    bool reauthenticate = false,
-    String? password,
-  }) async {
+  /// Deletes the signed-in account in a single attempt: the auth service
+  /// reauthenticates non-anonymous accounts first, so a first deletion tap
+  /// never fails back with requires-recent-login. A cancelled reauthentication
+  /// or invalid credentials abort the deletion with a clear [errorMessage].
+  Future<bool> deleteAccount({String? password}) async {
     final uid = _user?.uid;
     if (_isLoading || uid == null || _authService.getUserId() != uid) {
       return false;
     }
     _setLoading(true);
     try {
-      await _authService.deleteAccount(
-        reauthenticate: reauthenticate,
-        password: password,
-      );
-      _deletionReauthenticationUid = null;
+      await _authService.deleteAccount(password: password);
       return true;
     } catch (error, stackTrace) {
-      if (error is FirebaseAuthException &&
-          error.code == 'requires-recent-login') {
-        _deletionReauthenticationUid = uid;
-        return false;
-      }
       _logger.e('Delete account failed', error: error, stackTrace: stackTrace);
-      _errorMessage = _tr('profile.error_delete_account');
+      _errorMessage = AuthErrorHandler.isCancellation(error)
+          ? _tr('profile.delete_account_cancelled')
+          : error is FirebaseAuthException
+          ? AuthErrorHandler.getErrorMessage(error)
+          : _tr('profile.error_delete_account');
       return false;
     } finally {
       _setLoading(false);

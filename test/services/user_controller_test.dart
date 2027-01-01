@@ -599,66 +599,83 @@ void main() {
       when(() => mockAuthService.getUserId()).thenReturn('test-uid');
     });
 
-    test('success returns true with no error', () async {
-      when(
-        () => mockAuthService.deleteAccount(
-          reauthenticate: any(named: 'reauthenticate'),
-          password: any(named: 'password'),
-        ),
-      ).thenAnswer((_) async {});
-
-      expect(await authController.deleteAccount(), isTrue);
-      expect(authController.errorMessage, isNull);
-      expect(authController.deletionRequiresReauthentication, isFalse);
-    });
-
     test(
-      'requires-recent-login returns false with visible reauth state',
+      'first attempt reauthenticates and deletes in a single call',
       () async {
         when(
-          () => mockAuthService.deleteAccount(
-            reauthenticate: any(named: 'reauthenticate'),
-            password: any(named: 'password'),
-          ),
-        ).thenThrow(FirebaseAuthException(code: 'requires-recent-login'));
+          () => mockAuthService.deleteAccount(password: any(named: 'password')),
+        ).thenAnswer((_) async {});
 
-        expect(await authController.deleteAccount(), isFalse);
+        expect(
+          await authController.deleteAccount(password: 'test-input-value'),
+          isTrue,
+        );
+        verify(
+          () => mockAuthService.deleteAccount(password: 'test-input-value'),
+        ).called(1);
         expect(authController.errorMessage, isNull);
-        expect(authController.deletionRequiresReauthentication, isTrue);
+        expect(authController.isLoading, isFalse);
       },
     );
 
+    test(
+      'provider account deletes in a single attempt without a password',
+      () async {
+        when(
+          () => mockAuthService.deleteAccount(password: any(named: 'password')),
+        ).thenAnswer((_) async {});
+
+        expect(await authController.deleteAccount(), isTrue);
+        verify(() => mockAuthService.deleteAccount(password: null)).called(1);
+        expect(authController.errorMessage, isNull);
+      },
+    );
+
+    test('wrong password aborts with a clear error message', () async {
+      when(
+        () => mockAuthService.deleteAccount(password: any(named: 'password')),
+      ).thenThrow(FirebaseAuthException(code: 'wrong-password'));
+
+      expect(await authController.deleteAccount(password: 'wrong'), isFalse);
+      expect(authController.errorMessage, 'auth.error.wrong_password');
+      expect(authController.isLoading, isFalse);
+    });
+
+    test('cancelling reauthentication aborts with a clear message', () async {
+      when(
+        () => mockAuthService.deleteAccount(password: any(named: 'password')),
+      ).thenThrow(FirebaseAuthException(code: 'ERROR_ABORTED_BY_USER'));
+
+      expect(await authController.deleteAccount(), isFalse);
+      expect(authController.errorMessage, 'profile.delete_account_cancelled');
+      expect(authController.isLoading, isFalse);
+    });
+
     test('a generic failure returns false with an error message', () async {
       when(
-        () => mockAuthService.deleteAccount(
-          reauthenticate: any(named: 'reauthenticate'),
-          password: any(named: 'password'),
-        ),
+        () => mockAuthService.deleteAccount(password: any(named: 'password')),
       ).thenThrow(Exception('network'));
 
       expect(await authController.deleteAccount(), isFalse);
       expect(authController.errorMessage, 'profile.error_delete_account');
-      expect(authController.deletionRequiresReauthentication, isFalse);
     });
 
     test('every false return produces visible feedback', () async {
       for (final error in [
         FirebaseAuthException(code: 'requires-recent-login'),
-        Exception('network'),
+        FirebaseAuthException(code: 'ERROR_ABORTED_BY_USER'),
+        FirebaseAuthException(code: 'wrong-password'),
         FirebaseAuthException(code: 'user-mismatch'),
+        Exception('network'),
       ]) {
         when(
-          () => mockAuthService.deleteAccount(
-            reauthenticate: any(named: 'reauthenticate'),
-            password: any(named: 'password'),
-          ),
+          () => mockAuthService.deleteAccount(password: any(named: 'password')),
         ).thenThrow(error);
 
         expect(await authController.deleteAccount(), isFalse);
         expect(
-          authController.errorMessage != null ||
-              authController.deletionRequiresReauthentication,
-          isTrue,
+          authController.errorMessage,
+          isNotNull,
           reason: 'false return for $error must produce visible feedback',
         );
       }

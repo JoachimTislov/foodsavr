@@ -217,9 +217,6 @@ void main() {
         final controller = _MockUserController();
         when(() => controller.isInitialized).thenReturn(true);
         when(() => controller.user).thenReturn(null);
-        when(
-          () => controller.deletionRequiresReauthentication,
-        ).thenReturn(false);
         when(() => controller.deletionRequiresPassword).thenReturn(false);
         when(() => controller.hasPasswordProvider).thenReturn(true);
         when(() => controller.isLoading).thenReturn(false);

@@ -62,10 +62,7 @@ class _FakeAuthService implements IAuthService {
   }
 
   @override
-  Future<void> deleteAccount({
-    bool reauthenticate = false,
-    String? password,
-  }) async {}
+  Future<void> deleteAccount({String? password}) async {}
 
   @override
   Future<void> signOut() async {

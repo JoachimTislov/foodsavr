@@ -72,6 +72,11 @@ class AuthErrorHandler {
   static bool isReportable(Object error) =>
       error is! FirebaseAuthException || !_unreportedCodes.contains(error.code);
 
+  /// Whether [error] means the user deliberately aborted the flow (a provider
+  /// popup was closed or the SDK sign-in was cancelled).
+  static bool isCancellation(Object error) =>
+      error is FirebaseAuthException && _cancelledCodes.contains(error.code);
+
   static String _appCheckMessage(String Function(String) tr) {
     if (kIsWeb) return tr('auth.error.app_check');
     return tr('auth.error.app_check_native');

@@ -829,7 +829,7 @@
     "back_to_foodsavr": "Back to FoodSavr",
     "sign_in_to_delete": "Sign in to the account you want to delete.",
     "sign_in_to_delete_button": "Sign in",
-    "verify_and_delete": "Verify and delete",
+    "delete_account_cancelled": "Account deletion was cancelled. Nothing was deleted.",
     "error_delete_account": "Failed to delete account. Please try again.",
     "error_sign_out": "Failed to sign out. Please try again.",
     "forgot_password": "Forgot Password",

@@ -19,7 +19,10 @@ abstract class IAuthService {
     required String newEmail,
   });
   Future<void> signOut();
-  Future<void> deleteAccount({bool reauthenticate = false, String? password});
+
+  /// Deletes the signed-in account. Non-anonymous accounts are reauthenticated
+  /// first within the same call, so one user-initiated attempt always completes.
+  Future<void> deleteAccount({String? password});
   Stream<User?> get authStateChanges;
   User? get currentUser;
   String? getUserId();
