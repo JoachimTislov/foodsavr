@@ -15,6 +15,9 @@ import 'package:foodsavr/models/collection_model.dart';
 import 'package:foodsavr/models/product_model.dart';
 import 'package:foodsavr/platform/feature_modules/feature_module_scope.dart';
 import 'package:foodsavr/service_locator.dart';
+import 'package:foodsavr/services/camera_capability.dart';
+import 'package:foodsavr/services/camera_permission_service.dart';
+import 'package:foodsavr/services/camera_preference_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/feature_module_registry.dart';
 import 'package:foodsavr/services/product_service.dart';
@@ -23,6 +26,8 @@ import 'package:foodsavr/views/product_form_view.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../helpers/test_translation_loader.dart';
 import '../support/fake_product_repository.dart';
@@ -68,6 +73,8 @@ void main() {
   setUp(() async {
     await getIt.reset();
     SharedPreferences.setMockInitialValues({});
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     translations = TestTranslationLoader();
     await EasyLocalization.ensureInitialized();
 
@@ -94,10 +101,17 @@ void main() {
       () => collectionService.addProductToCollection(any(), any()),
     ).thenAnswer((_) async {});
 
+    final cameraPreference = CameraPreferenceService();
     getIt
       ..registerSingleton<ProductService>(productService)
       ..registerSingleton<CollectionService>(collectionService)
-      ..registerSingleton<IAuthService>(auth);
+      ..registerSingleton<IAuthService>(auth)
+      ..registerSingleton<CameraCapability>(
+        CameraCapability(
+          cameraPreference,
+          CameraPermissionService(cameraPreference),
+        ),
+      );
     final preferences = _MockPreferencesController();
     when(
       () => preferences.resolveDefaultInventoryId(),
