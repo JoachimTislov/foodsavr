@@ -221,6 +221,7 @@ void main() {
           () => controller.deletionRequiresReauthentication,
         ).thenReturn(false);
         when(() => controller.deletionRequiresPassword).thenReturn(false);
+        when(() => controller.hasPasswordProvider).thenReturn(true);
         when(() => controller.isLoading).thenReturn(false);
         when(() => controller.errorMessage).thenReturn(null);
 

@@ -32,6 +32,7 @@ void main() {
       when(() => auth.getUserId()).thenReturn('user-1');
       final users = _Users();
       when(() => users.isInitialized).thenReturn(true);
+      when(() => users.hasPasswordProvider).thenReturn(true);
 
       final router = GoRouter(
         initialLocation: '/legal/terms',
@@ -89,6 +90,7 @@ void main() {
       when(() => auth.getUserId()).thenReturn('user-1');
       final users = _Users();
       when(() => users.isInitialized).thenReturn(true);
+      when(() => users.hasPasswordProvider).thenReturn(true);
 
       final router = GoRouter(
         initialLocation: '/legal/terms',
@@ -169,6 +171,7 @@ void main() {
       when(() => auth.getUserId()).thenReturn(null);
       final users = _Users();
       when(() => users.isInitialized).thenReturn(true);
+      when(() => users.hasPasswordProvider).thenReturn(true);
 
       final router = GoRouter(
         initialLocation: '/privacy',
