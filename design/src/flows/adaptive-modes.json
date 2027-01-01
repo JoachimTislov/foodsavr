@@ -1,7 +1,7 @@
 {
   "id": "adaptive-modes",
   "title": "Adaptive mode shell",
-  "description": "Single datamodel-driven UI switching Dashboard, Shopping, Expiry, Inventory and secondary Activity. No radio/tab bar: AppBreadcrumbs shows the current mode path, state shows the active list, the floating FAB switches modes on compact and medium (600-839), and a persistent left rail takes over on expanded (840+).",
+  "description": "Single datamodel-driven UI switching Dashboard, Shopping, Expiry, Inventory, Products and secondary Activity. No radio/tab bar: AppBreadcrumbs shows the current mode path, state shows the active list, the floating FAB switches modes on compact and medium (600-839), and a persistent left rail takes over on expanded (840+).",
   "order": 5,
   "design": "A11",
   "start": "dashboard",
@@ -11,11 +11,12 @@
       "screen": "dashboard/dashboard-variants",
       "state": "full",
       "title": "Dashboard (default)",
-      "note": "Root breadcrumb (Dashboard) + concrete data status and module-gated previews. Tap any section link or the floating FAB to enter a mode.",
+      "note": "Root breadcrumb (Dashboard) + concrete data status and module-gated previews. Tap any section link or the floating FAB to enter a mode (incl. Products).",
       "on": {
         "toggle-modes": "switcher",
         "mode-expiry": "expiry",
-        "mode-inventory": "inventory"
+        "mode-inventory": "inventory",
+        "mode-products": "products"
       }
     },
     {
@@ -41,7 +42,8 @@
         "mode-shopping": "shopping",
         "mode-expiry": "expiry",
         "mode-inventory": "inventory",
-        "mode-activity": "activity"
+        "mode-activity": "activity",
+        "mode-products": "products"
       }
     },
     {
@@ -73,6 +75,17 @@
       "state": "inventory",
       "title": "Inventory mode",
       "note": "Breadcrumb Dashboard > Inventory projecting all 24 tracked items with location chips and search. On expanded (840+) the left rail pairs with AppBreadcrumbs and drops the FAB.",
+      "on": {
+        "toggle-modes": "switcher",
+        "mode-dashboard": "dashboard"
+      }
+    },
+    {
+      "id": "products",
+      "screen": "modes/mode-shell",
+      "state": "products",
+      "title": "Products mode (personal base products, #1241)",
+      "note": "Breadcrumb Dashboard > Products lists owned base products incl. zero-stock with search, a category filter and a read-only stock badge per row. No expiry dates, expiry-status filters or batch editing here; tapping a row opens the personal product detail (C7) where stock instances live.",
       "on": {
         "toggle-modes": "switcher",
         "mode-dashboard": "dashboard"

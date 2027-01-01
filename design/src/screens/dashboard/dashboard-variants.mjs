@@ -3,7 +3,7 @@
 // Respects all hard UI invariants: zero dots overflow icons, zero banners,
 // Export lives exclusively in Settings, thumb-reach bottom dock on mobile.
 
-function primaryModes(fx, { shopping, expiry, inventory, empty = false }) {
+function primaryModes(fx, { shopping, expiry, inventory, products = false, empty = false }) {
   const modes = [];
   if (shopping) {
     modes.push({
@@ -34,6 +34,16 @@ function primaryModes(fx, { shopping, expiry, inventory, empty = false }) {
       selectedIcon: 'inventory_2',
       count: empty ? null : fx.insights.tracked,
       action: 'mode-inventory',
+    });
+  }
+  if (products) {
+    modes.push({
+      id: 'products',
+      label: 'Products',
+      icon: 'widgets_outlined',
+      selectedIcon: 'widgets',
+      count: empty ? null : fx.personalCatalog.length,
+      action: 'mode-products',
     });
   }
   if (modes.length >= 2) {
@@ -101,6 +111,13 @@ function appListsSection(c, fx, { shopping, empty }) {
               action: 'mode-shopping',
             })
           : null,
+        c.actionRow({
+          icon: 'widgets',
+          title: 'Products',
+          badge: empty ? '0 products' : `${fx.personalCatalog.length} products`,
+          text: 'Your base products · read-only stock summary (#1241)',
+          action: 'mode-products',
+        }),
       ].filter(Boolean),
     }),
   });
@@ -213,7 +230,7 @@ export default {
   },
   render({ variant, fx, c }) {
     if (variant === 'full') {
-      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true });
+      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true, products: true });
       return c.adaptiveShell({
         modes,
         secondaryModes: SECONDARY_ACTIVITY,
@@ -233,7 +250,7 @@ export default {
     }
 
     if (variant === 'sugg-hub') {
-      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true });
+      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true, products: true });
       return c.adaptiveShell({
         modes,
         secondaryModes: SECONDARY_ACTIVITY,
@@ -252,7 +269,7 @@ export default {
     }
 
     if (variant === 'sugg-glance') {
-      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true });
+      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true, products: true });
       return c.adaptiveShell({
         modes,
         secondaryModes: SECONDARY_ACTIVITY,
@@ -286,7 +303,7 @@ export default {
     }
 
     if (variant === 'sugg-today') {
-      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true });
+      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true, products: true });
       return c.adaptiveShell({
         modes,
         secondaryModes: SECONDARY_ACTIVITY,
@@ -375,7 +392,7 @@ export default {
     }
 
     if (variant === 'empty-on') {
-      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true, empty: true });
+      const modes = primaryModes(fx, { shopping: true, expiry: true, inventory: true, products: true, empty: true });
       return c.adaptiveShell({
         modes,
         mode: 'dashboard',

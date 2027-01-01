@@ -7,6 +7,7 @@ const RAIL_MODES = [
   { id: 'shopping', label: 'Shopping', icon: 'shopping_cart_outlined', selectedIcon: 'shopping_cart', count: 3, action: 'mode-shopping' },
   { id: 'expiry', label: 'Expiry', icon: 'schedule', selectedIcon: 'schedule', count: 4, tone: 'caution', action: 'mode-expiry' },
   { id: 'inventory', label: 'Inventory', icon: 'inventory_2_outlined', selectedIcon: 'inventory_2', count: 24, action: 'mode-inventory' },
+  { id: 'products', label: 'Products', icon: 'widgets_outlined', selectedIcon: 'widgets', count: 6, action: 'mode-products' },
 ];
 
 const SECONDARY_MODES = [
@@ -50,6 +51,15 @@ function defaultRows(c) {
       actionDown: 'go-customized',
     }),
     c.modeConfigRow({
+      icon: 'widgets',
+      label: 'Products',
+      subtitle: 'Your base products · read-only stock badge, no expiry filters',
+      on: true,
+      actionToggle: 'go-single-mode',
+      actionUp: 'go-customized',
+      actionDown: 'go-customized',
+    }),
+    c.modeConfigRow({
       icon: 'history',
       label: 'Activity',
       subtitle: 'Hidden from primary switcher; stays under More views',
@@ -83,6 +93,15 @@ function customizedRows(c) {
       icon: 'shopping_cart',
       label: 'Shopping',
       subtitle: 'To buy & suggested items',
+      on: true,
+      actionToggle: 'go-default',
+      actionUp: 'go-default',
+      actionDown: 'go-default',
+    }),
+    c.modeConfigRow({
+      icon: 'widgets',
+      label: 'Products',
+      subtitle: 'Base products with read-only stock summary',
       on: true,
       actionToggle: 'go-default',
       actionUp: 'go-default',
@@ -144,6 +163,14 @@ function singleModeRows(c) {
     c.modeConfigRow({
       icon: 'schedule',
       label: 'Expiry',
+      subtitle: 'Off · turn on to restore the mode switcher',
+      on: false,
+      orderable: false,
+      actionToggle: 'go-default',
+    }),
+    c.modeConfigRow({
+      icon: 'widgets',
+      label: 'Products',
       subtitle: 'Off · turn on to restore the mode switcher',
       on: false,
       orderable: false,
@@ -274,8 +301,8 @@ export default {
     const listSubtitle = isSingle
       ? '1 active · floating button hidden'
       : isCustomized
-        ? '5 active · 1 custom · 1 module off'
-        : '4 active · drag or use arrows to reorder';
+        ? '6 active · 1 custom · 1 module off'
+        : '5 active · drag or use arrows to reorder';
 
     const notice = isSingle
       ? c.text({

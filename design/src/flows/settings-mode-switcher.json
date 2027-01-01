@@ -21,7 +21,7 @@
       "title": "Default predefined modes",
       "screen": "settings/mode-switcher",
       "state": "default",
-      "note": "Dashboard is pinned as home root when 2+ modes are active. Shopping, Expiry, Inventory and secondary Activity are toggleable and orderable (drag grip on compact; up/down arrows on medium & expanded).",
+      "note": "Dashboard is pinned as home root when 2+ modes are active. Shopping, Expiry, Inventory, Products and secondary Activity are toggleable and orderable (drag grip on compact; up/down arrows on medium & expanded).",
       "on": {
         "open-add-custom": "add-custom",
         "go-customized": "customized",
