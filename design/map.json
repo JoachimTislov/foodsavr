@@ -772,10 +772,10 @@
       "designId": "F13",
       "title": "Mode Switcher Config",
       "group": "settings",
-      "status": "future",
+      "status": "target",
       "route": "/settings#mode-switcher",
       "globalMode": "settings",
-      "adr0008Gate": "Inline in Settings; reflects ADR 0008 Module off rows",
+      "adr0008Gate": "Inline in Settings (beta); reflects ADR 0008 Module off rows",
       "layout": {
         "column": "Fixed-width centered column + AdaptiveSheet/Dialog for v2 custom mode creation",
         "regions": [
@@ -792,8 +792,8 @@
         "v2 state-constrained custom modes (max 3; base view + filter + sort)"
       ],
       "widgets": [
-        "lib/widgets/settings/mode_switcher_section.dart (new)",
-        "lib/widgets/settings/mode_config_row.dart (new)"
+        "lib/widgets/settings/mode_switcher_section.dart",
+        "lib/widgets/settings/mode_config_row.dart"
       ],
       "screenKey": "settings/mode-switcher",
       "defaultState": "default",
@@ -807,10 +807,10 @@
       "designId": "F12",
       "title": "Open-Source Licenses",
       "group": "settings",
-      "status": "future",
+      "status": "target",
       "route": "/settings/licenses",
       "globalMode": "settings",
-      "adr0008Gate": "Always accessible via About row; lazy-loads LicenseRegistry.licenses",
+      "adr0008Gate": "Always accessible via About row (beta); lazy-loads LicenseRegistry.licenses",
       "layout": {
         "column": "Single searchable list -> drill-down (compact/medium); split Master-Detail 68ch notice (expanded)",
         "regions": [
@@ -826,8 +826,8 @@
         "Verbatim legal notice reader with one-tap Copy text"
       ],
       "widgets": [
-        "lib/views/open_source_licenses_view.dart (new)",
-        "lib/widgets/settings/license_row.dart (new)"
+        "lib/views/open_source_licenses_view.dart",
+        "lib/widgets/settings/license_row.dart"
       ],
       "screenKey": "settings/licenses",
       "defaultState": "list",
