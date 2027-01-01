@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../platform/feature_modules/feature_module_scope.dart';
+import '../../services/camera_capability.dart';
 import '../../services/feature_module_registry.dart';
 import '../../utils/collection_create_flow.dart';
 import '../../utils/collection_types.dart';
@@ -11,7 +12,7 @@ import '../common/kickstart_card.dart';
 import 'create_collection_button.dart';
 
 /// The empty state for a user without any collection of [type].
-class CollectionKickstartCard extends StatelessWidget {
+class CollectionKickstartCard extends StatefulWidget {
   final CollectionType type;
 
   /// Reloads the owner after an action that changed the user's data.
@@ -23,6 +24,7 @@ class CollectionKickstartCard extends StatelessWidget {
 
   final ProductAddHelper productAdd;
   final CollectionCreateFlow createFlow;
+  final CameraCapability camera;
 
   const CollectionKickstartCard({
     super.key,
@@ -30,12 +32,30 @@ class CollectionKickstartCard extends StatelessWidget {
     required this.onChanged,
     required this.productAdd,
     required this.createFlow,
+    required this.camera,
     this.fillWidth = false,
     this.offerRegistration = true,
   });
 
   @override
+  State<CollectionKickstartCard> createState() =>
+      _CollectionKickstartCardState();
+}
+
+class _CollectionKickstartCardState extends State<CollectionKickstartCard> {
+  bool _canScanBarcodes = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.camera.hasCamera().then((canScan) {
+      if (mounted) setState(() => _canScanBarcodes = canScan);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final type = widget.type;
     final isShoppingList = type == CollectionType.shoppingList;
     final writesOn = FeatureModuleScope.isEnabled(
       context,
@@ -43,8 +63,13 @@ class CollectionKickstartCard extends StatelessWidget {
           ? FeatureModuleIds.shoppingLists
           : FeatureModuleIds.inventory,
     );
+    // Without a camera the flow opens the manual Add Product form, so the
+    // action must not promise a scanner.
+    final scansBarcodes =
+        _canScanBarcodes &&
+        FeatureModuleScope.isEnabled(context, FeatureModuleIds.barcodeScan);
     return KickstartCard(
-      width: fillWidth ? double.infinity : KickstartCard.maxWidth,
+      width: widget.fillWidth ? double.infinity : KickstartCard.maxWidth,
       icon: isShoppingList
           ? Icons.shopping_cart_outlined
           : Icons.inventory_2_outlined,
@@ -58,21 +83,22 @@ class CollectionKickstartCard extends StatelessWidget {
         if (writesOn)
           CreateCollectionButton(
             type: type,
-            onCreated: onChanged,
-            createFlow: createFlow,
+            onCreated: widget.onChanged,
+            createFlow: widget.createFlow,
           ),
       ],
       secondaryActions: [
         if (!isShoppingList) ...[
-          if (offerRegistration &&
+          if (widget.offerRegistration &&
               FeatureModuleScope.isEnabled(
                 context,
                 FeatureModuleIds.expiryTracking,
               ))
             TextButton(
               onPressed: () async {
-                if (await productAdd.startExpiryFirstFlow(context) == true) {
-                  await onChanged();
+                if (await widget.productAdd.startExpiryFirstFlow(context) ==
+                    true) {
+                  await widget.onChanged();
                 }
               },
               child: Text('batchExpiry.registerOwned'.tr()),
@@ -89,11 +115,15 @@ class CollectionKickstartCard extends StatelessWidget {
           if (writesOn)
             TextButton.icon(
               onPressed: () async {
-                final added = await productAdd.startAddProductFlow(context);
-                if (added == true) await onChanged();
+                final added = await widget.productAdd.startAddProductFlow(
+                  context,
+                );
+                if (added == true) await widget.onChanged();
               },
-              icon: const Icon(Icons.qr_code_scanner),
-              label: Text('product.scanBarcode'.tr()),
+              icon: Icon(scansBarcodes ? Icons.qr_code_scanner : Icons.add),
+              label: Text(
+                scansBarcodes ? 'product.scanBarcode'.tr() : 'product.add'.tr(),
+              ),
             ),
         ],
       ],

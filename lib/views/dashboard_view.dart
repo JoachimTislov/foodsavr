@@ -216,6 +216,7 @@ class DashboardView extends WatchingWidget {
       createFlow: getIt<CollectionCreateFlow>(),
       productAdd: getIt<ProductAddHelper>(),
       quickImport: getIt<QuickImportShopping>(),
+      camera: getIt<CameraCapability>(),
       routes: getIt<IntentRoutes>(),
       type: CollectionType.inventory,
       offerRegistration: !controller.isEmptyAccount,
@@ -244,6 +245,7 @@ class DashboardView extends WatchingWidget {
       createFlow: getIt<CollectionCreateFlow>(),
       productAdd: getIt<ProductAddHelper>(),
       quickImport: getIt<QuickImportShopping>(),
+      camera: getIt<CameraCapability>(),
       routes: getIt<IntentRoutes>(),
       type: CollectionType.shoppingList,
       collections: controller.shoppingLists,
@@ -416,8 +418,10 @@ class DashboardView extends WatchingWidget {
                       }
                     },
                     onPasteList: () async {
-                      await context.push('/import');
-                      await reload();
+                      if (await getIt<QuickImportShopping>().show(context) ==
+                          true) {
+                        await reload();
+                      }
                     },
                   ),
                   gap,

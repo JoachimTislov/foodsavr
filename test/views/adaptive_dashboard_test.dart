@@ -19,6 +19,8 @@ import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/services/product_service.dart';
 import 'package:foodsavr/utils/collection_types.dart';
 import 'package:foodsavr/views/dashboard_view.dart';
+import 'package:foodsavr/widgets/collection/collection_kickstart_card.dart';
+import 'package:foodsavr/widgets/common/action_dock.dart';
 import 'package:foodsavr/widgets/common/content_constraint.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_action_button.dart';
 import 'package:foodsavr/widgets/dashboard/dashboard_collections_section.dart';
@@ -231,13 +233,36 @@ void main() {
           expect(inventory.left, closeTo(shopping.left, 1));
         }
 
-        // The bespoke '+ Add product' header button is gone: the inventory
-        // section header matches the shopping list header at every width.
-        final addWithInventory = find.descendant(
-          of: section(CollectionType.inventory),
-          matching: find.text('Add Product'),
+        // The bespoke '+ Add product' header button is gone: neither section
+        // header offers it at any width.
+        Finder headerOf(CollectionType type) => find.descendant(
+          of: section(type),
+          matching: find.byType(ActionDock),
         );
-        expect(addWithInventory, findsNothing);
+        for (final type in [
+          CollectionType.inventory,
+          CollectionType.shoppingList,
+        ]) {
+          expect(
+            find.descendant(
+              of: headerOf(type),
+              matching: find.text('Add Product'),
+            ),
+            findsNothing,
+          );
+        }
+        // Without a camera the empty inventory kickstart carries the manual
+        // add action instead of a scanner promise.
+        expect(
+          find.descendant(
+            of: find.descendant(
+              of: section(CollectionType.inventory),
+              matching: find.byType(CollectionKickstartCard),
+            ),
+            matching: find.text('Add Product'),
+          ),
+          findsOneWidget,
+        );
       },
     );
   }

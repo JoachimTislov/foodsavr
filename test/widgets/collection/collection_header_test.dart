@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_translation_loader.dart';
 
+import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/utils/collection_create_flow.dart';
 import 'package:foodsavr/utils/in_flight_guard.dart';
 import 'package:foodsavr/utils/product_add_helper.dart';
@@ -354,6 +355,7 @@ void main() {
             onChanged: () async {},
             productAdd: _ProductAdd(),
             createFlow: _CreateFlow(),
+            camera: _Camera(),
             fillWidth: true,
           ),
         ],
@@ -381,6 +383,12 @@ Iterable<Container> _decorativeBanners(WidgetTester tester, Finder scope) {
 }
 
 class _ProductAdd extends Mock implements ProductAddHelper {}
+
+class _Camera extends Mock implements CameraCapability {
+  _Camera() {
+    when(() => hasCamera()).thenAnswer((_) async => false);
+  }
+}
 
 class _CreateFlow extends Mock implements CollectionCreateFlow {
   @override

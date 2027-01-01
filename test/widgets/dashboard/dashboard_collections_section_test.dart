@@ -6,6 +6,7 @@ import 'package:foodsavr/app/route_intents.dart';
 import 'package:foodsavr/interfaces/i_auth_service.dart';
 import 'package:foodsavr/models/action_edge.dart';
 import 'package:foodsavr/models/collection_model.dart';
+import 'package:foodsavr/services/camera_capability.dart';
 import 'package:foodsavr/services/error_reporting_service.dart';
 import 'package:foodsavr/services/collection_service.dart';
 import 'package:foodsavr/utils/collection_create_flow.dart';
@@ -29,6 +30,12 @@ class _Routes extends Mock implements IntentRoutes {}
 class _ProductAdd extends Mock implements ProductAddHelper {}
 
 class _QuickImport extends Mock implements QuickImportShopping {}
+
+class _Camera extends Mock implements CameraCapability {
+  _Camera() {
+    when(() => hasCamera()).thenAnswer((_) async => false);
+  }
+}
 
 void main() {
   setUpAll(() async {
@@ -76,6 +83,7 @@ void main() {
             productAdd: _ProductAdd(),
             createFlow: flow,
             quickImport: _QuickImport(),
+            camera: _Camera(),
             routes: _Routes(),
           ),
         ),
@@ -148,6 +156,7 @@ void main() {
           productAdd: _ProductAdd(),
           createFlow: flow,
           quickImport: _QuickImport(),
+          camera: _Camera(),
           routes: _Routes(),
         ),
       ),
@@ -207,6 +216,7 @@ void main() {
             productAdd: _ProductAdd(),
             createFlow: flow,
             quickImport: _QuickImport(),
+            camera: _Camera(),
             routes: _Routes(),
             actionEdge: edge,
           ),

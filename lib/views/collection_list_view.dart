@@ -8,6 +8,7 @@ import '../service_locator.dart';
 import '../app/route_intents.dart';
 import '../contracts/contracts.dart';
 import '../routes/collection_navigation.dart';
+import '../services/camera_capability.dart';
 import '../services/collection_service.dart';
 import '../utils/collection_create_flow.dart';
 import '../constants/material3_config.dart';
@@ -209,6 +210,7 @@ class _CollectionListViewState extends State<CollectionListView> {
                         onChanged: _refreshAfterChange,
                         productAdd: getIt<ProductAddHelper>(),
                         createFlow: getIt<CollectionCreateFlow>(),
+                        camera: getIt<CameraCapability>(),
                       ),
                     ),
                   ),
